@@ -2112,7 +2112,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
   never ends. So once main has been ahead of live for **`PROMOTE_STALE`** (two hours, four times
   `PROMOTE_MAX_WAIT`) by `ahead_since`, with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
-  the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the `ahead_since` it counts from,
+  the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the `ahead_since` it counts from, or `seen` while live or main is unread,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
   on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*), or *waiting for a live
   reading — <check's reason>* while `check` is not answering. While live or main is unread there is no
@@ -2487,7 +2487,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     promote, because `precheck.py` reads the command from the working tree it is started in: on main's
     head with no tracked file changed, the command is main's, and an untracked file changes no tracked one
     (TD-2314). Only when the checkout is the one thing in the way — status `absent`, no run file on the
-    sha, live not main, nothing in flight, no hold, no failure blocking, no precheck running — is main's
+    sha with a pid and none going, live not main, nothing in flight, no hold, no failure blocking — is main's
     reading `unknown`, *precheck waits: <the tree's why>*, so a standing wait (*A wait that stands is
     told*) names the checkout; any other reason keeps its own reading (*prechecking …*, a hold's). It does not wait for the settle: a run takes minutes, and the settle runs beside it.
     **One at a time per repo**, the sync pass's run included (*Sync* step 4): a run starts only when
