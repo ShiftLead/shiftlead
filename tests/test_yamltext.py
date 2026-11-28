@@ -22,7 +22,7 @@ def test_the_reader_raises_a_yaml_error_for_a_text_nested_too_deeply():
 def test_the_promote_read_reports_a_file_nested_too_deeply_as_unreadable(tmp_path):
     (tmp_path / ".shiftlead.yml").write_text(DEEP)
     with pytest.raises(ValueError, match="cannot be read: YAMLError"):
-        promote.block(tmp_path)
+        promote.block_at(tmp_path)
 
 
 def test_every_other_repo_file_reader_reads_a_file_nested_too_deeply_as_no_reading(tmp_path):
