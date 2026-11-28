@@ -669,6 +669,35 @@ def test_undo_is_refused_for_a_live_session_launched_since_under_an_id_the_backu
     assert "ao-r-w was launched since the cut-over" in sm.undo_refusal(journal, ["ao-grind"], alive=alive, home=home)
 
 
+def test_undo_leaves_a_record_made_again_under_an_id_the_backup_holds_and_removes_a_director_written_again(
+    home, tmp_path, monkeypatch
+):
+    """TD-2382 (§4.9e *Going back*): a record the backup holds under its id with another `created` was made since the
+    cut-over: an ordinary one is left as it is, and a director's written again in place goes with its launch record;
+    one with the backup's `created` gets its three fields back."""
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    was = sm.backup_dir(home) / "sessions"
+    _rec(was, "ao-r-w", state="closed", profile="paul", created="2026-11-20T10:00:00Z")
+    _rec(was, "ao-director", state="closed", profile="paul", seat={"trigger": "prompt"}, created="2026-11-20T10:00:00Z")
+    _rec(was, "ao-kept", state="closed", profile="paul", created="2026-11-20T10:00:00Z")
+    _rec(home / "sessions", "ao-r-w", state="exited", profile="claude-code:work", login="claude-code:work",
+         account="work", created="2026-11-29T08:00:00Z")  # fmt: skip
+    _rec(home / "sessions", "ao-director", state="exited", profile="claude-code:paul", seat={"trigger": "prompt"},
+         seat_model="opus", login_list=["claude-code:paul"], created="2026-11-29T08:00:00Z")  # fmt: skip
+    _rec(home / "sessions", "ao-kept", state="closed", profile="claude-code:paul", login="claude-code:paul",
+         created="2026-11-20T10:00:00Z")  # fmt: skip
+    (home / "launch").mkdir()
+    (home / "launch" / "ao-director.json").write_text("{}")
+    assert sm.undo_refusal(journal, ["ao-grind"], home=home) is None
+    sm.undo(home, today="2026-11-29")
+    again = json.loads((home / "sessions" / "ao-r-w.json").read_text())
+    assert (again["profile"], again["login"], again["account"]) == ("claude-code:work", "claude-code:work", "work")
+    assert not (home / "sessions" / "ao-director.json").exists(), "a director written again since the window goes"
+    assert not (home / "launch" / "ao-director.json").exists(), "with its launch record"
+    kept = json.loads((home / "sessions" / "ao-kept.json").read_text())
+    assert kept["profile"] == "paul" and "login" not in kept, "the record the backup holds: its three fields back"
+
+
 def test_undo_lists_what_it_loses(home, tmp_path, monkeypatch):
     _window(home, tmp_path, monkeypatch)
     rec = json.loads((home / "host.json").read_text())

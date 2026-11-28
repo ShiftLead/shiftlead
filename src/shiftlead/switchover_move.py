@@ -816,8 +816,9 @@ def undo(home: Path | None = None, today: str | None = None) -> Path:
     """Put the home back from the backup (§4.9e *Going back*), on a window that finished or one that stopped part way:
     every file of the backup but the session records, for the home and each container node; `logins.yml` removed
     where the backup held none, and a file the backup lacks removed; the marker removed; of each stored record the
-    backup holds, `profile`, `login` and `account` alone put back, so what a session wrote to its record since is
-    kept; a seat record made since (`_seat_record`) removed with its launch record (the home's alone so far: a node's
+    backup holds with the same `created`, `profile`, `login` and `account` alone put back, so what a session wrote to
+    its record since is kept; one made since (the backup lacks it, or holds it with another `created`) left as it is,
+    but a seat record (`_seat_record`) removed with its launch record (the home's alone so far: a node's
     is the home's `launch/<id>@<node>.json`, not yet removed). The journal first holds `undo`, so a run killed part
     way runs again past the refusals. Then the backup and the journal are moved aside to `undone-<date>/`, so a later
     window starts from its first step. Returns where they went. The caller has read `undo_refusal`, printed
@@ -842,7 +843,8 @@ def undo(home: Path | None = None, today: str | None = None) -> Path:
                 if rec is None:
                     continue
                 old = _read_json(was / SESSIONS / p.name)
-                if old is not None:
+                # a record made again under an id the backup holds is a new one, as `undo_refusal` reads it (TD-2382)
+                if old is not None and rec.get("created") == old.get("created"):
                     for k in RECORD_FIELDS:
                         if k in old:
                             rec[k] = old[k]
