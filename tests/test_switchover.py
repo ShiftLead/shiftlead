@@ -1344,6 +1344,29 @@ def test_the_check_prints_the_blockers_of_the_day_and_still_exits_zero(home, tmp
     assert "session o:" not in day and "session g:" not in day, "the person's own and a superseded one block nothing"
 
 
+def test_the_check_reads_every_nodes_records_beside_the_homes_own(home, tmp_path, capsys):
+    """TD-2371: a live member held only under `remote/<host>/` (§4.4a *A node's records at the home*) is a blocker of
+    the day named by its host, an open ask in it is listed, and two hosts holding one id are both named."""
+    (home / "profiles.yml").write_text(f"profiles:\n  p: {{config_dir: {tmp_path / 'a'}}}\n")
+    team = {"repo": "r", "manager": {"role": "person"}, "members": [{"role": "grinder"}]}
+    (home / "org.yml").write_text(yaml.safe_dump({"teams": {"grind": team}}))
+    for host in ("cm", "far"):
+        (home / "remote" / host).mkdir(parents=True)
+    asked = Rec("m", host="cm", inbox=[Ask("m-a1", "ao-m")])
+    (home / "remote" / "cm" / "ao-m.json").write_text(json.dumps(asked.to_dict()))
+    (home / "remote" / "far" / "ao-m.json").write_text(json.dumps(Rec("m", host="far").to_dict()))
+    assert not (home / "sessions").exists(), "a node's records alone"
+    cli.main(["switch-over", "check"])
+    out = capsys.readouterr().out
+    day = out.split("to do on the day\n", 1)[1]
+    assert "  session m on host cm: is live and not the person's own" in day
+    assert "  session m on host far: is live and not the person's own" in day, "two hosts holding one id: both"
+    assert "  m-a1 to ao-m@cm from ao-x" in out, "the open ask in a node's record is listed, named by its host"
+    records = switchover.stored_records()
+    assert sorted(records) == ["ao-m@cm", "ao-m@far"]
+    assert not (home / "sessions").exists(), "read, never made"
+
+
 def test_the_check_on_a_home_with_no_team_record_makes_no_directory(tmp_path, monkeypatch, capsys):
     bare = tmp_path / "bare"
     monkeypatch.setenv("SHIFTLEAD_HOME", str(bare))

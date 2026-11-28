@@ -1247,17 +1247,31 @@ class FirstShapeAsk:
     at: str
 
 
-def stored_records(root: Path | None = None) -> dict[str, Session]:
-    """The home's stored session records, read and never written (no directory is made where there is none)."""
-    root = root or paths.sessions_dir()
-    out: dict[str, Session] = {}
+def _records_in(root: Path) -> list[Session]:
+    out: list[Session] = []
     for p in sorted(root.glob("*.json")) if root.is_dir() else ():
         try:
-            s = Session.from_dict(json.loads(p.read_text(encoding="utf-8")))
+            out.append(Session.from_dict(json.loads(p.read_text(encoding="utf-8"))))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue  # a half-written or foreign file is passed over, as the store passes it
-        out[s.id] = s
     return out
+
+
+def stored_records() -> dict[str, Session]:
+    """The home's stored session records of every host, read and never written (no directory is made where there is
+    none): its own `sessions/`, keyed by id, and each node's `remote/<host>/` (§4.4a *A node's records at the home*),
+    keyed `<id>@<host>` as §4.1 addresses them, so two hosts holding one id are both kept (TD-2371)."""
+    out: dict[str, Session] = {s.id: s for s in _records_in(paths.sessions_dir())}
+    remote = paths.home() / "remote"
+    for d in sorted(remote.iterdir()) if remote.is_dir() else ():
+        if d.is_dir():
+            out.update({f"{s.id}@{d.name}": s for s in _records_in(paths.remote_dir(d.name))})
+    return out
+
+
+def _host_of(key: str) -> str | None:
+    """The node a `stored_records` key names, or None for the home's own record."""
+    return key.rsplit("@", 1)[1] if "@" in key else None
 
 
 def first_shape(r: Session) -> bool:
@@ -1279,7 +1293,8 @@ def first_shape_asks(records: Mapping[str, Session]) -> list[FirstShapeAsk]:
             if e.id in seen or e.kind != "ask" or not e.open or e.passed_to == mail.PERSON or mail.PERSON in e.to:
                 continue
             seen.add(e.id)
-            out.append(FirstShapeAsk(e.id, r.id or key, e.from_, mail.heading(e), e.at))
+            to = f"{r.id}@{host}" if r.id and (host := _host_of(key)) else r.id or key
+            out.append(FirstShapeAsk(e.id, to, e.from_, mail.heading(e), e.at))
     return out
 
 
@@ -1297,7 +1312,8 @@ def day_blockers(
     """§4.9e *Blockers* of the day, which the check prints under *to do on the day* and the move alone refuses on
     (its step 1, and its second reading once the host agents are stopped): each team the home's record holds started
     (`teamstore.started`); each live session that is not the person's own (`mail.by_person`) — a member's, a seat's
-    or the director's — the person's own staying in tmux through the window; each ssh node of `nodes` that has not
+    or the director's, on the home or a node (named by its host, TD-2371) — the person's own staying in tmux through
+    the window; each ssh node of `nodes` that has not
     reported `switched` (False), or that does not answer and has no earlier report (None)."""
     out: list[Blocker] = []
     for team in sorted(host_teams or {}):
@@ -1305,9 +1321,10 @@ def day_blockers(
             out.append(Blocker(f"team {team}", "is started", "wind it down on its page before the window", day=True))
     for key, r in records.items():
         if alive(r) and not mail.by_person(r):
+            host = _host_of(key)
             out.append(
                 Blocker(
-                    f"session {r.name or r.id or key}",
+                    f"session {r.name or r.id or key}{f' on host {host}' if host else ''}",
                     "is live and not the person's own",
                     "end it before the window",
                     day=True,
