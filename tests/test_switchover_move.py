@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -558,6 +559,52 @@ def test_undo_is_refused_while_a_session_launched_since_lives_and_with_no_window
     alive = lambda rec: rec["id"] in ("since", "a")  # noqa: E731
     assert "since was launched since the cut-over" in sm.undo_refusal(journal, alive=alive, home=home)
     assert "no switch-over window" in sm.undo_refusal(None, home=home)
+
+
+def _teams_now(home, **teams):
+    rec = json.loads((home / "host.json").read_text())
+    rec["teams"].update(teams)
+    (home / "host.json").write_text(json.dumps(rec))
+
+
+def test_undo_is_refused_for_a_team_started_and_stopped_again_at_another_time(home, tmp_path, monkeypatch):
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    _teams_now(home, **{"ao-grind": {"stopped": {"at": "2026-11-29T09:00:00Z", "by": "person"}}})
+    assert "ao-grind has been started" in sm.undo_refusal(journal, ["ao-grind"], home=home)
+
+
+def test_undo_is_refused_for_a_record_holding_the_moves_stop_beside_a_started_mark(home, tmp_path, monkeypatch):
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    wrote = json.loads((home / "host.json").read_text())["teams"]["ao-grind"]["stopped"]
+    assert wrote == {"at": journal.at, "by": "person"}
+    _teams_now(home, **{"ao-grind": {"stopped": wrote, "started": {"at": "2026-11-29T08:00:00Z", "by": "person"}}})
+    assert "ao-grind has been started" in sm.undo_refusal(journal, ["ao-grind"], home=home)
+
+
+def test_undo_reads_a_team_the_backups_record_holds_that_the_answers_do_not_name(home, tmp_path, monkeypatch):
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    _teams_now(home, **{"ao-grind": {"started": {"at": "2026-11-29T08:00:00Z", "by": "person"}}})
+    assert "ao-grind has been started" in sm.undo_refusal(journal, [], home=home)
+
+
+def test_undo_reads_a_team_the_answers_name_that_the_backups_record_did_not_hold(home, tmp_path, monkeypatch):
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    _teams_now(home, docs={"started": {"at": "2026-11-29T08:00:00Z", "by": "person"}})
+    assert "docs has been started" in sm.undo_refusal(journal, ["ao-grind", "docs"], home=home)
+    assert sm.undo_refusal(journal, ["ao-grind"], home=home) is None, "a team made since the window refuses nothing"
+
+
+def test_undo_is_refused_while_a_session_launched_since_on_a_container_node_lives(home, tmp_path, monkeypatch):
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    where = Path("nodes") / "box" / "home"
+    (sm.backup_dir(home) / where / "sessions").mkdir(parents=True)
+    (sm.backup_dir(home) / where / "profiles.yml").write_text("profiles: {box: {adapter: claude-code}}\n")
+    _rec(sm.backup_dir(home) / where / "sessions", "old", adapter="claude-code")
+    _rec(home / where / "sessions", "old", adapter="claude-code")
+    alive = lambda rec: True  # noqa: E731
+    assert sm.undo_refusal(journal, ["ao-grind"], alive=alive, home=home) is None, "a record the backup holds"
+    _rec(home / where / "sessions", "boxed", adapter="claude-code")
+    assert "boxed was launched since the cut-over" in sm.undo_refusal(journal, ["ao-grind"], alive=alive, home=home)
 
 
 def test_undo_lists_what_it_loses(home, tmp_path, monkeypatch):
