@@ -1,0 +1,179 @@
+"""TD-2072 slice 1, design §4.9e *The window*: the journal that lets a killed window run again from its first step not
+done, refused when the answers changed since it began; the backup (step 4), every team's record written stopped
+(step 7) and the marker at the top of `settings.yml` (step 8), each leaving on a second run what the first left."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+
+import pytest
+
+from sessionorc.store import HostStore
+from shiftlead import switchover_move as sm
+
+NOW = datetime(2026, 11, 28, 21, 5, tzinfo=UTC)
+ANSWERS = "teams:\n  ao-grind: {flow: design-wise, logins: ['claude-code:paul']}\n  docs: {flow: build}\n"
+
+
+@pytest.fixture
+def home(tmp_path):
+    h = tmp_path / "home"
+    (h / "switch-over").mkdir(parents=True)
+    (h / "switch-over" / "answers.yml").write_text(ANSWERS)
+    return h
+
+
+def _steps(seen, fail_at=None):
+    def make(name):
+        def go(journal):
+            seen.append((name, journal.at))
+            if name == fail_at:
+                raise OSError(f"{name} could not write")
+
+        return sm.Step(name, go)
+
+    return [make(n) for n in ("check", "back-up", "teams", "marker")]
+
+
+def test_a_window_runs_every_step_in_order_and_writes_each_to_its_journal(home):
+    seen = []
+    got = sm.run(_steps(seen), home / "switch-over" / "answers.yml", home, NOW)
+    assert [n for n, _ in seen] == ["check", "back-up", "teams", "marker"]
+    assert got.done == ["check", "back-up", "teams", "marker"]
+    doc = json.loads(sm.journal_file(home).read_text())
+    assert doc == {
+        "answers": sm.answers_hash(home / "switch-over" / "answers.yml"),
+        "at": "2026-11-28T21:05:00Z",
+        "done": got.done,
+    }
+
+
+def test_a_window_killed_at_a_step_runs_again_from_that_step_at_its_first_time(home):
+    seen = []
+    answers = home / "switch-over" / "answers.yml"
+    with pytest.raises(sm.MoveError, match="step 'teams' failed: teams could not write"):
+        sm.run(_steps(seen, fail_at="teams"), answers, home, NOW)
+    assert json.loads(sm.journal_file(home).read_text())["done"] == ["check", "back-up"], "the steps before it stay"
+    seen.clear()
+    later = datetime(2026, 11, 28, 22, tzinfo=UTC)
+    got = sm.run(_steps(seen), answers, home, later)
+    assert seen == [("teams", "2026-11-28T21:05:00Z"), ("marker", "2026-11-28T21:05:00Z")], "the window's own time"
+    assert got.done == ["check", "back-up", "teams", "marker"]
+    seen.clear()
+    sm.run(_steps(seen), answers, home, later)
+    assert seen == [], "a finished window runs nothing again"
+
+
+def test_a_changed_answers_file_refuses_the_resume_and_runs_nothing(home):
+    answers = home / "switch-over" / "answers.yml"
+    with pytest.raises(sm.MoveError):
+        sm.run(_steps([], fail_at="back-up"), answers, home, NOW)
+    answers.write_text(ANSWERS + "  more: {flow: build}\n")
+    seen = []
+    with pytest.raises(sm.MoveError, match=r"answers\.yml changed since this window began.*undo"):
+        sm.run(_steps(seen), answers, home, NOW)
+    assert seen == []
+    answers.write_text(ANSWERS)  # the file as it was is the cure
+    assert sm.run(_steps(seen), answers, home, NOW).done[-1] == "marker"
+
+
+@pytest.mark.parametrize(
+    "text", ["not json", '["a list"]', '{"answers": 1}', '{"answers": "h", "at": "t", "done": "x"}']
+)
+def test_a_journal_that_does_not_read_is_refused_not_taken_as_none(home, text):
+    sm.journal_file(home).write_text(text)
+    with pytest.raises(sm.MoveError, match="journal.json"):
+        sm.run(_steps([]), home / "switch-over" / "answers.yml", home, NOW)
+
+
+def test_no_answers_file_refuses_before_any_journal(home):
+    (home / "switch-over" / "answers.yml").unlink()
+    with pytest.raises(sm.MoveError, match="ao switch-over check --answers"):
+        sm.run(_steps([]), home / "switch-over" / "answers.yml", home, NOW)
+    assert not sm.journal_file(home).exists()
+
+
+def _shape(home):
+    for name, text in [
+        ("settings.yml", "# the person's\nteams: {}\n"),
+        ("org.yml", "teams: {ao-grind: {}}\n"),
+        ("hosts.yml", "local: {name: kmaster}\n"),
+        ("profiles.yml", "profiles: {grind: {adapter: claude-code}}\n"),
+        ("host.json", '{"teams": {"ao-grind": {"started": {"since": "x", "by": "person"}}}}'),
+    ]:
+        (home / name).write_text(text)
+    (home / "sessions").mkdir()
+    (home / "sessions" / "ao-x.json").write_text('{"id": "ao-x", "profile": "grind"}')
+    node = home / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    (node / "profiles.yml").write_text("profiles: {box: {adapter: claude-code}}\n")
+    (node / "sessions").mkdir()
+    (node / "sessions" / "ao-y.json").write_text('{"id": "ao-y"}')
+    (node / "logins.yml").write_text("logins: {}\n")
+    return node
+
+
+def test_the_backup_copies_the_four_files_the_records_and_the_teams_record_and_a_container_nodes(home):
+    node = _shape(home)
+    dest = sm.back_up(home, extra=[node])
+    assert dest == home / "switch-over" / "before"
+    for name in (*sm.FILES, "host.json", "sessions/ao-x.json"):
+        assert (dest / name).read_bytes() == (home / name).read_bytes(), name
+    assert (dest / "nodes/box/home/profiles.yml").read_text() == (node / "profiles.yml").read_text()
+    assert (dest / "nodes/box/home/sessions/ao-y.json").exists()
+    assert (dest / "nodes/box/home/logins.yml").read_text() == "logins: {}\n", "a node's logins file is kept"
+    assert not (dest / "logins.yml").exists(), "the home held none, and undo reads that from the backup"
+
+
+def test_a_container_nodes_home_outside_the_homes_is_refused(home, tmp_path):
+    _shape(home)
+    with pytest.raises(sm.MoveError, match="lies under the home's"):
+        sm.back_up(home, extra=[tmp_path / "elsewhere"])
+    assert not (home / "switch-over/before").exists()
+
+
+def test_a_run_that_finds_the_backup_leaves_it_and_one_killed_half_way_makes_it_whole(home):
+    _shape(home)
+    sm.back_up(home)
+    (home / "profiles.yml").unlink()  # the move went on and removed it
+    sm.back_up(home)
+    assert (home / "switch-over/before/profiles.yml").exists(), "the copy is left as it is"
+    (home / "switch-over/before").rename(home / "switch-over/before.part")  # a copy never renamed into place
+    (home / "switch-over/before.part/settings.yml").unlink()
+    (home / "profiles.yml").write_text("profiles: {}\n")
+    dest = sm.back_up(home)
+    assert (dest / "settings.yml").exists() and not (home / "switch-over/before.part").exists()
+
+
+def test_every_team_is_written_stopped_by_the_person_at_the_windows_time(home):
+    _shape(home)
+    store = HostStore(home / "host.json")
+    rec = store.load()
+    rec["teams"]["ao-grind"]["balance"] = {"since": "y"}
+    store.save(rec)
+    at = "2026-11-28T21:05:00Z"
+    sm.teams_stopped(sm.answer_teams({"teams": {"ao-grind": {}, "docs": {}}}), at, store)
+    once = store.load()
+    assert once["teams"]["ao-grind"] == {"balance": {"since": "y"}, "stopped": {"at": at, "by": "person"}}
+    assert once["teams"]["docs"] == {"stopped": {"at": at, "by": "person"}}
+    assert sm.teams_stopped([], at, store)["teams"]["ao-grind"]["stopped"]["at"] == at, "one the record holds too"
+    sm.teams_stopped(["ao-grind", "docs"], at, store)
+    assert store.load() == once, "a second run writes what the first did"
+
+
+def test_the_marker_goes_at_the_top_keeping_the_files_lines_and_is_written_once(home):
+    p = home / "settings.yml"
+    p.write_text("# the person's\nteams: {}\ncut_over: '2026-01-01'\nusage: {}\n  cut_over: nested")
+    sm.marker("2026-11-28T21:05:00Z", p)
+    assert p.read_text() == "cut_over: '2026-11-28'\n# the person's\nteams: {}\nusage: {}\n  cut_over: nested\n"
+    sm.marker("2026-11-28T21:05:00Z", p)
+    assert p.read_text() == "cut_over: '2026-11-28'\n# the person's\nteams: {}\nusage: {}\n  cut_over: nested\n"
+    missing = home / "none" / "settings.yml"
+    sm.marker("2026-11-28T21:05:00Z", missing)
+    assert missing.read_text() == "cut_over: '2026-11-28'\n"
+
+
+def test_the_answers_teams_are_read_in_order_and_none_from_a_file_with_none():
+    assert sm.answer_teams({"teams": {"b": {}, "a": {}}}) == ["b", "a"]
+    assert sm.answer_teams({"teams": ["a"]}) == [] and sm.answer_teams(None) == []
