@@ -486,3 +486,133 @@ def test_step_five_reads_a_record_of_a_login_the_file_held_by_that_login(home, t
     assert sm.records_moved(_made(tmp_path), home / "sessions", data) == ["a"]
     a = json.loads((home / "sessions" / "a.json").read_text())
     assert (a["profile"], a["account"]) == ("paul", "claude-code:team")
+
+
+# going back (§4.9e *Going back*)
+
+
+def _window(home, tmp_path, monkeypatch):
+    """A fixture home shaped like today's, moved through steps 4 to 8 with the functions the window runs."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    (home / "settings.yml").write_text(SETTINGS)
+    (home / "org.yml").write_text(ORG)
+    (home / "profiles.yml").write_text("profiles: {grind: {adapter: claude-code}}\n")
+    (home / "host.json").write_text(json.dumps({"teams": {"ao-grind": {"started": {"at": "x", "by": "person"}}}}))
+    _rec(home / "sessions", "a", adapter="claude-code", profile="grind", notes="before")
+    journal = sm.Journal("h", "2026-11-28T21:05:00Z", [])
+    before = {n: (home / n).read_bytes() for n in ("settings.yml", "org.yml", "profiles.yml", "host.json")}
+    sm.back_up(home)
+    made = _made(tmp_path)
+    data = sm.host_logins(made, home)
+    sm.records_moved(made, home / "sessions", data)
+    _six_on(home)
+    sm.teams_stopped(["ao-grind"], journal.at, HostStore(home / "host.json"))
+    sm.marker(journal.at, home / "settings.yml")
+    journal.done = list(sm.STEPS)
+    journal.save(sm.journal_file(home))
+    return journal, before
+
+
+def test_undo_puts_the_files_back_byte_for_byte_and_the_records_three_fields(home, tmp_path, monkeypatch):
+    journal, before = _window(home, tmp_path, monkeypatch)
+    rec = json.loads((home / "sessions" / "a.json").read_text())
+    rec["notes"] = "written since"
+    (home / "sessions" / "a.json").write_text(json.dumps(rec))
+    _rec(home / "sessions", "new", adapter="claude-code", profile="paul", login="claude-code:paul")
+    _rec(home / "sessions", "seat", adapter="claude-code", profile="paul", builtin="sweeper")
+    _rec(home / "sessions", "dir", adapter="claude-code", profile="paul", seat={"trigger": "prompt"})
+    (home / "launch").mkdir()
+    (home / "launch" / "seat.json").write_text("{}")
+    assert sm.undo_refusal(journal, ["ao-grind"], home=home) is None
+    aside = sm.undo(home, today="2026-11-29")
+    for name, raw in before.items():
+        assert (home / name).read_bytes() == raw, name
+    assert not (home / "logins.yml").exists(), "the backup held none"
+    a = json.loads((home / "sessions" / "a.json").read_text())
+    assert (a["profile"], a["notes"]) == ("grind", "written since")
+    assert "login" not in a and "account" not in a
+    assert (home / "sessions" / "new.json").exists(), "a record made since is left as it is"
+    assert not (home / "sessions" / "seat.json").exists() and not (home / "launch" / "seat.json").exists()
+    assert not (home / "sessions" / "dir.json").exists(), "a director's record made since goes"
+    assert aside == home / "switch-over" / "undone-2026-11-29"
+    assert (aside / "journal.json").is_file() and (aside / "before").is_dir()
+    assert not sm.journal_file(home).exists() and not sm.backup_dir(home).exists()
+    assert sm.Journal.load(sm.journal_file(home)) is None, "a second move runs from its first step"
+
+
+def test_undo_is_refused_once_a_team_is_started_and_not_on_a_window_killed_before_step_seven(
+    home, tmp_path, monkeypatch
+):
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    rec = json.loads((home / "host.json").read_text())
+    rec["teams"]["ao-grind"] = {"started": {"at": "2026-11-29T08:00:00Z", "by": "person"}}
+    (home / "host.json").write_text(json.dumps(rec))
+    assert "ao-grind has been started" in sm.undo_refusal(journal, ["ao-grind"], home=home)
+    journal.done = ["check", "nodes", "stop", "back-up", "logins", "settings"]
+    assert sm.undo_refusal(journal, ["ao-grind"], home=home) is None
+
+
+def test_undo_is_refused_while_a_session_launched_since_lives_and_with_no_window(home, tmp_path, monkeypatch):
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    _rec(home / "sessions", "since", adapter="claude-code", profile="paul")
+    alive = lambda rec: rec["id"] in ("since", "a")  # noqa: E731
+    assert "since was launched since the cut-over" in sm.undo_refusal(journal, alive=alive, home=home)
+    assert "no switch-over window" in sm.undo_refusal(None, home=home)
+
+
+def test_undo_lists_what_it_loses(home, tmp_path, monkeypatch):
+    _window(home, tmp_path, monkeypatch)
+    rec = json.loads((home / "host.json").read_text())
+    rec["teams"]["later"] = {}
+    (home / "host.json").write_text(json.dumps(rec))
+    got = sm.undo_lost(home)
+    assert "settings.yml: changed since the window began" in got
+    assert "team later: made since the window began" in got
+    assert not any("profiles.yml" in line or "logins.yml" in line for line in got), "the move's own changes"
+
+
+def test_undo_on_a_window_killed_before_its_backup_moves_the_journal_aside(home):
+    sm.Journal("h", "2026-11-28T21:05:00Z", ["check"]).save(sm.journal_file(home))
+    (home / "settings.yml").write_text("a: 1\n")
+    aside = sm.undo(home, today="2026-11-29")
+    assert (aside / "journal.json").is_file() and (home / "settings.yml").read_text() == "a: 1\n"
+    assert sm.undo(home, today="2026-11-29").name == "undone-2026-11-29-2"
+
+
+def test_an_undo_killed_part_way_runs_again(home, tmp_path, monkeypatch):
+    journal, before = _window(home, tmp_path, monkeypatch)
+    real, calls = sm.shutil.copy2, []
+
+    def boom(a, b):
+        calls.append(a)
+        if len(calls) > 1:
+            raise OSError("killed")
+        return real(a, b)
+
+    monkeypatch.setattr(sm.shutil, "copy2", boom)
+    with pytest.raises(OSError):
+        sm.undo(home, today="2026-11-29")
+    monkeypatch.setattr(sm.shutil, "copy2", real)
+    again = sm.Journal.load(sm.journal_file(home))
+    assert sm.UNDOING in again.done
+    assert sm.undo_refusal(again, ["ao-grind"], home=home) is None, "the teams' records it put back refuse nothing"
+    sm.undo(home, today="2026-11-29")
+    assert (home / "host.json").read_bytes() == before["host.json"]
+
+
+def test_with_no_backup_a_live_session_does_not_refuse_undo(home):
+    sm.Journal("h", "2026-11-28T21:05:00Z", ["check"]).save(sm.journal_file(home))
+    _rec(home / "sessions", "mine", adapter="claude-code", profile="grind")
+    assert sm.undo_refusal(sm.Journal.load(sm.journal_file(home)), alive=lambda rec: True, home=home) is None
+
+
+def test_a_container_nodes_home_with_records_alone_is_put_back(home):
+    node = home / "nodes" / "box"
+    _rec(node / "sessions", "n", adapter="claude-code", profile="grind")
+    sm.back_up(home, [node])
+    rec = json.loads((node / "sessions" / "n.json").read_text())
+    rec |= {"profile": "paul", "login": "claude-code:paul"}
+    (node / "sessions" / "n.json").write_text(json.dumps(rec))
+    sm.undo(home, today="2026-11-29")
+    back = json.loads((node / "sessions" / "n.json").read_text())
+    assert back["profile"] == "grind" and "login" not in back

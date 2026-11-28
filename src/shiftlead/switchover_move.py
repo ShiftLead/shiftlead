@@ -5,8 +5,8 @@ the journal began is refused. Every step is written so that running it twice lea
 
 Built so far: the journal and its runner, step 4 (the backup), step 5 (a host's logins from its profiles, and its
 stored records), step 6 (the home's settings and `org.yml`), step 7 (every team's record at the home written stopped)
-and step 8 (the marker). The check, the host agents' stop and start and the command itself are later slices of the
-entry, so nothing here is reachable from `ao` yet."""
+and step 8 (the marker), and undo's work on the files (*Going back*). The check, the host agents' stop and start and
+the command itself are later slices of the entry, so nothing here is reachable from `ao` yet."""
 
 from __future__ import annotations
 
@@ -37,6 +37,13 @@ LOGINS = "logins.yml"
 SESSIONS = "sessions"  # the stored session records, as `paths.sessions_dir` names them
 TEAMS = "host.json"  # the home's record of its teams, as `paths.host_file` names it
 MARKER = re.compile(r"^cut_over\s*:")
+
+
+# the window's steps as the journal names them, in order (§4.9e *The window*)
+STEPS = ("check", "nodes", "stop", "back-up", "logins", "settings", "teams", "marker", "start")
+TEAMS_STEP = "teams"
+UNDOING = "undo"  # written to the journal before undo changes a file, so a run of it killed part way may run again
+RECORD_FIELDS = ("profile", "login", "account")  # what undo puts back of a stored record (§4.9e *Going back*)
 
 
 class MoveError(Exception):
@@ -405,3 +412,157 @@ def answer_teams(answers: Mapping[str, Any] | None) -> list[str]:
     """The teams the answers name, in their order: the ones step 7 writes stopped."""
     teams = (answers or {}).get("teams")
     return [str(t) for t in teams] if isinstance(teams, Mapping) else []
+
+
+# Going back (§4.9e *Going back*): what `ao switch-over undo` does to the files, with the host agents stopped
+
+
+def _homes(backup: Path) -> list[Path]:
+    """The backup's homes, by their path under it: the home's (`.`) and each container node's."""
+    names = {*FILES, LOGINS, TEAMS, SESSIONS}
+    found = {Path(".")}
+    for p in backup.rglob("*"):
+        rel = p.relative_to(backup)
+        if SESSIONS in rel.parts[:-1]:
+            continue
+        if p.name in names:
+            found.add(rel.parent)
+    return sorted(found)
+
+
+def _read_json(path: Path) -> dict[str, Any] | None:
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return got if isinstance(got, dict) else None
+
+
+def undo_refusal(
+    journal: Journal | None,
+    teams: Iterable[str] = (),
+    alive: Callable[[dict[str, Any]], bool] = lambda rec: False,
+    home: Path | None = None,
+) -> str | None:
+    """Why undo is refused, or None (§4.9e *Going back*): no window to undo; a team started since the cut-over,
+    read only where the journal holds step 7 — a team the move wrote (`teams`, the answers', and every team the
+    backup's record holds) whose record is not the one it wrote, `by` and `at` alike, or carries a started mark; a
+    session launched since the window began (a record the backup does not hold) that `alive` says is alive. A team
+    made since the window does not refuse it."""
+    root = home or paths.home()
+    if journal is None:
+        return "no switch-over window to undo: there is no journal"
+    if UNDOING in journal.done:
+        return None  # an undo killed part way: its files are half put back, and only running it again mends them
+    backup = backup_dir(root)
+    if not backup.is_dir():
+        return None  # a window stopped before its backup has changed nothing
+    if TEAMS_STEP in journal.done:
+        was = _read_json(backup / TEAMS) or {}
+        moved = dict.fromkeys([*teams, *(was.get("teams") or {})])
+        now = (_read_json(root / TEAMS) or {}).get("teams") or {}
+        wrote = {"at": journal.at, "by": "person"}
+        for team in moved:
+            entry = now.get(team)
+            if not isinstance(entry, Mapping) or entry.get("stopped") != wrote or entry.get("started"):
+                return (
+                    f"team {team} has been started since the cut-over: after the first Start the only way is "
+                    "forward, by fixing what is wrong (design §4.9e Going back)"
+                )
+    for where in _homes(backup):
+        held = {p.stem for p in (backup / where / SESSIONS).glob("*.json")}
+        for p in sorted((root / where / SESSIONS).glob("*.json")):
+            rec = _read_json(p)
+            if rec is not None and p.stem not in held and alive(rec):
+                return f"session {rec.get('name') or p.stem} was launched since the cut-over and is alive: end it first"
+    return None
+
+
+def undo_lost(home: Path | None = None) -> list[str]:
+    """What undo loses, for it to print before it asks (§4.9e *Going back*): each of a home's files that changed
+    since the backup was made, and each team the home's record holds that the backup's does not."""
+    root = home or paths.home()
+    backup = backup_dir(root)
+    if not backup.is_dir():
+        return []
+    out: list[str] = []
+    for where in _homes(backup):
+        for name in (*FILES, LOGINS):
+            now, was = root / where / name, backup / where / name
+            if name == LOGINS and not was.is_file():
+                continue  # the move's own, which undo removes
+            now_b = now.read_bytes() if now.is_file() else None
+            was_b = was.read_bytes() if was.is_file() else None
+            if now_b != was_b and not (name == "profiles.yml" and now_b is None):
+                out.append(f"{where / name}: changed since the window began")
+        now_t = (_read_json(root / where / TEAMS) or {}).get("teams") or {}
+        was_t = (_read_json(backup / where / TEAMS) or {}).get("teams") or {}
+        out += [f"team {t}: made since the window began" for t in now_t if t not in was_t]
+    return out
+
+
+def _seat_record(rec: Mapping[str, Any]) -> bool:
+    """A seat record the home wrote since the cut-over (§4.9d *How each one runs*): one that carries `builtin`, or a
+    director's, the record whose seat's trigger is `prompt` with no `builtin`."""
+    seat = rec.get("seat")
+    return bool(rec.get("builtin")) or (isinstance(seat, Mapping) and seat.get("trigger") == "prompt")
+
+
+def undo(home: Path | None = None, today: str | None = None) -> Path:
+    """Put the home back from the backup (§4.9e *Going back*), on a window that finished or one that stopped part way:
+    every file of the backup but the session records, for the home and each container node; `logins.yml` removed
+    where the backup held none, and a file the backup lacks removed; the marker removed; of each stored record the
+    backup holds, `profile`, `login` and `account` alone put back, so what a session wrote to its record since is
+    kept; a seat record made since (`_seat_record`) removed with its launch record (the home's alone so far: a node's
+    is the home's `launch/<id>@<node>.json`, not yet removed). The journal first holds `undo`, so a run killed part
+    way runs again past the refusals. Then the backup and the journal are moved aside to `undone-<date>/`, so a later
+    window starts from its first step. Returns where they went. The caller has read `undo_refusal`, printed
+    `undo_lost`, asked, and stopped the host agents."""
+    root = home or paths.home()
+    backup = backup_dir(root)
+    journal = Journal.load(journal_file(root))
+    if journal is not None and UNDOING not in journal.done:
+        journal.done.append(UNDOING)
+        journal.save(journal_file(root))
+    if backup.is_dir():
+        for where in _homes(backup):
+            into, was = root / where, backup / where
+            for name in (*FILES, LOGINS, TEAMS):
+                if (was / name).is_file():
+                    into.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(was / name, into / name)
+                else:
+                    (into / name).unlink(missing_ok=True)
+            for p in sorted((into / SESSIONS).glob("*.json")):
+                rec = _read_json(p)
+                if rec is None:
+                    continue
+                old = _read_json(was / SESSIONS / p.name)
+                if old is not None:
+                    for k in RECORD_FIELDS:
+                        if k in old:
+                            rec[k] = old[k]
+                        else:
+                            rec.pop(k, None)
+                    _atomic_write(p, json.dumps(rec, indent=1))
+                elif _seat_record(rec):
+                    p.unlink(missing_ok=True)
+                    (into / "launch" / p.name).unlink(missing_ok=True)
+        settings = root / "settings.yml"
+        if settings.is_file():
+            text = settings.read_text(encoding="utf-8")
+            kept = "".join(line for line in text.splitlines(keepends=True) if not MARKER.match(line))
+            if kept != text:
+                _atomic_write(settings, kept)
+        defs.commit("switch-over: undone, the home put back from its backup", home=root)
+    day = today or datetime.now(UTC).date().isoformat()
+    aside = switch_over_dir(root) / f"undone-{day}"
+    n = 2
+    while aside.exists():
+        aside = switch_over_dir(root) / f"undone-{day}-{n}"
+        n += 1
+    aside.mkdir(parents=True)
+    for p in (backup, journal_file(root)):  # the backup first: a journal left alone is undone again, a backup never
+        if p.exists():
+            os.replace(p, aside / p.name)
+    return aside
