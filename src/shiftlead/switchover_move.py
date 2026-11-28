@@ -64,6 +64,13 @@ def backup_dir(home: Path | None = None) -> Path:
     return switch_over_dir(home) / "before"
 
 
+def wrote_dir(home: Path | None = None) -> Path:
+    """`~/.shiftlead/switch-over/wrote/`: a copy of each host's `logins.yml` as step 5 wrote it, by the host's path
+    under the home, kept apart from the backup (whose every `logins.yml` undo puts back), so `undo_lost` can name each
+    login changed since (§4.9e *Going back*, TD-2355)."""
+    return switch_over_dir(home) / "wrote"
+
+
 def answers_hash(path: Path) -> str:
     """The answers file's hash, as the journal holds it: of its bytes, so any edit changes it."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -233,14 +240,19 @@ def login_entry(login: Login) -> dict[str, Any]:
     return entry
 
 
-def host_logins(made: Iterable[Login], home: Path | None = None) -> dict[str, Any]:
+def host_logins(made: Iterable[Login], home: Path | None = None, window: Path | None = None) -> dict[str, Any]:
     """Step 5's first half, for one host: `logins.yml` written with a login per folder `made` holds, then
     `profiles.yml` removed — in that order, so a run killed between the two finds the profiles in the backup's copy
     (the caller reads them there once the file is gone, §4.9e step 5). No folder is moved or renamed. A login the file
     holds already is kept as it is, so a run that resumes here writes what the first wrote and a host that held a
     `logins.yml` before the window keeps what the person wrote in it. The two files are committed at the home as one
-    change. Returns the file as written, which `records_moved` reads."""
+    change, and a copy of the file as written kept under `wrote_dir` of `window` (the home whose window it is; a
+    container node's host passes the home's, `home` being the node's), for `undo_lost`. Returns the file as written,
+    which `records_moved` reads."""
     root = home or paths.home()
+    window = window or root
+    if not root.is_relative_to(window):
+        raise MoveError(f"a container node's home lies under the home's, not at {root}")
     data = logins.load(root) or logins.empty()
     added = []
     for login in made:
@@ -249,7 +261,14 @@ def host_logins(made: Iterable[Login], home: Path | None = None) -> dict[str, An
             added.append(login.key)
     p = root / logins.LOGINS_FILE
     out = {part: {k: logins._clean(v) for k, v in sorted(data.get(part, {}).items())} for part in logins.empty()}
-    _atomic_write(p, yaml.safe_dump(out, sort_keys=False, allow_unicode=True))
+    text = yaml.safe_dump(out, sort_keys=False, allow_unicode=True)
+    # the copy first and once: a run killed between the two writes leaves no logins.yml without its copy, and a
+    # resumed step 5 keeps the first run's copy, so an edit made between the kill and the resume is still named
+    kept = wrote_dir(window) / root.relative_to(window) / logins.LOGINS_FILE
+    if not kept.is_file():
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write(kept, text)
+    _atomic_write(p, text)
     (root / PROFILES).unlink(missing_ok=True)
     words = ", ".join(added) or "none new"
     defs.commit(
@@ -518,19 +537,60 @@ def undo_refusal(
     return None
 
 
+def _logins_doc(path: Path) -> dict[str, Any] | None:
+    """A `logins.yml` read for `undo_lost`: its parts by name, None where there is no file; one that does not parse
+    raises `ValueError`."""
+    if not path.is_file():
+        return None
+    try:
+        raw = yamltext.load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        raise ValueError(str(e)) from e
+    if not isinstance(raw, Mapping):
+        raise ValueError("it is not a mapping")
+    return {part: dict(raw.get(part) or {}) if isinstance(raw.get(part), Mapping) else {} for part in logins.empty()}
+
+
+def _logins_lost(where: Path, now: Path, base: Path) -> list[str]:
+    """Each login of a host's `logins.yml` (`now`) added, changed, removed or forgotten since `base`, the file as
+    step 5 wrote it or, before step 5, as the backup holds it; each account added, changed or removed the same way."""
+    shown_at = where / LOGINS
+    try:
+        got, was = _logins_doc(now), _logins_doc(base)
+    except ValueError as e:
+        return [f"{shown_at}: cannot be read ({e}), and undo puts it back as it was"]
+    if got is None and was is None:
+        return []
+    got, was = got or logins.empty(), was or logins.empty()
+    out: list[str] = []
+    for part, word in (("logins", "login"), ("accounts", "account")):
+        for key in sorted({*was[part], *got[part]}):
+            if part == "logins" and key in got["forgotten"] and key not in was["forgotten"]:
+                out.append(f"{shown_at}: {word} {key} forgotten since the window began")
+            elif key not in was[part]:
+                out.append(f"{shown_at}: {word} {key} added since the window began")
+            elif key not in got[part]:
+                out.append(f"{shown_at}: {word} {key} removed since the window began")
+            elif was[part][key] != got[part][key]:
+                out.append(f"{shown_at}: {word} {key} changed since the window began")
+    return out
+
+
 def undo_lost(home: Path | None = None) -> list[str]:
     """What undo loses, for it to print before it asks (§4.9e *Going back*): each of a home's files that changed
-    since the backup was made, and each team the home's record holds that the backup's does not."""
+    since the backup was made, each login and account of a host's `logins.yml` changed since the move wrote it
+    (`_logins_lost`, against `wrote_dir`'s copy, else the backup's), and each team the home's record holds that the
+    backup's does not."""
     root = home or paths.home()
     backup = backup_dir(root)
     if not backup.is_dir():
         return []
     out: list[str] = []
     for where in _homes(backup):
-        for name in (*FILES, LOGINS):
+        wrote = wrote_dir(root) / where / LOGINS
+        out += _logins_lost(where, root / where / LOGINS, wrote if wrote.is_file() else backup / where / LOGINS)
+        for name in FILES:
             now, was = root / where / name, backup / where / name
-            if name == LOGINS and not was.is_file():
-                continue  # the move's own, which undo removes
             now_b = now.read_bytes() if now.is_file() else None
             was_b = was.read_bytes() if was.is_file() else None
             if now_b != was_b and not (name == "profiles.yml" and now_b is None):
@@ -602,7 +662,8 @@ def undo(home: Path | None = None, today: str | None = None) -> Path:
         aside = switch_over_dir(root) / f"undone-{day}-{n}"
         n += 1
     aside.mkdir(parents=True)
-    for p in (backup, journal_file(root)):  # the backup first: a journal left alone is undone again, a backup never
+    # the backup first: a journal left alone is undone again, a backup never; the move's copies of what it wrote with it
+    for p in (backup, wrote_dir(root), journal_file(root)):
         if p.exists():
             os.replace(p, aside / p.name)
     return aside
