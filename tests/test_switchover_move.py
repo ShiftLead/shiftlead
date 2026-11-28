@@ -607,6 +607,17 @@ def test_undo_is_refused_while_a_session_launched_since_on_a_container_node_live
     assert "boxed was launched since the cut-over" in sm.undo_refusal(journal, ["ao-grind"], alive=alive, home=home)
 
 
+def test_undo_is_refused_for_a_live_session_launched_since_under_an_id_the_backup_holds(home, tmp_path, monkeypatch):
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    _rec(sm.backup_dir(home) / "sessions", "ao-r-w", state="closed", profile="paul", created="2026-11-20T10:00:00Z")
+    alive = lambda rec: rec.get("state") == "working"  # noqa: E731
+    _rec(home / "sessions", "ao-r-w", state="working", profile="paul", created="2026-11-20T10:00:00Z")
+    assert sm.undo_refusal(journal, ["ao-grind"], alive=alive, home=home) is None, "the record the backup holds"
+    _rec(home / "sessions", "ao-r-w", state="working", profile="paul", login="claude-code:paul",
+         created="2026-11-29T08:00:00Z")  # fmt: skip
+    assert "ao-r-w was launched since the cut-over" in sm.undo_refusal(journal, ["ao-grind"], alive=alive, home=home)
+
+
 def test_undo_lists_what_it_loses(home, tmp_path, monkeypatch):
     _window(home, tmp_path, monkeypatch)
     rec = json.loads((home / "host.json").read_text())

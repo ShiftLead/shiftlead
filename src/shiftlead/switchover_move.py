@@ -576,7 +576,8 @@ def undo_refusal(
     """Why undo is refused, or None (§4.9e *Going back*): no window to undo; a team started since the cut-over,
     read only where the journal holds step 7 — a team the move wrote (`teams`, the answers', and every team the
     backup's record holds) whose record is not the one it wrote, `by` and `at` alike, or carries a started mark; a
-    session launched since the window began (a record the backup does not hold) that `alive` says is alive. A team
+    session launched since the window began (a record the backup does not hold, or holds with another `created`, a
+    session made again under that id) that `alive` says is alive. A team
     made since the window does not refuse it."""
     root = home or paths.home()
     if journal is None:
@@ -599,10 +600,11 @@ def undo_refusal(
                     "forward, by fixing what is wrong (design §4.9e Going back)"
                 )
     for where in _homes(backup):
-        held = {p.stem for p in (backup / where / SESSIONS).glob("*.json")}
+        # a record replaced or resumed under an id the backup holds is a new one: its `created` is not the copy's
+        held = {p.stem: (_read_json(p) or {}).get("created") for p in (backup / where / SESSIONS).glob("*.json")}
         for p in sorted((root / where / SESSIONS).glob("*.json")):
             rec = _read_json(p)
-            if rec is not None and p.stem not in held and alive(rec):
+            if rec is not None and (p.stem not in held or rec.get("created") != held[p.stem]) and alive(rec):
                 return f"session {rec.get('name') or p.stem} was launched since the cut-over and is alive: end it first"
     return None
 
