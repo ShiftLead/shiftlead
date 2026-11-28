@@ -2681,7 +2681,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      it is the gate's own trust. It starts only while the registry checkout is on `origin/<default>`
      with a clean tree, since `precheck.py` reads the command from the tree it runs in, and only while
      no precheck of the repo runs, main's or another PR's (*The precheck on main*: one at a time); an
-     untracked file stops it still, a wait TD-2314's standing does not cover. A pass
+     untracked file stops it still (its own clean-tree test, apart from main's precheck's), a wait TD-2314's standing does not cover. A pass
      that finds it cannot start, or finds the run going, waits: no reading, not counted toward
      `SYNC_TRIES`, the pass going on to the next repo, so no task is held and no repo's cover lapses
      behind it. The run's verdict is the status the gate reads on a later pass, whatever its exit
