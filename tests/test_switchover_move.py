@@ -1080,3 +1080,54 @@ def test_step_two_refuses_on_an_ssh_node_not_switched_before_the_agents_stop(tod
     with pytest.raises(sm.MoveError, match="ssh node is not switched"):
         sm.run(steps, answers, today, now=NOW)
     assert agents.calls == [] and (today / "profiles.yml").is_file()
+
+
+def _node_window(h, agents, wrap=None, nodes=None):
+    answers = h / "switch-over" / "answers.yml"
+
+    def at(root):
+        return sm.reading_at(root, answers, host="h", repos=[], home=h, nodes=nodes)
+
+    steps = sm.window(answers, lambda: at(h), at, agents.stop, agents.start, host="h", home=h, nodes=nodes)
+    return [wrap(s) if wrap else s for s in steps], answers
+
+
+def _with_node(h):
+    from types import SimpleNamespace
+
+    node = h / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    (node / "profiles.yml").write_text("profiles: {box: {config_dir: /shiftlead/profiles/box}}\n")
+    _rec(node / "sessions", "n1", adapter="claude-code", profile="box", state="exited")
+    doc = yaml.safe_load((h / "switch-over" / "answers.yml").read_text())
+    doc["hosts"]["box"] = {"logins": {"claude-code:/shiftlead/profiles/box": {"name": "box"}}}
+    (h / "switch-over" / "answers.yml").write_text(yaml.safe_dump(doc))
+    bare = h / "nodes" / "bare"  # declared, its home never made
+    return node, {"box": SimpleNamespace(node_dir=node.parent), "bare": SimpleNamespace(node_dir=bare)}
+
+
+@pytest.mark.parametrize("killed", [None, "logins"])
+def test_a_container_nodes_logins_and_records_are_moved_and_a_node_with_no_home_is_passed_over(today, killed):
+    node, nodes = _with_node(today)
+
+    def kill_after(step):
+        if step.name != killed:
+            return step
+
+        def go(journal):
+            step.run(journal)
+            raise OSError("killed")
+
+        return sm.Step(step.name, go)
+
+    steps, answers = _node_window(today, _Agents(), kill_after, nodes)
+    if killed:
+        with pytest.raises(sm.MoveError, match="killed"):
+            sm.run(steps, answers, today, now=NOW)
+        steps, _ = _node_window(today, _Agents(), nodes=nodes)
+    sm.run(steps, answers, today, now=NOW)
+    assert not (node / "profiles.yml").exists() and (sm.backup_dir(today) / "nodes/box/home/profiles.yml").is_file()
+    assert list(logins_mod.load(node)["logins"]) == ["claude-code:box"]
+    rec = json.loads((node / "sessions" / "n1.json").read_text())
+    assert (rec["login"], rec["profile"]) == ("claude-code:box", "box")
+    assert not (today / "nodes" / "bare").exists(), "a node whose home was never made gets no file"

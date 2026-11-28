@@ -566,7 +566,9 @@ def reading_at(
     """The check read of the home as it was: `org.yml`, `settings.yml` and `profiles.yml` from `root` (the backup,
     so a run that resumes at step 6 plans from the files the window found, not the ones it wrote), each container
     node's profiles where `profiles_read` finds them, and no record or team record, so no blocker of the day.
-    `aggregate` adds the repos' teams to the org file's (`ao org`'s aggregate), as the check's org has them."""
+    `aggregate` adds the repos' teams to the org file's (`ao org`'s aggregate), as the check's org has them. `home`
+    is the window's home, the one `window` was given: a node's profiles are found in its backup by their path under
+    it."""
     from shiftlead import org as orgmod
     from shiftlead import profiles as profiles_mod
     from shiftlead import switchover
@@ -641,6 +643,8 @@ def window(
         _beforehand(blockers, "logins")
         records_moved(made, root / SESSIONS, host_logins(made, root))
         for name, where in node_homes.items():
+            if not where.is_dir() or not profiles_read(where / PROFILES, root).is_file():
+                continue  # a node with no profiles, live or backed up, has no login to make and no file to write
             got = node_made.get(name, [])
             records_moved(got, where / SESSIONS, host_logins(got, where, window=root))
 
