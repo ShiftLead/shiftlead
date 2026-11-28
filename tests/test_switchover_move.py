@@ -571,6 +571,45 @@ def test_undo_lists_what_it_loses(home, tmp_path, monkeypatch):
     assert not any("profiles.yml" in line or "logins.yml" in line for line in got), "the move's own changes"
 
 
+def test_undo_names_each_login_changed_since_the_move_wrote_them(home, tmp_path, monkeypatch):
+    """TD-2355: a home of the first shape holds no `logins.yml` at the backup, so the move's copy of what it wrote is
+    what a login added, changed, removed or forgotten since is read against."""
+    import yaml
+
+    _window(home, tmp_path, monkeypatch)
+    kept = sm.wrote_dir(home) / "logins.yml"
+    assert kept.read_bytes() == (home / "logins.yml").read_bytes(), "step 5 keeps what it wrote"
+    assert not (sm.backup_dir(home) / "logins.yml").exists(), "and not in the backup, which undo puts back"
+    doc = yaml.safe_load((home / "logins.yml").read_text())
+    first, second = sorted(doc["logins"])
+    doc["logins"]["claude-code:added-since"] = {"folder": str(tmp_path / "new")}
+    doc["logins"][first] = {**doc["logins"][first], "label": "renamed"}
+    doc["forgotten"][second] = doc["logins"].pop(second)
+    (home / "logins.yml").write_text(yaml.safe_dump(doc))
+    got = sm.undo_lost(home)
+    assert "logins.yml: login claude-code:added-since added since the window began" in got
+    assert f"logins.yml: login {first} changed since the window began" in got
+    assert f"logins.yml: login {second} forgotten since the window began" in got
+    (home / "logins.yml").write_text("logins: [")
+    assert "logins.yml: cannot be read" in " ".join(sm.undo_lost(home))
+    aside = sm.undo(home, today="2026-11-29")
+    assert (aside / "wrote" / "logins.yml").is_file() and not sm.wrote_dir(home).exists(), "moved aside with it"
+
+
+def test_a_container_nodes_logins_are_kept_by_its_path_and_named_against_the_copy(home, tmp_path):
+    node = home / "nodes" / "box" / "home"
+    (node / "sessions").mkdir(parents=True)
+    sm.back_up(home, [node])
+    sm.host_logins(_made(tmp_path), node, window=home)
+    assert (sm.wrote_dir(home) / "nodes/box/home/logins.yml").is_file()
+    assert sm.undo_lost(home) == [], "the move's own logins are no loss"
+    text = (node / "logins.yml").read_text().replace("logins:\n", "logins:\n  grok:later: {folder: /shiftlead/x}\n", 1)
+    (node / "logins.yml").write_text(text)
+    assert sm.undo_lost(home) == ["nodes/box/home/logins.yml: login grok:later added since the window began"]
+    with pytest.raises(sm.MoveError, match="lies under the home's"):
+        sm.host_logins(_made(tmp_path), tmp_path / "elsewhere", window=home)
+
+
 def test_undo_on_a_window_killed_before_its_backup_moves_the_journal_aside(home):
     sm.Journal("h", "2026-11-28T21:05:00Z", ["check"]).save(sm.journal_file(home))
     (home / "settings.yml").write_text("a: 1\n")
