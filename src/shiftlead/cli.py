@@ -5705,10 +5705,13 @@ def cmd_switch_over_check(args: argparse.Namespace) -> int:
         flights = switchover.in_flight(_repo_readings(), org)
         records = switchover.stored_records()
         asks = switchover.first_shape_asks(records)
-        # of the day (§4.9e *Blockers*): the check prints them and still exits zero; the move refuses on them
+        # of the day (§4.9e *Blockers*): the check prints them and still exits zero; the move refuses on them. The
+        # home's team record is read only where it stands (`HostStore` makes its directory); an ssh node's
+        # `switched` is the move's step 1 to read from the home, a later slice of TD-2072
         from sessionorc.store import HostStore
 
-        blockers += switchover.day_blockers(HostStore().load()["teams"], records)
+        host_teams = HostStore().load()["teams"] if paths.host_file().is_file() else {}
+        blockers += switchover.day_blockers(host_teams, records)
     lines = switchover.report(host, made, blockers, plans, builtins, director, flights, asks, node_made=node_made)
     print("\n".join(lines))
     return 1 if any(not b.day for b in blockers) else 0

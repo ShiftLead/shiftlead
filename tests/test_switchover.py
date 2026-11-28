@@ -1335,3 +1335,17 @@ def test_the_check_prints_the_blockers_of_the_day_and_still_exits_zero(home, tmp
     day = out.split("to do on the day\n", 1)[1]
     assert "  team grind: is started" in day and "  session m: is live and not the person's own" in day
     assert (home / "host.json").read_bytes() == before, "read, never written"
+    own = Rec("o", unattended=False, by_person=True)
+    (home / "sessions" / "ao-o.json").write_text(json.dumps(own.to_dict()))
+    gone = Rec("g", superseded_by="ao-m")
+    (home / "sessions" / "ao-g.json").write_text(json.dumps(gone.to_dict()))
+    cli.main(["switch-over", "check"])
+    day = capsys.readouterr().out.split("to do on the day\n", 1)[1]
+    assert "session o:" not in day and "session g:" not in day, "the person's own and a superseded one block nothing"
+
+
+def test_the_check_on_a_home_with_no_team_record_makes_no_directory(tmp_path, monkeypatch, capsys):
+    bare = tmp_path / "bare"
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(bare))
+    cli.main(["switch-over", "check"])
+    assert not bare.exists(), "read, never made"
