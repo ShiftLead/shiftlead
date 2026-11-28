@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from test_stage_start import assert_told_which_wins, with_person
 
 from shiftlead import flow3, stage_job, stage_job_start, stage_start, teams
 
@@ -365,9 +366,7 @@ def test_a_seat_the_sets_reading_does_not_name_starts_nothing(world, monkeypatch
 
 
 @pytest.mark.parametrize("record", [BOARD, PR])
-def test_a_job_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world, record):
+def test_a_job_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world, monkeypatch, record):
     """§4.9c *The person's own rules under a flow* (TD-2220)."""
-    p = made(world, record).launch.prompt
-    sentence = "Where these and the rest of what you are told disagree — your brief among it — the later wins"
-    assert p.count(sentence) == 1
-    assert p.index("## Your own rules") < p.index(sentence) < p.index("## This repo's rules") < p.index("## Your brief")
+    person = with_person(monkeypatch, world[2])
+    assert_told_which_wins(made(world, record).launch.prompt, person)

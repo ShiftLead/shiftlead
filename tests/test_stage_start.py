@@ -461,18 +461,42 @@ def test_a_stage_whose_name_is_not_its_key_finds_its_pick_by_key(world, monkeypa
     assert (calls[-1][1]["login"], calls[-1][1]["seat_model"]) == ("claude-code:spare", model)
 
 
-WHICH_WINS = "Where these and the rest of what you are told disagree — your brief among it — the later wins"
+# the whole paragraph, its never-do clause and the host agent's sentence among it (TD-2344): a test that matched
+# its opening words alone let either go unnoticed
+WHICH_WINS = (
+    "What follows are the two parts of what you are told that did not ship with shiftlead: first the person's own "
+    "rules, from their agent-cadence layer (`none` means they added nothing), then this repo's own part. **Where "
+    "these and the rest of what you are told disagree — your brief among it — the later wins — the repo's over the "
+    "person's, and both over the rest — except that they may add to what you are told never to do, and never take "
+    "from it.** What the host agent enforces is not words, and no brief moves it."
+)
+PERSON_RULE = "MINE: read the tests first"
+
+
+def with_person(monkeypatch, tmp_path) -> str:
+    """A person's layer part for every start (§4.8 *The person's own additions*): the text it hands the brief."""
+    layer = tmp_path / "layer"
+    (layer / "shiftlead" / "briefs").mkdir(parents=True)
+    (layer / "shiftlead" / "briefs" / "any.md").write_text(PERSON_RULE + "\n")
+    part = {"path": str(layer / "shiftlead" / "briefs" / "any.md"), "ref": None, "root": str(layer), "head": None}
+    monkeypatch.setattr(teams, "_person", lambda *_a: ([part], False))
+    return PERSON_RULE
+
+
+def assert_told_which_wins(p: str, person: str) -> None:
+    """The paragraph once, under *Your own rules*, before the person's part and the repo's (§4.9c *The person's own
+    rules under a flow*, TD-2220)."""
+    assert p.count(WHICH_WINS) == 1
+    order = [p.index(s) for s in ("## Your own rules", WHICH_WINS, person, "## This repo's rules", "## Your brief")]
+    assert order == sorted(order)
 
 
 @pytest.mark.parametrize(
     ("flow", "key"), [("design-wise", "design"), ("build-review", "build"), ("build-review", "review")]
 )
-def test_a_stage_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world, flow, key):
-    """§4.9c *The person's own rules under a flow* (TD-2220): the members' sentence stands once under *Your own
+def test_a_stage_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world, monkeypatch, flow, key):
+    """§4.9c *The person's own rules under a flow* (TD-2220): the members' paragraph stands once under *Your own
     rules*, before the person's part and the repo's, in the stage template and in the reviewer's a review stage
     composes from."""
-    p = made(world, builtin(flow), key).launch.prompt
-    assert p.count(WHICH_WINS) == 1
-    assert (
-        p.index("## Your own rules") < p.index(WHICH_WINS) < p.index("## This repo's rules") < p.index("## Your brief")
-    )
+    person = with_person(monkeypatch, world[2])
+    assert_told_which_wins(made(world, builtin(flow), key).launch.prompt, person)

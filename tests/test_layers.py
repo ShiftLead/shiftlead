@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from test_stage_start import WHICH_WINS
 
 from sessionorc import brief as brief_mod
 from sessionorc import cadence
@@ -333,11 +334,10 @@ def test_a_reviewer_member_is_told_once_which_of_the_persons_and_the_repos_rules
     cfg = repoconfig.load(tmp_path)
     parts = layers.brief_parts("reviewer", two_layers)
     text, _ = repoconfig.resolve_role(cfg, "reviewer").compose(["TD-001"], person=parts)
-    sentence = "Where these and the rest of what you are told disagree — your brief among it — the later wins"
-    assert text.count(sentence) == 1
+    assert text.count(WHICH_WINS) == 1  # the whole paragraph (TD-2344)
     order = [
         text.index("## Your own rules"),
-        text.index(sentence),
+        text.index(WHICH_WINS),
         text.index("mine: read the tests first"),
         text.index("## This repo's rules"),
     ]

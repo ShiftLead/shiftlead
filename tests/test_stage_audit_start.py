@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from test_stage_start import assert_told_which_wins, with_person
 
 from shiftlead import flow3, stage_audit_start, stage_start, teams
 
@@ -76,9 +77,7 @@ def test_an_audit_the_flow_does_not_have_is_refused(world):
         made(world, "Code audit")
 
 
-def test_an_audit_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world):
+def test_an_audit_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world, monkeypatch):
     """§4.9c *The person's own rules under a flow* (TD-2220)."""
-    p = made(world).launch.prompt
-    sentence = "Where these and the rest of what you are told disagree — your brief among it — the later wins"
-    assert p.count(sentence) == 1
-    assert p.index("## Your own rules") < p.index(sentence) < p.index("## This repo's rules") < p.index("## Your brief")
+    person = with_person(monkeypatch, world[2])
+    assert_told_which_wins(made(world).launch.prompt, person)
