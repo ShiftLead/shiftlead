@@ -2020,17 +2020,20 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   checkout stopped `auto` for two days, 2026-11-24 to 11-26) stops no person's press. Under `auto` an
   untracked file stops nothing; a branch or a changed tracked file still waits the policy through (2),
   since the precheck on main asks the checkout (*The precheck on main*, *When*) and main's checks stay
-  `unknown` meanwhile, and a wait that stands names it (*A wait that stands is told*); the tree is a person's,
+  `unknown` meanwhile, and a wait that stands names it (*A wait that stands is told*); the person's tree is theirs,
   and the policy reads it and never makes it — no checkout, no reset, nothing beyond the fetch. **The
   block is main's too**: whether the repo has a `promote:` block, and its `run`, `check` and `smoke`, are
   read from main's head (`git show origin/main:.shiftlead.yml`, after the pass's fetch), never from the checkout's file, so a
   branch checked out there whose file has no block, or a broken one, neither hides the repo's row nor
-  changes what runs (TD-2314); no `origin/main` yet, or no `.shiftlead.yml` at main's head, is no block
+  changes what `run` and `smoke` are and the text of `check` (TD-2314; `check` still runs in the checkout,
+  so a `check` naming a repo-relative script runs the checkout's copy of it — this repo's names the live
+  venv's path); no `origin/main` yet, or no `.shiftlead.yml` at main's head, is no block
   (no row, as for a repo without one), and a block that main's head itself cannot use is logged and the
   repo skipped, as ever. A promote's `run` is read from its tree, the file that is installed (*How it
   reaches `run`*), and the smoke's rollback (*The smoke*) keeps main's head's. **A tree that cannot be made** (`make_tree` fails: git refuses the worktree, the disk is
   full) is a failure at main's head under `auto` — `failed.json` with `blocks` main's head, the *failed*
-  note, retried when main moves, never a raise out of the pass — and a person's press is refused in
+  note, retried by `auto` only when main moves, as any failure is, its row's **Promote** the retry before
+  that, never a raise out of the pass — and a person's press is refused in
   words, *promote `<repo>` failed to start — <why>*, with no intent left;
   **(2) checks green**; **(3) nothing in flight** for that repo, and for the policy,
   **no failure standing at the commit it would start** — a failure blocks only the commit it failed at
@@ -2110,14 +2113,17 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   pair by hand stays the fallback while the agent is down.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
-  never ends. So once main has been ahead of live for **`PROMOTE_STALE`** (two hours, four times
-  `PROMOTE_MAX_WAIT`) by `ahead_since`, with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
-  the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the `ahead_since` it counts from, or `seen` while live or main is unread,
+  never ends. So once main is ahead of live and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
+  `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
+  the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
   on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*), or *waiting for a live
-  reading — <check's reason>* while `check` is not answering. While live or main is unread there is no
-  `ahead_since`, so the bound counts from `stale.json`'s **`seen`**, the first `auto` pass that found
-  either unread, written then and cleared when both read. A wait whose `unmet` names
+  reading — <check's reason>* while `check` is not answering. **`since`** is the later of `ahead_since`
+  and `stale.json`'s **`seen`**, the first `auto` pass that found the policy not starting — main ahead with
+  a precondition unmet, or live or main unread (no `ahead_since`, so `seen` alone) — written then and
+  cleared when the wait ends (a run starts, live catches up): so turning `auto` on, ending a hold or
+  clearing a failure while main is days ahead stands only two hours of `auto`'s own waiting later, never
+  at once. A wait whose `unmet` names
   nothing starts a run, so a standing wait always has a `why`; one whose start fails is a failure at
   main's head (*A tree that cannot be made*, above), drawn as a failure. The row moves to **Needs you**, counted,
   reading *· auto has not promoted for <age> — <why>*, and one `system` note goes to the person inbox
@@ -2133,7 +2139,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   taken, so the standing wakes the row once: in the step that sends the note, the policy drops
   `promote:<repo>`'s snooze and writes `woken` beside `told_at` in `stale.json`, since a snooze taken
   before was taken on a wait of minutes; one taken after holds as on any row, and the standing row is
-  snoozable as the FYI one is. The note is sent whatever the
+  snoozable through the row's own Snooze ▾, as any counted row is. The note is sent whatever the
   snooze, since it is the one word that outlives the row. With `auto: false` the row
   is under *Needs you* already, and nothing is added.
   **The live ref (TD-1437).** For each repo with a `promote:` block, the home keeps a tag on the
