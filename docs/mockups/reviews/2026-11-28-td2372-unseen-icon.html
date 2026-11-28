@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TD-2372 Unseen mark on a Focus tab icon</title>
+<style>
+/* design §4.5 *A tab's icon* (TD-2372): candidates for the unseen mark drawn over a Focus tab's state tile,
+   beside the tiles as they are today. */
+body { background: #f4f5f7; color: #1c2128; font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px 16px 40px; }
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+h1 { font-size: 21px; margin: 0; } p { margin: 0; max-width: 90ch; color: #4b5563; font-size: 14px; }
+.strip { border: 1px solid #dfe3e8; border-radius: 6px; overflow: hidden; }
+.chrome { display: flex; flex-wrap: nowrap; gap: 1px; padding: 6px 6px 0; }
+.chrome.light { background: #dee1e6; --tab: #eceef0; --fg: #1f2328; }
+.chrome.dark { background: #1f2125; --tab: #2a2c30; --fg: #e8eaed; }
+.tab { display: flex; align-items: center; gap: 8px; width: 150px; padding: 7px 10px; background: var(--tab); color: var(--fg); border-radius: 8px 8px 0 0; font-size: 12px; white-space: nowrap; overflow: hidden; margin-bottom: 4px; }
+.tab.narrow { width: 44px; }
+.tab svg { width: 16px; height: 16px; flex: none; } .tab span { overflow: hidden; text-overflow: ellipsis; }
+.row { display: grid; grid-template-columns: 230px 1fr; gap: 12px; align-items: center; }
+.ladder { display: flex; gap: 16px; align-items: end; }
+.sizes { display: flex; gap: 6px; align-items: end; padding: 6px; border-radius: 4px; background: #fff; }
+.sizes.dk { background: #1f2125; }
+.s16 { width: 16px; height: 16px; } .s32 { width: 32px; height: 32px; } .s64 { width: 64px; height: 64px; }
+.lbl b { display: block; } .lbl small { color: #6b7280; font-size: 12px; }
+</style>
+<main>
+  <h1>TD-2372 — the unseen mark on a Focus tab's icon</h1>
+  <p>Today a Focus tab's tile says the session's state but not whether it holds a turn the person has not seen: its title says <code>· unseen</code>, which a crowded strip cuts off. Each candidate below puts one mark in the tile's top-right corner, over whichever state tile it shows. The ladders draw it on the idle, working, needs-you, working-on-its-own and exited tiles at 16, 32 and 64 px. In each strip the first, third and fifth tabs carry the mark and the others do not; the last row is the same strip squeezed to icons alone, as a crowded browser draws it. Light strip, then dark.</p>
+  <div id="root" style="display:grid;gap:26px"></div>
+</main>
+<script>
+const tile = (fill, edge, glyph, ew = 1, mark = "") =>
+  `<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><rect x=".5" y=".5" width="15" height="15" rx="3.5" fill="${fill}" stroke="${edge}" stroke-width="${ew}"/><g transform="translate(8 8) scale(0.8) translate(-8 -8)">${glyph}</g>${mark}</svg>`;
+const E = "rgba(0,0,0,.18)", G = "#16a34a";
+const WAVE = (c) => `<path d="M2.8 8.6c1.3-3.6 3.9-3.6 5.2 0s3.9 3.6 5.2 0" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+const S = {
+  idle: ["idle", "#2563eb", E, `<path d="M3.4 5 6.4 8 3.4 11M8.4 11.6h4.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`, 1],
+  working: ["working", G, E, WAVE("#fff"), 1],
+  needs: ["needs you", "#f59e0b", E, `<path d="M8 3.2 13.2 12.4H2.8Z" fill="#1c2128"/>`, 1],
+  own: ["working · 1 shell", "#dcfce7", G, WAVE(G), 1.4],
+  exited: ["exited", "#9ca3af", E, `<circle cx="8" cy="8" r="4.6" fill="none" stroke="#1c2128" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.2 1.8"/>`, 1],
+};
+const t = (k, mark = "") => { const [, f, e, g, w] = S[k]; return tile(f, e, g, w, mark); };
+const C = [
+  { name: "A · White dot, dark edge (recommended)", note: "a white disc ringed in near-black: reads on blue, green, amber and grey alike, and on both strips",
+    mark: `<circle cx="12.6" cy="3.4" r="3" fill="#fff" stroke="#1c2128" stroke-width="1.2"/>` },
+  { name: "B · Accent blue, white ring", note: "the unseen chip's own blue, set apart from the blue idle tile by a white ring",
+    mark: `<circle cx="12.6" cy="3.4" r="3" fill="#2563eb" stroke="#fff" stroke-width="1.4"/>` },
+  { name: "C · Red badge, white ring", note: "the notification badge other apps use: loudest, but red means nothing else in the design",
+    mark: `<circle cx="12.6" cy="3.4" r="3" fill="#dc2626" stroke="#fff" stroke-width="1.4"/>` },
+  { name: "D · Folded corner", note: "the tile's top-right corner turned down in white, a page not yet read",
+    mark: `<path d="M10 .5h2A3.5 3.5 0 0 1 15.5 4v2z" fill="#fff" stroke="#1c2128" stroke-width=".9" stroke-linejoin="round"/>` },
+];
+const tabs = [["designer-ao-1", "idle", 1], ["techlead-ao-1", "idle", 0], ["paul-scratch", "working", 1], ["grinder-ao-2", "own", 0], ["▲ docs-audit", "needs", 1], ["review", "exited", 0]];
+const strip = (cls, m, narrow) => `<div class="chrome ${cls}">${tabs.map(([n, k, u]) =>
+  `<div class="tab${narrow ? " narrow" : ""}">${t(k, u ? m : "")}<span>${n} · ${S[k][0]}${u ? " · unseen" : ""}</span></div>`).join("")}</div>`;
+const ladder = (m) => `<div class="ladder">${["", "dk"].map((d) => `<div class="sizes ${d}">${["idle", "working", "needs", "own", "exited"].map((k) => ["s16", "s32"].map((s) => `<span class="${s}">${t(k, m)}</span>`).join("")).join("")}<span class="s64">${t("idle", m)}</span></div>`).join("")}</div>`;
+let h = `<div class="row"><div class="lbl"><b>Today</b><small>no mark: seen and unseen tabs look the same</small></div>${ladder("")}</div><div class="strip">${strip("light", "", false)}${strip("dark", "", false)}</div>`;
+for (const c of C) h += `<section style="display:grid;gap:8px"><div class="row"><div class="lbl"><b>${c.name}</b><small>${c.note}</small></div>${ladder(c.mark)}</div><div class="strip">${strip("light", c.mark, false)}${strip("dark", c.mark, false)}${strip("light", c.mark, true)}${strip("dark", c.mark, true)}</div></section>`;
+document.getElementById("root").innerHTML = h;
+document.querySelectorAll(".s16 svg,.s32 svg,.s64 svg").forEach((s) => { s.setAttribute("width", "100%"); s.setAttribute("height", "100%"); });
+</script>
