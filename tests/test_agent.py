@@ -8,7 +8,7 @@ import stat
 import subprocess
 import threading
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -1486,10 +1486,17 @@ async def test_a_stop_time_only_binds_an_unattended_session(agent, tmp_path):
         with pytest.raises(AgentError, match="not a time"):
             await person.call("set_stop", id=sid, run_until="six o'clock")
         await person.call("set_mode", id=sid, unattended=True)
-        s = await person.call("set_stop", id=sid, run_until="2026-09-14T06:00:00+02:00", wrapup_prompt="stop")
-        assert s["run_until"] == "2026-09-14T04:00:00Z"  # normalised to UTC, whatever the caller sent
+        # a day ahead of the clock, given in a non-UTC offset (TD-2345: a fixed date passed, and two
+        # ticks then wrapped the session up and stopped it)
+        ahead = (datetime.now(UTC) + timedelta(days=1)).replace(microsecond=0)
+        given = ahead.astimezone(timezone(timedelta(hours=2))).isoformat()
+        s = await person.call("set_stop", id=sid, run_until=given, wrapup_prompt="stop")
+        assert s["run_until"] == ahead.strftime("%Y-%m-%dT%H:%M:%SZ")  # normalised to UTC, whatever the caller sent
         await agent.tick()
-        assert (await person.call("get", id=sid))["state"] != "exited"  # not yet: the time is ahead
+        await agent.tick()
+        got = await person.call("get", id=sid)
+        assert got["state"] != "exited"  # not yet: the time is ahead
+        assert got["wrapup_sent_at"] is None  # and nothing was sent ahead of it
         s = await person.call("set_stop", id=sid)  # no time clears it
         assert s["run_until"] is None and s["wrapup_sent_at"] is None
         await person.call("kill", id=sid)
