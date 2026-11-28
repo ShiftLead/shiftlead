@@ -1004,8 +1004,8 @@ HELP: tuple[Help, ...] = (
         "Tools page: a login",
         (
             "Takes this login off the page and leaves its folder on disk; adding that folder again takes back its "
-            "name. Refused, naming them, while a session runs on it or a team's or built-in set's list names it. Its "
-            "ended sessions read nothing until the folder is added again."
+            "name. Refused, naming them, while a session runs on it or a team's, a built-in set's or the director's "
+            "list or a team's schedule names it. Its ended sessions read nothing until the folder is added again."
         ),
     ),
     Help(
