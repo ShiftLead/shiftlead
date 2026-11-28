@@ -1298,3 +1298,40 @@ def test_check_host_answers_on_a_home_writes_nothing(home, tmp_path, capsys):
     assert cli.main(["switch-over", "check", "--host", "--answers"]) == 1
     assert "an ssh node's" in capsys.readouterr().err
     assert not (home / "switch-over").exists(), "the home's answers file is the whole one, written by --answers alone"
+
+
+# -- blockers of the day (§4.9e *Blockers*) ----------------------------------------------------------------------------
+
+
+def test_day_blockers_are_a_started_team_a_live_session_not_the_persons_and_an_ssh_node_not_switched():
+    teams = {"grind": {"started": {"since": "x", "by": "person"}}, "docs": {"stopped": {"at": "y", "by": "person"}}}
+    member, seat = Rec("m"), Rec("s", builtin="techlead")
+    gone = Rec("g", state="exited")
+    own = Rec("o", unattended=False, by_person=True)
+    got = switchover.day_blockers(
+        teams, {r.id: r for r in (member, seat, gone, own)}, nodes={"far": False, "lost": None, "near": True}
+    )
+    assert all(b.day for b in got), "every one is of the day: the check still exits zero"
+    assert [(b.where, b.what) for b in got] == [
+        ("team grind", "is started"),
+        ("session m", "is live and not the person's own"),
+        ("session s", "is live and not the person's own"),
+        ("host far", "is not switched"),
+        ("host lost", "does not answer and has no earlier report"),
+    ], "a stopped team, an exited session, the person's own and a switched node block nothing"
+    assert switchover.day_blockers({}, {member.id: member}, alive=lambda _r: False) == []
+
+
+def test_the_check_prints_the_blockers_of_the_day_and_still_exits_zero(home, tmp_path, capsys):
+    (home / "profiles.yml").write_text(f"profiles:\n  p: {{config_dir: {tmp_path / 'a'}}}\n")
+    team = {"repo": "r", "manager": {"role": "person"}, "members": [{"role": "grinder"}]}
+    (home / "org.yml").write_text(yaml.safe_dump({"teams": {"grind": team}}))
+    (home / "sessions").mkdir()
+    (home / "sessions" / "ao-m.json").write_text(json.dumps(Rec("m").to_dict()))
+    (home / "host.json").write_text(json.dumps({"teams": {"grind": {"started": {"since": "x", "by": "person"}}}}))
+    before = (home / "host.json").read_bytes()
+    cli.main(["switch-over", "check"])
+    out = capsys.readouterr().out
+    day = out.split("to do on the day\n", 1)[1]
+    assert "  team grind: is started" in day and "  session m: is live and not the person's own" in day
+    assert (home / "host.json").read_bytes() == before, "read, never written"

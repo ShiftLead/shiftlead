@@ -5703,7 +5703,12 @@ def cmd_switch_over_check(args: argparse.Namespace) -> int:
             director, more = switchover.director(answers, made, builtins, org.director.profile or default)
             blockers += more
         flights = switchover.in_flight(_repo_readings(), org)
-        asks = switchover.first_shape_asks(switchover.stored_records())
+        records = switchover.stored_records()
+        asks = switchover.first_shape_asks(records)
+        # of the day (§4.9e *Blockers*): the check prints them and still exits zero; the move refuses on them
+        from sessionorc.store import HostStore
+
+        blockers += switchover.day_blockers(HostStore().load()["teams"], records)
     lines = switchover.report(host, made, blockers, plans, builtins, director, flights, asks, node_made=node_made)
     print("\n".join(lines))
     return 1 if any(not b.day for b in blockers) else 0

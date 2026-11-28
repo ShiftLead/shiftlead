@@ -29,7 +29,8 @@ container node's own profiles from its directory on the home, its folders named 
 a team on one is checked against them. `--host` is a later slice of TD-2071. `in_flight` lists the work in flight
 from the home's last repo reading, by the Offer act's own function, each session the window ends taken as gone, and
 `first_shape_asks` each open ask to a member or seat of the first shape (§4.9e *Work in flight*: nothing answers it
-after the window).
+after the window). `day_blockers` are the blockers of the day: a started team, a live session not the person's own,
+an ssh node not switched.
 """
 
 from __future__ import annotations
@@ -1279,6 +1280,47 @@ def first_shape_asks(records: Mapping[str, Session]) -> list[FirstShapeAsk]:
                 continue
             seen.add(e.id)
             out.append(FirstShapeAsk(e.id, r.id or key, e.from_, mail.heading(e), e.at))
+    return out
+
+
+def _live(r: Session) -> bool:
+    """Live as the store's last reading says: neither exited nor closed, and not superseded (`held.live`'s rule)."""
+    return r.state not in ("exited", "closed") and not r.superseded_by
+
+
+def day_blockers(
+    host_teams: Mapping[str, Any] | None,
+    records: Mapping[str, Session],
+    nodes: Mapping[str, bool | None] | None = None,
+    alive: Callable[[Session], bool] = _live,
+) -> list[Blocker]:
+    """§4.9e *Blockers* of the day, which the check prints under *to do on the day* and the move alone refuses on
+    (its step 1, and its second reading once the host agents are stopped): each team the home's record holds started
+    (`teamstore.started`); each live session that is not the person's own (`mail.by_person`) — a member's, a seat's
+    or the director's — the person's own staying in tmux through the window; each ssh node of `nodes` that has not
+    reported `switched` (False), or that does not answer and has no earlier report (None)."""
+    out: list[Blocker] = []
+    for team in sorted(host_teams or {}):
+        if teamstore.started(host_teams, team):
+            out.append(Blocker(f"team {team}", "is started", "wind it down on its page before the window", day=True))
+    for key, r in records.items():
+        if alive(r) and not mail.by_person(r):
+            out.append(
+                Blocker(
+                    f"session {r.name or r.id or key}",
+                    "is live and not the person's own",
+                    "end it before the window",
+                    day=True,
+                )
+            )
+    for name, switched in sorted((nodes or {}).items()):
+        if switched is None:
+            out.append(
+                Blocker(f"host {name}", "does not answer and has no earlier report", "bring it back, or remove it "
+                        "from the home (design §4.4a) and take its teams out", day=True)
+            )  # fmt: skip
+        elif not switched:
+            out.append(Blocker(f"host {name}", "is not switched", "run ao switch-over move --host on it", day=True))
     return out
 
 
