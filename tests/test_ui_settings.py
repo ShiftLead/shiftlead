@@ -4,6 +4,7 @@ value with the file it lives in."""
 
 import html.parser
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -369,11 +370,33 @@ def test_read_only_cards_mark_what_the_file_leaves_to_its_default(tmp_path):
     assert prof["default"] and pby["adapter"]["default"] and not pby["account"]["default"]
 
 
+def _git(root: pathlib.Path, *args: str) -> str:
+    env = {"PATH": os.environ["PATH"], "HOME": str(root), "GIT_CONFIG_NOSYSTEM": "1"}
+    who = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    cp = subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True, env={**env, **who})
+    return cp.stdout.strip()
+
+
+def _main_with(root: pathlib.Path, text: str | None) -> None:
+    """A checkout whose main's head (`origin/main`) holds `text` as its `.shiftlead.yml`, or no file."""
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "main")
+    if text is not None:
+        (root / ".shiftlead.yml").write_text(text)
+    (root / "README").write_text("r")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "main")
+    _git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
+BLOCK = "promote:\n  run: make install\n  check: make which\n"
+
+
 @pytest.mark.unit
-def test_a_repo_card_draws_the_switch_only_where_the_file_carries_promote(tmp_path):
+def test_a_repo_card_draws_the_switch_only_where_mains_head_carries_promote(tmp_path):
     with_block, without = tmp_path / "a", tmp_path / "b"
-    with_block.mkdir(), without.mkdir()
-    (with_block / ".shiftlead.yml").write_text("promote:\n  run: make install\n  check: make which\n")
+    _main_with(with_block, BLOCK)
+    without.mkdir()
     cards = setmod.repo_cards([str(with_block), str(without)], {"a": {"promote": {"auto": True}}})
     a, b = cards
     assert a["promote"] and a["auto"] and {"promote.run", "promote.check"} <= {r["key"] for r in a["rows"]}
@@ -390,6 +413,35 @@ def test_a_repo_card_draws_the_switch_only_where_the_file_carries_promote(tmp_pa
     a, b = setmod.repo_cards([str(with_block), str(without)], {"b": {"sync": {"auto": False}}}, None, readings)
     assert a["sync"] and a["sync_reading"] == "no sync PR"
     assert not b["sync"] and b["sync_reading"] == "off"
+
+
+@pytest.mark.unit
+def test_the_switch_follows_the_block_at_mains_head_not_the_checkouts_file(tmp_path):
+    """§4.5a *Settings page*, **Repos**; §6 *Promote* precondition (1) (TD-2339): the switch, and the
+    `promote.run` / `promote.check` rows, are main's head's block, as the home reads it — a branch checked
+    out without the block hides no switch, and a checkout's file carrying one draws none main lacks."""
+    kept, gone, broken = tmp_path / "kept", tmp_path / "gone", tmp_path / "broken"
+    _main_with(kept, BLOCK)
+    _git(kept, "checkout", "-q", "-b", "td1-topic")
+    (kept / ".shiftlead.yml").write_text("roles: {}\n")  # the checkout's file has no block
+    _main_with(gone, "roles: {}\n")
+    (gone / ".shiftlead.yml").write_text(BLOCK.replace("make install", "make mine"))  # only the checkout's has one
+    _main_with(broken, "promote: {run: make install}\n")  # main's head's block lacks `check`
+    (broken / ".shiftlead.yml").write_text("roles: {}\n")  # the checkout's own file parses
+    k, g, b = setmod.repo_cards([str(kept), str(gone), str(broken)], {"kept": {"promote": {"auto": True}}})
+    assert k["promote"] and k["auto"]
+    assert {r["key"]: r["value"] for r in k["rows"]}["promote.run"] == "make install"
+    assert not g["promote"] and not {"promote.run", "promote.check"} & {r["key"] for r in g["rows"]}
+    assert not b["promote"] and "promote needs check" in b["promote_error"]
+    from jinja2 import ChainableUndefined
+
+    from shiftlead.ui.app import templates
+
+    page = templates.env.overlay(undefined=ChainableUndefined).get_template("settings.html").render(repos=[k, g, b])
+    page = html.unescape(page)
+    assert page.count('class="setauto"') == 1
+    assert ".shiftlead.yml at main's head carries no promote: block" in page
+    assert "main's head's promote: block cannot be used" in page
 
 
 @pytest.mark.unit

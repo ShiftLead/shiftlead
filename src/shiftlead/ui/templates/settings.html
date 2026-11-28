@@ -153,7 +153,7 @@
   </section>
 
   {# **Repos** (§4.5a *Settings page: Repos*) #}
-  {% set info_repos = "A card per registered checkout: its .shiftlead.yml values, read-only, and for a repo whose file carries promote:, the one setting you flip — auto. Off: the Inbox row offers the press when main is ahead of live. On: the home promotes ten minutes after main stops moving. On every card, pull: on, the home fast-forwards the checkout to origin when git allows and no session in it is mid-turn, and the last pass's reading sits beside it; off leaves the checkout to you. And sync: on, the home merges an agent-cadence sync PR it finds mechanical (its files are agent-cadence's, the gate passes), and the last verdict sits beside it; off, every sync PR is the team's. The switches write settings.yml's repos: through set_settings; the file itself changes by PR." %}
+  {% set info_repos = "A card per registered checkout: its .shiftlead.yml values, read-only, and for a repo whose .shiftlead.yml at main's head carries promote:, the one setting you flip — auto. That block is read at main's head, as the home reads it, so a branch checked out here hides no switch; its promote.run and promote.check lines are main's head's, the other values this checkout's. Off: the Inbox row offers the press when main is ahead of live. On: the home promotes ten minutes after main stops moving. On every card, pull: on, the home fast-forwards the checkout to origin when git allows and no session in it is mid-turn, and the last pass's reading sits beside it; off leaves the checkout to you. And sync: on, the home merges an agent-cadence sync PR it finds mechanical (its files are agent-cadence's, the gate passes), and the last verdict sits beside it; off, every sync PR is the team's. The switches write settings.yml's repos: through set_settings; the file itself changes by PR." %}
   <section class="isec" id="sec-repos">
     <div class="row gap sechead"><span class="h2">Repos</span>{{ imark("repos", "Repos", info_repos) }}</div>
     {{ panel("repos", info_repos) }}
@@ -172,7 +172,7 @@
       <label class="setrow"><span class="setlabel">promote auto</span>
         {% if r.promote %}<input type="checkbox" class="setauto"{% if r.auto %} checked{% endif %}>
         <span class="note">{{ "on: the home promotes 10 min after main moves" if r.auto else "off: the Inbox row offers the press" }}</span>
-        {% else %}<span class="note">no switch — {{ ".shiftlead.yml carries no promote: block, so this repo promotes by hand" if r.exists else "no .shiftlead.yml, so no promote: block" }}</span>{% endif %}</label>
+        {% else %}<span class="note">no switch — {{ "main's head's promote: block cannot be used — " ~ r.promote_error if r.promote_error else ".shiftlead.yml at main's head carries no promote: block, so this repo promotes by hand" }}</span>{% endif %}</label>
       <label class="setrow"><span class="setlabel">pull</span>
         <input type="checkbox" class="setpull"{% if r.pull %} checked{% endif %}>
         {#- the reading shares the note's column: a fourth child of the three-column row wrapped under the label (TD-296 #17) #}

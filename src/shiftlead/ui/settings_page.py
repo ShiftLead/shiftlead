@@ -27,6 +27,7 @@ from typing import Any
 import yaml
 
 from sessionorc import hosts, paths, work, yamltext
+from sessionorc import promote as promote_mod
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
 from sessionorc.models import tokens_short
@@ -46,7 +47,8 @@ FILES = {
               "by hand"),
     "profiles": ("on every use", "by hand"),
     "org": ("by the clients on every use; never the host agent", "by hand"),
-    "repo": ("by the clients on every use; promote: alone also by the host agent at the home, every five minutes",
+    "repo": ("by the clients on every use; promote: alone by the home's host agent, at main's head, "
+             "every five minutes",
              "by PR"),
 }  # fmt: skip
 
@@ -948,9 +950,13 @@ def repo_cards(
     readings: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """**Repos** (§4.5 screen 8): a card per registered checkout with its `.shiftlead.yml` values
-    read-only — the keys the clients read — and, where the file carries `promote:`, the one setting,
-    **auto**, as `settings.yml` holds it (`false` when absent). A repo with no block says why it has
-    no switch; a file that does not parse says so in place of its values. Every card, block or not,
+    read-only — the keys the clients read — and, where main's head's file carries `promote:`, the one
+    setting, **auto**, as `settings.yml` holds it (`false` when absent). The block is read as the home
+    reads it (`promote.block`, §6 *Promote* precondition (1), TD-2339): main's head's, never the checkout's
+    file, so a branch checked out without it hides no switch the home still acts on; its `promote.run` and
+    `promote.check` rows are main's head's too, the other values the checkout's. A repo with no block at
+    main's head says why it has no switch, and one whose block there cannot be used says that; a
+    checkout's file that does not parse says so in place of its values. Every card, block or not,
     carries **pull** (§6 *Pull*: on when absent) and the home's last reading of it from `pulls`, and
     **sync** (§6 *Sync*: on when absent) with the repo's last verdict from the repo facts' `sync`
     (`readings`, keyed by the checkout's path; a checkout with no reading says nothing of it)."""
@@ -985,13 +991,17 @@ def repo_cards(
             # wins over the install's **settle** key by key (§4.4, §5 `settle:`, TD-710)
             _row("settle", cfg.settle, is_default=not cfg.settle),
         ]
-        if cfg.promote:
+        try:
+            block = promote_mod.block(root)  # main's head's, as the home reads it (§6 *Promote*, TD-2339)
+        except ValueError as e:
+            block, card["promote_error"] = None, str(e)
+        if block:
             card["rows"] += [
-                _row("promote.run", cfg.promote.get("run"), None),
-                _row("promote.check", cfg.promote.get("check"), None),
+                _row("promote.run", block.get("run"), None),
+                _row("promote.check", block.get("check"), None),
             ]
         auto = (((settings_repos or {}).get(name) or {}).get("promote") or {}).get("auto")
-        card["promote"] = bool(cfg.promote)
+        card["promote"] = bool(block)
         card["auto"] = auto is True
         out.append(card)
     return out
