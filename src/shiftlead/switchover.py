@@ -1257,14 +1257,20 @@ def _records_in(root: Path) -> list[Session]:
     return out
 
 
-def stored_records() -> dict[str, Session]:
+def stored_records(nodes: Mapping[str, Any] | None = None) -> dict[str, Session]:
     """The home's stored session records of every host, read and never written (no directory is made where there is
     none): its own `sessions/`, keyed by id, and each node's `remote/<host>/` (§4.4a *A node's records at the home*),
-    keyed `<id>@<host>` as §4.1 addresses them, so two hosts holding one id are both kept (TD-2371)."""
+    keyed `<id>@<host>` as §4.1 addresses them, so two hosts holding one id are both kept (TD-2371). A directory of a
+    host no longer under `nodes:` (`nodes`, `hosts.nodes()` where not given) is passed over: a node removed from the
+    home is no blocker (§4.9e *Blockers*, TD-2381)."""
+    if nodes is None:
+        from sessionorc import hosts
+
+        nodes = hosts.nodes()
     out: dict[str, Session] = {s.id: s for s in _records_in(paths.sessions_dir())}
     remote = paths.home() / "remote"
     for d in sorted(remote.iterdir()) if remote.is_dir() else ():
-        if d.is_dir():
+        if d.is_dir() and d.name in nodes:
             out.update({f"{s.id}@{d.name}": s for s in _records_in(paths.remote_dir(d.name))})
     return out
 
@@ -1425,7 +1431,7 @@ def reading(
         blockers += more
     out.flights = in_flight(repo_readings or {}, org)
     if records is None:
-        records = stored_records()
+        records = stored_records(nodes)
     out.asks = first_shape_asks(records)
     if host_teams is None:  # read only where it stands (`HostStore` makes its directory)
         from sessionorc.store import HostStore

@@ -1376,9 +1376,10 @@ def test_the_check_exits_zero_when_its_only_blockers_are_of_the_day(home, tmp_pa
     assert "  team grind: is started" in day and "  session m: is live and not the person's own" in day
 
 
-def test_the_check_reads_every_nodes_records_beside_the_homes_own(home, tmp_path, capsys):
+def test_the_check_reads_every_nodes_records_beside_the_homes_own(home, tmp_path, capsys, monkeypatch):
     """TD-2371: a live member held only under `remote/<host>/` (§4.4a *A node's records at the home*) is a blocker of
     the day named by its host, an open ask in it is listed, and two hosts holding one id are both named."""
+    monkeypatch.setattr(cli.hosts, "nodes", lambda: {"cm": {}, "far": {}})
     (home / "profiles.yml").write_text(f"profiles:\n  p: {{config_dir: {tmp_path / 'a'}}}\n")
     team = {"repo": "r", "manager": {"role": "person"}, "members": [{"role": "grinder"}]}
     (home / "org.yml").write_text(yaml.safe_dump({"teams": {"grind": team}}))
@@ -1397,6 +1398,32 @@ def test_the_check_reads_every_nodes_records_beside_the_homes_own(home, tmp_path
     records = switchover.stored_records()
     assert sorted(records) == ["ao-m@cm", "ao-m@far"]
     assert not (home / "sessions").exists(), "read, never made"
+
+
+def test_a_host_taken_out_of_nodes_blocks_nothing_and_a_registered_one_still_does(home, tmp_path, capsys, monkeypatch):
+    """TD-2381 (§4.9e *Blockers*): an ssh node that will not come back is taken out of `nodes:`, and the live-looking
+    record the home still keeps under its name is then no blocker and its open ask unlisted; a node still under
+    `nodes:` keeps blocking."""
+    (home / "profiles.yml").write_text(f"profiles:\n  p: {{config_dir: {tmp_path / 'a'}}}\n")
+    team = {"repo": "r", "manager": {"role": "person"}, "members": [{"role": "grinder"}]}
+    (home / "org.yml").write_text(yaml.safe_dump({"teams": {"grind": team}}))
+    for host in ("gone", "kept"):
+        (home / "remote" / host).mkdir(parents=True)
+    lost = Rec("m", host="gone", state="unreachable", inbox=[Ask("m-a1", "ao-m")])
+    (home / "remote" / "gone" / "ao-m.json").write_text(json.dumps(lost.to_dict()))
+    monkeypatch.setattr(cli.hosts, "nodes", lambda: {})
+    cli.main(["switch-over", "check"])
+    out = capsys.readouterr().out
+    assert "on host gone" not in out and "m-a1" not in out, "a removed host's record: no blocker, no ask"
+    assert switchover.stored_records() == {}
+    (home / "remote" / "kept" / "ao-n.json").write_text(json.dumps(Rec("n", host="kept").to_dict()))
+    monkeypatch.setattr(cli.hosts, "nodes", lambda: {"kept": {}})
+    cli.main(["switch-over", "check"])
+    day = capsys.readouterr().out.split("to do on the day\n", 1)[1]
+    assert "  session n on host kept: is live and not the person's own" in day, "a registered node's member blocks"
+    assert "on host gone" not in day
+    assert sorted(switchover.stored_records()) == ["ao-n@kept"]
+    assert sorted(switchover.stored_records({"gone": {}, "kept": {}})) == ["ao-m@gone", "ao-n@kept"], "nodes given"
 
 
 def test_the_check_on_a_home_with_no_team_record_makes_no_directory(tmp_path, monkeypatch, capsys):
