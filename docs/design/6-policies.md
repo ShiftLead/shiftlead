@@ -2041,8 +2041,15 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   is counted and told as *A wait that stands is told* says. With no file, a repo whose main's head the
   home has never read with a block, it is no block, as *no `origin/main` yet* is. Every survey reads the
   file, a press's among them (which starts from no readings) and the first after a restart of the home,
-  so neither drops the row a readings' pass keeps; a run in flight concludes with the file's `run`, and
-  live is read with its `check`. A main that resolves to a head with no `.shiftlead.yml` is a block
+  so neither drops the row a readings' pass keeps, and a press's survey, a full reading, writes and removes
+  the file as a readings' pass does (it writes nothing to `stale.json`, as ever); a run in flight concludes
+  with the file's `run`, and live is read with its `check`. One resolver in the promote module answers the
+  block, main's head's else the file's where main is unread, and every reader of the block calls it: the
+  survey, and the Settings page's repo card (§4.5a *Settings page*), so the card's **auto** switch stands
+  while the home keeps the row. A reading pass that finds main unread writes `main: None` and `main_why`
+  and drops `checks`, `checks_why`, `checks_not_run` and `precheck`, so no row and no `ao promote status`
+  shows a verdict for a head it cannot read; a pass that does not read main leaves the reading's `main` as
+  the last reading pass wrote it, and the next reading pass sets it unread. A main that resolves to a head with no `.shiftlead.yml` is a block
   removed, never a main unread: no row, on a pass that reads main or not. A promote's `run` is read from its tree, the file that is installed (*How it
   reaches `run`*), and the smoke's rollback (*The smoke*) keeps main's head's. **A tree that cannot be made** (`make_tree` fails: git refuses the worktree, the disk is
   full; or its `run` cannot be spawned there) is a failure at main's head under `auto` — `failed.json` with `blocks` main's head, the *failed*
@@ -2269,7 +2276,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   forge reader resolves a ref by name).
   **A rollback** is a person's press with a commit: `ao promote --sha <commit>` or `--back` (§4.7),
   never the page's, since the page may be what broke, and the policy's only after a failed smoke
-  (*The smoke* below).
+  (*The smoke* below). A press of one while main cannot be read is refused in `unmet`'s words, *main
+  cannot be read: <why>*, before its commit is resolved, since *Which commit* asks `origin/main`
+  (TD-2354).
   - **Which commit.** The home fetches, then resolves the commit in the checkout. It is refused when
     it is not hex (a branch, a tag or `HEAD` would be read in the person's checkout, not on main),
     when it names no commit or more than one, when it is **not an ancestor of `origin/main`** (a
