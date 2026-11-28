@@ -3385,7 +3385,7 @@ WHERE = (
     ("org.yml", "project headings, teams, the org-wide roles overlay",
      "by the clients on every use; never the host agent"),
     ("<repo>/.shiftlead.yml", "a repo's roles, controllers, ledger, teams, promote",
-     "by the clients on every use; promote: alone also by the host agent at the home, every five minutes"),
+     "by the clients on every use; promote: alone by the home's host agent, at main's head, every five minutes"),
     ("systemd units", "the UI's bind and port, PATH, the home", "at `ao service install`"),
 )  # fmt: skip
 
