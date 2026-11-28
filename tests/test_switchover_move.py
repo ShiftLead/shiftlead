@@ -577,3 +577,42 @@ def test_undo_on_a_window_killed_before_its_backup_moves_the_journal_aside(home)
     aside = sm.undo(home, today="2026-11-29")
     assert (aside / "journal.json").is_file() and (home / "settings.yml").read_text() == "a: 1\n"
     assert sm.undo(home, today="2026-11-29").name == "undone-2026-11-29-2"
+
+
+def test_an_undo_killed_part_way_runs_again(home, tmp_path, monkeypatch):
+    journal, before = _window(home, tmp_path, monkeypatch)
+    real, calls = sm.shutil.copy2, []
+
+    def boom(a, b):
+        calls.append(a)
+        if len(calls) > 1:
+            raise OSError("killed")
+        return real(a, b)
+
+    monkeypatch.setattr(sm.shutil, "copy2", boom)
+    with pytest.raises(OSError):
+        sm.undo(home, today="2026-11-29")
+    monkeypatch.setattr(sm.shutil, "copy2", real)
+    again = sm.Journal.load(sm.journal_file(home))
+    assert sm.UNDOING in again.done
+    assert sm.undo_refusal(again, ["ao-grind"], home=home) is None, "the teams' records it put back refuse nothing"
+    sm.undo(home, today="2026-11-29")
+    assert (home / "host.json").read_bytes() == before["host.json"]
+
+
+def test_with_no_backup_a_live_session_does_not_refuse_undo(home):
+    sm.Journal("h", "2026-11-28T21:05:00Z", ["check"]).save(sm.journal_file(home))
+    _rec(home / "sessions", "mine", adapter="claude-code", profile="grind")
+    assert sm.undo_refusal(sm.Journal.load(sm.journal_file(home)), alive=lambda rec: True, home=home) is None
+
+
+def test_a_container_nodes_home_with_records_alone_is_put_back(home):
+    node = home / "nodes" / "box"
+    _rec(node / "sessions", "n", adapter="claude-code", profile="grind")
+    sm.back_up(home, [node])
+    rec = json.loads((node / "sessions" / "n.json").read_text())
+    rec |= {"profile": "paul", "login": "claude-code:paul"}
+    (node / "sessions" / "n.json").write_text(json.dumps(rec))
+    sm.undo(home, today="2026-11-29")
+    back = json.loads((node / "sessions" / "n.json").read_text())
+    assert back["profile"] == "grind" and "login" not in back

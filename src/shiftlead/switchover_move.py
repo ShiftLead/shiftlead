@@ -42,6 +42,7 @@ MARKER = re.compile(r"^cut_over\s*:")
 # the window's steps as the journal names them, in order (§4.9e *The window*)
 STEPS = ("check", "nodes", "stop", "back-up", "logins", "settings", "teams", "marker", "start")
 TEAMS_STEP = "teams"
+UNDOING = "undo"  # written to the journal before undo changes a file, so a run of it killed part way may run again
 RECORD_FIELDS = ("profile", "login", "account")  # what undo puts back of a stored record (§4.9e *Going back*)
 
 
@@ -422,7 +423,7 @@ def _homes(backup: Path) -> list[Path]:
     found = {Path(".")}
     for p in backup.rglob("*"):
         rel = p.relative_to(backup)
-        if SESSIONS in rel.parts:
+        if SESSIONS in rel.parts[:-1]:
             continue
         if p.name in names:
             found.add(rel.parent)
@@ -451,7 +452,11 @@ def undo_refusal(
     root = home or paths.home()
     if journal is None:
         return "no switch-over window to undo: there is no journal"
+    if UNDOING in journal.done:
+        return None  # an undo killed part way: its files are half put back, and only running it again mends them
     backup = backup_dir(root)
+    if not backup.is_dir():
+        return None  # a window stopped before its backup has changed nothing
     if TEAMS_STEP in journal.done:
         was = _read_json(backup / TEAMS) or {}
         moved = dict.fromkeys([*teams, *(was.get("teams") or {})])
@@ -464,7 +469,7 @@ def undo_refusal(
                     f"team {team} has been started since the cut-over: after the first Start the only way is "
                     "forward, by fixing what is wrong (design §4.9e Going back)"
                 )
-    for where in _homes(backup) if backup.is_dir() else [Path(".")]:
+    for where in _homes(backup):
         held = {p.stem for p in (backup / where / SESSIONS).glob("*.json")}
         for p in sorted((root / where / SESSIONS).glob("*.json")):
             rec = _read_json(p)
@@ -508,11 +513,17 @@ def undo(home: Path | None = None, today: str | None = None) -> Path:
     every file of the backup but the session records, for the home and each container node; `logins.yml` removed
     where the backup held none, and a file the backup lacks removed; the marker removed; of each stored record the
     backup holds, `profile`, `login` and `account` alone put back, so what a session wrote to its record since is
-    kept; a seat record made since (`_seat_record`) removed with its launch record. Then the journal and the backup
-    are moved aside to `undone-<date>/`, so a later window starts from its first step. Returns where they went. The
-    caller has read `undo_refusal`, printed `undo_lost`, asked, and stopped the host agents."""
+    kept; a seat record made since (`_seat_record`) removed with its launch record (the home's alone so far: a node's
+    is the home's `launch/<id>@<node>.json`, not yet removed). The journal first holds `undo`, so a run killed part
+    way runs again past the refusals. Then the backup and the journal are moved aside to `undone-<date>/`, so a later
+    window starts from its first step. Returns where they went. The caller has read `undo_refusal`, printed
+    `undo_lost`, asked, and stopped the host agents."""
     root = home or paths.home()
     backup = backup_dir(root)
+    journal = Journal.load(journal_file(root))
+    if journal is not None and UNDOING not in journal.done:
+        journal.done.append(UNDOING)
+        journal.save(journal_file(root))
     if backup.is_dir():
         for where in _homes(backup):
             into, was = root / where, backup / where
@@ -551,7 +562,7 @@ def undo(home: Path | None = None, today: str | None = None) -> Path:
         aside = switch_over_dir(root) / f"undone-{day}-{n}"
         n += 1
     aside.mkdir(parents=True)
-    for p in (journal_file(root), backup):
+    for p in (backup, journal_file(root)):  # the backup first: a journal left alone is undone again, a backup never
         if p.exists():
             os.replace(p, aside / p.name)
     return aside
