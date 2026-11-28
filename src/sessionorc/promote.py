@@ -8,9 +8,10 @@ from `gh` — the three preconditions as one function, and the run itself, detac
 file written before it starts. The agent's `PromoteMixin` decides when; nothing here keeps state
 beyond the files under `~/.shiftlead/promotes/<repo>/`.
 
-A rollback (§6 *A rollback*, TD-226) is the same run started in a detached worktree of the checkout at
-an older commit of main, `~/.shiftlead/promotes/<repo>/tree`, so the person's checkout is never moved;
-one that concludes writes `held.json`, and the policy starts nothing for the repo while it stands.
+Every run starts in a detached worktree of the checkout at its commit, `~/.shiftlead/promotes/<repo>/tree`
+(TD-2314), so the person's checkout is never moved nor asked; a rollback (§6 *A rollback*, TD-226) is the
+same run at an older commit of main, and one that concludes writes `held.json`, and the policy starts nothing for the
+repo while it stands.
 """
 
 from __future__ import annotations
@@ -69,26 +70,54 @@ _jobs: dict[str, dict[str, Any]] = {}
 _seen: dict[str, str | None] = {}  # main's precheck status as `read_checks` last read it, by root (TD-1386)
 
 
-def block(root: str | Path) -> dict[str, str] | None:
-    """The checkout's `promote: {run, check[, smoke]}`, or None when its `.shiftlead.yml` has no such key.
-    Raises ValueError, saying why, when the file or the block cannot be used — the caller logs it
-    and skips the repo; it is never fatal to the tick. The rest of the file is the clients'."""
-    f = paths.repo_file(root)
+def block(root: str | Path, at: str | None = None) -> dict[str, str] | None:
+    """The repo's `promote: {run, check[, smoke]}` as main's head has it (design §6 precondition (1), *The
+    block is main's too*; TD-2314): `git show <at>:.shiftlead.yml`, `at` main's head as the pass read it,
+    else `origin/main` as last fetched — never the checkout's file, so a branch checked out there without
+    the block, or with a broken one, neither hides the repo's row nor changes `run`, `check` or `smoke`.
+    None when there is no `origin/main`, no file at main's head or no such key. Raises ValueError, saying
+    why, when the file or the block cannot be used — the caller logs it and skips the repo; it is never
+    fatal to the tick. The rest of the file is the clients'."""
+    ref = f"{at or 'origin/main'}:{paths.REPO_FILE}"
     try:
-        doc = yamltext.load(f.read_text(encoding="utf-8"))
+        cp = subprocess.run(
+            ["git", "-C", str(root), "show", ref], capture_output=True, text=True, timeout=GIT_TIMEOUT,
+            stdin=subprocess.DEVNULL,
+        )  # fmt: skip
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ValueError(f"{ref} cannot be read: {type(e).__name__}") from None
+    if cp.returncode != 0:
+        return None  # no origin/main yet, or no file at main's head: no block, as for a repo without one
+    return _parse_block(cp.stdout, ref)
+
+
+def block_at(tree: str | Path) -> dict[str, str] | None:
+    """The `promote:` block of the file in `tree` itself, read by path: a run's own tree, whose `run` a
+    promote starts and whose `smoke` it runs (§6 *How it reaches `run`*, *The smoke*). As `block`."""
+    f = paths.repo_file(tree)
+    try:
+        text = f.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
-    except (OSError, yaml.YAMLError) as e:
+    except OSError as e:
         raise ValueError(f"{f} cannot be read: {type(e).__name__}") from None
+    return _parse_block(text, str(f))
+
+
+def _parse_block(text: str, where: str) -> dict[str, str] | None:
+    try:
+        doc = yamltext.load(text)
+    except yaml.YAMLError as e:
+        raise ValueError(f"{where} cannot be read: {type(e).__name__}") from None
     if not isinstance(doc, dict) or doc.get("promote") is None:
         return None
     value = doc["promote"]
     if not isinstance(value, dict):
-        raise ValueError(f"{f}: promote must be a mapping (run, check)")
+        raise ValueError(f"{where}: promote must be a mapping (run, check)")
     out = {k: value.get(k).strip() for k in KEYS + OPTIONAL if isinstance(value.get(k), str) and value.get(k).strip()}
     missing = [k for k in KEYS if k not in out]
     if missing:
-        raise ValueError(f"{f}: promote needs {' and '.join(missing)} (design §5)")
+        raise ValueError(f"{where}: promote needs {' and '.join(missing)} (design §5)")
     return out
 
 
@@ -130,7 +159,9 @@ def read_main(root: str | Path, fetch_why: str | None = None) -> dict[str, Any]:
     """After the home's own `git fetch origin main` (a policy that acts is not hostage to whoever
     last fetched): `main` (origin/main's head), `moved` (its committer time — when main last moved,
     for the settle and the row's age; a squash merge on GitHub stamps it), and `tree`, None when
-    the checkout is on main's head with a clean tree (precondition 1) or the text of why not. A
+    the checkout is on main's head with no tracked file changed, or the text of why not — asked only
+    by the precheck on main's start (§6 *The precheck on main*, *When*: `precheck.py` reads its command
+    from the tree it starts in), never by the promote, and blind to untracked files (TD-2314). A
     failed fetch is `fetch_why` beside the last-fetched main, never a missing one. Reads only:
     no checkout, no reset. `fetch_why` is the pull's own fetch of main this pass (§6 *Pull*: one
     fetch per repo per pass), `""` when it went through; None fetches here."""
@@ -143,7 +174,7 @@ def read_main(root: str | Path, fetch_why: str | None = None) -> dict[str, Any]:
         return {**out, "main": None, "main_why": why or "origin/main has no commit"}
     out["main"], out["moved"] = line.split(" ", 1)
     head, why = _git(root, "rev-parse", "HEAD")
-    status, why2 = _git(root, "status", "--porcelain")
+    status, why2 = _git(root, "status", "--porcelain", "--untracked-files=no")
     if head is None or status is None:
         out["tree"] = f"the checkout cannot be read: {why or why2}"
     elif head != out["main"]:
@@ -335,19 +366,15 @@ def read_checks(root: str | Path, sha: str, keep: bool = True) -> tuple[str, str
 
 def unmet(reading: dict[str, Any], press: bool = False, kind: str = "promote") -> tuple[str, str] | None:
     """The first of §6's three preconditions the reading does not meet, as `(name, text)`, or None.
-    (1) `tree` — the checkout on main's head with a clean tree; (2) `checks` — green, which a
+    (1) `main` — main's head read, the commit the run's tree is made at; the person's checkout is not
+    asked (TD-2314), so `reading["tree"]` is the precheck on main's alone; (2) `checks` — green, which a
     person's press goes through (`press=True` skips it; the reply says what the checks read);
     (3) `inflight` / `failed` — nothing in flight, and for the policy alone no failure standing whose
     `blocks` is main's head: a failure blocks only the commit it failed at, and never refuses a press
     (§6 *Promote*, TD-1554). Then the rollback's `held`, which stops the policy and never a press (§6
-    *The hold*). A `rollback` is not asked (1), since the checkout's tree is not what it installs."""
+    *The hold*). `kind` is kept for the callers; a promote and a rollback are asked the same."""
     if not reading.get("main"):
         return "main", f"main cannot be read: {reading.get('main_why') or 'unknown'}"
-    if kind == "promote":
-        if "tree" not in reading:
-            return "tree", "the checkout has not been read yet"
-        if reading["tree"]:
-            return "tree", str(reading["tree"])
     if not press and reading.get("checks") != "green":
         why = reading.get("checks_why")
         return "checks", f"checks on main are {reading.get('checks') or 'unknown'}" + (f": {why}" if why else "")
@@ -459,14 +486,14 @@ def drop_tree(root: str | Path, repo: str) -> None:
 
 
 def make_tree(root: str | Path, repo: str, sha: str) -> Path:
-    """A detached worktree of the checkout at `sha`: the one write a rollback makes to a repo — an
+    """A detached worktree of the checkout at `sha`: the one write a run makes to a repo — an
     entry in its worktree list, touching no branch, no index and no file of the person's tree.
     Raises ValueError, saying why, when git cannot make it."""
     t = repo_dir(repo) / "tree"
     t.parent.mkdir(parents=True, exist_ok=True)
     _, why = _git(root, "worktree", "add", "-q", "--detach", str(t), sha, timeout=CHECK_TIMEOUT * 5)
     if why:
-        raise ValueError(f"the rollback's worktree cannot be made: {why}")
+        raise ValueError(f"the run's worktree cannot be made: {why}")
     return t
 
 
@@ -479,7 +506,7 @@ def start(
     root: str | Path,
     repo: str,
     sha: str,
-    run: str,
+    run: str | None,
     by: str,
     n: int | None,
     kind: str = "promote",
@@ -488,25 +515,34 @@ def start(
     main: str | None = None,
 ) -> dict[str, Any]:
     """Start `run` detached from the agent's process group (for this repo the run restarts the agent
-    that started it), output to `<sha>.log`: in the checkout for a promote, in a detached worktree
-    at `sha` for a `rollback` (§6 *How it reaches `run`*), a tree an earlier run left removed first
-    either way. `run` is handed `SHIFTLEAD_PROMOTE_SHA`, `_FROM` (`frm`, what is live; empty when
-    unread) and `_ROOT` (the checkout). The intent file is written **before** the start and gains
+    that started it), output to `<sha>.log`, in a detached worktree at `sha` for a promote and a
+    `rollback` alike (§6 *How it reaches `run`*, TD-2314), a tree an earlier run left removed first.
+    A promote's `run` is read from that tree's own `.shiftlead.yml` (the `run` argument is not used for
+    it, and may be None); a rollback's is the `run` given, main's head's. `run` is handed
+    `SHIFTLEAD_PROMOTE_SHA`, `_FROM` (`frm`, what is live; empty when unread) and `_ROOT` (the checkout). The intent
+    file is written **before** the start and gains
     the pid after, so an agent that dies in between still finds it; `n` is how many commits it
     makes live, for the note. `smoke` is read here from the tree the run starts in and kept on the
-    intent (§6 *The smoke*), so a pull of the checkout mid-run changes nothing; `why` is a failed smoke's,
+    intent (§6 *The smoke*); `why` is a failed smoke's,
     on the rollback it starts; `main` is main's head as the press read it, which a failed person's
     rollback blocks (§6 *Promote*, TD-1554). **Every start clears a failure standing** (TD-1554), once the
     intent is written with the pid; the caller holds the agent's promote lock. Returns the intent. Raises
-    ValueError when the worktree cannot be made, OSError when `run` cannot be spawned — either way with
-    no intent left and a failure standing as it was."""
+    ValueError when the worktree cannot be made or a promote's tree has no usable `run`, OSError when
+    `run` cannot be spawned — either way with no intent left and a failure standing as it was."""
     d = repo_dir(repo)
     d.mkdir(parents=True, exist_ok=True)
     drop_tree(root, repo)
-    tree = make_tree(root, repo, sha) if kind == "rollback" else None
+    tree = make_tree(root, repo, sha)
+    if kind != "rollback":
+        own = block_at(tree)  # the file that is installed (§6 *How it reaches `run`*)
+        if own is None:
+            raise ValueError(f"{sha[:7]} has no promote: block in its {paths.REPO_FILE}")
+        run = own["run"]
+    if not run:
+        raise ValueError("no run to start")
     log_path = d / f"{sha}.log"
     intent: dict[str, Any] = {"sha": sha, "at": datetime.now(UTC).isoformat(), "pid": None, "log": str(log_path)}
-    intent |= {"by": by, "ahead": n, "kind": kind, "from": frm, "tree": str(tree) if tree else None}
+    intent |= {"by": by, "ahead": n, "kind": kind, "from": frm, "tree": str(tree)}
     intent |= _smoke_of(root, tree, sha)
     if why:
         intent["why"] = why
@@ -518,7 +554,7 @@ def start(
     try:
         with open(log_path, "ab") as out:
             p = subprocess.Popen(
-                run, shell=True, cwd=str(tree or root), stdout=out, stderr=subprocess.STDOUT,
+                run, shell=True, cwd=str(tree), stdout=out, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL, start_new_session=True, env=env,
             )  # fmt: skip
     except OSError:
@@ -531,18 +567,18 @@ def start(
     return intent
 
 
-def _smoke_of(root: str | Path, tree: Path | None, sha: str) -> dict[str, Any]:
-    """`{smoke}` read from the run's tree (the checkout for a promote), with `smoke_note` — *no smoke
-    in `<sha7>`* where the checkout's block names one and the tree's does not, *no smoke read in
-    `<sha7>`: <why>* where the tree's cannot be read — for the note the run concludes with."""
+def _smoke_of(root: str | Path, tree: Path, sha: str) -> dict[str, Any]:
+    """`{smoke}` read from the run's tree, with `smoke_note` — *no smoke in `<sha7>`* where main's
+    head's block names one and the tree's does not, *no smoke read in `<sha7>`: <why>* where the
+    tree's cannot be read — for the note the run concludes with."""
     try:
-        b = block(tree or root)
+        b = block_at(tree)
     except ValueError as e:
         return {"smoke": None, "smoke_note": f"no smoke read in `{sha[:7]}`: {e}"}
     if b and b.get("smoke"):
         return {"smoke": b["smoke"]}
     try:
-        named = tree is not None and bool((block(root) or {}).get("smoke"))
+        named = bool((block(root) or {}).get("smoke"))
     except ValueError:
         named = False
     return {"smoke": None} | ({"smoke_note": f"no smoke in `{sha[:7]}`"} if named else {})
@@ -816,9 +852,11 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     killed; a status on main's head is the verdict whatever the file says; with none (`absent`), main's
     run on the head reads `pending`, *prechecking <sha7>* while it goes, `unknown`, *precheck on <sha7>
     ended and recorded nothing*, once it has gone, and is never run again on that commit; else one is
-    started when live is not main's head, (1) and (3) hold, no hold stands and neither file shows a run
-    going — the caller holds the agent's promote lock. A `pid: null` file is started again while its sha
-    is main's head, dropped once not. Sets `prechecking` (the sha) while main's run goes on its head,
+    started when live is not main's head, the checkout is on main's head with no tracked file changed
+    (`tree` None), (3) holds, no hold stands and neither file shows a run going — where the checkout is the
+    one thing in the way, the reading is `unknown`, *precheck waits: <the tree's why>* — the caller holds
+    the agent's promote lock. A `pid: null` file is started again while its sha is main's head, dropped once not. Sets
+    `prechecking` (the sha) while main's run goes on its head,
     and `precheck_failed` `{sha, log, tail}` while a failed status stands on main's head."""
     r["prechecking"], r["precheck_failed"] = None, None
     pre, sha = r.get("precheck"), r.get("main")
@@ -855,9 +893,12 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
         return
     if _going(f) or _going(precheck_pr_run(repo)):
         return  # one at a time per repo: main's reading stays `unknown`, *no cadence/precheck on <sha7>*
-    if r.get("live") == sha or r.get("tree") is not None or r.get("inflight") or r.get("held"):
+    if r.get("live") == sha or r.get("inflight") or r.get("held"):
         return
     if blocks_of(r.get("failed")) == sha:  # the policy starts nothing at a commit a failure blocks (TD-1554)
+        return
+    if r.get("tree") is not None:  # the checkout the one thing in the way: a standing wait names it (TD-2314)
+        r["checks"], r["checks_why"] = "unknown", f"precheck waits: {r['tree']}"
         return
     try:
         started, why = start_precheck(root, repo, sha)
@@ -1009,7 +1050,7 @@ def _conclude(
     **and** whose run has ended (§6 *The smoke*, *When and where*; TD-1041): a `run` may write what
     `check` reads before it restarts what serves. The first reading writes `last.json` (and a
     rollback's hold) once, and `read_at` on the intent; after it a live `check` cannot read waits
-    within the bound. `run` is the checkout's, for the rollback a failed smoke starts."""
+    within the bound. `run` is main's head's, for the rollback a failed smoke starts."""
     intent = r["inflight"]
     if intent.get("phase") == "smoke":
         return _judge_smoke(repo, r, intent, now, run)
@@ -1339,13 +1380,13 @@ def survey(
     fetched: dict[str, str] | None = None,
     emit: Callable[[str, str, str, datetime], None] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, str], list[str]]:
-    """One pass, in a thread: every registered checkout whose `.shiftlead.yml` carries `promote:`,
-    keyed by the repo's name — `(readings, notes, bad, moved)`. `full` takes all three readings (the
+    """One pass, in a thread: every registered checkout whose `.shiftlead.yml` at main's head (TD-2314)
+    carries `promote:`, keyed by the repo's name — `(readings, notes, bad, moved)`. `full` takes all three readings (the
     reports' cadence); otherwise only `check`, and only for a repo with a run in flight. A run in
     flight is concluded, and under `auto: true` one is started when live ≠ main, the three
     preconditions hold and main has settled or been ahead for `PROMOTE_MAX_WAIT`. `notes` are the
-    *promoted …* lines for the person inbox; `bad` names each checkout whose block could not be
-    used, with why. `fetched` holds the pull's fetch of main for each root it fetched this pass
+    *promoted …* lines for the person inbox; `bad` names each checkout whose block at main's head could
+    not be used, with why. `fetched` holds the pull's fetch of main for each root it fetched this pass
     (`pulls`), which `read_main` reuses. `emit` is the witness log's `precheck-fail` writer (`witness_main`).
     A full pass, and the watch pass that concludes a run, keeps `promote/live` at a live commit a run finished
     at (`keep_live_ref`, §6 *The live ref*); `moved` names each root whose push landed or whose adoption
@@ -1357,23 +1398,25 @@ def survey(
     stamp = now.isoformat()
     for root in roots:
         repo = Path(root).name
+        old = prev.get(repo) or {}
+        first = not old
+        # main first, on a pass that reads it, so the block is main's head's (§6 *The block is main's too*,
+        # TD-2314); another pass reads it from `origin/main` as last fetched
+        main = read_main(root, (fetched or {}).get(str(root))) if full or first else None
         try:
-            b = block(root)
+            b = None if main is not None and not main.get("main") else block(root, (main or {}).get("main"))
         except ValueError as e:
             bad[root] = str(e)
             continue
         if b is None:
             continue
-        old = prev.get(repo) or {}
         r: dict[str, Any] = {k: v for k, v in old.items() if k not in ("inflight", "failed", "unmet")}
         r["root"] = str(root)
         r["inflight"], r["failed"] = inflight(repo), failed(repo)
         if r["inflight"] and r["failed"]:  # a home that died between a start's intent and its clear (TD-1554)
             clear(repo, "failed")
             r["failed"] = None
-        first = not old
-        if full or first:
-            main = read_main(root, (fetched or {}).get(str(root)))
+        if main is not None:
             for k in ("fetch_why", "main_why", "moved"):
                 r.pop(k, None)
             r.update(main)
@@ -1442,8 +1485,13 @@ def survey(
         read = bool(r.get("live")) and not r.get("live_why")
         clock = settled(r.get("moved"), now) or waited(r.get("ahead_since"), now)
         if r["auto"] and behind and read and unmet(r) is None and clock:
-            r["inflight"] = start(root, repo, r["main"], b["run"], "auto", r.get("ahead"), frm=r.get("live"))
-            r["failed"] = None  # the start cleared it (TD-1554)
+            try:
+                r["inflight"] = start(root, repo, r["main"], None, "auto", r.get("ahead"), frm=r.get("live"))
+                r["failed"] = None  # the start cleared it (TD-1554)
+            except (ValueError, OSError) as e:  # §6 *A tree that cannot be made*: a failure at main's head
+                log.warning("promote of %s at %s failed to start — %s", repo, str(r["main"])[:7], e)
+                r["failed"] = fail(repo, {"sha": r["main"], "by": "auto", "log": None}, str(e))
+                notes.append(fail_note(repo, r["failed"]))
         # a copy installed by hand at main's head, no run finished there (§6 *A copy installed by hand*): its
         # row only while nothing is in flight and no failure or hold stands, whose rows stand in its place
         r["by_hand"] = bool(
@@ -1519,8 +1567,6 @@ def pull(root: str | Path, on: bool, occupant: str | None, now: datetime) -> tup
         return refused(str(e)), main_fetch
     if under_way:
         return refused(f"a git operation under way ({', '.join(under_way)})"), main_fetch
-    if inflight(Path(root).name):
-        return refused("a promote in flight"), main_fetch
     mine, _ = _git(root, "rev-list", "--count", f"origin/{default}..HEAD")
     if mine and mine != "0":
         n = int(mine)
