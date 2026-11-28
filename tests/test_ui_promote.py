@@ -354,3 +354,44 @@ def test_every_page_and_the_inbox_poll_draw_the_build_chip(page, monkeypatch):
     monkeypatch.setattr(uiapp, "build_chip", lambda info: None)
     assert '<span class="mono hidden" id="buildchip"></span>' in c.get("/").text
     assert c.get("/api/person/inbox").json()["build_chip"] is None
+
+
+def test_a_standing_wait_is_counted_under_needs_you_with_promote_now():
+    """§4.5a *Inbox row: promote* (§6 *A wait that stands is told*, TD-2314): under `auto`, a reading carrying
+    `stale` is counted under *Needs you*, reading *· auto has not promoted for <age> — <why>*, its press
+    **Promote now**, its Snooze the generic one; it wins over the FYI retry row of a failure at an older commit."""
+    from shiftlead.ui.app import templates
+
+    since = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
+    stale = {"since": since, "why": "checks on main are pending"}
+    unmet = {"name": "checks", "text": "checks on main are pending"}
+    (r,) = promote_rows({"shiftlead": reading(auto=True, checks="pending", stale=stale, unmet=unmet)})
+    assert not r["fyi"] and r["stale"] == stale and r["unmet"] is None
+    assert r["text"] == (
+        "shiftlead · live 4444444 · main 9999999, 3 commits ahead · checks pending"
+        " · auto has not promoted for 3h — checks on main are pending"
+    )
+    s = inbox_sections([], states=[r])
+    assert s["count"] == 1 and [e["row"] for e in s["needs"]] == ["promote"]
+    html = templates.get_template("inbox_rows.html").render(rows=[r], section="needs")
+    assert ">Promote now</button>" in html and 'data-row="promote" data-when="1w"' in html
+    # a snooze holds it aside as on any counted row
+    until = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    s = inbox_sections([], states=[r], attention_snoozed={"promote:shiftlead|promote": until})
+    assert s["count"] == 0 and [e["row"] for e in s["snoozed"]] == ["promote"]
+    # past a failure at an older commit it wins over the FYI retry row and reads Promote now
+    older = {"sha": "8" * 40, "blocks": "8" * 40, "at": "t", "why": "it broke", "log": "/l", "exit": 3, "tail": []}
+    (r,) = promote_rows({"shiftlead": reading(auto=True, failed=older, stale=stale, acts={"settles_in": 60})})
+    assert not r["fyi"] and not r["retry"] and r["auto_row"] and "settles" not in r["text"]
+    html = templates.get_template("inbox_rows.html").render(rows=[r], section="needs")
+    assert ">Promote now</button>" in html and ">Promote</button>" not in html
+    # a hold, a failure at main's head and a run in flight win over it; with `auto` off nothing is added
+    held = {"sha": LIVE, "from": "7" * 40, "main": MAIN, "at": "2026-09-27T09:00:00+00:00"}
+    at_main = {**older, "sha": MAIN, "blocks": MAIN}
+    for kw in ({"held": held}, {"failed": at_main}):
+        (r,) = promote_rows({"shiftlead": reading(auto=True, stale=stale, **kw)})
+        assert r["stale"] is None and "has not promoted" not in r["text"]
+    flight = {"sha": MAIN, "at": "t", "by": "auto", "log": "/l"}
+    assert promote_rows({"shiftlead": reading(auto=True, stale=stale, inflight=flight)}) == []
+    (r,) = promote_rows({"shiftlead": reading(stale=stale)})
+    assert r["stale"] is None and "has not promoted" not in r["text"]

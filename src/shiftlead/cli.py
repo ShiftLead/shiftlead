@@ -2424,6 +2424,8 @@ def _promote_line(name: str, r: dict[str, Any]) -> str:
     auto = ("on" if r.get("auto") else "off") + (" · held" if r.get("held") else "")
     if words := promote.acts_words(r.get("acts")):  # when the home will act under `auto` (TD-581)
         auto += f" · {words}"
+    if words := promote.stale_words(r.get("stale"), datetime.now(UTC)):  # a wait that stands (TD-2314)
+        auto += f" · {words}"
     line = f"{name} · live {live} · main {main} · checks {checks} · auto {auto}"
     if (f := r.get("inflight")) and f.get("phase") == "smoke":  # §6 *The smoke*: check read it, its smoke runs
         at = f.get("smoke_at") or f.get("at")

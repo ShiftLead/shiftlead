@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import build, cadence, gitinfo, ledgerboard, paths, reports, yamltext
+from sessionorc import balance, build, cadence, gitinfo, ledgerboard, paths, reports, yamltext
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +43,7 @@ PROMOTE_WATCH = 15.0  # seconds between `check` reads while a run is in flight
 PROMOTE_SETTLE = 600.0  # main must stand still this long before `auto` promotes (§6)
 PROMOTE_MAX_WAIT = 1800.0  # or main has been ahead of live this long, still or not (§6, TD-581)
 PROMOTE_BOUND = 1200.0  # a run past this is killed and failed (§6)
+PROMOTE_STALE = 7200.0  # a wait under `auto` past this is told (§6 *A wait that stands is told*, TD-2314)
 PRECHECK_BOUND = 1200.0  # a precheck on main's head past this is killed (§6 *The precheck on main*)
 PRECHECK_GRACE = 5.0  # seconds between the TERM to a precheck's group and the KILL
 SMOKE_BOUND = 600.0  # a smoke past this is killed and failed; from its start, the only clock (§6 *The smoke*)
@@ -997,6 +998,90 @@ def acts(r: dict[str, Any], now: datetime) -> dict[str, Any] | None:
     return {"settles_in": round(min(left))}
 
 
+def _excluded(r: dict[str, Any]) -> bool:
+    """One of *A wait that stands is told*'s exclusions stands (§6, TD-2314): a run in flight, a hold, a
+    failed precheck on main's head, or a failure whose `blocks` is main's head — each drawn under *Needs
+    you* already. A failure at an older commit stops nothing and is not one."""
+    main = r.get("main")
+    pre = r.get("precheck_failed")
+    return bool(
+        r.get("inflight")
+        or r.get("held")
+        or (main and isinstance(pre, dict) and pre.get("sha") == main)
+        or (main and blocks_of(r.get("failed")) == main)
+    )
+
+
+def waiting(r: dict[str, Any]) -> bool:
+    """The policy waits on this reading under `auto` and none of the exclusions stands (§6 *A wait that
+    stands is told*): main or live unread, or main ahead with a precondition `unmet` names."""
+    if not r.get("auto") or _excluded(r):
+        return False
+    if not r.get("main") or not r.get("live") or r.get("live_why"):
+        return True
+    return r.get("live") != r["main"] and unmet(r) is not None
+
+
+def stale_of(r: dict[str, Any], waiting_at: Any, now: datetime) -> dict[str, Any] | None:
+    """`stale: {since, why}` once the wait has stood for `PROMOTE_STALE` (§6 *A wait that stands is told*,
+    TD-2314), else None. `since` is the later of `ahead_since` and `waiting_at` (`stale.json`'s `waiting`,
+    the first `auto` pass that waited); `why` is `unmet`'s text, or *waiting for a live reading — <check's
+    reason>* while live is unknown. A function of the reading, as `acts` is: a press's survey calls it too,
+    once its `auto` is set, and writes nothing."""
+    if not waiting(r) or not waiting_at:
+        return None
+    since = str(waiting_at)
+    if (a := r.get("ahead_since")) and _age(a, now) is not None and _age(a, now) < (_age(since, now) or 0):
+        since = str(a)  # the later of the two counts
+    age = _age(since, now)
+    if age is None or age < PROMOTE_STALE:
+        return None
+    if (u := unmet(r)) is not None:
+        why = u[1]
+    elif not r.get("live") or r.get("live_why"):
+        why = f"waiting for a live reading — {r.get('live_why') or 'not read'}"
+    else:  # `waiting` names an unmet precondition or an unread live; nothing else stands
+        return None
+    return {"since": since, "why": why}
+
+
+def stale_words(s: Any, now: datetime) -> str:
+    """The row's and `ao promote status`'s words for `stale`: *auto has not promoted for <age> — <why>*."""
+    if not isinstance(s, dict):
+        return ""
+    return f"auto has not promoted for {balance.duration(_age(s.get('since'), now) or 0)} — {s.get('why')}"
+
+
+def read_stale(repo: str) -> dict[str, Any]:
+    """`stale.json` `{since, told_at, woken, waiting}` (§6 *A wait that stands is told*), `{}` when absent."""
+    return _read(repo_dir(repo) / "stale.json") or {}
+
+
+def _tell_stale(repo: str, r: dict[str, Any], now: datetime) -> str | None:
+    """The readings' pass's half of *A wait that stands is told* (§6, TD-2314): keep `stale.json`'s
+    `waiting` — written on the first `auto` pass that waited, cleared on any pass that does not (an
+    exclusion, a run started, live caught up, `auto` off; a write only when the file holds it) — set
+    `r["stale"]`, and once per `since` write `{since, told_at, woken}` before the note it returns, so a
+    restart of the home does not send it again. `woken` is when the caller drops the row's snooze."""
+    f = repo_dir(repo) / "stale.json"
+    st = read_stale(repo)
+    stamp = now.isoformat()
+    if waiting(r):
+        if not st.get("waiting"):
+            st["waiting"] = stamp
+            _write(f, st)
+    elif st.get("waiting"):
+        st["waiting"] = None
+        _write(f, st)
+    r["stale"] = stale_of(r, st.get("waiting"), now)
+    if not r["stale"] or st.get("since") == r["stale"]["since"]:
+        return None
+    st.update(since=r["stale"]["since"], told_at=stamp, woken=stamp)
+    _write(f, st)
+    age = balance.duration(_age(r["stale"]["since"], now) or 0)
+    return f"auto promote of `{repo}` has waited {age} — {r['stale']['why']}"
+
+
 def acts_words(a: Any) -> str:
     """The `acts` reading in the row's words: *settles in m min*, *promotes at the next tick*,
     *checks pending — promotes when green*, *waiting for a live reading*; "" for none."""
@@ -1379,9 +1464,10 @@ def survey(
     now: datetime,
     fetched: dict[str, str] | None = None,
     emit: Callable[[str, str, str, datetime], None] | None = None,
-) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, str], list[str]]:
+    press: bool = False,
+) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, str], list[str], list[str]]:
     """One pass, in a thread: every registered checkout whose `.shiftlead.yml` at main's head (TD-2314)
-    carries `promote:`, keyed by the repo's name — `(readings, notes, bad, moved)`. `full` takes all three readings (the
+    carries `promote:`, keyed by the repo's name — `(readings, notes, bad, moved, stale_told)`. `full` takes all three readings (the
     reports' cadence); otherwise only `check`, and only for a repo with a run in flight. A run in
     flight is concluded, and under `auto: true` one is started when live ≠ main, the three
     preconditions hold and main has settled or been ahead for `PROMOTE_MAX_WAIT`. `notes` are the
@@ -1390,8 +1476,11 @@ def survey(
     (`pulls`), which `read_main` reuses. `emit` is the witness log's `precheck-fail` writer (`witness_main`).
     A full pass, and the watch pass that concludes a run, keeps `promote/live` at a live commit a run finished
     at (`keep_live_ref`, §6 *The live ref*); `moved` names each root whose push landed or whose adoption
-    changed the lease, which the caller makes due for a gate sweep."""
+    changed the lease, which the caller makes due for a gate sweep. `stale_told` names each repo whose
+    standing wait was told this pass (§6 *A wait that stands is told*, TD-2314), whose row's snooze the
+    caller drops; `press` is a press's survey, which writes nothing to `stale.json` and tells nothing."""
     readings: dict[str, dict[str, Any]] = {}
+    stale_told: list[str] = []
     notes: list[str] = []
     bad: dict[str, str] = {}
     moved: list[str] = []
@@ -1504,10 +1593,18 @@ def survey(
         u = unmet(r)
         r["unmet"] = {"name": u[0], "text": u[1]} if u else None
         r["acts"] = acts(r, now)
+        r["stale"] = None
+        if not press:  # the readings' pass alone keeps `stale.json` and tells (§6 *A wait that stands is told*)
+            try:
+                if text := _tell_stale(repo, r, now):
+                    notes.append(text)
+                    stale_told.append(repo)
+            except OSError:  # one repo's file, never the pass
+                log.exception("promote: the standing wait of %s could not be kept", repo)
         if r["failed"]:
             r["failed"] = {**r["failed"], "tail": tail(r["failed"].get("log"))}
         readings[repo] = r
-    return readings, notes, bad, moved
+    return readings, notes, bad, moved, stale_told
 
 
 # ── the pull: the main checkout follows origin (design §6 *Pull*, TD-263) ──────────────────────

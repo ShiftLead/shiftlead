@@ -483,7 +483,8 @@ HELP: tuple[Help, ...] = (
             "Sets this row aside until the time you pick: +1 day, +1 week or a date. Press it when you "
             "promote in batches and want to be left alone until then. It changes nothing at the home: more "
             "merges meanwhile do not bring the row back; a snoozed hold still stops the policy, and a snoozed "
-            "failure still holds back its own commit."
+            "failure still holds back its own commit. A wait of two hours or more wakes a snooze taken earlier, "
+            "once."
         ),
     ),
     Help(

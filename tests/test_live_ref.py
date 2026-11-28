@@ -199,12 +199,12 @@ def _survey(checkout, prev=None, full=True):  # noqa: F811
 @pytest.mark.unit
 def test_a_full_pass_tags_a_commit_a_run_finished_at_and_names_it_moved(checkout):  # noqa: F811
     live = _head(checkout)
-    readings, notes, _, moved = _survey(checkout)
+    readings, notes, _, moved, _ = _survey(checkout)
     assert moved == [] and TAG not in _refs(checkout), "no run finished there: nothing read or pushed"
     _finish("repo", live, done=False)  # a run that did not finish
     assert _survey(checkout, readings)[3] == [] and TAG not in _refs(checkout)
     _finish("repo", live)
-    readings, notes, _, moved = _survey(checkout, readings)
+    readings, notes, _, moved, _ = _survey(checkout, readings)
     assert moved == [str(checkout)] and _refs(checkout)[TAG] == live and notes == []
     assert readings["repo"]["live_ref"] == live
     assert _survey(checkout, readings)[3] == []  # unchanged: nothing pushed
@@ -279,7 +279,7 @@ def test_a_lease_file_that_cannot_be_written_never_stops_the_pass(checkout, monk
         raise OSError("disk full")
 
     monkeypatch.setattr(promote, "keep_live_ref", boom)
-    readings, _, _, moved = _survey(checkout)
+    readings, _, _, moved, _ = _survey(checkout)
     assert moved == [] and readings["repo"]["live"] == _head(checkout)
 
 
@@ -313,8 +313,8 @@ def _survey_moves(monkeypatch, root: str, raise_after: bool) -> None:
     """A survey that reports `root` moved; with `raise_after` it also names the root bad, so a press stops on
     the refusal just after the call that marks the gates due (TD-1587)."""
 
-    def survey(roots, prev, full, auto, now, fetched=None, emit=None):
-        return {}, [], ({root: "stubbed survey"} if raise_after else {}), [root]
+    def survey(roots, prev, full, auto, now, fetched=None, emit=None, press=False):
+        return {}, [], ({root: "stubbed survey"} if raise_after else {}), [root], []
 
     monkeypatch.setattr(promote, "survey", survey)
 
