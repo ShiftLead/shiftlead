@@ -2361,9 +2361,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     and a rollback alike (TD-2314). **`smoke:` is read from that tree's own `.shiftlead.yml`
     when the run starts**, not from the checkout's, and is kept on the intent. So the smoke that runs is
     the one that commit carries, and a pull that moves the checkout during the run changes nothing.
-    A repo whose checkout's block has no `smoke:` concludes on `check` and the run's end with its
+    A repo whose block (main's head's) has no `smoke:` concludes on `check` and the run's end with its
     note unchanged. Where
-    the checkout's block has one but the tree's does not (a rollback to a commit older than the
+    main's head's block has one but the tree's does not (a rollback to a commit older than the
     smoke; a tree with no `.shiftlead.yml` reads as no block), no smoke runs and the note says
     *no smoke in `<sha7>`*. A tree whose file or block cannot be read runs none either: *no smoke
     read in `<sha7>`: <why>*.
