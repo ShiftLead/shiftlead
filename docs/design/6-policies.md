@@ -2054,10 +2054,14 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   `moved` to None, so a standing wait's `since` is `waiting` alone, and `acts` is None, so the row has no
   clock. A main that resolves again between reading passes stays unread on the reading until the next
   reading pass reads it, and the file stays until a reading pass removes it. The resolver takes main as
-  the pass read it, and the Settings card, which reads no main, asks `git rev-parse --verify origin/main`:
-  the file's block where that fails, main's head's otherwise. A `block.json` that does not parse or lacks `run` or `check` is no file (no row), logged; the
-  file is the checkout's at its root, so a repo that leaves the registry leaves it unread, and one
-  registered again reads it only where its `sha` is an object of that checkout. A main that resolves to a head with no `.shiftlead.yml` is a block
+  a reading pass read it, or, from a pass that reads no main and from the Settings card, none and whether
+  `git rev-parse --verify origin/main` succeeds: the file's block where main is unread, main's head's
+  otherwise, and a block main's head cannot use skips the repo and leaves the file, so it answers one of
+  three. A failed fetch never makes main unread, since `read_main` keeps the last-fetched `origin/main`
+  beside `fetch_why`: main is unread only when `origin/main` is gone or `git log` on it fails. A `block.json` that does not parse or lacks `run` or `check` is no file (no row), logged; the
+  file is the checkout's at its root, so a repo that leaves the registry leaves it unread; every read
+  of it asks that its `sha` be an object of the checkout (`git cat-file -e`), and one that is not is no
+  file, so a repo registered again with another history reads no block left from the first. A main that resolves to a head with no `.shiftlead.yml` is a block
   removed, never a main unread: no row, on a pass that reads main or not. A promote's `run` is read from its tree, the file that is installed (*How it
   reaches `run`*), and the smoke's rollback (*The smoke*) keeps main's head's. **A tree that cannot be made** (`make_tree` fails: git refuses the worktree, the disk is
   full; or its `run` cannot be spawned there) is a failure at main's head under `auto` — `failed.json` with `blocks` main's head, the *failed*
