@@ -257,16 +257,25 @@ def _unit(systemctl: Callable[..., subprocess.CompletedProcess[str]], verb: str)
 
 
 def _answers_at(sock: Path) -> bool:
-    """Whether a host agent answers on `sock`: one connect, no wait. A socket file nobody listens on is no answer."""
+    """Whether a host agent answers on `sock`: one connect, no wait. No socket file, or one nobody listens on, is no
+    answer; any other failure to connect (a path too long, no permission) cannot tell, and refuses."""
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(2)
     try:
         s.connect(str(sock))
-    except OSError:
+    except (FileNotFoundError, ConnectionRefusedError):
         return False
+    except OSError as e:
+        raise MoveError(f"whether a host agent answers on {sock} cannot be read ({e})") from e
     finally:
         s.close()
     return True
+
+
+def _units_home(root: Path) -> bool:
+    """Whether the window's home is this host's own, the one its unit serves: a move of another (a scratch home, a
+    test's) never stops or starts the unit, which would take down the live agent."""
+    return root.resolve() == paths.home().resolve()
 
 
 def _running_nodes(nodes: Mapping[str, Any], r: Any) -> list[tuple[Any, str, str]]:
@@ -290,15 +299,16 @@ def agents_stop(
     say: Callable[[str], None] = lambda _line: None,
 ) -> None:
     """Step 3's stop (§4.9e *The window*): the home's host agent, its user unit, then each running container node's.
-    A home with no unit (a scratch home whose agent the person runs) stops nothing of its own; either way the move
-    refuses while an agent still answers on the home's socket, since a tick of it would write under the move."""
+        A home with no unit (a scratch home whose agent the person runs) stops nothing of its own; either way the move
+        refuses while an agent still answers on the home's socket, since a tick of it would write under the move. The unit
+    is this host's own home's: a window on any other home (`home` not `paths.home()`) never touches it."""
     from sessionorc import containers
 
     root = home or paths.home()
-    if _unit_loaded(systemctl):
+    if _units_home(root) and _unit_loaded(systemctl):
         _unit(systemctl, "stop")
     else:
-        say(f"no {AGENT_UNIT} on this host: its host agent is not stopped by the move")
+        say(f"no {AGENT_UNIT} serves {root}: its host agent is not stopped by the move")
     sock = root / "agent.sock"
     if _answers_at(sock):
         raise MoveError(f"a host agent still answers on {sock}, run by no unit the move stops: stop it, then run again")
@@ -316,6 +326,7 @@ def agents_stop(
 def agents_start(
     nodes: Mapping[str, Any] | None = None,
     *,
+    home: Path | None = None,
     runner: Any = None,
     systemctl: Callable[..., subprocess.CompletedProcess[str]] = _systemctl,
     say: Callable[[str], None] = lambda _line: None,
@@ -332,10 +343,11 @@ def agents_start(
         for n, cid, user in _running_nodes(nodes, r):
             if containers.agent_pid(r, cid, user) is None:
                 containers.start_agent(n, r, cid, user)
-    if _unit_loaded(systemctl):
+    root = home or paths.home()
+    if _units_home(root) and _unit_loaded(systemctl):
         _unit(systemctl, "start")
     else:
-        say(f"no {AGENT_UNIT} on this host: start its host agent yourself")
+        say(f"no {AGENT_UNIT} serves {root}: start its host agent yourself")
 
 
 def back_up(home: Path | None = None, extra: Iterable[Path] = ()) -> Path:

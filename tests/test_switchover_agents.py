@@ -116,7 +116,7 @@ def test_a_home_with_no_unit_says_so_and_refuses_while_its_agent_still_answers(s
             sm.agents_stop({}, home=short, systemctl=Systemctl(loaded=False), say=said.append)
     finally:
         listener.close()
-    assert said == [f"no {sm.AGENT_UNIT} on this host: its host agent is not stopped by the move"]
+    assert said == [f"no {sm.AGENT_UNIT} serves {short}: its host agent is not stopped by the move"]
     sm.agents_stop({}, home=short, systemctl=Systemctl(loaded=False))  # a socket nobody listens on is no answer
 
 
@@ -140,12 +140,31 @@ def test_a_second_start_starts_no_second_agent_and_a_failed_unit_start_is_told(n
         sm.agents_start(nodes, runner=r, systemctl=Systemctl(fail="start"))
 
 
-def test_a_home_with_no_unit_is_told_to_start_its_agent_itself():
+def test_a_home_with_no_unit_is_told_to_start_its_agent_itself(nodes):
     said = []
     calls = []
     sm.agents_start({}, systemctl=Systemctl(loaded=False, calls=calls), say=said.append)
-    assert said == [f"no {sm.AGENT_UNIT} on this host: start its host agent yourself"]
+    assert said == [f"no {sm.AGENT_UNIT} serves {sm.paths.home()}: start its host agent yourself"]
     assert ("systemctl", "start", sm.AGENT_UNIT) not in calls
+
+
+def test_a_window_on_a_home_not_this_hosts_own_never_touches_the_unit(nodes, short):
+    said = []
+    calls = []
+    ctl = Systemctl(calls=calls)  # loaded: the live agent's unit, which serves another home
+    sm.agents_stop({}, home=short, systemctl=ctl, say=said.append)
+    sm.agents_start({}, home=short, systemctl=ctl, say=said.append)
+    assert not [c for c in calls if c[1] in ("stop", "start")], "the live agent is neither stopped nor started"
+    assert len(said) == 2
+
+
+def test_a_socket_that_cannot_be_read_refuses_rather_than_reads_as_no_answer(short, monkeypatch):
+    def denied(self, where):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(socket.socket, "connect", denied)
+    with pytest.raises(sm.MoveError, match="cannot be read"):
+        sm.agents_stop({}, home=short, systemctl=Systemctl(loaded=False))
 
 
 def test_the_window_stops_and_starts_through_them_and_a_refused_second_reading_starts_them_again(nodes, tmp_path):
