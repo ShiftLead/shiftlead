@@ -78,7 +78,9 @@ def test_a_changed_answers_file_refuses_the_resume_and_runs_nothing(home):
     assert sm.run(_steps(seen), answers, home, NOW).done[-1] == "marker"
 
 
-@pytest.mark.parametrize("text", ["not json", '["a list"]', '{"answers": 1}'])
+@pytest.mark.parametrize(
+    "text", ["not json", '["a list"]', '{"answers": 1}', '{"answers": "h", "at": "t", "done": "x"}']
+)
 def test_a_journal_that_does_not_read_is_refused_not_taken_as_none(home, text):
     sm.journal_file(home).write_text(text)
     with pytest.raises(sm.MoveError, match="journal.json"):
@@ -108,6 +110,7 @@ def _shape(home):
     (node / "profiles.yml").write_text("profiles: {box: {adapter: claude-code}}\n")
     (node / "sessions").mkdir()
     (node / "sessions" / "ao-y.json").write_text('{"id": "ao-y"}')
+    (node / "logins.yml").write_text("logins: {}\n")
     return node
 
 
@@ -119,6 +122,15 @@ def test_the_backup_copies_the_four_files_the_records_and_the_teams_record_and_a
         assert (dest / name).read_bytes() == (home / name).read_bytes(), name
     assert (dest / "nodes/box/home/profiles.yml").read_text() == (node / "profiles.yml").read_text()
     assert (dest / "nodes/box/home/sessions/ao-y.json").exists()
+    assert (dest / "nodes/box/home/logins.yml").read_text() == "logins: {}\n", "a node's logins file is kept"
+    assert not (dest / "logins.yml").exists(), "the home held none, and undo reads that from the backup"
+
+
+def test_a_container_nodes_home_outside_the_homes_is_refused(home, tmp_path):
+    _shape(home)
+    with pytest.raises(sm.MoveError, match="lies under the home's"):
+        sm.back_up(home, extra=[tmp_path / "elsewhere"])
+    assert not (home / "switch-over/before").exists()
 
 
 def test_a_run_that_finds_the_backup_leaves_it_and_one_killed_half_way_makes_it_whole(home):
@@ -145,17 +157,18 @@ def test_every_team_is_written_stopped_by_the_person_at_the_windows_time(home):
     once = store.load()
     assert once["teams"]["ao-grind"] == {"balance": {"since": "y"}, "stopped": {"at": at, "by": "person"}}
     assert once["teams"]["docs"] == {"stopped": {"at": at, "by": "person"}}
+    assert sm.teams_stopped([], at, store)["teams"]["ao-grind"]["stopped"]["at"] == at, "one the record holds too"
     sm.teams_stopped(["ao-grind", "docs"], at, store)
     assert store.load() == once, "a second run writes what the first did"
 
 
 def test_the_marker_goes_at_the_top_keeping_the_files_lines_and_is_written_once(home):
     p = home / "settings.yml"
-    p.write_text("# the person's\nteams: {}\ncut_over: '2026-01-01'\nusage: {}")
+    p.write_text("# the person's\nteams: {}\ncut_over: '2026-01-01'\nusage: {}\n  cut_over: nested")
     sm.marker("2026-11-28T21:05:00Z", p)
-    assert p.read_text() == "cut_over: '2026-11-28'\n# the person's\nteams: {}\nusage: {}\n"
+    assert p.read_text() == "cut_over: '2026-11-28'\n# the person's\nteams: {}\nusage: {}\n  cut_over: nested\n"
     sm.marker("2026-11-28T21:05:00Z", p)
-    assert p.read_text() == "cut_over: '2026-11-28'\n# the person's\nteams: {}\nusage: {}\n"
+    assert p.read_text() == "cut_over: '2026-11-28'\n# the person's\nteams: {}\nusage: {}\n  cut_over: nested\n"
     missing = home / "none" / "settings.yml"
     sm.marker("2026-11-28T21:05:00Z", missing)
     assert missing.read_text() == "cut_over: '2026-11-28'\n"

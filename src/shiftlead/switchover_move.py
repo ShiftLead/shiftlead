@@ -25,6 +25,8 @@ from sessionorc.store import HostStore, _atomic_write
 
 # the home's files the backup copies (§4.9e step 4), beside the stored session records and the home's team record
 FILES = ("settings.yml", "org.yml", "hosts.yml", "profiles.yml")
+# copied too where a host holds one, so undo tells a `logins.yml` the move wrote from one it found (§4.9e)
+LOGINS = "logins.yml"
 SESSIONS = "sessions"  # the stored session records, as `paths.sessions_dir` names them
 TEAMS = "host.json"  # the home's record of its teams, as `paths.host_file` names it
 MARKER = re.compile(r"^cut_over\s*:")
@@ -77,8 +79,10 @@ class Journal:
             or not isinstance(raw.get("at"), str)
         ):
             raise MoveError(f"{path} is not a window's journal: put it back as it was, or undo and begin again")
-        done = raw.get("done")
-        return cls(str(raw["answers"]), str(raw["at"]), [str(s) for s in done] if isinstance(done, list) else [])
+        done = raw.get("done", [])
+        if not isinstance(done, list):
+            raise MoveError(f"{path} holds no list of steps done: put it back as it was, or undo and begin again")
+        return cls(str(raw["answers"]), str(raw["at"]), [str(s) for s in done])
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -133,17 +137,20 @@ def back_up(home: Path | None = None, extra: Iterable[Path] = ()) -> Path:
     leaves none, and the next run makes it whole."""
     root = home or paths.home()
     dest = backup_dir(root)
+    nodes = [Path(w) for w in extra if Path(w) != root]
+    if outside := [str(w) for w in nodes if not w.is_relative_to(root)]:
+        raise MoveError(f"a container node's home lies under the home's, not at {', '.join(outside)}")
     if dest.is_dir():
         return dest
     part = dest.with_name(dest.name + ".part")
     if part.exists():
         shutil.rmtree(part)
     part.mkdir(parents=True)
-    for where in (root, *extra):
-        rel = Path(where).relative_to(root) if Path(where) != root else Path()
+    for where in (root, *nodes):
+        rel = where.relative_to(root)
         into = part / rel
         into.mkdir(parents=True, exist_ok=True)
-        for name in (*FILES, TEAMS):
+        for name in (*FILES, LOGINS, TEAMS):
             if (Path(where) / name).is_file():
                 shutil.copy2(Path(where) / name, into / name)
         if (Path(where) / SESSIONS).is_dir():
@@ -154,12 +161,13 @@ def back_up(home: Path | None = None, extra: Iterable[Path] = ()) -> Path:
 
 def teams_stopped(teams: Iterable[str], at: str, store: HostStore | None = None) -> dict[str, Any]:
     """Step 7: every team's record at the home written `stopped: {at, by: person}` with no started mark, so no
-    schedule starts a team before the person's Start. `at` is the window's time, so a run that resumes here writes
-    what the first wrote; the rest of a team's record is kept."""
+    schedule starts a team before the person's Start: the teams `teams` names (the answers') and every team the record
+    already holds. `at` is the window's time, so a run that resumes here writes what the first wrote; the rest of a
+    team's record is kept."""
     store = store or HostStore()
     rec = store.load()
     host_teams = rec.setdefault("teams", {})
-    for team in teams:
+    for team in dict.fromkeys([*teams, *host_teams]):
         entry = host_teams.get(team)
         if not isinstance(entry, dict):
             entry = host_teams[team] = {}
