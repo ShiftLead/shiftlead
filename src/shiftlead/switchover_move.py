@@ -3,9 +3,9 @@ files. The journal, `~/.shiftlead/switch-over/journal.json`, holds a hash of the
 each step finished; a run starts at the first step it does not hold, and a run that finds the answers changed since
 the journal began is refused. Every step is written so that running it twice leaves what running it once does.
 
-Built so far: the journal and its runner, step 4 (the backup), step 7 (every team's record at the home written
-stopped) and step 8 (the marker). The check, the host agents' stop and start, the logins, the settings and the
-command itself are later slices of the entry, so nothing here is reachable from `ao` yet."""
+Built so far: the journal and its runner, step 4 (the backup), step 6 (the home's settings and `org.yml`), step 7
+(every team's record at the home written stopped) and step 8 (the marker). The check, the host agents' stop and
+start, the logins and the command itself are later slices of the entry, so nothing here is reachable from `ao` yet."""
 
 from __future__ import annotations
 
@@ -18,10 +18,16 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from sessionorc import paths
+import yaml
+
+from sessionorc import paths, yamltext
+from sessionorc import settings as settings_mod
 from sessionorc.store import HostStore, _atomic_write
+
+if TYPE_CHECKING:
+    from shiftlead.switchover import DirectorPlan, SetPlan, TeamPlan
 
 # the home's files the backup copies (§4.9e step 4), beside the stored session records and the home's team record
 FILES = ("settings.yml", "org.yml", "hosts.yml", "profiles.yml")
@@ -157,6 +163,100 @@ def back_up(home: Path | None = None, extra: Iterable[Path] = ()) -> Path:
             shutil.copytree(Path(where) / SESSIONS, into / SESSIONS)
     os.replace(part, dest)
     return dest
+
+
+# a team's running settings, kept as they stand by step 6 (§4.9d *What the cut-over's move must produce*); `on_work`,
+# `size`, `max` and the first shape's `flow` go
+RUNNING = ("schedule", "until", "reserve", "balance")
+
+
+def team_settings(plan: TeamPlan, held: Mapping[str, Any] | None, schedule_login: str | None) -> dict[str, Any]:
+    """One team's `teams.<team>` after the window, whole (§4.9d *What the cut-over's move must produce*): `repo` and
+    `host` as today's definition lands it, the answers' `flow`, `logins`, `at_once`, `most` and `label`, and of `held`
+    (its settings today) the running ones as they stand. A schedule's `profile:` becomes the answers' `login:`, or
+    goes where they give none, and the schedule then starts on the list's first login, as a switched team's does."""
+    held = held if isinstance(held, Mapping) else {}
+    out: dict[str, Any] = {"repo": plan.repo, "host": plan.host, "flow": plan.flow, "logins": list(plan.logins)}
+    if plan.label:
+        out["label"] = plan.label
+    if plan.at_once:
+        out["at_once"] = dict(plan.at_once)
+    if plan.most is not None:
+        out["most"] = plan.most
+    for key in RUNNING:
+        if held.get(key) is not None:
+            out[key] = held[key]
+    rule = out.get("schedule")
+    if isinstance(rule, Mapping):
+        rule = {k: v for k, v in rule.items() if k != "profile"}
+        if schedule_login:
+            rule["login"] = schedule_login
+        out["schedule"] = rule
+    return out
+
+
+def schedule_login(answers: Mapping[str, Any] | None, team: str) -> str | None:
+    """The answers' `teams.<team>.schedule_login`, where they give one."""
+    pick = ((answers or {}).get("teams") or {}).get(team)
+    word = pick.get("schedule_login") if isinstance(pick, Mapping) else None
+    return word.strip() if isinstance(word, str) and word.strip() else None
+
+
+def home_settings(
+    plans: Iterable[TeamPlan],
+    builtins: SetPlan,
+    director: DirectorPlan | None,
+    answers: Mapping[str, Any] | None,
+    *,
+    settings_path: Path | None = None,
+    org_path: Path | None = None,
+) -> None:
+    """Step 6: the home's settings. In `settings.yml`, every team's `teams.<team>` whole (`team_settings`), the one
+    built-in set `builtins.default` from the answers, and `sweep.profile` dropped; a team the plans do not name is
+    left as it is. In `org.yml`, the `teams:` block and each `roles:` entry's `profile:` removed, and where the file
+    defines the director, `director.model` and `director.logins` written from the answers and `director.profile`
+    removed. The plans are read from the org as it was (on a resume, the backup's copy), so a run that resumes here
+    writes what the first wrote. Both files are written whole, as the host agent's own writes write them: the
+    backup holds them as the person left them, comments and all."""
+    plans = list(plans)
+    spath = settings_path or settings_mod.settings_file()
+    doc = settings_mod.load(spath)
+    held = doc.get("teams") if isinstance(doc.get("teams"), dict) else {}
+    teams = dict(held)
+    for plan in plans:
+        teams[plan.name] = team_settings(plan, held.get(plan.name), schedule_login(answers, plan.name))
+    if teams:
+        doc["teams"] = teams
+    sets = doc.get("builtins") if isinstance(doc.get("builtins"), dict) else {}
+    doc["builtins"] = {**sets, "default": {"models": dict(builtins.models), "logins": list(builtins.logins)}}
+    sweep = doc.get("sweep")
+    if isinstance(sweep, dict):
+        sweep.pop("profile", None)
+    settings_mod.save(doc, spath)
+
+    opath = org_path or paths.home() / "org.yml"
+    try:
+        text = opath.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return
+    org = yamltext.load(text) or {}
+    if not isinstance(org, dict):
+        raise MoveError(f"{opath} is not a mapping: mend it in the old shape, or undo")
+    org.pop("teams", None)
+    roles = org.get("roles")
+    for role in roles.values() if isinstance(roles, dict) else ():
+        if isinstance(role, dict):
+            role.pop("profile", None)
+    seat = org.get("director")
+    if seat is not None:
+        if director is None or not director.model or not director.logins:
+            raise MoveError("org.yml defines a director and the answers give it no model and logins")
+        seat = dict(seat) if isinstance(seat, Mapping) else {}
+        seat.pop("profile", None)
+        seat["model"] = director.model
+        seat["logins"] = list(director.logins)
+        org["director"] = seat
+    _atomic_write(opath, yaml.safe_dump(org, sort_keys=False, default_flow_style=False))
 
 
 def teams_stopped(teams: Iterable[str], at: str, store: HostStore | None = None) -> dict[str, Any]:

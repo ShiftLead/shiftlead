@@ -177,3 +177,170 @@ def test_the_marker_goes_at_the_top_keeping_the_files_lines_and_is_written_once(
 def test_the_answers_teams_are_read_in_order_and_none_from_a_file_with_none():
     assert sm.answer_teams({"teams": {"b": {}, "a": {}}}) == ["b", "a"]
     assert sm.answer_teams({"teams": ["a"]}) == [] and sm.answer_teams(None) == []
+
+
+# step 6, the home's settings (§4.9e *The window*, §4.9d *What the cut-over's move must produce*)
+
+from sessionorc import settings as settings_mod  # noqa: E402
+from shiftlead.switchover import DirectorPlan, SetPlan, TeamPlan  # noqa: E402
+
+SETTINGS = """\
+teams:
+  ao-grind:
+    flow: td
+    on_work: start
+    size: {grinder: 2}
+    max: off
+    reserve: 10
+    until: '2026-12-01T18:00:00Z'
+    schedule: {start: reset, profile: grind, window: five_hour}
+  gone: {flow: td, reserve: 5}
+sweep: {'on': true, every: 7d, profile: grind}
+builtins:
+  mine: {models: {sweeper: haiku}, logins: []}
+"""
+ORG = """\
+teams:
+  ao-grind:
+    repo: shiftlead
+    members: [{role: grinder}]
+roles:
+  grinder: {profile: grind, brief: grinder.md}
+  reader: {brief: reader.md}
+place: {sam-grind: devenv}
+director: {profile: grind, brief: director.md}
+"""
+
+
+def _plans():
+    return [
+        TeamPlan(
+            "ao-grind",
+            "shiftlead",
+            "kmaster",
+            flow="design-wise",
+            logins=["claude-code:paul"],
+            at_once={"build": 2},
+            label="ShiftLead",
+        ),
+        TeamPlan("docs", "docs", "devenv", flow="build", logins=["claude-code:paul", "gemini:reader"], most=3),
+    ]
+
+
+def _six(home, director=True):
+    (home / "settings.yml").write_text(SETTINGS)
+    (home / "org.yml").write_text(
+        ORG if director else ORG.replace("director: {profile: grind, brief: director.md}\n", "")
+    )
+    answers = {"teams": {"ao-grind": {"schedule_login": "claude-code:paul"}}}
+    sm.home_settings(
+        _plans(),
+        SetPlan({"tech-lead": "opus", "sweeper": "sonnet"}, ["claude-code:paul"], director=director),
+        DirectorPlan("sonnet", None, "grind", True, "opus", ["claude-code:paul"]) if director else None,
+        answers,
+        settings_path=home / "settings.yml",
+        org_path=home / "org.yml",
+    )
+
+
+def test_step_six_writes_every_team_whole_from_the_answers_keeping_its_running_settings(home):
+    _six(home)
+    doc = settings_mod.load(home / "settings.yml")
+    assert doc["teams"]["ao-grind"] == {
+        "repo": "shiftlead",
+        "host": "kmaster",
+        "flow": "design-wise",
+        "logins": ["claude-code:paul"],
+        "label": "ShiftLead",
+        "at_once": {"build": 2},
+        "reserve": 10,
+        "until": "2026-12-01T18:00:00Z",
+        "schedule": {"start": "reset", "window": "five_hour", "login": "claude-code:paul"},
+    }, "on_work, size, max and the first shape's flow go; the schedule names the login made from its profile"
+    assert doc["teams"]["docs"] == {
+        "repo": "docs",
+        "host": "devenv",
+        "flow": "build",
+        "logins": ["claude-code:paul", "gemini:reader"],
+        "most": 3,
+    }
+    assert doc["teams"]["gone"] == {"flow": "td", "reserve": 5}, "a team the plans do not name is left as it is"
+    read = settings_mod.parse_team(doc["teams"]["ao-grind"], drop=True, switched=True)
+    assert read["schedule"]["login"] == "claude-code:paul", "the reader takes the schedule as a switched team's"
+
+
+def test_step_six_writes_the_built_in_set_and_drops_the_sweeps_profile(home):
+    _six(home)
+    doc = settings_mod.load(home / "settings.yml")
+    assert doc["builtins"]["default"] == {
+        "models": {"tech-lead": "opus", "sweeper": "sonnet"},
+        "logins": ["claude-code:paul"],
+    }
+    assert doc["builtins"]["mine"] == {"models": {"sweeper": "haiku"}, "logins": []}, "another set is kept"
+    assert doc["sweep"] == {"on": True, "every": "7d"}
+
+
+def test_step_six_takes_the_teams_and_the_roles_profiles_out_of_org_yml_and_moves_the_director(home):
+    from shiftlead import org as orgmod
+
+    _six(home)
+    org = yamltext_load(home / "org.yml")
+    assert "teams" not in org
+    assert org["roles"] == {"grinder": {"brief": "grinder.md"}, "reader": {"brief": "reader.md"}}
+    assert org["place"] == {"sam-grind": "devenv"}
+    assert org["director"] == {"brief": "director.md", "model": "opus", "logins": ["claude-code:paul"]}
+    seat = orgmod._director(org["director"], "director")
+    assert (seat.profile, seat.model, seat.logins) == (None, "opus", ["claude-code:paul"])
+
+
+def test_step_six_writes_no_director_where_org_yml_defines_none(home):
+    _six(home, director=False)
+    assert "director" not in yamltext_load(home / "org.yml")
+
+
+def test_step_six_refuses_a_director_the_answers_give_nothing(home):
+    (home / "org.yml").write_text(ORG)
+    with pytest.raises(sm.MoveError, match="defines a director"):
+        sm.home_settings(
+            _plans(),
+            SetPlan({}, ["claude-code:paul"]),
+            None,
+            None,
+            settings_path=home / "settings.yml",
+            org_path=home / "org.yml",
+        )
+
+
+def test_step_six_run_twice_leaves_what_it_left_once(home):
+    _six(home)
+    once = ((home / "settings.yml").read_text(), (home / "org.yml").read_text())
+    sm.home_settings(
+        _plans(),
+        SetPlan({"tech-lead": "opus", "sweeper": "sonnet"}, ["claude-code:paul"], director=True),
+        DirectorPlan("sonnet", None, "grind", True, "opus", ["claude-code:paul"]),
+        {"teams": {"ao-grind": {"schedule_login": "claude-code:paul"}}},
+        settings_path=home / "settings.yml",
+        org_path=home / "org.yml",
+    )
+    assert ((home / "settings.yml").read_text(), (home / "org.yml").read_text()) == once
+
+
+def test_step_six_on_a_home_with_no_org_file_writes_the_settings_alone(home):
+    sm.home_settings(
+        [],
+        SetPlan({"sweeper": "haiku"}, []),
+        None,
+        None,
+        settings_path=home / "settings.yml",
+        org_path=home / "org.yml",
+    )
+    assert not (home / "org.yml").exists()
+    assert settings_mod.load(home / "settings.yml") == {
+        "builtins": {"default": {"models": {"sweeper": "haiku"}, "logins": []}}
+    }
+
+
+def yamltext_load(path):
+    from sessionorc import yamltext
+
+    return yamltext.load(path.read_text())
