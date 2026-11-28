@@ -1884,6 +1884,53 @@ async def test_a_press_goes_through_whatever_the_checkout_holds_and_runs_mains_r
     assert (checkout / "a").read_text() == "changed, not committed" and (checkout / "tmp.6vlGTywsTX").exists()
 
 
+async def test_a_rollback_runs_mains_run_whatever_branch_the_checkout_is_on(agent, checkout):
+    """TD-2349: a rollback reads `run` from main's head (§6 *How it reaches `run`*, *The block is main's
+    too*), never from the checkout's file: the branch's own `run` is never what replaces the live install."""
+    await park_ticks(agent)
+    _register(checkout)
+    seen = _rollback_block(checkout)
+    old = _git(checkout, "rev-parse", "HEAD")
+    main = _merge(checkout, "b")
+    live = checkout.parent / "live"
+    live.write_text(main + "\n")
+    _branch_without_block(checkout, run=f"echo branch > {live}")
+    async with LocalClient() as person:
+        got = await person.call("promote", repo="repo", sha=old)
+    tree = promote.repo_dir("repo") / "tree"
+    assert (got["kind"], got["sha"]) == ("rollback", old)
+    assert agent._promotes["repo"]["inflight"]["tree"] == str(tree)
+    _wait_gone(agent._promotes["repo"]["inflight"]["pid"])
+    assert live.read_text().strip() == old  # main's head's `run`, in the tree at the commit: not the branch's
+    assert seen.read_text().split()[:2] == [str(tree.resolve()), old]
+    assert _git(checkout, "rev-parse", "--abbrev-ref", "HEAD") == "td1-topic"  # the checkout left alone
+
+
+async def test_a_rollback_whose_mains_head_has_no_block_is_refused_with_no_intent(agent, checkout, monkeypatch):
+    """TD-2349: the survey read a block, but main's head's own read for `run` finds none — refused in
+    words, and nothing started."""
+    await park_ticks(agent)
+    _register(checkout)
+    _rollback_block(checkout)
+    old = _git(checkout, "rev-parse", "HEAD")
+    main = _merge(checkout, "b")
+    (checkout.parent / "live").write_text(main + "\n")
+    surveyed = []
+    real_survey, real_block = promote.survey, promote.block
+
+    def survey(*a, **kw):
+        got = real_survey(*a, **kw)
+        surveyed.append(True)
+        return got
+
+    monkeypatch.setattr(promote, "survey", survey)
+    monkeypatch.setattr(promote, "block", lambda root, at=None: None if surveyed else real_block(root, at))
+    async with LocalClient() as person:
+        with pytest.raises(AgentError, match=r"repo: main's head has no promote: block \(design §5\): nothing to run"):
+            await person.call("promote", repo="repo", sha=old)
+    assert surveyed and promote.inflight("repo") is None and agent._promotes["repo"]["inflight"] is None
+
+
 async def test_a_press_whose_tree_cannot_be_made_is_refused_in_words_with_no_intent(agent, checkout, monkeypatch):
     await park_ticks(agent)
     _register(checkout)
