@@ -1167,3 +1167,97 @@ def test_a_container_nodes_logins_and_records_are_moved_and_a_node_with_no_home_
     rec = json.loads((node / "sessions" / "n1.json").read_text())
     assert (rec["login"], rec["profile"]) == ("claude-code:box", "box")
     assert not (today / "nodes" / "bare").exists(), "a node whose home was never made gets no file"
+
+
+# TD-2380, §4.9e *The window*: a refusal names every blocker with its cure, at step 1 and at the second reading; a
+# second reading refuses on a blocker to cure beforehand too; a stop, a reading or a start that fails in any way is
+# told as one that raises `OSError`; and the agents are said left stopped at any step after the stop, not only the next.
+
+import subprocess  # noqa: E402
+
+from shiftlead.switchover import Blocker  # noqa: E402
+
+TWO = [
+    Blocker("team ao-grind", "is started", "wind it down on its page before the window", day=True),
+    Blocker("host box", "its profiles.yml cannot be read", "mend it", day=False),
+]
+TWO_LINES = (
+    "  team ao-grind: is started — wind it down on its page before the window\n"
+    "  host box: its profiles.yml cannot be read — mend it"
+)
+
+
+def test_a_refusal_at_step_one_names_every_blocker_with_its_cure(home):
+    with pytest.raises(sm.MoveError) as e:
+        sm.run(_agent_window(_Agents(), [TWO]), home / "switch-over" / "answers.yml", home, NOW)
+    assert TWO_LINES in str(e.value)
+
+
+def test_a_refusal_at_the_second_reading_names_every_blocker_with_its_cure(home):
+    agents = _Agents()
+    with pytest.raises(sm.MoveError) as e:
+        sm.run(_agent_window(agents, [[], TWO]), home / "switch-over" / "answers.yml", home, NOW)
+    assert TWO_LINES in str(e.value) and agents.calls == ["stop", "start"]
+
+
+def test_the_second_reading_refuses_on_a_blocker_to_cure_beforehand(home):
+    agents = _Agents()
+    answers = home / "switch-over" / "answers.yml"
+    with pytest.raises(sm.MoveError, match="read once more with the host agents stopped, refuses the move"):
+        sm.run(_agent_window(agents, [[], [TWO[1]]]), answers, home, NOW)
+    assert agents.calls == ["stop", "start"]
+    assert json.loads(sm.journal_file(home).read_text())["done"] == ["check"]
+
+
+def _unit_failed(*_a):
+    raise subprocess.CalledProcessError(1, ["systemctl", "--user", "stop", "shiftlead-agent"])
+
+
+@pytest.mark.parametrize("where", ["stop", "reading"])
+def test_a_stop_or_a_reading_that_fails_in_any_way_starts_the_agents_again(home, where):
+    agents = _Agents()
+
+    def stop():
+        agents.calls.append("stop")
+        if where == "stop":
+            _unit_failed()
+
+    steps = [sm.stop_step(stop, agents.start, _unit_failed if where == "reading" else lambda: [])]
+    with pytest.raises(sm.MoveError, match="the host agents are started again and nothing has changed"):
+        sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)
+    assert agents.calls == ["stop", "start"]
+    assert json.loads(sm.journal_file(home).read_text())["done"] == []
+
+
+def test_a_start_again_that_fails_in_any_way_says_the_agents_are_left_stopped_and_the_two_ways_on(home):
+    steps = [sm.stop_step(lambda: None, _unit_failed, lambda: [TWO[0]])]
+    with pytest.raises(sm.MoveError) as e:
+        sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)
+    assert "they are left stopped: run ao switch-over move again, or ao switch-over undo, either of which starts " in (
+        str(e.value)
+    )
+
+
+def test_a_refusal_whose_start_fails_names_the_two_ways_on(home):
+    def start():
+        raise OSError("no unit")
+
+    steps = [sm.stop_step(lambda: None, start, lambda: [_blocker()])]
+    with pytest.raises(sm.MoveError) as e:
+        sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)
+    assert str(e.value).endswith(
+        "they are left stopped: run ao switch-over move again, or ao switch-over undo, either of which starts them"
+    )
+
+
+def test_a_step_failing_two_steps_after_the_stop_says_the_agents_are_left_stopped(home):
+    def fail(_journal):
+        raise OSError("the settings could not be written")
+
+    steps = [
+        sm.stop_step(lambda: None, lambda: None, lambda: []),
+        sm.Step("logins", lambda _journal: None),
+        sm.Step("settings", fail),
+    ]
+    with pytest.raises(sm.MoveError, match="could not be written; the host agents are left stopped: run ao switch-ov"):
+        sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)
