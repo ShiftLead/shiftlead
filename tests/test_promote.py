@@ -244,7 +244,7 @@ def test_the_preconditions_in_order_and_the_press_goes_through_the_checks():
 
 def test_by_hand_the_pass_reads_and_starts_nothing(checkout):
     _merge(checkout, "b")
-    readings, notes, bad, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    readings, notes, bad, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     r = readings["repo"]
     assert (r["ahead"], r["checks"], r["auto"], r["inflight"], r["unmet"], notes, bad) == (
         1,
@@ -264,19 +264,19 @@ def test_the_pass_keeps_the_checks_precheck_on_the_reading(checkout, monkeypatch
     and the precheck on main read; nothing is started here, so main's own precheck is stubbed."""
     monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("green", "", None, pre))
     monkeypatch.setattr(promote, "precheck_on_main", lambda *a, **kw: None)
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     assert "precheck" in readings["repo"] and readings["repo"]["precheck"] == pre
 
 
 def test_the_pass_reads_live_at_and_the_pending_commits_for_the_build_chip(checkout):
     """§6 *Promote* (TD-539, TD-904): beside the three readings, `live_at` — live's committer time — and
     `pending`, every one of main's commits past live, newest first (`pending_more` 0: the chip cuts); empty at main."""
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     r = readings["repo"]
     assert r["live_at"] == _git(checkout, "log", "-1", "--format=%cI", r["live"])
     assert (r["pending"], r["pending_more"]) == ([], 0)
     shas = [_merge(checkout, n) for n in ("b", "c", "d")]
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {}, datetime.now(UTC))
     r = readings["repo"]
     assert r["ahead"] == 3 and r["pending"] == [
         {"sha": s, "subject": n} for s, n in zip(shas[::-1], "dcb", strict=True)
@@ -294,10 +294,10 @@ def test_the_pass_reads_live_at_and_the_pending_commits_for_the_build_chip(check
 
 def test_auto_waits_for_main_to_settle(checkout, monkeypatch):
     _merge(checkout, "b")
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"] is None  # main moved a moment ago
     later = datetime.now(UTC) + timedelta(seconds=promote.PROMOTE_SETTLE + 1)
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
     assert readings["repo"]["inflight"]["by"] == "auto"
 
 
@@ -306,23 +306,23 @@ def test_auto_waits_for_a_reading_of_live(checkout, monkeypatch, tmp_path):
     monkeypatch.setattr(promote, "PROMOTE_SETTLE", 0.0)
     (tmp_path / "live").unlink()  # `check` fails: live is unknown, with why
     main = _merge(checkout, "b")
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     r = readings["repo"]
     assert r["live"] is None and r["live_why"] and r["inflight"] is None
     assert r["unmet"] is None and promote.unmet(r, press=True) is None  # nothing refuses the person's press
     (tmp_path / "live").write_text(_git(checkout, "rev-parse", "HEAD~1") + "\n")  # a reading lands
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"]["sha"] == main
 
 
 def test_auto_waits_while_check_stops_answering_though_a_last_reading_is_kept(checkout, monkeypatch, tmp_path):
     monkeypatch.setattr(promote, "PROMOTE_SETTLE", 0.0)
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     first = readings["repo"]["live"]
     assert first and readings["repo"]["inflight"] is None  # live is main: nothing to do
     (tmp_path / "live").unlink()  # `check` stops answering
     _merge(checkout, "b")
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     r = readings["repo"]
     assert r["live"] == first and r["live_why"] and r["inflight"] is None
 
@@ -331,19 +331,19 @@ def test_auto_promotes_once_and_the_outcome_is_read_from_check(checkout, monkeyp
     monkeypatch.setattr(promote, "PROMOTE_SETTLE", 0.0)
     _merge(checkout, "b")
     main = _merge(checkout, "c")
-    readings, notes, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, notes, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     intent = readings["repo"]["inflight"]
     assert intent["sha"] == main and intent["ahead"] == 2 and notes == []
     assert json.loads((promote.repo_dir("repo") / "inflight.json").read_text())["pid"] == intent["pid"]
     _wait_gone(intent["pid"])
-    readings, notes, _, _ = promote.survey([str(checkout)], readings, False, {"repo": True}, datetime.now(UTC))
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, False, {"repo": True}, datetime.now(UTC))
     assert notes == [f"promoted `repo` `{main[:7]}` — 2 commits"]
     assert readings["repo"]["inflight"] is None and readings["repo"]["live"] == main
     assert not (promote.repo_dir("repo") / "inflight.json").exists()
     assert (promote.repo_dir("repo") / f"{main}.log").exists()
     with pytest.raises(ChildProcessError):  # reaped: no zombie left behind
         os.waitpid(intent["pid"], os.WNOHANG)
-    readings, notes, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"] is None and notes == []  # live is main: nothing to do
 
 
@@ -355,21 +355,21 @@ def test_a_run_that_leaves_live_elsewhere_fails_and_blocks_its_commit(checkout, 
     _git(checkout, "add", "-A")
     _git(checkout, "commit", "-q", "-m", "block")
     _git(checkout, "push", "-q", "origin", "main")
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     _wait_gone(readings["repo"]["inflight"]["pid"])
-    readings, notes, _, _ = promote.survey([str(checkout)], readings, False, {"repo": True}, datetime.now(UTC))
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, False, {"repo": True}, datetime.now(UTC))
     f = readings["repo"]["failed"]
     sha = readings["repo"]["main"]
     assert f["why"].startswith("the run ended and live is ") and f["tail"] == ["it broke"]
     assert f["exit"] == 3 and f["blocks"] == sha  # a promote blocks its own commit (TD-1554)
     assert notes == [f"promote of `repo` `{sha[:7]}` failed — {f['why']}"]  # its note, once, beside the fail
     assert readings["repo"]["unmet"]["name"] == "failed"
-    readings, notes, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"] is None and notes == []  # nothing at the blocked commit, no second note
     assert readings["repo"]["acts"] is None
     # main moves past it: `auto` retries at the new head, and its start clears the failure
     new = _merge(checkout, "fix")
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"]["sha"] == new
     assert readings["repo"]["failed"] is None and promote.failed("repo") is None
 
@@ -380,11 +380,11 @@ def test_a_run_past_the_bound_is_killed_and_failed(checkout, monkeypatch, tmp_pa
     _git(checkout, "add", "-A")
     _git(checkout, "commit", "-q", "-m", "block")
     _git(checkout, "push", "-q", "origin", "main")
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     pid = readings["repo"]["inflight"]["pid"]
     assert promote.alive(pid)
     later = datetime.now(UTC) + timedelta(seconds=promote.PROMOTE_BOUND + 1)
-    readings, _, _, _ = promote.survey([str(checkout)], readings, False, {"repo": True}, later)
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, False, {"repo": True}, later)
     assert readings["repo"]["failed"]["why"] == "still running after 20 minutes: killed"
     _wait_gone(pid)
     assert not promote.alive(pid)
@@ -399,7 +399,7 @@ def test_a_malformed_block_is_skipped_never_fatal(checkout, tmp_path):
     (other / ".shiftlead.yml").write_text("promote: {run: x}\n")
     _commit(other, "x")
     _git(other, "push", "-q", "origin", "main")
-    readings, _, bad, _ = promote.survey(
+    readings, _, bad, _, _ = promote.survey(
         [str(other), str(checkout), str(tmp_path / "gone")], {}, True, {}, datetime.now(UTC)
     )
     assert list(readings) == ["repo"] and list(bad) == [str(other)]
@@ -442,7 +442,7 @@ async def test_an_unserved_repo_is_promoted_by_no_pass(agent, checkout, monkeypa
 
     def survey(roots, prev, full, auto, now, fetched=None, **kw):
         seen.append(dict(auto))
-        return {}, [], {}, []
+        return {}, [], {}, [], []
 
     monkeypatch.setattr(promote, "survey", survey)
     lacks = [{"key": "gate", "words": "unserved: no gate (no scripts/check_cadence.py) — cure"}]
@@ -939,18 +939,18 @@ def test_ahead_since_is_when_main_first_moved_past_live_kept_and_cleared(checkou
     """§6 *Promote* (TD-581): `ahead_since`, the time main first moved past the live commit — the
     oldest of main's commits live does not hold — kept while live stays behind, cleared at main."""
     t0 = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=1)
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     assert readings["repo"]["ahead_since"] is None  # live is main
     _merge_at(checkout, "b", t0)
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {}, datetime.now(UTC))
     assert datetime.fromisoformat(readings["repo"]["ahead_since"]) == t0
     main = _merge_at(checkout, "c", t0 + timedelta(minutes=20))
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {}, datetime.now(UTC))
     r = readings["repo"]
     assert datetime.fromisoformat(r["ahead_since"]) == t0 and r["ahead"] == 2  # kept: still the first
     assert datetime.fromisoformat(r["moved"]) == t0 + timedelta(minutes=20)
     (tmp_path / "live").write_text(main + "\n")  # live catches up
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {}, datetime.now(UTC))
     assert readings["repo"]["ahead_since"] is None
     assert promote.read_ahead_since(checkout, None, main) is None
 
@@ -961,13 +961,13 @@ def test_auto_promotes_a_busy_main_at_the_max_wait_and_the_settle_holds_the_tick
     now = datetime.now(UTC).replace(microsecond=0)
     _merge_at(checkout, "b", now - timedelta(seconds=promote.PROMOTE_MAX_WAIT - 60))
     _merge_at(checkout, "c", now - timedelta(minutes=4))
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, now)
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, now)
     r = readings["repo"]
     assert r["inflight"] is None  # neither clock has run out: the settle batches the burst
     assert r["acts"] == {"settles_in": 60}  # the cap's remainder, sooner than the settle's six minutes
     assert promote.acts_words(r["acts"]) == "settles in 1 min"
     later = now + timedelta(seconds=61)
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
     r = readings["repo"]
     assert r["inflight"]["by"] == "auto" and r["inflight"]["sha"] == r["main"]
     assert r["acts"] is None  # a run in flight: the row is the note's now
@@ -1012,6 +1012,15 @@ def test_ao_promote_status_says_when_the_home_will_act_under_auto(monkeypatch, c
     reading["acts"] = None
     assert cli.main(["promote", "status"]) == 0
     assert capsys.readouterr().out.rstrip().endswith("checks green · auto on")
+    # a wait that stands (§6 *A wait that stands is told*, TD-2314)
+    since = (datetime.now(UTC) - timedelta(hours=3, minutes=5)).isoformat()
+    reading["stale"] = {"since": since, "why": "checks on main are pending"}
+    assert cli.main(["promote", "status"]) == 0
+    assert (
+        capsys.readouterr()
+        .out.rstrip()
+        .endswith("auto on · auto has not promoted for 3h 5m — checks on main are pending")
+    )
 
 
 async def test_the_press_under_auto_promotes_at_once_skipping_the_settle(agent, checkout):
@@ -1057,12 +1066,12 @@ def _pass(checkout: Path, readings: dict, now: datetime | None = None) -> tuple[
     f = readings["repo"]["inflight"]
     if f:
         _wait_gone(f["smoke_pid"] if f.get("phase") == "smoke" else f["pid"])
-    readings, notes, _, _ = promote.survey([str(checkout)], readings, False, {}, now or datetime.now(UTC))
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, False, {}, now or datetime.now(UTC))
     return readings, notes
 
 
 def _press(checkout: Path, sha: str, kind: str = "promote", frm: str | None = None) -> dict:
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     run = promote.block(checkout)["run"]
     readings["repo"]["inflight"] = promote.start(checkout, "repo", sha, run, "person", 1, kind, frm)
     return readings
@@ -1289,10 +1298,10 @@ def test_a_smoke_past_its_bound_is_killed(checkout):
     readings, _ = _pass(checkout, readings)
     pid = readings["repo"]["inflight"]["smoke_pid"]
     past_run = datetime.now(UTC) + timedelta(seconds=promote.SMOKE_BOUND - 5)
-    readings, _, _, _ = promote.survey([str(checkout)], readings, False, {}, past_run)
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, False, {}, past_run)
     assert readings["repo"]["inflight"]["phase"] == "smoke" and promote.alive(pid)  # past no bound yet
     later = datetime.now(UTC) + timedelta(seconds=promote.SMOKE_BOUND + 1)
-    readings, _, _, _ = promote.survey([str(checkout)], readings, False, {}, later)
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, False, {}, later)
     assert (
         readings["repo"]["failed"]["why"]
         == f"smoke failed on {main[:7]}: the smoke was still running after 10 minutes: killed"
@@ -1417,10 +1426,10 @@ def test_an_agent_restarted_mid_smoke_reads_its_result(checkout):
     intent["smoke_at"] = at.isoformat()
     (d / "inflight.json").write_text(json.dumps(intent))
     (checkout.parent / "live").write_text(main + "\n")
-    readings, _, _, _ = promote.survey([str(checkout)], {}, False, {}, at)
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, False, {}, at)
     assert readings["repo"]["inflight"]["phase"] == "smoke"  # no result yet, the smoke not ours: in the bound
     (d / "smoke.json").write_text(json.dumps({"sha": main, "exit": 0, "at": (at + timedelta(seconds=48)).isoformat()}))
-    readings, notes, _, _ = promote.survey([str(checkout)], readings, False, {}, at)
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, False, {}, at)
     assert notes == [f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in 48 s"]
 
 
@@ -1443,7 +1452,7 @@ def test_what_a_passing_smoke_told_rides_the_note(checkout):
         (checkout.parent / "live").write_text(main + "\n")
         result = {"sha": main, "exit": 0, "at": (at + timedelta(seconds=48)).isoformat()}
         (d / "smoke.json").write_text(json.dumps(result))
-        _, notes, _, _ = promote.survey([str(checkout)], {}, False, {}, at)
+        _, notes, _, _, _ = promote.survey([str(checkout)], {}, False, {}, at)
         assert notes == [f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in 48 s{note}"]
 
 
@@ -1485,7 +1494,7 @@ def _live_reads(checkout: Path, sha: str) -> None:
 
 def _seen(checkout: Path, readings: dict, now: datetime | None = None) -> tuple[dict, list[str]]:
     """One watch pass with the run still going: `_pass` without the wait."""
-    readings, notes, _, _ = promote.survey([str(checkout)], readings, False, {}, now or datetime.now(UTC))
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, False, {}, now or datetime.now(UTC))
     return readings, notes
 
 
@@ -1708,17 +1717,17 @@ def test_a_failed_commit_past_the_cap_does_not_spend_the_next_merges(checkout, m
     hour_ago = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     x = _dated(checkout, "x", hour_ago)
     promote._write(promote.repo_dir("repo") / "failed.json", {"sha": x, "why": "it broke", "blocks": x})
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     r = readings["repo"]
     assert r["inflight"] is None and r["unmet"]["name"] == "failed" and r["acts"] is None  # main is x
     y = _merge(checkout, "y")
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     r = readings["repo"]
     assert r["inflight"] is None and r["failed"]["blocks"] == x  # the settle runs from y, not x
     assert r["ahead_since"] == _git(checkout, "log", "-1", "--format=%cI", y)
     assert r["acts"]["settles_in"] > 0  # the policy's clock, read with a failure at an older commit
     later = datetime.now(UTC) + timedelta(seconds=promote.PROMOTE_SETTLE + 1)
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
     assert readings["repo"]["inflight"]["sha"] == y and promote.failed("repo") is None
 
 
@@ -1739,11 +1748,11 @@ def test_a_hand_install_past_the_failed_commit_clears_it_and_draws_the_by_hand_r
     x = _merge(checkout, "x")
     promote._write(promote.repo_dir("repo") / "failed.json", {"sha": x, "why": "it broke", "blocks": x})
     (checkout.parent / "live").write_text(x + "\n")  # live at the failed commit: the failure stands there
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["failed"] and readings["repo"]["by_hand"] is False
     z = _merge(checkout, "z")
     (checkout.parent / "live").write_text(z + "\n")  # CLAUDE.md's pair, by hand, at main's head
-    readings, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     r = readings["repo"]
     assert r["failed"] is None and promote.failed("repo") is None and r["by_hand"] is True
     assert r["inflight"] is None  # `auto` never starts it: live = main is nothing for the policy
@@ -1853,7 +1862,7 @@ def _branch_without_block(checkout: Path, run: str | None = None) -> None:
 def test_a_branch_without_the_block_keeps_the_row_and_mains_run(checkout):
     main = _merge(checkout, "b")
     _branch_without_block(checkout)
-    readings, _, bad, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    readings, _, bad, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     r = readings["repo"]
     assert not bad and r["main"] == main and r["unmet"] is None
     assert r["tree"].startswith("the checkout is on td1-topic at ")  # the precheck on main's, never (1)
@@ -1894,7 +1903,7 @@ def test_under_auto_an_untracked_file_stops_nothing(checkout, monkeypatch):
     monkeypatch.setattr(promote, "PROMOTE_SETTLE", 0.0)
     main = _merge(checkout, "b")
     (checkout / "tmp.6vlGTywsTX").write_text("")  # 2026-11-24: this stopped `auto` for two days
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     r = readings["repo"]
     assert r["tree"] is None and r["inflight"]["sha"] == main
     assert r["inflight"]["tree"] == str(promote.repo_dir("repo") / "tree")
@@ -1918,13 +1927,13 @@ def test_a_tree_that_cannot_be_made_under_auto_fails_at_mains_head_and_the_pass_
     _git(checkout, "pull", "-q", "--ff-only", "origin", "main")
     main = _git(checkout, "rev-parse", "HEAD")
     auto = {"repo": True, "second": True}
-    readings, notes, bad, _ = promote.survey([str(checkout), str(second)], {}, True, auto, datetime.now(UTC))
+    readings, notes, bad, _, _ = promote.survey([str(checkout), str(second)], {}, True, auto, datetime.now(UTC))
     f = promote.failed("repo")
     assert not bad and readings["repo"]["inflight"] is None and readings["repo"]["failed"]["blocks"] == main
     assert f["by"] == "auto" and f["why"].startswith("the run's worktree cannot be made")
     assert notes == [f"promote of `repo` `{main[:7]}` failed — {f['why']}"]
     assert readings["second"]["inflight"]["sha"] == main  # the pass went on to the next repo
-    readings, notes, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"] is None and notes == []  # retried only when main moves
 
 
@@ -1935,3 +1944,202 @@ def test_a_promote_whose_tree_has_no_block_is_refused_with_no_intent(checkout):
     with pytest.raises(ValueError, match=f"{sha[:7]} has no promote: block"):
         promote.start(checkout, "repo", sha, None, "person", 1)
     assert promote.inflight("repo") is None
+
+
+# ── a wait that stands is told (§6 *A wait that stands is told*, TD-2314, built by TD-2335) ─────────
+
+
+def _waiting_reading(**kw):
+    """A reading under `auto` whose policy waits on (2): main ahead, checks pending."""
+    return {
+        "auto": True,
+        "live": "4" * 40,
+        "main": "9" * 40,
+        "ahead": 3,
+        "checks": "pending",
+        "checks_why": "no cadence/precheck on 9999999",
+        "tree": None,
+        "ahead_since": (datetime.now(UTC) - timedelta(hours=5)).isoformat(),
+        **kw,
+    }
+
+
+@pytest.mark.unit
+def test_a_wait_past_the_bound_is_stale_from_the_later_of_its_two_clocks():
+    now = datetime.now(UTC)
+    three = (now - timedelta(hours=3)).isoformat()
+    r = _waiting_reading()
+    assert promote.waiting(r)
+    s = promote.stale_of(r, three, now)
+    assert s == {"since": three, "why": "checks on main are pending: no cadence/precheck on 9999999"}
+    assert promote.stale_words(s, now) == (
+        "auto has not promoted for 3h — checks on main are pending: no cadence/precheck on 9999999"
+    )
+    # `ahead_since` later than `waiting` counts from it: main was ahead only an hour
+    assert promote.stale_of(_waiting_reading(ahead_since=(now - timedelta(hours=1)).isoformat()), three, now) is None
+    assert promote.stale_of(r, (now - timedelta(minutes=110)).isoformat(), now) is None  # under two hours
+    assert promote.stale_of(r, None, now) is None  # no `auto` pass has waited yet
+    assert promote.stale_of({**r, "auto": False}, three, now) is None
+
+
+@pytest.mark.unit
+def test_an_exclusion_is_no_standing_wait_but_a_failure_at_an_older_commit_is():
+    now = datetime.now(UTC)
+    three = (now - timedelta(hours=3)).isoformat()
+    main = "9" * 40
+    for kw in (
+        {"inflight": {"sha": main}},
+        {"held": {"sha": "4" * 40, "from": "7" * 40}},
+        {"failed": {"sha": main, "blocks": main}},
+        {"checks": "failure", "precheck_failed": {"sha": main, "log": None, "tail": []}},
+        {"live": main, "ahead": 0},  # live caught up
+    ):
+        assert promote.stale_of(_waiting_reading(**kw), three, now) is None, kw
+    older = {"sha": "8" * 40, "blocks": "8" * 40, "why": "it broke"}
+    assert promote.stale_of(_waiting_reading(failed=older), three, now)["since"] == three
+    # checks on main failed by a status other than the precheck stand: nothing else tells it (F61, F68)
+    s = promote.stale_of(_waiting_reading(checks="failed", checks_why="ci: failure"), three, now)
+    assert s["why"].startswith("checks on main are failed")
+    # a checkout in the way is named through main's `checks_why`, as `precheck_on_main` sets it (TD-2314):
+    # the reading's `tree` is the precheck's alone and no precondition of its own, so the wait still stands
+    tree = "the checkout is on td9-x, not main's head"
+    r = _waiting_reading(checks="unknown", checks_why=f"precheck waits: {tree}", tree=tree)
+    assert promote.waiting(r) and promote.unmet(r)[0] == "checks"
+    assert promote.stale_of(r, three, now)["why"] == f"checks on main are unknown: precheck waits: {tree}"
+    # live unread: its own words; main unread: `unmet`'s
+    s = promote.stale_of(_waiting_reading(checks="green", live=None, live_why="build unknown"), three, now)
+    assert s["why"] == "waiting for a live reading — build unknown"
+    s = promote.stale_of(_waiting_reading(main=None, main_why="no origin", ahead_since=None), three, now)
+    assert s["why"] == "main cannot be read: no origin"
+
+
+@pytest.mark.unit
+def test_the_wait_is_told_once_per_since_and_not_again_after_a_restart(tmp_path, monkeypatch):
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    f = promote.repo_dir("repo") / "stale.json"
+    now = datetime.now(UTC)
+    r = _waiting_reading()
+    assert promote._tell_stale("repo", r, now) is None and r["stale"] is None
+    assert json.loads(f.read_text())["waiting"] == now.isoformat()
+    later = now + timedelta(seconds=promote.PROMOTE_STALE + 60)
+    r = _waiting_reading()
+    note = promote._tell_stale("repo", r, later)
+    assert note == (
+        "auto promote of `repo` has waited 2h 1m — checks on main are pending: no cadence/precheck on 9999999"
+    )
+    got = json.loads(f.read_text())
+    assert got["since"] == now.isoformat() and got["told_at"] == later.isoformat() and got["woken"]
+    assert got["waiting"] == now.isoformat()
+    # the next pass, and a restarted home's, read the file: no second note
+    assert promote._tell_stale("repo", _waiting_reading(), later + timedelta(minutes=5)) is None
+    # the wait ends (a run starts): `waiting` cleared, so the count starts again
+    promote._tell_stale("repo", _waiting_reading(inflight={"sha": "9" * 40}), later)
+    assert json.loads(f.read_text())["waiting"] is None
+    again = later + timedelta(minutes=1)
+    assert promote._tell_stale("repo", _waiting_reading(), again) is None
+    assert promote._tell_stale("repo", _waiting_reading(), again + timedelta(hours=1)) is None
+    assert promote._tell_stale("repo", _waiting_reading(), again + timedelta(hours=2, seconds=1))  # a new since
+    # `auto` off clears `waiting`, so three hours off then on stands only two hours later
+    promote._tell_stale("repo", _waiting_reading(auto=False), again + timedelta(hours=3))
+    assert json.loads(f.read_text())["waiting"] is None
+    on = again + timedelta(hours=6)
+    assert promote._tell_stale("repo", _waiting_reading(), on) is None
+    assert promote._tell_stale("repo", _waiting_reading(), on + timedelta(hours=1, minutes=59)) is None
+    # with `auto` off and no file, nothing is written
+    promote.clear("repo", "stale")
+    promote._tell_stale("repo", _waiting_reading(auto=False), on)
+    assert not f.exists()
+
+
+@pytest.mark.unit
+def test_a_hold_or_a_failure_at_main_that_ends_stands_only_two_hours_later(tmp_path, monkeypatch):
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    now = datetime.now(UTC)
+    main = "9" * 40
+    for kw in ({"held": {"sha": "4" * 40}}, {"failed": {"sha": main, "blocks": main}}):
+        promote.clear("repo", "stale")
+        for h in range(4):  # three hours of the exclusion, main days ahead
+            promote._tell_stale("repo", _waiting_reading(**kw), now + timedelta(hours=h))
+        end = now + timedelta(hours=3)
+        assert promote._tell_stale("repo", _waiting_reading(), end) is None
+        assert promote._tell_stale("repo", _waiting_reading(), end + timedelta(minutes=119)) is None
+        assert promote._tell_stale("repo", _waiting_reading(), end + timedelta(minutes=121))
+
+
+def test_survey_tells_a_standing_wait_and_a_start_clears_it(checkout, monkeypatch):
+    """`survey` under `auto` with the checks pending: the first pass writes `waiting`, one past the bound
+    carries `stale`, its note and `stale_told`; a press's survey writes nothing; a run starting clears it."""
+    checks = {"verdict": "pending"}
+    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: (checks["verdict"], "", None, None))
+    _merge(checkout, "b")
+    f = promote.repo_dir("repo") / "stale.json"
+    now = datetime.now(UTC)
+    readings, notes, _, _, told = promote.survey([str(checkout)], {}, True, {"repo": True}, now)
+    assert readings["repo"]["stale"] is None and notes == [] and told == []
+    assert json.loads(f.read_text())["waiting"] == now.isoformat()
+    later = now + timedelta(hours=3)
+    readings, notes, _, _, told = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
+    assert readings["repo"]["stale"]["why"] == "checks on main are pending"
+    assert told == ["repo"] and notes == ["auto promote of `repo` has waited 3h — checks on main are pending"]
+    readings, notes, _, _, told = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
+    assert notes == [] and told == [] and readings["repo"]["stale"]  # once per since
+    kept = f.read_text()
+    _, notes, _, _, told = promote.survey([str(checkout)], {}, True, {}, later, press=True)
+    assert f.read_text() == kept and notes == [] and told == []  # a press's survey writes nothing
+    checks["verdict"] = "green"  # the checks go green: `auto` starts a run, and the wait ends
+    readings, *_ = promote.survey([str(checkout)], readings, True, {"repo": True}, later + timedelta(hours=1))
+    assert readings["repo"]["inflight"]["by"] == "auto" and readings["repo"]["stale"] is None
+    assert json.loads(f.read_text())["waiting"] is None
+    _wait_gone(readings["repo"]["inflight"]["pid"])
+
+
+async def test_a_told_wait_wakes_a_snooze_taken_before_it_once(agent, checkout, monkeypatch):
+    await park_ticks(agent)
+    _register(checkout)
+    until = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    agent.attention_snoozed["promote:repo|promote"] = until
+    agent.attention_snoozed["promote:other|promote"] = until
+    told = [["repo"], []]
+
+    def survey(roots, prev, full, auto, now, fetched=None, **kw):
+        return {}, [], {}, [], told.pop(0)
+
+    monkeypatch.setattr(promote, "survey", survey)
+    agent._promote_read_at = float("-inf")
+    await agent._refresh_promotes()
+    assert "promote:repo|promote" not in agent.attention_snoozed
+    assert agent.attention_snoozed["promote:other|promote"] == until
+    agent.attention_snoozed["promote:repo|promote"] = until  # one taken after holds
+    agent._promote_read_at = float("-inf")
+    await agent._refresh_promotes()
+    assert agent.attention_snoozed["promote:repo|promote"] == until
+
+
+async def test_a_refused_press_keeps_the_standing_wait(agent, checkout, monkeypatch):
+    """A press's survey runs with `auto` off; the reading it leaves computes `stale` once its `auto` is set,
+    from `stale.json`'s `waiting`, and writes nothing (§6 *A wait that stands is told*). Main unread no longer
+    reaches a press (no block at main's head, TD-2314), so the press is refused at its start."""
+    await park_ticks(agent)
+    _register(checkout)
+    # main ahead of live since five hours ago, its checks pending: the policy waits on (2), the press goes on
+    five = (datetime.now(UTC) - timedelta(hours=5)).isoformat()
+    monkeypatch.setattr(promote, "read_ahead_since", lambda *a, **k: five)
+    _commit(checkout, "ahead")
+    _git(checkout, "push", "-q", "origin", "main")
+
+    def refuse(*a, **k):
+        raise ValueError("the tree cannot be made")
+
+    monkeypatch.setattr(promote, "start", refuse)
+    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("pending", "", None, None))
+    f = promote.repo_dir("repo") / "stale.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    three = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
+    f.write_text(json.dumps({"waiting": three}))
+    agent._promotes["repo"] = {"auto": True}
+    async with LocalClient() as person:
+        with pytest.raises(AgentError, match="the tree cannot be made"):
+            await person.call("promote", repo="repo")
+    s = agent._promotes["repo"]["stale"]
+    assert s == {"since": three, "why": "checks on main are pending"}  # `waiting`, the later of the two clocks
+    assert json.loads(f.read_text()) == {"waiting": three}

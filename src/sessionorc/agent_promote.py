@@ -44,7 +44,7 @@ class PromoteMixin:
                     self._pulls, fetched = await asyncio.to_thread(
                         promote_mod.pulls, roots, pull_on, occupied, datetime.now(UTC)
                     )
-                readings, notes, bad, moved = await asyncio.to_thread(
+                readings, notes, bad, moved, stale_told = await asyncio.to_thread(
                     promote_mod.survey,
                     roots,
                     dict(self._promotes),
@@ -66,12 +66,25 @@ class PromoteMixin:
             for text in notes:
                 log.info("promote: %s", text)
                 self._system_note(PERSON, text)
+            # a standing wait wakes the row once: a snooze taken before was taken on a wait of minutes, and
+            # `stale.json`'s `woken` says it was dropped (§6 *A wait that stands is told*, TD-2314)
+            woke = [k for repo in stale_told if (k := f"promote:{repo}|promote") in self.attention_snoozed]
+            for key in woke:
+                del self.attention_snoozed[key]
+            if woke:
+                self.attention_store.save(self.trail, self.attention_snoozed)
             # the sync pass rides the full readings' cadence, as a task of its own: a check, a gate and a merge
             # take minutes, and the promote's watch never waits on them (§6 *Sync*, TD-685)
             if full and (self._sync_task is None or self._sync_task.done()):
                 self._sync_task = asyncio.create_task(self._sync_pass())
         except Exception:  # noqa: BLE001 — a detached task: log it, and the next tick tries again
             log.exception("the promote pass failed")
+
+    @staticmethod
+    def _promote_stale(name: str, r: dict[str, Any]) -> dict[str, Any] | None:
+        """A press's reading's `stale` (§6 *A wait that stands is told*): computed from the reading once its
+        `auto` is set, from `stale.json`'s `waiting` read, never written."""
+        return promote_mod.stale_of(r, promote_mod.read_stale(name).get("waiting"), datetime.now(UTC))
 
     def _live_ref_moved(self, roots: list[str]) -> None:
         """A repo whose `promote/live` push landed, or whose adoption changed the lease (§6 *The live ref*,
@@ -155,8 +168,8 @@ class PromoteMixin:
         if sha or back:
             return await self._rollback(repo, sha, back, by)
         async with self._promote_lock:
-            readings, notes, bad, moved = await asyncio.to_thread(
-                promote_mod.survey, [root], {}, True, {}, datetime.now(UTC)
+            readings, notes, bad, moved, _ = await asyncio.to_thread(
+                promote_mod.survey, [root], {}, True, {}, datetime.now(UTC), press=True
             )
             self._live_ref_moved(moved)
             # a run that reached its commit just now is concluded by this reading: its note is filed
@@ -173,6 +186,7 @@ class PromoteMixin:
             # a refusal leaves standing reads what was just read
             r["auto"] = self._promotes.get(name, {}).get("auto", False)
             r["acts"] = promote_mod.acts(r, datetime.now(UTC))  # the row a refusal leaves reads `auto`'s clock too
+            r["stale"] = await asyncio.to_thread(self._promote_stale, name, r)  # and its standing wait (TD-2314)
             self._promotes[name] = r
             if (u := promote_mod.unmet(r, press=True)) is not None:
                 raise RpcError(f"promote {name} refused — {u[1]} (design §6 Promote, precondition: {u[0]})")
@@ -189,6 +203,7 @@ class PromoteMixin:
             except (ValueError, OSError) as e:  # §6 *A tree that cannot be made*: refused in words, no intent left
                 raise RpcError(f"promote {name} failed to start — {e}") from None
             r["failed"], r["by_hand"] = None, False  # the start cleared it (§6 *Promote*, TD-1554)
+            r["stale"] = None  # a run started: the wait ended (§6 *A wait that stands is told*)
             u = promote_mod.unmet(r)
             r["unmet"] = {"name": u[0], "text": u[1]} if u else None
             self._promote_watch_at = float("-inf")  # the watch starts on the next tick
@@ -210,8 +225,8 @@ class PromoteMixin:
         root = self._promote_root(repo)
         name = Path(root).name
         async with self._promote_lock:
-            readings, notes, bad, moved = await asyncio.to_thread(
-                promote_mod.survey, [root], {}, True, {}, datetime.now(UTC)
+            readings, notes, bad, moved, _ = await asyncio.to_thread(
+                promote_mod.survey, [root], {}, True, {}, datetime.now(UTC), press=True
             )
             self._live_ref_moved(moved)
             for text in notes:
@@ -223,6 +238,7 @@ class PromoteMixin:
             if r is None:
                 raise RpcError(f"{root} has no promote: block in its .shiftlead.yml (design §5): nothing to press")
             r["auto"] = self._promotes.get(name, {}).get("auto", False)
+            r["stale"] = await asyncio.to_thread(self._promote_stale, name, r)  # a refusal keeps it (TD-2314)
             self._promotes[name] = r
             if back:
                 if r.get("held"):
@@ -263,6 +279,7 @@ class PromoteMixin:
             except (ValueError, OSError) as e:
                 raise RpcError(f"promote {name} --sha failed to start — {e}") from None
             r["failed"], r["by_hand"] = None, False  # the start cleared it (§6 *Promote*, TD-1554)
+            r["stale"] = None  # a run started: the wait ended (§6 *A wait that stands is told*)
             u = promote_mod.unmet(r)
             r["unmet"] = {"name": u[0], "text": u[1]} if u else None
             self._promote_watch_at = float("-inf")

@@ -716,7 +716,12 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
     **The precheck on main** (§6, TD-1038): while the home's own run goes on main's head the `auto` row
     reads *· prechecking `<sha7>` — promotes when green* (`acts`); a precheck that failed on main's head
     (`precheck_failed`) is drawn under *Needs you*, counted, whatever `auto` says, *checks failed on
-    `<sha7>`* with the log's last lines, until main's head moves."""
+    `<sha7>`* with the log's last lines, until main's head moves.
+
+    **A wait that stands** (§6 *A wait that stands is told*, TD-2314): under `auto`, a reading carrying
+    `stale` moves the row under *Needs you*, counted (`stale` on the row, `fyi` off), reading *· auto has
+    not promoted for <age> — <why>*, with **Promote now**; it wins over the FYI retry row of a failure at
+    an older commit, and a counted row's Snooze is the generic one."""
     at = now or datetime.now(UTC)
     out: list[dict[str, Any]] = []
     for repo, r in sorted((promotes or {}).items()):
@@ -728,12 +733,19 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
         pre = r.get("precheck_failed") if isinstance(r.get("precheck_failed"), dict) else None
         pre = pre if pre and pre.get("sha") == r.get("main") else None  # until main's head moves
         behind = bool(r.get("main")) and r.get("live") != r.get("main")
-        auto_row = bool(r.get("auto")) and behind and not (failed or held or flight or pre)
-        by_hand = bool(r.get("by_hand")) and not (failed or held or flight or pre)
         blocks = promote_mod.blocks_of(failed)
+        # a wait under `auto` that has stood past `PROMOTE_STALE` (§6 *A wait that stands is told*, TD-2314):
+        # counted, and it wins over the FYI retry row of a failure at an older commit, never over a hold, a run
+        # in flight, a failed precheck on main's head or a failure at main's head (the policy writes none then)
+        stale = r.get("stale") if isinstance(r.get("stale"), dict) and r.get("auto") else None
+        stale = stale if not (held or flight or pre or (failed and blocks == r.get("main"))) else None
+        auto_row = bool(r.get("auto")) and (behind or bool(stale)) and not (held or flight or pre)
+        auto_row = auto_row and (not failed or bool(stale))
+        by_hand = bool(r.get("by_hand")) and not (failed or held or flight or pre)
         # a failure main's head has moved past, under `auto` and no hold: the policy's own to retry (TD-1554)
         # a precheck failed on main's head stays under *Needs you* whatever else stands (§4.5a)
         retry = bool(failed) and bool(r.get("auto")) and not held and not pre and blocks != r.get("main")
+        retry = retry and not stale
         if (
             not failed
             and not held
@@ -763,6 +775,8 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
             text += f" · checks failed on {str(pre['sha'])[:7]}" if pre else f" · checks {checks}"
         if held:
             text += f" · auto {'on' if r.get('auto') else 'off'} · held"
+        elif stale:
+            text += f" · {promote_mod.stale_words(stale, at)}"
         elif auto_row or retry:
             text += " · auto on" + (f" · {w}" if (w := promote_mod.acts_words(r.get("acts"))) else "")
         elif failed and r.get("auto") and blocks:
@@ -784,20 +798,24 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 "text": text,
                 "live_why": r.get("live_why") if not live else None,
                 # a copy installed by hand reads no checks: its press goes through them (§4.5a, TD-1554)
-                "checks_why": None if by_hand else r.get("checks_why"),
+                # …nor a standing wait whose own `why` already says it (TD-2335)
+                "checks_why": None
+                if by_hand or (stale and str(r.get("checks_why") or "") in str(stale.get("why") or ""))
+                else r.get("checks_why"),
                 # under `auto` the checks are the row's own words (*checks pending — promotes when green*)
                 "unmet": None
-                if (auto_row or by_hand) and (r.get("unmet") or {}).get("name") == "checks"
+                if stale or ((auto_row or by_hand) and (r.get("unmet") or {}).get("name") == "checks")
                 else r.get("unmet"),
                 "auto": bool(r.get("auto")),
                 "auto_row": auto_row,
                 "by_hand": by_hand,
                 "retry": retry,
+                "stale": stale,
                 "failed": failed,
                 "held": held,
                 "precheck_failed": pre,
                 "inflight": flight,
-                "fyi": (bool(flight) and not failed and not pre) or auto_row or by_hand or retry,
+                "fyi": not stale and ((bool(flight) and not failed and not pre) or auto_row or by_hand or retry),
                 "find": " ".join(x for x in (repo, "promote", text, (failed or {}).get("why") or "") if x),
             }
         )
