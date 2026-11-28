@@ -2036,8 +2036,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   (logged and the repo skipped, above) leaves the file as it is. Where a pass cannot read main — `read_main`
   answers no `main` (its `git log` fails, or `origin/main` is gone after the home had read it), or, on a
   pass that does not read main, `origin/main` does not resolve (`git rev-parse --verify origin/main`
-  fails) — the block is the file's: the repo keeps its row, reading *main cannot be read: <why>*
-  (`main_why`, `unmet`'s words), precondition (1) is unmet, so `auto` starts nothing and a press is refused in those words (§4.5a *Promote*), and the wait
+  fails) — the block is the file's: the repo keeps its row, reading *main cannot be read — <why>*
+  (§4.5a; `<why>` the reading's `main_why`), precondition (1) is unmet, so `auto` starts nothing new and a press is refused in
+  `unmet`'s words, *main cannot be read: <why>* (§4.5a *Promote*), and the wait
   is counted and told as *A wait that stands is told* says. With no file, a repo whose main's head the
   home has never read with a block, it is no block, as *no `origin/main` yet* is. Every survey reads the
   file, a press's among them (which starts from no readings) and the first after a restart of the home,
@@ -2059,7 +2060,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   otherwise, and a block main's head cannot use skips the repo and leaves the file, so it answers one of
   three. A failed fetch never makes main unread, since `read_main` keeps the last-fetched `origin/main`
   beside `fetch_why`: main is unread only when `origin/main` is gone or `git log` on it fails. A `block.json` that does not parse or lacks `run` or `check` is no file (no row), logged; the
-  file is the checkout's at its root, so a repo that leaves the registry leaves it unread; every read
+  file belongs to the repo's registered checkout, as every file under `promotes/<repo>/` does, so a repo
+  that leaves the registry leaves it unread; every read
   of it asks that its `sha` be an object of the checkout (`git cat-file -e`), and one that is not is no
   file, so a repo registered again with another history reads no block left from the first. A main that resolves to a head with no `.shiftlead.yml` is a block
   removed, never a main unread: no row, on a pass that reads main or not. A promote's `run` is read from its tree, the file that is installed (*How it
