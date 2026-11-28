@@ -2261,3 +2261,76 @@ async def test_a_refused_press_keeps_the_standing_wait(agent, checkout, monkeypa
     s = agent._promotes["repo"]["stale"]
     assert s == {"since": three, "why": "checks on main are pending"}  # `waiting`, the later of the two clocks
     assert json.loads(f.read_text()) == {"waiting": three}
+
+
+def _standing_wait(agent, checkout: Path, monkeypatch) -> tuple[Path, str]:
+    """TD-2352: main ahead of live since five hours ago, its checks pending (the policy waits on (2), a press goes
+    on), `auto` set, and `stale.json`'s `waiting` three hours old: the file and its `waiting`."""
+    five = (datetime.now(UTC) - timedelta(hours=5)).isoformat()
+    monkeypatch.setattr(promote, "read_ahead_since", lambda *a, **k: five)
+    _commit(checkout, "ahead")
+    _git(checkout, "push", "-q", "origin", "main")
+    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("pending", "", None, None))
+    f = promote.repo_dir("repo") / "stale.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    three = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
+    f.write_text(json.dumps({"waiting": three}))
+    agent._promotes["repo"] = {"auto": True}
+    return f, three
+
+
+def _record_stale(agent, monkeypatch) -> list:
+    """Each `stale` a press computes for its reading, in order."""
+    computed: list = []
+    real = type(agent)._promote_stale
+
+    def stale(name, r):
+        computed.append(got := real(name, r))
+        return got
+
+    monkeypatch.setattr(type(agent), "_promote_stale", staticmethod(stale))
+    return computed
+
+
+async def test_a_refused_rollback_keeps_the_standing_wait_and_writes_nothing(agent, checkout, monkeypatch):
+    """TD-2352: a rollback's survey is a press's (`press=True`): it leaves `stale.json` as it was, byte for byte, and
+    the reading it leaves carries the standing wait though the rollback is refused after it."""
+    await park_ticks(agent)
+    _register(checkout)
+    f, three = _standing_wait(agent, checkout, monkeypatch)
+    before = f.read_bytes()
+    async with LocalClient() as person:
+        with pytest.raises(AgentError, match="no promote of repo has concluded here yet"):
+            await person.call("promote", repo="repo", back=True)
+    assert f.read_bytes() == before, "a press's survey writes nothing to stale.json"
+    assert agent._promotes["repo"]["stale"] == {"since": three, "why": "checks on main are pending"}
+
+
+async def test_a_press_that_starts_a_run_ends_the_standing_wait(agent, checkout, monkeypatch):
+    """TD-2352: a run that starts ends the wait (§6 *A wait that stands is told*): the reading the press leaves
+    carries no `stale`, though it carried one until the start."""
+    await park_ticks(agent)
+    _register(checkout)
+    _standing_wait(agent, checkout, monkeypatch)
+    computed = _record_stale(agent, monkeypatch)
+    async with LocalClient() as person:
+        await person.call("promote", repo="repo")
+    assert computed and computed[-1] is not None, "the reading carried the standing wait before the start"
+    assert agent._promotes["repo"]["inflight"] and agent._promotes["repo"]["stale"] is None
+    await _settle(agent)
+
+
+async def test_a_rollback_that_starts_a_run_ends_the_standing_wait(agent, checkout, monkeypatch):
+    """TD-2352: the same for a rollback's start."""
+    await park_ticks(agent)
+    _register(checkout)
+    _rollback_block(checkout)
+    old = _git(checkout, "rev-parse", "HEAD")
+    _standing_wait(agent, checkout, monkeypatch)
+    computed = _record_stale(agent, monkeypatch)
+    async with LocalClient() as person:
+        got = await person.call("promote", repo="repo", sha=old)
+    assert got["kind"] == "rollback"
+    assert computed and computed[-1] is not None, "the reading carried the standing wait before the start"
+    assert agent._promotes["repo"]["inflight"] and agent._promotes["repo"]["stale"] is None
+    await _settle(agent)
