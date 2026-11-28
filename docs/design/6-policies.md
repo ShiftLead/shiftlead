@@ -2012,10 +2012,14 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   `last.json` keeping the run's `kind`) when its `sha` is the live commit's, and `at` and `by` null when
   it is not, as for a copy installed by hand (TD-900, built by TD-904; named apart from **live**, which is
   the commit itself). **Three preconditions** stand
-  between the readings and a promote: **(1) the checkout is on main's head with a clean tree** —
-  `HEAD == origin/main` and `git status --porcelain` empty — because `run` installs from the tree
-  (the tree is a person's: the policy reads it and never makes it — no checkout, no reset, nothing
-  beyond the fetch); **(2) checks green**; **(3) nothing in flight** for that repo, and for the policy,
+  between the readings and a promote: **(1) main's head is read** — the reading holds `main`, the
+  commit the run's tree is made at (*How it reaches `run`*, under *A rollback*: every run, a promote's
+  as a rollback's, starts in a detached worktree at its commit, never in the checkout). The person's
+  checkout is not asked: what is installed is the commit, not the files beside it, so a branch checked
+  out there, a change left in it or an untracked file (TD-2314: an empty `tmp.6vlGTywsTX` in the main
+  checkout stopped `auto` for two days, 2026-11-24 to 11-26) stops no promote; the tree is a person's,
+  and the policy reads it and never makes it — no checkout, no reset, nothing beyond the fetch;
+  **(2) checks green**; **(3) nothing in flight** for that repo, and for the policy,
   **no failure standing at the commit it would start** — a failure blocks only the commit it failed at
   (below). With **`auto: true`** (§5 `settings.yml` `repos.<repo>.promote.auto`, the Settings
   page's switch — the one part of the block a person flips, so it is not in the checked-in file) the
@@ -2091,6 +2095,22 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   unknown*. The home reads the block from the checkout, so it stands as soon as the checkout's
   `main` holds it; with `auto` off, the row or `ao promote` is the person's press, and CLAUDE.md's
   pair by hand stays the fallback while the agent is down.
+  **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
+  uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
+  never ends. So once main has been ahead of live for **`PROMOTE_STALE`** (two hours, four times
+  `PROMOTE_MAX_WAIT`) by `ahead_since`, with nothing in flight and no run started since, the wait is
+  **standing**: the reading carries **`stale: {since, why}`** — `since` the `ahead_since` it counts from,
+  `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
+  on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*), or *waiting for a live
+  reading — <check's reason>* while `check` is not answering. The row moves to **Needs you**, counted,
+  reading *· auto has not promoted for <age> — <why>*, and one `system` note goes to the person inbox
+  (*auto promote of `<repo>` has waited <age> — <why>*, FYI, uncounted, §4.10, sent as the *failed*
+  notes are), once per `since`, the note's `since` kept on the reading's record in the attention store so a
+  restart of the home does not send it again. A failure, and a hold, are drawn under *Needs you* already
+  and are not standing waits: their rows win as ever. The standing ends when a run starts or live catches
+  up, and a later standing (a new `since`) is told again. A snooze of the row holds as on any row; the note
+  is sent whatever the snooze, since it is the one word that outlives the row. With `auto: false` the row
+  is under *Needs you* already, and nothing is added.
   **The live ref (TD-1437).** For each repo with a `promote:` block, the home keeps a tag on the
   repo's origin, **`promote/live`**, at the live commit, so a check run against the forge can see what
   runs (§4.9b *A live check waits on a gate for its build to be live*). A tag rather than a branch: it is
@@ -2211,7 +2231,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     `--back` then goes to its `from` — and is refused when there is no such
     record or its `from` was never read, and **while a hold stands**: the last promote was then the
     rollback, and its `from` is the commit the person went back from.
-  - **How it reaches `run`.** The checkout stays where the person left it. The home adds a detached
+  - **How it reaches `run`.** The checkout stays where the person left it, for a rollback and for a
+    plain promote alike (TD-2314: a promote too runs in the tree, at main's head). The home adds a detached
     worktree of the checkout at the commit, `~/.shiftlead/promotes/<repo>/tree` (`git worktree add
     --detach`; one left by an earlier run is removed first), and starts `run` **there**, which is
     why §5 says `run` makes live *the tree it is started in*. It is the one write the promote makes
@@ -2222,8 +2243,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     **The tree stays** until the next promote or rollback of that repo starts, which removes it:
     what was installed from it may name it as its source, as this repo's build record does to say
     how far main is ahead.
-  - **What stands in its way.** Precondition (1) is not asked: the checkout's tree is not what is
-    installed, so a rollback goes through with a branch checked out there or a change left in it.
+  - **What stands in its way.** Precondition (1) is the commit, resolved as above: the checkout's tree
+    is not what is installed, so a rollback, as a promote, goes through with a branch checked out there
+    or a change left in it.
     (2) is the person's word, as on any press, and the reply says what the checks read on *that*
     commit. Of (3), a run in flight refuses it and **a failure never does**: the rollback clears it
     as it starts, as any press does (*Promote*).
@@ -2430,10 +2452,14 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     (read as below), `auto` on or off — the row offers the press with the verdict beside it, so the
     verdict is wanted either way — when live is not main's head, the reading's `precheck` is `absent` (a status read of
     `commits/<sha>/status?per_page=100` that succeeded and lists no `cadence/precheck` on main's head;
-    `unread` leaves the reading `unknown` with its why and starts nothing), preconditions (1) and (3) hold, no hold stands, and no precheck of
-    that repo is running or has run on that commit. (1) is required because `precheck.py` reads the
-    command from the working tree it is started in: on main's head with a clean tree, the command is
-    main's. It does not wait for the settle: a run takes minutes, and the settle runs beside it.
+    `unread` leaves the reading `unknown` with its why and starts nothing), precondition (3) holds, **the checkout is on main's head with no
+    tracked file changed** (`HEAD == origin/main` and `git status --porcelain --untracked-files=no`
+    empty: the reading's **`tree`**, None when it holds, else the text of why not), no hold stands, and no
+    precheck of that repo is running or has run on that commit. The checkout is asked here, and not by the
+    promote, because `precheck.py` reads the command from the working tree it is started in: on main's
+    head with no tracked file changed, the command is main's, and an untracked file changes no tracked one
+    (TD-2314). While it does not hold, main's reading is `unknown`, *precheck waits: <the tree's why>*, so
+    a standing wait (*A wait that stands is told*) names the checkout. It does not wait for the settle: a run takes minutes, and the settle runs beside it.
     **One at a time per repo**, the sync pass's run included (*Sync* step 4): a run starts only when
     neither the repo's `precheck.json` nor its `precheck-pr.json` shows a live one, the check and the
     start made under the agent's promote lock so the readings pass and the sync pass never both start;
@@ -2501,8 +2527,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   <default>` per repo per pass (the promote's own fetch where the repo has one, never a second),
   then `git merge --ff-only origin/<default>` when two things hold. **(1) Git allows**: the checkout
   is on its default branch (`origin/HEAD`'s); no merge, rebase, cherry-pick or index lock is under
-  way (the list `board.busy` keeps, `BUSY`); the repo has no promote run in flight (`run` installs
-  from this tree, §6 *Promote*); and the fast-forward itself goes through — git refuses one that
+  way (the list `board.busy` keeps, `BUSY`); and the fast-forward itself goes through — git refuses one that
   would overwrite a locally changed tracked file, so a dirty file elsewhere (an unsaved memory note
   under `docs/claude-memory/`) stops nothing and nothing of the person's is overwritten, and a
   checkout with a commit of its own is left alone, `--ff-only` refusing it. The policy makes no

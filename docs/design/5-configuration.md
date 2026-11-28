@@ -240,9 +240,9 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   prints the installed build's commit (`sessionorc.build.info()`); samscrape's would be its
   skaffold run and the deployed image's tag; contractmatch's a wrangler deploy and the deployment's
   commit; agent-cadence's its sync. Both are commands run **at the home** (§6
-  *Promote* says when), `check` in the checkout and `run` in the tree it is to make live: the
-  checkout, on main's head, for a promote, and a detached worktree at the commit for a rollback
-  (§6 *A rollback*). So **`run` makes live the tree it is started in**, names no path to
+  *Promote* says when), `check` in the checkout and `run` in the tree it is to make live: a
+  detached worktree at the commit, for a promote (main's head) and a rollback alike (§6 *A rollback*,
+  *How it reaches `run`*; TD-2314). So **`run` makes live the tree it is started in**, names no path to
   the checkout, and finds the checkout in `SHIFTLEAD_PROMOTE_ROOT` when it needs what no commit
   holds. It is judged by what `check` says
   afterwards, never by its exit code; `check` prints one full commit on stdout and exits 0, or
