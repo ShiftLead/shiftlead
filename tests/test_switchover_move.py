@@ -938,3 +938,196 @@ def test_a_refusal_a_step_raises_once_the_agents_are_stopped_says_they_are_left_
     steps = [sm.stop_step(agents.stop, agents.start, lambda: []), sm.Step("logins", refuse)]
     with pytest.raises(sm.MoveError, match="undo it first; the host agents are left stopped"):
         sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)
+
+
+# TD-2072 slice 8, §4.9e *The window*: the nine steps put in order by `window` on a home shaped like today's — the
+# check read once (`switchover.reading`), step 6 planned from the backup's files (`reading_at`) — and a window killed
+# after each step in turn and run again ends where one run straight through ends.
+
+import shutil  # noqa: E402
+
+import yaml  # noqa: E402
+
+from sessionorc import hosts as hosts_mod  # noqa: E402
+
+
+@pytest.fixture
+def today(tmp_path, monkeypatch):
+    """A first-shape home on host `h`: one profile on its own folder, one team, a director, a stored record."""
+    h = tmp_path / "today"
+    h.mkdir()
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(h))
+    monkeypatch.setattr(hosts_mod, "nodes", lambda: {})
+    folder = tmp_path / "claude-p"
+    (h / "profiles.yml").write_text(f"profiles:\n  p: {{config_dir: {folder}}}\n")
+    team = {"repo": "r", "manager": {"role": "person"}, "members": [{"role": "grinder"}]}
+    (h / "org.yml").write_text(
+        yaml.safe_dump({"teams": {"grind": team}, "roles": {"grinder": {"profile": "p"}}, "director": {"profile": "p"}})
+    )
+    (h / "settings.yml").write_text(
+        "# the person's own\nteams:\n  grind: {size: 2, schedule: {at: '09:00', profile: p}}\n"
+    )
+    (h / "hosts.yml").write_text("{}\n")
+    _rec(h / "sessions", "w1", adapter="claude-code", profile="p", state="exited", team="grind")
+    (h / "switch-over").mkdir()
+    pick = {"flow": "design-wise", "logins": ["claude-code:paul"], "schedule_login": "claude-code:paul"}
+    doc = {
+        "hosts": {"h": {"logins": {f"claude-code:{folder}": {"name": "paul"}}}},
+        "teams": {"grind": pick},
+        "builtins": {"default": {"logins": ["claude-code:paul"]}},
+        "director": {"model": "opus", "logins": ["claude-code:paul"]},
+    }
+    (h / "switch-over" / "answers.yml").write_text(yaml.safe_dump(doc))
+    return h
+
+
+def _today_window(h, agents, wrap=None):
+    answers = h / "switch-over" / "answers.yml"
+
+    def at(root):
+        return sm.reading_at(root, answers, host="h", repos=[], home=h, nodes={})
+
+    steps = sm.window(answers, lambda: at(h), at, agents.stop, agents.start, host="h", home=h, nodes={})
+    return [wrap(s) if wrap else s for s in steps], answers
+
+
+def _state(h):
+    """What a window leaves that a second run could change: every file it writes, the records, the teams' record."""
+    out = {}
+    for name in ("settings.yml", "org.yml", "logins.yml", "profiles.yml", "host.json"):
+        out[name] = (h / name).read_text() if (h / name).is_file() else None
+    out["sessions"] = {p.name: json.loads(p.read_text()) for p in sorted((h / "sessions").glob("*.json"))}
+    out["journal"] = json.loads(sm.journal_file(h).read_text())
+    return out
+
+
+def test_the_windows_steps_are_the_nine_the_journal_names_in_order(today):
+    steps, _ = _today_window(today, _Agents())
+    assert [s.name for s in steps] == list(sm.STEPS)
+
+
+def test_a_window_moves_a_home_shaped_like_todays(today):
+    agents = _Agents()
+    steps, answers = _today_window(today, agents)
+    journal = sm.run(steps, answers, today, now=NOW)
+    assert journal.done == list(sm.STEPS) and agents.calls == ["stop", "start"]
+    assert not (today / "profiles.yml").exists()
+    assert list(logins_mod.load(today)["logins"]) == ["claude-code:paul"]
+    rec = json.loads((today / "sessions" / "w1.json").read_text())
+    assert (rec["login"], rec["profile"]) == ("claude-code:paul", "paul")
+    settings = yaml.safe_load((today / "settings.yml").read_text())
+    assert settings["cut_over"] == "2026-11-28"
+    grind = settings["teams"]["grind"]
+    assert (grind["flow"], grind["logins"], "size" in grind) == ("design-wise", ["claude-code:paul"], False)
+    assert grind["schedule"] == {"at": "09:00", "login": "claude-code:paul"}
+    assert settings["builtins"]["default"]["logins"] == ["claude-code:paul"]
+    org = yaml.safe_load((today / "org.yml").read_text())
+    assert "teams" not in org and "profile" not in org["roles"]["grinder"]
+    assert org["director"] == {"model": "opus", "logins": ["claude-code:paul"]}
+    host = json.loads((today / "host.json").read_text())
+    assert host["teams"]["grind"]["stopped"] == {"at": "2026-11-28T21:05:00Z", "by": "person"}
+    assert (sm.backup_dir(today) / "profiles.yml").is_file() and (sm.backup_dir(today) / "org.yml").is_file()
+
+
+@pytest.mark.parametrize("killed", sm.STEPS)
+def test_a_window_killed_after_each_step_and_run_again_ends_where_one_run_ends(today, tmp_path, killed):
+    """§4.9e *The window*: a step is written so that running it twice leaves what running it once does — here each
+    step's work is done and the run killed before the journal holds it, then the window run again."""
+    straight = tmp_path / "straight"
+    shutil.copytree(today, straight)
+    sm.run(_today_window(straight, _Agents())[0], straight / "switch-over" / "answers.yml", straight, now=NOW)
+
+    def kill_after(step):
+        if step.name != killed:
+            return step
+
+        def go(journal):
+            step.run(journal)
+            raise OSError("killed")
+
+        return sm.Step(step.name, go)
+
+    steps, answers = _today_window(today, _Agents(), kill_after)
+    with pytest.raises(sm.MoveError, match="killed"):
+        sm.run(steps, answers, today, now=NOW)
+    sm.run(_today_window(today, _Agents())[0], answers, today, now=NOW)
+    got, want = _state(today), _state(straight)
+    assert got.pop("sessions") == want.pop("sessions")
+    folder_of = lambda s: s and s.replace(str(straight), str(today))  # noqa: E731
+    assert got == {k: folder_of(v) if isinstance(v, str) else v for k, v in want.items()}
+
+
+def test_step_six_plans_from_the_backups_files_on_a_resume(today):
+    """A run that resumes at step 6 with `org.yml` already rewritten plans from the backup's copy, so every team is
+    still written."""
+    agents = _Agents()
+    steps, answers = _today_window(today, agents)
+    sm.run(steps[:5], answers, today, now=NOW)  # up to step 5, the logins
+    (today / "settings.yml").write_text("teams: {}\n")  # as if step 6 had begun and been killed
+    (today / "org.yml").write_text("roles: {grinder: {}}\n")
+    sm.run(steps, answers, today, now=NOW)
+    assert yaml.safe_load((today / "settings.yml").read_text())["teams"]["grind"]["flow"] == "design-wise"
+
+
+def test_step_two_refuses_on_an_ssh_node_not_switched_before_the_agents_stop(today):
+    agents = _Agents()
+    answers = today / "switch-over" / "answers.yml"
+    at = lambda root: sm.reading_at(root, answers, host="h", repos=[], home=today, nodes={})  # noqa: E731
+    steps = sm.window(
+        answers, lambda: at(today), at, agents.stop, agents.start, host="h", home=today, nodes={},
+        ssh=lambda: [_blocker()],
+    )  # fmt: skip
+    with pytest.raises(sm.MoveError, match="ssh node is not switched"):
+        sm.run(steps, answers, today, now=NOW)
+    assert agents.calls == [] and (today / "profiles.yml").is_file()
+
+
+def _node_window(h, agents, wrap=None, nodes=None):
+    answers = h / "switch-over" / "answers.yml"
+
+    def at(root):
+        return sm.reading_at(root, answers, host="h", repos=[], home=h, nodes=nodes)
+
+    steps = sm.window(answers, lambda: at(h), at, agents.stop, agents.start, host="h", home=h, nodes=nodes)
+    return [wrap(s) if wrap else s for s in steps], answers
+
+
+def _with_node(h):
+    from types import SimpleNamespace
+
+    node = h / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    (node / "profiles.yml").write_text("profiles: {box: {config_dir: /shiftlead/profiles/box}}\n")
+    _rec(node / "sessions", "n1", adapter="claude-code", profile="box", state="exited")
+    doc = yaml.safe_load((h / "switch-over" / "answers.yml").read_text())
+    doc["hosts"]["box"] = {"logins": {"claude-code:/shiftlead/profiles/box": {"name": "box"}}}
+    (h / "switch-over" / "answers.yml").write_text(yaml.safe_dump(doc))
+    bare = h / "nodes" / "bare"  # declared, its home never made
+    return node, {"box": SimpleNamespace(node_dir=node.parent), "bare": SimpleNamespace(node_dir=bare)}
+
+
+@pytest.mark.parametrize("killed", [None, "logins"])
+def test_a_container_nodes_logins_and_records_are_moved_and_a_node_with_no_home_is_passed_over(today, killed):
+    node, nodes = _with_node(today)
+
+    def kill_after(step):
+        if step.name != killed:
+            return step
+
+        def go(journal):
+            step.run(journal)
+            raise OSError("killed")
+
+        return sm.Step(step.name, go)
+
+    steps, answers = _node_window(today, _Agents(), kill_after, nodes)
+    if killed:
+        with pytest.raises(sm.MoveError, match="killed"):
+            sm.run(steps, answers, today, now=NOW)
+        steps, _ = _node_window(today, _Agents(), nodes=nodes)
+    sm.run(steps, answers, today, now=NOW)
+    assert not (node / "profiles.yml").exists() and (sm.backup_dir(today) / "nodes/box/home/profiles.yml").is_file()
+    assert list(logins_mod.load(node)["logins"]) == ["claude-code:box"]
+    rec = json.loads((node / "sessions" / "n1.json").read_text())
+    assert (rec["login"], rec["profile"]) == ("claude-code:box", "box")
+    assert not (today / "nodes" / "bare").exists(), "a node whose home was never made gets no file"
