@@ -126,7 +126,8 @@ class Step:
 
 def run(steps: Sequence[Step], answers: Path, home: Path | None = None, now: datetime | None = None) -> Journal:
     """Run the window's steps from the first the journal does not hold, writing each to the journal as it finishes.
-    Refused, with nothing run, where the journal's answers' hash is not the file's; a step that raises stops the run,
+    Refused, with nothing run, where the journal holds an undo that stopped part way (`UNDOING`), or where its answers'
+    hash is not the file's; a step that raises stops the run,
     its name and cause in a `MoveError`, and the steps before it stay written."""
     path = journal_file(home)
     try:
@@ -134,6 +135,11 @@ def run(steps: Sequence[Step], answers: Path, home: Path | None = None, now: dat
     except OSError as e:
         raise MoveError(f"the answers file {answers} cannot be read ({e}): run ao switch-over check --answers") from e
     journal = Journal.load(path)
+    if journal is not None and UNDOING in journal.done:
+        raise MoveError(
+            "an undo of this window stopped part way, so its files are half put back: run ao switch-over undo again "
+            "to finish it, then begin a new window (design §4.9e The window)"
+        )
     if journal is None:
         at = (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         journal = Journal(digest, at, [])
