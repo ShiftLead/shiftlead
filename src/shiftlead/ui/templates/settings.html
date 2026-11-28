@@ -168,11 +168,12 @@
     {% for r in repos %}
     <div class="card pad setcard" data-section="repos" data-repo="{{ r.name }}">
       <div class="row gap wrap"><span class="h2 mono">{{ r.name }}</span><span class="note mono">repo · {{ r.path }}</span></div>
-      {% if r.error %}<div class="note warn">{{ r.error }}</div>{% else %}
+      {% if r.error %}<div class="note warn">{{ r.error }}</div>{% endif %}
       <label class="setrow"><span class="setlabel">promote auto</span>
         {% if r.promote %}<input type="checkbox" class="setauto"{% if r.auto %} checked{% endif %}>
         <span class="note">{{ "on: the home promotes 10 min after main moves" if r.auto else "off: the Inbox row offers the press" }}</span>
         {% else %}<span class="note">no switch — {{ "main's head's promote: block cannot be used — " ~ r.promote_error if r.promote_error else ".shiftlead.yml at main's head carries no promote: block, so this repo promotes by hand" }}</span>{% endif %}</label>
+      {% if not r.error %}
       <label class="setrow"><span class="setlabel">pull</span>
         <input type="checkbox" class="setpull"{% if r.pull %} checked{% endif %}>
         {#- the reading shares the note's column: a fourth child of the three-column row wrapped under the label (TD-296 #17) #}

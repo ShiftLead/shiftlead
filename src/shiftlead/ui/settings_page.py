@@ -972,6 +972,14 @@ def repo_cards(
         card["sync"] = sync_on
         card["sync_reading"] = sync_reading(reading, sync_on)
         try:
+            block = promote_mod.block(root)  # main's head's, as the home reads it (§6 *Promote*, TD-2339)
+        except ValueError as e:
+            block, card["promote_error"] = None, str(e)
+        auto = (((settings_repos or {}).get(name) or {}).get("promote") or {}).get("auto")
+        # before the checkout's file is read: a file there that does not parse hides no switch the home acts on
+        card["promote"] = bool(block)
+        card["auto"] = auto is True
+        try:
             cfg = repoconfig.load(root)
         except (ValueError, OSError) as e:
             card["error"] = str(e)
@@ -991,18 +999,11 @@ def repo_cards(
             # wins over the install's **settle** key by key (§4.4, §5 `settle:`, TD-710)
             _row("settle", cfg.settle, is_default=not cfg.settle),
         ]
-        try:
-            block = promote_mod.block(root)  # main's head's, as the home reads it (§6 *Promote*, TD-2339)
-        except ValueError as e:
-            block, card["promote_error"] = None, str(e)
         if block:
             card["rows"] += [
                 _row("promote.run", block.get("run"), None),
                 _row("promote.check", block.get("check"), None),
             ]
-        auto = (((settings_repos or {}).get(name) or {}).get("promote") or {}).get("auto")
-        card["promote"] = bool(block)
-        card["auto"] = auto is True
         out.append(card)
     return out
 

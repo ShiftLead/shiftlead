@@ -433,6 +433,9 @@ def test_the_switch_follows_the_block_at_mains_head_not_the_checkouts_file(tmp_p
     assert {r["key"]: r["value"] for r in k["rows"]}["promote.run"] == "make install"
     assert not g["promote"] and not {"promote.run", "promote.check"} & {r["key"] for r in g["rows"]}
     assert not b["promote"] and "promote needs check" in b["promote_error"]
+    (kept / ".shiftlead.yml").write_text("roles: [\n")  # the checkout's own file does not parse
+    (k2,) = setmod.repo_cards([str(kept)], {"kept": {"promote": {"auto": True}}})
+    assert k2["error"] and k2["promote"] and k2["auto"]  # still the switch main's head's block gives
     from jinja2 import ChainableUndefined
 
     from shiftlead.ui.app import templates
