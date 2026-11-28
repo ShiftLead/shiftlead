@@ -262,10 +262,13 @@ def host_logins(made: Iterable[Login], home: Path | None = None, window: Path | 
     p = root / logins.LOGINS_FILE
     out = {part: {k: logins._clean(v) for k, v in sorted(data.get(part, {}).items())} for part in logins.empty()}
     text = yaml.safe_dump(out, sort_keys=False, allow_unicode=True)
-    _atomic_write(p, text)
+    # the copy first and once: a run killed between the two writes leaves no logins.yml without its copy, and a
+    # resumed step 5 keeps the first run's copy, so an edit made between the kill and the resume is still named
     kept = wrote_dir(window) / root.relative_to(window) / logins.LOGINS_FILE
-    kept.parent.mkdir(parents=True, exist_ok=True)
-    _atomic_write(kept, text)
+    if not kept.is_file():
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write(kept, text)
+    _atomic_write(p, text)
     (root / PROFILES).unlink(missing_ok=True)
     words = ", ".join(added) or "none new"
     defs.commit(

@@ -606,6 +606,8 @@ def test_a_container_nodes_logins_are_kept_by_its_path_and_named_against_the_cop
     text = (node / "logins.yml").read_text().replace("logins:\n", "logins:\n  grok:later: {folder: /shiftlead/x}\n", 1)
     (node / "logins.yml").write_text(text)
     assert sm.undo_lost(home) == ["nodes/box/home/logins.yml: login grok:later added since the window began"]
+    sm.host_logins(_made(tmp_path), node, window=home)  # a resumed step 5 keeps the first run's copy
+    assert sm.undo_lost(home) == ["nodes/box/home/logins.yml: login grok:later added since the window began"]
     with pytest.raises(sm.MoveError, match="lies under the home's"):
         sm.host_logins(_made(tmp_path), tmp_path / "elsewhere", window=home)
 
