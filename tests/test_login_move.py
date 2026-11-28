@@ -773,6 +773,14 @@ async def test_a_failed_launch_of_a_nodes_move_is_answered_not_moved(agent, monk
         ({"id": "ao-build", "to": "hookstub:second"}, {"unattended": False}),
         ({"id": "ao-build", "to": "hookstub:second"}, {"superseded_by": "ao-later"}),
         ({"id": "ao-build", "to": "hookstub:second"}, {"login_list": []}),
+        ({"id": "ao-build", "to": "hookstub:second"}, {"state": "exited"}),
+        ({"id": "ao-build", "to": "hookstub:second"}, {"state": "scheduled"}),
+        ({"id": "ao-build", "to": "hookstub:second"}, {"suspended": {"at": "2026-11-28T10:00:00Z", "by": "paul"}}),
+        ({"id": "ao-build", "to": "hookstub:second"}, {"restart_ceiling": {"at": "2026-11-28T10:00:00Z", "count": 3}}),
+        ({"id": "ao-build", "to": "hookstub:second"}, {"supervised": False}),
+        ({"id": "ao-build", "to": "hookstub:second"}, {"seat_model": None}),
+        ({"id": "ao-build", "to": "hookstub:first"}, {}),
+        ({"id": "ao-build", "to": "hookstub:second"}, {"login": "hookstub:gone"}),
     ],
     ids=[
         "no-record",
@@ -785,6 +793,14 @@ async def test_a_failed_launch_of_a_nodes_move_is_answered_not_moved(agent, monk
         "interactive",
         "superseded",
         "no-list",
+        "exited",
+        "scheduled",
+        "suspended",
+        "at-ceiling",
+        "unsupervised",
+        "no-seat-model",
+        "its-own-login",
+        "login-not-listed",
     ],  # fmt: skip
 )
 async def test_the_home_refuses_a_login_move_no_move_applies_to(agent, monkeypatch, params, kw):
@@ -797,3 +813,55 @@ async def test_the_home_refuses_a_login_move_no_move_applies_to(agent, monkeypat
     with pytest.raises(link.LinkError):
         await agent._take_login_move("laptop", params)
     routed.assert_not_called()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("closed", [False, True], ids=["still-live", "closed-then-failed"])
+async def test_a_close_that_fails_at_the_node_launches_nothing_and_answers_its_own_words(agent, monkeypatch, closed):
+    """§4.4a *A login move from a node*: a close that failed moves nothing — no `create` is routed, so no
+    `login-move` restart is counted toward the ceiling (§4.9e), and the answer carries the close's words; a
+    close that marked the record `closed` before it failed leaves the record ended with the tick's mark."""
+    await park_ticks(agent)
+    s = _node_record(agent)
+    methods: list[str] = []
+
+    async def route(method, params, caller, host):
+        methods.append(method)
+        if closed:
+            s.state = "closed"
+        raise RuntimeError("the node did not answer the close")
+
+    monkeypatch.setattr(agent, "_route_act", route)
+    got = await agent._take_login_move("laptop", {"id": "ao-build", "to": "hookstub:second", "handoff": HANDOFF})
+    assert methods == ["close"], "no create after a failed close"
+    assert got == {"moved": False, "why": "close: the node did not answer the close"}
+    assert s.restarts == [] and agent.remote["laptop"]["ao-build"] is s
+    if closed:
+        assert s.closed_for["why"] == "login-move"
+    else:
+        assert not s.closed_for
+
+
+@pytest.mark.integration
+async def test_a_nodes_move_keeps_the_records_scratch_and_the_closed_runs_mail(agent, monkeypatch):
+    """The move's replay is handed `scratch` (a move keeps it, §4.6) and `keep_mail` (the closed run's mail is the
+    new record's, TD-352), both on the `create` routed to the node."""
+    await park_ticks(agent)
+    s = _node_record(agent, scratch="/home/k/.shiftlead/scratch/ao-build")
+    created: list[dict] = []
+
+    async def route(method, params, caller, host):
+        if method == "close":
+            s.state = "closed"
+            return s.view()
+        created.append(params)
+        new = Session(id="ao-build", name="build", kind="claude", adapter="hookstub", dir="/w", state="working")
+        new.host, new.login = "laptop", params["login"]
+        agent.remote["laptop"]["ao-build"] = new
+        return {"id": "ao-build@laptop"}
+
+    monkeypatch.setattr(agent, "_route_act", route)
+    assert await agent._take_login_move("laptop", {"id": "ao-build", "to": "hookstub:second"}) == {"moved": True}
+    (create,) = created
+    assert create["scratch"] == "/home/k/.shiftlead/scratch/ao-build"
+    assert create["keep_mail"] is True
