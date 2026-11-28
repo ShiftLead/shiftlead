@@ -1930,6 +1930,7 @@ async def test_a_rollback_whose_mains_head_has_no_block_is_refused_with_no_inten
             await person.call("promote", repo="repo", sha=old)
     assert surveyed and promote.inflight("repo") is None and agent._promotes["repo"]["inflight"] is None
 
+
 async def test_a_press_whose_tree_cannot_be_made_is_refused_in_words_with_no_intent(agent, checkout, monkeypatch):
     await park_ticks(agent)
     _register(checkout)
