@@ -2,7 +2,8 @@
 moves down the list*; §4.4a *A login move from a node*): a home agent in its own process, cut over, with a team
 whose host is the node, and this process the node, holding a `logins.yml`. The launch, the refusal and the move cross
 the real link; each half has its own tests (tests/test_launch_on_login.py, test_stage_start.py, test_login_move.py),
-and these walk them together, through the home's own stage-start calls."""
+and these walk them together through `stage_start`'s node calls (`on_node`, `on_set_node`, the create and
+`_node_refused`); its started mark, name check and `on_login` dispatch are `test_stage_start.py`'s."""
 
 from __future__ import annotations
 
