@@ -1,6 +1,6 @@
 ---
 name: memory-edits-block-auto-promote
-description: "A session's memory write lands uncommitted in the main checkout, and auto promote refuses a dirty checkout — land it by PR"
+description: "A session's memory write lands in the main checkout; a changed tracked file there holds the precheck on main, and so auto promote — land it by PR"
 metadata:
   node_type: memory
   type: project
@@ -8,8 +8,8 @@ metadata:
   modified: 2026-10-05T12:23:25.096Z
 ---
 
-The memory folder (`docs/claude-memory/`) is inside the main checkout, so any session's memory write — a designer's, a grinder's — lands there uncommitted. Auto promote (on since 2026-10-04) refuses while the checkout has uncommitted changes (`ao promote status`: *not now: the checkout has N uncommitted changes*); on 2026-10-05 one designer lesson held live 21 commits behind overnight.
+The memory folder (`docs/claude-memory/`) is inside the main checkout, so any session's memory write — a designer's, a grinder's — lands there, uncommitted. A promote no longer reads the checkout: since #4894 (TD-2334, designed in TD-2314) every run starts in a detached worktree at main's head, and a person's press goes through whatever the checkout holds (design §6 *Promote*, precondition (1)). What a changed **tracked** file there (the memory index, `MEMORY.md`, among them) or a branch checked out still holds is **the precheck on main**, which starts only where the checkout is on main's head with no tracked file changed (§6 *The precheck on main*, *When*). So main's checks stay `unknown` and `auto` waits, and `ao promote status` reads *checks on main are unknown: precheck waits: the checkout has N uncommitted changes*. Past two hours the person is told (§6 *A wait that stands is told*). An **untracked** file (a new memory note) holds neither a promote nor main's precheck by itself. It does stop the sync pass's own run (§6 *Sync*). And once the same file merges from a PR, a copy left untracked in the checkout can make the checkout's fast-forward refuse, which leaves the checkout behind main and main's precheck waiting. On 2026-10-05, when the promote still ran from the checkout, one designer lesson held live 21 commits behind overnight.
 
-**Why:** the promote runs from the checkout, which must be clean and at main's head.
+**Why:** the precheck on main reads its command from the checkout's tree, so it waits for that tree to be main's head and clean, and the automatic promote waits for a passing precheck on main's head.
 
-**How to apply:** when `ao promote status` says *uncommitted changes*, `git status` the checkout; memory edits go to a worktree branch → PR (doc-only, a short fact-check) → merge, then `git checkout --` the files in the checkout once the copies match. See [[a-park-is-a-merged-pr]].
+**How to apply:** when `ao promote status` says *precheck waits: …*, `git status` the checkout. Memory edits go to a worktree branch, then a PR (doc-only, a short fact-check), then the merge. Once the copies match, clear the checkout's own copy: `git checkout --` a tracked file, remove an untracked one. See [[a-park-is-a-merged-pr]].
