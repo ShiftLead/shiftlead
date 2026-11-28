@@ -1344,6 +1344,38 @@ def test_the_check_prints_the_blockers_of_the_day_and_still_exits_zero(home, tmp
     assert "session o:" not in day and "session g:" not in day, "the person's own and a superseded one block nothing"
 
 
+def test_a_closed_session_blocks_nothing_and_the_persons_own_is_read_by_who_started_it():
+    """TD-2376: `_live` drops a closed record as well as an exited one, and the person's own is who started it
+    (`mail.by_person`), not whether it runs unattended: their own set unattended blocks nothing, and a member taken
+    over (interactive, not the person's own) still blocks."""
+    closed = Rec("c", state="closed")
+    own = Rec("o", unattended=True, by_person=True)
+    taken = Rec("t", unattended=False, by_person=False)
+    got = switchover.day_blockers({}, {r.id: r for r in (closed, own, taken)})
+    assert [(b.where, b.what) for b in got] == [("session t", "is live and not the person's own")]
+
+
+def test_the_check_exits_zero_when_its_only_blockers_are_of_the_day(home, tmp_path, capsys):
+    """TD-2376: §4.9e *Blockers* — a blocker of the day is printed under *to do on the day* and the check still exits
+    zero, on a home whose answers leave nothing to cure beforehand."""
+    a = tmp_path / "a"
+    (home / "profiles.yml").write_text(f"profiles:\n  p: {{config_dir: {a}}}\n")
+    team = {"repo": "r", "manager": {"role": "person"}, "members": [{"role": "grinder"}]}
+    (home / "org.yml").write_text(yaml.safe_dump({"teams": {"grind": team}}))
+    pick = {"flow": "design-wise", "logins": ["claude-code:paul"], "at_once": {"build": 2}, "most": 4}
+    sets = {"default": {"logins": ["claude-code:paul"]}}
+    found = {f"claude-code:{a}": {"name": "paul"}}
+    answers(home, {"hosts": {"h": {"logins": found}}, "teams": {"grind": pick}, "builtins": sets})
+    assert cli.main(["switch-over", "check"]) == 0
+    capsys.readouterr()
+    (home / "sessions").mkdir()
+    (home / "sessions" / "ao-m.json").write_text(json.dumps(Rec("m").to_dict()))
+    (home / "host.json").write_text(json.dumps({"teams": {"grind": {"started": {"since": "x", "by": "person"}}}}))
+    assert cli.main(["switch-over", "check"]) == 0, "blockers of the day alone: the check still exits zero"
+    day = capsys.readouterr().out.split("to do on the day\n", 1)[1]
+    assert "  team grind: is started" in day and "  session m: is live and not the person's own" in day
+
+
 def test_the_check_reads_every_nodes_records_beside_the_homes_own(home, tmp_path, capsys):
     """TD-2371: a live member held only under `remote/<host>/` (§4.4a *A node's records at the home*) is a blocker of
     the day named by its host, an open ask in it is listed, and two hosts holding one id are both named."""
