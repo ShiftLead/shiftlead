@@ -2028,8 +2028,43 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   changes what `run` and `smoke` are and the text of `check` (TD-2314; `check` still runs in the checkout,
   so a `check` naming a repo-relative script runs the checkout's copy of it — this repo's names the live
   venv's path); no `origin/main` yet, or no `.shiftlead.yml` at main's head, is no block
-  (no row, as for a repo without one), and a block that main's head itself cannot use is logged and the
-  repo skipped, as ever. A promote's `run` is read from its tree, the file that is installed (*How it
+  (no row, as for a repo without one) — but a block already read stands while main cannot be read (below), and a block that main's head itself cannot use is logged and the
+  repo skipped, as ever. **A main that cannot be read keeps its block** (TD-2354): a pass that reads a
+  block at main's head writes it to `~/.shiftlead/promotes/<repo>/block.json` (`{sha, run, check, smoke}`,
+  `sha` the head it was read at, written when any of the four differs from the file, so a new head is a
+  write), and one that reads main's head with no block removes the file; a block main's head cannot use
+  (logged and the repo skipped, above) leaves the file as it is. Where a pass cannot read main — `read_main`
+  answers no `main` (its `git log` fails, or `origin/main` is gone after the home had read it), or, on a
+  pass that does not read main, `origin/main` does not resolve (`git rev-parse --verify origin/main`
+  fails) — the block is the file's: the repo keeps its row, reading *main cannot be read — <why>*
+  (§4.5a; `<why>` the reading's `main_why`), precondition (1) is unmet, so `auto` starts nothing new and a press is refused in
+  `unmet`'s words, *main cannot be read: <why>* (§4.5a *Promote*), and the wait
+  is counted and told as *A wait that stands is told* says. With no file, a repo whose main's head the
+  home has never read with a block, it is no block, as *no `origin/main` yet* is. Every survey reads the
+  file, a press's among them (which starts from no readings) and the first after a restart of the home,
+  so neither drops the row a readings' pass keeps, and a press's survey, a full reading, writes and removes
+  the file as a readings' pass does (it writes nothing to `stale.json`, as ever); a run in flight concludes
+  with the file's `run`, and live is read with its `check`. One resolver in the promote module answers the
+  block, main's head's else the file's where main is unread, and every reader of the block calls it: the
+  survey, and the Settings page's repo card (§4.5a *Settings page*), so the card's **auto** switch stands
+  while the home keeps the row. Any pass that finds main unread — a reading pass, or one that does not
+  read main and takes the file's block because `origin/main` does not resolve — writes `main: None` and
+  `main_why` (*origin/main does not resolve* on the latter) and drops `checks`, `checks_why`,
+  `checks_not_run` and `precheck`, so no row and no `ao promote status` shows a verdict for a head it
+  cannot read (`ao promote status` reads *main cannot be read: <why>*, no checks part), and `auto` starts nothing at a head whose ref is gone; it sets `ahead`, `ahead_since` and
+  `moved` to None, so a standing wait's `since` is `waiting` alone, and `acts` is None, so the row has no
+  clock. A main that resolves again between reading passes stays unread on the reading until the next
+  reading pass reads it, and the file stays until a reading pass removes it. The resolver takes main as
+  a reading pass read it, or, from a pass that reads no main and from the Settings card, none and whether
+  `git rev-parse --verify origin/main` succeeds: the file's block where main is unread, main's head's
+  otherwise, and a block main's head cannot use skips the repo and leaves the file, so it answers one of
+  three. A failed fetch never makes main unread, since `read_main` keeps the last-fetched `origin/main`
+  beside `fetch_why`: main is unread only when `origin/main` is gone or `git log` on it fails. A `block.json` that does not parse or lacks `run` or `check` is no file (no row), logged; the
+  file belongs to the repo's registered checkout, as every file under `promotes/<repo>/` does, so a repo
+  that leaves the registry leaves it unread; every read
+  of it asks that its `sha` be an object of the checkout (`git cat-file -e`), and one that is not is no
+  file, so a repo registered again with another history reads no block left from the first. A main that resolves to a head with no `.shiftlead.yml` is a block
+  removed, never a main unread: no row, on a pass that reads main or not. A promote's `run` is read from its tree, the file that is installed (*How it
   reaches `run`*), and the smoke's rollback (*The smoke*) keeps main's head's. **A tree that cannot be made** (`make_tree` fails: git refuses the worktree, the disk is
   full; or its `run` cannot be spawned there) is a failure at main's head under `auto` — `failed.json` with `blocks` main's head, the *failed*
   note, retried by `auto` only when main moves, as any failure is, its row's **Promote** the retry before
@@ -2113,7 +2148,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   pair by hand stays the fallback while the agent is down.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
-  never ends. So once main is ahead of live and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
+  never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
   `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
@@ -2255,7 +2290,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   forge reader resolves a ref by name).
   **A rollback** is a person's press with a commit: `ao promote --sha <commit>` or `--back` (§4.7),
   never the page's, since the page may be what broke, and the policy's only after a failed smoke
-  (*The smoke* below).
+  (*The smoke* below). A press of one while main cannot be read is refused in `unmet`'s words, *main
+  cannot be read: <why>*, before its commit is resolved, since *Which commit* asks `origin/main`
+  (TD-2354).
   - **Which commit.** The home fetches, then resolves the commit in the checkout. It is refused when
     it is not hex (a branch, a tag or `HEAD` would be read in the person's checkout, not on main),
     when it names no commit or more than one, when it is **not an ancestor of `origin/main`** (a
@@ -2285,7 +2322,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     how far main is ahead.
   - **What stands in its way.** Precondition (1) is the commit, resolved as above: the checkout's tree
     is not what is installed, so a rollback, as a promote, goes through with a branch checked out there
-    or a change left in it.
+    or a change left in it; it asks only that main be read at all (above, TD-2354).
     (2) is the person's word, as on any press, and the reply says what the checks read on *that*
     commit. Of (3), a run in flight refuses it and **a failure never does**: the rollback clears it
     as it starts, as any press does (*Promote*).
