@@ -2031,7 +2031,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   (no row, as for a repo without one), and a block that main's head itself cannot use is logged and the
   repo skipped, as ever. A promote's `run` is read from its tree, the file that is installed (*How it
   reaches `run`*), and the smoke's rollback (*The smoke*) keeps main's head's. **A tree that cannot be made** (`make_tree` fails: git refuses the worktree, the disk is
-  full) is a failure at main's head under `auto` — `failed.json` with `blocks` main's head, the *failed*
+  full; or its `run` cannot be spawned there) is a failure at main's head under `auto` — `failed.json` with `blocks` main's head, the *failed*
   note, retried by `auto` only when main moves, as any failure is, its row's **Promote** the retry before
   that, never a raise out of the pass — and a person's press is refused in
   words, *promote `<repo>` failed to start — <why>*, with no intent left;
