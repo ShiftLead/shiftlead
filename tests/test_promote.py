@@ -1956,6 +1956,45 @@ async def test_a_press_whose_tree_cannot_be_made_is_refused_in_words_with_no_int
     assert promote.inflight("repo") is None and promote.failed("repo") is None
 
 
+def _no_spawn(monkeypatch, *repos: str) -> None:
+    """TD-2350: the run's own spawn raises OSError in each named repo's tree (`start`'s Popen), the tree itself made
+    and every other process (git's, a smoke's) started as before: the half of *A tree that cannot be made* a
+    `make_tree` that raises ValueError does not reach."""
+    real = subprocess.Popen
+
+    def popen(*a, **kw):
+        if kw.get("shell") and any(str(kw.get("cwd")) == str(promote.repo_dir(r) / "tree") for r in repos):
+            raise OSError("the run cannot be spawned: no shell")
+        return real(*a, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+
+
+async def test_a_press_whose_run_cannot_be_spawned_is_refused_in_words_with_no_intent(agent, checkout, monkeypatch):
+    await park_ticks(agent)
+    _register(checkout)
+    _merge(checkout, "b")
+    _no_spawn(monkeypatch, "repo")
+    async with LocalClient() as person:
+        with pytest.raises(AgentError, match="promote repo failed to start — the run cannot be spawned"):
+            await person.call("promote", repo="repo")
+    assert promote.inflight("repo") is None and promote.failed("repo") is None
+
+
+async def test_a_rollback_press_whose_run_cannot_be_spawned_is_refused_in_words_with_no_intent(
+    agent, checkout, monkeypatch
+):
+    await park_ticks(agent)
+    _register(checkout)
+    _rollback_block(checkout)
+    old = _git(checkout, "rev-parse", "HEAD~1")
+    _no_spawn(monkeypatch, "repo")
+    async with LocalClient() as person:
+        with pytest.raises(AgentError, match="promote repo --sha failed to start — the run cannot be spawned"):
+            await person.call("promote", repo="repo", sha=old)
+    assert promote.inflight("repo") is None and promote.failed("repo") is None and promote.held("repo") is None
+
+
 def test_under_auto_an_untracked_file_stops_nothing(checkout, monkeypatch):
     monkeypatch.setattr(promote, "PROMOTE_SETTLE", 0.0)
     main = _merge(checkout, "b")
@@ -1992,6 +2031,28 @@ def test_a_tree_that_cannot_be_made_under_auto_fails_at_mains_head_and_the_pass_
     assert readings["second"]["inflight"]["sha"] == main  # the pass went on to the next repo
     readings, notes, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"] is None and notes == []  # retried only when main moves
+
+
+def test_a_run_that_cannot_be_spawned_under_auto_fails_at_mains_head_and_the_pass_goes_on(checkout, monkeypatch):
+    """TD-2350: the spawn's OSError is caught as the tree's ValueError is — a failure at main's head, never a raise
+    out of the pass, and the next repo still starts."""
+    monkeypatch.setattr(promote, "PROMOTE_SETTLE", 0.0)
+    _merge(checkout, "b")
+    second = checkout.parent / "second"
+    _git(checkout.parent, "clone", "-q", str(checkout.parent / "origin.git"), str(second))
+    _commit(second, "s")
+    _git(second, "push", "-q", "origin", "HEAD:main")
+    _git(checkout, "pull", "-q", "--ff-only", "origin", "main")
+    main = _git(checkout, "rev-parse", "HEAD")
+    _no_spawn(monkeypatch, "repo")
+    auto = {"repo": True, "second": True}
+    readings, notes, bad, _, _ = promote.survey([str(checkout), str(second)], {}, True, auto, datetime.now(UTC))
+    f = promote.failed("repo")
+    assert not bad and readings["repo"]["inflight"] is None and promote.inflight("repo") is None
+    assert readings["repo"]["failed"]["blocks"] == main
+    assert f["by"] == "auto" and f["why"] == "the run cannot be spawned: no shell"
+    assert notes == [f"promote of `repo` `{main[:7]}` failed — {f['why']}"]
+    assert readings["second"]["inflight"]["sha"] == main  # the pass went on to the next repo
 
 
 def test_a_promote_whose_tree_has_no_block_is_refused_with_no_intent(checkout):
