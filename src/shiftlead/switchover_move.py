@@ -187,22 +187,32 @@ def check_step(read: Callable[[], Sequence[Blocker]]) -> Step:
 def stop_step(stop: Callable[[], None], start: Callable[[], None], read: Callable[[], Sequence[Blocker]]) -> Step:
     """Step 3 (§4.9e *The window*): stop the host agents, the home's and each container node's (`stop`), then read the
     check once more, now that the stopped agents can start nothing: a first-shape schedule may have started a team
-    since the wind-down. Where it finds a blocker, or cannot be read, the agents are started again (`start`) and the
-    move refuses, with nothing changed; the step is not written, so the next run stops them and reads it again."""
+    since the wind-down. Where it finds a blocker, the stop or the reading fails, the agents are started again
+    (`start`) and the move refuses, with nothing changed; the step is not written, so the next run stops them and
+    reads it again. Where starting them again fails too, the refusal says they are left stopped,
+    with the two ways on."""
+
+    def back(why: str) -> MoveError:
+        try:
+            start()
+        except Exception as e:  # noqa: BLE001 — the refusal keeps its own cause beside this one
+            return MoveError(
+                f"{why}; starting the host agents again failed ({e}): they are left stopped: run ao switch-over move "
+                "again, or ao switch-over undo, either of which starts them"
+            )
+        return MoveError(f"{why}; the host agents are started again and nothing has changed")
 
     def go(_journal: Journal) -> None:
-        stop()
+        try:
+            stop()
+        except Exception as e:  # noqa: BLE001 — some agents may be stopped already
+            raise back(f"stopping the host agents failed ({e})") from e
         try:
             found = list(read())
-        except Exception:
-            start()
-            raise
+        except Exception as e:  # noqa: BLE001 — told as any refusal here is
+            raise back(f"the check, read once more with the host agents stopped, cannot be read ({e})") from e
         if found:
-            start()
-            raise MoveError(
-                "the check, read once more with the host agents stopped, refuses the move; they are started again "
-                "and nothing has changed:\n" + _refusal(found)
-            )
+            raise back("the check, read once more with the host agents stopped, refuses the move:\n" + _refusal(found))
 
     return Step(STOP_STEP, go)
 

@@ -787,7 +787,7 @@ def test_a_window_with_no_blocker_stops_the_agents_reads_the_check_twice_and_sta
 def test_a_team_started_before_the_stop_refuses_at_the_second_reading_and_the_agents_start_again(home):
     agents = _Agents()
     answers = home / "switch-over" / "answers.yml"
-    with pytest.raises(sm.MoveError, match=r"read once more with the host agents stopped.*started again") as e:
+    with pytest.raises(sm.MoveError, match=r"(?s)read once more with the host agents stopped.*started again") as e:
         sm.run(_agent_window(agents, [[], [_blocker()]]), answers, home, NOW)
     assert "left stopped" not in str(e.value)
     assert agents.calls == ["stop", "start"]
@@ -800,10 +800,49 @@ def test_a_team_started_before_the_stop_refuses_at_the_second_reading_and_the_ag
 
 def test_a_second_reading_that_fails_starts_the_agents_again(home):
     agents = _Agents()
-    with pytest.raises(sm.MoveError, match="step 'stop' failed: no reading") as e:
-        sm.run(_agent_window(agents, [[], OSError("no reading")]), home / "switch-over" / "answers.yml", home, NOW)
+    answers = home / "switch-over" / "answers.yml"
+    with pytest.raises(sm.MoveError, match=r"cannot be read \(no reading\); the host agents are started again") as e:
+        sm.run(_agent_window(agents, [[], OSError("no reading")]), answers, home, NOW)
     assert "left stopped" not in str(e.value)
     assert agents.calls == ["stop", "start"]
+    assert json.loads(sm.journal_file(home).read_text())["done"] == ["check"], "the stop is not written"
+
+
+def test_a_stop_that_fails_starts_the_agents_again_and_is_not_written(home):
+    agents = _Agents()
+
+    def stop():
+        agents.calls.append("stop")
+        raise OSError("a container node's agent did not stop")
+
+    steps = [sm.stop_step(stop, agents.start, lambda: [])]
+    with pytest.raises(sm.MoveError, match=r"stopping the host agents failed \(a container.*started again"):
+        sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)
+    assert agents.calls == ["stop", "start"]
+    assert json.loads(sm.journal_file(home).read_text())["done"] == []
+
+
+def test_a_refusal_whose_start_fails_says_the_agents_are_left_stopped_and_keeps_its_blockers(home):
+    agents = _Agents()
+
+    def start():
+        raise OSError("no unit")
+
+    steps = [sm.stop_step(agents.stop, start, lambda: [_blocker()])]
+    with pytest.raises(sm.MoveError, match=r"(?s)refuses the move:\n  team ao-grind: is started.*starting the host "
+                       r"agents again failed \(no unit\): they are left stopped"):  # fmt: skip
+        sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)
+
+
+def test_a_start_step_that_fails_says_the_agents_are_left_stopped(home):
+    agents = _Agents()
+
+    def start():
+        raise OSError("no unit")
+
+    steps = [sm.stop_step(agents.stop, agents.start, lambda: []), sm.start_step(start)]
+    with pytest.raises(sm.MoveError, match=r"step 'start' failed: no unit; the host agents are left stopped"):
+        sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)
 
 
 def test_a_step_that_fails_once_the_agents_are_stopped_leaves_them_stopped_and_says_the_two_ways_on(home):
