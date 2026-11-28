@@ -1349,3 +1349,88 @@ def ask_lines(asks: Iterable[FirstShapeAsk]) -> list[str]:
     if not asks:
         lines.append("  none")
     return lines
+
+
+@dataclass
+class Reading:
+    """One reading of the check (§4.9e *The three commands*): what `ao switch-over check` prints, and what the move
+    reads at its step 1, once more at step 3, and of the home as it was (the backup's files) at step 6. `plans`,
+    `builtins`, `flights` and `asks` are None where the org could not be read, and `director` where it defines none."""
+
+    host: str
+    answers: dict[str, Any] | None
+    made: list[Login]
+    node_made: dict[str, list[Login]]
+    blockers: list[Blocker]
+    plans: list[TeamPlan] | None = None
+    builtins: SetPlan | None = None
+    director: DirectorPlan | None = None
+    flights: list[Flight] | None = None
+    asks: list[FirstShapeAsk] | None = None
+
+    def lines(self) -> list[str]:
+        return report(
+            self.host,
+            self.made,
+            self.blockers,
+            self.plans,
+            self.builtins,
+            self.director,
+            self.flights,
+            self.asks,
+            node_made=self.node_made,
+        )
+
+
+def reading(
+    org: Any,
+    profs: Mapping[str, Profile],
+    default: str | None,
+    *,
+    host: str,
+    repos: Iterable[str | Path],
+    org_error: Exception | None = None,
+    answers_path: Path | None = None,
+    repo_readings: Mapping[str, Any] | None = None,
+    records: Mapping[str, Session] | None = None,
+    host_teams: Mapping[str, Any] | None = None,
+    ssh: Mapping[str, bool | None] | None = None,
+    nodes: Mapping[str, Any] | None = None,
+    profiles_at: Callable[[Path], Path] | None = None,
+    salt: bytes | None = None,
+    adapter_of: Callable[[str], Any] | None = None,
+) -> Reading:
+    """The check, read once (§4.9e *The three commands*, *Blockers*): the home's logins from `profs` (its
+    `profiles.yml`, `default` the file's default) and each container node's (`node_logins`, `nodes` and `profiles_at`
+    as it takes them), named by the answers file at `answers_path`; where `org` (`ao org`'s aggregate) was read, each
+    team, the built-in set, the director, the work in flight from `repo_readings` and the open asks to the first
+    shape; and every blocker, those of the day among them. `org` None is a blocker naming `org_error`, and then no
+    blocker of the day is read. `records` are `stored_records()` and `host_teams` the home's record of its teams
+    where it stands, read here where not given; `ssh` each ssh node's last `switched` report by name."""
+    answers, blockers = read_answers(answers_path)
+    made, more = host_logins(host, profs, names=names_of(answers, host), salt=salt, adapter_of=adapter_of)
+    blockers += more + unnamed(host, made, answers)
+    node_made, more = node_logins(answers, nodes=nodes, salt=salt, adapter_of=adapter_of, profiles_at=profiles_at)
+    blockers += more
+    out = Reading(host, answers, made, node_made, blockers)
+    if org is None:
+        blockers.append(Blocker("the org", str(org_error), "mend org.yml, or run the check on the home"))
+        return out
+    out.plans, more = teams(org, answers, host, made, repos, node_made=node_made)
+    more += node_name_blockers(made, node_made, out.plans)
+    out.builtins, sets = builtin_set(answers, made, out.plans, host, director=org.director is not None)
+    blockers += more + sets
+    if org.director is not None:  # the profile it launches on today: its own, else the profiles file's default
+        out.director, more = director(answers, made, out.builtins, org.director.profile or default)
+        blockers += more
+    out.flights = in_flight(repo_readings or {}, org)
+    if records is None:
+        records = stored_records()
+    out.asks = first_shape_asks(records)
+    if host_teams is None:  # read only where it stands (`HostStore` makes its directory)
+        from sessionorc.store import HostStore
+
+        host_teams = HostStore().load()["teams"] if paths.host_file().is_file() else {}
+    # of the day (§4.9e *Blockers*): the check prints them and still exits zero; the move refuses on them
+    blockers += day_blockers(host_teams, records, ssh)
+    return out

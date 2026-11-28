@@ -5686,35 +5686,17 @@ def cmd_switch_over_check(args: argparse.Namespace) -> int:
                 print(f"ao switch-over check: {at} cannot be written: {e}", file=sys.stderr)
                 return 1
             print(f"{'wrote' if wrote else 'left as it is'} {at}", file=sys.stderr)
-    answers, blockers = switchover.read_answers()
-    made, more = switchover.host_logins(host, profs, names=switchover.names_of(answers, host))
-    blockers += more + switchover.unnamed(host, made, answers)
-    node_made, more = switchover.node_logins(answers)
-    blockers += more
-    plans, builtins, director, flights, asks = None, None, None, None, None
-    if org is None:
-        blockers.append(switchover.Blocker("the org", str(org_error), "mend org.yml, or run the check on the home"))
-    else:
-        plans, more = switchover.teams(org, answers, host, made, hosts.local_host().repos(), node_made=node_made)
-        more += switchover.node_name_blockers(made, node_made, plans)
-        builtins, sets = switchover.builtin_set(answers, made, plans, host, director=org.director is not None)
-        blockers += more + sets
-        if org.director is not None:  # the profile it launches on today: its own, else the profiles file's default
-            director, more = switchover.director(answers, made, builtins, org.director.profile or default)
-            blockers += more
-        flights = switchover.in_flight(_repo_readings(), org)
-        records = switchover.stored_records()
-        asks = switchover.first_shape_asks(records)
-        # of the day (§4.9e *Blockers*): the check prints them and still exits zero; the move refuses on them. The
-        # home's team record is read only where it stands (`HostStore` makes its directory); an ssh node's
-        # `switched` is the move's step 1 to read from the home, a later slice of TD-2072
-        from sessionorc.store import HostStore
-
-        host_teams = HostStore().load()["teams"] if paths.host_file().is_file() else {}
-        blockers += switchover.day_blockers(host_teams, records)
-    lines = switchover.report(host, made, blockers, plans, builtins, director, flights, asks, node_made=node_made)
-    print("\n".join(lines))
-    return 1 if any(not b.day for b in blockers) else 0
+    got = switchover.reading(
+        org,
+        profs,
+        default,
+        host=host,
+        repos=hosts.local_host().repos(),
+        org_error=org_error,
+        repo_readings=_repo_readings(),
+    )
+    print("\n".join(got.lines()))
+    return 1 if any(not b.day for b in got.blockers) else 0
 
 
 def _switch_over_check_host(args: argparse.Namespace, host: str, profs: Any) -> int:

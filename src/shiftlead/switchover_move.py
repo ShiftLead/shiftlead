@@ -9,8 +9,10 @@ and step 8 (the marker), and undo's work on the files (*Going back*); `logins_ma
 make, from the backup's copy of a host's profiles once the window removed its file. Steps 1, 3 and 9 are
 `check_step`, `stop_step` (the agents stopped, then the check read once more) and `start_step`, each given what
 reads the check and what stops and starts the agents; a step that fails once they are stopped says they are left
-stopped. The ssh nodes' reports, `--host`, `--rehearse` and the command itself are later slices of the entry, so
-nothing here is reachable from `ao` yet."""
+stopped. `window` puts the nine steps in order for `run`, step 2 refusing on the ssh nodes' reports it is given and
+step 6 planning from the backup's files (`reading_at`), each step reading the answers at its own run. Reading the
+ssh nodes' reports at the home, the host agents' own stop and start, `--host`, `--rehearse` and the commands are later
+slices of the entry, so nothing here is reachable from `ao` yet."""
 
 from __future__ import annotations
 
@@ -32,7 +34,7 @@ from sessionorc import settings as settings_mod
 from sessionorc.store import HostStore, _atomic_write
 
 if TYPE_CHECKING:
-    from shiftlead.switchover import Blocker, DirectorPlan, Login, SetPlan, TeamPlan
+    from shiftlead.switchover import Blocker, DirectorPlan, Login, Reading, SetPlan, TeamPlan
 
 # the home's files the backup copies (§4.9e step 4), beside the stored session records and the home's team record
 FILES = ("settings.yml", "org.yml", "hosts.yml", "profiles.yml")
@@ -547,6 +549,126 @@ def answer_teams(answers: Mapping[str, Any] | None) -> list[str]:
     """The teams the answers name, in their order: the ones step 7 writes stopped."""
     teams = (answers or {}).get("teams")
     return [str(t) for t in teams] if isinstance(teams, Mapping) else []
+
+
+def reading_at(
+    root: Path,
+    answers: Path,
+    *,
+    host: str,
+    repos: Iterable[str | Path],
+    aggregate: Callable[[Any], Any] | None = None,
+    home: Path | None = None,
+    nodes: Mapping[str, Any] | None = None,
+    salt: bytes | None = None,
+    adapter_of: Callable[[str], Any] | None = None,
+) -> Reading:
+    """The check read of the home as it was: `org.yml`, `settings.yml` and `profiles.yml` from `root` (the backup,
+    so a run that resumes at step 6 plans from the files the window found, not the ones it wrote), each container
+    node's profiles where `profiles_read` finds them, and no record or team record, so no blocker of the day.
+    `aggregate` adds the repos' teams to the org file's (`ao org`'s aggregate), as the check's org has them."""
+    from shiftlead import org as orgmod
+    from shiftlead import profiles as profiles_mod
+    from shiftlead import switchover
+
+    org = orgmod.load(root / "org.yml")
+    if aggregate is not None:
+        org = aggregate(org)
+    org = orgmod.with_settings(org, settings_mod.teams(settings_mod.read(root / "settings.yml") or {}))
+    profs, default = profiles_mod.load(root / PROFILES, with_logins=False)
+    return switchover.reading(
+        org,
+        profs,
+        default,
+        host=host,
+        repos=repos,
+        answers_path=answers,
+        records={},
+        host_teams={},
+        nodes=nodes,
+        profiles_at=lambda p: profiles_read(p, home),
+        salt=salt,
+        adapter_of=adapter_of,
+    )
+
+
+def _beforehand(blockers: Iterable[Blocker], step: str) -> None:
+    """Refuse a step on a blocker to cure beforehand, which step 1 passed with these answers: one now is a file
+    changed under the window, told as the check tells it."""
+    if bad := [b for b in blockers if not b.day]:
+        raise MoveError(f"step {step!r}: the check now refuses the move:\n" + _refusal(bad))
+
+
+def window(
+    answers: Path,
+    read: Callable[[], Reading],
+    as_it_was: Callable[[Path], Reading],
+    stop: Callable[[], None],
+    start: Callable[[], None],
+    *,
+    host: str,
+    home: Path | None = None,
+    nodes: Mapping[str, Any] | None = None,
+    ssh: Callable[[], Sequence[Blocker]] = tuple,
+    salt: bytes | None = None,
+    adapter_of: Callable[[str], Any] | None = None,
+) -> list[Step]:
+    """The window's nine steps, in order, for `run` (§4.9e *The window*). `read` is the check on the home as it stands
+    (steps 1 and 3), `as_it_was` the check of the backup's files at the path it is given (`reading_at`, step 6),
+    `stop` and `start` the home's and each container node's host agents, `ssh` the blockers of each ssh node not
+    reporting `switched` (step 2), `nodes` the container nodes by name (`containers.container_nodes()`'s), whose homes
+    the backup, the logins and the records steps move beside the home's. Every step reads the answers file at its own
+    run, the journal's hash holding it unchanged."""
+    from sessionorc import containers
+    from shiftlead import switchover
+
+    root = home or paths.home()
+    if nodes is None:
+        nodes = containers.container_nodes()
+    node_homes = {name: Path(n.node_dir) / "home" for name, n in sorted(nodes.items())}
+
+    def doc() -> dict[str, Any] | None:
+        got, blockers = switchover.read_answers(answers)
+        _beforehand(blockers, "answers")
+        return got
+
+    def nodes_step(_journal: Journal) -> None:
+        if found := list(ssh()):
+            raise MoveError("an ssh node is not switched, and nothing has changed:\n" + _refusal(found))
+
+    def logins_step(_journal: Journal) -> None:
+        made, node_made, blockers = logins_made(host, doc(), root, nodes=nodes, salt=salt, adapter_of=adapter_of)
+        _beforehand(blockers, "logins")
+        records_moved(made, root / SESSIONS, host_logins(made, root))
+        for name, where in node_homes.items():
+            got = node_made.get(name, [])
+            records_moved(got, where / SESSIONS, host_logins(got, where, window=root))
+
+    def settings_step(_journal: Journal) -> None:
+        was = as_it_was(backup_dir(root))
+        _beforehand(was.blockers, "settings")
+        if was.plans is None or was.builtins is None:
+            raise MoveError("step 'settings': the org as it was cannot be read")
+        home_settings(
+            was.plans,
+            was.builtins,
+            was.director,
+            was.answers,
+            settings_path=root / "settings.yml",
+            org_path=root / "org.yml",
+        )
+
+    return [
+        check_step(lambda: read().blockers),
+        Step("nodes", nodes_step),
+        stop_step(stop, start, lambda: read().blockers),
+        Step("back-up", lambda _journal: back_up(root, node_homes.values())),
+        Step("logins", logins_step),
+        Step("settings", settings_step),
+        Step(TEAMS_STEP, lambda journal: teams_stopped(answer_teams(doc()), journal.at, HostStore(root / TEAMS))),
+        Step("marker", lambda journal: marker(journal.at, root / "settings.yml")),
+        start_step(start),
+    ]
 
 
 # Going back (§4.9e *Going back*): what `ao switch-over undo` does to the files, with the host agents stopped
