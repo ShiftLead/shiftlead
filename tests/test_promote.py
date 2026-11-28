@@ -325,6 +325,16 @@ def test_auto_waits_while_check_stops_answering_though_a_last_reading_is_kept(ch
     readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     r = readings["repo"]
     assert r["live"] == first and r["live_why"] and r["inflight"] is None
+    # the kept reading is a wait that stands (§6 *A wait that stands is told*, TD-2351): main ahead and checks
+    # green, yet `waiting` and `stale_of` read `live_why` and so count it, and tell it once it has stood
+    assert r["checks"] == "green" and r["live"] != r["main"] and promote.unmet(r) is None
+    assert promote.waiting(r), "a live commit kept beside a live_why is still a wait"
+    later = datetime.now(UTC) + timedelta(seconds=promote.PROMOTE_STALE + 60)
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
+    stale = readings["repo"]["stale"]
+    assert stale and stale["why"] == f"waiting for a live reading — {readings['repo']['live_why']}"
+    assert len(notes) == 1 and notes[0].startswith("auto promote of `repo` has waited "), notes
+    assert notes[0].endswith(f" — {stale['why']}"), "told once it has stood, in its own words"
 
 
 def test_auto_promotes_once_and_the_outcome_is_read_from_check(checkout, monkeypatch):
