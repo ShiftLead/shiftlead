@@ -616,3 +616,67 @@ def test_a_container_nodes_home_with_records_alone_is_put_back(home):
     sm.undo(home, today="2026-11-29")
     back = json.loads((node / "sessions" / "n.json").read_text())
     assert back["profile"] == "grind" and "login" not in back
+
+
+class _Tool:
+    """An adapter's switch-over reads, as `test_switchover.Fake` gives them: a default home, no model, no identity."""
+
+    def __init__(self, default):
+        self.default = default
+
+    def default_home(self, _env):
+        return self.default
+
+    def model_family(self, _model):
+        return None
+
+    def identity(self, _home, _salt):
+        return None
+
+
+def _resumed(home, tmp_path, answers=None):
+    from types import SimpleNamespace
+
+    nodes = {"box": SimpleNamespace(node_dir=home / "nodes" / "box")}
+    return sm.logins_made(
+        "kmaster", answers, home, nodes=nodes, salt=b"s" * 32, adapter_of=lambda _n: _Tool(tmp_path / "default")
+    )
+
+
+def test_step_5_resumed_after_profiles_went_reads_the_backups_copy_on_the_home_and_a_container_node(home, tmp_path):
+    """§4.9e step 5: a run that resumes with `profiles.yml` already removed reads the profiles from the backup's copy,
+    so it makes the logins the first run made, on the home and on each container node."""
+    (home / "profiles.yml").write_text(f"profiles: {{grind: {{config_dir: {tmp_path / 'g'}}}}}\n")
+    node = home / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    (node / "profiles.yml").write_text("profiles: {box: {config_dir: /shiftlead/profiles/box}}\n")
+    first, first_nodes, blockers = _resumed(home, tmp_path)
+    assert [lg.name for lg in first] == ["grind"] and [lg.name for lg in first_nodes["box"]] == ["box"]
+    assert blockers == []
+    sm.back_up(home, [node])
+    (home / "profiles.yml").unlink()
+    (node / "profiles.yml").unlink()
+    again, again_nodes, blockers = _resumed(home, tmp_path)
+    assert [(lg.key, lg.folder) for lg in again] == [(lg.key, lg.folder) for lg in first]
+    assert [lg.key for lg in again_nodes["box"]] == ["claude-code:box"] and blockers == []
+
+
+def test_the_profiles_file_standing_is_read_before_the_backups_and_a_host_with_neither_has_none(home, tmp_path):
+    (home / "profiles.yml").write_text("profiles: {old: {}}\n")
+    sm.back_up(home)
+    (home / "profiles.yml").write_text("profiles: {new: {}}\n")
+    assert sm.profiles_read(home / "profiles.yml", home) == home / "profiles.yml"
+    (home / "profiles.yml").unlink()
+    assert sm.profiles_read(home / "profiles.yml", home) == sm.backup_dir(home) / "profiles.yml"
+    bare = home / "nodes" / "none" / "home" / "profiles.yml"
+    assert sm.profiles_read(bare, home) == bare, "no copy in the backup: the path as it is, read as no profiles"
+    assert sm.profiles_read(tmp_path / "elsewhere.yml", home) == tmp_path / "elsewhere.yml"
+
+
+def test_step_5_names_each_folder_by_the_answers_and_blocks_on_one_they_leave_unnamed(home, tmp_path):
+    (home / "profiles.yml").write_text(f"profiles: {{grind: {{config_dir: {tmp_path / 'g'}}}}}\n")
+    found = f"claude-code:{tmp_path / 'g'}"
+    made, _, blockers = _resumed(home, tmp_path, {"hosts": {"kmaster": {"logins": {found: {"name": "paul"}}}}})
+    assert [lg.key for lg in made] == ["claude-code:paul"] and blockers == []
+    _, _, blockers = _resumed(home, tmp_path, {"hosts": {}})
+    assert [b.what for b in blockers] == [f"{found} has no name in the answers"]

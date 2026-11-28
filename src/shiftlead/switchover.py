@@ -274,13 +274,15 @@ def node_logins(
     nodes: Mapping[str, Any] | None = None,
     salt: bytes | None = None,
     adapter_of: Callable[[str], Any] | None = None,
+    profiles_at: Callable[[Path], Path] | None = None,
 ) -> tuple[dict[str, list[Login]], list[Blocker]]:
     """Each container node's logins, from its own `profiles.yml` under the home's `nodes/<name>/home/` (§4.9e *The
     window* step 2: the home moves it, and the answers' `hosts:` holds its folders beside the home's), named by
     `hosts.<node>.logins`, with the blockers `host_logins` and `unnamed` give it. A folder under `/shiftlead` is read
     at the node's directory on the home; one elsewhere, or climbing out of it, makes no login. A node with no
     profiles file makes no login; one whose file cannot be read is a blocker.
-    `nodes` is `containers.container_nodes()`'s, by name."""
+    `nodes` is `containers.container_nodes()`'s, by name. `profiles_at` gives the file read for a node's
+    `home/profiles.yml` (the move's resume reads the backup's copy once the window removed it, §4.9e step 5)."""
     from sessionorc import containers
     from shiftlead import profiles as profiles_mod
 
@@ -291,6 +293,8 @@ def node_logins(
     for name in sorted(nodes):
         root = Path(nodes[name].node_dir)
         path = root / "home" / "profiles.yml"
+        if profiles_at is not None:
+            path = profiles_at(path)
         if not path.is_file():
             out[name] = []
             continue

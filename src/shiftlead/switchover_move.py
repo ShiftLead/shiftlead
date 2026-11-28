@@ -5,8 +5,9 @@ the journal began is refused. Every step is written so that running it twice lea
 
 Built so far: the journal and its runner, step 4 (the backup), step 5 (a host's logins from its profiles, and its
 stored records), step 6 (the home's settings and `org.yml`), step 7 (every team's record at the home written stopped)
-and step 8 (the marker), and undo's work on the files (*Going back*). The check, the host agents' stop and start and
-the command itself are later slices of the entry, so nothing here is reachable from `ao` yet."""
+and step 8 (the marker), and undo's work on the files (*Going back*); `logins_made` is step 5's reading of what to
+make, from the backup's copy of a host's profiles once the window removed its file. The check, the host agents' stop
+and start and the command itself are later slices of the entry, so nothing here is reachable from `ao` yet."""
 
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ from sessionorc import settings as settings_mod
 from sessionorc.store import HostStore, _atomic_write
 
 if TYPE_CHECKING:
-    from shiftlead.switchover import DirectorPlan, Login, SetPlan, TeamPlan
+    from shiftlead.switchover import Blocker, DirectorPlan, Login, SetPlan, TeamPlan
 
 # the home's files the backup copies (§4.9e step 4), beside the stored session records and the home's team record
 FILES = ("settings.yml", "org.yml", "hosts.yml", "profiles.yml")
@@ -174,6 +175,45 @@ def back_up(home: Path | None = None, extra: Iterable[Path] = ()) -> Path:
 
 
 PROFILES = "profiles.yml"
+
+
+def profiles_read(path: Path, home: Path | None = None) -> Path:
+    """The profiles file step 5 reads for a host whose file is `path`: `path` itself while it stands, else the
+    backup's copy of it, so a run that resumes at step 5 with `profiles.yml` already removed reads the profiles the
+    window found (§4.9e step 5). Where neither is a file (a host that had no profiles), `path`."""
+    root = home or paths.home()
+    if path.is_file() or not path.is_relative_to(root):
+        return path
+    kept = backup_dir(root) / path.relative_to(root)
+    return kept if kept.is_file() else path
+
+
+def logins_made(
+    host: str,
+    answers: Mapping[str, Any] | None,
+    home: Path | None = None,
+    *,
+    nodes: Mapping[str, Any] | None = None,
+    salt: bytes | None = None,
+    adapter_of: Callable[[str], Any] | None = None,
+) -> tuple[list[Login], dict[str, list[Login]], list[Blocker]]:
+    """What step 5 makes: the home's logins from its profiles and each container node's from its own, named by the
+    answers, with the blockers the check gives them (§4.2b *What the switch-over makes*). Each host's profiles are
+    read where `profiles_read` finds them, so a run that resumes after a host's `profiles.yml` went reads the backup's
+    copy and makes the logins the first run made. `nodes` is `containers.container_nodes()`'s, by name."""
+    from shiftlead import profiles as profiles_mod
+    from shiftlead import switchover
+
+    root = home or paths.home()
+    profs, _default = profiles_mod.load(profiles_read(root / PROFILES, root), with_logins=False)
+    made, blockers = switchover.host_logins(
+        host, profs, names=switchover.names_of(answers, host), salt=salt, adapter_of=adapter_of
+    )
+    blockers += switchover.unnamed(host, made, answers)
+    node_made, more = switchover.node_logins(
+        answers, nodes=nodes, salt=salt, adapter_of=adapter_of, profiles_at=lambda p: profiles_read(p, root)
+    )
+    return made, node_made, blockers + more
 
 
 def login_entry(login: Login) -> dict[str, Any]:
