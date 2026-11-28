@@ -389,3 +389,91 @@ def _six_on(home):
         settings_path=home / "settings.yml",
         org_path=home / "org.yml",
     )
+
+
+# step 5, each host's logins from its profiles, and its stored records (§4.9e *The window*, *A record's `profile`*)
+
+from sessionorc import logins as logins_mod  # noqa: E402
+from shiftlead.switchover import Login  # noqa: E402
+
+
+def _made(tmp_path):
+    return [
+        Login(
+            "claude-code",
+            tmp_path / ".claude",
+            "paul",
+            ["grind", "grind-ask"],
+            ["claude-code:max"],
+            {"billing": "subscription", "extra_args": [], "unattended_args": ["--skip"], "prices": None},
+        ),
+        Login("gemini", tmp_path / ".gemini-reader", "reader", ["gemini-reader"], ["gemini:reader"], {}, "flash-lite"),
+    ]
+
+
+def test_step_five_writes_a_login_per_folder_then_removes_profiles_yml(home, tmp_path):
+    (home / "profiles.yml").write_text("profiles: {}\n")
+    sm.host_logins(_made(tmp_path), home)
+    assert not (home / "profiles.yml").exists()
+    data = logins_mod.load(home)
+    assert data["logins"] == {
+        "claude-code:paul": {
+            "folder": str(tmp_path / ".claude"),
+            "account": "claude-code:max",
+            "billing": "subscription",
+            "unattended_args": ["--skip"],
+        },
+        "gemini:reader": {"folder": str(tmp_path / ".gemini-reader"), "pin": "flash-lite"},
+    }, "the account key is unchanged, and left out where it is the login's own key"
+    assert (tmp_path / ".claude").exists() is False, "no folder is made, moved or renamed"
+
+
+def test_step_five_keeps_a_login_the_file_holds_and_runs_twice_to_the_same_file(home, tmp_path):
+    (home / "logins.yml").write_text("logins:\n  claude-code:paul: {folder: /elsewhere, label: Mine}\naccounts: {}\n")
+    sm.host_logins(_made(tmp_path), home)
+    once = (home / "logins.yml").read_text()
+    assert logins_mod.load(home)["logins"]["claude-code:paul"] == {"folder": "/elsewhere", "label": "Mine"}
+    sm.host_logins(_made(tmp_path), home)
+    assert (home / "logins.yml").read_text() == once
+
+
+def _rec(sessions, sid, **kw):
+    sessions.mkdir(parents=True, exist_ok=True)
+    (sessions / f"{sid}.json").write_text(json.dumps({"id": sid, "name": sid, **kw}))
+
+
+def test_step_five_gives_each_record_its_login_and_account_and_keeps_every_other_field(home, tmp_path):
+    sessions = home / "sessions"
+    _rec(sessions, "a", adapter="claude-code", profile="grind-ask", team="ao-grind", notes="kept")
+    _rec(sessions, "b", adapter="gemini", profile="gemini-reader")
+    _rec(sessions, "c", adapter="shell", profile="")
+    _rec(sessions, "d", adapter="gemini", profile="grind")  # another tool's profile of that name: no login of its own
+    _rec(sessions, "e", adapter="claude-code", profile="paul", login="claude-code:paul", account="claude-code:max")
+    (sessions / "broken.json").write_text("{")
+    got = sm.records_moved(_made(tmp_path), sessions)
+    assert got == ["a", "b"]
+    a = json.loads((sessions / "a.json").read_text())
+    assert a == {
+        "id": "a",
+        "name": "a",
+        "adapter": "claude-code",
+        "profile": "paul",
+        "team": "ao-grind",
+        "notes": "kept",
+        "login": "claude-code:paul",
+        "account": "claude-code:max",
+    }
+    b = json.loads((sessions / "b.json").read_text())
+    assert (b["profile"], b["login"], b["account"]) == ("reader", "gemini:reader", "gemini:reader")
+    assert json.loads((sessions / "c.json").read_text()) == {"id": "c", "name": "c", "adapter": "shell", "profile": ""}
+    assert "login" not in json.loads((sessions / "d.json").read_text())
+    assert (sessions / "broken.json").read_text() == "{"
+    assert sm.records_moved(_made(tmp_path), sessions) == [], "a second run rewrites nothing"
+
+
+def test_step_five_reads_a_record_with_no_profile_as_the_default_profiles(home, tmp_path):
+    sessions = home / "sessions"
+    _rec(sessions, "a", adapter="claude-code", profile="")
+    made = [Login("claude-code", tmp_path / ".claude", "default", ["default"], ["claude-code:default"], {})]
+    assert sm.records_moved(made, sessions) == ["a"]
+    assert json.loads((sessions / "a.json").read_text())["login"] == "claude-code:default"

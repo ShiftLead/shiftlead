@@ -3,9 +3,10 @@ files. The journal, `~/.shiftlead/switch-over/journal.json`, holds a hash of the
 each step finished; a run starts at the first step it does not hold, and a run that finds the answers changed since
 the journal began is refused. Every step is written so that running it twice leaves what running it once does.
 
-Built so far: the journal and its runner, step 4 (the backup), step 6 (the home's settings and `org.yml`), step 7
-(every team's record at the home written stopped) and step 8 (the marker). The check, the host agents' stop and
-start, the logins and the command itself are later slices of the entry, so nothing here is reachable from `ao` yet."""
+Built so far: the journal and its runner, step 4 (the backup), step 5 (a host's logins from its profiles, and its
+stored records), step 6 (the home's settings and `org.yml`), step 7 (every team's record at the home written stopped)
+and step 8 (the marker). The check, the host agents' stop and start and the command itself are later slices of the
+entry, so nothing here is reachable from `ao` yet."""
 
 from __future__ import annotations
 
@@ -22,12 +23,12 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from sessionorc import paths, yamltext
+from sessionorc import defs, logins, paths, yamltext
 from sessionorc import settings as settings_mod
 from sessionorc.store import HostStore, _atomic_write
 
 if TYPE_CHECKING:
-    from shiftlead.switchover import DirectorPlan, SetPlan, TeamPlan
+    from shiftlead.switchover import DirectorPlan, Login, SetPlan, TeamPlan
 
 # the home's files the backup copies (§4.9e step 4), beside the stored session records and the home's team record
 FILES = ("settings.yml", "org.yml", "hosts.yml", "profiles.yml")
@@ -163,6 +164,81 @@ def back_up(home: Path | None = None, extra: Iterable[Path] = ()) -> Path:
             shutil.copytree(Path(where) / SESSIONS, into / SESSIONS)
     os.replace(part, dest)
     return dest
+
+
+PROFILES = "profiles.yml"
+
+
+def login_entry(login: Login) -> dict[str, Any]:
+    """One login as `logins.yml` holds it (§4.2b *What the switch-over makes*): its folder as the profiles name it,
+    its account the key its profiles' launches read today, unchanged (left out where that is the login's own key,
+    which `logins.account_of` reads in its absence), the settings its profiles share, and its pin."""
+    entry: dict[str, Any] = {"folder": str(login.folder)}
+    account = login.keys[0] if login.keys else None
+    if account and account != login.key:
+        entry["account"] = account
+    for k, v in login.settings.items():
+        if k in logins.SETTINGS and v not in (None, [], {}, ""):
+            entry[k] = v
+    if login.pin:
+        entry["pin"] = login.pin
+    return entry
+
+
+def host_logins(made: Iterable[Login], home: Path | None = None) -> dict[str, Any]:
+    """Step 5's first half, for one host: `logins.yml` written with a login per folder `made` holds, then
+    `profiles.yml` removed — in that order, so a run killed between the two finds the profiles in the backup's copy
+    (the caller reads them there once the file is gone, §4.9e step 5). No folder is moved or renamed. A login the file
+    holds already is kept as it is, so a run that resumes here writes what the first wrote and a host that held a
+    `logins.yml` before the window keeps what the person wrote in it. Committed at the home as one change."""
+    root = home or paths.home()
+    data = logins.load(root) or logins.empty()
+    added = []
+    for login in made:
+        if login.key not in data["logins"]:
+            data["logins"][login.key] = login_entry(login)
+            added.append(login.key)
+    p = root / logins.LOGINS_FILE
+    out = {part: {k: logins._clean(v) for k, v in sorted(data.get(part, {}).items())} for part in logins.empty()}
+    _atomic_write(p, yaml.safe_dump(out, sort_keys=False, allow_unicode=True))
+    (root / PROFILES).unlink(missing_ok=True)
+    words = ", ".join(added) or "none new"
+    defs.commit(f"switch-over: logins from profiles ({words}); profiles.yml removed"[:200], home=root)
+    return data
+
+
+def records_moved(made: Iterable[Login], sessions: Path | None = None) -> list[str]:
+    """Step 5's second half: each stored record gets the `login` and `account` it ran under and its `profile`
+    rewritten to that login's name (§4.9e *A record's `profile`*). A record's login is the one made from its profile
+    (`default` where it names none) on a folder of its own adapter's; a record whose profile made no login (a `shell`
+    profile's, an unregistered adapter's) is left as it is, and so is one that holds a `login` already, so a run that
+    resumes here writes what the first wrote. Each file is edited as JSON, so every other field is kept. Returns the
+    ids rewritten."""
+    root = sessions or paths.sessions_dir()
+    made = list(made)
+    names = [lg.name for lg in made]
+    by: dict[tuple[str, str], Login] = {}
+    for lg in made:
+        for prof in lg.profiles:
+            by.setdefault((lg.tool, prof), lg)
+    out: list[str] = []
+    for p in sorted(root.glob("*.json")) if root.is_dir() else ():
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue  # a half-written or foreign file is passed over, as the store passes it
+        if not isinstance(rec, dict) or rec.get("login"):
+            continue
+        lg = by.get((str(rec.get("adapter") or ""), str(rec.get("profile") or "default")))
+        if lg is None:
+            continue
+        rec["login"] = lg.key
+        rec["account"] = lg.keys[0] if lg.keys else lg.key
+        # the bare name, or the key where another tool's login shares it (a file edited by hand, `profile_name`)
+        rec["profile"] = lg.name if names.count(lg.name) == 1 else lg.key
+        _atomic_write(p, json.dumps(rec, indent=1))
+        out.append(str(rec.get("id") or p.stem))
+    return out
 
 
 # a team's running settings, kept as they stand by step 6 (§4.9d *What the cut-over's move must produce*); `on_work`,
