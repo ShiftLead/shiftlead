@@ -1926,3 +1926,12 @@ def test_a_tree_that_cannot_be_made_under_auto_fails_at_mains_head_and_the_pass_
     assert readings["second"]["inflight"]["sha"] == main  # the pass went on to the next repo
     readings, notes, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"] is None and notes == []  # retried only when main moves
+
+
+def test_a_promote_whose_tree_has_no_block_is_refused_with_no_intent(checkout):
+    """`start` reads a promote's `run` from the tree it makes: a commit with no block there starts nothing."""
+    _git(checkout, "rm", "-q", ".shiftlead.yml")
+    sha = _commit(checkout, "no block")
+    with pytest.raises(ValueError, match=f"{sha[:7]} has no promote: block"):
+        promote.start(checkout, "repo", sha, None, "person", 1)
+    assert promote.inflight("repo") is None

@@ -8,9 +8,10 @@ from `gh` — the three preconditions as one function, and the run itself, detac
 file written before it starts. The agent's `PromoteMixin` decides when; nothing here keeps state
 beyond the files under `~/.shiftlead/promotes/<repo>/`.
 
-A rollback (§6 *A rollback*, TD-226) is the same run started in a detached worktree of the checkout at
-an older commit of main, `~/.shiftlead/promotes/<repo>/tree`, so the person's checkout is never moved;
-one that concludes writes `held.json`, and the policy starts nothing for the repo while it stands.
+Every run starts in a detached worktree of the checkout at its commit, `~/.shiftlead/promotes/<repo>/tree`
+(TD-2314), so the person's checkout is never moved nor asked; a rollback (§6 *A rollback*, TD-226) is the
+same run at an older commit of main, and one that concludes writes `held.json`, and the policy starts nothing for the
+repo while it stands.
 """
 
 from __future__ import annotations
@@ -518,7 +519,8 @@ def start(
     `rollback` alike (§6 *How it reaches `run`*, TD-2314), a tree an earlier run left removed first.
     A promote's `run` is read from that tree's own `.shiftlead.yml` (the `run` argument is not used for
     it, and may be None); a rollback's is the `run` given, main's head's. `run` is handed
-    `SHIFTLEAD_PROMOTE_SHA`, `_FROM` (`frm`, what is live; empty when unread) and `_ROOT` (the checkout). The intent file is written **before** the start and gains
+    `SHIFTLEAD_PROMOTE_SHA`, `_FROM` (`frm`, what is live; empty when unread) and `_ROOT` (the checkout). The intent
+    file is written **before** the start and gains
     the pid after, so an agent that dies in between still finds it; `n` is how many commits it
     makes live, for the note. `smoke` is read here from the tree the run starts in and kept on the
     intent (§6 *The smoke*); `why` is a failed smoke's,
@@ -853,7 +855,8 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     started when live is not main's head, the checkout is on main's head with no tracked file changed
     (`tree` None), (3) holds, no hold stands and neither file shows a run going — where the checkout is the
     one thing in the way, the reading is `unknown`, *precheck waits: <the tree's why>* — the caller holds
-    the agent's promote lock. A `pid: null` file is started again while its sha is main's head, dropped once not. Sets `prechecking` (the sha) while main's run goes on its head,
+    the agent's promote lock. A `pid: null` file is started again while its sha is main's head, dropped once not. Sets
+    `prechecking` (the sha) while main's run goes on its head,
     and `precheck_failed` `{sha, log, tail}` while a failed status stands on main's head."""
     r["prechecking"], r["precheck_failed"] = None, None
     pre, sha = r.get("precheck"), r.get("main")
@@ -1377,13 +1380,13 @@ def survey(
     fetched: dict[str, str] | None = None,
     emit: Callable[[str, str, str, datetime], None] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, str], list[str]]:
-    """One pass, in a thread: every registered checkout whose `.shiftlead.yml` carries `promote:`,
-    keyed by the repo's name — `(readings, notes, bad, moved)`. `full` takes all three readings (the
+    """One pass, in a thread: every registered checkout whose `.shiftlead.yml` at main's head (TD-2314)
+    carries `promote:`, keyed by the repo's name — `(readings, notes, bad, moved)`. `full` takes all three readings (the
     reports' cadence); otherwise only `check`, and only for a repo with a run in flight. A run in
     flight is concluded, and under `auto: true` one is started when live ≠ main, the three
     preconditions hold and main has settled or been ahead for `PROMOTE_MAX_WAIT`. `notes` are the
-    *promoted …* lines for the person inbox; `bad` names each checkout whose block could not be
-    used, with why. `fetched` holds the pull's fetch of main for each root it fetched this pass
+    *promoted …* lines for the person inbox; `bad` names each checkout whose block at main's head could
+    not be used, with why. `fetched` holds the pull's fetch of main for each root it fetched this pass
     (`pulls`), which `read_main` reuses. `emit` is the witness log's `precheck-fail` writer (`witness_main`).
     A full pass, and the watch pass that concludes a run, keeps `promote/live` at a live commit a run finished
     at (`keep_live_ref`, §6 *The live ref*); `moved` names each root whose push landed or whose adoption

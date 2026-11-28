@@ -131,7 +131,8 @@ class PromoteMixin:
         """The press (design §6 *Promote*, §4.7 `ao promote`, TD-132 slice 2): a person's own, refused
         to a session as `set_settings` is. Takes a fresh reading of the repo, refuses — naming it —
         on precondition (1) (main's head read; the checkout is not asked, TD-2314) or (3) (a run in
-        flight; a failure never refuses it, and the start clears it, TD-1554), and goes on through (2), the checks, with what they
+        flight; a failure never refuses it, and the start clears it, TD-1554), and goes on through (2), the checks,
+        with what they
         read in the reply: the press is the person's word. Live at main's head is *nothing to promote* only
         when a run finished there and no failure blocks it; else the press runs it again (§6 *A copy
         installed by hand*). Starts main's head's `run` detached in a worktree at it (a tree that cannot be
