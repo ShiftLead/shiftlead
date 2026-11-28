@@ -2021,7 +2021,15 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   untracked file stops nothing; a branch or a changed tracked file still waits the policy through (2),
   since the precheck on main asks the checkout (*The precheck on main*, *When*) and main's checks stay
   `unknown` meanwhile, and a wait that stands names it (*A wait that stands is told*); the tree is a person's,
-  and the policy reads it and never makes it — no checkout, no reset, nothing beyond the fetch;
+  and the policy reads it and never makes it — no checkout, no reset, nothing beyond the fetch. **The
+  block is main's too**: whether the repo has a `promote:` block, and its `run`, `check` and `smoke`, are
+  read from main's head (`git show origin/<default>:.shiftlead.yml`), never from the checkout's file, so a
+  branch checked out there whose file has no block, or a broken one, neither hides the repo's row nor
+  changes what runs (TD-2314); a block that main's head itself cannot use is logged and the repo skipped,
+  as ever. **A tree that cannot be made** (`make_tree` fails: git refuses the worktree, the disk is
+  full) is a failure at main's head under `auto` — `failed.json` with `blocks` main's head, the *failed*
+  note, retried when main moves, never a raise out of the pass — and a person's press is refused in
+  words, *promote `<repo>` failed to start — <why>*, with no intent left;
   **(2) checks green**; **(3) nothing in flight** for that repo, and for the policy,
   **no failure standing at the commit it would start** — a failure blocks only the commit it failed at
   (below). With **`auto: true`** (§5 `settings.yml` `repos.<repo>.promote.auto`, the Settings
@@ -2095,24 +2103,30 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   pair: `run` rebuilds the live venv from the checkout (its path from where it runs, never written
   in) and `ao service install` replaces client and host agent together; `check` prints the live
   install's build commit (§4.4 *What is running says which commit it is*), or exits 1 with *build
-  unknown*. The home reads the block from the checkout, so it stands as soon as the checkout's
-  `main` holds it; with `auto` off, the row or `ao promote` is the person's press, and CLAUDE.md's
+  unknown*. The home reads the block from main's head (*The block is main's too*), so it stands as
+  soon as `main` holds it; with `auto` off, the row or `ao promote` is the person's press, and CLAUDE.md's
   pair by hand stays the fallback while the agent is down.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
   never ends. So once main has been ahead of live for **`PROMOTE_STALE`** (two hours, four times
-  `PROMOTE_MAX_WAIT`) by `ahead_since`, with nothing in flight, no run started since, no hold, and no failure whose `blocks` is main's head,
+  `PROMOTE_MAX_WAIT`) by `ahead_since`, with nothing in flight, no hold, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the `ahead_since` it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
   on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*), or *waiting for a live
-  reading — <check's reason>* while `check` is not answering. The row moves to **Needs you**, counted,
+  reading — <check's reason>* while `check` is not answering. While live is unread there is no
+  `ahead_since`, so the bound counts from `stale.json`'s **`seen`**, the first pass that found live
+  unread with main's head read, written then and cleared when live reads. A wait whose `unmet` names
+  nothing starts a run, so a standing wait always has a `why`; one whose start fails is a failure at
+  main's head (*A tree that cannot be made*, above), drawn as a failure. The row moves to **Needs you**, counted,
   reading *· auto has not promoted for <age> — <why>*, and one `system` note goes to the person inbox
   (*auto promote of `<repo>` has waited <age> — <why>*, FYI, uncounted, §4.10, sent as the *failed*
   notes are), once per `since`, written to `~/.shiftlead/promotes/<repo>/stale.json` (`{since, told_at}`) before the
   send, so a restart of the home does not send it again; a later `since` overwrites it. A failure at main's head, and a hold, are drawn under *Needs you* already
   and are not standing waits: their rows win as ever. The standing ends when a run starts or live catches
-  up, and a later standing (a new `since`) is told again. A snooze of the row holds as on any row; the note
-  is sent whatever the snooze, since it is the one word that outlives the row. With `auto: false` the row
+  up, and a later standing (a new `since`) is told again. A snooze of the row taken before the wait stood
+  (`since` plus `PROMOTE_STALE`), on the FYI row of a settle, is woken by the standing, since it was taken
+  on a wait of minutes; one taken on the standing row holds as on any row. The note is sent whatever the
+  snooze, since it is the one word that outlives the row. With `auto: false` the row
   is under *Needs you* already, and nothing is added.
   **The live ref (TD-1437).** For each repo with a `promote:` block, the home keeps a tag on the
   repo's origin, **`promote/live`**, at the live commit, so a check run against the forge can see what
@@ -2243,7 +2257,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     person's tree (git runs the repo's `post-checkout` hook, if it has one, in the new tree). For a
     promote the block's `run` is read from the tree's own `.shiftlead.yml`, as `smoke:` is (*The smoke*), so the
     `run` that starts is main's head's whatever the checkout has checked out (TD-2314); for a rollback `run` is
-    read from the checkout as ever, and `check` from the checkout for both, so a rollback's `run` names a path, and what runs is that path as
+    read from main's head, and `check` from main's head for both (precondition (1), *The block is main's
+    too*), so a rollback's `run` names a path, and what runs is that path as
     the commit had it; a commit older than the script fails to start, and reads as any failure does.
     **The tree stays** until the next promote or rollback of that repo starts, which removes it:
     what was installed from it may name it as its source, as this repo's build record does to say
@@ -2463,8 +2478,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     precheck of that repo is running or has run on that commit. The checkout is asked here, and not by the
     promote, because `precheck.py` reads the command from the working tree it is started in: on main's
     head with no tracked file changed, the command is main's, and an untracked file changes no tracked one
-    (TD-2314). While it does not hold, main's reading is `unknown`, *precheck waits: <the tree's why>*, so
-    a standing wait (*A wait that stands is told*) names the checkout. It does not wait for the settle: a run takes minutes, and the settle runs beside it.
+    (TD-2314). Only when the checkout is the one thing in the way — status `absent`, no run file on the
+    sha, live not main, nothing in flight, no hold, no failure blocking, no precheck running — is main's
+    reading `unknown`, *precheck waits: <the tree's why>*, so a standing wait (*A wait that stands is
+    told*) names the checkout; any other reason keeps its own reading (*prechecking …*, a hold's). It does not wait for the settle: a run takes minutes, and the settle runs beside it.
     **One at a time per repo**, the sync pass's run included (*Sync* step 4): a run starts only when
     neither the repo's `precheck.json` nor its `precheck-pr.json` shows a live one, the check and the
     start made under the agent's promote lock so the readings pass and the sync pass never both start;

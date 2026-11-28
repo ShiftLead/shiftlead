@@ -253,7 +253,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   and reads `ao`, and samscrape's would hit the deployed service. A block without one concludes on
   `check` alone. `auto` lives in `settings.yml` (`repos.<repo>.promote.auto`, the Settings page's switch) and is `false` when absent: the row offers a press. A repo with no
   block has no promote, no row and no `ao promote`. It is read **by the host agent**
-  (`sessionorc.promote`, the key alone, from each checkout in the home's registry, `smoke:` from the
+  (`sessionorc.promote`, the key alone, from main's head of each checkout in the home's registry —
+  `git show origin/<default>:.shiftlead.yml`, never the checkout's file, TD-2314 — `smoke:` from the
   run's tree when a run starts, §6 *The smoke* — the agent
   resolves no role and no brief), because a policy that acts needs its declaration where the policy
   runs; the seams below are read there for the same reason, and the rest of the file is the clients'.
