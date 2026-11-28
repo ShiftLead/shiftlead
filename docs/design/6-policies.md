@@ -2050,9 +2050,12 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   read main and takes the file's block because `origin/main` does not resolve — writes `main: None` and
   `main_why` (*origin/main does not resolve* on the latter) and drops `checks`, `checks_why`,
   `checks_not_run` and `precheck`, so no row and no `ao promote status` shows a verdict for a head it
-  cannot read, and `auto` starts nothing at a head whose ref is gone; it sets `ahead`, `ahead_since` and
+  cannot read (`ao promote status` reads *main cannot be read: <why>*, no checks part), and `auto` starts nothing at a head whose ref is gone; it sets `ahead`, `ahead_since` and
   `moved` to None, so a standing wait's `since` is `waiting` alone, and `acts` is None, so the row has no
-  clock. A `block.json` that does not parse or lacks `run` or `check` is no file (no row), logged; the
+  clock. A main that resolves again between reading passes stays unread on the reading until the next
+  reading pass reads it, and the file stays until a reading pass removes it. The resolver takes main as
+  the pass read it, and the Settings card, which reads no main, asks `git rev-parse --verify origin/main`:
+  the file's block where that fails, main's head's otherwise. A `block.json` that does not parse or lacks `run` or `check` is no file (no row), logged; the
   file is the checkout's at its root, so a repo that leaves the registry leaves it unread, and one
   registered again reads it only where its `sha` is an object of that checkout. A main that resolves to a head with no `.shiftlead.yml` is a block
   removed, never a main unread: no row, on a pass that reads main or not. A promote's `run` is read from its tree, the file that is installed (*How it
@@ -2139,7 +2142,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   pair by hand stays the fallback while the agent is down.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
-  never ends. So once main is ahead of live and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
+  never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
   `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
@@ -2313,7 +2316,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     how far main is ahead.
   - **What stands in its way.** Precondition (1) is the commit, resolved as above: the checkout's tree
     is not what is installed, so a rollback, as a promote, goes through with a branch checked out there
-    or a change left in it.
+    or a change left in it; it asks only that main be read at all (above, TD-2354).
     (2) is the person's word, as on any press, and the reply says what the checks read on *that*
     commit. Of (3), a run in flight refuses it and **a failure never does**: the rollback clears it
     as it starts, as any press does (*Promote*).
