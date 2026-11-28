@@ -299,6 +299,7 @@ def test_step_six_writes_no_director_where_org_yml_defines_none(home):
 
 
 def test_step_six_refuses_a_director_the_answers_give_nothing(home):
+    (home / "settings.yml").write_text(SETTINGS)
     (home / "org.yml").write_text(ORG)
     with pytest.raises(sm.MoveError, match="defines a director"):
         sm.home_settings(
@@ -309,6 +310,7 @@ def test_step_six_refuses_a_director_the_answers_give_nothing(home):
             settings_path=home / "settings.yml",
             org_path=home / "org.yml",
         )
+    assert (home / "settings.yml").read_text() == SETTINGS, "refused before the first write"
 
 
 def test_step_six_run_twice_leaves_what_it_left_once(home):
@@ -344,3 +346,46 @@ def yamltext_load(path):
     from sessionorc import yamltext
 
     return yamltext.load(path.read_text())
+
+
+def test_step_six_refuses_a_settings_file_that_does_not_read_and_writes_nothing(home):
+    (home / "settings.yml").write_text("teams: [unclosed\n")
+    (home / "org.yml").write_text(ORG)
+    with pytest.raises(sm.MoveError, match="does not read"):
+        _six_on(home)
+    assert (home / "settings.yml").read_text() == "teams: [unclosed\n"
+    assert (home / "org.yml").read_text() == ORG
+
+
+def test_step_six_refuses_a_team_with_no_flow_before_writing(home):
+    (home / "settings.yml").write_text(SETTINGS)
+    plans = [TeamPlan("ao-grind", "shiftlead", "kmaster", logins=["claude-code:paul"])]
+    with pytest.raises(sm.MoveError, match="ao-grind has no flow"):
+        sm.home_settings(
+            plans, SetPlan({}, []), None, None, settings_path=home / "settings.yml", org_path=home / "org.yml"
+        )
+    assert (home / "settings.yml").read_text() == SETTINGS
+
+
+def test_step_six_keeps_the_default_sets_label(home):
+    (home / "settings.yml").write_text("builtins:\n  default: {label: Ours, models: {}, logins: []}\n")
+    sm.home_settings(
+        [],
+        SetPlan({"sweeper": "haiku"}, ["claude-code:paul"]),
+        None,
+        None,
+        settings_path=home / "settings.yml",
+        org_path=home / "org.yml",
+    )
+    assert settings_mod.load(home / "settings.yml")["builtins"]["default"]["label"] == "Ours"
+
+
+def _six_on(home):
+    sm.home_settings(
+        _plans(),
+        SetPlan({"sweeper": "sonnet"}, ["claude-code:paul"], director=True),
+        DirectorPlan("sonnet", None, "grind", True, "opus", ["claude-code:paul"]),
+        None,
+        settings_path=home / "settings.yml",
+        org_path=home / "org.yml",
+    )

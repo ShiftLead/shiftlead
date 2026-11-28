@@ -174,7 +174,10 @@ def team_settings(plan: TeamPlan, held: Mapping[str, Any] | None, schedule_login
     """One team's `teams.<team>` after the window, whole (§4.9d *What the cut-over's move must produce*): `repo` and
     `host` as today's definition lands it, the answers' `flow`, `logins`, `at_once`, `most` and `label`, and of `held`
     (its settings today) the running ones as they stand. A schedule's `profile:` becomes the answers' `login:`, or
-    goes where they give none, and the schedule then starts on the list's first login, as a switched team's does."""
+    goes where they give none (its reader then starts the schedule on the list's first login, as for any switched
+    team)."""
+    if not plan.flow:
+        raise MoveError(f"team {plan.name} has no flow in the answers: run ao switch-over check")
     held = held if isinstance(held, Mapping) else {}
     out: dict[str, Any] = {"repo": plan.repo, "host": plan.host, "flow": plan.flow, "logins": list(plan.logins)}
     if plan.label:
@@ -220,7 +223,24 @@ def home_settings(
     backup holds them as the person left them, comments and all."""
     plans = list(plans)
     spath = settings_path or settings_mod.settings_file()
-    doc = settings_mod.load(spath)
+    doc = settings_mod.read(spath)
+    if doc is None and spath.exists():
+        raise MoveError(f"{spath} does not read: mend it in the old shape, or undo")
+    doc = doc or {}
+    opath = org_path or paths.home() / "org.yml"
+    try:
+        text = opath.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        text = None
+    org = (yamltext.load(text) or {}) if text is not None else None
+    if org is not None and not isinstance(org, dict):
+        raise MoveError(f"{opath} is not a mapping: mend it in the old shape, or undo")
+    defined = org is not None and org.get("director") is not None
+    if defined and (director is None or not director.model or not director.logins):
+        raise MoveError("org.yml defines a director and the answers give it no model and logins")
+    for plan in plans:  # every refusal before the first write
+        if not plan.flow:
+            raise MoveError(f"team {plan.name} has no flow in the answers: run ao switch-over check")
     held = doc.get("teams") if isinstance(doc.get("teams"), dict) else {}
     teams = dict(held)
     for plan in plans:
@@ -228,29 +248,25 @@ def home_settings(
     if teams:
         doc["teams"] = teams
     sets = doc.get("builtins") if isinstance(doc.get("builtins"), dict) else {}
-    doc["builtins"] = {**sets, "default": {"models": dict(builtins.models), "logins": list(builtins.logins)}}
+    held_default = sets.get("default") if isinstance(sets.get("default"), dict) else {}
+    default = {"models": dict(builtins.models), "logins": list(builtins.logins)}
+    if held_default.get("label"):
+        default["label"] = held_default["label"]
+    doc["builtins"] = {**sets, "default": default}
     sweep = doc.get("sweep")
     if isinstance(sweep, dict):
         sweep.pop("profile", None)
     settings_mod.save(doc, spath)
 
-    opath = org_path or paths.home() / "org.yml"
-    try:
-        text = opath.read_text(encoding="utf-8")
-    except FileNotFoundError:
+    if org is None:
         return
-    org = yamltext.load(text) or {}
-    if not isinstance(org, dict):
-        raise MoveError(f"{opath} is not a mapping: mend it in the old shape, or undo")
     org.pop("teams", None)
     roles = org.get("roles")
     for role in roles.values() if isinstance(roles, dict) else ():
         if isinstance(role, dict):
             role.pop("profile", None)
     seat = org.get("director")
-    if seat is not None:
-        if director is None or not director.model or not director.logins:
-            raise MoveError("org.yml defines a director and the answers give it no model and logins")
+    if seat is not None and director is not None:
         seat = dict(seat) if isinstance(seat, Mapping) else {}
         seat.pop("profile", None)
         seat["model"] = director.model
