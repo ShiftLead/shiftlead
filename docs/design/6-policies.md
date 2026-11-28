@@ -2105,7 +2105,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   no Dismiss. Sessions are never told: no send, no state change; they
   live in tmux and survive a restart of the home, an attached Focus reconnects under §4.6's
   contract, and a blocked `wait` ends with the socket as §4.7 says. This repo's block is CLAUDE.md's
-  pair: `run` rebuilds the live venv from the checkout (its path from where it runs, never written
+  pair: `run` rebuilds the live venv from the tree it runs in, the promote's detached worktree (its path from where it runs, never written
   in) and `ao service install` replaces client and host agent together; `check` prints the live
   install's build commit (§4.4 *What is running says which commit it is*), or exits 1 with *build
   unknown*. The home reads the block from main's head (*The block is main's too*), so it stands as
