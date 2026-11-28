@@ -477,3 +477,12 @@ def test_step_five_reads_a_record_with_no_profile_as_the_default_profiles(home, 
     made = [Login("claude-code", tmp_path / ".claude", "default", ["default"], ["claude-code:default"], {})]
     assert sm.records_moved(made, sessions) == ["a"]
     assert json.loads((sessions / "a.json").read_text())["login"] == "claude-code:default"
+
+
+def test_step_five_reads_a_record_of_a_login_the_file_held_by_that_login(home, tmp_path):
+    (home / "logins.yml").write_text("logins:\n  claude-code:paul: {folder: /elsewhere, account: claude-code:team}\n")
+    data = sm.host_logins(_made(tmp_path), home)
+    _rec(home / "sessions", "a", adapter="claude-code", profile="grind")
+    assert sm.records_moved(_made(tmp_path), home / "sessions", data) == ["a"]
+    a = json.loads((home / "sessions" / "a.json").read_text())
+    assert (a["profile"], a["account"]) == ("paul", "claude-code:team")

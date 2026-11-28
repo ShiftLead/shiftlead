@@ -170,8 +170,9 @@ PROFILES = "profiles.yml"
 
 
 def login_entry(login: Login) -> dict[str, Any]:
-    """One login as `logins.yml` holds it (§4.2b *What the switch-over makes*): its folder as the profiles name it,
-    its account the key its profiles' launches read today, unchanged (left out where that is the login's own key,
+    """One login as `logins.yml` holds it (§4.2b *What the switch-over makes*): its folder as the check resolved it
+    (a profile's `config_dir`, else the tool's default home, written out), its account the key its profiles'
+    launches read today, unchanged (left out where that is the login's own key,
     which `logins.account_of` reads in its absence), the settings its profiles share, and its pin."""
     entry: dict[str, Any] = {"folder": str(login.folder)}
     account = login.keys[0] if login.keys else None
@@ -190,7 +191,8 @@ def host_logins(made: Iterable[Login], home: Path | None = None) -> dict[str, An
     `profiles.yml` removed — in that order, so a run killed between the two finds the profiles in the backup's copy
     (the caller reads them there once the file is gone, §4.9e step 5). No folder is moved or renamed. A login the file
     holds already is kept as it is, so a run that resumes here writes what the first wrote and a host that held a
-    `logins.yml` before the window keeps what the person wrote in it. Committed at the home as one change."""
+    `logins.yml` before the window keeps what the person wrote in it. The two files are committed at the home as one
+    change. Returns the file as written, which `records_moved` reads."""
     root = home or paths.home()
     data = logins.load(root) or logins.empty()
     added = []
@@ -203,17 +205,25 @@ def host_logins(made: Iterable[Login], home: Path | None = None) -> dict[str, An
     _atomic_write(p, yaml.safe_dump(out, sort_keys=False, allow_unicode=True))
     (root / PROFILES).unlink(missing_ok=True)
     words = ", ".join(added) or "none new"
-    defs.commit(f"switch-over: logins from profiles ({words}); profiles.yml removed"[:200], home=root)
+    defs.commit(
+        f"switch-over: logins from profiles ({words}); profiles.yml removed"[:200],
+        home=root,
+        files=(logins.LOGINS_FILE, PROFILES),
+    )
     return data
 
 
-def records_moved(made: Iterable[Login], sessions: Path | None = None) -> list[str]:
+def records_moved(
+    made: Iterable[Login], sessions: Path | None = None, data: Mapping[str, Any] | None = None
+) -> list[str]:
     """Step 5's second half: each stored record gets the `login` and `account` it ran under and its `profile`
     rewritten to that login's name (§4.9e *A record's `profile`*). A record's login is the one made from its profile
     (`default` where it names none) on a folder of its own adapter's; a record whose profile made no login (a `shell`
     profile's, an unregistered adapter's) is left as it is, and so is one that holds a `login` already, so a run that
-    resumes here writes what the first wrote. Each file is edited as JSON, so every other field is kept. Returns the
-    ids rewritten."""
+    resumes here writes what the first wrote. Each file is edited as JSON, so every other field is kept. `data` is the
+    host's `logins.yml` as `host_logins` wrote it: a login it holds gives the record its account and its name as a
+    profile (`logins.account_of`, `logins.profile_name`), so a login the file held before the window is read as it
+    stands. Returns the ids rewritten."""
     root = sessions or paths.sessions_dir()
     made = list(made)
     names = [lg.name for lg in made]
@@ -233,9 +243,14 @@ def records_moved(made: Iterable[Login], sessions: Path | None = None) -> list[s
         if lg is None:
             continue
         rec["login"] = lg.key
-        rec["account"] = lg.keys[0] if lg.keys else lg.key
-        # the bare name, or the key where another tool's login shares it (a file edited by hand, `profile_name`)
-        rec["profile"] = lg.name if names.count(lg.name) == 1 else lg.key
+        entry = (data or {}).get("logins", {}).get(lg.key)
+        if isinstance(entry, Mapping):
+            rec["account"] = logins.account_of(lg.key, entry)
+            rec["profile"] = logins.profile_name(data, lg.key)
+        else:
+            rec["account"] = lg.keys[0] if lg.keys else lg.key
+            # the bare name, or the key where another tool's login shares it (`profile_name`'s rule)
+            rec["profile"] = lg.name if names.count(lg.name) == 1 else lg.key
         _atomic_write(p, json.dumps(rec, indent=1))
         out.append(str(rec.get("id") or p.stem))
     return out
