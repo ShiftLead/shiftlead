@@ -2028,20 +2028,22 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   changes what `run` and `smoke` are and the text of `check` (TD-2314; `check` still runs in the checkout,
   so a `check` naming a repo-relative script runs the checkout's copy of it — this repo's names the live
   venv's path); no `origin/main` yet, or no `.shiftlead.yml` at main's head, is no block
-  (no row, as for a repo without one), and a block that main's head itself cannot use is logged and the
+  (no row, as for a repo without one) — but a block already read stands while main cannot be read (below), and a block that main's head itself cannot use is logged and the
   repo skipped, as ever. **A main that cannot be read keeps its block** (TD-2354): a pass that reads a
   block at main's head writes it to `~/.shiftlead/promotes/<repo>/block.json` (`{sha, run, check, smoke}`,
-  `sha` the head it was read at, written only when it changed), and one that reads main's head with no
-  block removes the file. Where a pass cannot read main — `read_main` answers no `main` (its `git log`
-  fails, or `origin/main` is gone after the home had read it), or, on a pass that does not read main,
-  `git show origin/main:.shiftlead.yml` gives nothing at the ref the last reading pass read — the block is
-  the file's: the repo keeps its row, reading *main cannot be read: <why>* (`main_why`), precondition (1)
-  is unmet, so `auto` starts nothing and a press is refused in those words (§4.5a *Promote*), and the wait
+  `sha` the head it was read at, written when any of the four differs from the file, so a new head is a
+  write), and one that reads main's head with no block removes the file; a block main's head cannot use
+  (logged and the repo skipped, above) leaves the file as it is. Where a pass cannot read main — `read_main`
+  answers no `main` (its `git log` fails, or `origin/main` is gone after the home had read it), or, on a
+  pass that does not read main, `origin/main` does not resolve (`git rev-parse --verify origin/main`
+  fails) — the block is the file's: the repo keeps its row, reading *main cannot be read: <why>*
+  (`main_why`, `unmet`'s words), precondition (1) is unmet, so `auto` starts nothing and a press is refused in those words (§4.5a *Promote*), and the wait
   is counted and told as *A wait that stands is told* says. With no file, a repo whose main's head the
   home has never read with a block, it is no block, as *no `origin/main` yet* is. Every survey reads the
   file, a press's among them (which starts from no readings) and the first after a restart of the home,
   so neither drops the row a readings' pass keeps; a run in flight concludes with the file's `run`, and
-  live is read with its `check`. A promote's `run` is read from its tree, the file that is installed (*How it
+  live is read with its `check`. A main that resolves to a head with no `.shiftlead.yml` is a block
+  removed, never a main unread: no row, on a pass that reads main or not. A promote's `run` is read from its tree, the file that is installed (*How it
   reaches `run`*), and the smoke's rollback (*The smoke*) keeps main's head's. **A tree that cannot be made** (`make_tree` fails: git refuses the worktree, the disk is
   full; or its `run` cannot be spawned there) is a failure at main's head under `auto` — `failed.json` with `blocks` main's head, the *failed*
   note, retried by `auto` only when main moves, as any failure is, its row's **Promote** the retry before
