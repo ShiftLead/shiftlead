@@ -1431,7 +1431,7 @@ def reading(
         blockers += more
     out.flights = in_flight(repo_readings or {}, org)
     if records is None:
-        records = stored_records(nodes)
+        records = stored_records()  # every node under `nodes:`, not `nodes` (container nodes alone)
     out.asks = first_shape_asks(records)
     if host_teams is None:  # read only where it stands (`HostStore` makes its directory)
         from sessionorc.store import HostStore
