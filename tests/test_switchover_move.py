@@ -721,3 +721,108 @@ def test_step_5_names_each_folder_by_the_answers_and_blocks_on_one_they_leave_un
     assert [lg.key for lg in made] == ["claude-code:paul"] and blockers == []
     _, _, blockers = _resumed(home, tmp_path, {"hosts": {}})
     assert [b.what for b in blockers] == [f"{found} has no name in the answers"]
+
+
+# TD-2072 slice 7, §4.9e *The window* steps 1, 3 and 9: the check refuses on any blocker with nothing changed; the
+# host agents are stopped, the check read once more, and where it now refuses they are started again; a step that
+# fails once they are stopped says they are left stopped, with the two ways on.
+
+
+def _blocker(day=True):
+    from shiftlead.switchover import Blocker
+
+    return Blocker("team ao-grind", "is started", "wind it down on its page before the window", day=day)
+
+
+class _Agents:
+    def __init__(self):
+        self.calls = []
+
+    def stop(self):
+        self.calls.append("stop")
+
+    def start(self):
+        self.calls.append("start")
+
+
+def _agent_window(agents, readings, fail_at=None):
+    """The steps 1, 3 and 9 around a step that may fail; each read of the check takes the next of `readings`."""
+    reads = iter(readings)
+
+    def read():
+        got = next(reads)
+        if isinstance(got, Exception):
+            raise got
+        return got
+
+    def middle(_journal):
+        if fail_at == "logins":
+            raise OSError("logins.yml could not be written")
+
+    return [
+        sm.check_step(read),
+        sm.stop_step(agents.stop, agents.start, read),
+        sm.Step("logins", middle),
+        sm.start_step(agents.start),
+    ]
+
+
+@pytest.mark.parametrize("day", [True, False])
+def test_the_check_refuses_on_any_blocker_before_the_agents_are_stopped(home, day):
+    agents = _Agents()
+    answers = home / "switch-over" / "answers.yml"
+    with pytest.raises(sm.MoveError, match=r"check refuses the move, and nothing has changed:\n  team ao-grind: is st"):
+        sm.run(_agent_window(agents, [[_blocker(day)]]), answers, home, NOW)
+    assert agents.calls == []
+    assert json.loads(sm.journal_file(home).read_text())["done"] == []
+
+
+def test_a_window_with_no_blocker_stops_the_agents_reads_the_check_twice_and_starts_them(home):
+    agents = _Agents()
+    got = sm.run(_agent_window(agents, [[], []]), home / "switch-over" / "answers.yml", home, NOW)
+    assert agents.calls == ["stop", "start"]
+    assert got.done == ["check", "stop", "logins", "start"]
+
+
+def test_a_team_started_before_the_stop_refuses_at_the_second_reading_and_the_agents_start_again(home):
+    agents = _Agents()
+    answers = home / "switch-over" / "answers.yml"
+    with pytest.raises(sm.MoveError, match=r"read once more with the host agents stopped.*started again") as e:
+        sm.run(_agent_window(agents, [[], [_blocker()]]), answers, home, NOW)
+    assert "left stopped" not in str(e.value)
+    assert agents.calls == ["stop", "start"]
+    assert json.loads(sm.journal_file(home).read_text())["done"] == ["check"], "the stop is not written"
+    agents.calls.clear()  # once the team is wound down, the next run stops the agents and reads the check again
+    got = sm.run(_agent_window(agents, [[]]), answers, home, NOW)
+    assert agents.calls == ["stop", "start"]
+    assert got.done == ["check", "stop", "logins", "start"]
+
+
+def test_a_second_reading_that_fails_starts_the_agents_again(home):
+    agents = _Agents()
+    with pytest.raises(sm.MoveError, match="step 'stop' failed: no reading") as e:
+        sm.run(_agent_window(agents, [[], OSError("no reading")]), home / "switch-over" / "answers.yml", home, NOW)
+    assert "left stopped" not in str(e.value)
+    assert agents.calls == ["stop", "start"]
+
+
+def test_a_step_that_fails_once_the_agents_are_stopped_leaves_them_stopped_and_says_the_two_ways_on(home):
+    agents = _Agents()
+    answers = home / "switch-over" / "answers.yml"
+    with pytest.raises(sm.MoveError, match=r"logins.yml could not be written; the host agents are left stopped: run "
+                       r"ao switch-over move again, or ao switch-over undo"):  # fmt: skip
+        sm.run(_agent_window(agents, [[], []], fail_at="logins"), answers, home, NOW)
+    assert agents.calls == ["stop"]
+    got = sm.run(_agent_window(agents, []), answers, home, NOW)  # run again: neither check nor stop runs twice
+    assert agents.calls == ["stop", "start"]
+    assert got.done == ["check", "stop", "logins", "start"]
+
+
+def test_a_refusal_a_step_raises_once_the_agents_are_stopped_says_they_are_left_stopped(home):
+    def refuse(_journal):
+        raise sm.MoveError("undo it first")
+
+    agents = _Agents()
+    steps = [sm.stop_step(agents.stop, agents.start, lambda: []), sm.Step("logins", refuse)]
+    with pytest.raises(sm.MoveError, match="undo it first; the host agents are left stopped"):
+        sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)

@@ -6,8 +6,11 @@ the journal began is refused. Every step is written so that running it twice lea
 Built so far: the journal and its runner, step 4 (the backup), step 5 (a host's logins from its profiles, and its
 stored records), step 6 (the home's settings and `org.yml`), step 7 (every team's record at the home written stopped)
 and step 8 (the marker), and undo's work on the files (*Going back*); `logins_made` is step 5's reading of what to
-make, from the backup's copy of a host's profiles once the window removed its file. The check, the host agents' stop
-and start and the command itself are later slices of the entry, so nothing here is reachable from `ao` yet."""
+make, from the backup's copy of a host's profiles once the window removed its file. Steps 1, 3 and 9 are
+`check_step`, `stop_step` (the agents stopped, then the check read once more) and `start_step`, each given what
+reads the check and what stops and starts the agents; a step that fails once they are stopped says they are left
+stopped. The ssh nodes' reports, `--host`, `--rehearse` and the command itself are later slices of the entry, so
+nothing here is reachable from `ao` yet."""
 
 from __future__ import annotations
 
@@ -43,6 +46,8 @@ MARKER = re.compile(r"^cut_over\s*:")
 # the window's steps as the journal names them, in order (§4.9e *The window*)
 STEPS = ("check", "nodes", "stop", "back-up", "logins", "settings", "teams", "marker", "start")
 TEAMS_STEP = "teams"
+STOP_STEP = "stop"
+START_STEP = "start"
 UNDOING = "undo"  # written to the journal before undo changes a file, so a run of it killed part way may run again
 RECORD_FIELDS = ("profile", "login", "account")  # what undo puts back of a stored record (§4.9e *Going back*)
 
@@ -143,13 +148,68 @@ def run(steps: Sequence[Step], answers: Path, home: Path | None = None, now: dat
             continue
         try:
             step.run(journal)
-        except MoveError:
-            raise
+        except MoveError as e:
+            raise MoveError(f"{e}{_left_stopped(journal)}") from e
         except Exception as e:  # noqa: BLE001 — every failure of a step is told the same way, naming it
-            raise MoveError(f"step {step.name!r} failed: {e}") from e
+            raise MoveError(f"step {step.name!r} failed: {e}{_left_stopped(journal)}") from e
         journal.done.append(step.name)
         journal.save(path)
     return journal
+
+
+def _left_stopped(journal: Journal) -> str:
+    """What a failed step adds where the window stopped the host agents and has not started them (§4.9e *The window*:
+    a step that fails leaves them stopped and says so, with the two ways on, each of which starts them)."""
+    if STOP_STEP in journal.done and START_STEP not in journal.done:
+        return (
+            "; the host agents are left stopped: run ao switch-over move again, or ao switch-over undo, either of "
+            "which starts them"
+        )
+    return ""
+
+
+def _refusal(blockers: Sequence[Blocker]) -> str:
+    return "\n".join(f"  {b.where}: {b.what} — {b.cure}" for b in blockers)
+
+
+def check_step(read: Callable[[], Sequence[Blocker]]) -> Step:
+    """Step 1 (§4.9e *The window*): the check, the blockers of the day among them; `read` gives every blocker it finds.
+    It refuses on any, a blocker of the day as well as one to cure beforehand, with nothing changed."""
+
+    def go(_journal: Journal) -> None:
+        found = list(read())
+        if found:
+            raise MoveError("the check refuses the move, and nothing has changed:\n" + _refusal(found))
+
+    return Step(STEPS[0], go)
+
+
+def stop_step(stop: Callable[[], None], start: Callable[[], None], read: Callable[[], Sequence[Blocker]]) -> Step:
+    """Step 3 (§4.9e *The window*): stop the host agents, the home's and each container node's (`stop`), then read the
+    check once more, now that the stopped agents can start nothing: a first-shape schedule may have started a team
+    since the wind-down. Where it finds a blocker, or cannot be read, the agents are started again (`start`) and the
+    move refuses, with nothing changed; the step is not written, so the next run stops them and reads it again."""
+
+    def go(_journal: Journal) -> None:
+        stop()
+        try:
+            found = list(read())
+        except Exception:
+            start()
+            raise
+        if found:
+            start()
+            raise MoveError(
+                "the check, read once more with the host agents stopped, refuses the move; they are started again "
+                "and nothing has changed:\n" + _refusal(found)
+            )
+
+    return Step(STOP_STEP, go)
+
+
+def start_step(start: Callable[[], None]) -> Step:
+    """Step 9 (§4.9e *The window*): start the host agents again, the home's and each container node's."""
+    return Step(START_STEP, lambda _journal: start())
 
 
 def back_up(home: Path | None = None, extra: Iterable[Path] = ()) -> Path:
