@@ -2023,10 +2023,12 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   `unknown` meanwhile, and a wait that stands names it (*A wait that stands is told*); the tree is a person's,
   and the policy reads it and never makes it — no checkout, no reset, nothing beyond the fetch. **The
   block is main's too**: whether the repo has a `promote:` block, and its `run`, `check` and `smoke`, are
-  read from main's head (`git show origin/<default>:.shiftlead.yml`), never from the checkout's file, so a
+  read from main's head (`git show origin/main:.shiftlead.yml`, after the pass's fetch), never from the checkout's file, so a
   branch checked out there whose file has no block, or a broken one, neither hides the repo's row nor
-  changes what runs (TD-2314); a block that main's head itself cannot use is logged and the repo skipped,
-  as ever. **A tree that cannot be made** (`make_tree` fails: git refuses the worktree, the disk is
+  changes what runs (TD-2314); no `origin/main` yet, or no `.shiftlead.yml` at main's head, is no block
+  (no row, as for a repo without one), and a block that main's head itself cannot use is logged and the
+  repo skipped, as ever. A promote's `run` is read from its tree, the file that is installed (*How it
+  reaches `run`*), and the smoke's rollback (*The smoke*) keeps main's head's. **A tree that cannot be made** (`make_tree` fails: git refuses the worktree, the disk is
   full) is a failure at main's head under `auto` — `failed.json` with `blocks` main's head, the *failed*
   note, retried when main moves, never a raise out of the pass — and a person's press is refused in
   words, *promote `<repo>` failed to start — <why>*, with no intent left;
@@ -2109,23 +2111,29 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
   never ends. So once main has been ahead of live for **`PROMOTE_STALE`** (two hours, four times
-  `PROMOTE_MAX_WAIT`) by `ahead_since`, with nothing in flight, no hold, and no failure whose `blocks` is main's head,
+  `PROMOTE_MAX_WAIT`) by `ahead_since`, with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the `ahead_since` it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
   on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*), or *waiting for a live
-  reading — <check's reason>* while `check` is not answering. While live is unread there is no
-  `ahead_since`, so the bound counts from `stale.json`'s **`seen`**, the first pass that found live
-  unread with main's head read, written then and cleared when live reads. A wait whose `unmet` names
+  reading — <check's reason>* while `check` is not answering. While live or main is unread there is no
+  `ahead_since`, so the bound counts from `stale.json`'s **`seen`**, the first `auto` pass that found
+  either unread, written then and cleared when both read. A wait whose `unmet` names
   nothing starts a run, so a standing wait always has a `why`; one whose start fails is a failure at
   main's head (*A tree that cannot be made*, above), drawn as a failure. The row moves to **Needs you**, counted,
   reading *· auto has not promoted for <age> — <why>*, and one `system` note goes to the person inbox
   (*auto promote of `<repo>` has waited <age> — <why>*, FYI, uncounted, §4.10, sent as the *failed*
-  notes are), once per `since`, written to `~/.shiftlead/promotes/<repo>/stale.json` (`{since, told_at}`) before the
-  send, so a restart of the home does not send it again; a later `since` overwrites it. A failure at main's head, and a hold, are drawn under *Needs you* already
-  and are not standing waits: their rows win as ever. The standing ends when a run starts or live catches
-  up, and a later standing (a new `since`) is told again. A snooze of the row taken before the wait stood
-  (`since` plus `PROMOTE_STALE`), on the FYI row of a settle, is woken by the standing, since it was taken
-  on a wait of minutes; one taken on the standing row holds as on any row. The note is sent whatever the
+  notes are), once per `since`, written to `~/.shiftlead/promotes/<repo>/stale.json` (`{since, told_at, woken, seen}`) before the
+  send, so a restart of the home does not send it again; a later `since` overwrites it. `stale`, `seen`
+  and the note are the readings' pass's under `auto` alone: a press's survey (run with `auto` off, its
+  `auto` set after, as `acts` is) computes `stale` from the reading once `auto` is set and writes nothing
+  to `stale.json`. A failure at main's head, a failed precheck on main's head (*checks failed on
+  <sha7>*), and a hold, are drawn under *Needs you* already and are not standing waits: their rows win as
+  ever. A standing wait's row wins over the FYI *retry* row of a failure at an older commit. The standing ends when a run starts or live catches
+  up, and a later standing (a new `since`) is told again. The store keeps a snooze's end, not when it was
+  taken, so the standing wakes the row once: in the step that sends the note, the policy drops
+  `promote:<repo>`'s snooze and writes `woken` beside `told_at` in `stale.json`, since a snooze taken
+  before was taken on a wait of minutes; one taken after holds as on any row, and the standing row is
+  snoozable as the FYI one is. The note is sent whatever the
   snooze, since it is the one word that outlives the row. With `auto: false` the row
   is under *Needs you* already, and nothing is added.
   **The live ref (TD-1437).** For each repo with a `promote:` block, the home keeps a tag on the
@@ -2660,7 +2668,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      detached, in the registry checkout, under `PRECHECK_BOUND`, its own intent file below. The head's bytes are the ones step 1 proved, so
      it is the gate's own trust. It starts only while the registry checkout is on `origin/<default>`
      with a clean tree, since `precheck.py` reads the command from the tree it runs in, and only while
-     no precheck of the repo runs, main's or another PR's (*The precheck on main*: one at a time). A pass
+     no precheck of the repo runs, main's or another PR's (*The precheck on main*: one at a time); an
+     untracked file stops it still, a wait TD-2314's standing does not cover. A pass
      that finds it cannot start, or finds the run going, waits: no reading, not counted toward
      `SYNC_TRIES`, the pass going on to the next repo, so no task is held and no repo's cover lapses
      behind it. The run's verdict is the status the gate reads on a later pass, whatever its exit
