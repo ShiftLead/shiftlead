@@ -798,7 +798,10 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 "text": text,
                 "live_why": r.get("live_why") if not live else None,
                 # a copy installed by hand reads no checks: its press goes through them (§4.5a, TD-1554)
-                "checks_why": None if by_hand else r.get("checks_why"),
+                # …nor a standing wait whose own `why` already says it (TD-2335)
+                "checks_why": None
+                if by_hand or (stale and str(r.get("checks_why") or "") in str(stale.get("why") or ""))
+                else r.get("checks_why"),
                 # under `auto` the checks are the row's own words (*checks pending — promotes when green*)
                 "unmet": None
                 if stale or ((auto_row or by_hand) and (r.get("unmet") or {}).get("name") == "checks")

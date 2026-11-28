@@ -365,6 +365,11 @@ def test_a_standing_wait_is_counted_under_needs_you_with_promote_now():
     since = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
     stale = {"since": since, "why": "checks on main are pending"}
     unmet = {"name": "checks", "text": "checks on main are pending"}
+    stale_r = reading(
+        auto=True, checks="pending", checks_why="no run", stale={**stale, "why": unmet["text"] + ": no run"}
+    )
+    (r,) = promote_rows({"shiftlead": stale_r})
+    assert r["checks_why"] is None  # its `why` says it already
     (r,) = promote_rows({"shiftlead": reading(auto=True, checks="pending", stale=stale, unmet=unmet)})
     assert not r["fyi"] and r["stale"] == stale and r["unmet"] is None
     assert r["text"] == (
