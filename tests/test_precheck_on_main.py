@@ -328,3 +328,53 @@ def test_a_pass_that_read_no_checks_keeps_prechecking_and_runs_no_precheck(check
 
 if __name__ == "__main__":  # pragma: no cover
     sys.exit(pytest.main([__file__]))
+
+
+# ── TD-2314: the checkout is asked by the precheck on main alone, and only for tracked files ───────
+
+DIRTY = "the checkout has 1 uncommitted change"
+
+
+def test_a_checkout_that_is_the_one_thing_in_the_way_reads_precheck_waits(fake, tmp_path):
+    r = _reading(tree=DIRTY, checks_why=f"no cadence/precheck on {SHA[:7]}")
+    promote.precheck_on_main(tmp_path, "r", r, NOW)
+    assert promote.precheck_run("r") is None
+    assert (r["checks"], r["checks_why"]) == ("unknown", f"precheck waits: {DIRTY}")
+
+
+def test_a_dirty_checkout_beside_a_prs_precheck_keeps_its_reading(fake, tmp_path):
+    promote.precheck_on_main(tmp_path, "r", _reading(main=OTHER, live=SHA), NOW)  # any run going
+    f = promote.precheck_run("r")
+    promote._write(promote.repo_dir("r") / "precheck-pr.json", {**f, "pr": 7})
+    promote.clear("r", "precheck")
+    r = _reading(tree=DIRTY, checks_why=f"no cadence/precheck on {SHA[:7]}")
+    promote.precheck_on_main(tmp_path, "r", r, NOW)
+    assert r["checks_why"] == f"no cadence/precheck on {SHA[:7]}"
+
+
+def test_a_dirty_checkout_beside_mains_own_run_reads_prechecking(fake, tmp_path):
+    promote.precheck_on_main(tmp_path, "r", _reading(), NOW)  # main's run starts on its head
+    r = _reading(tree=DIRTY)
+    promote.precheck_on_main(tmp_path, "r", r, NOW)
+    assert (r["checks"], r["checks_why"], r["prechecking"]) == ("pending", f"prechecking {SHA[:7]}", SHA)
+
+
+def test_an_untracked_file_stops_no_precheck_on_main(checkout, fake, monkeypatch):  # noqa: F811
+    sha = _merge(checkout, "b")
+    (checkout / "tmp.6vlGTywsTX").write_text("")
+    monkeypatch.setattr(
+        promote,
+        "read_checks",
+        lambda root, s, keep=True: ("unknown", f"no cadence/precheck on {s[:7]}", None, "absent"),
+    )
+    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    assert readings[checkout.name]["prechecking"] == sha and _ran(fake) == [sha]
+    # a changed tracked file waits it, saying why in main's reading
+    promote.clear(checkout.name, "precheck")
+    for pid in list(promote._procs):
+        with suppress(OSError):
+            os.killpg(pid, signal.SIGKILL)
+    (checkout / "b").write_text("changed")
+    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    r = readings[checkout.name]
+    assert (r["checks"], r["checks_why"]) == ("unknown", f"precheck waits: {DIRTY}")

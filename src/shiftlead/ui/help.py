@@ -459,7 +459,7 @@ HELP: tuple[Help, ...] = (
             "note says when it is live. Press it when what is merged should be what runs, and on a held row "
             "once main holds the cure: a press that concludes ends the hold. It never goes back to an older "
             "commit — that is `ao promote --sha` or `--back` — and it is refused, in words, while a run is "
-            "in flight or the checkout is not clean on main; a failed promote never stops it — the press runs "
+            "in flight or main cannot be read; a failed promote never stops it — the press runs "
             "again, and clears the failure."
         ),
     ),
@@ -471,7 +471,7 @@ HELP: tuple[Help, ...] = (
             "Makes main's head live now while `auto` is on, without waiting for the home's own clock: the same "
             "press as Promote, the settle and the thirty-minute wait skipped. Press it when what is merged "
             "should run before the time the row names. It goes through checks that are not green, as your press "
-            "does, and it is refused, in words, while a run is in flight or the checkout is not clean on main; a "
+            "does, and it is refused, in words, while a run is in flight or main cannot be read; a "
             "failed promote never stops it — the press runs again, and clears the failure."
         ),
     ),

@@ -83,20 +83,20 @@ def _wait_gone(pid: int) -> None:
 
 
 def test_the_block_is_read_by_key_alone(tmp_path):
-    assert promote.block(tmp_path) is None  # no file
+    assert promote.block_at(tmp_path) is None  # no file
     (tmp_path / ".shiftlead.yml").write_text("roles: {}\n")
-    assert promote.block(tmp_path) is None  # no key
+    assert promote.block_at(tmp_path) is None  # no key
     (tmp_path / ".shiftlead.yml").write_text("promote:\n  run: x\n  check: y\nroles: {nonsense: 1}\n")
-    assert promote.block(tmp_path) == {"run": "x", "check": "y"}
+    assert promote.block_at(tmp_path) == {"run": "x", "check": "y"}
     (tmp_path / ".shiftlead.yml").write_text("promote:\n  run: x\n")
     with pytest.raises(ValueError, match="needs check"):
-        promote.block(tmp_path)
+        promote.block_at(tmp_path)
     (tmp_path / ".shiftlead.yml").write_text("promote: [x]\n")
     with pytest.raises(ValueError, match="mapping"):
-        promote.block(tmp_path)
+        promote.block_at(tmp_path)
     (tmp_path / ".shiftlead.yml").write_text("promote: {run: x\n")
     with pytest.raises(ValueError, match="cannot be read"):
-        promote.block(tmp_path)
+        promote.block_at(tmp_path)
 
 
 def test_check_is_a_full_commit_or_the_reason(tmp_path):
@@ -225,8 +225,10 @@ def test_main_needs_a_green_precheck_where_the_repo_sets_one(monkeypatch, tmp_pa
 def test_the_preconditions_in_order_and_the_press_goes_through_the_checks():
     ok = {"main": "m", "tree": None, "checks": "green"}
     assert promote.unmet(ok) is None
-    assert promote.unmet({**ok, "tree": "dirty"}) == ("tree", "dirty")
-    assert promote.unmet({"main": "m", "checks": "green"})[0] == "tree"  # not read yet
+    # the checkout is not asked (TD-2314): a dirty or unread tree is the precheck on main's, never (1)
+    assert promote.unmet({**ok, "tree": "dirty"}) is None
+    assert promote.unmet({"main": "m", "checks": "green"}) is None
+    assert promote.unmet({**ok, "main": None, "main_why": "no origin"}) == ("main", "main cannot be read: no origin")
     assert promote.unmet({**ok, "checks": "pending"}) == ("checks", "checks on main are pending")
     assert promote.unmet({**ok, "checks": "pending"}, press=True) is None
     assert promote.unmet({**ok, "inflight": {"sha": "abcdef12"}}, press=True)[0] == "inflight"
@@ -391,7 +393,12 @@ def test_a_run_past_the_bound_is_killed_and_failed(checkout, monkeypatch, tmp_pa
 def test_a_malformed_block_is_skipped_never_fatal(checkout, tmp_path):
     other = tmp_path / "other"
     other.mkdir()
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(tmp_path / "other.git"))
+    _git(other, "init", "-q", "-b", "main")
+    _git(other, "remote", "add", "origin", str(tmp_path / "other.git"))
     (other / ".shiftlead.yml").write_text("promote: {run: x}\n")
+    _commit(other, "x")
+    _git(other, "push", "-q", "origin", "main")
     readings, _, bad, _ = promote.survey(
         [str(other), str(checkout), str(tmp_path / "gone")], {}, True, {}, datetime.now(UTC)
     )
@@ -503,10 +510,6 @@ async def test_the_press_refuses_on_one_and_three_and_goes_through_the_checks(ag
             f"promote:\n  run: sleep 1; git rev-parse HEAD > {live}\n  check: cat {live}\n"
         )
         main = _merge(checkout, "b")
-        (checkout / "b").write_text("dirty")
-        with pytest.raises(AgentError, match="uncommitted change.*precondition: tree"):
-            await person.call("promote", repo=str(checkout))
-        _git(checkout, "checkout", "-q", "--", "b")
         monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("pending", "", None, None))
         got = await person.call("promote", repo="repo")
         assert got["sha"] == main and got["checks"] == "pending" and got["log"].endswith(f"{main}.log")
@@ -982,7 +985,7 @@ def test_what_the_home_will_do_under_auto_in_the_rows_words():
     assert promote.acts({**base, "checks": "pending"}, now) == {"checks": "pending"}
     assert promote.acts({**base, "live_why": "check exited 1"}, now) == {"waiting": "live"}
     assert promote.acts({**base, "live": None}, now) == {"waiting": "live"}
-    for off in ({"auto": False}, {"live": "9" * 40}, {"inflight": {"sha": "9" * 40}}, {"tree": "dirty"}):
+    for off in ({"auto": False}, {"live": "9" * 40}, {"inflight": {"sha": "9" * 40}}):
         assert promote.acts({**base, **off}, now) is None, off
     assert promote.acts({**base, "failed": {"sha": "9" * 40}}, now) is None
     assert promote.acts({**base, "held": {"sha": "4" * 40}}, now) is None
@@ -1070,7 +1073,7 @@ def test_a_block_with_a_smoke_is_accepted_by_both_readers(tmp_path):
 
     text = "promote:\n  run: x\n  check: y\n  smoke: scripts/smoke.sh\n"
     (tmp_path / ".shiftlead.yml").write_text(text)
-    assert promote.block(tmp_path) == {"run": "x", "check": "y", "smoke": "scripts/smoke.sh"}
+    assert promote.block_at(tmp_path) == {"run": "x", "check": "y", "smoke": "scripts/smoke.sh"}
     assert repoconfig.load_text(text, tmp_path).promote["smoke"] == "scripts/smoke.sh"
     with pytest.raises(ValueError, match="must be a command"):
         repoconfig.load_text("promote:\n  run: x\n  check: y\n  smoke: ''\n", tmp_path)
@@ -1091,7 +1094,8 @@ def test_the_smoke_runs_once_check_reads_the_commit_and_the_promote_concludes_on
     assert promote.unmet(readings["repo"], press=True)[0] == "inflight"  # precondition (3) refuses a press
     readings, notes = _pass(checkout, readings)
     assert len(notes) == 1 and notes[0].startswith(f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in ")
-    assert seen.read_text().split() == [str(checkout.resolve()), "promote", main, frm, str(checkout)]
+    tree = (promote.repo_dir("repo") / "tree").resolve()  # a promote's smoke runs in its tree too (TD-2314)
+    assert seen.read_text().split() == [str(tree), "promote", main, frm, str(checkout)]
     assert readings["repo"]["inflight"] is None and promote.held("repo") is None
     assert not (promote.repo_dir("repo") / "smoke.json").exists()
     log = (promote.repo_dir("repo") / f"{main}.log").read_text().splitlines()
@@ -1814,3 +1818,111 @@ async def test_a_legacy_last_json_reads_as_not_finished_and_a_rollback_to_the_li
         assert promote.finished("repo", old) and promote.held("repo") is None  # tagged, and no hold
         with pytest.raises(AgentError, match="is live already"):
             await person.call("promote", repo="repo", sha=old)
+
+
+# ── TD-2314: every promote runs in its own tree at main's head; the block is main's head's ─────────
+
+
+def test_the_block_is_read_from_mains_head_never_the_checkouts_file(checkout, tmp_path):
+    """§6 precondition (1), *The block is main's too*: `block` reads `origin/main:.shiftlead.yml`, so an
+    edit in the checkout changes nothing; no repository, or no file at main's head, is no block."""
+    want = promote.block(checkout)
+    assert want and want["run"].startswith("git rev-parse HEAD")
+    (checkout / ".shiftlead.yml").write_text("promote: {run: x\n")  # broken, and not committed
+    assert promote.block(checkout) == want
+    assert promote.block(checkout, _git(checkout, "rev-parse", "origin/main")) == want
+    assert promote.block(tmp_path / "nowhere") is None
+    _git(checkout, "checkout", "-q", "--", ".shiftlead.yml")
+    _git(checkout, "rm", "-q", ".shiftlead.yml")
+    _git(checkout, "commit", "-q", "-m", "no block")
+    _git(checkout, "push", "-q", "origin", "main")
+    assert promote.block(checkout) is None
+
+
+def _branch_without_block(checkout: Path, run: str | None = None) -> None:
+    """A branch checked out in the checkout whose `.shiftlead.yml` has no block (or `run`'s own), a tracked
+    file changed and an untracked one left: what the person's checkout may hold (TD-2314)."""
+    _git(checkout, "checkout", "-q", "-b", "td1-topic")
+    text = f"promote:\n  run: {run}\n  check: 'true'\n" if run else "roles: {}\n"
+    (checkout / ".shiftlead.yml").write_text(text)
+    _commit(checkout, "topic")
+    (checkout / "a").write_text("changed, not committed")
+    (checkout / "tmp.6vlGTywsTX").write_text("")
+
+
+def test_a_branch_without_the_block_keeps_the_row_and_mains_run(checkout):
+    main = _merge(checkout, "b")
+    _branch_without_block(checkout)
+    readings, _, bad, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    r = readings["repo"]
+    assert not bad and r["main"] == main and r["unmet"] is None
+    assert r["tree"].startswith("the checkout is on td1-topic at ")  # the precheck on main's, never (1)
+
+
+async def test_a_press_goes_through_whatever_the_checkout_holds_and_runs_mains_run_in_the_tree(agent, checkout):
+    await park_ticks(agent)
+    _register(checkout)
+    live = checkout.parent / "live"
+    main = _merge(checkout, "b")
+    _branch_without_block(checkout, run=f"echo branch > {live}")
+    async with LocalClient() as person:
+        got = await person.call("promote", repo="repo")
+    tree = promote.repo_dir("repo") / "tree"
+    assert got["sha"] == main and agent._promotes["repo"]["inflight"]["tree"] == str(tree)
+    _wait_gone(agent._promotes["repo"]["inflight"]["pid"])
+    assert live.read_text().strip() == main  # main's head's `run`, in the tree: not the branch's
+    assert _git(checkout, "rev-parse", "--abbrev-ref", "HEAD") == "td1-topic"  # the checkout left alone
+    assert (checkout / "a").read_text() == "changed, not committed" and (checkout / "tmp.6vlGTywsTX").exists()
+
+
+async def test_a_press_whose_tree_cannot_be_made_is_refused_in_words_with_no_intent(agent, checkout, monkeypatch):
+    await park_ticks(agent)
+    _register(checkout)
+    _merge(checkout, "b")
+
+    def no_tree(root, repo, sha):
+        raise ValueError("the run's worktree cannot be made: git worktree: no room")
+
+    monkeypatch.setattr(promote, "make_tree", no_tree)
+    async with LocalClient() as person:
+        with pytest.raises(AgentError, match="promote repo failed to start — the run's worktree cannot be made"):
+            await person.call("promote", repo="repo")
+    assert promote.inflight("repo") is None and promote.failed("repo") is None
+
+
+def test_under_auto_an_untracked_file_stops_nothing(checkout, monkeypatch):
+    monkeypatch.setattr(promote, "PROMOTE_SETTLE", 0.0)
+    main = _merge(checkout, "b")
+    (checkout / "tmp.6vlGTywsTX").write_text("")  # 2026-11-24: this stopped `auto` for two days
+    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    r = readings["repo"]
+    assert r["tree"] is None and r["inflight"]["sha"] == main
+    assert r["inflight"]["tree"] == str(promote.repo_dir("repo") / "tree")
+
+
+def test_a_tree_that_cannot_be_made_under_auto_fails_at_mains_head_and_the_pass_goes_on(checkout, monkeypatch):
+    monkeypatch.setattr(promote, "PROMOTE_SETTLE", 0.0)
+    main = _merge(checkout, "b")
+    real = promote.make_tree
+
+    def no_tree(root, repo, sha):
+        if repo == "repo":
+            raise ValueError("the run's worktree cannot be made: git worktree: no room")
+        return real(root, repo, sha)
+
+    monkeypatch.setattr(promote, "make_tree", no_tree)
+    second = checkout.parent / "second"
+    _git(checkout.parent, "clone", "-q", str(checkout.parent / "origin.git"), str(second))
+    _commit(second, "s")
+    _git(second, "push", "-q", "origin", "HEAD:main")  # both read one origin: `second`'s run makes it live
+    _git(checkout, "pull", "-q", "--ff-only", "origin", "main")
+    main = _git(checkout, "rev-parse", "HEAD")
+    auto = {"repo": True, "second": True}
+    readings, notes, bad, _ = promote.survey([str(checkout), str(second)], {}, True, auto, datetime.now(UTC))
+    f = promote.failed("repo")
+    assert not bad and readings["repo"]["inflight"] is None and readings["repo"]["failed"]["blocks"] == main
+    assert f["by"] == "auto" and f["why"].startswith("the run's worktree cannot be made")
+    assert notes == [f"promote of `repo` `{main[:7]}` failed — {f['why']}"]
+    assert readings["second"]["inflight"]["sha"] == main  # the pass went on to the next repo
+    readings, notes, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    assert readings["repo"]["inflight"] is None and notes == []  # retried only when main moves

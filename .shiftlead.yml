@@ -1,6 +1,7 @@
 # shiftlead's own answer to how `main` becomes what is running (design §5 `promote:`, §6 *Promote*;
-# TD-132 slice 4). The home runs both in this checkout. `run` is CLAUDE.md's promote pair: it
-# rebuilds the live venv from this checkout and replaces the client and the host agent together,
+# TD-132 slice 4). The home runs `check` in this checkout, and `run` and `smoke` in a detached worktree
+# at main's head (§6 *How it reaches `run`*, TD-2314). `run` is CLAUDE.md's promote pair: it rebuilds
+# the live venv from the tree it is started in and replaces the client and the host agent together,
 # which restarts the agent that started it (sessions live in tmux and survive it). `check` prints
 # the commit the live install was built from, or fails saying why. Whether the home promotes on
 # its own is `auto`, the Settings page's switch (`settings.yml`), never this file.

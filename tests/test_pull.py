@@ -90,11 +90,6 @@ def test_what_git_does_not_allow_is_refused_and_says_why(repo):
     r, _ = promote.pull(root, True, None, NOW)
     assert (r["outcome"], r["why"]) == ("refused", "on topic")
     _git(root, "checkout", "-q", "main")
-    # a promote in flight: its run installs from this tree
-    promote.repo_dir("repo").mkdir(parents=True)
-    (promote.repo_dir("repo") / "inflight.json").write_text('{"sha": "x"}')
-    assert promote.pull(root, True, None, NOW)[0]["why"] == "a promote in flight"
-    promote.clear("repo", "inflight")
     # a git operation under way
     lock = root / ".git" / "index.lock"
     lock.write_text("")
@@ -115,6 +110,16 @@ def test_a_checkout_with_a_commit_of_its_own_is_left_alone(repo):
     _behind(other, "b")  # diverged: still the person's
     assert promote.pull(root, True, None, NOW)[0]["outcome"] == "refused"
     assert _git(root, "rev-parse", "HEAD") == mine
+
+
+def test_a_promote_in_flight_does_not_stop_the_pull(repo):
+    """TD-2314: a promote runs in its own worktree at main's head, so the checkout's pull goes on beside it."""
+    root, other = repo
+    head = _behind(other, "b")
+    promote.repo_dir("repo").mkdir(parents=True)
+    (promote.repo_dir("repo") / "inflight.json").write_text('{"sha": "x"}')
+    r, _ = promote.pull(root, True, None, NOW)
+    assert r["outcome"] == "pulled" and _git(root, "rev-parse", "HEAD") == head
 
 
 def test_a_dirty_file_elsewhere_stops_nothing(repo):

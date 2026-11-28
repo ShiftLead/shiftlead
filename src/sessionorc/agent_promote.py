@@ -130,11 +130,12 @@ class PromoteMixin:
     ) -> dict[str, Any]:
         """The press (design §6 *Promote*, §4.7 `ao promote`, TD-132 slice 2): a person's own, refused
         to a session as `set_settings` is. Takes a fresh reading of the repo, refuses — naming it —
-        on precondition (1) (the checkout on main's head, clean) or (3) (a run in flight; a failure never
-        refuses it, and the start clears it, TD-1554), and goes on through (2), the checks, with what they
+        on precondition (1) (main's head read; the checkout is not asked, TD-2314) or (3) (a run in
+        flight; a failure never refuses it, and the start clears it, TD-1554), and goes on through (2), the checks, with what they
         read in the reply: the press is the person's word. Live at main's head is *nothing to promote* only
         when a run finished there and no failure blocks it; else the press runs it again (§6 *A copy
-        installed by hand*). Starts `run` detached and returns `{repo, sha, kind, from, started, log,
+        installed by hand*). Starts main's head's `run` detached in a worktree at it (a tree that cannot be
+        made is refused in words, no intent left) and returns `{repo, sha, kind, from, started, log,
         checks, checks_why}`; the outcome is `check`'s on a later tick (§6), as it is for `auto`.
 
         With `sha` or `back` it is a **rollback** (§6 *A rollback*, TD-226): the commit resolved
@@ -178,13 +179,14 @@ class PromoteMixin:
                 done = await asyncio.to_thread(promote_mod.finished, name, r["main"])
                 if done and promote_mod.blocks_of(r.get("failed")) != r["main"]:
                     raise RpcError(f"{name}: live is main's head {r['main'][:7]} already — nothing to promote")
-            block = await asyncio.to_thread(promote_mod.block, root)
-            assert block is not None  # survey read it a moment ago
             frm = None if r.get("live_why") else r.get("live")
-            r["inflight"] = await asyncio.to_thread(
-                promote_mod.start, root, name, r["main"], block["run"], by, r.get("ahead"), "promote", frm, None,
-                r["main"],
-            )  # fmt: skip
+            try:  # `run` is read from the tree `start` makes at main's head (§6 *How it reaches `run`*, TD-2314)
+                r["inflight"] = await asyncio.to_thread(
+                    promote_mod.start, root, name, r["main"], None, by, r.get("ahead"), "promote", frm, None,
+                    r["main"],
+                )  # fmt: skip
+            except (ValueError, OSError) as e:  # §6 *A tree that cannot be made*: refused in words, no intent left
+                raise RpcError(f"promote {name} failed to start — {e}") from None
             r["failed"], r["by_hand"] = None, False  # the start cleared it (§6 *Promote*, TD-1554)
             u = promote_mod.unmet(r)
             r["unmet"] = {"name": u[0], "text": u[1]} if u else None
@@ -249,14 +251,15 @@ class PromoteMixin:
             if (u := promote_mod.unmet(r, press=True, kind="rollback")) is not None:
                 raise RpcError(f"promote {name} --sha refused — {u[1]} (design §6 A rollback, precondition: {u[0]})")
             checks, checks_why, _, _ = await asyncio.to_thread(promote_mod.read_checks, root, full, False)
-            block = await asyncio.to_thread(promote_mod.block, root)
-            assert block is not None  # survey read it a moment ago
+            block = await asyncio.to_thread(promote_mod.block, root, r.get("main"))  # main's head's `run`
+            if block is None:
+                raise RpcError(f"{name}: main's head has no promote: block (design §5): nothing to run")
             frm = None if r.get("live_why") else r.get("live")
             try:
                 r["inflight"] = await asyncio.to_thread(
                     promote_mod.start, root, name, full, block["run"], by, None, "rollback", frm, None, r.get("main")
                 )
-            except ValueError as e:
+            except (ValueError, OSError) as e:
                 raise RpcError(f"promote {name} --sha failed to start — {e}") from None
             r["failed"], r["by_hand"] = None, False  # the start cleared it (§6 *Promote*, TD-1554)
             u = promote_mod.unmet(r)

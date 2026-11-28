@@ -77,7 +77,7 @@ The systemd units and every session's `ao` run a **non-editable** install in
 `~/.local/share/shiftlead-venv`, so a merge, or a branch checked out here, changes nothing that is
 running. Until 2026-09-17 the install was editable: one merged RPC change broke `ao progress` for
 every worker for 31 minutes, and any branch checked out in this checkout was live at once.
-**The anchor session promotes**: after a merge that should be live, with `main` clean and current —
+**The anchor session promotes**: after a merge that should be live, by hand — the pair below installs from this checkout, so only with `main` clean and current (the home's own promote asks neither: it runs in a detached worktree at main's head, TD-2314) —
 
 ```bash
 V=~/.local/share/shiftlead-venv/bin
