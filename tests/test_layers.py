@@ -329,9 +329,16 @@ def test_the_last_own_layer_with_preferences_wins(two_layers, tmp_path, monkeypa
 def test_a_reviewer_member_is_told_once_which_of_the_persons_and_the_repos_rules_wins(two_layers, tmp_path):
     """§4.9c *The person's own rules under a flow* (TD-2220): a member in the reviewer role gains the sentence with
     the template a review stage shares, once, before the person's part and the repo's."""
+    (two_layers[1].root / "shiftlead" / "briefs" / "reviewer.md").write_text("mine: read the tests first\n")
     cfg = repoconfig.load(tmp_path)
     parts = layers.brief_parts("reviewer", two_layers)
     text, _ = repoconfig.resolve_role(cfg, "reviewer").compose(["TD-001"], person=parts)
     sentence = "Where these and the rest of what you are told disagree — your brief among it — the later wins"
     assert text.count(sentence) == 1
-    assert text.index("## Your own rules") < text.index(sentence) < text.index("## This repo's rules")
+    order = [
+        text.index("## Your own rules"),
+        text.index(sentence),
+        text.index("mine: read the tests first"),
+        text.index("## This repo's rules"),
+    ]
+    assert order == sorted(order)
