@@ -6449,7 +6449,8 @@ def build_parser() -> argparse.ArgumentParser:
     q = add_login(
         "forget",
         help="forget a login, leaving its folder on disk; "
-        "refused while a session runs on it or a team's or built-in set's list names it",
+        "refused while a session runs on it or a team's list, a built-in set's, the director's list "
+        "or a team's schedule names it",
     )
     q.add_argument("login", help=login_help)
     q = add_login("add", help="add a login: a folder that is the tool's home, or a new or empty one made one")
