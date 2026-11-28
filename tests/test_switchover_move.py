@@ -79,6 +79,21 @@ def test_a_changed_answers_file_refuses_the_resume_and_runs_nothing(home):
     assert sm.run(_steps(seen), answers, home, NOW).done[-1] == "marker"
 
 
+def test_a_move_after_an_undo_that_stopped_part_way_is_refused_and_runs_nothing(home):
+    answers = home / "switch-over" / "answers.yml"
+    sm.run(_steps([]), answers, home, NOW)
+    journal = sm.Journal.load(sm.journal_file(home))
+    journal.done.append(sm.UNDOING)  # as undo writes it before it changes a file
+    journal.save(sm.journal_file(home))
+    seen = []
+    with pytest.raises(sm.MoveError, match="undo of this window stopped part way.*run ao switch-over undo again"):
+        sm.run(_steps(seen), answers, home, NOW)
+    assert seen == []
+    answers.write_text(ANSWERS + "  more: {flow: build}\n")
+    with pytest.raises(sm.MoveError, match="run ao switch-over undo again"):  # before the answers' own refusal
+        sm.run(_steps(seen), answers, home, NOW)
+
+
 @pytest.mark.parametrize(
     "text", ["not json", '["a list"]', '{"answers": 1}', '{"answers": "h", "at": "t", "done": "x"}']
 )
