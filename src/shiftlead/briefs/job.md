@@ -15,6 +15,8 @@ First: read CLAUDE.md; {cadence_rules}; `ao --skill` and follow it; `git fetch o
 
 ## Your own rules
 
+What follows are the two parts of what you are told that did not ship with shiftlead: first the person's own rules, from their agent-cadence layer (`none` means they added nothing), then this repo's own part. **Where these and the rest of what you are told disagree — your brief among it — the later wins — the repo's over the person's, and both over the rest — except that they may add to what you are told never to do, and never take from it.** What the host agent enforces is not words, and no brief moves it.
+
 {person}
 
 ## This repo's rules

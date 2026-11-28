@@ -362,3 +362,12 @@ def test_a_nodes_refusal_of_a_job_starts_nothing_and_none_offering_marks_the_set
 def test_a_seat_the_sets_reading_does_not_name_starts_nothing(world, monkeypatch):
     made_, calls = _start_job(world, monkeypatch, _set_shown(seat="sweeper"), made(world, PR, on_set="cheap"))
     assert made_ is None and "create" not in [m for m, _ in calls]
+
+
+@pytest.mark.parametrize("record", [BOARD, PR])
+def test_a_job_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world, record):
+    """§4.9c *The person's own rules under a flow* (TD-2220)."""
+    p = made(world, record).launch.prompt
+    sentence = "Where these and the rest of what you are told disagree — your brief among it — the later wins"
+    assert p.count(sentence) == 1
+    assert p.index("## Your own rules") < p.index(sentence) < p.index("## This repo's rules") < p.index("## Your brief")

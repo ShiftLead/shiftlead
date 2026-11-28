@@ -459,3 +459,20 @@ def test_a_stage_whose_name_is_not_its_key_finds_its_pick_by_key(world, monkeypa
     shown = {**_shown(rows), "flow": {"stages": [{"key": "first-read", "now": teamstore.pick(ORDER, model, rows)}]}}
     _, calls = _start(world, monkeypatch, shown, got)
     assert (calls[-1][1]["login"], calls[-1][1]["seat_model"]) == ("claude-code:spare", model)
+
+
+WHICH_WINS = "Where these and the rest of what you are told disagree — your brief among it — the later wins"
+
+
+@pytest.mark.parametrize(
+    ("flow", "key"), [("design-wise", "design"), ("build-review", "build"), ("build-review", "review")]
+)
+def test_a_stage_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world, flow, key):
+    """§4.9c *The person's own rules under a flow* (TD-2220): the members' sentence stands once under *Your own
+    rules*, before the person's part and the repo's, in the stage template and in the reviewer's a review stage
+    composes from."""
+    p = made(world, builtin(flow), key).launch.prompt
+    assert p.count(WHICH_WINS) == 1
+    assert (
+        p.index("## Your own rules") < p.index(WHICH_WINS) < p.index("## This repo's rules") < p.index("## Your brief")
+    )
