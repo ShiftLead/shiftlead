@@ -2117,22 +2117,26 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
-  on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*), or *waiting for a live
+  on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*; for (3) main's reading's own
+  `checks_why`, so a checkout in the way reads *checks on main are unknown: precheck waits: <the tree's why>*), or *waiting for a live
   reading — <check's reason>* while `check` is not answering. **`since`** is the later of `ahead_since`
   and `stale.json`'s **`waiting`**, the first `auto` pass that found the policy not starting with none of
   the exclusions above standing — main ahead with a precondition unmet, or live or main unread (no
   `ahead_since`, so `waiting` alone) — written then, and cleared when the wait ends (a run starts, live
   catches up) and on any pass where an exclusion stands (something in flight, a hold, a failed precheck
-  on main's head, a failure whose `blocks` is main's head), so the count starts again once it ends: so turning `auto` on, ending a hold or
+  on main's head, a failure whose `blocks` is main's head), so the count starts again once it ends; a readings'
+  pass with `auto` off clears it too (a write only when the file holds it), so a stretch with `auto` off
+  carries no count over: so turning `auto` on, ending a hold or
   clearing a failure while main is days ahead stands only two hours of `auto`'s own waiting later, never
-  at once. A wait whose `unmet` names
+  at once. A repo whose waits alternate with exclusions never stands: each exclusion's row is under
+  *Needs you* already, so nothing is untold. A wait whose `unmet` names
   nothing starts a run, so a standing wait always has a `why`; one whose start fails is a failure at
   main's head (*A tree that cannot be made*, above), drawn as a failure. The row moves to **Needs you**, counted,
   reading *· auto has not promoted for <age> — <why>*, and one `system` note goes to the person inbox
   (*auto promote of `<repo>` has waited <age> — <why>*, FYI, uncounted, §4.10, sent as the *failed*
   notes are), once per `since`, written to `~/.shiftlead/promotes/<repo>/stale.json` (`{since, told_at, woken, waiting}`) before the
   send, so a restart of the home does not send it again; a later `since` overwrites it. `stale`, `waiting`
-  and the note are the readings' pass's under `auto` alone: a press's survey (run with `auto` off, its
+  and the note are the readings' pass's under `auto` alone (but for that clearing): a press's survey (run with `auto` off, its
   `auto` set after, as `acts` is) computes `stale` from the reading once `auto` is set and writes nothing
   to `stale.json`. A failure at main's head, a failed precheck on main's head (*checks failed on
   <sha7>*), and a hold, are drawn under *Needs you* already and are not standing waits: their rows win as
