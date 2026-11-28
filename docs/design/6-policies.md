@@ -2119,17 +2119,19 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
   on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*), or *waiting for a live
   reading — <check's reason>* while `check` is not answering. **`since`** is the later of `ahead_since`
-  and `stale.json`'s **`seen`**, the first `auto` pass that found the policy not starting — main ahead with
-  a precondition unmet, or live or main unread (no `ahead_since`, so `seen` alone) — written then and
-  cleared when the wait ends (a run starts, live catches up): so turning `auto` on, ending a hold or
+  and `stale.json`'s **`waiting`**, the first `auto` pass that found the policy not starting with none of
+  the exclusions above standing — main ahead with a precondition unmet, or live or main unread (no
+  `ahead_since`, so `waiting` alone) — written then, and cleared when the wait ends (a run starts, live
+  catches up) and on any pass where an exclusion stands (something in flight, a hold, a failed precheck
+  on main's head, a failure whose `blocks` is main's head), so the count starts again once it ends: so turning `auto` on, ending a hold or
   clearing a failure while main is days ahead stands only two hours of `auto`'s own waiting later, never
   at once. A wait whose `unmet` names
   nothing starts a run, so a standing wait always has a `why`; one whose start fails is a failure at
   main's head (*A tree that cannot be made*, above), drawn as a failure. The row moves to **Needs you**, counted,
   reading *· auto has not promoted for <age> — <why>*, and one `system` note goes to the person inbox
   (*auto promote of `<repo>` has waited <age> — <why>*, FYI, uncounted, §4.10, sent as the *failed*
-  notes are), once per `since`, written to `~/.shiftlead/promotes/<repo>/stale.json` (`{since, told_at, woken, seen}`) before the
-  send, so a restart of the home does not send it again; a later `since` overwrites it. `stale`, `seen`
+  notes are), once per `since`, written to `~/.shiftlead/promotes/<repo>/stale.json` (`{since, told_at, woken, waiting}`) before the
+  send, so a restart of the home does not send it again; a later `since` overwrites it. `stale`, `waiting`
   and the note are the readings' pass's under `auto` alone: a press's survey (run with `auto` off, its
   `auto` set after, as `acts` is) computes `stale` from the reading once `auto` is set and writes nothing
   to `stale.json`. A failure at main's head, a failed precheck on main's head (*checks failed on
@@ -2493,7 +2495,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     promote, because `precheck.py` reads the command from the working tree it is started in: on main's
     head with no tracked file changed, the command is main's, and an untracked file changes no tracked one
     (TD-2314). Only when the checkout is the one thing in the way — status `absent`, no run file on the
-    sha with a pid and none going, live not main, nothing in flight, no hold, no failure blocking — is main's
+    sha with a pid, no precheck of the repo going (main's or a PR's), live not main, nothing in flight, no hold, no failure blocking — is main's
     reading `unknown`, *precheck waits: <the tree's why>*, so a standing wait (*A wait that stands is
     told*) names the checkout; any other reason keeps its own reading (*prechecking …*, a hold's). It does not wait for the settle: a run takes minutes, and the settle runs beside it.
     **One at a time per repo**, the sync pass's run included (*Sync* step 4): a run starts only when
