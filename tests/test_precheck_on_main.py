@@ -367,7 +367,7 @@ def test_an_untracked_file_stops_no_precheck_on_main(checkout, fake, monkeypatch
         "read_checks",
         lambda root, s, keep=True: ("unknown", f"no cadence/precheck on {s[:7]}", None, "absent"),
     )
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     assert readings[checkout.name]["prechecking"] == sha and _ran(fake) == [sha]
     # a changed tracked file waits it, saying why in main's reading
     promote.clear(checkout.name, "precheck")
@@ -375,6 +375,6 @@ def test_an_untracked_file_stops_no_precheck_on_main(checkout, fake, monkeypatch
         with suppress(OSError):
             os.killpg(pid, signal.SIGKILL)
     (checkout / "b").write_text("changed")
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     r = readings[checkout.name]
     assert (r["checks"], r["checks_why"]) == ("unknown", f"precheck waits: {DIRTY}")

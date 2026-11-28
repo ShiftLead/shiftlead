@@ -1467,9 +1467,9 @@ def survey(
     press: bool = False,
 ) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, str], list[str], list[str]]:
     """One pass, in a thread: every registered checkout whose `.shiftlead.yml` at main's head (TD-2314)
-    carries `promote:`, keyed by the repo's name — `(readings, notes, bad, moved, stale_told)`. `full` takes all three readings (the
-    reports' cadence); otherwise only `check`, and only for a repo with a run in flight. A run in
-    flight is concluded, and under `auto: true` one is started when live ≠ main, the three
+    carries `promote:`, keyed by the repo's name — `(readings, notes, bad, moved, stale_told)`. `full` takes
+    all three readings (the reports' cadence); otherwise only `check`, and only for a repo with a run in
+    flight. A run in flight is concluded, and under `auto: true` one is started when live ≠ main, the three
     preconditions hold and main has settled or been ahead for `PROMOTE_MAX_WAIT`. `notes` are the
     *promoted …* lines for the person inbox; `bad` names each checkout whose block at main's head could
     not be used, with why. `fetched` holds the pull's fetch of main for each root it fetched this pass

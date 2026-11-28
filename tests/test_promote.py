@@ -1862,7 +1862,7 @@ def _branch_without_block(checkout: Path, run: str | None = None) -> None:
 def test_a_branch_without_the_block_keeps_the_row_and_mains_run(checkout):
     main = _merge(checkout, "b")
     _branch_without_block(checkout)
-    readings, _, bad, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
+    readings, _, bad, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     r = readings["repo"]
     assert not bad and r["main"] == main and r["unmet"] is None
     assert r["tree"].startswith("the checkout is on td1-topic at ")  # the precheck on main's, never (1)
@@ -1903,7 +1903,7 @@ def test_under_auto_an_untracked_file_stops_nothing(checkout, monkeypatch):
     monkeypatch.setattr(promote, "PROMOTE_SETTLE", 0.0)
     main = _merge(checkout, "b")
     (checkout / "tmp.6vlGTywsTX").write_text("")  # 2026-11-24: this stopped `auto` for two days
-    readings, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
+    readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     r = readings["repo"]
     assert r["tree"] is None and r["inflight"]["sha"] == main
     assert r["inflight"]["tree"] == str(promote.repo_dir("repo") / "tree")
@@ -1927,13 +1927,13 @@ def test_a_tree_that_cannot_be_made_under_auto_fails_at_mains_head_and_the_pass_
     _git(checkout, "pull", "-q", "--ff-only", "origin", "main")
     main = _git(checkout, "rev-parse", "HEAD")
     auto = {"repo": True, "second": True}
-    readings, notes, bad, _ = promote.survey([str(checkout), str(second)], {}, True, auto, datetime.now(UTC))
+    readings, notes, bad, _, _ = promote.survey([str(checkout), str(second)], {}, True, auto, datetime.now(UTC))
     f = promote.failed("repo")
     assert not bad and readings["repo"]["inflight"] is None and readings["repo"]["failed"]["blocks"] == main
     assert f["by"] == "auto" and f["why"].startswith("the run's worktree cannot be made")
     assert notes == [f"promote of `repo` `{main[:7]}` failed — {f['why']}"]
     assert readings["second"]["inflight"]["sha"] == main  # the pass went on to the next repo
-    readings, notes, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
+    readings, notes, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"] is None and notes == []  # retried only when main moves
 
 
@@ -2000,9 +2000,12 @@ def test_an_exclusion_is_no_standing_wait_but_a_failure_at_an_older_commit_is():
     # checks on main failed by a status other than the precheck stand: nothing else tells it (F61, F68)
     s = promote.stale_of(_waiting_reading(checks="failed", checks_why="ci: failure"), three, now)
     assert s["why"].startswith("checks on main are failed")
-    # a checkout in the way is named through main's `checks_why`
-    s = promote.stale_of(_waiting_reading(checks="unknown", checks_why="precheck waits: the tree"), three, now)
-    assert s["why"] == "checks on main are unknown: precheck waits: the tree"
+    # a checkout in the way is named through main's `checks_why`, as `precheck_on_main` sets it (TD-2314):
+    # the reading's `tree` is the precheck's alone and no precondition of its own, so the wait still stands
+    tree = "the checkout is on td9-x, not main's head"
+    r = _waiting_reading(checks="unknown", checks_why=f"precheck waits: {tree}", tree=tree)
+    assert promote.waiting(r) and promote.unmet(r)[0] == "checks"
+    assert promote.stale_of(r, three, now)["why"] == f"checks on main are unknown: precheck waits: {tree}"
     # live unread: its own words; main unread: `unmet`'s
     s = promote.stale_of(_waiting_reading(checks="green", live=None, live_why="build unknown"), three, now)
     assert s["why"] == "waiting for a live reading — build unknown"
@@ -2112,21 +2115,31 @@ async def test_a_told_wait_wakes_a_snooze_taken_before_it_once(agent, checkout, 
     assert agent.attention_snoozed["promote:repo|promote"] == until
 
 
-async def test_a_refused_press_keeps_the_standing_wait(agent, checkout, tmp_path):
+async def test_a_refused_press_keeps_the_standing_wait(agent, checkout, monkeypatch):
     """A press's survey runs with `auto` off; the reading it leaves computes `stale` once its `auto` is set,
-    from `stale.json`'s `waiting`, and writes nothing (§6 *A wait that stands is told*)."""
+    from `stale.json`'s `waiting`, and writes nothing (§6 *A wait that stands is told*). Main unread no longer
+    reaches a press (no block at main's head, TD-2314), so the press is refused at its start."""
     await park_ticks(agent)
     _register(checkout)
-    _git(checkout, "remote", "set-url", "origin", str(tmp_path / "nowhere.git"))
-    _git(checkout, "update-ref", "-d", "refs/remotes/origin/main")  # main cannot be read: the press is refused
+    # main ahead of live since five hours ago, its checks pending: the policy waits on (2), the press goes on
+    five = (datetime.now(UTC) - timedelta(hours=5)).isoformat()
+    monkeypatch.setattr(promote, "read_ahead_since", lambda *a, **k: five)
+    _commit(checkout, "ahead")
+    _git(checkout, "push", "-q", "origin", "main")
+
+    def refuse(*a, **k):
+        raise ValueError("the tree cannot be made")
+
+    monkeypatch.setattr(promote, "start", refuse)
+    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("pending", "", None, None))
     f = promote.repo_dir("repo") / "stale.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     three = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
     f.write_text(json.dumps({"waiting": three}))
     agent._promotes["repo"] = {"auto": True}
     async with LocalClient() as person:
-        with pytest.raises(AgentError, match="main cannot be read"):
+        with pytest.raises(AgentError, match="the tree cannot be made"):
             await person.call("promote", repo="repo")
     s = agent._promotes["repo"]["stale"]
-    assert s["since"] == three and s["why"].startswith("main cannot be read")
+    assert s == {"since": three, "why": "checks on main are pending"}  # `waiting`, the later of the two clocks
     assert json.loads(f.read_text()) == {"waiting": three}
