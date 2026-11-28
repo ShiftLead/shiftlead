@@ -299,9 +299,9 @@ def agents_stop(
     say: Callable[[str], None] = lambda _line: None,
 ) -> None:
     """Step 3's stop (§4.9e *The window*): the home's host agent, its user unit, then each running container node's.
-        A home with no unit (a scratch home whose agent the person runs) stops nothing of its own; either way the move
-        refuses while an agent still answers on the home's socket, since a tick of it would write under the move. The unit
-    is this host's own home's: a window on any other home (`home` not `paths.home()`) never touches it."""
+    A home with no unit (a scratch home whose agent the person runs) stops nothing of its own; either way the move
+    refuses while an agent still answers on the home's socket, since a tick of it would write under the move. The
+    unit is this host's own home's: a window on any other home (`home` not `paths.home()`) never touches it."""
     from sessionorc import containers
 
     root = home or paths.home()
