@@ -1370,5 +1370,7 @@ def test_the_check_reads_every_nodes_records_beside_the_homes_own(home, tmp_path
 def test_the_check_on_a_home_with_no_team_record_makes_no_directory(tmp_path, monkeypatch, capsys):
     bare = tmp_path / "bare"
     monkeypatch.setenv("SHIFTLEAD_HOME", str(bare))
+    # the built-in default profile's folder is ~/.claude: a temp HOME keeps the check off the runner's own (TD-044)
+    monkeypatch.setenv("HOME", str(tmp_path / "me"))
     cli.main(["switch-over", "check"])
     assert not bare.exists(), "read, never made"
