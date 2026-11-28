@@ -329,6 +329,42 @@ def test_step_six_refuses_a_director_the_answers_give_nothing(home):
     assert (home / "settings.yml").read_text() == SETTINGS, "refused before the first write"
 
 
+def test_step_six_keeps_a_teams_balance_as_it_stands(home):
+    """§4.9d *What the cut-over's move must produce*: `balance` is a running setting, kept as it stands (TD-2366)."""
+    (home / "settings.yml").write_text(
+        SETTINGS.replace("    reserve: 10\n", "    reserve: 10\n    balance: {prs: 4}\n")
+    )
+    (home / "org.yml").write_text(ORG)
+    sm.home_settings(
+        _plans(),
+        SetPlan({}, ["claude-code:paul"], director=True),
+        DirectorPlan("sonnet", None, "grind", True, "opus", ["claude-code:paul"]),
+        None,
+        settings_path=home / "settings.yml",
+        org_path=home / "org.yml",
+    )
+    assert settings_mod.load(home / "settings.yml")["teams"]["ao-grind"]["balance"] == {"prs": 4}
+
+
+@pytest.mark.parametrize(
+    ("model", "logins"), [("opus", []), (None, ["claude-code:paul"])], ids=["no-logins", "no-model"]
+)
+def test_step_six_refuses_a_director_with_no_model_or_no_logins_before_any_write(home, model, logins):
+    """§4.9e *Blockers*: a director needs a model and a list; either missing refuses step 6 before its first write."""
+    (home / "settings.yml").write_text(SETTINGS)
+    (home / "org.yml").write_text(ORG)
+    with pytest.raises(sm.MoveError, match="defines a director"):
+        sm.home_settings(
+            _plans(),
+            SetPlan({}, ["claude-code:paul"], director=True),
+            DirectorPlan("sonnet", None, "grind", True, model, logins),
+            None,
+            settings_path=home / "settings.yml",
+            org_path=home / "org.yml",
+        )
+    assert (home / "settings.yml").read_text() == SETTINGS and (home / "org.yml").read_text() == ORG
+
+
 def test_step_six_run_twice_leaves_what_it_left_once(home):
     _six(home)
     once = ((home / "settings.yml").read_text(), (home / "org.yml").read_text())
