@@ -599,17 +599,22 @@ def test_a_failed_move_counts_toward_the_ceiling_and_a_launched_one_does_not():
 
 class _HomeMux:
     """A node's link to its home, answering `login_move` as the home does (TD-2070): it ends the node's old session
-    and launches the new one on `to` here, through the node's own close and create, unless told to fail."""
+    and launches the new one on `to` here, through the node's own close and create, unless told to fail — before
+    anything (`fails`), or after the launch, its answer lost on the way back (`lost`)."""
 
-    def __init__(self, agent, repo, *, fails: Exception | None = None, launch: bool = True):
-        self.agent, self.repo, self.fails, self.launch = agent, repo, fails, launch
+    def __init__(
+        self, agent, repo, *, fails: Exception | None = None, launch: bool = True, lost: Exception | None = None
+    ):
+        self.agent, self.repo, self.fails, self.launch, self.lost = agent, repo, fails, launch, lost
         self.sent: list[dict] = []
         self.marked: list = []
+        self.timeouts: list = []
 
     async def request(self, method, timeout=None, **params):
         if method != "login_move":
             return {}
         self.sent.append({"method": method, **params})
+        self.timeouts.append(timeout)
         self.marked.append(self.agent.sessions[params["id"]].moving)
         if self.fails is not None:
             raise self.fails
@@ -631,6 +636,8 @@ class _HomeMux:
             team="t",
             keep_mail=True,
         )
+        if self.lost is not None:
+            raise self.lost
         return {"moved": True}
 
 
@@ -645,30 +652,78 @@ async def test_a_nodes_tick_asks_the_home_to_move_and_writes_the_move_on_its_new
     monkeypatch.setattr(agent, "mode", "node")
     monkeypatch.setattr(agent, "_switched_before_home", lambda: False)  # a switched node of a home cut over
     agent._home_mux = mux = _HomeMux(agent, tmp_path / "repo")
+    pushed: list = []  # the mark as each push carried it: the home hears of `moving` before it ends the session
+    push = agent._push_changes
+
+    async def spy():
+        pushed.append(agent.sessions[sid].moving if sid in agent.sessions else None)
+        await push()
+
+    monkeypatch.setattr(agent, "_push_changes", spy)
+    before: list = []  # the pushes as they stood when the ask went out (the stand-in's own close pushes after)
+    ask = mux.request
+
+    async def asked(method, timeout=None, **params):
+        before.extend(pushed)
+        return await ask(method, timeout=timeout, **params)
+
+    monkeypatch.setattr(mux, "request", asked)
     try:
         await agent._login_moves(datetime.now(UTC))
     finally:
         agent._home_mux = None
     assert mux.sent == [{"method": "login_move", "id": sid, "to": "hookstub:second", "handoff": HANDOFF}]
+    assert mux.timeouts == [agent_tick.MOVE_WAIT], "the ask is bounded"
     assert mux.marked[0]["from"] == "hookstub:first" and mux.marked[0]["to"] == "hookstub:second"
+    assert mux.marked[0] in before, "the mark was pushed before the ask"
     new = agent.sessions[sid]
     assert new.login == "hookstub:second" and new.moving is None
     assert [(m["from"], m["to"]) for m in new.login_moves] == [("hookstub:first", "hookstub:second")]
     assert launched[-1]["prompt"].endswith(HANDOFF)
+    disk = agent.store.load(sid)
+    assert disk.moving is None and disk.login_moves == new.login_moves, "the move is written to disk"
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("case", ["refused", "no-launch", "no-link"])
+@pytest.mark.parametrize("lost", ["closed", "timeout"])
+async def test_a_move_whose_answer_is_lost_after_the_launch_is_still_written(
+    agent, tmp_path, launched, rows, monkeypatch, lost
+):
+    """The move is read from the records, not the reply (§4.9e, TD-2070): a link that drops, or an ask that times
+    out, after the home launched the new session still leaves the move written on the new record."""
+    from sessionorc import link
+
+    sid = await _stage_session(agent, tmp_path)
+    monkeypatch.setattr(agent, "mode", "node")
+    monkeypatch.setattr(agent, "_switched_before_home", lambda: False)
+    err = link.LinkClosed("the link ended") if lost == "closed" else TimeoutError()
+    agent._home_mux = _HomeMux(agent, tmp_path / "repo", lost=err)
+    try:
+        await agent._login_moves(datetime.now(UTC))
+    finally:
+        agent._home_mux = None
+    new = agent.sessions[sid]
+    assert new.login == "hookstub:second" and new.moving is None
+    assert [(m["from"], m["to"]) for m in new.login_moves] == [("hookstub:first", "hookstub:second")]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("case", ["refused", "no-launch", "no-link", "link-closed", "timeout"])
 async def test_a_nodes_move_the_home_did_not_make_leaves_no_mark(agent, tmp_path, launched, rows, monkeypatch, case):
-    """A home that refuses (an older build: *unknown link method*), a launch that failed, or no link: no session runs
-    on the next login, so the node clears its mark on the old record and writes no move."""
+    """A home that refuses (an older build: *unknown link method*), a launch that failed, no link, a link that drops
+    or an ask that times out before the home acted: no session runs on the next login, so the node clears its mark
+    on the old record, on disk too, and writes no move."""
     from sessionorc import link
 
     sid = await _stage_session(agent, tmp_path)
     s = agent.sessions[sid]
     monkeypatch.setattr(agent, "mode", "node")
     monkeypatch.setattr(agent, "_switched_before_home", lambda: False)
-    fails = link.LinkError("unknown link method 'login_move'") if case == "refused" else None
+    fails = {
+        "refused": link.LinkError("unknown link method 'login_move'"),
+        "link-closed": link.LinkClosed("the link ended"),
+        "timeout": TimeoutError(),
+    }.get(case)
     mux = _HomeMux(agent, tmp_path / "repo", fails=fails, launch=case != "no-launch")
     agent._home_mux = None if case == "no-link" else mux
     count = len(launched)
@@ -677,6 +732,8 @@ async def test_a_nodes_move_the_home_did_not_make_leaves_no_mark(agent, tmp_path
     finally:
         agent._home_mux = None
     assert agent.sessions[sid] is s and s.moving is None and s.login_moves == []
+    if case != "no-link":
+        assert agent.store.load(sid).moving is None, "the cleared mark is written to disk"
     assert len(launched) == count
     assert len(mux.sent) == (0 if case == "no-link" else 1)
     assert (s.state == "closed") == (case == "no-launch"), "only the home's close ends it"

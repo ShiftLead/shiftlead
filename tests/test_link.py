@@ -279,6 +279,17 @@ async def test_the_link_comes_up_drops_with_the_home_and_comes_back(home, tmp_pa
         assert (await home.host_rpc())["links"]["laptop"]["up"] is True
 
 
+async def test_the_home_takes_a_nodes_login_move_over_the_link(home, tmp_path, monkeypatch):
+    """§4.4a *A login move from a node* (TD-2070): the home's link handler dispatches `login_move` to its taker,
+    which reads the id as that node's record — here none — rather than answering an unknown method, so a node's
+    session can be moved at all."""
+    async with node_agent(tmp_path, monkeypatch, home.dial_command()) as node:
+        assert await wait_for(node.home_reachable, timeout=10.0, step=0.05), node.home_link
+        with pytest.raises(link.LinkError, match="no session ao-gone@laptop"):
+            await node._home_mux.request("login_move", timeout=10, id="ao-gone", to="hookstub:second", handoff="")
+        assert await node._home_mux.request("ping", timeout=10) == "pong", "the link stands after the refusal"
+
+
 async def test_the_home_notices_a_node_that_went_away(home, tmp_path, monkeypatch):
     async with node_agent(tmp_path, monkeypatch, home.dial_command()) as node:
         assert await wait_for(node.home_reachable, timeout=10.0, step=0.05)
