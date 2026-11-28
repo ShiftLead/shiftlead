@@ -2117,7 +2117,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
-  on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*; for (3) main's reading's own
+  on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*; for (2) main's reading's own
   `checks_why`, so a checkout in the way reads *checks on main are unknown: precheck waits: <the tree's why>*), or *waiting for a live
   reading — <check's reason>* while `check` is not answering. **`since`** is the later of `ahead_since`
   and `stale.json`'s **`waiting`**, the first `auto` pass that found the policy not starting with none of
@@ -2501,7 +2501,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     (TD-2314). Only when the checkout is the one thing in the way — status `absent`, no run file on the
     sha with a pid, no precheck of the repo going (main's or a PR's), live not main, nothing in flight, no hold, no failure blocking — is main's
     reading `unknown`, *precheck waits: <the tree's why>*, so a standing wait (*A wait that stands is
-    told*) names the checkout; any other reason keeps its own reading (*prechecking …*, a hold's). It does not wait for the settle: a run takes minutes, and the settle runs beside it.
+    told*) names the checkout; any other reason keeps the reading it would have had (*prechecking <sha7>* while main's own run goes, *no cadence/precheck on <sha7>* while a PR's precheck goes, a hold's). It does not wait for the settle: a run takes minutes, and the settle runs beside it.
     **One at a time per repo**, the sync pass's run included (*Sync* step 4): a run starts only when
     neither the repo's `precheck.json` nor its `precheck-pr.json` shows a live one, the check and the
     start made under the agent's promote lock so the readings pass and the sync pass never both start;
