@@ -679,6 +679,15 @@ def test_undo_is_refused_while_a_session_launched_since_lives_and_with_no_window
     assert "no switch-over window" in sm.undo_refusal(None, home=home)
 
 
+def test_an_undo_that_stopped_part_way_is_not_refused_by_a_live_session(home, tmp_path, monkeypatch):
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    _rec(home / "sessions", "since", adapter="claude-code", profile="paul")
+    alive = lambda rec: True  # noqa: E731
+    assert "since was launched since the cut-over" in sm.undo_refusal(journal, alive=alive, home=home)
+    journal.done.append(sm.UNDOING)  # §4.7, §4.9e Going back: only running it again mends its half-put-back files
+    assert sm.undo_refusal(journal, alive=alive, home=home) is None
+
+
 def _teams_now(home, **teams):
     rec = json.loads((home / "host.json").read_text())
     rec["teams"].update(teams)
