@@ -1,0 +1,21 @@
+{
+ "id": "pr-5032",
+ "kind": "red",
+ "seat": "unheld-pull-requests",
+ "object": "5032",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-shiftlead-job-pr-5032",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-11-29T08:54:33.656873+00:00",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "person_line": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
+}
