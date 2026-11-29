@@ -280,7 +280,8 @@ LEFT_STOPPED = (
 
 
 # not *move again*, as `LEFT_STOPPED` says: a window begun again (TD-2389) reads steps 1 and 2 with the agents
-# stopped, and step 2 asks the home's agent for each ssh node's report, so a move alone may never reach step 3 (TD-2402)
+# stopped, and step 2 asks the home's agent for each ssh node's report, so on a home with an ssh node a move alone
+# never reaches step 3 (TD-2402); undo, or a start by hand first, works in every state the mark is set in
 MAY_BE_STOPPED = (
     "; the host agents may be left stopped, an earlier step 3 having failed to start them again: run ao switch-over "
     "undo, which starts them, or start them yourself and run ao switch-over move again"
