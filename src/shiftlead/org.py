@@ -787,31 +787,53 @@ def with_home_settings(org: Org) -> Org:
     return with_settings(org, settings_mod.teams(settings_mod.load()))
 
 
-def with_switched(org: Org, teams: Mapping[str, Any] | None, root: Path | str, here: str) -> Org:
-    """`org` with a definition for each switched team of `teams` that the org file does not define (§4.9d *Before and
-    after the cut-over*: a team is switched when `settings.yml` holds `teams.<team>.repo`), for the home's stage pass
-    over one repo (TD-2403): `root` is this host's registered checkout of that repo (`agent_stage`'s pass gives it),
-    and `here` this host's name. After the cut-over a team made by **+ New team**,
-    or one whose repo's `teams:` block is gone, has no other definition, and the pass would start no stage and write
-    no built-in seat for it. The definition is the team's name, its `repo` and its `host` from the settings, with no
-    members, seats or flows, which a switched team does not have; the repo's checkout on `here` is `root` where the
-    org file gives none. A team the org file defines keeps its definition. A copy: `org` is untouched."""
+def with_switched(
+    org: Org,
+    teams: Mapping[str, Any] | None,
+    root: Path | str,
+    here: str,
+    checkouts: Mapping[str, Collection[str]] | None = None,
+) -> Org:
+    """`org` with each switched team of `teams` defined from its setting (§4.9d *A switched team is its setting*: a
+    team is switched when `settings.yml` holds `teams.<team>.repo`), for the home's stage pass over one repo (TD-2403,
+    TD-2417): `root` is this host's registered checkout of that repo (`agent_stage`'s pass gives it), `here` this
+    host's name, and `checkouts` each host's checkouts of the repo as the pass holds them (the home's registry and
+    each node's). After the cut-over a team made by **+ New team**, or one whose repo's `teams:` block is gone, has no
+    other definition, and the pass would start no stage and write no built-in seat for it. The team's `repo`, `host`
+    and `flow` are the setting's, never a first-shape definition's: a team the org file (or a repo) also defines keeps
+    that definition's members' lines, seats and the rest, which a stage's launch reads for a supplement and profile,
+    and takes those three from the setting. The repo's checkout on a host is the one the org file names under the
+    repo's heading; else, on `here`, `root`; else, on another host, the one checkout of it that host holds in
+    `checkouts` (as `host_checkout` reads a registry), and none where it holds two or more. A copy: `org` is
+    untouched."""
     made: dict[str, TeamDef] = {}
     for name, entry in (teams or {}).items():
-        if name in org.teams or not isinstance(entry, Mapping):
+        if not isinstance(entry, Mapping):
             continue
         repo = entry.get("repo")
         if not isinstance(repo, str) or not repo.strip():
             continue  # not switched: the first shape's reading stands
         host = entry.get("host")
-        made[str(name)] = TeamDef(name=str(name), repo=repo.strip(), host=host.strip() if isinstance(host, str) else "")
+        flow = entry.get("flow")
+        said = {
+            "repo": repo.strip(),
+            "host": host.strip() if isinstance(host, str) else "",
+            "flow": flow.strip() if isinstance(flow, str) else "",
+        }
+        was = org.teams.get(str(name))
+        made[str(name)] = dataclasses.replace(was, **said) if was is not None else TeamDef(name=str(name), **said)
     if not made:
         return org
     out = copy.copy(org)
     out.teams = {**org.teams, **made}
     out.checkouts = {repo: dict(by_host) for repo, by_host in org.checkouts.items()}
     for team in made.values():
-        out.checkouts.setdefault(team.repo, {}).setdefault(here, Path(root))
+        by_host = out.checkouts.setdefault(team.repo, {})
+        by_host.setdefault(here, Path(root))
+        for at, held in (checkouts or {}).items():
+            found = list(dict.fromkeys(str(p) for p in held))
+            if at not in by_host and len(found) == 1:
+                by_host[at] = Path(found[0])
     return out
 
 
