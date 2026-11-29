@@ -119,3 +119,67 @@ def test_an_unreachable_user_manager_is_named_by_ao_service(tmp_path, monkeypatc
     assert "error: the user's systemd could not be asked: Failed to connect to bus" in capsys.readouterr().err
     assert cli.main(["service", "uninstall"]) == 1
     assert "could not be asked" in capsys.readouterr().err
+
+
+def test_an_unreachable_user_manager_keeps_the_mark_of_an_earlier_step_3_that_left_the_agents_stopped(
+    tmp_path, monkeypatch
+):
+    """Review of #5025: run 1's step 3 left the agents stopped (`unstarted`); run 2 cannot ask the user's systemd. It
+    stopped and started nothing, so the mark stands and the refusal says the agents may be stopped (§4.9e)."""
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    monkeypatch.setattr(service, "RUNTIME_ROOT", tmp_path / "absent")
+    home = tmp_path / "home"
+    (home / "switch-over").mkdir(parents=True)
+    answers = home / "switch-over" / "answers.yml"
+    answers.write_text("teams: {}\n")
+    monkeypatch.setattr(subprocess, "run", UserManager(serves=home))
+    sm.Journal(sm.answers_hash(answers), "2026-11-28T21:05:00Z", list(sm.UNCHANGED), unstarted=True).save(
+        sm.journal_file(home)
+    )
+    started = []
+    steps = [sm.stop_step(lambda: sm.agents_stop({}, home=home), lambda: started.append(1), lambda: [])]
+    for _ in range(2):  # every later refusal says so, until step 3 starts them or is written
+        with pytest.raises(sm.MoveError) as e:
+            sm.run(steps, answers, home)
+        said = str(e.value)
+        assert said.startswith("the user's systemd could not be asked: Failed to connect to bus")
+        assert said.endswith(sm.MAY_BE_STOPPED.removeprefix("; ")), said
+        assert started == []
+        journal = sm.Journal.load(sm.journal_file(home))
+        assert journal.unstarted and journal.done == list(sm.UNCHANGED)
+
+
+def test_an_unreachable_user_manager_without_the_mark_says_nothing_of_stopped_agents(tmp_path, monkeypatch):
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    monkeypatch.setattr(service, "RUNTIME_ROOT", tmp_path / "absent")
+    home = tmp_path / "home"
+    (home / "switch-over").mkdir(parents=True)
+    answers = home / "switch-over" / "answers.yml"
+    answers.write_text("teams: {}\n")
+    monkeypatch.setattr(subprocess, "run", UserManager(serves=home))
+    sm.Journal(sm.answers_hash(answers), "2026-11-28T21:05:00Z", list(sm.UNCHANGED)).save(sm.journal_file(home))
+    steps = [sm.stop_step(lambda: sm.agents_stop({}, home=home), lambda: None, lambda: [])]
+    with pytest.raises(sm.MoveError) as e:
+        sm.run(steps, answers, home)
+    assert str(e.value).endswith("; nothing has changed") and "left stopped" not in str(e.value)
+    assert not sm.Journal.load(sm.journal_file(home)).unstarted
+
+
+def test_ao_service_status_names_an_unreachable_user_manager_per_unit(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    monkeypatch.setattr(service, "RUNTIME_ROOT", tmp_path / "absent")
+    real = subprocess.run
+    ctl = UserManager(serves=tmp_path, reachable=False)
+
+    def run(argv, **kw):
+        if argv[:2] == ["systemctl", "--user"]:
+            return ctl(argv, **kw)
+        if argv[0] == "loginctl":
+            return subprocess.CompletedProcess(argv, 0, "Linger=yes\n", "")
+        return real(argv, **kw)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    lines = service.status().splitlines()
+    for name in service.UNITS:
+        said = f"{name}: the user's systemd could not be asked: Failed to connect to bus"
+        assert any(ln.startswith(said) for ln in lines), lines

@@ -6017,6 +6017,9 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
 
     try:
         sm.agents_stop(nodes=scope, home=root, say=say)
+    except sm.SystemdNotAsked as e:  # asked before any agent is stopped: nothing to start again (TD-2420)
+        print(f"ao switch-over undo: {e}; nothing changed", file=sys.stderr)
+        return 1
     except Exception as e:  # noqa: BLE001 — some agents may be stopped already: start them again, change nothing
         print(f"ao switch-over undo: stopping the host agents failed ({e}); nothing changed; {started_again()}",
               file=sys.stderr)  # fmt: skip
