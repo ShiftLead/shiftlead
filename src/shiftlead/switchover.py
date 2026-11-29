@@ -1313,32 +1313,36 @@ def _live(r: Session) -> bool:
 
 
 def day_blockers(
-    host_teams: Mapping[str, Any] | None,
     records: Mapping[str, Session],
     nodes: Mapping[str, bool | None] | None = None,
     alive: Callable[[Session], bool] = _live,
 ) -> list[Blocker]:
     """§4.9e *Blockers* of the day, which the check prints under *to do on the day* and the move alone refuses on
-    (its step 1, and its second reading once the host agents are stopped): each team the home's record holds started
-    (`teamstore.started`); each live session that is not the person's own (`mail.by_person`) — a member's, a seat's
-    or the director's, on the home or a node (named by its host, TD-2371) — the person's own staying in tmux through
-    the window; each ssh node of `nodes` that has not
-    reported `switched` (False), or that does not answer and has no earlier report (None)."""
+    (its step 1, and its second reading once the host agents are stopped): each team not stopped, read by its live
+    sessions that are not the person's own (`mail.by_person`), one line a team naming them — the started mark
+    (`teamstore.started`) is written only after the switch-over, so no home this runs on holds it (TD-2370); each
+    such session of no team, a seat's or the director's; either on the home or a node (named by its host, TD-2371),
+    the person's own staying in tmux through the window; each ssh node of `nodes` that has not reported `switched`
+    (False), or that does not answer and has no earlier report (None)."""
     out: list[Blocker] = []
-    for team in sorted(host_teams or {}):
-        if teamstore.started(host_teams, team):
-            out.append(Blocker(f"team {team}", "is started", "wind it down on its page before the window", day=True))
+    by_team: dict[str, list[str]] = {}
+    alone: list[str] = []
     for key, r in records.items():
         if alive(r) and not mail.by_person(r):
             host = _host_of(key)
-            out.append(
-                Blocker(
-                    f"session {r.name or r.id or key}{f' on host {host}' if host else ''}",
-                    "is live and not the person's own",
-                    "end it before the window",
-                    day=True,
-                )
+            who = f"{r.name or r.id or key}{f' on host {host}' if host else ''}"
+            (by_team.setdefault(r.team, []) if r.team else alone).append(who)
+    for team, who in sorted(by_team.items()):
+        out.append(
+            Blocker(
+                f"team {team}",
+                f"is not stopped: {', '.join(who)} {'is' if len(who) == 1 else 'are'} live",
+                "wind it down on its page before the window",
+                day=True,
             )
+        )
+    for who in alone:
+        out.append(Blocker(f"session {who}", "is live and not the person's own", "end it before the window", day=True))
     for name, switched in sorted((nodes or {}).items()):
         if switched is None:
             out.append(
@@ -1441,7 +1445,6 @@ def reading(
     answers_path: Path | None = None,
     repo_readings: Mapping[str, Any] | None = None,
     records: Mapping[str, Session] | None = None,
-    host_teams: Mapping[str, Any] | None = None,
     ssh: Mapping[str, bool | None] | None = None,
     nodes: Mapping[str, Any] | None = None,
     profiles_at: Callable[[Path], Path] | None = None,
@@ -1454,10 +1457,9 @@ def reading(
     as it takes them), named by the answers file at `answers_path`; where `org` (`ao org`'s aggregate) was read, each
     team, the built-in set, the director, the work in flight from `repo_readings` and the open asks to the first
     shape; and every blocker, those of the day among them. `org` None is a blocker naming `org_error`, and then no
-    blocker of the day is read. `records` are `stored_records()` and `host_teams` the home's record of its teams
-    where it stands, read here where not given; `ssh` each ssh node's last `switched` report by name.
-    `profiles_path` is the file `profs` was read from (the home's `profiles.yml` where not given), which `fresh`
-    reads."""
+    blocker of the day is read. `records` are `stored_records()`, read here where not given; `ssh` each ssh node's
+    last `switched` report by name. `profiles_path` is the file `profs` was read from (the home's `profiles.yml` where
+    not given), which `fresh` reads."""
     from shiftlead import profiles as profiles_mod
 
     answers, blockers = read_answers(answers_path)
@@ -1489,10 +1491,6 @@ def reading(
     if records is None:
         records = stored_records()  # every node under `nodes:`, not `nodes` (container nodes alone)
     out.asks = first_shape_asks(records)
-    if host_teams is None:  # read only where it stands (`HostStore` makes its directory)
-        from sessionorc.store import HostStore
-
-        host_teams = HostStore().load()["teams"] if paths.host_file().is_file() else {}
     # of the day (§4.9e *Blockers*): the check prints them and still exits zero; the move refuses on them
-    blockers += day_blockers(host_teams, records, ssh)
+    blockers += day_blockers(records, ssh)
     return out

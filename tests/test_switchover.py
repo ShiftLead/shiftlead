@@ -1357,23 +1357,24 @@ def test_check_host_answers_on_a_home_writes_nothing(home, tmp_path, capsys):
 # -- blockers of the day (§4.9e *Blockers*) ----------------------------------------------------------------------------
 
 
-def test_day_blockers_are_a_started_team_a_live_session_not_the_persons_and_an_ssh_node_not_switched():
-    teams = {"grind": {"started": {"since": "x", "by": "person"}}, "docs": {"stopped": {"at": "y", "by": "person"}}}
-    member, seat = Rec("m"), Rec("s", builtin="techlead")
-    gone = Rec("g", state="exited")
+def test_day_blockers_are_a_team_with_live_sessions_one_of_no_team_and_an_ssh_node_not_switched():
+    """§4.9e *Blockers* (TD-2370): a team not stopped is read by its live sessions that are not the person's own, one
+    line a team, since the started mark is written only after the switch-over; a seat's of no team is named alone."""
+    member, other, seat = Rec("m"), Rec("n", host="far"), Rec("s", team="", builtin="techlead")
+    gone, docs = Rec("g", state="exited"), Rec("d", team="docs", state="exited")
     own = Rec("o", unattended=False, by_person=True)
-    got = switchover.day_blockers(
-        teams, {r.id: r for r in (member, seat, gone, own)}, nodes={"far": False, "lost": None, "near": True}
-    )
+    records = {r.id: r for r in (member, seat, gone, docs, own)} | {"ao-n@far": other}
+    got = switchover.day_blockers(records, nodes={"far": False, "lost": None, "near": True})
     assert all(b.day for b in got), "every one is of the day: the check still exits zero"
     assert [(b.where, b.what) for b in got] == [
-        ("team grind", "is started"),
-        ("session m", "is live and not the person's own"),
+        ("team grind", "is not stopped: m, n on host far are live"),
         ("session s", "is live and not the person's own"),
         ("host far", "is not switched"),
         ("host lost", "does not answer and has no earlier report"),
-    ], "a stopped team, an exited session, the person's own and a switched node block nothing"
-    assert switchover.day_blockers({}, {member.id: member}, alive=lambda _r: False) == []
+    ], "a team whose sessions all ended, an exited session, the person's own and a switched node block nothing"
+    assert got[0].cure == "wind it down on its page before the window"
+    assert [b.what for b in switchover.day_blockers({member.id: member})] == ["is not stopped: m is live"]
+    assert switchover.day_blockers({member.id: member}, alive=lambda _r: False) == []
 
 
 def test_the_check_prints_the_blockers_of_the_day_and_still_exits_zero(home, tmp_path, capsys):
@@ -1382,13 +1383,11 @@ def test_the_check_prints_the_blockers_of_the_day_and_still_exits_zero(home, tmp
     (home / "org.yml").write_text(yaml.safe_dump({"teams": {"grind": team}}))
     (home / "sessions").mkdir()
     (home / "sessions" / "ao-m.json").write_text(json.dumps(Rec("m").to_dict()))
-    (home / "host.json").write_text(json.dumps({"teams": {"grind": {"started": {"since": "x", "by": "person"}}}}))
-    before = (home / "host.json").read_bytes()
     cli.main(["switch-over", "check"])
     out = capsys.readouterr().out
     day = out.split("to do on the day\n", 1)[1]
-    assert "  team grind: is started" in day and "  session m: is live and not the person's own" in day
-    assert (home / "host.json").read_bytes() == before, "read, never written"
+    assert "  team grind: is not stopped: m is live" in day, "read from its records, no started mark in host.json"
+    assert not (home / "host.json").exists(), "read, never written"
     own = Rec("o", unattended=False, by_person=True)
     (home / "sessions" / "ao-o.json").write_text(json.dumps(own.to_dict()))
     gone = Rec("g", superseded_by="ao-m")
@@ -1405,8 +1404,8 @@ def test_a_closed_session_blocks_nothing_and_the_persons_own_is_read_by_who_star
     closed = Rec("c", state="closed")
     own = Rec("o", unattended=True, by_person=True)
     taken = Rec("t", unattended=False, by_person=False)
-    got = switchover.day_blockers({}, {r.id: r for r in (closed, own, taken)})
-    assert [(b.where, b.what) for b in got] == [("session t", "is live and not the person's own")]
+    got = switchover.day_blockers({r.id: r for r in (closed, own, taken)})
+    assert [(b.where, b.what) for b in got] == [("team grind", "is not stopped: t is live")]
 
 
 def test_the_check_exits_zero_when_its_only_blockers_are_of_the_day(home, tmp_path, capsys):
@@ -1424,10 +1423,9 @@ def test_the_check_exits_zero_when_its_only_blockers_are_of_the_day(home, tmp_pa
     capsys.readouterr()
     (home / "sessions").mkdir()
     (home / "sessions" / "ao-m.json").write_text(json.dumps(Rec("m").to_dict()))
-    (home / "host.json").write_text(json.dumps({"teams": {"grind": {"started": {"since": "x", "by": "person"}}}}))
     assert cli.main(["switch-over", "check"]) == 0, "blockers of the day alone: the check still exits zero"
     day = capsys.readouterr().out.split("to do on the day\n", 1)[1]
-    assert "  team grind: is started" in day and "  session m: is live and not the person's own" in day
+    assert "  team grind: is not stopped: m is live" in day
 
 
 def test_the_check_reads_every_nodes_records_beside_the_homes_own(home, tmp_path, capsys, monkeypatch):
@@ -1446,8 +1444,8 @@ def test_the_check_reads_every_nodes_records_beside_the_homes_own(home, tmp_path
     cli.main(["switch-over", "check"])
     out = capsys.readouterr().out
     day = out.split("to do on the day\n", 1)[1]
-    assert "  session m on host cm: is live and not the person's own" in day
-    assert "  session m on host far: is live and not the person's own" in day, "two hosts holding one id: both"
+    (line,) = [x for x in day.splitlines() if x.startswith("  team grind: is not stopped: ")]
+    assert "m on host cm" in line and "m on host far" in line, "two hosts holding one id: both"
     assert "  m-a1 to ao-m@cm from ao-x" in out, "the open ask in a node's record is listed, named by its host"
     records = switchover.stored_records()
     assert sorted(records) == ["ao-m@cm", "ao-m@far"]
@@ -1474,7 +1472,7 @@ def test_a_host_taken_out_of_nodes_blocks_nothing_and_a_registered_one_still_doe
     monkeypatch.setattr(cli.hosts, "nodes", lambda: {"kept": {}})
     cli.main(["switch-over", "check"])
     day = capsys.readouterr().out.split("to do on the day\n", 1)[1]
-    assert "  session n on host kept: is live and not the person's own" in day, "a registered node's member blocks"
+    assert "  team grind: is not stopped: n on host kept is live" in day, "a registered node's member blocks"
     assert "on host gone" not in day
     assert sorted(switchover.stored_records()) == ["ao-n@kept"]
     assert sorted(switchover.stored_records({"gone": {}, "kept": {}})) == ["ao-m@gone", "ao-n@kept"], "nodes given"

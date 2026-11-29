@@ -229,13 +229,12 @@ def test_rehearse_prints_what_the_home_would_hold_and_changes_nothing_with_a_tea
     from sessionorc import models
 
     h, calls = today
-    (h / "host.json").write_text(json.dumps({"teams": {"grind": {"started": {"since": "x", "by": "person"}}}}))
     live = models.Session(id="w2", name="w2", kind="claude", adapter="claude-code", dir="/w", team="grind",
                           unattended=True, profile="p")  # fmt: skip
     (h / "sessions" / "w2.json").write_text(json.dumps(live.to_dict()))
     scratch = _scratch(tmp_path, monkeypatch)
     assert cli.main(["switch-over", "move"]) == 1, "the move itself refuses on the blockers of the day"
-    assert "session w2" in capsys.readouterr().err
+    assert "team grind: is not stopped: w2 is live" in capsys.readouterr().err
     before = _tree(h)
     assert cli.main(["switch-over", "move", "--rehearse"]) == 0, capsys.readouterr().err
     out = capsys.readouterr().out
