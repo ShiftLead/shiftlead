@@ -787,6 +787,33 @@ def with_home_settings(org: Org) -> Org:
     return with_settings(org, settings_mod.teams(settings_mod.load()))
 
 
+def with_switched(org: Org, teams: Mapping[str, Any] | None, root: Path | str, here: str) -> Org:
+    """`org` with a definition for each switched team of `teams` that the org file does not define (§4.9d *Before and
+    after the cut-over*: a team is switched when `settings.yml` holds `teams.<team>.repo`), as the home's stage pass
+    reads one for the repo checked out at `root` on `here` (TD-2403). After the cut-over a team made by **+ New team**,
+    or one whose repo's `teams:` block is gone, has no other definition, and the pass would start no stage and write
+    no built-in seat for it. The definition is the team's name, its `repo` and its `host` from the settings, with no
+    members, seats or flows, which a switched team does not have; the repo's checkout on `here` is `root` where the
+    org file gives none. A team the org file defines keeps its definition. A copy: `org` is untouched."""
+    made: dict[str, TeamDef] = {}
+    for name, entry in (teams or {}).items():
+        if name in org.teams or not isinstance(entry, Mapping):
+            continue
+        repo = entry.get("repo")
+        if not isinstance(repo, str) or not repo.strip():
+            continue  # not switched: the first shape's reading stands
+        host = entry.get("host")
+        made[str(name)] = TeamDef(name=str(name), repo=repo.strip(), host=host.strip() if isinstance(host, str) else "")
+    if not made:
+        return org
+    out = copy.copy(org)
+    out.teams = {**org.teams, **made}
+    out.checkouts = {repo: dict(by_host) for repo, by_host in org.checkouts.items()}
+    for team in made.values():
+        out.checkouts.setdefault(team.repo, {}).setdefault(here, Path(root))
+    return out
+
+
 # ── parsing ───────────────────────────────────────────────────────────────────────────────────
 
 
