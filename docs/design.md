@@ -1,9 +1,7 @@
 # ShiftLead — design
 
-*ShiftLead is the project's name (shiftlead.dev). This document says `shiftlead` wherever it names the
-packages, the state directory, the units, the config file or the command's home, because those are
-still their names: the machine-side rename is TD-060's second step, at a release boundary. The command
-is `ao`.*
+*ShiftLead is the project's name (shiftlead.dev). The packages, the state directory, the units and the
+config file carry the name `shiftlead` (TD-060, done 2026-10-10). The command is `ao`.*
 
 Status: **past phase 1.** The host agent, the Claude Code adapter, the Sessions, Focus, Inbox and New
 session pages, the CLI, teams, mail between sessions, a home/node split with one container node, and
