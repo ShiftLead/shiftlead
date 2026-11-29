@@ -2194,7 +2194,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   head alone (Paul: changing `auto` to promote a green commit behind the head is out of scope for now).
   - **What is kept.** `~/.shiftlead/promotes/<repo>/green.json`, `{sha, at}`: the commit and when its green
     verdict was read, written only where the reading's `precheck` is not None (the repo sets `precheck`). A
-    readings' pass writes it when the checks on main's head read `green`, and for the commit `precheck.json`
+    readings' pass writes it when the checks on main's head read `green` (writing `verdict` `green` onto
+    `precheck.json` too where it names main's head, so that run is not read again once main moves), and for the commit `precheck.json`
     names (*The precheck on main*) once that commit is not main's head, its run has ended (the file's `pid`
     set and the process gone, as `precheck_on_main` tests it: the read is made inside `precheck_on_main`,
     directly after it writes `exit` and ahead of its returns on a head that already carries a status, so a
@@ -2208,7 +2209,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     `unknown` among them, and an `absent` where the run's `exit` is not 0, so each run's commit is read once; only a read
     that was never made — `read_checks`' fourth part `unread`, a `gh` call that failed — writes none, and
     so does a `precheck` of `absent` for a run whose `exit` is 0, since its status may not yet show, and the
-    next pass reads it again, until a new run replaces `precheck.json`: a run's verdict a failed `gh` kept
+    next pass reads it again (one `gh` read a pass, accepted), until a new run replaces `precheck.json`: a run's verdict a failed `gh` kept
     unread past that is lost (accepted: the newer run's commit, if it passes, is the newer green). The read is
     made before a new run's start replaces `precheck.json`, on the same pass, and never holds that start back:
     one more status read for each run of the home's on main, never one for each commit of `live..main`. A write
@@ -2223,16 +2224,20 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     `auto`'s), as `stale` is, so a run in flight never serves a kept one; it is on the promote reading where `green.json`'s commit
     is in the reading's `pending` (a commit of `live..main`) and is not main's head — `subject` from
     `pending`, `at` the file's, `behind` the commits from it to main's head (its place in `pending`, newest
-    first, from 0) — and while main's head's checks do not read `green` (the plain press covers that), nothing
-    is in flight and no hold stands (the hold's row and its **Promote**, to main's head, stand in its place,
+    first, from 0) — and while main's head's checks do not read `green` (the plain press covers that), no
+    promote or rollback is in flight (an `inflight` intent; the precheck on main running on main's head is
+    not one, and is the very wait this answers) and no hold stands (the hold's row and its **Promote**, to main's head, stand in its place,
     *The hold*). It is None otherwise, and where live or main is unread, the two cannot be compared, or
     `pending_more` cut the list before it is found, since then whether the commit is ahead of live is not
     known. Being in `pending` is the test that the commit is ahead of live and on main. A failure standing does
-    not clear it: a failure blocks only its own commit.
+    not clear it: a failure blocks only its own commit, and where that commit is the green one, a failed green
+    press, the button is offered again as its retry, as a failure row's **Promote** is.
   - **The press.** `promote` with `green` (§4.7 `ao promote --green`; the Queue's promote line and the Inbox
     row's **Promote `<sha7>`**, §4.5a) is a person's, refused to a session as every press is. It is a branch
-    of its own in the RPC, beside the plain press and the rollback, and takes nothing of the rollback's road
-    (no `resolve`, no `run` from main's head, no hold). It takes a fresh survey, as the plain press does, and promotes the commit it is given — the one the page showed, so
+    of its own in the RPC, beside the plain press and the rollback, tested before the rollback's (`green` with
+    `back` refused as *--sha or --back, not both* is), and takes nothing of the rollback's road (no `resolve`,
+    no `run` from main's head, no hold). It takes a fresh survey, as the plain press does, and derives `green`
+    on it as it derives `acts` and `stale`, so every refusal below reads the fresh reading, never the held one, and promotes the commit it is given — the one the page showed, so
     the press acts on what the person read; `ao promote --green` gives none and takes the fresh reading's
     `green.sha` — refused in words, naming the reason, where: (1) or (3) is unmet, as for the plain press;
     the commit is not in the fresh reading's `pending` (*`<sha7>` is not ahead of live*: live reached or
@@ -2248,8 +2253,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     `sha` that is main's head (never the page's, since a commit behind main's head never becomes it, but a
     caller may give one) takes the plain press's branch, with all its tests. It skips the settle and the
     wait, as any press does. Its reply is the plain press's, `{repo, sha, kind, from, started, log, checks,
-    checks_why}`, `sha` the green commit, `kind` `promote`, with `green: true` and `behind`, the commits of
-    main past it.
+    checks_why}`, `sha` the green commit, `kind` `promote`, `checks` and `checks_why` the press's own re-read
+    of that commit, with `green: true` and `behind`, the commits of main past it. A newer green commit the fresh
+    reading holds than the one the page showed does not refuse the press: the person promotes what they read,
+    and the next press, or `auto`, takes main further (accepted).
   - **It is a promote, not a rollback.** The run starts as a plain press's does (*How it reaches `run`*), in
     the detached tree at that commit, its `run` and its `smoke` read from that tree; the intent's `kind` is
     `promote`, `by` the person, `from` what is live, `ahead` the commits it makes live (those of
