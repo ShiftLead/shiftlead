@@ -254,7 +254,7 @@ def test_systemctl_is_run_for_the_users_own_manager(monkeypatch):
     assert seen == [["systemctl", "--user", "stop", sm.AGENT_UNIT]]
 
 
-def test_a_unit_whose_home_cannot_be_read_refuses_rather_than_reads_as_the_default_home():
+def test_a_unit_whose_home_cannot_be_read_refuses_rather_than_reads_as_the_default_home(tmp_path):
     def systemctl(*args):
         if args[:3] == ("show", "-p", "Environment"):
             return subprocess.CompletedProcess(args, 1, "", "Failed to connect to bus\n")
@@ -263,4 +263,4 @@ def test_a_unit_whose_home_cannot_be_read_refuses_rather_than_reads_as_the_defau
     with pytest.raises(sm.MoveError, match="which home shiftlead-agent.service serves cannot be read: Failed to"):
         sm._unit_home(systemctl)
     with pytest.raises(sm.MoveError, match="cannot be read"):
-        sm.agents_stop({}, home=sm.paths.DEFAULT_HOME.expanduser(), systemctl=systemctl)
+        sm.agents_stop({}, home=tmp_path / "home", systemctl=systemctl)
