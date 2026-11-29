@@ -68,7 +68,8 @@ not mix:
   questions for a team's workers before they reach a person. Shown as *Tech Lead*. A team's
   optional `techlead:` seat; started per batch of questions, holds no grant (design §4.9b). —
   **decided** as a name 2026-09-19 (Paul); the seat, the preset and the briefs *built* 2026-09-20
-  (TD-075 step 1), its mail verbs not yet.
+  (TD-075 step 1), and its mail verbs (`ao msg --source`, `--pass-up`) by
+  2026-09-21 (TD-075 steps 2–4).
 - **lead** — **retired** 2026-09-20 (TD-076). It named the manager; it is never given a new
   meaning, so that a record badged `lead` and a definition's `lead:` key cannot come to mean a
   different session than the one they were written for. In text dated before the rename it
@@ -104,7 +105,7 @@ not mix:
 
 - **org** — everything one person runs through shiftlead, across hosts; also the name of the home
   page. One per install. *Not:* fleet, herd. — *proposed* (ADR 2026-09-13); retiring *fleet* in
-  prose and UI is **decided** 2026-09-16 (Paul) — code variable names keep it. Since TD-210 (2026-09-28, designed) the org is an **aggregate**: the teams each registered repo defines in its own `.shiftlead.yml`, with the org file holding only what spans repos or belongs to one install (design §4.9 *The org is an aggregate*).
+  prose and UI is **decided** 2026-09-16 (Paul) — code variable names keep it. Since TD-210 (designed 2026-09-28; built by TD-229, 2026-10-06) the org is an **aggregate**: the teams each registered repo defines in its own `.shiftlead.yml`, with the org file holding only what spans repos or belongs to one install (design §4.9 *The org is an aggregate*).
 - **team** — a manager (or the person) plus its workers on **one repo**, defined once and started
   many times; a repo may have several teams, listed together and never combined. After the cut-over
   (§4.9d, TD-1153, built) a team is a repo, the one flow it runs and an ordered list of logins, held
@@ -335,7 +336,7 @@ not mix:
   among them waits on the person from its bound instead of lapsing, and the person's answer is
   written on the repo's board and mailed to whoever holds the reference. The asker's name coming
   back adopts it. A question with no reference closes `asker_gone`. — *designed* 2026-09-28
-  (design §4.10 *A question about a reference outlives its asker*, TD-213; the build is TD-215, TD-216).
+  (design §4.10 *A question about a reference outlives its asker*, TD-213) and *built* 2026-09-28 (TD-215, TD-216).
 - **person inbox** — the host's inbox for the person; sessions reach it with `ao msg person`, a
   person reads it with `ao inbox` outside any session. — *built* 2026-09-16 (design §4.10, TD-052 step 2).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.

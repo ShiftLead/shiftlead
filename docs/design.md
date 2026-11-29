@@ -27,7 +27,7 @@ grep the directory, read a section by its file.
 - **§4.1** [Session substrate: tmux, one session per conversation](design/4.1-session-substrate.md) — one tmux session per conversation; names, the anchor rule, worktrees, plain shells.
 - **§4.2** [State feed: hooks first, scraping as a labelled fallback](design/4.2-state-feed.md) — the states, fed by the tool's hooks first and by screen rules, labelled, where none fires.
 - **§4.2a** [Profiles: tool · account · model](design/4.2a-profiles.md) — a profile is a tool, an account and a model; how a session is launched on one.
-- **§4.2b** [Tools: the CLIs, accounts and logins on a host](design/4.2b-tools.md) — the Tools page (designed, TD-1953): each tool found, the accounts its logins sign into, each account's reserve.
+- **§4.2b** [Tools: the CLIs, accounts and logins on a host](design/4.2b-tools.md) — the Tools page (built by TD-1953's builds): each tool found, the accounts its logins sign into, each account's reserve.
 - **§4.3** [Adapter contract](design/4.3-adapter-contract.md) — what a tool adapter supplies: argv, hooks, pane classification, the composer.
 - **§4.4** [Host agent](design/4.4-host-agent.md) — the per-host process that owns tmux, the record, the tick and the RPC.
 - **§4.4a** [Home and nodes: one session graph across hosts](design/4.4a-home-and-nodes.md) — one session graph across hosts: the home, its nodes, and how a container node is made.
@@ -44,7 +44,7 @@ grep the directory, read a section by its file.
 - **§4.9b** [The techlead: a go-between for what would reach the person (TD-075)](design/4.9b-techlead.md) — the techlead seat: what it reads, what it answers, and what still reaches the person.
 - **§4.9c** [Flows: the path an entry takes through a team](design/4.9c-flows.md) — the path an entry takes through a team: flows, stages, `held:` and the review.
 - **§4.9d** [Teams: the flow a team runs, its logins and when it runs](design/4.9d-teams.md) — the team page (built by TD-1153's builds): a team as a repo, a flow and a list of logins; sessions at once, a flow switch, the settings area.
-- **§4.9e** [The switch-over: one window from profiles and members to logins and flows](design/4.9e-switch-over.md) — the switch-over (designed, TD-1976): three commands and an answers file, the window's steps, work in flight, going back, and the launch on a login.
+- **§4.9e** [The switch-over: one window from profiles and members to logins and flows](design/4.9e-switch-over.md) — the switch-over (built by TD-1976's builds): three commands and an answers file, the window's steps, work in flight, going back, and the launch on a login.
 - **§4.10** [Messages between sessions](design/4.10-messages.md) — mail between sessions and to the person: kinds, bounds, outcomes, threads, looks.
 - **§5** [Configuration](design/5-configuration.md) — the settings file, the repo's `.shiftlead.yml`, and where each setting lives.
 - **§6** [Policies (the tdgrind supervisor, generalized)](design/6-policies.md) — the tick's policies: usage gates, run windows, restarts, promote, balance.
