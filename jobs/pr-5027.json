@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5027",
+ "holder": null,
  "branch": "build-td-2421",
  "pr": 5027,
- "entered_at": "2026-11-29T16:01:10Z",
+ "entered_at": "2026-11-29T16:05:14Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "4b87baf80dbee6973bf3bc1784b8dfbdc56eb226",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4b87baf80dbee6973bf3bc1784b8dfbdc56eb226",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -52,7 +57,21 @@
    "to": "protected-read",
    "head": "4b87baf80dbee6973bf3bc1784b8dfbdc56eb226",
    "at": "2026-11-29T16:01:10Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship. Read at 4b87baf80 by refs; cadence/precheck is green on that commit. Done when is met: switchover.teams adds a blocker to cure beforehand for a team whose repo sets no precheck (before the answers-file return, so it shows with no answers too), team_show carries no_precheck with the cure to the page's flow band and to ao team show, design 4.9d and 4.9e say it, and tests hold the check, the reply and the page. The reading matches where the home reads precheck (origin/<default>'s docs/cadence.toml). no_precheck is kept out of cannot_run, so stage starts are unchanged. I confirm the earlier three findings against the code, none blocking. 1. src/sessionorc/cadence.py sets_no_precheck falls through to the local branch on any why from precheck_command, not only a missing origin ref: an origin toml that does not parse, or a timed-out read, beside a stale local default branch with no precheck gives True, against 4.9d's 'a repo whose file cannot be read is not said to set none'. Cure: fall back only where origin/<branch> is not there. 2. board.default_branch raises board.Refused on a git that times out or cannot run; sets_no_precheck does not catch it, team_show.call calls it outside its UNREADABLE try (Refused is not in UNREADABLE), and switchover.teams does not catch it, so this advisory read can fail the whole team_show reply or the whole check. Cure: catch it and return False. 3. No test reads the no_precheck line in cli._team_show_prose; tests/test_cli_teams.py calls the function but never with the field, so reverting the cli.py line fails nothing, though 4.9d says the verb prints it.",
+   "by": "ao-shiftlead-protected-read-job-pr-5027",
+   "to": "merge",
+   "head": "4b87baf80dbee6973bf3bc1784b8dfbdc56eb226",
+   "at": "2026-11-29T16:05:14Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "4b87baf80dbee6973bf3bc1784b8dfbdc56eb226",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
