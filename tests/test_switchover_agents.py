@@ -5,6 +5,7 @@ move refuses while an agent still answers on the home's socket. Every systemctl 
 
 from __future__ import annotations
 
+import os
 import socket
 import subprocess
 
@@ -17,12 +18,15 @@ from shiftlead import switchover_move as sm
 class Systemctl:
     """`systemctl --user` with the agent's unit loaded or not, recording each call and failing a verb named."""
 
-    def __init__(self, loaded=True, fail=None, calls=None):
-        self.loaded, self.fail = loaded, fail
+    def __init__(self, loaded=True, fail=None, calls=None, serves=None):
+        self.loaded, self.fail, self.serves = loaded, fail, serves
         self.calls = calls if calls is not None else []
 
     def __call__(self, *args):
         self.calls.append(("systemctl", *args))
+        if args[:3] == ("show", "-p", "Environment"):  # the home it serves: this process's, unless `serves` names one
+            home = self.serves if self.serves is not None else os.environ.get("SHIFTLEAD_HOME", "")
+            return subprocess.CompletedProcess(args, 0, f"LANG=C.UTF-8 SHIFTLEAD_HOME={home}\n" if home else "", "")
         if args[0] == "show":
             return subprocess.CompletedProcess(args, 0, "loaded\n" if self.loaded else "not-found\n", "")
         if args[0] == self.fail:
@@ -182,3 +186,16 @@ def test_the_window_stops_and_starts_through_them_and_a_refused_second_reading_s
     verbs = [c[1] for c in calls if c[0] == "systemctl" and c[1] != "show"]
     assert verbs == ["stop", "start"]
     assert r.nodes["box"]["alive"] is True, "the node's agent is back too"
+
+
+def test_a_scratch_home_never_touches_the_unit_serving_the_default_home(nodes, short, monkeypatch):
+    """TD-2072 slice 10 review (the test audit's probe): a scratch home sets `SHIFTLEAD_HOME` to itself, so the unit's
+    home is read from the unit, whose environment names none for the default home."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(short))
+    calls = []
+    ctl = Systemctl(calls=calls, serves="")  # the live unit: no SHIFTLEAD_HOME, so the default home
+    sm.agents_stop({}, home=short, systemctl=ctl)
+    sm.agents_start({}, home=short, systemctl=ctl)
+    assert not [c for c in calls if c[1] in ("stop", "start")], "the live agent is neither stopped nor started"
+    sm.agents_stop({}, home=short, systemctl=Systemctl(calls=calls, serves=str(short)))
+    assert ("systemctl", "stop", sm.AGENT_UNIT) in calls, "a unit that serves this very home is stopped"
