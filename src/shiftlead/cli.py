@@ -5748,23 +5748,24 @@ def _ssh_reports() -> dict[str, bool | None]:
 def _switch_over_aggregate(roots: list[Any], keep: pathlib.Path | None = None) -> Any:
     """`ao org`'s aggregate for the move: the repos' teams added to the org file's, a team placed on another host
     having that host's registry asked once in this run and kept. With `keep` (the window's home) what a registry
-    answered is kept beside the window's journal too (`switchover_move.keep_asked`), and read back before asking,
-    so a run resumed with the host agents stopped lands such a team as the first run did (TD-2395)."""
+    answered is kept beside the window's journal too (`switchover_move.keep_asked`), and read back where the registry
+    cannot be asked (the host agents stopped), so a run resumed then lands such a team as the first run did; an ask
+    that answers is always taken over a kept answer, so a cure made between runs is read (TD-2395, TD-2390)."""
     from shiftlead import switchover_move as sm
 
     asked: dict[str, list[str]] = {}
     via = teamrun.repos_via(call_sync)
 
     def repos_of(name: str) -> list[str]:
-        kept = sm.asked_repos(keep) if keep is not None else {}
-        if name in kept:
-            return kept[name]
         if name not in asked:
             try:
                 asked[name] = via(name)
             except OSError as e:
-                past = sm.unasked_way_past(name, keep) if keep is not None else None
-                raise OSError(f"{e}; {past}" if past else str(e)) from e
+                kept = sm.asked_repos(keep) if keep is not None else {}
+                if name not in kept:
+                    past = sm.unasked_way_past(name, keep) if keep is not None else None
+                    raise OSError(f"{e}; {past}" if past else str(e)) from e
+                asked[name] = kept[name]
         if keep is not None:  # an answer asked before the journal began (a fresh home's first reading) is kept now
             sm.keep_asked(name, asked[name], keep)
         return asked[name]

@@ -181,7 +181,7 @@ def unasked_way_past(host: str, home: Path | None = None) -> str | None:
         return f"this window kept no answer of {host}'s registry: run ao switch-over undo, then begin a new window"
     return (
         f"this window kept no answer of {host}'s registry: write the checkout's path on {host} under the repo's "
-        "heading in org.yml, then run ao switch-over move again"
+        "heading in org.yml (a project's `repos:`, added where the repo has none), then run ao switch-over move again"
     )
 
 

@@ -611,6 +611,12 @@ def test_a_resumed_switch_over_lands_a_placed_team_where_the_first_run_did(world
     resumed = cli._switch_over_aggregate(roots, keep=home)(cli.orgmod.load(home / "org.yml"))
     assert resumed.teams["alpha-grind"].host == "devenv" and not resumed.unlanded, "read from the kept answer"
     assert resumed.checkouts["alpha"]["devenv"] == first.checkouts["alpha"]["devenv"] == Path("/work/alpha")
+    moved = {"host_repos": ["/cured/alpha"]}
+    monkeypatch.setattr(cli, "call_sync", lambda method, **kw: {"repos": moved[method]})
+    cured = cli._switch_over_aggregate(roots, keep=home)(cli.orgmod.load(home / "org.yml"))
+    assert cured.checkouts["alpha"]["devenv"] == Path("/cured/alpha"), "a registry that answers is read over the kept"
+    assert sm.asked_repos(home) == {"devenv": ["/cured/alpha"]}, "and kept in its place"
+    monkeypatch.setattr(cli, "call_sync", stopped)
     unkept = cli._switch_over_aggregate(roots)(cli.orgmod.load(home / "org.yml"))
     assert "alpha-grind" in unkept.unlanded, "a run that keeps nothing asks, and with the agents stopped cannot land it"
     sm.Journal("h", "2026-11-30T00:00:00Z", []).save(sm.journal_file(home))
