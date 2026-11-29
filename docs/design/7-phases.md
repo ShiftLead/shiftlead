@@ -10,19 +10,21 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    prompt can be answered from the browser.
    **Built**, and the success test passes. Also built here, ahead of phase 5: the `ao --skill`
    text (TD-019). Attachments (TD-002): Attach, drop and paste, for a
-   session on this host. **Not built:** the phone layout (TD-003).
+   session on this host. The phone layout (§4.5 *Phone layout*, TD-003; its parts TD-1299, TD-1300 and
+   TD-1301): the Sessions page in one column of cards and the narrow Focus. **Not built:** the layout's
+   Due strip, which is phase 4's.
 2. **Second host.** `hosts.yml`, the **home and node** split (§4.4a; it replaces a hub-and-spoke
    ssh transport at about the same cost): the `host` field and `id@host` addresses, home and
    node modes, the multiplexed node→home link over ssh, nodes reporting records and executing
    acts the home gates, the UI talking to the home. herdr does not replace this step
    ([ADR](../decisions/2026-09-10-herdr-spike.md)).
-   **Built:** home and node modes, the link, and a container node on the home's machine
-   (§4.4a *A container node*). **Not built:** a machine node in use — the VPS or laptop added
+   **Built:** home and node modes, the link, a container node on the home's machine
+   (§4.4a *A container node*), and the phone's route in (§4.5b: the route port and `ao connect`,
+   Tailscale first, TD-647 and TD-648). **Not built:** a machine node in use — the VPS or laptop added
    as a node and a session started there from the UI, mail from a laptop worker to its kmaster
    manager through a laptop sleep, the laptop closed for an hour with the session still there
-   (TD-057); the phone's route in (§4.5b: the route port and `ao connect`, Tailscale first,
-   TD-647 and TD-648) and the phone layout (Sessions + narrow Focus); the terminal over the link; attachment upload over ssh (drag
-   and drop, picker, paste — the copy path is the same plumbing).
+   (TD-057); the terminal over the link; attachment upload over ssh (drag and drop, picker, paste —
+   the copy path is the same plumbing).
 3. **tdgrind migration.** Port tdgrind's supervisor into policies (§6) driven by samscrape's
    `.shiftlead.yml`; run both side by side for one window with tdgrind's cron disabled and the
    host agent's policies enabled; compare `tdgrind runs` reports against shiftlead run logs;
@@ -49,7 +51,9 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    adapter*, TD-112; designed, built by TD-785 and TD-786), and the adapter conformance suite every
    adapter passes (§4.3, TD-784, built first); a third, Grok Build, hook-fed (§4.3 *The third adapter*,
    TD-1550; designed, built by TD-1637). Publish to PyPI, write the
-   adapter-author guide. **Not started**, except that `ao --skill` and `ao team --skill` are
-   built; what remains of TD-019 here is offering to install the skill from the New session
-   flow.
+   adapter-author guide.
+   **Built:** the conformance suite (`tests/conformance/`), the Gemini CLI adapter and the Grok Build
+   adapter (`src/shiftlead/adapters/gemini/`, `src/shiftlead/adapters/grok/`), and `ao --skill` and
+   `ao team --skill`. **Not built:** publishing to PyPI, the adapter-author guide, and what remains of
+   TD-019 here, offering to install the skill from the New session flow.
 
