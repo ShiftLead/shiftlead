@@ -5760,7 +5760,11 @@ def _switch_over_aggregate(roots: list[Any], keep: pathlib.Path | None = None) -
         if name in kept:
             return kept[name]
         if name not in asked:
-            asked[name] = via(name)
+            try:
+                asked[name] = via(name)
+            except OSError as e:
+                past = sm.unasked_way_past(name, keep) if keep is not None else None
+                raise OSError(f"{e}; {past}" if past else str(e)) from e
         if keep is not None:  # an answer asked before the journal began (a fresh home's first reading) is kept now
             sm.keep_asked(name, asked[name], keep)
         return asked[name]

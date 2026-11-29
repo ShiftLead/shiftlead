@@ -338,3 +338,109 @@ def test_a_rehearsal_reads_a_container_nodes_login_folders_where_they_are_on_the
         )  # fmt: skip
     assert "host box: the keys claude-code:a, claude-code:b are signed in as one account" in str(e.value)
     assert node.parent / "profiles" / "a" in seen and not any(p.is_relative_to(tmp_path / "copy") for p in seen)
+
+
+def _placed(today, tmp_path, monkeypatch) -> dict:
+    """TD-2390: `today` with a second team, `far`, from a registered repo's file, which `place:` puts on the ssh node
+    `n`, whose registry the home's host agent answers only while the agents run; `n` reports `switched` as `state`
+    says. Returns that state: `up` (the agents run), `switched`."""
+    h, calls = today
+    repo = tmp_path / "farrepo"
+    repo.mkdir()
+    (repo / ".shiftlead.yml").write_text(
+        yaml.safe_dump({"teams": {"far": {"manager": {"role": "person"}, "members": [{"role": "grinder"}]}}})
+    )
+    (h / "repos.txt").write_text(f"{repo}\n")
+    org = yaml.safe_load((h / "org.yml").read_text())
+    (h / "org.yml").write_text(yaml.safe_dump({**org, "place": {"far": "n"}}))
+    doc = yaml.safe_load((h / "switch-over" / "answers.yml").read_text())
+    doc["teams"]["far"] = doc["teams"]["grind"]
+    (h / "switch-over" / "answers.yml").write_text(yaml.safe_dump(doc))
+    monkeypatch.setattr(cli.hosts, "nodes", lambda: {"n": {}})
+    state = {"up": True, "switched": True}
+
+    def agent(method, **kw):
+        if not state["up"]:
+            raise cli.AgentError("the host agent is stopped")
+        if method == "host":
+            return {"links": {"n": {"up": True, "switched": state["switched"]}}}
+        if method == "host_repos" and kw.get("host") == "n":
+            return {"repos": ["/w/farrepo"]}
+        return {}
+
+    def stop(**kw):
+        calls.append("stop")
+        state["up"] = False
+
+    def start(**kw):
+        calls.append("start")
+        state["up"] = True
+
+    monkeypatch.setattr(cli, "call_sync", agent)
+    monkeypatch.setattr(sm, "agents_stop", stop)
+    monkeypatch.setattr(sm, "agents_start", start)
+    return state
+
+
+def _once(monkeypatch, name: str, why: str) -> None:
+    """`sm.<name>` raising `OSError(why)` on its first call, then as it was."""
+    was = getattr(sm, name)
+    left = [1]
+
+    def failing(*a, **kw):
+        if left:
+            left.pop()
+            raise OSError(why)
+        return was(*a, **kw)
+
+    monkeypatch.setattr(sm, name, failing)
+
+
+@pytest.mark.parametrize("fail", ["step 2 refuses", "step 3 fails", "step 4 fails"])
+def test_a_move_with_a_placed_team_that_stopped_once_finishes_when_run_again(
+    today, tmp_path, monkeypatch, capsys, fail
+):
+    """TD-2390 (§4.9e *The window*): a team placed on another host is landed from what that host's registry answered
+    at the window's first reading, kept beside the journal, so a move that refused once at step 2, or failed once at
+    step 3 or step 4, finishes when run again, though a run made with the agents stopped cannot ask the registry, and
+    lands the team where a straight run does."""
+    h, calls = today
+    state = _placed(today, tmp_path, monkeypatch)
+    if fail == "step 2 refuses":
+        state["switched"] = False
+    elif fail == "step 3 fails":
+        _once(monkeypatch, "agents_stop", "the unit did not stop")
+    else:
+        _once(monkeypatch, "back_up", "disk full")
+    assert cli.main(["switch-over", "move"]) == 1
+    capsys.readouterr()
+    state["switched"] = True
+    if fail == "step 4 fails":
+        assert not state["up"], "the failed step leaves the agents stopped"
+    assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
+    assert json.loads(sm.journal_file(h).read_text())["done"] == list(sm.STEPS)
+    settings = yaml.safe_load((h / "settings.yml").read_text())
+    assert settings["cut_over"] and "far" in settings["teams"], settings
+    assert state["up"] and calls[-1] == "start"
+
+
+@pytest.mark.parametrize("fail", ["step 3 fails", "step 4 fails"])
+def test_a_move_that_kept_no_answer_of_a_placed_teams_host_names_the_way_past(
+    today, tmp_path, monkeypatch, capsys, fail
+):
+    """TD-2390 (§4.9e *The window*): a window that kept no answer of a placed team's host (one begun before the answers
+    were kept) refuses with the agents stopped naming the way past: before the backup, the checkout's path in
+    `org.yml`; after it, an undo and a new window."""
+    h, _ = today
+    _placed(today, tmp_path, monkeypatch)
+    _once(monkeypatch, "agents_stop" if fail == "step 3 fails" else "back_up", "no")
+    assert cli.main(["switch-over", "move"]) == 1
+    capsys.readouterr()
+    sm.asked_file(h).unlink()
+    assert cli.main(["switch-over", "move"]) == 1
+    err = capsys.readouterr().err
+    assert "this window kept no answer of n's registry" in err
+    if fail == "step 3 fails":
+        assert "write the checkout's path on n under the repo's heading in org.yml" in err and "undo" not in err
+    else:
+        assert "run ao switch-over undo, then begin a new window" in err
