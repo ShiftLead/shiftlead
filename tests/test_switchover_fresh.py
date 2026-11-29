@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 
 import pytest
 import yaml
@@ -99,8 +100,9 @@ def test_rehearse_on_a_fresh_home_runs_with_no_answers_and_changes_nothing(fresh
         {"org.yml": {"teams": {"grind": {"repo": "r", "manager": {"role": "person"}, "members": []}}}},
         {"org.yml": {"director": {}}},
         {"profiles.yml": {"profiles": {"p": {"config_dir": "/tmp/claude-p"}}}},
+        {"profiles.yml": {"profiles": {"default": {}}}},
     ],
-    ids=["a team", "a director", "a declared profile"],
+    ids=["a team", "a director", "a declared profile", "a declared default with nothing set"],
 )
 def test_a_home_with_a_team_a_director_or_a_profile_is_not_fresh_and_wants_the_answers(fresh, shape, capsys):
     h, calls = fresh
@@ -111,3 +113,42 @@ def test_a_home_with_a_team_a_director_or_a_profile_is_not_fresh_and_wants_the_a
     assert cli.main(["switch-over", "move"]) == 1
     assert "answers" in capsys.readouterr().err
     assert calls == [] and not sm.journal_file(h).exists(), "refused before any journal"
+
+
+def _state(h):
+    out = {n: (h / n).read_text() if (h / n).is_file() else None for n in ("logins.yml", "settings.yml", "host.json")}
+    out["done"] = json.loads(sm.journal_file(h).read_text())["done"]
+    return out
+
+
+@pytest.mark.parametrize("at", ["back_up", "host_logins", "home_settings", "teams_stopped", "marker"])
+def test_a_fresh_window_killed_at_each_step_ends_where_a_straight_run_ends(fresh, tmp_path, monkeypatch, at):
+    h, _calls = fresh
+    assert cli.main(["switch-over", "move"]) == 0
+    straight = _state(h)
+    for f in list(h.iterdir()):
+        if f.name != "repos.txt":
+            shutil.rmtree(f) if f.is_dir() else f.unlink()
+
+    real = getattr(sm, at)
+    monkeypatch.setattr(sm, at, lambda *a, **k: (_ for _ in ()).throw(OSError("killed")))
+    assert cli.main(["switch-over", "move"]) == 1
+    assert sm.fresh_window(h / "switch-over" / "answers.yml", h), "the journal holds the fresh reading"
+    monkeypatch.setattr(sm, at, real)
+    assert cli.main(["switch-over", "move"]) == 0
+    assert _state(h) == straight
+
+
+def test_a_container_node_with_profiles_keeps_a_home_from_being_fresh(tmp_path):
+    from types import SimpleNamespace
+
+    from shiftlead import switchover
+
+    org = SimpleNamespace(director=None)
+    node = tmp_path / "nodes" / "c1"
+    (node / "home").mkdir(parents=True)
+    nodes = {"c1": SimpleNamespace(node_dir=node)}
+    gone = tmp_path / "none.yml"
+    assert switchover.fresh(gone, gone, [], org, nodes=nodes)
+    (node / "home" / "profiles.yml").write_text("profiles: {}\n")
+    assert not switchover.fresh(gone, gone, [], org, nodes=nodes)

@@ -86,6 +86,13 @@ def wrote_dir(home: Path | None = None) -> Path:
 NO_ANSWERS = "none"  # the journal's answers on a fresh home's window, moved with no answers file (no hash is this)
 
 
+def fresh_window(answers: Path, home: Path | None = None) -> bool:
+    """Whether a window begun on a fresh home stands here: its journal holds `NO_ANSWERS` and no answers file has been
+    written since. A resume takes this as the fresh reading it began with, whatever a reading made now would say."""
+    journal = Journal.load(journal_file(home))
+    return journal is not None and journal.answers == NO_ANSWERS and not answers.exists()
+
+
 def answers_hash(path: Path) -> str:
     """The answers file's hash, as the journal holds it: of its bytes, so any edit changes it."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -149,11 +156,12 @@ def run(
     moved with no answers file, the journal holding `NO_ANSWERS` for its hash, so an answers file written under the
     window refuses the resume as a changed one does."""
     path = journal_file(home)
+    journal = Journal.load(path)
+    fresh = fresh or fresh_window(answers, home)
     try:
         digest = NO_ANSWERS if fresh and not answers.exists() else answers_hash(answers)
     except OSError as e:
         raise MoveError(f"the answers file {answers} cannot be read ({e}): run ao switch-over check --answers") from e
-    journal = Journal.load(path)
     if journal is not None and UNDOING in journal.done:
         raise MoveError(
             "an undo of this window stopped part way, so its files are half put back: run ao switch-over undo again "
@@ -745,6 +753,7 @@ def reading_at(
         profiles_at=lambda p: profiles_read(p, home),
         salt=salt,
         adapter_of=adapter_of,
+        profiles_path=root / PROFILES,
     )
 
 
@@ -893,7 +902,7 @@ def rehearse(
     def nothing() -> None:
         return None
 
-    fresh = not copied.exists() and at(into).fresh
+    fresh = not copied.exists() and at(into).fresh  # a copy's window is begun afresh, never resumed
     steps = window(
         copied, lambda: at(into), at, nothing, nothing, host=host, home=into, nodes=at_copy, salt=salt,
         adapter_of=adapter_of, fresh=fresh,

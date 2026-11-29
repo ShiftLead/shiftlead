@@ -5797,8 +5797,8 @@ def _switch_over_window(answers: pathlib.Path) -> tuple[list[Any], bool]:
     def say(line: str) -> None:
         print(line, file=sys.stderr)
 
-    fresh = False
-    if not answers.exists():
+    fresh = sm.fresh_window(answers)  # a window begun fresh resumes fresh, read from its journal
+    if not fresh and not answers.exists():
         try:
             fresh = read().fresh
         except Exception:  # noqa: BLE001 — a reading that fails here is step 1's to tell, as the check tells it
