@@ -104,6 +104,35 @@ def flow_now(root: Path | str, name: Any) -> tuple[str | None, tuple[str, ...]]:
     return text, tuple(checked.problems)
 
 
+def switched_org(
+    org: orgmod.Org, teams: Mapping[str, Mapping[str, Any]], checkouts: Mapping[str, Collection[str]]
+) -> orgmod.Org:
+    """The org the stage pass reads (§4.9d *How each one runs*, TD-2403): `org.yml`'s, with each switched team in
+    `teams` defined from its `settings.yml` entry — its repo and host the setting's, never a first-shape
+    definition's; a definition of the same name keeps only its members' lines, which a stage's launch reads — and
+    the repo's checkout on each host in `checkouts` (the home's registry and each node's) where `org.yml` names none
+    and the host holds one alone, as a team start finds it (`orgmod.host_checkout`). A team made by **+ New team**,
+    or one whose repo's `teams:` block is gone, has no definition anywhere else."""
+    got = org.copy()
+    for name, entry in sorted(teams.items()):
+        repo = str(entry.get("repo") or "").strip()
+        if not repo:
+            continue
+        host = str(entry.get("host") or "")
+        flow = str(entry.get("flow") or "")
+        was = got.teams.get(name)
+        got.teams[name] = (
+            dataclasses.replace(was, repo=repo, host=host, flow=flow)
+            if was is not None
+            else orgmod.TeamDef(name=name, repo=repo, host=host, flow=flow)
+        )
+        for at, held_at in checkouts.items():
+            found = [str(p) for p in held_at]
+            if got.checkout(repo, at) is None and len(found) == 1:
+                got.checkouts.setdefault(repo, {})[at] = Path(found[0])
+    return got
+
+
 def _reach(
     call: Callable[..., Any],
     root: Path,
@@ -117,8 +146,9 @@ def _reach(
     """`team`'s `Reach`: the repo's one gate and land, kept between passes, and the session half through the host
     agent's `call`, launching from `doc`, the flow the pass runs — the last good copy while the team's flow fails its
     check (§4.9c). A stage's own brief is read from the flow's directory as found now; with no flow file found, only
-    a standard brief can be read, so a stage naming its own fails its start. A team the org does not define can start
-    nothing (the launch on a login is TD-2068's); its holders are still claimed and ended through the home. `org`
+    a standard brief can be read, so a stage naming its own fails its start. A switched team is defined by its
+    setting (`switched_org`); one the org cannot be read for can start nothing, and its holders are still claimed and
+    ended through the home. `org`
     reads the org once per pass, at the first team that asks."""
     if kept.gate_land is None:
         kept.gate_land = stage_merge.gate_and_land(root)
@@ -228,7 +258,7 @@ def run(
     def org() -> orgmod.Org | None:
         if not held:
             try:
-                held.append(orgmod.load())
+                held.append(switched_org(orgmod.load(), teams, checkouts))
             except Exception:  # noqa: BLE001 — an unreadable org starts nothing; holders are still claimed and ended
                 log.exception("the org could not be read for the stage pass of %s", root)
                 held.append(None)

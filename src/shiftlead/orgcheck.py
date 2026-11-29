@@ -12,7 +12,7 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
-from sessionorc import board, defs, gitinfo, paths
+from sessionorc import board, defs, gitinfo, paths, teamstore
 from sessionorc import settings as settings_mod
 from shiftlead import flowdefs, repoconfig, teamrun, teams
 from shiftlead import org as orgmod
@@ -392,7 +392,8 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
     for line in team_lacks(org, here, readings or {}, stand_in):
         lack(line)
     for name in sorted(settings_mod.teams(settings or {})):
-        if name not in org.teams and name not in org.refused:
+        # a switched team is defined by its setting (§4.9d), so made by + New team or kept past its repo's `teams:`
+        if name not in org.teams and name not in org.refused and not teamstore.switched(settings or {}, name):
             lack(
                 f"settings.yml: teams.{name} — no definition names a team {name!r} (a repo renamed its team?); "
                 "its settings are read by nothing"

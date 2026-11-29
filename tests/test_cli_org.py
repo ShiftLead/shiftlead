@@ -200,6 +200,16 @@ def test_a_settings_team_no_definition_names_is_lacking(world, capsys):
     assert got["lacks"][0].startswith("settings.yml: teams.old — no definition names a team 'old'")
 
 
+def test_a_switched_team_no_definition_names_is_not_lacking(world, capsys):
+    # TD-2403: a switched team is defined by its setting, so one made by + New team, or kept past its repo's
+    # `teams:` block, is fine
+    _, home, _ = world
+    kept = {"alpha-grind": {"reserve": 5}, "sw-team": {"repo": "alpha", "flow": "build-review"}}
+    (home / "settings.yml").write_text(yaml.safe_dump({"teams": kept}))
+    _code, got = check(capsys)
+    assert not [x for x in got["lacks"] if "sw-team" in x]
+
+
 def test_a_profile_not_held_a_missing_brief_and_a_place_on_no_linked_host_are_each_lacking(world, capsys):
     tmp_path, home, org = world
     teams_ = {
