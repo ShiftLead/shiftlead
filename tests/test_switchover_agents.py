@@ -199,3 +199,68 @@ def test_a_scratch_home_never_touches_the_unit_serving_the_default_home(nodes, s
     assert not [c for c in calls if c[1] in ("stop", "start")], "the live agent is neither stopped nor started"
     sm.agents_stop({}, home=short, systemctl=Systemctl(calls=calls, serves=str(short)))
     assert ("systemctl", "stop", sm.AGENT_UNIT) in calls, "a unit that serves this very home is stopped"
+
+
+# TD-2387 (the test audit of #4956 and #4963): the parts of steps 3 and 9 a change could break with every test above
+# still passing.
+
+
+def test_the_stop_and_the_start_given_no_nodes_read_this_hosts_container_nodes(nodes, tmp_path, monkeypatch):
+    """The form the home's move and undo use: no `nodes`, so the container nodes are read from `hosts.yml`."""
+    monkeypatch.setattr(containers, "container_nodes", lambda: nodes)
+    r = _docker([])
+    sm.agents_stop(home=tmp_path / "home", runner=r, systemctl=Systemctl())
+    assert r.nodes["box"]["alive"] is False, "the running node's agent is stopped"
+    sm.agents_start(home=tmp_path / "home", runner=r, systemctl=Systemctl())
+    assert r.nodes["box"]["alive"] is True, "and started again"
+
+
+def test_a_nodes_agent_is_stopped_and_started_as_its_remote_user(nodes, tmp_path):
+    definition = nodes["box"].config
+    definition.parent.mkdir(parents=True)
+    definition.write_text('{"remoteUser": "dev"}\n')
+    calls = []
+    r = _docker(calls)
+    sm.agents_stop(nodes, home=tmp_path / "home", runner=r, systemctl=Systemctl())
+    sm.agents_start(nodes, home=tmp_path / "home", runner=r, systemctl=Systemctl())
+    execs = [c for c in _execs(calls) if "cid-box" in c]
+    assert any("kill $p" in c[-1] for c in execs) and any("-d" in c for c in execs), "both a stop and a start"
+    assert all(c[c.index("-u") + 1] == "dev" for c in execs), execs
+
+
+def test_an_agent_still_answering_once_the_unit_is_stopped_refuses_the_step(short):
+    """A unit that serves the home stops cleanly, yet an agent answers on its socket: one the unit does not run."""
+    calls = []
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(str(short / "agent.sock"))
+    listener.listen(1)
+    try:
+        with pytest.raises(sm.MoveError, match="a host agent still answers on"):
+            sm.agents_stop({}, home=short, systemctl=Systemctl(calls=calls, serves=str(short)))
+    finally:
+        listener.close()
+    assert ("systemctl", "stop", sm.AGENT_UNIT) in calls, "the unit was stopped first"
+
+
+def test_systemctl_is_run_for_the_users_own_manager(monkeypatch):
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(sm.subprocess, "run", run)
+    sm._systemctl("stop", sm.AGENT_UNIT)
+    assert seen == [["systemctl", "--user", "stop", sm.AGENT_UNIT]]
+
+
+def test_a_unit_whose_home_cannot_be_read_refuses_rather_than_reads_as_the_default_home():
+    def systemctl(*args):
+        if args[:3] == ("show", "-p", "Environment"):
+            return subprocess.CompletedProcess(args, 1, "", "Failed to connect to bus\n")
+        return subprocess.CompletedProcess(args, 0, "loaded\n", "")
+
+    with pytest.raises(sm.MoveError, match="which home shiftlead-agent.service serves cannot be read: Failed to"):
+        sm._unit_home(systemctl)
+    with pytest.raises(sm.MoveError, match="cannot be read"):
+        sm.agents_stop({}, home=sm.paths.DEFAULT_HOME.expanduser(), systemctl=systemctl)
