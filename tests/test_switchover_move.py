@@ -243,12 +243,13 @@ def _plans():
     ]
 
 
-def _six(home, director=True):
+def _six(home, director=True, answers=None):
     (home / "settings.yml").write_text(SETTINGS)
     (home / "org.yml").write_text(
         ORG if director else ORG.replace("director: {profile: grind, brief: director.md}\n", "")
     )
-    answers = {"teams": {"ao-grind": {"schedule_login": "claude-code:paul"}}}
+    if answers is None:
+        answers = {"teams": {"ao-grind": {"schedule_login": "claude-code:paul"}}}
     sm.home_settings(
         _plans(),
         SetPlan({"tech-lead": "opus", "sweeper": "sonnet"}, ["claude-code:paul"], director=director),
@@ -283,6 +284,16 @@ def test_step_six_writes_every_team_whole_from_the_answers_keeping_its_running_s
     assert doc["teams"]["gone"] == {"flow": "td", "reserve": 5}, "a team the plans do not name is left as it is"
     read = settings_mod.parse_team(doc["teams"]["ao-grind"], drop=True, switched=True)
     assert read["schedule"]["login"] == "claude-code:paul", "the reader takes the schedule as a switched team's"
+
+
+def test_step_six_with_no_schedule_login_drops_the_schedules_profile_and_names_no_login(home):
+    """§4.9e *The answers file*, §4.9d (TD-2358 item 4): the person took the suggested `schedule_login` out, so the
+    schedule keeps no `profile:` and names no `login:`, and starts on the first login of the team's list."""
+    _six(home, answers={"teams": {"ao-grind": {}}})
+    doc = settings_mod.load(home / "settings.yml")
+    assert doc["teams"]["ao-grind"]["schedule"] == {"start": "reset", "window": "five_hour"}
+    read = settings_mod.parse_team(doc["teams"]["ao-grind"], drop=True, switched=True)
+    assert "profile" not in read["schedule"] and "login" not in read["schedule"]
 
 
 def test_step_six_writes_the_built_in_set_and_drops_the_sweeps_profile(home):
