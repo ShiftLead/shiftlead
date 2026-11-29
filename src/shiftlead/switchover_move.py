@@ -898,10 +898,14 @@ def window(
 
     def logins_step(_journal: Journal) -> None:
         if (got := doc()) is None and fresh:
-            if (written := root / PROFILES).is_file():  # the home was fresh when the window began, and is not now
+            # the home was fresh when the window began, so no profiles file stood on it or on a container node
+            written = [str(w / PROFILES) for w in (root, *node_homes.values()) if (w / PROFILES).is_file()]
+            if written:
+                one = len(written) == 1
                 raise MoveError(
-                    f"{written} was written during this window, begun on a fresh home, and is left as it is: run ao "
-                    "switch-over undo and begin a new window, or remove it and run ao switch-over move again"
+                    f"{', '.join(written)} {'was' if one else 'were'} written during this window, begun on a fresh "
+                    f"home, and {'is left as it is' if one else 'are left as they are'}: run ao switch-over undo and "
+                    f"begin a new window, or remove {'it' if one else 'them'} and run ao switch-over move again"
                 )
             host_logins([], root)
             return

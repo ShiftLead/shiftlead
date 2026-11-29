@@ -177,3 +177,32 @@ def test_a_profiles_file_written_under_a_fresh_window_refuses_step_5_and_is_left
     (h / "profiles.yml").unlink()  # one way on: remove it and run the move again
     assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
     assert calls == ["stop", "start"]
+
+
+def test_a_container_nodes_profiles_file_written_under_a_fresh_window_refuses_step_5(fresh, monkeypatch, capsys):
+    # TD-2401: a node's `profiles.yml` written after the backup is refused on and named, as the home's is
+    from types import SimpleNamespace
+
+    h, calls = fresh
+    node = h / "nodes" / "c1"
+    (node / "home").mkdir(parents=True)
+    monkeypatch.setattr(containers, "container_nodes", lambda: {"c1": SimpleNamespace(node_dir=node)})
+    written = "profiles:\n  mine: {tool: claude-code}\n"
+    back_up = sm.back_up
+
+    def then_written(*a, **k):
+        back_up(*a, **k)
+        (node / "home" / "profiles.yml").write_text(written)
+
+    monkeypatch.setattr(sm, "back_up", then_written)
+    assert cli.main(["switch-over", "move"]) == 1
+    err = capsys.readouterr().err
+    assert f"{node / 'home' / 'profiles.yml'} was written during this window, begun on a fresh home" in err
+    assert str(h / "profiles.yml") not in err, "only the file that stands is named"
+    assert (node / "home" / "profiles.yml").read_text() == written
+    assert not (h / "logins.yml").exists() and not (node / "home" / "logins.yml").exists()
+    assert json.loads(sm.journal_file(h).read_text())["done"] == ["check", "nodes", "stop", "back-up"]
+    assert calls == ["stop"]
+    (node / "home" / "profiles.yml").unlink()
+    assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
+    assert calls == ["stop", "start"]
