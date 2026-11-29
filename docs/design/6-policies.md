@@ -2193,21 +2193,25 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   prechecking — a **forward promote**, which writes no hold. `auto` itself is unchanged: it promotes main's
   head alone (Paul: changing `auto` to promote a green commit behind the head is out of scope for now).
   - **What is kept.** `~/.shiftlead/promotes/<repo>/green.json`, `{sha, at}`: the commit and when its green
-    verdict was read. A readings' pass writes it when the checks on main's head read `green`, and for the
-    commit `precheck.json` names (*The precheck on main*) once that commit is not main's head, its run has
-    ended and the file carries no **`verdict`** yet: the pass reads that commit's checks with `read_checks` —
+    verdict was read, written only where the reading's `precheck` is not None (the repo sets `precheck`). A
+    readings' pass writes it when the checks on main's head read `green`, and for the commit `precheck.json`
+    names (*The precheck on main*) once that commit is not main's head, its run has ended (the file's `pid`
+    set and the process gone, as `precheck_on_main` tests it: the read is made inside `precheck_on_main`,
+    after it writes `exit` and before it may start a new run) and the file carries no **`verdict`** yet: the pass reads that commit's checks with `read_checks` —
     the fold main's head is read with, the precheck rule among it, through a keyword of its own
     (`rule=True`, `keep=False`): the precheck rule is read, and main's kept state, `_seen` and `_jobs`, is
     neither read nor replaced, as a rollback's read leaves it — writes what it read onto `precheck.json` as
     `verdict`, and writes `green.json` where it read `green`. Every verdict is written, `pending`, `failed`
     and an `unknown` whose `precheck` is `absent` among them, so each run's commit is read once; only a read
-    that was never made — `read_checks`' fourth part `unread`, a `gh` call that failed — writes none, and the
+    that was never made — `read_checks`' fourth part `unread`, a `gh` call that failed — writes none, and
+    so does a `precheck` of `absent` for a run whose `exit` is 0, since its status may not yet show, and the
     next pass reads it again, until a new run replaces `precheck.json`: a run's verdict a failed `gh` kept
     unread past that is lost (accepted: the newer run's commit, if it passes, is the newer green). The read is
     made before a new run's start replaces `precheck.json`, on the same pass, and never holds that start back:
     one more status read for each run of the home's on main, never one for each commit of `live..main`. A write
     replaces the file only where its commit is a descendant of the file's (`git merge-base --is-ancestor`),
-    so a verdict read late never moves it back, and never where its commit is the file's own, so `at` is when
+    so a verdict read late never moves it back (a commit neither side of the other, after a history rewrite of
+    main, replaces it), and never where its commit is the file's own, so `at` is when
     that commit was first read green. Only the home's own runs on main are read: a repo without
     `precheck` keeps no file. The file is never cleaned: after a rollback or a promote past it, its commit is
     no longer in `pending`, and the reading reads no `green` from it.
@@ -2231,7 +2235,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     the commit is not in the fresh reading's `pending` (*`<sha7>` is not ahead of live*: live reached or
     passed it; *live unknown — <why>* where live is unread, so there is no `pending`); a rollback's hold
     stands (*live was rolled back to `<sha7>`: promote main's head, which ends the hold, or roll back with
-    `--sha`* — a green press would end the hold, *The hold*, without reaching main's head); its checks, read
+    `--sha`* — a green press would end the hold, *The hold*, without reaching main's head; reached only from a
+    page read before the hold or from `ao promote --green`, since the reading carries no `green` under a hold); its checks, read
     again with `read_checks` with the precheck rule (`rule=True`, `keep=False`, as the file's read is), are
     not `green` or carry no `cadence/precheck` that succeeded (*checks on `<sha7>` are <verdict>*: unlike the plain press it never goes through (2), since a commit that is not green is what
     `--sha` is for); with no commit given, the reading carries no `green` (*main's head is green — ao promote* where it
@@ -2248,10 +2253,13 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     `live..<sha>`) and `green: true`. **It keeps a failure whose `blocks` is not its own commit** (a flag
     of `start`'s): every other start clears a failure standing (TD-1554), since a press of a commit is the
     person's word on that commit, but a press of the green commit says nothing of main's head, so a failure
-    at main's head still keeps `auto` off that head until main moves past it. It writes no `held.json`, so
+    at main's head still keeps `auto` off that head until main moves past it; and where the green run fails
+    while such a failure stands, `failed.json` keeps the standing one, the green run's failure told by its
+    *failed* note and its log alone. It writes no `held.json`, so
     `auto` goes on: with live at the green commit, `ahead_since`
     is when main first moved past it, which is commonly past `PROMOTE_MAX_WAIT` already, so `auto` promotes
-    main's head as soon as that head is green, without the settle. While the run is in flight the precheck on
+    main's head as soon as that head is green, without the settle — the Inbox row reads *promotes at the next
+    tick* once the press concludes, as expected. While the run is in flight the precheck on
     main starts nothing (precondition (3), *The precheck on main*, *When*); a run already going on main's head
     goes on, and a head no run has checked is checked on the pass after the press concludes. Its conclusion is
     any run's: `last.json` with `done`, the tag moved (*The live ref*), the note *promoted `<repo>` `<sha7>` — n
