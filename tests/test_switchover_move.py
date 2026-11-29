@@ -1628,3 +1628,59 @@ def test_the_backups_reading_after_step_five_finds_a_container_nodes_logins_in_t
     assert not (node / "profiles.yml").exists()
     got = sm.reading_at(sm.backup_dir(today), answers, host="h", repos=[], home=today, nodes=nodes)
     assert [lg.key for lg in got.node_made["box"]] == ["claude-code:box"]
+
+
+# TD-2388 (the test audit of #4961): an undo killed once the teams' record is back, the files a backup lacked, and the
+# commits of steps 5 and undo at a home that is a work tree.
+
+
+def test_an_undo_killed_once_the_teams_record_is_put_back_is_not_refused(home, tmp_path, monkeypatch):
+    """Killed after `host.json` is copied back, the home's teams read as started again: only the journal's `undo` lets
+    the half-restored home be undone."""
+    journal, before = _window(home, tmp_path, monkeypatch)
+
+    def killed(*_a, **_kw):
+        raise OSError("killed")
+
+    monkeypatch.setattr(sm.defs, "commit", killed)
+    with pytest.raises(OSError):
+        sm.undo(home, today="2026-11-29")
+    monkeypatch.undo()
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    assert (home / "host.json").read_bytes() == before["host.json"], "the teams' record is back as it was"
+    again = sm.Journal.load(sm.journal_file(home))
+    assert sm.UNDOING in again.done
+    assert sm.undo_refusal(again, ["ao-grind"], home=home) is None
+
+
+def test_undo_removes_each_file_the_backup_held_none_of(home):
+    (home / "settings.yml").write_text("teams: {}\n")
+    sm.back_up(home)
+    for name in ("org.yml", "hosts.yml", "profiles.yml"):
+        (home / name).write_text("{}\n")
+    sm.undo(home, today="2026-11-29")
+    for name in ("org.yml", "hosts.yml", "profiles.yml"):
+        assert not (home / name).exists(), name
+    assert (home / "settings.yml").read_text() == "teams: {}\n"
+
+
+def _subjects(home):
+    import subprocess
+
+    cp = subprocess.run(["git", "-C", str(home), "log", "--format=%s"], capture_output=True, text=True, check=True)
+    return cp.stdout.splitlines()
+
+
+def test_step_five_and_undo_each_commit_the_homes_definitions(home, tmp_path, monkeypatch):
+    from sessionorc import defs
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    (home / "profiles.yml").write_text("profiles: {grind: {adapter: claude-code}}\n")
+    assert defs.init(home)
+    sm.back_up(home)
+    sm.host_logins(_made(tmp_path), home)
+    assert _subjects(home)[0].startswith("switch-over: logins from profiles (claude-code:paul, gemini:reader)")
+    assert defs.clean(home / "logins.yml"), "logins.yml is committed as written"
+    sm.undo(home, today="2026-11-29")
+    assert _subjects(home)[0] == "switch-over: undone, the home put back from its backup"
+    assert defs.clean(home / "profiles.yml"), "profiles.yml is committed as put back"
