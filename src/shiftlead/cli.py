@@ -5857,7 +5857,7 @@ def _host_refusal(verb: str, args: argparse.Namespace) -> str | None:
     if not hosts.is_node():
         return "--host is an ssh node's own, run on it; on the home, run it without --host" if args.host else None
     if paths.home() == pathlib.Path(containers.INSIDE) / "home":
-        return f"this is a container node: the home's {verb} {'moves' if verb == 'move' else 'puts back'} it"
+        return f"this is a container node: the home's {verb} {'moves it' if verb == 'move' else 'puts it back'}"
     if not args.host:
         return f"this host is an ssh node: run ao switch-over {verb} --host here"
     return None

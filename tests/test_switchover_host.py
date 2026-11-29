@@ -127,3 +127,5 @@ def test_a_container_node_is_the_homes_to_move(node, monkeypatch, capsys):
     monkeypatch.setenv("SHIFTLEAD_HOME", f"{containers.INSIDE}/home")
     assert cli.main(["switch-over", "move", "--host"]) == 1
     assert "this is a container node: the home's move moves it" in capsys.readouterr().err
+    assert cli.main(["switch-over", "undo"]) == 1
+    assert "this is a container node: the home's undo puts it back" in capsys.readouterr().err
