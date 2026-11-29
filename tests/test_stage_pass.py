@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from sessionorc.client import AgentError, AgentUnavailable
-from sessionorc.models import Session
+from sessionorc.models import ProgressEntry, Session
 from shiftlead import stage_fetch, stage_pass, stage_size, stage_start
 from shiftlead.stage_acts import Act
 from shiftlead.stage_fetch import LedgerRead, RepoFacts, SessionsRead
@@ -394,6 +394,18 @@ def test_a_stranded_session_is_ended_on_its_second_pass_and_its_entry_waits(stor
     assert (first.seen, first.steps, world.ended) == (("a",), (), [])
     second = stage_pass.team_pass(store, repo_facts(store, row()), read, world.reach, local="home", before=first.seen)
     assert world.ended == ["a"] and second.steps == () and store.entry(TID) is None
+
+
+def test_a_finished_idle_session_is_ended_on_its_second_pass_and_holds_no_entry_back(store, read_as_given):
+    """TD-2489: a session that reported its part over and sits idle at its prompt is closed by the home."""
+    world = World()
+    s = stage_session()
+    s.state, s.progress = "idle", [ProgressEntry(ref=TID, status="done")]
+    read = SessionsRead({"a": s}, frozenset(), frozenset())
+    first = stage_pass.team_pass(store, repo_facts(store, row()), read, world.reach, local="home")
+    assert first.seen == ("a",) and world.ended == [] and [x.act.name for x in first.steps] == ["offer"]
+    stage_pass.team_pass(store, repo_facts(store), read, world.reach, local="home", before=first.seen)
+    assert world.ended[0] == "a"  # then the offer's own session, which this reading does not show
 
 
 def test_a_stranded_session_that_cannot_be_ended_is_tried_again(store, read_as_given):
