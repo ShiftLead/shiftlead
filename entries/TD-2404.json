@@ -2,17 +2,17 @@
  "id": "TD-2404",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2404",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2404",
  "pr": 5017,
- "entered_at": "2026-11-29T15:21:30Z",
+ "entered_at": "2026-11-29T16:01:30Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "000be34ec252343cff7c6158ba02e842ad85574e",
+   "head": "ba5f07268e95ddab0742086beac8274756a572b7",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T15:21:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ba5f072. docs/design/4.9e-switch-over.md, The runbook step 1: the `ao repo add --adopt` alternative does not work as written. Both points reproduced from this head with a scratch SHIFTLEAD_HOME and AGENT_CADENCE_REG_DIR pointed at it. 1. A follower of the sentence gets a failed pass (against Done when). On a fresh scratch home `ao repo add <repo> --adopt` exits 1: \"no agent-cadence checkout in the roster: clone ShiftLead/agent-cadence and add it first\". A non-default home reads only its own repos.txt (src/sessionorc/hosts.py default_repos_import), which is empty, and the sentence never says to put an agent-cadence checkout on it. Also, its add_repo RPC is person-only (src/sessionorc/agent_settings.py rpc_add_repo), so the session following the runbook would be refused after the PR is already open, unless it is run from the person's own shell. 2. \"so it registers the repo there\" is false for that route. It runs adopt in a throwaway clone under $TMPDIR (src/shiftlead/adopt.py scratch_clone). With the roster dir itself under a temp dir, agent-cadence's temp guard lets that clone through: after adopt.offer the scratch roster gained <tmp>/ao-adopt-*/repo2, a path already deleted, and not the repo. The repo reaches the roster only through the add_repo RPC (SHIFTLEAD_HOME/repos.txt, whatever AGENT_CADENCE_REG_DIR says), and the adoption PR must then be merged and pulled. The history line (docs/history/TD-2404.md) repeats the claim. Cure: name only `agent-cadence -C <agent-cadence clone> adopt <repo>` (verified: it registers the repo in $AGENT_CADENCE_REG_DIR/repos.txt, the scratch home's roster when that is the home), or spell out what the ao route needs and where each registration lands. Checked and right: `ledger.py --split` works on the freshly seeded v1 ledger; adopt seeds the board as a directory; a missing People: line does skip the stage pass and refuse an entry's stage end.",
+   "by": "ao-shiftlead-review-td-2404",
+   "to": "build",
+   "head": "ba5f07268e95ddab0742086beac8274756a572b7",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2404",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T15:56:15Z",
+    "ended": "2026-11-29T16:01:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1893109,
+      "cache_write": 116824,
+      "input": 40,
+      "output": 15776,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0038
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 14798,
+      "cache_read": 1125788,
+      "cache_write": 100988,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7771
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T16:01:30Z"
   }
  ],
  "intent": null,
