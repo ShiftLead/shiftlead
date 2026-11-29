@@ -2,17 +2,17 @@
  "id": "TD-2433",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2433",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2433",
  "pr": 5031,
- "entered_at": "2026-11-29T17:28:09Z",
+ "entered_at": "2026-11-29T18:22:30Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3c6b11a577dfc1f9da4ceff7ab041976d12d7c77",
+   "head": "4a2f18159548b919c9a67591ab708429d03c89e8",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T17:28:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4a2f18159548b919c9a67591ab708429d03c89e8. The phase 1, 2 and 5 moves hold: the cited entries are archived Resolved, and the New session form offers no skill install. Both points of the earlier review of 3c6b11a were taken up, but the fix for the first adds a false statement. 1 (blocking) docs/design/7-phases.md phase 4: \"the board's write-backs, built for the Inbox's and the Repo page's board rows: Snooze / Done, *Put on the board* (TD-140), Reply, ... the decide\". Put on the board is no board-row control and is not on the Repo page. \u00a74.5a *Inbox row: FYI* calls it \"the one door from mail to a board, on FYI rows only\" (a note, a closed question, a trail row), and TD-140's Resolved line says the same. In inbox_row.html put_btn is called only from the trail-row and fyi macros, never from the board macro; repo.html does not include board_add.html. Fix: name it apart, e.g. \"built: the board rows' Snooze / Done, Reply and answers (Inbox and Repo page), and Put on the board on the Inbox's FYI rows\". docs/history/TD-2433.md's second line repeats the claim (\"every board write-back built for the ... board rows ... Put on the board\") and needs the same correction; its \"every\" also leaves out Have a session do it (TD-1543, Resolved, drawn on board rows, writes a decide or a Done), so name it or drop \"every\". 2 (not blocking) phase 4 \"Not started, except ...\" still lists command-kind sessions as not started. The record kind and its adapter are built (CommandAdapter in src/sessionorc/adapters.py, create with adapter=\"command\", the Sessions filter's kind:command). \u00a74.5 screen 5 says only the specs, the page and its tab are unbuilt, and that the filter word is what shows today. No CLI or page starts one. 3 (not blocking) phase 3, lines this PR rewraps but does not correct: (a) \"the manager is a seat on call\" is the first shape only; this home was cut over on 2026-11-29 (TD-2073 log) and \u00a74.9d says \"there is no manager\" after the cut-over (both shapes stay in code until TD-2056). (b) \"The samscrape team is defined, its briefs ported from tdgrind\": samscrape's TD-483 (PR #1186, on its origin/main) removed the teams: block and deleted docs/briefs/; the team now comes from the home's settings and a flow. (c) \"tdgrind's cron still runs\": the crontab line is still there, but samscrape's infra/kmaster/crontab says tdgrind has been paused since 2026-09-10 (~/.tdgrind/PAUSE, present on this host) and the shiftlead grinders replaced it.",
+   "by": "ao-shiftlead-review-td-2433",
+   "to": "build",
+   "head": "4a2f18159548b919c9a67591ab708429d03c89e8",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2433",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T17:31:56Z",
+    "ended": "2026-11-29T18:22:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2697369,
+      "cache_write": 148116,
+      "input": 46,
+      "output": 19739,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3294
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 34,
+      "output": 18952,
+      "cache_read": 1857900,
+      "cache_write": 147234,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1501
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T18:22:30Z"
   }
  ],
  "intent": null,
