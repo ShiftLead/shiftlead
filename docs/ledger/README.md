@@ -19,7 +19,7 @@ Fields: Owner = designer | grinder | paul; Kind = build | design-first | live-ch
 ## TD-001: Short title of the problem
 **Priority:** High | Medium | Low
 **Added:** YYYY-MM-DD
-**Owner:** designer | grinder | paul | dev-cadence
+**Owner:** designer | grinder | paul
 **Kind:** build | design-first | live-check | evaluation | decision
 **Status:** Open
 
