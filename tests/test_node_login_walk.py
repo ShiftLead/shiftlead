@@ -173,6 +173,12 @@ async def test_a_node_none_of_whose_logins_offers_the_model_starts_nothing_and_t
         assert shown["cannot_run"] == "t cannot run build: no login in its list offers opus on laptop"
         assert await _start(home, tmp_path, hookstub, _got()) is None, "the mark stands: nothing is sent"
         assert not node.sessions
+    for _ in range(100):  # the node gone, its link goes down: the home keeps its earlier report (§4.9e step 2)
+        link = (await home.host_rpc())["links"]["laptop"]
+        if not link["up"]:
+            break
+        await asyncio.sleep(0.1)
+    assert (link["up"], link.get("switched")) == (False, True), link
 
 
 async def test_a_tech_lead_of_a_set_on_a_node_none_of_whose_logins_offers_its_model_marks_the_set(

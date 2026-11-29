@@ -12,8 +12,9 @@ reads the check and what stops and starts the agents; a step that fails once the
 stopped. `window` puts the nine steps in order for `run`, step 2 refusing on the ssh nodes' reports it is given and
 step 6 planning from the backup's files (`reading_at`), each step reading the answers at its own run. `agents_stop` and
 `agents_start` are the host agents' own stop and start, the home's unit and each running container node's agent.
-Reading the ssh nodes' reports at the home, `--host`, `--rehearse` and the commands are later slices of the entry, so
-nothing here is reachable from `ao` yet."""
+`ao switch-over move` and `ao switch-over undo` (`cli.cmd_switch_over_move`, `cli.cmd_switch_over_undo`) run these
+on the home, step 2 reading each ssh node's last `switched` report from the home's host agent; `--host` and
+`--rehearse` are later slices of the entry."""
 
 from __future__ import annotations
 

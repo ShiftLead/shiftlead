@@ -772,7 +772,10 @@ class RemoteMixin:
             if self._link_muxes.get(host) is mux:
                 del self._link_muxes[host]
                 self._intent_sent.pop(host, None)
-                self.links[host] = {"up": False, "since": now_iso(), "why": why}
+                down: dict[str, Any] = {"up": False, "since": now_iso(), "why": why}
+                if "switched" in (was := self.links.get(host) or {}):
+                    down["switched"] = was["switched"]  # its earlier report, which the home's move reads (§4.9e)
+                self.links[host] = down
                 log.warning("link from %s: down — %s", host, why)
                 with contextlib.suppress(Exception):
                     await self._push_changes()  # its cards go `unreachable` now, not at the next tick

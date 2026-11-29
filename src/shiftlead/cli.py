@@ -5728,6 +5728,180 @@ def _switch_over_check_host(args: argparse.Namespace, host: str, profs: Any) -> 
     return 1 if any(not b.day for b in blockers) else 0
 
 
+def _ssh_reports() -> dict[str, bool | None]:
+    """Each ssh node's last `switched` report by name, as the home's host agent holds it (§4.9e *The window* step 2):
+    True or False from a link up, or the earlier report of one gone down; None where the home has none. A container
+    node is no ssh node: the home's own move moves it."""
+    from sessionorc import containers
+
+    ssh = sorted(set(hosts.nodes()) - set(containers.container_nodes()))
+    if not ssh:
+        return {}
+    links = call_sync("host").get("links") or {}
+    out: dict[str, bool | None] = {}
+    for name in ssh:
+        state = links.get(name) if isinstance(links.get(name), dict) else {}
+        out[name] = bool(state["switched"]) if "switched" in state else None
+    return out
+
+
+def _switch_over_window(answers: pathlib.Path) -> list[Any]:
+    """The window's nine steps on this home (§4.9e *The window*): the check read afresh at steps 1 and 3, the backup's
+    files read as they were at step 6, the host agents' own stop and start, and the ssh nodes' reports. A repo a team
+    is placed on another host by is asked of that host once and kept, so the second reading, made with the host
+    agents stopped, lands it as the first did."""
+    import yaml
+
+    from shiftlead import profiles as profiles_mod
+    from shiftlead import switchover
+    from shiftlead import switchover_move as sm
+
+    host = hosts.local_host().name
+    roots = hosts.local_host().repos()
+    asked: dict[str, list[str]] = {}
+    via = teamrun.repos_via(call_sync)
+
+    def repos_of(name: str) -> list[str]:
+        if name not in asked:
+            asked[name] = via(name)
+        return asked[name]
+
+    def aggregate(org: Any) -> Any:
+        return orgmod.with_repos(org, roots, repos_of=repos_of)[0]
+
+    def read() -> Any:
+        profs, default = profiles_mod.load(with_logins=False)
+        org, org_error = None, None
+        try:
+            org = orgmod.with_home_settings(aggregate(orgmod.load()))
+        except (ValueError, OSError, yaml.YAMLError) as e:
+            org_error = e
+        return switchover.reading(
+            org, profs, default, host=host, repos=roots, org_error=org_error, answers_path=answers,
+            repo_readings=_repo_readings(),
+        )  # fmt: skip
+
+    def as_it_was(root: pathlib.Path) -> Any:
+        return sm.reading_at(root, answers, host=host, repos=roots, aggregate=aggregate, home=paths.home())
+
+    def say(line: str) -> None:
+        print(line, file=sys.stderr)
+
+    return sm.window(
+        answers,
+        read,
+        as_it_was,
+        lambda: sm.agents_stop(home=paths.home(), say=say),
+        lambda: sm.agents_start(home=paths.home(), say=say),
+        host=host,
+        home=paths.home(),
+        ssh=lambda: switchover.day_blockers({}, {}, _ssh_reports()),
+    )
+
+
+def cmd_switch_over_move(args: argparse.Namespace) -> int:
+    """`ao switch-over move` (§4.9e *The three commands*, *The window*): the window's nine steps on this home, from the
+    first its journal does not hold; a refusal or a failed step is printed, with whether the host agents are left
+    stopped, and exits 1. An ssh node's own move (`--host`) and the rehearsal (`--rehearse`) are not built yet."""
+    from shiftlead import switchover
+    from shiftlead import switchover_move as sm
+
+    if hosts.is_node():
+        print(
+            "ao switch-over move: this host is a node; the home's move moves a container node, and an ssh node's own "
+            "move (--host) is not built yet",
+            file=sys.stderr,
+        )
+        return 1
+    answers = switchover.answers_file()
+    try:
+        journal = sm.run(_switch_over_window(answers), answers)
+    except sm.MoveError as e:
+        print(f"ao switch-over move: {e}", file=sys.stderr)
+        return 1
+    print(f"switched over at {journal.at}: {', '.join(journal.done)}")
+    at = switchover.shown(sm.backup_dir())
+    print(f"the backup is {at}; until a team is started, ao switch-over undo puts it back")
+    return 0
+
+
+def _undo_alive(rec: dict[str, Any]) -> bool:
+    """A stored record read as live for undo's refusal: neither exited nor closed, and not superseded (`held.live`'s
+    rule, which the check's blockers of the day read too)."""
+    return rec.get("state") not in ("exited", "closed") and not rec.get("superseded_by")
+
+
+def cmd_switch_over_undo(args: argparse.Namespace) -> int:
+    """`ao switch-over undo` (§4.9e *Going back*): refused once a team is started since the cut-over or while a session
+    launched since lives; else it prints what is lost, asks once on stdin, stops the host agents, reads the refusal
+    once more with them stopped, puts the home back from its backup and starts them again."""
+    from shiftlead import switchover
+    from shiftlead import switchover_move as sm
+
+    if hosts.is_node():
+        print(
+            "ao switch-over undo: this host is a node; the home's undo puts a container node back, and an ssh node's "
+            "own undo (--host) is not built yet",
+            file=sys.stderr,
+        )
+        return 1
+    root = paths.home()
+
+    def refusal() -> str | None:
+        answers, _ = switchover.read_answers()
+        journal = sm.Journal.load(sm.journal_file(root))
+        return sm.undo_refusal(journal, sm.answer_teams(answers), _undo_alive, root)
+
+    try:
+        why = refusal()
+    except sm.MoveError as e:
+        why = str(e)
+    if why:
+        print(f"ao switch-over undo: {why}", file=sys.stderr)
+        return 1
+    lost = sm.undo_lost(root)
+    print("undo loses what changed since the window began:" if lost else "undo loses nothing changed since the window")
+    for line in lost:
+        print(f"  {line}")
+    try:
+        said = input("put the home back from its backup? [y/N] ")
+    except EOFError:
+        said = ""
+    if said.strip().lower() not in ("y", "yes"):
+        print("ao switch-over undo: not undone, nothing changed", file=sys.stderr)
+        return 1
+
+    def say(line: str) -> None:
+        print(line, file=sys.stderr)
+
+    try:
+        sm.agents_stop(home=root, say=say)
+    except Exception as e:  # noqa: BLE001 — some agents may be stopped already: start them again, change nothing
+        print(f"ao switch-over undo: stopping the host agents failed ({e}); nothing changed", file=sys.stderr)
+        sm.agents_start(home=root, say=say)
+        return 1
+    try:
+        why = refusal()
+        if why:
+            sm.agents_start(home=root, say=say)
+            print(f"ao switch-over undo: {why}; the host agents are started again", file=sys.stderr)
+            return 1
+        aside = sm.undo(root)
+    except Exception as e:  # noqa: BLE001 — the files may be half put back: running it again mends them
+        print(
+            f"ao switch-over undo failed ({e}): the host agents are left stopped; run ao switch-over undo again",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        sm.agents_start(home=root, say=say)
+    except Exception as e:  # noqa: BLE001 — the home is put back; only the start is left
+        print(f"the home is put back, but starting the host agents failed ({e}): start them yourself", file=sys.stderr)
+        return 1
+    print(f"the home is put back from its backup; the journal and the backup are in {switchover.shown(aside)}")
+    return 0
+
+
 def cmd_migrate(args: argparse.Namespace) -> int:
     from shiftlead import migrate
 
@@ -7047,6 +7221,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     q.add_argument("--host", action="store_true", help="this host's own part alone, as on an ssh node")
     q.set_defaults(fn=cmd_switch_over_check)
+    q = so_sub.add_parser("move", help="run the window: every team stopped, the home moved to logins and flows")
+    q.set_defaults(fn=cmd_switch_over_move)
+    q = so_sub.add_parser("undo", help="put the home back from the move's backup, until a team is started")
+    q.set_defaults(fn=cmd_switch_over_undo)
 
     p = add("service", help="systemd user units for the agent and the UI (install | uninstall | status)")
     p.add_argument("action", choices=["install", "uninstall", "status"])
