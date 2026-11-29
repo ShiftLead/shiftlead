@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 import yaml
 
-from shiftlead import cli, switchover
+from shiftlead import cli, flow3, switchover
 from shiftlead.adapters import claude_code, gemini, grok
 from shiftlead.profiles import Profile
 
@@ -848,6 +848,60 @@ def test_check_answers_for_an_org_with_a_director_writes_one_the_check_accepts(h
     assert doc["director"] == {"model": "sonnet", "logins": ["claude-code:p"]}
     assert "prompts" not in doc["builtins"]["default"]["models"]
     assert "no blockers" in capsys.readouterr().out
+
+
+# -- the check's reading as the command calls it (TD-2384) -----------------------------------------------------------
+
+
+def test_the_check_exits_nonzero_where_its_only_blocker_is_a_home_folder_with_no_name(home, tmp_path, capsys):
+    """§4.9e *Blockers*: a folder with no name in the answers is cured beforehand, so the check exits non-zero on it
+    alone — here two profiles on two folders and an answers file naming one."""
+    a, b = tmp_path / "named-folder", tmp_path / "other-folder"
+    (home / "profiles.yml").write_text(f"profiles:\n  p: {{config_dir: {a}}}\n  q: {{config_dir: {b}}}\n")
+    answers(home, {"hosts": {"h": {"logins": {f"claude-code:{a}": {"name": "p"}}}}})
+    assert cli.main(["switch-over", "check"]) == 1
+    blockers = capsys.readouterr().out.split("blockers to cure beforehand")[1].strip().splitlines()
+    assert len(blockers) == 1 and "other-folder" in blockers[0] and "has no name in the answers" in blockers[0]
+
+
+def test_an_org_that_does_not_parse_beside_complete_answers_blocks_with_the_parsers_words(home, tmp_path, capsys):
+    """Where `org.yml` cannot be read, the check's one blocker names it and what the parser said, and it exits 1
+    though the answers name every folder (§4.9e *Blockers*)."""
+    a = tmp_path / "a"
+    (home / "profiles.yml").write_text(f"profiles:\n  p: {{config_dir: {a}}}\n")
+    answers(home, {"hosts": {"h": {"logins": {f"claude-code:{a}": {"name": "p"}}}}})
+    (home / "org.yml").write_text("teams: [not, a, mapping\n")
+    with pytest.raises(yaml.YAMLError) as said:
+        yaml.safe_load("teams: [not, a, mapping\n")
+    assert cli.main(["switch-over", "check"]) == 1
+    blockers = capsys.readouterr().out.split("blockers to cure beforehand")[1]
+    assert blockers.lstrip().startswith("the org: ") and str(said.value).splitlines()[0] in blockers
+    assert "the org: None" not in blockers and "mend org.yml" in blockers
+
+
+def test_the_check_offers_a_team_its_registered_checkouts_own_flow(home, tmp_path, capsys):
+    """The check reads the flows of the checkouts this host registers (`hosts.local_host().repos()`): a team that
+    picks its repo's own flow is checked against it, and blocks once the checkout is not registered."""
+    a, repo = tmp_path / "a", tmp_path / "r"
+    d = repo / ".shiftlead" / "flows" / "theirs"
+    d.mkdir(parents=True)
+    flow = (flow3.PACKAGE_DIR / "build" / "flow.yml").read_text().replace("name: build", "name: theirs")
+    (d / "flow.yml").write_text(flow)
+    (repo / "docs").mkdir()
+    (repo / "docs" / "cadence.toml").write_text('[agent-cadence]\nsource = "x"\nref = "0123abc"\n')  # a merge gate
+    (home / "profiles.yml").write_text(f"profiles:\n  p: {{config_dir: {a}}}\n")
+    team = {"repo": "r", "manager": {"role": "person"}, "members": [{"role": "grinder"}]}
+    (home / "org.yml").write_text(yaml.safe_dump({"teams": {"grind": team}}))
+    found = {f"claude-code:{a}": {"name": "paul"}}
+    pick = {"flow": "theirs", "logins": ["claude-code:paul"]}
+    sets = {"default": {"logins": ["claude-code:paul"]}}
+    answers(home, {"hosts": {"h": {"logins": found}}, "teams": {"grind": pick}, "builtins": sets})
+    assert cli.main(["switch-over", "check"]) == 1, "the checkout is not registered yet"
+    assert "its flow theirs" in capsys.readouterr().out.split("blockers to cure beforehand")[1]
+    (home / "repos.txt").write_text(f"{repo}\n")
+    assert cli.main(["switch-over", "check"]) == 0, capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "no blockers" in out and "grind: r on h, flow theirs" in out
 
 
 # -- the work in flight (§4.9e *Work in flight*) ---------------------------------------------------------------------
