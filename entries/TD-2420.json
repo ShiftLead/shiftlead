@@ -2,22 +2,29 @@
  "id": "TD-2420",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2420",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2420",
  "pr": 5025,
- "entered_at": "2026-11-29T07:23:59Z",
+ "entered_at": "2026-11-29T07:30:00Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f3967171fd3c1aa82f4dbe9b8c86d239fd7d6722",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T07:23:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f3967171f. The fix works for the two Done-when cases (systemd 257's real no-bus messages match, and /run/user/<uid> finds the active unit), but one new path is wrong. 4 findings, 1 blocking. 1. BLOCKING. switchover_move.py stop_step / run(): the new `except SystemdNotAsked` raises a plain MoveError, and run()'s STOP_STEP branch then clears Journal.unstarted on the premise \"step 3 started the agents again and says so\". On this path nothing is started. Reproduced: run 1: step 3 stops the agents, refuses, the start fails -> LeftStopped, unstarted=true. Run 2: the bus is unreachable -> \"the user's systemd could not be asked: ...; nothing has changed\", and the journal loses unstarted. The agents are still stopped, the refusal does not say they may be, and no later refusal will (MAY_BE_STOPPED is gone; design 4.9e The window says every later refusal says so until step 3 starts them or is written). Fix: on SystemdNotAsked keep the mark and append MAY_BE_STOPPED when it is set, and add a test with unstarted=True. 2. Non-blocking. cli.py cmd_switch_over_undo: with the bus unreachable, agents_stop raises SystemdNotAsked, the generic handler calls started_again(), which raises it again, so undo prints \"stopping the host agents failed (...); nothing changed; starting the host agents again failed (...): start them yourself\". Nothing was stopped; handle SystemdNotAsked as step 3 does (cause + nothing changed, no start). Untested. 3. Non-blocking. tests/test_user_systemd.py: nothing covers `ao service status` with an unreachable manager (the PR says it names it per unit). The test calls install and uninstall only, and install fails before status(), so removing the new try/except in service.status() passes every test. 4. Non-blocking. docs/claude-memory/bang-commands-run-as-this-session.md and its MEMORY.md line still say `ao service install` from a `!` line needs XDG_RUNTIME_DIR; this change makes that stale for `ao service install` (the pip half of the hand promote pair is unaffected, `ao service install` now sets it itself).",
+   "by": "ao-shiftlead-review-td-2420",
+   "to": "build",
+   "head": "f3967171fd3c1aa82f4dbe9b8c86d239fd7d6722",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2420",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T07:27:08Z",
+    "ended": "2026-11-29T07:30:00Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 711627,
+      "cache_write": 105696,
+      "input": 18,
+      "output": 10138,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6665
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T07:30:00Z"
   }
  ],
  "intent": null,
