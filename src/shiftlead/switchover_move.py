@@ -781,7 +781,6 @@ def reading_at(
         repos=repos,
         answers_path=answers,
         records={},
-        host_teams={},
         nodes=nodes,
         profiles_at=lambda p: profiles_read(p, home),
         salt=salt,

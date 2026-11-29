@@ -1508,7 +1508,8 @@ def test_a_window_reading_the_home_refuses_a_live_member_at_step_one_with_the_ag
     at = lambda root: sm.reading_at(root, answers, host="h", repos=[], home=today, nodes={})  # noqa: E731
     steps = sm.window(answers, lambda: _check_now(today, answers), at, agents.stop, agents.start, host="h",
                       home=today, nodes={})  # fmt: skip
-    with pytest.raises(sm.MoveError, match=r"check refuses the move, and nothing has changed:\n  session w2"):
+    refused = r"check refuses the move, and nothing has changed:\n  team grind: is not stopped: w2"
+    with pytest.raises(sm.MoveError, match=refused):
         sm.run(steps, answers, today, now=NOW)
     assert agents.calls == [] and (today / "profiles.yml").is_file()
     assert json.loads(sm.journal_file(today).read_text())["done"] == []

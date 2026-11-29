@@ -5819,7 +5819,7 @@ def _switch_over_window(answers: pathlib.Path) -> tuple[list[Any], bool]:
         lambda: sm.agents_start(home=paths.home(), say=say),
         host=host,
         home=paths.home(),
-        ssh=lambda: switchover.day_blockers({}, {}, _ssh_reports()),
+        ssh=lambda: switchover.day_blockers({}, _ssh_reports()),
         fresh=fresh,
     )
     return steps, fresh
