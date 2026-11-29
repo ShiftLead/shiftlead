@@ -2,22 +2,29 @@
  "id": "TD-2404",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2404",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2404",
  "pr": 5017,
- "entered_at": "2026-11-29T06:12:45Z",
+ "entered_at": "2026-11-29T06:16:57Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "000be34ec252343cff7c6158ba02e842ad85574e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T06:12:45Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 000be34ec. Two findings, the first blocking. (1, blocking) docs/design/4.9e-switch-over.md, The runbook step 1: \"a board whose docs/user_attention/README.md names the person in People: (else every stage end is refused)\" misstates what happens. stage_tick.run reads the person before anything else (src/shiftlead/stage_tick.py:175-179); with no People: line it logs \"the stage pass of <root>: the repo's board names no person to ask\" and returns None for the whole repo. No stage record is then made (the only maker is stage_make.py:569, inside the pass), no entry is offered and no session starts for one, so a session following the proof on a fresh repo never reaches a stage end to see refused: it sees a team that is given nothing. \"Every stage end\" is also too wide: stage_end.call consults People: only on its final entry route; an audit's and a job's end return before _person_of. The entry's own Why said \"every stage pass is refused\", which this sentence changed to \"end\". Say instead that the home's stage pass skips the repo, so no entry is offered (an entry's stage end would be refused too). (2, nit) Same step: \"the scratch home runs with ... AGENT_CADENCE_REG_DIR pointed at it, so adopt registers the repo there and not on the machine's roster\". adopt is run in a shell, never by the host agent (src/shiftlead/adopt.py), and writes the roster its own environment names (cadence.md 9.2-9.3), so the home's environment does not reach it. Say that adopt (agent-cadence adopt or ao repo add --adopt) runs with the same variables. Checked and borne out: adopt seeds a v1 docs/technical_debt.md and a v3 board directory with no People: line; ledger.py --split succeeds on the empty seed; the four scratch variables are the ones scripts/look_home.py sets.",
+   "by": "ao-shiftlead-review-td-2404",
+   "to": "build",
+   "head": "000be34ec252343cff7c6158ba02e842ad85574e",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2404",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T06:13:13Z",
+    "ended": "2026-11-29T06:16:57Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 767817,
+      "cache_write": 90272,
+      "input": 20,
+      "output": 10963,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6243
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T06:16:57Z"
   }
  ],
  "intent": null,
