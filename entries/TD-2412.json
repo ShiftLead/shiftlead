@@ -2,18 +2,19 @@
  "id": "TD-2412",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
+ "stage": "build",
  "holder": null,
  "branch": "td-2412-undo-refusal-wording",
  "pr": 5023,
- "entered_at": "2026-11-29T07:08:12Z",
+ "entered_at": "2026-11-29T07:19:37Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:refused": 1
  },
- "moves": 2,
+ "moves": 3,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -116,6 +117,15 @@
    "to": "merge",
    "head": "962d17c2c3a9e7dc7ad30c33a35dc1abddb9b56e",
    "at": "2026-11-29T07:10:26Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "refused",
+   "reason": "the merge gate failed on worktree",
+   "by": "home",
+   "to": "build",
+   "head": "962d17c2c3a9e7dc7ad30c33a35dc1abddb9b56e",
+   "at": "2026-11-29T07:19:37Z"
   }
  ],
  "intent": null,
@@ -126,9 +136,5 @@
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
- "merging": {
-  "head": "962d17c2c3a9e7dc7ad30c33a35dc1abddb9b56e",
-  "stage": "protected-read",
-  "outcome": "ship"
- }
+ "merging": null
 }
