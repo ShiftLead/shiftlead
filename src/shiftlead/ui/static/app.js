@@ -698,16 +698,31 @@
   AO.focusTitle = (v) => `${v.state === "needs-you" ? "▲ " : ""}${v.name} · ${v.own_work || v.state_label || v.state}${v.unseen ? " · unseen" : ""}`;
   // §4.5 *A tab's icon* (TD-1155): the tab's tile follows the state its title says, from the URLs the
   // page's icon link carries (`data-icons`, read once); none, or a class with no URL, leaves it as it is.
-  // Working on its own (the view's `own_work`) takes `own`'s outlined tile where the link has it (TD-1502)
+  // Working on its own (the view's `own_work`) takes `own`'s outlined tile where the link has it (TD-1502).
+  // §4.5 *A tab's icon* (TD-2372): while the record is unseen and the page is not visible, the tile's `-unseen`
+  // twin, with the dot, where the link has one; a visible page is the look, so it never draws the dot
   let focusIcons;
+  let focusGone = false;  // the record is gone: its window keeps what its gone path drew (`AO.focusIconLook`)
   AO.focusIcon = (v) => {
     const link = document.querySelector("link[rel=icon]");
     if (!link) return;
     if (focusIcons === undefined) {
       try { focusIcons = JSON.parse(link.dataset.icons || "null") || null; } catch (e) { focusIcons = null; }
     }
-    const url = focusIcons && ((v.own_work && focusIcons.own) || focusIcons[v.state_class]);
+    if (!focusIcons) return;
+    const key = v.own_work && focusIcons.own ? "own" : v.state_class;
+    const twin = v.unseen && document.visibilityState !== "visible" ? focusIcons[`${key}-unseen`] : null;
+    const url = twin || focusIcons[key];
     if (url) link.href = url;
+  };
+  // The icon's draw kept with the page's visibility (§4.5 *A tab's icon*, TD-2372), in `AO.unseenLook`'s shape:
+  // the returned function keeps the record it is given and draws it through `draw` at once, and every
+  // `visibilitychange` on `doc` draws the last one again, so the dot goes on the switch back without waiting
+  // for the delta and comes on going hidden while the record is unseen; nothing once the record is gone
+  AO.focusIconLook = function (doc, draw) {
+    let last = null;
+    doc.addEventListener("visibilitychange", () => { if (last && !focusGone) draw(last); });
+    return (v) => { last = v; draw(v); };
   };
   // The window's size and position are the person's, remembered per session in this browser; the
   // default fits a 100-column terminal beside the 320px side column (13px mono is ~7.8px a column).
@@ -8843,6 +8858,7 @@
       b.textContent = "This session was forgotten: its record is gone. Close this window when you are done with it.";
       b.classList.remove("hidden");
     }
+    focusGone = true;
     document.title = `${name} · forgotten`;
     AO.focusIcon({ state_class: "exited" });
   };
@@ -8857,8 +8873,9 @@
       (pick) => fetch(`/api/sessions/${encodeURIComponent(id)}/git_files?pick=${encodeURIComponent(pick)}`)
         .then((r) => r.json().then((j) => (r.ok && !j.error ? j : Promise.reject(new Error(j.error || j.detail || r.status))))),
     ) : null;
+    const iconLook = AO.focusIconLook(document, AO.focusIcon);
     document.title = AO.focusTitle(s);
-    AO.focusIcon(s);
+    iconLook(s);
     // §4.5a **Reports** (TD-150): the heading's **i** mark opens its paragraph in place, as the
     // Inbox's do; it sits in the panel's `<summary>`, so the press must not also fold the panel
     const imark = $("#i-reports"), info = $("#info-reports");
@@ -9839,7 +9856,7 @@
     });
     function render(v) {
       document.title = AO.focusTitle(v);
-      AO.focusIcon(v);
+      iconLook(v);
       // the chips go with the composer on a session nothing can be sent to (§4.5a, TD-170)
       const pc = $("#promptchips");
       if (pc) pc.classList.toggle("hidden", ["exited", "closed", "limited", "unreachable"].includes(v.state));
@@ -10388,7 +10405,7 @@
       if (ev.event === "gone" && ev.id === id) {
         // A window never closes itself: closing what a person opened is the person's act (§4.5
         // *Pop out*). A popped one keeps saying why it is empty; a tab's banner fades as it did.
-        if (!popped) banner("session removed");
+        if (!popped) { focusGone = true; banner("session removed"); }
         else AO.focusForgotten(s.name);
       }
     }, `light=1&focus=${encodeURIComponent(id)}`);

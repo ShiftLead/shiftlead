@@ -3,8 +3,11 @@
    (TD-1228), `▲ ` while it needs you — what a window switcher shows. `AO.focusTitle` keeps it current from
    the feed; this is the first paint. #}
 {% block title %}{% if s.state == 'needs-you' %}▲ {% endif %}{{ s.name }} · {{ s.own_work or s.state_label }}{% if s.unseen %} · unseen{% endif %}{% endblock %}
-{#- working on its own (TD-1502): the outlined tile, `state-own`, keyed by the view's `own_work`, never a state -#}
-{% block icon %}{% if s.own_work %}state-own{% else %}state-{{ s.state_class }}{% endif %}{% endblock %}
+{#- working on its own (TD-1502): the outlined tile, `state-own`, keyed by the view's `own_work`, never a state.
+    §4.5 *A tab's icon* (TD-2372): while the record is unseen, the tile's `-unseen` twin, with the dot. The server
+    cannot know whether the page is visible, so this first draw names the twin and the page's script corrects a
+    visible page (`AO.focusIcon`) -#}
+{% block icon %}{% if s.own_work %}state-own{% else %}state-{{ s.state_class }}{% endif %}{% if s.unseen %}-unseen{% endif %}{% endblock %}
 {% block icon_attrs %} data-icons='{{ state_icons()|tojson }}'{% endblock %}
 {#- design §4.5 *Phone layout* (TD-1299): the keyboard resizes the page on Android, and the safe-area insets are
     the screen's to pad; other pages keep `base.html`'s viewport -#}

@@ -83,9 +83,15 @@ def fill_words(ceiling: Mapping[str, Any]) -> str:
 
 def state_icons() -> dict[str, str]:
     """Each state class's tab icon, `static/icons/state-<class>.svg` by its hashed URL, and `own`'s beside
-    them (working on its own, keyed by the view's `own_work`, no state class, TD-1502): what Focus's link
-    carries in `data-icons`, so `AO.focusIcon` swaps it as the state moves (TD-1155)."""
-    return {c: static_url(f"icons/state-{c}.svg") for c in sorted(STATE_ICON_CLASSES | {"own"})}
+    them (working on its own, keyed by the view's `own_work`, no state class, TD-1502), and under `<key>-unseen`
+    each one's twin, `state-<key>-unseen.svg`, the same tile with the unseen dot (design §4.5 *A tab's icon*,
+    TD-2372): what Focus's link carries in `data-icons`, so `AO.focusIcon` swaps it as the state and the unseen
+    mark move (TD-1155)."""
+    keys = sorted(STATE_ICON_CLASSES | {"own"})
+    return {
+        **{c: static_url(f"icons/state-{c}.svg") for c in keys},
+        **{f"{c}-unseen": static_url(f"icons/state-{c}-unseen.svg") for c in keys},
+    }
 
 
 templates.env.globals["state_icons"] = state_icons
