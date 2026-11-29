@@ -2,22 +2,29 @@
  "id": "TD-2441",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2441",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2441",
  "pr": 5054,
- "entered_at": "2026-11-29T17:24:25Z",
+ "entered_at": "2026-11-29T17:29:37Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "af719d9af382ecbb9db0b244b076e1a17527ddc8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T17:24:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship, read at af719d9af. Every command docs/ledger/README.md gives now has the agent-cadence form, and its subcommands and options are in the pinned script's help; tests/test_ledger.py passes (15); --check does flag an unknown Owner or Kind; the new test fails on the old README. One non-blocking finding: the new test checks only the first word after ledger.py (tests/test_ledger.py, c.split()[3]). I replaced --pickable/--owner with --pickble/--ownr, --section/--from with --sektion/--frm, and added --nope to note, and the test still passed. So the PR body ('each subcommand or option the README uses is accepted') and the archived entry's Log ('checks each runs against the pinned script') claim more than it checks; the docstring ('it starts with') is accurate. The README itself is right today, so Done when is met.",
+   "by": "ao-shiftlead-review-td-2441",
+   "to": "protected-read",
+   "head": "af719d9af382ecbb9db0b244b076e1a17527ddc8",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2441",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T17:26:45Z",
+    "ended": "2026-11-29T17:29:37Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 312378,
+      "cache_write": 69263,
+      "input": 10,
+      "output": 6477,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4043
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T17:29:37Z"
   }
  ],
  "intent": null,
