@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2417",
+ "holder": null,
  "branch": "build-td-2417",
  "pr": 5024,
  "entered_at": "2026-11-29T16:12:30Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "3c6306f83c646f9c5a85b4329a02aa474cd0a11c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3c6306f83c646f9c5a85b4329a02aa474cd0a11c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T16:12:30Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #5024 at 3c6306f83c646f9c5a85b4329a02aa474cd0a11c by refs: ready. org.with_switched takes a switched team's repo, host and flow from its setting over an org.yml definition (members kept), and fills the repo's checkout on a node from the node's registry's one checkout, else its sessions' one repo, never over a path org.yml names; the pass hands it checkouts and registries; design 4.9d and the history line say so. The pass's teams are one repo's (stage_teams), so the fill is that repo's alone. No code was run in this read: the scratch volume ran out of inodes, so the tests are the earlier review's and the green cadence/precheck. Three non-blocking findings. 1. On a node whose checkout is not a directory on the home (a machine node), stage_seats._launch and prompts_launch call teams._checkout with files=None, which raises 'is not a directory on <home>, and nothing here reads it', so no seat record is written; docs/history/TD-2417.md says a node-placed switched team gets them with no such condition. Older than this PR, same for an org.yml-named path, and design 7 has a machine node in use as not built: file an entry or say the condition in 4.9d. 2. org._one_checkout's docstring lists '//r' as a spelling of '/r'; posixpath.normpath keeps exactly two leading slashes, so those count as two. Drop it from the docstring. 3. tests/test_switched_team_defs.py test_a_team_only_a_repo_defines_is_made_with_no_members passes on main's with_switched too (a team no definition names was already made with no members), so it holds nothing this PR adds.",
+   "by": "ao-shiftlead-protected-read-td-2417",
+   "to": "merge",
+   "head": "3c6306f83c646f9c5a85b4329a02aa474cd0a11c",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T16:15:08Z",
+    "ended": "2026-11-29T16:19:21Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1337996,
+      "cache_write": 98316,
+      "input": 30,
+      "output": 9989,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8006
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T16:19:21Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2417": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3c6306f83c646f9c5a85b4329a02aa474cd0a11c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
