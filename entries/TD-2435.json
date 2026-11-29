@@ -2,22 +2,29 @@
  "id": "TD-2435",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2435",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2435",
  "pr": 5046,
- "entered_at": "2026-11-29T16:51:16Z",
+ "entered_at": "2026-11-29T17:00:36Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "d3a244bedff752ea0a434dce5d2215680a3ff39a",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -77,6 +84,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T16:51:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5046 at d3a244bed, against TD-2435's Done when and design \u00a76. The gate claims (person_only, PERSON_SESSION, the shell exception) match the code. 6 findings: 3 blocking, 3 minor. BLOCKING 1. docs/ledger/TD-2486.md, Fix, first bullet: the text to be written into AGENTS.md is false. It reads \"from the person's own shell (refused to every session with a record; ...)\". The person's own shell IS a session with a record, and it passes (mail.person_shell, agent_common.person_only; \u00a74.8). F28 corrected this wording in \u00a74.7 and \u00a76 but not here. Use \"refused to every session but the person's own shell\". docs/history/TD-2435.md \u00a74.7 carries the same wording, garbled (\"ao promote's refusal is refused to a session with a record\"). 2. docs/design/6-policies.md, Who runs the pair by hand: \"two cases only\" (a first install, or a host agent that does not start or answer) leaves out cases the same section describes. (a) A rollback -> What it does not reach says the press needs a host agent that answers AND an ao that runs, and a rollback is \"never the page's\". With the host agent answering and ao broken there is no press to go back with, yet the new rule forbids going back by hand, and tells an agent to offer the pair only where the host agent does not answer. (b) \u00a76 Promote says a repo whose checkout is on a node only has no promote. \"Any repo's run started by hand\" is limited to the same two cases, so with its host agent answering the person has no road at all. Widen the second case to \"no press can reach it\" (including ao not running), say what holds for a node-only checkout, and carry that into the glossary and TD-2486's README comment. 3. docs/user_attention/2026-11-29-fe1ba0fd.md: \"the fact-checks raised none\" is false. The record has F33, build-changing, round 2, raised by R10, a fact-check. The person decides Go or One more round on this item. The cadence wants the fact-checks' trend apart (0, then 1). The item also leaves out the second judge's reason (R13: F33 reopens F5, the \"!\" line topic, in both rounds), and F33's status in docs/reviews/TD-2435.md lacks \"(reopens F5)\". Correct the item (done and add) and the record. MINOR 4. \u00a76 says the pair typed as a \"!\" line works because ao service install finds the user's manager itself (TD-2420). That holds only where the installed tree holds TD-2420 (79f5b5905, merged 2026-11-29). Going back by hand installs an older commit, whose ao service install fails there after pip has already installed: new venv, old units. TD-2486 has the going back \"typed the same way\". Send the going back to a terminal outside ShiftLead, or keep the XDG_RUNTIME_DIR prefix for older commits. 5. TD-2486, README bullet: \"replace only that second comment\". In that block it is the third # comment; the second is \"# units now run the stable copy; restarts them\", which must stay. The quoted text is right, the ordinal is not. 6. TD-2486, fourth bullet: \"the pair with its path\" wraps after \"the pair\" in #5032's AGENTS.md (head faea1fcf), so a literal match fails. The Fix flags only the first bullet's wrap.",
+   "by": "ao-shiftlead-first-read-td-2435",
+   "to": "design",
+   "head": "d3a244bedff752ea0a434dce5d2215680a3ff39a",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2435",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T16:55:02Z",
+    "ended": "2026-11-29T17:00:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1920164,
+      "cache_write": 139168,
+      "input": 36,
+      "output": 28016,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2209
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T17:00:36Z"
   }
  ],
  "intent": null,
