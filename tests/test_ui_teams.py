@@ -9,6 +9,7 @@ back as the agent's own message, and that the page renders what §4.5a's row des
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import time
 from datetime import UTC, datetime, timedelta
@@ -778,9 +779,18 @@ def test_a_container_nodes_session_is_reached_by_docker_exec_and_vs_code_attache
             raise RuntimeError("no pty in this test")
 
     monkeypatch.setattr(uiapp, "PtySession", NoPty)
+    # the window's size is read through `docker exec` before the attach (TD-1919): a `docker` first on PATH
+    # records it and fails, so the reading is none and the machine's own docker is never run (TD-2393)
+    bin_dir, calls = tmp_path / "fake-bin", tmp_path / "docker-calls"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text(f'#!/bin/sh\necho "$*" >> {calls}\nexit 1\n')
+    (bin_dir / "docker").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     with client.websocket_connect("/term/ao-repo-w@cm") as ws:
         got = ws.receive_bytes()
     assert b"could not attach a terminal: RuntimeError: no pty in this test" in got
+    read = calls.read_text().splitlines()
+    assert len(read) == 1 and read[0].startswith("exec -u developer abc123def456 tmux display-message"), read
     assert seen["argv"][:6] == ["docker", "exec", "-u", "developer", "-it", "abc123def456"]
     # the bare id inside the container, the attach asking for hyperlinks (TD-847)
     assert seen["argv"][6:12] == ["tmux", "-T", "hyperlinks", "attach", "-t", "=ao-repo-w:"]
