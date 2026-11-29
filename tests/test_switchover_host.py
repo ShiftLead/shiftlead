@@ -129,3 +129,54 @@ def test_a_container_node_is_the_homes_to_move(node, monkeypatch, capsys):
     assert "this is a container node: the home's move moves it" in capsys.readouterr().err
     assert cli.main(["switch-over", "undo"]) == 1
     assert "this is a container node: the home's undo puts it back" in capsys.readouterr().err
+
+
+def test_move_host_refuses_rehearse_with_nothing_stopped_or_moved(node, capsys):
+    """TD-2409: a rehearsal is the home's; on an ssh node `--host --rehearse` must never run the real move."""
+    h, calls = node
+    before = _files(h)
+    assert cli.main(["switch-over", "move", "--host", "--rehearse"]) == 1
+    assert "--rehearse is the home's" in capsys.readouterr().err
+    assert calls == [] and _files(h) == before
+    assert not sm.journal_file(h).exists()
+
+
+def test_a_blocker_found_only_once_the_agent_is_stopped_starts_it_again_and_changes_nothing(node, monkeypatch, capsys):
+    """TD-2409, §4.9e *The window* step 3: the check is read once more with the agent stopped, by the same reading."""
+    from shiftlead import switchover
+
+    h, calls = node
+    before = _files(h)
+    readings: list[int] = []
+
+    def blockers(*_a, **_k):
+        readings.append(1)
+        return [] if len(readings) == 1 else [switchover.Blocker("host n1", "a team started", "stop it")]
+
+    monkeypatch.setattr(switchover, "host_blockers", blockers)
+    assert cli.main(["switch-over", "move", "--host"]) == 1
+    err = capsys.readouterr().err
+    assert "refuses the move" in err and "a team started" in err
+    assert "started again and nothing has changed" in err
+    assert len(readings) == 2
+    assert calls == [("stop", {}), ("start", {})]
+    assert _files(h) == before
+
+
+def test_an_unparsable_profiles_file_is_refused_as_a_blocker_to_mend(node, capsys):
+    """TD-2409: a `profiles.yml` that does not parse is the check's blocker, naming the file and its cure."""
+    h, calls = node
+    (h / "profiles.yml").write_text("profiles: [unclosed\n")
+    before = _files(h)
+    assert cli.main(["switch-over", "move", "--host"]) == 1
+    err = capsys.readouterr().err
+    assert "profiles.yml cannot be read" in err and "mend it" in err
+    assert calls == [] and _files(h) == before
+
+
+def test_a_failure_outside_a_step_names_both_ways_on(node, monkeypatch, capsys):
+    """TD-2409: a failure outside a step (the journal's write) is told with both ways on, never a traceback."""
+    monkeypatch.setattr(sm, "run", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    assert cli.main(["switch-over", "move", "--host"]) == 1
+    err = capsys.readouterr().err
+    assert "disk full" in err and "run it again" in err and "ao switch-over undo --host" in err
