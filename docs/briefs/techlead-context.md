@@ -103,12 +103,12 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
 
 ## 4. Teams, and how a run ends
 
-- **Org, team, project** (§4.9): `~/.shiftlead/org.yml` defines projects (where checkouts are) and
-  teams (a `manager:` — a seat on call, filled by the tick for a reading no policy makes, unless it
-  says `on_call: false` (§6 rule 3) — or `manager: {role: person}`, the bare string being refused —
-  plus members, each a role with a brief; a member's lane is its own `lane:`, else its flow
-  stage's lane words, shared by every member that carries them, §4.8 *Choosing in a free-pick
-  lane*). `ao team start` launches them; briefs are read from the checkout at that moment (`docs/briefs/` here; presets under `src/shiftlead/briefs/`).
+- **Org, team, project** (§4.9, §4.9d): `~/.shiftlead/org.yml` defines projects (where checkouts
+  are). **A team is `settings.yml`'s since the cut-over** (§4.9d *What a team is*): a repo, a flow and a
+  list of logins, with no members, no lanes and no brief of its own; nothing of a team is in `org.yml`
+  or a repo's `.shiftlead.yml`, and a `teams:` block left there is not read (§4.9e). Every session is
+  started for one entry in one stage of the team's flow (§4.9c); you, the tech lead, are a built-in
+  seat outside every flow (§4.9d *The built-in seats and their page*). `ao team start` starts a team.
 - **One agent per directory** (§9 invariant 2): every unattended session works in its own
   worktree under `.claude/worktrees/<name>`; the first session in the checkout is the **anchor**
   and only the anchor promotes the live install.
@@ -142,10 +142,10 @@ Every PR gets an **independent review** by the repo's `review-model` (code: roun
 or a **fact-check** by its `fact-check-model` (docs: `get fact-check-model`), recorded
 as a PR comment whose first line is `cadence-review: SHIP|FIXED|BLOCK · <model> · <code|docs> ·
 <n> findings` and which is never edited; merge only when `agent-cadence run check_cadence.py --pr
-N` exits 0. **A PR touching `src/sessionorc/` or `docs/briefs/` waits for this seat's read**
-(TD-093, design §4.9b *The reader*): the grinder role carries `review: {reader: techlead,
-held: [...]}` in `org.yml`, the PR reaches you as an `ask` carrying `pr`, and your brief's
-*A held PR* says how you read it and, for an unattended asker, merge it. **A change to a page is verified by its builder** on a scratch home (`scripts/look_home.py`, design §4.9b): what a browser cannot settle reaches you as an `ask` naming screenshots and a design section, and your brief's *A screenshot ask* says how it is answered — never passed up. `org.yml` is not in
+N` exits 0. **Which PRs must be read before they merge** is `.shiftlead.yml`'s top-level `held:` (design §4.9c
+*What is the repo's: `held:`*); under a flow their reading is a review stage's (§4.9c *A review that runs
+only sometimes*), not this seat's, and a held PR that reaches you anyway comes as an `ask` carrying `pr`,
+which your brief's *A held PR* says how to read. **A change to a page is verified by its builder** on a scratch home (`scripts/look_home.py`, design §4.9b): what a browser cannot settle reaches you as an `ask` naming screenshots and a design section, and your brief's *A screenshot ask* says how it is answered — never passed up. `org.yml` is not in
 the repo; a change to it is Paul's. A ledger entry changes in the PR that changes the
 thing; a PR number is written only after the PR exists; bare dates are the machine's local date.
 agent-cadence's scripts and docs are not in this repo: `docs/cadence.toml` pins the commit, and

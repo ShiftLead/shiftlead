@@ -47,3 +47,15 @@ def test_every_ledger_entry_the_primer_names_exists():
     have = set(re.findall(r"^## (TD-\d+)", "\n".join(repo_ledger()), flags=re.M))
     named = set(re.findall(r"\bTD-\d+\b", _text()))
     assert named and not named - have, f"ledger entries that do not exist: {sorted(named - have)}"
+
+
+def test_the_primer_points_at_where_teams_and_held_paths_are_defined_today():
+    """TD-2436: a team is `settings.yml`'s after the cut-over (§4.9d) and the paths a PR must have
+    read are `.shiftlead.yml`'s `held:` (§4.9c); the primer points there and states no `org.yml`
+    review rule, which no install writes any more."""
+    text = _text()
+    assert "`settings.yml`" in text and "§4.9d" in text
+    assert "`held:`" in text and "§4.9c" in text
+    assert "review: {reader" not in text, "the primer states the first shape's `org.yml` review rule"
+    assert not re.search(r"org\.yml`? defines[^.]*teams", text), "the primer says org.yml defines teams"
+    assert "What is the repo's: `held:`" in section("4.9c"), "the heading the primer cites has moved"
