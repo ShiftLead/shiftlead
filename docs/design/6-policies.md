@@ -2212,7 +2212,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     so does a `precheck` of `absent` for a run whose `exit` is 0 or unknown (None: not this home's child),
     since its status may not yet show, and the next pass reads it again (one `gh` read a pass), until a new
     run replaces `precheck.json` or an hour has passed since the run's `at`, when what the last read found is
-    written as its `verdict`: a run's verdict a failed `gh` kept
+    written as its `verdict` (`unread` where no read was made, which is read and not passed): a run's verdict a failed `gh` kept
     unread past that is lost (accepted: the newer run's commit, if it passes, is the newer green). The read is
     made before a new run's start replaces `precheck.json`, on the same pass, and never holds that start back:
     one more status read for each run of the home's on main, never one for each commit of `live..main`. A write
@@ -2252,7 +2252,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     pass as the file's write asks (*checks on `<sha7>` are <verdict>*: unlike the plain press it never goes through (2), since a commit that is not green is what
     `--sha` is for); with no commit given, the reading carries no `green` (*main's head is green — ao promote* where it
     is, else *no commit of main ahead of live has passed its precheck*); or its tree cannot be made or holds no usable `promote:` block, as a
-    plain press's is refused (*promote `<repo>` failed to start — <why>*, *A tree that cannot be made*). A
+    plain press's is refused (*promote `<repo>` failed to start — <why>*, *A tree that cannot be made*). They
+    are asked in this order: (1) and (3), the hold, live unread, not ahead of live, the checks, no `green`,
+    the start; a `sha` that is main's head is tested before the hold, after `green` with `back`. A
     `sha` that is main's head (never the page's, since a commit behind main's head never becomes it, but a
     caller may give one) takes the plain press's branch, with all its tests. It skips the settle and the
     wait, as any press does. Its reply is the plain press's, `{repo, sha, kind, from, started, log, checks,
