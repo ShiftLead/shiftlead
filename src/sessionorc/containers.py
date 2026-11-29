@@ -866,18 +866,25 @@ def running_build(n: ContainerNode) -> str:
         return ""
 
 
-def restart_agent(n: ContainerNode, r: Runner, cid: str, user: str) -> None:
-    """Stop the agent inside and start it on what is installed now. The sessions live in tmux and
-    survive it, as they survive a promote at the home."""
+def stop_agent(r: Runner, cid: str, user: str) -> None:
+    """Stop the agent inside, by its pidfile, and wait for it to go. The sessions live in tmux and survive it. Stopping
+    an agent that is not running does nothing, so a second stop is the first's."""
     # Two agents under one pidfile is the failure to rule out: wait for the old one to go (it stops
-    # in under a second since TD-058), and take it down hard if it has not — only then start. Every
-    # promote drives every container node through here (review of PR #225).
+    # in under a second since TD-058), and take it down hard if it has not. Every promote drives
+    # every container node through here (review of PR #225), and so does the switch-over's window
+    # (design §4.9e step 3, TD-2072).
     stop = (
         f"p=$(cat {PIDFILE} 2>/dev/null) && kill $p; i=0; "
         'while [ -n "$p" ] && kill -0 $p 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; '
         '[ -n "$p" ] && kill -9 $p 2>/dev/null; true'
     )
     r.run(exec_cmd(cid, user, "sh", "-c", stop), check=False)
+
+
+def restart_agent(n: ContainerNode, r: Runner, cid: str, user: str) -> None:
+    """Stop the agent inside and start it on what is installed now — only once the old one is gone.
+    The sessions live in tmux and survive it, as they survive a promote at the home."""
+    stop_agent(r, cid, user)
     start_agent(n, r, cid, user)
 
 
@@ -1167,6 +1174,15 @@ def decide(
         # promote changes no protocol number, so a linked node can be many builds behind)
         return "provision", "agent inside is an older build — re-provisioning it"
     return "wait", WAITING
+
+
+def running(n: ContainerNode, r: Runner) -> tuple[str, str] | None:
+    """The node's container and remote user where its container runs, else None: no container, or one stopped or
+    paused, has no agent to act on."""
+    cid = container_id(r, n.name)
+    if not cid or container_state(r, cid) != "running":
+        return None
+    return cid, _remote_user(n)
 
 
 def observe(n: ContainerNode, r: Runner) -> tuple[str | None, bool, str]:

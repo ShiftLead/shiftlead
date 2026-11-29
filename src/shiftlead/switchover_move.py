@@ -10,9 +10,10 @@ make, from the backup's copy of a host's profiles once the window removed its fi
 `check_step`, `stop_step` (the agents stopped, then the check read once more) and `start_step`, each given what
 reads the check and what stops and starts the agents; a step that fails once they are stopped says they are left
 stopped. `window` puts the nine steps in order for `run`, step 2 refusing on the ssh nodes' reports it is given and
-step 6 planning from the backup's files (`reading_at`), each step reading the answers at its own run. Reading the
-ssh nodes' reports at the home, the host agents' own stop and start, `--host`, `--rehearse` and the commands are later
-slices of the entry, so nothing here is reachable from `ao` yet."""
+step 6 planning from the backup's files (`reading_at`), each step reading the answers at its own run. `agents_stop` and
+`agents_start` are the host agents' own stop and start, the home's unit and each running container node's agent.
+Reading the ssh nodes' reports at the home, `--host`, `--rehearse` and the commands are later slices of the entry, so
+nothing here is reachable from `ao` yet."""
 
 from __future__ import annotations
 
@@ -21,6 +22,8 @@ import json
 import os
 import re
 import shutil
+import socket
+import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -228,6 +231,123 @@ def stop_step(stop: Callable[[], None], start: Callable[[], None], read: Callabl
 def start_step(start: Callable[[], None]) -> Step:
     """Step 9 (§4.9e *The window*): start the host agents again, the home's and each container node's."""
     return Step(START_STEP, lambda _journal: start())
+
+
+# The host agents' own stop and start (steps 3 and 9): the home's, its user unit, and each container node's, inside
+# its container by its pidfile. The home's goes first and comes back last, since its supervision of the container
+# nodes (§4.4a) would start a node's agent the window has stopped, or a second one beside the one it starts.
+
+AGENT_UNIT = "shiftlead-agent.service"  # `service.UNITS`' agent, the home's host agent (§4.7 `ao service`)
+
+
+def _systemctl(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=120)
+
+
+def _unit_loaded(systemctl: Callable[..., subprocess.CompletedProcess[str]]) -> bool:
+    cp = systemctl("show", "-p", "LoadState", "--value", AGENT_UNIT)
+    return cp.returncode == 0 and cp.stdout.strip() == "loaded"
+
+
+def _unit(systemctl: Callable[..., subprocess.CompletedProcess[str]], verb: str) -> None:
+    cp = systemctl(verb, AGENT_UNIT)
+    if cp.returncode != 0:
+        why = (cp.stderr or cp.stdout or "").strip() or f"exit {cp.returncode}"
+        raise MoveError(f"systemctl --user {verb} {AGENT_UNIT} failed: {why}")
+
+
+def _answers_at(sock: Path) -> bool:
+    """Whether a host agent answers on `sock`: one connect, no wait. No socket file, or one nobody listens on, is no
+    answer; any other failure to connect (a path too long, no permission) cannot tell, and refuses."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(2)
+    try:
+        s.connect(str(sock))
+    except (FileNotFoundError, ConnectionRefusedError):
+        return False
+    except OSError as e:
+        raise MoveError(f"whether a host agent answers on {sock} cannot be read ({e})") from e
+    finally:
+        s.close()
+    return True
+
+
+def _units_home(root: Path) -> bool:
+    """Whether the window's home is this host's own, the one its unit serves: a move of another (a scratch home, a
+    test's) never stops or starts the unit, which would take down the live agent."""
+    return root.resolve() == paths.home().resolve()
+
+
+def _running_nodes(nodes: Mapping[str, Any], r: Any) -> list[tuple[Any, str, str]]:
+    """Each container node whose container runs, with its container and user; one with none, or stopped, has no
+    agent to stop or start (the home's supervision brings it up once it is back, §4.4a)."""
+    from sessionorc import containers
+
+    out = []
+    for _name, n in sorted(nodes.items()):
+        if got := containers.running(n, r):
+            out.append((n, *got))
+    return out
+
+
+def agents_stop(
+    nodes: Mapping[str, Any] | None = None,
+    *,
+    home: Path | None = None,
+    runner: Any = None,
+    systemctl: Callable[..., subprocess.CompletedProcess[str]] = _systemctl,
+    say: Callable[[str], None] = lambda _line: None,
+) -> None:
+    """Step 3's stop (§4.9e *The window*): the home's host agent, its user unit, then each running container node's.
+    A home with no unit (a scratch home whose agent the person runs) stops nothing of its own; either way the move
+    refuses while an agent still answers on the home's socket, since a tick of it would write under the move. The
+    unit is this host's own home's: a window on any other home (`home` not `paths.home()`) never touches it."""
+    from sessionorc import containers
+
+    root = home or paths.home()
+    if _units_home(root) and _unit_loaded(systemctl):
+        _unit(systemctl, "stop")
+    else:
+        say(f"no {AGENT_UNIT} serves {root}: its host agent is not stopped by the move")
+    sock = root / "agent.sock"
+    if _answers_at(sock):
+        raise MoveError(f"a host agent still answers on {sock}, run by no unit the move stops: stop it, then run again")
+    if nodes is None:
+        nodes = containers.container_nodes()
+    if not nodes:
+        return
+    r = runner or containers.Runner()
+    for n, cid, user in _running_nodes(nodes, r):
+        containers.stop_agent(r, cid, user)
+        if containers.agent_pid(r, cid, user) is not None:
+            raise MoveError(f"the host agent in container node {n.name} did not stop")
+
+
+def agents_start(
+    nodes: Mapping[str, Any] | None = None,
+    *,
+    home: Path | None = None,
+    runner: Any = None,
+    systemctl: Callable[..., subprocess.CompletedProcess[str]] = _systemctl,
+    say: Callable[[str], None] = lambda _line: None,
+) -> None:
+    """Step 9's start (§4.9e *The window*), and the start of a refused or failed step 3: each running container
+    node's agent that is not alive, then the home's unit. Starting what runs does nothing, so a second start is the
+    first's. A home with no unit is told to start its agent itself."""
+    from sessionorc import containers
+
+    if nodes is None:
+        nodes = containers.container_nodes()
+    if nodes:
+        r = runner or containers.Runner()
+        for n, cid, user in _running_nodes(nodes, r):
+            if containers.agent_pid(r, cid, user) is None:
+                containers.start_agent(n, r, cid, user)
+    root = home or paths.home()
+    if _units_home(root) and _unit_loaded(systemctl):
+        _unit(systemctl, "start")
+    else:
+        say(f"no {AGENT_UNIT} serves {root}: start its host agent yourself")
 
 
 def back_up(home: Path | None = None, extra: Iterable[Path] = ()) -> Path:
