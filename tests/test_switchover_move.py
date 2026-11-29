@@ -1788,3 +1788,14 @@ def test_the_unstarted_mark_is_dropped_once_step_3_starts_the_agents_again(home)
     assert str(e.value).endswith("the host agents are started again and nothing has changed")
     assert not sm.Journal.load(sm.journal_file(home)).unstarted
     assert "unstarted" not in json.loads(sm.journal_file(home).read_text())
+
+
+def test_what_each_host_registry_answered_is_kept_beside_the_others(home):
+    """TD-2410 (§4.9e *The window* step 6): the window keeps every other host's answer, not the last asked alone, so a
+    run resumed with the host agents stopped lands the teams placed on each."""
+    sm.Journal("h", "2026-11-28T21:05:00Z", ["check"]).save(sm.journal_file(home))
+    sm.keep_asked("a", ["/a"], home)
+    sm.keep_asked("b", ["/b"], home)
+    assert sm.asked_repos(home) == {"a": ["/a"], "b": ["/b"]}
+    sm.keep_asked("a", ["/a2"], home)
+    assert sm.asked_repos(home) == {"a": ["/a2"], "b": ["/b"]}, "a host asked again has its newer answer kept"
