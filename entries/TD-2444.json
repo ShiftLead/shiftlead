@@ -2,22 +2,29 @@
  "id": "TD-2444",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2444",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2444",
  "pr": 5059,
- "entered_at": "2026-11-29T19:48:20Z",
+ "entered_at": "2026-11-29T19:54:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f60cdf76170aff05510dfaf933f84c6225785809",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T19:48:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f60cdf761. The mode route's answer and the press-time draw on Focus do what they say, for a node record too. tests/test_ui_mode_answer.py and tests/test_ui_press_twins.py pass at the head (20 passed); cadence/precheck is green. 5 findings, 1 blocking. 1. BLOCKING. A stale delta still draws the old mode on any Focus page that did not itself make the press. heldMode starts null (src/shiftlead/ui/static/app.js:10393) and AO.modeKept(v, null) passes every delta, even one whose mode_at is older than the mode the server rendered into the page. The \u00a74.5 text this PR adds says \"a delta whose mode stamp (mode_at) is older than the mode the page drew keeps the drawn mode, its button and its attach\", which the code does only after a press on that page. Case: Take over, the stream is behind, then reload Focus (or open it in a second tab, or after pressing on a card or in the Inbox) while another page keeps the Fanout run, and so its backlog, alive. The page loads interactive, the queued older delta draws \"Take over\", closes the composer and re-attaches: the reported bounce. The node probe confirms modeKept(stale, null) returns the stale view, and the test's out.none pins that pass-through for no hold. Fix: seed the hold from the page's initial view (its MODE_KEYS only), with a test for a fresh page. Mind when seeding: a held mode with no mode_at never yields to a later stamped delta of the other mode (a && b false, so current = same), so a record never flipped would keep its drawn mode until a reload; a stamped delta must count as newer than an unstamped hold. The other way is to narrow the design sentence to the pressing page and file the reload case. 2. The answer leaves out mode-derived fields that render() reads. `own` (cards.py:624, `not team or not unattended`) is not in MODE_KEYS, so after a press on a team member the Take over outline (next/link), \"ready to close \u2713\" and Close session (app.js 9969-9970, 10176-10188) follow the old mode until the stream catches up, and a held stale delta keeps drawing the old `own`: after Hand back on a ready member, an unattended member still offers Close session as the person's own. stop_note is also absent, and `s` is taken before the route's set_stop clear, so Hand back past a stop time shows that passed time in the stops row until the feed arrives. 3. AO.modeAnswered (app.js:10394) does not compare mode_at: an answer older than a delta already drawn (another tab flips while this press is out, e.g. during a slow node act) overwrites the newer mode and holds it until some later delta. Passing the answer through the same ordering would close it. 4. Cards and the Inbox held row (card.html:126 and 172, inbox_row.html:973 and 1062) ignore res.mode: their switching\u2026 mark still ends 5 s after the answer on the old label while the stream lags. The entry's title and Done when are not limited to Focus, the entry is archived by this PR, and TD-2500 (the backlog) does not say these presses still bounce. Say so there, or draw them too. 5. docs/history/TD-2444.md says that on 2026-11-28 the stream ran two minutes behind \"while the host agent answered `list` in seven seconds\". The 6.9 s reading is from the 2026-11-29 probe (TD-2500 and the PR body both say so); nothing shows it for 11-28.",
+   "by": "ao-shiftlead-review-td-2444",
+   "to": "build",
+   "head": "f60cdf76170aff05510dfaf933f84c6225785809",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2444",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T19:50:06Z",
+    "ended": "2026-11-29T19:54:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1368722,
+      "cache_write": 171963,
+      "input": 24,
+      "output": 18317,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1448
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T19:54:24Z"
   }
  ],
  "intent": null,
