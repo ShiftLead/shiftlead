@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "design",
- "holder": null,
+ "holder": "ao-shiftlead-design-td-2418",
  "branch": null,
  "pr": null,
  "entered_at": "2026-11-29T06:07:50Z",
@@ -79,7 +79,41 @@
  "intent": null,
  "closed_at": null,
  "spent_before": {
-  "ao-shiftlead-design-td-2418": {}
+  "ao-shiftlead-design-td-2418": {
+   "claude-fable-5-2": {
+    "input": 44,
+    "output": 25408,
+    "cache_read": 2232952,
+    "cache_write": 139930,
+    "turns": 22,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 4.6277
+    }
+   },
+   "claude-opus-5-5": {
+    "input": 374,
+    "output": 139475,
+    "cache_read": 38372967,
+    "cache_write": 315172,
+    "turns": 175,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 12.987
+    }
+   },
+   "claude-sonnet-5-5": {
+    "input": 676,
+    "output": 240362,
+    "cache_read": 32500488,
+    "cache_write": 1354429,
+    "turns": 338,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 14.3228
+    }
+   }
+  }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
 }
