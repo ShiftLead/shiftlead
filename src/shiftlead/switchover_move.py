@@ -83,6 +83,9 @@ def wrote_dir(home: Path | None = None) -> Path:
     return switch_over_dir(home) / "wrote"
 
 
+NO_ANSWERS = "none"  # the journal's answers on a fresh home's window, moved with no answers file (no hash is this)
+
+
 def answers_hash(path: Path) -> str:
     """The answers file's hash, as the journal holds it: of its bytes, so any edit changes it."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -131,14 +134,23 @@ class Step:
     run: Callable[[Journal], None]
 
 
-def run(steps: Sequence[Step], answers: Path, home: Path | None = None, now: datetime | None = None) -> Journal:
+def run(
+    steps: Sequence[Step],
+    answers: Path,
+    home: Path | None = None,
+    now: datetime | None = None,
+    *,
+    fresh: bool = False,
+) -> Journal:
     """Run the window's steps from the first the journal does not hold, writing each to the journal as it finishes.
     Refused, with nothing run, where the journal holds an undo that stopped part way (`UNDOING`), or where its answers'
     hash is not the file's; a step that raises stops the run,
-    its name and cause in a `MoveError`, and the steps before it stay written."""
+    its name and cause in a `MoveError`, and the steps before it stay written. A `fresh` home (`switchover.fresh`) is
+    moved with no answers file, the journal holding `NO_ANSWERS` for its hash, so an answers file written under the
+    window refuses the resume as a changed one does."""
     path = journal_file(home)
     try:
-        digest = answers_hash(answers)
+        digest = NO_ANSWERS if fresh and not answers.exists() else answers_hash(answers)
     except OSError as e:
         raise MoveError(f"the answers file {answers} cannot be read ({e}): run ao switch-over check --answers") from e
     journal = Journal.load(path)
@@ -756,13 +768,16 @@ def window(
     ssh: Callable[[], Sequence[Blocker]] = tuple,
     salt: bytes | None = None,
     adapter_of: Callable[[str], Any] | None = None,
+    fresh: bool = False,
 ) -> list[Step]:
     """The window's nine steps, in order, for `run` (§4.9e *The window*). `read` is the check on the home as it stands
     (steps 1 and 3), `as_it_was` the check of the backup's files at the path it is given (`reading_at`, step 6),
     `stop` and `start` the home's and each container node's host agents, `ssh` the blockers of each ssh node not
     reporting `switched` (step 2), `nodes` the container nodes by name (`containers.container_nodes()`'s), whose homes
     the backup, the logins and the records steps move beside the home's. Every step reads the answers file at its own
-    run, the journal's hash holding it unchanged."""
+    run, the journal's hash holding it unchanged. A `fresh` home (`switchover.fresh`) has no answers file to read:
+    step 5 writes an empty `logins.yml` (the placeholder profile's folder becomes no login), step 6 the package's
+    models for the set with no login, and step 7 no team (§4.9e *A fresh home is switched by the same move*)."""
     from sessionorc import containers
     from shiftlead import switchover
 
@@ -772,6 +787,8 @@ def window(
     node_homes = {name: Path(n.node_dir) / "home" for name, n in sorted(nodes.items())}
 
     def doc() -> dict[str, Any] | None:
+        if fresh and not answers.exists():
+            return None
         got, blockers = switchover.read_answers(answers)
         _beforehand(blockers, "answers")
         return got
@@ -781,7 +798,10 @@ def window(
             raise MoveError("an ssh node is not switched, and nothing has changed:\n" + _refusal(found))
 
     def logins_step(_journal: Journal) -> None:
-        made, node_made, blockers = logins_made(host, doc(), root, nodes=nodes, salt=salt, adapter_of=adapter_of)
+        if (got := doc()) is None and fresh:
+            host_logins([], root)
+            return
+        made, node_made, blockers = logins_made(host, got, root, nodes=nodes, salt=salt, adapter_of=adapter_of)
         _beforehand(blockers, "logins")
         records_moved(made, root / SESSIONS, host_logins(made, root))
         for name, where in node_homes.items():
@@ -873,12 +893,13 @@ def rehearse(
     def nothing() -> None:
         return None
 
+    fresh = not copied.exists() and at(into).fresh
     steps = window(
         copied, lambda: at(into), at, nothing, nothing, host=host, home=into, nodes=at_copy, salt=salt,
-        adapter_of=adapter_of,
+        adapter_of=adapter_of, fresh=fresh,
     )  # fmt: skip
     try:
-        return run(steps, copied, into)
+        return run(steps, copied, into, fresh=fresh)
     except MoveError as e:
         raise MoveError(str(e).replace(LEFT_STOPPED, "")) from e
 

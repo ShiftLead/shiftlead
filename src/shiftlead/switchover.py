@@ -1360,6 +1360,30 @@ def ask_lines(asks: Iterable[FirstShapeAsk]) -> list[str]:
     return lines
 
 
+def fresh(
+    answers_path: Path | None,
+    profs: Mapping[str, Profile],
+    node_made: Mapping[str, Iterable[Login]],
+    plans: Iterable[TeamPlan] | None,
+    org: Any,
+) -> bool:
+    """Whether this is a fresh home (§4.9e *A fresh home is switched by the same move*): no answers file, no profile
+    declared on the home (its `profiles.yml` absent, or holding only the placeholder `default` that its absence gives)
+    or on a container node, no team and no director. The move then writes an empty `logins.yml` and the package's
+    models for the set, and asks for no answers; the placeholder's folder becomes no login."""
+    from shiftlead import profiles as profiles_mod
+
+    if (answers_path or answers_file()).exists() or org is None or plans is None:
+        return False
+    placeholder = {profiles_mod.DEFAULT: Profile(name=profiles_mod.DEFAULT)}
+    return (
+        dict(profs) == placeholder
+        and not any(list(got) for got in node_made.values())
+        and not list(plans)
+        and org.director is None
+    )
+
+
 @dataclass
 class Reading:
     """One reading of the check (§4.9e *The three commands*): what `ao switch-over check` prints, and what the move
@@ -1376,6 +1400,7 @@ class Reading:
     director: DirectorPlan | None = None
     flights: list[Flight] | None = None
     asks: list[FirstShapeAsk] | None = None
+    fresh: bool = False
 
     def lines(self) -> list[str]:
         return report(
@@ -1429,6 +1454,13 @@ def reading(
     more += node_name_blockers(made, node_made, out.plans)
     out.builtins, sets = builtin_set(answers, made, out.plans, host, director=org.director is not None)
     blockers += more + sets
+    if fresh(answers_path, profs, node_made, out.plans, org):  # §4.9e *A fresh home is switched by the same move*
+        out.fresh, out.made = True, []
+        blockers[:] = [b for b in blockers if b.where != ANSWERS]
+        out.builtins = SetPlan(
+            {k: builtinstore.model({}, k) for k in builtinstore.SEAT_KEYS},
+            note="a fresh home: the move writes these models, no login and an empty logins.yml, asking no answers",
+        )
     if org.director is not None:  # the profile it launches on today: its own, else the profiles file's default
         out.director, more = director(answers, made, out.builtins, org.director.profile or default)
         blockers += more

@@ -5762,12 +5762,13 @@ def _switch_over_aggregate(roots: list[Any]) -> Any:
     return aggregate
 
 
-def _switch_over_window(answers: pathlib.Path) -> list[Any]:
+def _switch_over_window(answers: pathlib.Path) -> tuple[list[Any], bool]:
     """The window's nine steps on this home (§4.9e *The window*): the check read afresh at steps 1 and 3, the backup's
     files read as they were at step 6, the host agents' own stop and start, and the ssh nodes' reports. A team placed
     on another host has that host's registry asked once in this run and kept, so the second reading, made with the
     host agents stopped, lands it as the first did; a run resumed past step 3 asks it afresh, and with the agents
-    stopped lands it as unknown."""
+    stopped lands it as unknown. Returned with whether the home is a fresh one (`switchover.fresh`), moved with no
+    answers file."""
     import yaml
 
     from shiftlead import profiles as profiles_mod
@@ -5796,7 +5797,13 @@ def _switch_over_window(answers: pathlib.Path) -> list[Any]:
     def say(line: str) -> None:
         print(line, file=sys.stderr)
 
-    return sm.window(
+    fresh = False
+    if not answers.exists():
+        try:
+            fresh = read().fresh
+        except Exception:  # noqa: BLE001 — a reading that fails here is step 1's to tell, as the check tells it
+            fresh = False
+    steps = sm.window(
         answers,
         read,
         as_it_was,
@@ -5805,7 +5812,9 @@ def _switch_over_window(answers: pathlib.Path) -> list[Any]:
         host=host,
         home=paths.home(),
         ssh=lambda: switchover.day_blockers({}, {}, _ssh_reports()),
+        fresh=fresh,
     )
+    return steps, fresh
 
 
 def cmd_switch_over_move(args: argparse.Namespace) -> int:
@@ -5827,7 +5836,8 @@ def cmd_switch_over_move(args: argparse.Namespace) -> int:
     if args.rehearse:
         return _switch_over_rehearse(answers)
     try:
-        journal = sm.run(_switch_over_window(answers), answers)
+        steps, fresh = _switch_over_window(answers)
+        journal = sm.run(steps, answers, fresh=fresh)
     except sm.MoveError as e:
         print(f"ao switch-over move: {e}", file=sys.stderr)
         return 1
