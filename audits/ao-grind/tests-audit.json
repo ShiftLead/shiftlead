@@ -1,7 +1,12 @@
 {
  "base": "0606567981e6ca588c7777500b4a1ef24c83ae4f",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-tests-audit",
+ "ended": {
+  "at": "2026-11-29T17:01:25Z",
+  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-2491, TD-2492, TD-2493, TD-2494, TD-2495, TD-2496, TD-2497 filed in PR #5051 (merged)"
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-11-29T15:13:18Z"
 }
