@@ -228,7 +228,8 @@ def run(
     def org() -> orgmod.Org | None:
         if not held:
             try:
-                held.append(orgmod.load())
+                # a switched team the org file does not define is read from its settings (§4.9d, TD-2403)
+                held.append(orgmod.with_switched(orgmod.load(), teams, root, local))
             except Exception:  # noqa: BLE001 — an unreadable org starts nothing; holders are still claimed and ended
                 log.exception("the org could not be read for the stage pass of %s", root)
                 held.append(None)
