@@ -448,6 +448,31 @@ def test_the_switch_follows_the_block_at_mains_head_not_the_checkouts_file(tmp_p
 
 
 @pytest.mark.unit
+def test_an_unparsed_checkout_keeps_its_switch_and_a_checkouts_own_block_shows_mains_commands(tmp_path):
+    """§4.5a *Settings page*, **Repos** (TD-2339, TD-2369): a checkout whose own file does not parse still
+    draws the switch main's head's block gives, as a page, not only as a card; and where the checkout's file
+    carries a block that differs from main's head's, the `promote.run` and `promote.check` rows are main's."""
+    from jinja2 import ChainableUndefined
+
+    from shiftlead.ui.app import templates
+
+    broken, mine = tmp_path / "broken", tmp_path / "mine"
+    _main_with(broken, BLOCK)
+    (broken / ".shiftlead.yml").write_text("roles: [\n")  # the checkout's own file does not parse
+    _main_with(mine, BLOCK)
+    (mine / ".shiftlead.yml").write_text(BLOCK.replace("make install", "make mine").replace("make which", "make me"))
+    b, m = setmod.repo_cards([str(broken), str(mine)], {"broken": {"promote": {"auto": True}}})
+    assert b["error"] and b["promote"]
+    assert m["promote"] and not m.get("error")
+    rows = {r["key"]: r["value"] for r in m["rows"]}
+    assert (rows["promote.run"], rows["promote.check"]) == ("make install", "make which")
+    page = templates.env.overlay(undefined=ChainableUndefined).get_template("settings.html").render(repos=[b])
+    page = html.unescape(page)
+    assert page.count('class="setauto"') == 1 and " checked" in page.split('class="setauto"', 1)[1][:10]
+    assert "no switch —" not in page
+
+
+@pytest.mark.unit
 def test_the_pull_reading_in_the_designs_words():
     at = (NOW - timedelta(minutes=4)).isoformat()
     assert setmod.pull_reading({"outcome": "pulled", "at": at, "commits": 3}, NOW) == "last pulled 4m ago · 3 commits"
