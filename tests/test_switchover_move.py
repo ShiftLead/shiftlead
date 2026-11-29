@@ -69,7 +69,7 @@ def test_a_window_killed_at_a_step_runs_again_from_that_step_at_its_first_time(h
 def test_a_changed_answers_file_refuses_the_resume_and_runs_nothing(home):
     answers = home / "switch-over" / "answers.yml"
     with pytest.raises(sm.MoveError):
-        sm.run(_steps([], fail_at="back-up"), answers, home, NOW)
+        sm.run(_steps([], fail_at="teams"), answers, home, NOW)  # the backup written: past what changes nothing
     answers.write_text(ANSWERS + "  more: {flow: build}\n")
     seen = []
     with pytest.raises(sm.MoveError, match=r"answers\.yml changed since this window began.*undo"):
@@ -1684,3 +1684,59 @@ def test_step_five_and_undo_each_commit_the_homes_definitions(home, tmp_path, mo
     sm.undo(home, today="2026-11-29")
     assert _subjects(home)[0] == "switch-over: undone, the home put back from its backup"
     assert defs.clean(home / "profiles.yml"), "profiles.yml is committed as put back"
+
+
+# TD-2389, §4.9e *The window*: a move refused at step 1, 2 or 3 has changed nothing, so a run after the answers are
+# corrected begins the journal again instead of refusing them as changed; a step 3 that could not start the host agents
+# again is marked, so a later refusal says they may be stopped.
+
+
+def test_a_move_refused_at_the_check_runs_again_once_its_answers_are_corrected(home):
+    agents = _Agents()
+    answers = home / "switch-over" / "answers.yml"
+    with pytest.raises(sm.MoveError, match="check refuses the move, and nothing has changed"):
+        sm.run(_agent_window(agents, [[_blocker()]]), answers, home, NOW)
+    assert json.loads(sm.journal_file(home).read_text())["done"] == []
+    answers.write_text(ANSWERS + "  more: {flow: build}\n")  # the check's cure, made in the answers
+    later = datetime(2026, 11, 28, 22, tzinfo=UTC)
+    got = sm.run(_agent_window(agents, [[], []]), answers, home, later)
+    assert got.done == ["check", "stop", "logins", "start"], "no undo between"
+    assert got.answers == sm.answers_hash(answers) and got.at == "2026-11-28T22:00:00Z", "the journal begun again"
+    assert agents.calls == ["stop", "start"]
+
+
+def test_a_move_refused_at_the_second_reading_runs_again_once_its_answers_are_corrected(home):
+    agents = _Agents()
+    answers = home / "switch-over" / "answers.yml"
+    with pytest.raises(sm.MoveError, match="read once more with the host agents stopped"):
+        sm.run(_agent_window(agents, [[], [_blocker()]]), answers, home, NOW)
+    assert json.loads(sm.journal_file(home).read_text())["done"] == ["check"]
+    answers.write_text(ANSWERS + "  more: {flow: build}\n")
+    agents.calls.clear()
+    got = sm.run(_agent_window(agents, [[], []]), answers, home, NOW)
+    assert got.done == ["check", "stop", "logins", "start"], "no undo between"
+    assert agents.calls == ["stop", "start"]
+
+
+def test_a_step_3_that_left_the_agents_stopped_is_marked_and_a_later_refusal_says_they_may_be(home):
+    agents = _Agents()
+    answers = home / "switch-over" / "answers.yml"
+
+    def start():
+        raise OSError("no unit")
+
+    reads = iter([[], [_blocker()]])
+    with pytest.raises(sm.MoveError, match="they are left stopped"):
+        sm.run([sm.check_step(lambda: next(reads)), sm.stop_step(agents.stop, start, lambda: next(reads))],
+               answers, home, NOW)  # fmt: skip
+    doc = json.loads(sm.journal_file(home).read_text())
+    assert doc["done"] == ["check"] and doc["unstarted"] is True
+    answers.write_text(ANSWERS + "  more: {flow: build}\n")
+    with pytest.raises(sm.MoveError, match=r"nothing has changed:\n.*; the host agents may be left stopped, an earlier "
+                       r"step 3 having failed to start them again: run ao switch-over move again, or ao switch-over "
+                       r"undo"):  # fmt: skip
+        sm.run(_agent_window(agents, [[_blocker()]]), answers, home, NOW)
+    assert sm.Journal.load(sm.journal_file(home)).unstarted, "kept by the journal begun again"
+    agents.calls.clear()
+    got = sm.run(_agent_window(agents, [[], []]), answers, home, NOW)
+    assert got.done[-1] == "start" and agents.calls == ["stop", "start"]

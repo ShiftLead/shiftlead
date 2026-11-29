@@ -1,7 +1,8 @@
 """`ao switch-over move`'s window (design §4.9e *The window*, TD-2072): its journal and the steps that write the home's
 files. The journal, `~/.shiftlead/switch-over/journal.json`, holds a hash of the answers file, the window's time and
 each step finished; a run starts at the first step it does not hold, and a run that finds the answers changed since
-the journal began is refused. Every step is written so that running it twice leaves what running it once does.
+the journal began is refused, but for one holding no step past step 2, which begins again. Every step is written
+so that running it twice leaves what running it once does.
 
 Built so far: the journal and its runner, step 4 (the backup), step 5 (a host's logins from its profiles, and its
 stored records), step 6 (the home's settings and `org.yml`), step 7 (every team's record at the home written stopped)
@@ -55,6 +56,7 @@ STEPS = ("check", "nodes", "stop", "back-up", "logins", "settings", "teams", "ma
 HOST_STEPS = ("check", "stop", "back-up", "logins", "start")  # an ssh node's own window, `--host` (§4.9e step 2)
 TEAMS_STEP = "teams"
 STOP_STEP = "stop"
+UNCHANGED = STEPS[:2]  # the steps that change nothing: a journal holding these alone may begin again
 START_STEP = "start"
 UNDOING = "undo"  # written to the journal before undo changes a file, so a run of it killed part way may run again
 RECORD_FIELDS = ("profile", "login", "account")  # what undo puts back of a stored record (§4.9e *Going back*)
@@ -62,6 +64,11 @@ RECORD_FIELDS = ("profile", "login", "account")  # what undo puts back of a stor
 
 class MoveError(Exception):
     """A step that failed, or a run refused before any step: the words name the cause and the way on."""
+
+
+class LeftStopped(MoveError):
+    """Step 3 failed or refused and starting the host agents again failed too: they are left stopped, with no `stop`
+    in the journal, which `run` marks (`Journal.unstarted`) so a later run's refusal says they may be stopped."""
 
 
 def switch_over_dir(home: Path | None = None) -> Path:
@@ -107,6 +114,8 @@ class Journal:
     answers: str
     at: str
     done: list[str]
+    # step 3 failed or refused and could not start the host agents again, so they may be stopped with no `stop` here
+    unstarted: bool = False
 
     @classmethod
     def load(cls, path: Path) -> Journal | None:
@@ -127,11 +136,14 @@ class Journal:
         done = raw.get("done", [])
         if not isinstance(done, list):
             raise MoveError(f"{path} holds no list of steps done: put it back as it was, or undo and begin again")
-        return cls(str(raw["answers"]), str(raw["at"]), [str(s) for s in done])
+        return cls(str(raw["answers"]), str(raw["at"]), [str(s) for s in done], raw.get("unstarted") is True)
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write(path, json.dumps({"answers": self.answers, "at": self.at, "done": self.done}, indent=1))
+        got: dict[str, Any] = {"answers": self.answers, "at": self.at, "done": self.done}
+        if self.unstarted:
+            got["unstarted"] = True
+        _atomic_write(path, json.dumps(got, indent=1))
 
 
 def asked_file(home: Path | None = None) -> Path:
@@ -203,7 +215,8 @@ def run(
 ) -> Journal:
     """Run the window's steps from the first the journal does not hold, writing each to the journal as it finishes.
     Refused, with nothing run, where the journal holds an undo that stopped part way (`UNDOING`), or where its answers'
-    hash is not the file's; a step that raises stops the run,
+    hash is not the file's once it holds step 3; before step 3 nothing has changed, so a run that finds the answers
+    changed begins the journal again, from step 1 with a new time (TD-2389); a step that raises stops the run,
     its name and cause in a `MoveError`, and the steps before it stay written. A `fresh` home (`switchover.fresh`) is
     moved with no answers file, the journal holding `NO_ANSWERS` for its hash, so an answers file written under the
     window refuses the resume as a changed one does."""
@@ -219,9 +232,10 @@ def run(
             "an undo of this window stopped part way, so its files are half put back: run ao switch-over undo again "
             "to finish it, then begin a new window (design §4.9e The window)"
         )
-    if journal is None:
+    if journal is None or (journal.answers != digest and set(journal.done) <= set(UNCHANGED)):
+        # no window yet, or one refused at step 1, 2 or 3 with nothing changed: it begins (again) from step 1
         at = (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        journal = Journal(digest, at, [])
+        journal = Journal(digest, at, [], journal is not None and journal.unstarted)
         journal.save(path)
     elif journal.answers != digest:
         raise MoveError(
@@ -233,6 +247,10 @@ def run(
             continue
         try:
             step.run(journal)
+        except LeftStopped as e:
+            journal.unstarted = True
+            journal.save(path)
+            raise MoveError(str(e)) from e
         except MoveError as e:
             raise MoveError(f"{e}{_left_stopped(journal)}") from e
         except Exception as e:  # noqa: BLE001 — every failure of a step is told the same way, naming it
@@ -248,10 +266,21 @@ LEFT_STOPPED = (
 )
 
 
+MAY_BE_STOPPED = (
+    "; the host agents may be left stopped, an earlier step 3 having failed to start them again: run ao switch-over "
+    "move again, or ao switch-over undo, either of which starts them"
+)
+
+
 def _left_stopped(journal: Journal) -> str:
     """What a failed step adds where the window stopped the host agents and has not started them (§4.9e *The window*:
-    a step that fails leaves them stopped and says so, with the two ways on, each of which starts them)."""
-    return LEFT_STOPPED if STOP_STEP in journal.done and START_STEP not in journal.done else ""
+    a step that fails leaves them stopped and says so, with the two ways on, each of which starts them), or where an
+    earlier step 3 could not start them again (`Journal.unstarted`), so they may be stopped with no `stop` written."""
+    if START_STEP in journal.done:
+        return ""
+    if STOP_STEP in journal.done:
+        return LEFT_STOPPED
+    return MAY_BE_STOPPED if journal.unstarted else ""
 
 
 def _refusal(blockers: Sequence[Blocker]) -> str:
@@ -282,7 +311,7 @@ def stop_step(stop: Callable[[], None], start: Callable[[], None], read: Callabl
         try:
             start()
         except Exception as e:  # noqa: BLE001 — the refusal keeps its own cause beside this one
-            return MoveError(
+            return LeftStopped(
                 f"{why}; starting the host agents again failed ({e}): they are left stopped: run ao switch-over move "
                 "again, or ao switch-over undo, either of which starts them"
             )
