@@ -219,7 +219,9 @@ def run(
     changed begins the journal again, from step 1 with a new time (TD-2389); a step that raises stops the run,
     its name and cause in a `MoveError`, and the steps before it stay written. A `fresh` home (`switchover.fresh`) is
     moved with no answers file, the journal holding `NO_ANSWERS` for its hash, so an answers file written under the
-    window refuses the resume as a changed one does."""
+    window refuses the resume as a changed one does, or begins the window again where it holds no step past step 2.
+    The journal's `unstarted` mark, set where step 3 could not start the host agents again, is dropped once step 3
+    starts them again or is written."""
     path = journal_file(home)
     journal = Journal.load(path)
     fresh = fresh or fresh_window(answers, home)
@@ -252,10 +254,18 @@ def run(
             journal.save(path)
             raise MoveError(str(e)) from e
         except MoveError as e:
+            if step.name == STOP_STEP:  # step 3 started the agents again and says so: they are not left stopped
+                if journal.unstarted:
+                    journal.unstarted = False
+                    journal.save(path)
+                raise
+
             raise MoveError(f"{e}{_left_stopped(journal)}") from e
         except Exception as e:  # noqa: BLE001 — every failure of a step is told the same way, naming it
             raise MoveError(f"step {step.name!r} failed: {e}{_left_stopped(journal)}") from e
         journal.done.append(step.name)
+        if step.name == STOP_STEP:
+            journal.unstarted = False  # the stop written now says what the mark said
         journal.save(path)
     return journal
 

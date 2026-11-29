@@ -1740,3 +1740,15 @@ def test_a_step_3_that_left_the_agents_stopped_is_marked_and_a_later_refusal_say
     agents.calls.clear()
     got = sm.run(_agent_window(agents, [[], []]), answers, home, NOW)
     assert got.done[-1] == "start" and agents.calls == ["stop", "start"]
+
+
+def test_the_unstarted_mark_is_dropped_once_step_3_starts_the_agents_again(home):
+    agents = _Agents()
+    answers = home / "switch-over" / "answers.yml"
+    journal = sm.Journal(sm.answers_hash(answers), "2026-11-28T21:05:00Z", ["check"], unstarted=True)
+    journal.save(sm.journal_file(home))
+    with pytest.raises(sm.MoveError) as e:  # step 3 refuses, and its start works
+        sm.run(_agent_window(agents, [[_blocker()]]), answers, home, NOW)
+    assert str(e.value).endswith("the host agents are started again and nothing has changed")
+    assert not sm.Journal.load(sm.journal_file(home)).unstarted
+    assert "unstarted" not in json.loads(sm.journal_file(home).read_text())
