@@ -74,6 +74,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     FLOW_WHATS,  # noqa: F401
     FLOWS,  # noqa: F401
     MEMBER_HOLD,  # noqa: F401
+    MODE_KEYS,  # noqa: F401
     MODE_VIA_WORDS,  # noqa: F401
     NO_TEAM,  # noqa: F401
     NODE_RESTART,  # noqa: F401
