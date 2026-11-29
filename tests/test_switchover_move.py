@@ -872,6 +872,37 @@ def test_step_5_names_each_folder_by_the_answers_and_blocks_on_one_they_leave_un
     assert [b.what for b in blockers] == [f"{found} has no name in the answers"]
 
 
+def test_step_5_blocks_on_a_container_nodes_folder_the_answers_leave_unnamed(home, tmp_path):
+    """TD-2367: a container node's blockers are step 5's as the home's are (§4.9e *Blockers*), so a node folder the
+    answers do not name stops the step though every home folder is named."""
+    (home / "profiles.yml").write_text(f"profiles: {{grind: {{config_dir: {tmp_path / 'g'}}}}}\n")
+    node = home / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    (node / "profiles.yml").write_text("profiles: {box: {config_dir: /shiftlead/profiles/box}}\n")
+    named = {"hosts": {"kmaster": {"logins": {f"claude-code:{tmp_path / 'g'}": {"name": "paul"}}}}}
+    made, node_made, blockers = _resumed(home, tmp_path, named)
+    assert [lg.key for lg in made] == ["claude-code:paul"] and [lg.name for lg in node_made["box"]] == ["box"]
+    assert [b.what for b in blockers] == ["claude-code:/shiftlead/profiles/box has no name in the answers"]
+
+
+def test_step_5_whose_write_of_logins_yml_fails_leaves_profiles_yml_in_place(home, tmp_path, monkeypatch):
+    """§4.9e step 5: `logins.yml` is written and only then is `profiles.yml` removed, so a write that fails leaves the
+    host its profiles, never neither file."""
+    (home / "profiles.yml").write_text("profiles: {}\n")
+    write = sm._atomic_write
+
+    def refuse(path, text):
+        if path == home / "logins.yml":
+            raise OSError("disk full")
+        write(path, text)
+
+    monkeypatch.setattr(sm, "_atomic_write", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        sm.host_logins(_made(tmp_path), home)
+    assert (home / "profiles.yml").read_text() == "profiles: {}\n"
+    assert not (home / "logins.yml").exists()
+
+
 # TD-2072 slice 7, §4.9e *The window* steps 1, 3 and 9: the check refuses on any blocker with nothing changed; the
 # host agents are stopped, the check read once more, and where it now refuses they are started again; a step that
 # fails once they are stopped says they are left stopped, with the two ways on.
