@@ -505,3 +505,33 @@ def test_an_undo_whose_last_start_fails_says_the_home_is_put_back_with_no_traceb
     err = capsys.readouterr().err
     assert "the home is put back, but starting the host agents failed (the unit did not start)" in err
     assert "Traceback" not in err and _files(h) == before and not sm.journal_file(h).exists()
+
+
+def test_a_rehearsal_holds_a_team_a_registered_repos_file_defines(today, tmp_path, monkeypatch, capsys):
+    """TD-2407 (§4.9e *The three commands*): the rehearsal reads the teams as the move does, the repos' own files'
+    added to the org file's, so a team only a registered repo defines is in what the home would hold."""
+    h, calls = today
+    _placed(today, tmp_path, monkeypatch)
+    _scratch(tmp_path, monkeypatch)
+    before = _tree(h)
+    assert cli.main(["switch-over", "move", "--rehearse"]) == 0, capsys.readouterr().err
+    out = capsys.readouterr().out
+    assert "team far: stopped at " in out and "team grind: stopped at " in out, out
+    assert _tree(h) == before and calls == []
+
+
+def test_a_rehearsal_that_fails_outside_a_step_says_nothing_of_the_homes_changed(today, tmp_path, monkeypatch, capsys):
+    """TD-2407 (§4.9e *The three commands*): a rehearsal whose copy fails with an error that is not the window's own
+    exits 1 naming the failure, and says the home is untouched, rather than ending in a traceback."""
+    h, calls = today
+    scratch = _scratch(tmp_path, monkeypatch)
+
+    def fail(*a, **kw):
+        raise OSError("the scratch disk is full")
+
+    monkeypatch.setattr(sm, "rehearse", fail)
+    before = _tree(h)
+    assert cli.main(["switch-over", "move", "--rehearse"]) == 1
+    err = capsys.readouterr().err
+    assert "ao switch-over move --rehearse failed (the scratch disk is full); nothing of the home's changed" in err
+    assert _tree(h) == before and calls == [] and list(scratch.iterdir()) == []
