@@ -29,8 +29,8 @@ container node's own profiles from its directory on the home, its folders named 
 a team on one is checked against them. `--host` is a later slice of TD-2071. `in_flight` lists the work in flight
 from the home's last repo reading, by the Offer act's own function, each session the window ends taken as gone, and
 `first_shape_asks` each open ask to a member or seat of the first shape (§4.9e *Work in flight*: nothing answers it
-after the window). `day_blockers` are the blockers of the day: a started team, a live session not the person's own,
-an ssh node not switched.
+after the window). `day_blockers` are the blockers of the day: a team not stopped, read by its live sessions, a live
+session of no team not the person's own, an ssh node not switched.
 """
 
 from __future__ import annotations
