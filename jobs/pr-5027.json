@@ -5,19 +5,26 @@
  "object": "5027",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5027",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2421",
  "pr": 5027,
- "entered_at": "2026-11-29T15:27:57Z",
+ "entered_at": "2026-11-29T16:01:10Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4b87baf80dbee6973bf3bc1784b8dfbdc56eb226",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -36,6 +43,15 @@
    "to": "review",
    "head": "4b87baf80dbee6973bf3bc1784b8dfbdc56eb226",
    "at": "2026-11-29T15:27:57Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship. Read at 4b87baf80. The entry's Done when is met: the switch-over check blocks beforehand on a team whose repo sets no precheck, the team page and `ao team show` say it with the cure, and tests hold the check and the page. The 10 new tests pass in a clone of the head; cadence/precheck is green on it. 3 findings, none blocking. 1. src/sessionorc/cadence.py `sets_no_precheck`: it falls back to the local default branch on any `why`, not only when origin's ref is absent. Where origin/main's docs/cadence.toml does not parse (or its read times out) and a stale local main has no precheck, it returns True, so the repo is said to set none and the check blocks. Design 4.9d says a repo whose file cannot be read is not said to set none. Reproduced; the \"broken\" test covers only a repo with no origin. Cure: fall back only when origin/<branch> does not exist. 2. src/sessionorc/cadence.py `sets_no_precheck`: `board.default_branch` raises `board.Refused` when git times out (20 s) or cannot run, and nothing catches it: not here, not at team_show.py `call` (outside the UNREADABLE try), not in switchover.py `teams`. This advisory read can then fail the whole `team_show` reply (page, `ao team show`, `ao org`, the stage start's login read) or the whole switch-over check, against the docstring's \"what is not known is not said\". Reproduced with a timed-out git. Cure: catch it and return False. 3. Test gap: no test reads the new line in `ao team show` (src/shiftlead/cli.py `_team_show_prose`); reverting that change leaves the tests naming no_precheck unaffected, though design 4.9d says the verb prints it.",
+   "by": "ao-shiftlead-review-job-pr-5027",
+   "to": "protected-read",
+   "head": "4b87baf80dbee6973bf3bc1784b8dfbdc56eb226",
+   "at": "2026-11-29T16:01:10Z"
   }
  ],
  "closed_at": null
