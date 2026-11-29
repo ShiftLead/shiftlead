@@ -599,10 +599,14 @@ def test_a_resumed_switch_over_lands_a_placed_team_where_the_first_run_did(world
     def stopped(method, **params):
         raise cli.AgentError("the host agent is stopped")
 
-    sm.Journal("h", "2026-11-29T00:00:00Z", list(sm.STEPS[:3])).save(sm.journal_file(home))
     monkeypatch.setattr(cli, "call_sync", agent)
-    first = cli._switch_over_aggregate(roots, keep=home)(cli.orgmod.load(home / "org.yml"))
-    assert first.teams["alpha-grind"].host == "devenv" and asked == ["devenv"]
+    aggregate = cli._switch_over_aggregate(roots, keep=home)
+    aggregate(cli.orgmod.load(home / "org.yml"))  # a fresh home's first reading, before the journal begins
+    assert asked == ["devenv"] and not sm.asked_file(home).exists()
+    sm.Journal("h", "2026-11-29T00:00:00Z", list(sm.STEPS[:3])).save(sm.journal_file(home))
+    first = aggregate(cli.orgmod.load(home / "org.yml"))
+    assert first.teams["alpha-grind"].host == "devenv" and asked == ["devenv"], "asked once in the run"
+    assert sm.asked_file(home).is_file(), "the answer asked before the journal is kept once it begins"
     monkeypatch.setattr(cli, "call_sync", stopped)
     resumed = cli._switch_over_aggregate(roots, keep=home)(cli.orgmod.load(home / "org.yml"))
     assert resumed.teams["alpha-grind"].host == "devenv" and not resumed.unlanded, "read from the kept answer"

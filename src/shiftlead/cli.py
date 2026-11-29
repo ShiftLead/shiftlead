@@ -5756,14 +5756,13 @@ def _switch_over_aggregate(roots: list[Any], keep: pathlib.Path | None = None) -
     via = teamrun.repos_via(call_sync)
 
     def repos_of(name: str) -> list[str]:
+        kept = sm.asked_repos(keep) if keep is not None else {}
+        if name in kept:
+            return kept[name]
         if name not in asked:
-            kept = sm.asked_repos(keep) if keep is not None else {}
-            if name in kept:
-                asked[name] = kept[name]
-            else:
-                asked[name] = via(name)
-                if keep is not None:
-                    sm.keep_asked(name, asked[name], keep)
+            asked[name] = via(name)
+        if keep is not None:  # an answer asked before the journal began (a fresh home's first reading) is kept now
+            sm.keep_asked(name, asked[name], keep)
         return asked[name]
 
     def aggregate(org: Any) -> Any:
