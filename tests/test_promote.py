@@ -21,6 +21,7 @@ from conftest import park_ticks
 from sessionorc import hosts, promote
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import Session
+from sessionorc.store import AttentionStore
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
@@ -2217,6 +2218,7 @@ async def test_a_told_wait_wakes_a_snooze_taken_before_it_once(agent, checkout, 
     until = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     agent.attention_snoozed["promote:repo|promote"] = until
     agent.attention_snoozed["promote:other|promote"] = until
+    agent.attention_store.save(agent.trail, agent.attention_snoozed)  # both snoozes on disk, as a press saves them
     told = [["repo"], []]
 
     def survey(roots, prev, full, auto, now, fetched=None, **kw):
@@ -2227,6 +2229,9 @@ async def test_a_told_wait_wakes_a_snooze_taken_before_it_once(agent, checkout, 
     await agent._refresh_promotes()
     assert "promote:repo|promote" not in agent.attention_snoozed
     assert agent.attention_snoozed["promote:other|promote"] == until
+    _, on_disk = AttentionStore(agent.attention_store.path).load()  # read afresh, as a starting home reads it
+    assert "promote:repo|promote" not in on_disk, "the woken snooze is saved, so a restart does not read it back"
+    assert on_disk["promote:other|promote"] == until
     agent.attention_snoozed["promote:repo|promote"] = until  # one taken after holds
     agent._promote_read_at = float("-inf")
     await agent._refresh_promotes()
