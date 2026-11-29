@@ -1301,3 +1301,161 @@ def test_a_step_failing_two_steps_after_the_stop_says_the_agents_are_left_stoppe
     ]
     with pytest.raises(sm.MoveError, match="could not be written; the host agents are left stopped: run ao switch-ov"):
         sm.run(steps, home / "switch-over" / "answers.yml", home, NOW)
+
+
+# TD-2385, §4.9e *The window*: what `window` and `reading_at` hand on — step 1 and the second reading refusing on
+# the check of the home as it stands, steps 5 and 6 refusing on a blocker found under the window, the container nodes
+# read where none are given, a node home with no profiles left alone, and the backup's reading taking the repos' teams,
+# the registered checkouts and a container node's profiles from the backup.
+
+from sessionorc import containers as containers_mod  # noqa: E402
+from shiftlead import flow3  # noqa: E402
+from shiftlead import org as org_mod  # noqa: E402
+from shiftlead import profiles as profiles_mod  # noqa: E402
+from shiftlead import switchover as switchover_mod  # noqa: E402
+
+
+def _check_now(h, answers):
+    """The check on the home as it stands, as `ao switch-over check` reads it: its stored records and its teams'
+    record read by the check itself, so a blocker of the day can be found."""
+    org = org_mod.with_settings(
+        org_mod.load(h / "org.yml"), settings_mod.teams(settings_mod.read(h / "settings.yml") or {})
+    )
+    profs, default = profiles_mod.load(sm.profiles_read(h / "profiles.yml", h), with_logins=False)
+    return switchover_mod.reading(org, profs, default, host="h", repos=[], answers_path=answers, nodes={})
+
+
+def _live_member(h):
+    from sessionorc import models
+
+    rec = models.Session(id="w2", name="w2", kind="claude", adapter="claude-code", dir="/w", team="grind",
+                         unattended=True, profile="p")  # fmt: skip
+    (h / "sessions" / "w2.json").write_text(json.dumps(rec.to_dict()))
+
+
+def test_a_window_reading_the_home_refuses_a_live_member_at_step_one_with_the_agents_never_stopped(today):
+    _live_member(today)
+    agents = _Agents()
+    answers = today / "switch-over" / "answers.yml"
+    at = lambda root: sm.reading_at(root, answers, host="h", repos=[], home=today, nodes={})  # noqa: E731
+    steps = sm.window(answers, lambda: _check_now(today, answers), at, agents.stop, agents.start, host="h",
+                      home=today, nodes={})  # fmt: skip
+    with pytest.raises(sm.MoveError, match=r"check refuses the move, and nothing has changed:\n  session w2"):
+        sm.run(steps, answers, today, now=NOW)
+    assert agents.calls == [] and (today / "profiles.yml").is_file()
+    assert json.loads(sm.journal_file(today).read_text())["done"] == []
+
+
+def test_a_window_whose_check_refuses_only_once_the_agents_are_stopped_starts_them_again(today):
+    agents = _Agents()
+    answers = today / "switch-over" / "answers.yml"
+    at = lambda root: sm.reading_at(root, answers, host="h", repos=[], home=today, nodes={})  # noqa: E731
+    reads = []
+
+    def read():
+        reads.append(1)
+        if len(reads) == 2:
+            _live_member(today)  # a team's member started between the first reading and the stop
+        return _check_now(today, answers)
+
+    steps = sm.window(answers, read, at, agents.stop, agents.start, host="h", home=today, nodes={})
+    with pytest.raises(sm.MoveError, match="read once more with the host agents stopped, refuses the move"):
+        sm.run(steps, answers, today, now=NOW)
+    assert agents.calls == ["stop", "start"] and len(reads) == 2
+    assert json.loads(sm.journal_file(today).read_text())["done"] == ["check", "nodes"]
+    assert (today / "profiles.yml").is_file() and not (today / "logins.yml").exists()
+
+
+def test_a_resume_after_a_profile_the_answers_do_not_name_was_added_is_refused_at_step_five(today, tmp_path):
+    steps, answers = _today_window(today, _Agents())
+    sm.run(steps[:4], answers, today, now=NOW)  # up to step 4, the backup
+    (today / "profiles.yml").write_text(
+        (today / "profiles.yml").read_text() + f"  q: {{config_dir: {tmp_path / 'claude-q'}}}\n"
+    )
+    with pytest.raises(sm.MoveError, match="step 'logins': the check now refuses the move"):
+        sm.run(_today_window(today, _Agents())[0], answers, today, now=NOW)
+    assert (today / "profiles.yml").is_file() and not (today / "logins.yml").exists()
+    assert "logins" not in json.loads(sm.journal_file(today).read_text())["done"]
+
+
+def test_a_blocker_the_backups_reading_finds_refuses_step_six_before_any_write(today):
+    answers = today / "switch-over" / "answers.yml"
+
+    def at(root):
+        got = sm.reading_at(root, answers, host="h", repos=[], home=today, nodes={})
+        got.blockers.append(_blocker(day=False))
+        return got
+
+    agents = _Agents()
+    steps = sm.window(answers, lambda: _check_now(today, answers), at, agents.stop, agents.start, host="h",
+                      home=today, nodes={})  # fmt: skip
+    settings = (today / "settings.yml").read_text()
+    with pytest.raises(sm.MoveError, match="step 'settings': the check now refuses the move:\n  team ao-grind"):
+        sm.run(steps, answers, today, now=NOW)
+    assert (today / "settings.yml").read_text() == settings and "teams" in yaml.safe_load(
+        (today / "org.yml").read_text()
+    )
+
+
+def test_a_window_given_no_nodes_moves_the_container_nodes_the_home_declares(today, monkeypatch):
+    node, nodes = _with_node(today)
+    monkeypatch.setattr(containers_mod, "container_nodes", lambda: nodes)
+    answers = today / "switch-over" / "answers.yml"
+    at = lambda root: sm.reading_at(root, answers, host="h", repos=[], home=today, nodes=nodes)  # noqa: E731
+    agents = _Agents()
+    steps = sm.window(answers, lambda: at(today), at, agents.stop, agents.start, host="h", home=today)
+    sm.run(steps, answers, today, now=NOW)
+    assert (sm.backup_dir(today) / "nodes/box/home/profiles.yml").is_file() and not (node / "profiles.yml").exists()
+    assert list(logins_mod.load(node)["logins"]) == ["claude-code:box"]
+
+
+def test_a_container_node_home_with_no_profiles_is_given_no_logins_file(today):
+    from types import SimpleNamespace
+
+    node, nodes = _with_node(today)
+    empty = today / "nodes" / "empty" / "home"
+    _rec(empty / "sessions", "e1", adapter="claude-code", state="exited")
+    nodes["empty"] = SimpleNamespace(node_dir=empty.parent)
+    steps, answers = _node_window(today, _Agents(), nodes=nodes)
+    sm.run(steps, answers, today, now=NOW)
+    assert (node / "logins.yml").is_file() and not (empty / "logins.yml").exists()
+
+
+def test_the_backups_reading_takes_the_repos_teams_the_aggregate_adds(today):
+    answers = today / "switch-over" / "answers.yml"
+    more = today / "org-more.yml"
+    org = yaml.safe_load((today / "org.yml").read_text())
+    org["teams"]["docs"] = {"repo": "d", "manager": {"role": "person"}, "members": [{"role": "grinder"}]}
+    more.write_text(yaml.safe_dump(org))
+    bare = sm.reading_at(today, answers, host="h", repos=[], home=today, nodes={})
+    got = sm.reading_at(
+        today, answers, host="h", repos=[], aggregate=lambda _org: org_mod.load(more), home=today, nodes={}
+    )
+    assert [p.name for p in bare.plans] == ["grind"] and [p.name for p in got.plans] == ["docs", "grind"]
+
+
+def test_the_backups_reading_finds_a_flow_in_a_registered_checkout(today, tmp_path):
+    checkout = tmp_path / "r"  # the checkout of team grind's repo, r
+    d = checkout / ".shiftlead" / "flows" / "theirs"
+    d.mkdir(parents=True)
+    text = (flow3.PACKAGE_DIR / "design-wise" / "flow.yml").read_text()
+    (d / "flow.yml").write_text(text.replace("name: design-wise", "name: theirs"))
+    answers = today / "switch-over" / "answers.yml"
+    doc = yaml.safe_load(answers.read_text())
+    doc["teams"]["grind"]["flow"] = "theirs"
+    answers.write_text(yaml.safe_dump(doc))
+
+    def lost(r):
+        return [b for b in r.blockers if "theirs is no format-3 flow" in b.what]
+
+    assert lost(sm.reading_at(today, answers, host="h", repos=[], home=today, nodes={}))
+    assert not lost(sm.reading_at(today, answers, host="h", repos=[checkout], home=today, nodes={}))
+
+
+def test_the_backups_reading_after_step_five_finds_a_container_nodes_logins_in_the_backup(today):
+    node, nodes = _with_node(today)
+    steps, answers = _node_window(today, _Agents(), nodes=nodes)
+    sm.run(steps[:5], answers, today, now=NOW)  # up to step 5, the node's profiles.yml gone
+    assert not (node / "profiles.yml").exists()
+    got = sm.reading_at(sm.backup_dir(today), answers, host="h", repos=[], home=today, nodes=nodes)
+    assert [lg.key for lg in got.node_made["box"]] == ["claude-code:box"]
