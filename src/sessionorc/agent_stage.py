@@ -304,7 +304,8 @@ class StageMixin:
                 reading = self._repos.get(root)  # type: ignore[attr-defined]
                 if not reading:
                     continue
-                checkouts = {self.host: local, **await self._stage_nodes(name, graph)}  # type: ignore[attr-defined]
+                registries: dict[str, list[str]] = {}  # each node's registry's checkouts of the repo, apart (TD-2417)
+                checkouts = {self.host: local, **await self._stage_nodes(name, graph, registries)}  # type: ignore[attr-defined]
                 args = {
                     "root": root,
                     "teams": teams,
@@ -313,6 +314,7 @@ class StageMixin:
                     "graph": graph,
                     "snapshotted": snapshotted,
                     "checkouts": checkouts,
+                    "registries": registries,
                     "host_teams": host_teams,
                     "local": self.host,  # type: ignore[attr-defined]
                     "call": call,
@@ -324,17 +326,22 @@ class StageMixin:
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
             log.exception("the stage pass failed")
 
-    async def _stage_nodes(self, name: str, graph: Mapping[str, Session]) -> dict[str, list[str]]:
+    async def _stage_nodes(
+        self, name: str, graph: Mapping[str, Session], registries: dict[str, list[str]] | None = None
+    ) -> dict[str, list[str]]:
         """Each node's checkouts of the repo `name`: its roster's, and the repos its sessions work in, so a roster
         that did not answer still names where they are. A node with none of either is left out, but for one whose
         roster gave nothing at all, which is named with what its sessions show, so its holders read as unknown while
-        its snapshot has not arrived."""
+        its snapshot has not arrived. `registries`, where given, is filled with each node's roster's checkouts of the
+        repo alone, which a switched team's checkout on the node is read from first (`org.with_switched`)."""
         nodes = set(hosts.nodes()) | set(self.remote)  # type: ignore[attr-defined]
         nodes.discard(self.host)  # type: ignore[attr-defined]
         out: dict[str, list[str]] = {}
         for node in sorted(nodes):
             roster = await self._host_roster(node)  # type: ignore[attr-defined]
             paths = [str(r) for r in roster if _named(r, name)]
+            if registries is not None and paths:
+                registries[node] = list(paths)
             for address, s in graph.items():
                 at = naming.split_address(address)[1]
                 if at == node and _named(s.repo, name) and str(s.repo) not in paths:

@@ -12,7 +12,7 @@ A host gains a login for each distinct folder among its profiles, and its blocke
 Each login is named by the answers file (`~/.shiftlead/switch-over/answers.yml`), which `read_answers` reads, and a
 folder it names nothing for is a blocker (`unnamed`). `teams` gives each team of the org the flow, logins and counts the
 answers give it, with §4.9e *Blockers*' team cases: no flow, a flow the team's host cannot follow, an empty list, a
-login its host would not have, a model no login in its list offers.
+login its host would not have, a model no login in its list offers, a repo that sets no `precheck` (TD-2421).
 `ao switch-over check` prints them, and exits non-zero while a blocker to cure beforehand stands.
 `builtin_set` reads the answers' `builtins.default`, every seat's model with the package's where it is left out, and
 §4.9e *Blockers*' set cases: an empty list on a home with a team, a login the home would not have, a seat's model no
@@ -45,6 +45,7 @@ from typing import Any
 import yaml
 
 from sessionorc import adapters, builtinstore, logins, mail, naming, paths, teamstore, yamltext
+from sessionorc.cadence import NO_PRECHECK, NO_PRECHECK_CURE, sets_no_precheck
 from sessionorc.models import Session
 from shiftlead.profiles import Profile
 
@@ -616,6 +617,9 @@ def teams(
                 )
             )
             continue
+        root = team_show._root(team.repo, where_roots)
+        if root is not None and sets_no_precheck(root):
+            out.append(Blocker(at, NO_PRECHECK.format(repo=team.repo), NO_PRECHECK_CURE.format(repo=team.repo)))
         if answers is None:
             continue
         pick = picks.get(name)
