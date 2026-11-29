@@ -2,17 +2,18 @@
  "id": "TD-2420",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2420",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2420",
  "pr": 5025,
- "entered_at": "2026-11-29T16:13:43Z",
+ "entered_at": "2026-11-29T16:27:54Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f3967171fd3c1aa82f4dbe9b8c86d239fd7d6722",
+   "head": "458da56149c38f15bcadfc6928fa9ccfbeb8d976",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T16:13:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 458da56149c38f15bcadfc6928fa9ccfbeb8d976. Ready to ship: 3 findings, none blocking. The f3967171f blocker (the mark cleared on an unreachable bus) is fixed. 315 tests passed in a scratch clone (test_user_systemd, the three switchover files, test_service, test_migrate, test_cli). Reverting each of these fails at least one test: the run() mark condition, stop_step's SystemdNotAsked branch, setting XDG_RUNTIME_DIR, passing env to systemctl. 1. Non-blocking. \u00a74.9e is only half amended. Step 3 now says \"undo refuses the same way and starts nothing\", but \u00a7Going back (unchanged) still says a stop that fails starts the agents again (\"So does a stop that fails\"; \"A start that fails ... follows ... a failed stop\"). Also, \"the same way\" is more than cmd_switch_over_undo does: its SystemdNotAsked branch prints \"<cause>; nothing changed\" without reading the journal, so where an earlier move left the agents stopped (stop with no start, or unstarted) it does not say they may be stopped, as the move does. Before this change that path told the person to start them. Cure: name the exception in Going back, and either add the note to undo's message or narrow the sentence. 2. Non-blocking. tests/test_user_systemd.py::test_ao_service_status_names_an_unreachable_user_manager_per_unit passes non-systemctl calls to the real subprocess.run, so tmux_placement() runs tmux against the person's default server. With a logging tmux shim on PATH, that one test ran \"display-message -p #{pid}\" with TMUX=/tmp/tmux-1000/default. It is a read, but AGENTS.md says tests never touch the user's server, and the output depends on the machine. Cure: monkeypatch service.tmux_placement, as test_status_names_the_watch_timer does (and watch_reading). 3. Non-blocking. docs/claude-memory/bang-commands-run-as-this-session.md: the new description says \"the pip half of the hand promote pair has no XDG_RUNTIME_DIR\". pip needs none, so the line says nothing true or useful about what to do. It should say ao service install sets it itself since TD-2420, as the MEMORY.md line does.",
+   "by": "ao-shiftlead-review-td-2420",
+   "to": "protected-read",
+   "head": "458da56149c38f15bcadfc6928fa9ccfbeb8d976",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2420",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T16:15:35Z",
+    "ended": "2026-11-29T16:27:54Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1251424,
+      "cache_write": 122637,
+      "input": 24,
+      "output": 15497,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8959
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 12573,
+      "cache_read": 1106055,
+      "cache_write": 109663,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7856
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T16:27:54Z"
   }
  ],
  "intent": null,
