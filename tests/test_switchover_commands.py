@@ -444,3 +444,64 @@ def test_a_move_that_kept_no_answer_of_a_placed_teams_host_names_the_way_past(
         assert "write the checkout's path on n under the repo's heading in org.yml" in err and "undo" not in err
     else:
         assert "run ao switch-over undo, then begin a new window" in err
+
+
+def test_undo_is_refused_while_a_session_launched_since_lives(today, monkeypatch, capsys):
+    """TD-2386 (§4.9e *Going back*): undo is refused, with nothing stopped or changed, while a session launched since
+    the cut-over is alive; once it has exited, undo goes ahead."""
+    h, calls = today
+    assert cli.main(["switch-over", "move"]) == 0
+    since = {"id": "w2", "name": "w2", "adapter": "claude-code", "login": "claude-code:paul", "state": "working"}
+    (h / "sessions" / "w2.json").write_text(json.dumps(since))
+    capsys.readouterr()
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    assert cli.main(["switch-over", "undo"]) == 1
+    assert "session w2 was launched since the cut-over and is alive: end it first" in capsys.readouterr().err
+    assert calls == ["stop", "start"] and sm.journal_file(h).exists(), "nothing stopped, nothing put back"
+    (h / "sessions" / "w2.json").write_text(json.dumps({**since, "state": "exited"}))
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    assert cli.main(["switch-over", "undo"]) == 0, capsys.readouterr().err
+    assert not sm.journal_file(h).exists()
+
+
+def test_the_move_and_undo_hand_the_host_agents_stop_and_start_a_way_to_tell_the_person(today, monkeypatch, capsys):
+    """TD-2386 (§4.9e *The window* steps 3 and 9): a home with no unit is told its agent was not stopped and to start
+    it, through the `say` the commands give the host agents' stop and start; its lines reach stderr."""
+    h, calls = today
+
+    def stop(*, say, **kw):
+        calls.append("stop")
+        say("no unit: stop the home's agent yourself")
+
+    def start(*, say, **kw):
+        calls.append("start")
+        say("no unit: start the home's agent yourself")
+
+    monkeypatch.setattr(sm, "agents_stop", stop)
+    monkeypatch.setattr(sm, "agents_start", start)
+    assert cli.main(["switch-over", "move"]) == 0
+    err = capsys.readouterr().err
+    assert "stop the home's agent yourself" in err and "start the home's agent yourself" in err
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    assert cli.main(["switch-over", "undo"]) == 0
+    err = capsys.readouterr().err
+    assert "stop the home's agent yourself" in err and "start the home's agent yourself" in err
+    assert calls == ["stop", "start", "stop", "start"]
+
+
+def test_an_undo_whose_last_start_fails_says_the_home_is_put_back_with_no_traceback(today, monkeypatch, capsys):
+    """TD-2386 (§4.9e *Going back*): a start that fails after the home is put back is told, never a traceback."""
+    h, calls = today
+    before = _files(h)
+    assert cli.main(["switch-over", "move"]) == 0
+    capsys.readouterr()
+
+    def start(**kw):
+        raise OSError("the unit did not start")
+
+    monkeypatch.setattr(sm, "agents_start", start)
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    assert cli.main(["switch-over", "undo"]) == 1
+    err = capsys.readouterr().err
+    assert "the home is put back, but starting the host agents failed (the unit did not start)" in err
+    assert "Traceback" not in err and _files(h) == before and not sm.journal_file(h).exists()
