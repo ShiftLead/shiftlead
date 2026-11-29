@@ -2273,9 +2273,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     does the rest as ever), the green run's failure told by its
     *failed* note and its log alone. It writes no `held.json`, so
     `auto` goes on: with live at the green commit, `ahead_since`
-    is when main first moved past it, which is commonly past `PROMOTE_MAX_WAIT` already, so `auto` promotes
-    main's head as soon as that head is green, without the settle — the Inbox row reads *promotes at the next
-    tick* once the press concludes, as expected. While the run is in flight the precheck on
+    is the committer time of the first commit past it, so `auto` promotes main's head once that head is green
+    and main has stood still for `PROMOTE_SETTLE` or that first commit is `PROMOTE_MAX_WAIT` old, as for any
+    live behind main; the Inbox row draws its clock as ever. While the run is in flight the precheck on
     main starts nothing (precondition (3), *The precheck on main*, *When*); a run already going on main's head
     goes on, and a head no run has checked is checked on the pass after the press concludes. Its conclusion is
     any run's: `last.json` with `done`, the tag moved (*The live ref*), the note *promoted `<repo>` `<sha7>` — n
