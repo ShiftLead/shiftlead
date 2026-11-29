@@ -1,7 +1,9 @@
 """TD-1155, design §4.5 *A tab's icon* (TD-1150) and §4.5a **tab icon**: every page that extends
-`base.html` links its own tile, Focus its state's with every state's URL in `data-icons`; the twenty
-files under `static/icons/`, and `state-own.svg` (working on its own, TD-1502), are tiles of the colours
-`app.css` names, drawn as paths; and they are served as `app.css` is, hashed and kept."""
+`base.html` links its own tile, Focus its state's with every state's URL in `data-icons`; the thirty-one
+files under `static/icons/` (nine page tiles, eleven state tiles and each one's `-unseen` twin), and
+`state-own.svg` with its twin (working on its own, TD-1502), are tiles of the colours `app.css` names, drawn as
+paths, a twin being its plain tile with the unseen dot (§4.5 *A tab's icon*, TD-2372); and they are served as
+`app.css` is, hashed and kept."""
 
 from __future__ import annotations
 
@@ -46,6 +48,10 @@ ICON = {
     "focus.html": "state-",
 }
 ENDED = {"scheduled", "exited", "closed", "oncall", "unreachable"}
+# §4.5 *A tab's icon* (TD-2372): the unseen dot, the one element a twin adds to its plain tile
+CIRCLE = '<circle cx="12.6" cy="3.4" r="3" fill="#fff" stroke="#1c2128" stroke-width="1.2"/>'
+KEYS = cards.STATE_ICON_CLASSES | {"own"}
+ALL_KEYS = KEYS | {f"{k}-unseen" for k in KEYS}
 LINK = re.compile(
     r'<link rel="icon" type="image/svg\+xml" href="(/static/icons/([a-z-]+)\.svg\?v=[0-9a-f]{12})"([^>]*)>'
 )
@@ -83,10 +89,27 @@ def test_the_map_names_every_page_and_each_page_file_exists():
 @pytest.mark.unit
 def test_the_state_classes_are_the_state_files():
     files = {p.stem.removeprefix("state-") for p in ICONS.glob("state-*.svg")}
-    assert files == cards.STATE_ICON_CLASSES | {"own"}
+    assert files == ALL_KEYS
     assert len(cards.STATE_ICON_CLASSES) == 11 and {"needs", "stalled", "oncall", "waiting"} <= cards.STATE_ICON_CLASSES
     assert "own" not in cards.STATE_ICON_CLASSES  # keyed by the view's `own_work`, never a state (TD-1502)
-    assert set(cards.state_icons()) == cards.STATE_ICON_CLASSES | {"own"}
+    assert set(cards.state_icons()) == ALL_KEYS
+
+
+@pytest.mark.unit
+def test_each_twin_is_its_plain_tile_with_the_unseen_dot():
+    """§4.5 *A tab's icon* (TD-2372): `state-<key>-unseen.svg` is `state-<key>.svg` with the one `<circle>` put
+    right before `</svg>`, outside the scaled glyph, and nothing else changed."""
+    for k in KEYS:
+        plain = (ICONS / f"state-{k}.svg").read_text()
+        assert plain.replace("</svg>", CIRCLE + "</svg>") == (ICONS / f"state-{k}-unseen.svg").read_text(), k
+
+
+@pytest.mark.unit
+def test_state_icons_carries_both_urls_for_every_key():
+    icons = cards.state_icons()
+    for k in KEYS:
+        assert icons[k] == static_url(f"icons/state-{k}.svg")
+        assert icons[f"{k}-unseen"] == static_url(f"icons/state-{k}-unseen.svg")
 
 
 @pytest.mark.unit
@@ -120,9 +143,9 @@ def test_every_page_links_its_own_icon_and_focus_its_states(client, tmp_path, mo
             if template != "focus.html":
                 assert name == ICON[template] and not attrs, path
                 continue
-            assert name.startswith("state-") and name.removeprefix("state-") in cards.STATE_ICON_CLASSES | {"own"}
+            assert name.startswith("state-") and name.removeprefix("state-") in ALL_KEYS
             icons = re.search(r"data-icons='([^']+)'", attrs)
-            assert icons and set(json.loads(icons.group(1))) == cards.STATE_ICON_CLASSES | {"own"}
+            assert icons and set(json.loads(icons.group(1))) == ALL_KEYS
     finally:
         client.post(f"/api/sessions/{sid}/kill")
 
@@ -163,7 +186,10 @@ const el = (o) => Object.assign({
 }, o);
 const icons = process.argv[3];
 const link = el({ href: "/static/icons/state-idle.svg?v=1", dataset: icons === "-" ? {} : { icons } });
-const document = { documentElement: el(), body: el(), addEventListener: noop, createElement: () => el(),
+const heard = [];
+const document = { documentElement: el(), body: el(), createElement: () => el(),
+  addEventListener: (t, f) => { if (t === "visibilitychange") heard.push(f); },
+  visibilityState: process.argv[5] || "hidden",
   querySelector: (s) => (s === "link[rel=icon]" ? link : null), querySelectorAll: () => [] };
 global.window = {}; global.document = document;
 global.localStorage = { getItem: () => null, setItem: noop };
@@ -173,6 +199,18 @@ global.location = { pathname: "/", protocol: "http:", host: "x" };
 global.fetch = () => Promise.reject(new Error("the probe makes no calls"));
 eval(fs.readFileSync(process.argv[2], "utf8"));
 const AO = window.AO, out = [];
+if (process.argv[4] === "look") {
+  // `AO.focusIconLook` (TD-2372): an unseen record drawn visible, then hidden, then visible again, then gone
+  const change = (state) => { document.visibilityState = state; for (const f of heard) f(); out.push(link.href); };
+  document.visibilityState = "visible";
+  const look = AO.focusIconLook(document, AO.focusIcon);
+  look({ state_class: "idle", unseen: true }); out.push(link.href);
+  change("hidden"); change("visible");
+  AO.focusForgotten("x"); out.push(link.href);
+  change("hidden");
+  console.log(JSON.stringify(out));
+  process.exit(0);
+}
 const views = process.argv[4] ? JSON.parse(process.argv[4]) : null;
 if (views) {
   for (const v of views) { AO.focusIcon(v); out.push(link.href); }
@@ -187,14 +225,21 @@ console.log(JSON.stringify(out));
 """
 
 
-def probe(icons: str, views: list[dict] | None = None) -> list[str]:
+def probe(icons: str, views: list[dict] | str | None = None, visibility: str = "hidden") -> list[str]:
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
     f = scratch_dir() / "tab_icon_probe.js"
     f.write_text(PROBE)
     out = subprocess.run(
-        [node, str(f), str(UI / "static" / "app.js"), icons, *([json.dumps(views)] if views is not None else [])],
+        [
+            node,
+            str(f),
+            str(UI / "static" / "app.js"),
+            icons,
+            views if isinstance(views, str) else json.dumps(views) if views is not None else "",
+            visibility,
+        ],
         capture_output=True,
         text=True,
         timeout=30,
@@ -223,6 +268,27 @@ def test_focus_icon_draws_working_on_its_own_outlined_and_the_title_reads_own_wo
     got = probe(json.dumps({"working": "/w.svg", "own": "/o.svg"}), [own, plain, own])
     assert got == ["/o.svg", "/w.svg", "/o.svg", "w · working · 1 shell"]
     assert probe(json.dumps({"working": "/w.svg"}), [own])[:1] == ["/w.svg"]
+
+
+@pytest.mark.unit
+def test_focus_icon_draws_the_unseen_twin_only_on_a_hidden_page():
+    """§4.5 *A tab's icon* (TD-2372): an unseen view takes its key's `-unseen` URL while the page is not visible,
+    `own`'s twin with `own_work`; a visible page, a seen view, or a `data-icons` with no twin draws the plain URL."""
+    icons = {"idle": "/i.svg", "idle-unseen": "/iu.svg", "working": "/w.svg", "own": "/o.svg", "own-unseen": "/ou.svg"}
+    unseen, own = {"state_class": "idle", "unseen": True}, {"state_class": "working", "own_work": "w", "unseen": True}
+    seen = {"state_class": "idle"}
+    assert probe(json.dumps(icons), [unseen, seen, own])[:3] == ["/iu.svg", "/i.svg", "/ou.svg"]
+    assert probe(json.dumps(icons), [unseen, own], "visible")[:2] == ["/i.svg", "/o.svg"]
+    assert probe(json.dumps({"idle": "/i.svg"}), [unseen])[:1] == ["/i.svg"]
+
+
+@pytest.mark.unit
+def test_focus_icon_look_redraws_on_a_visibility_change_until_the_record_is_gone():
+    """`AO.focusIconLook` (TD-2372): drawn at once (visible: the plain tile), the twin on going hidden, the plain
+    tile on the switch back, and nothing more once `AO.focusForgotten` has set `focusGone` (its `exited` has no
+    URL here, so the tile stays)."""
+    icons = json.dumps({"idle": "/i.svg", "idle-unseen": "/iu.svg"})
+    assert probe(icons, "look") == ["/i.svg", "/iu.svg", "/i.svg", "/i.svg", "/i.svg"]
 
 
 def _focus_of(monkeypatch, tmp_path, rec: dict) -> str:
@@ -257,6 +323,27 @@ def test_a_focus_working_on_its_own_links_the_outlined_tile(tmp_path, monkeypatc
 
 
 @pytest.mark.unit
+def test_a_focus_of_an_unseen_record_links_the_twin(tmp_path, monkeypatch):
+    """§4.5 *A tab's icon* (TD-2372): the first draw names the `-unseen` twin while the record is unseen (the page's
+    script corrects a visible page), idle and working on its own alike; a seen record links the plain tile."""
+    shell = {"pid": 7, "start": 1, "cmd": "sleep 600", "since": "2026-11-07T10:00:00Z"}
+    base = {"id": "ao-w", "name": "w", "kind": "agent", "adapter": "claude-code", "dir": str(tmp_path), "pane": True}
+    base |= {"since": "2026-11-07T10:00:00Z", "created": "2026-11-07T09:00:00Z", "confidence": "hook"}
+    base |= {"unattended": False, "tail": ["❯ "], "state": "idle"}  # the mark is an interactive record's (§4.2)
+    turn = {"turn_at": "2026-11-07T10:00:00Z"}
+    unseen = _focus_of(monkeypatch, tmp_path / "a", {**base, **turn, "seen_at": "2026-11-07T09:30:00Z"})
+    assert icon_of(unseen)[1] == "state-idle-unseen"
+    own = _focus_of(
+        monkeypatch,
+        tmp_path / "b",
+        {**base, **turn, "shells": [shell], "shells_live": True, "seen_at": "2026-11-07T09:30:00Z"},
+    )
+    assert icon_of(own)[1] == "state-own-unseen"
+    seen = _focus_of(monkeypatch, tmp_path / "c", {**base, **turn, "seen_at": "2026-11-07T10:30:00Z"})
+    assert icon_of(seen)[1] == "state-idle"
+
+
+@pytest.mark.unit
 def test_focus_sets_the_icon_wherever_it_sets_the_title():
     """TD-1168: the probe above pins `AO.focusIcon`, not that Focus calls it. Each `document.title = …`
     in Focus's code — the first paint, `render` on every feed event, the *forgotten* window — is followed
@@ -267,9 +354,10 @@ def test_focus_sets_the_icon_wherever_it_sets_the_title():
     lines = [line.strip() for line in focus.splitlines() if line.strip()]
     titled = [(line, lines[i + 1]) for i, line in enumerate(lines) if line.startswith("document.title = ")]
     assert titled == [
-        ("document.title = AO.focusTitle(s);", "AO.focusIcon(s);"),
-        ("document.title = AO.focusTitle(v);", "AO.focusIcon(v);"),
+        ("document.title = AO.focusTitle(s);", "iconLook(s);"),
+        ("document.title = AO.focusTitle(v);", "iconLook(v);"),
     ]
+    assert "const iconLook = AO.focusIconLook(document, AO.focusIcon);" in lines
     # the *forgotten* window's, shared by the `gone` event and a scheduled page's popped Cancel (TD-1997)
     gone = js[js.index("AO.focusForgotten = (name) => {") :]
     gone = [line.strip() for line in gone[: gone.index("\n  };\n")].splitlines() if line.strip()]
