@@ -5,17 +5,27 @@
  "object": "5027",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-5027",
+ "stage": "build",
+ "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-11-29T08:01:54.897954+00:00",
+ "entered_at": "2026-11-29T12:41:06Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
- "person_line": null,
+ "offers": 0,
+ "waits": "person",
+ "person_line": "73bd65aa",
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "PR #5027 still has no precheck. Its merge conflict with main is fixed and pushed (4b87baf80, mergeable). Claude Code stopped my background wait for low memory before the precheck began, and I may not restart it unasked. At 05:39 on this machine load was about 470 (735 over 15 minutes), 2 GB memory was available and swap was full, so memory needs freeing first. Then: once load is under 20 with 8 GB free, run 'agent-cadence run precheck.py --pr 5027' from a shiftlead worktree, or close this line so a fresh job runs it. The review is still to come from the team's flow. Your open question on TD-2421 ('Build ended as other, what next?') is left on the board; the branch archives that entry.",
+   "by": "ao-shiftlead-job-pr-5027",
+   "to": "person",
+   "head": null,
+   "at": "2026-11-29T12:41:06Z"
+  }
+ ],
  "closed_at": null
 }
