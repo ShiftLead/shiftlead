@@ -2184,6 +2184,108 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   snoozable through the row's own Snooze ▾, as any counted row is. The note is sent whatever the
   snooze, since it is the one word that outlives the row. With `auto: false` the row
   is under *Needs you* already, and nothing is added.
+  **The newest green commit** (TD-2400; Paul, 2026-11-28). Where the repo sets `precheck`, `auto` promotes
+  main's head only once the home's own precheck on that head is green, and a run takes minutes: while merges
+  land faster than that, each green verdict lands on a commit main has already moved past (on 2026-11-28 the
+  precheck on main took 335–423 s a commit, the team merged every one to ten minutes, and `auto` did not
+  promote for over three hours while every precheck on main passed). So the home keeps **the newest commit of
+  main its own precheck passed**, and a person's press can make that commit live while main's head is still
+  prechecking — a **forward promote**, which writes no hold. `auto` itself is unchanged: it promotes main's
+  head alone (Paul: changing `auto` to promote a green commit behind the head is out of scope for now).
+  - **What is kept.** `~/.shiftlead/promotes/<repo>/green.json`, `{sha, at}`: the commit and when its green
+    verdict was read, written only where the reading's `precheck` is not None (the repo sets `precheck`). A
+    readings' pass writes it when the checks on main's head read `green` (writing `verdict` `green` onto
+    `precheck.json` too where it names main's head, so that run is not read again once main moves), and for the commit `precheck.json`
+    names (*The precheck on main*) once that commit is not main's head, its run has ended (the file's `pid`
+    set and the process gone, as `precheck_on_main` tests it: the read is made inside `precheck_on_main` on
+    every pass that finds those true and no `verdict`, after the `exit` write where that pass makes it and
+    ahead of its returns on a head that already carries a status, so a run that ended while main's head was
+    green or failed is read too, and a read not yet made is tried again on the next pass) and the file carries no **`verdict`** yet: the pass reads that commit's checks with `read_checks` —
+    the fold main's head is read with, the precheck rule among it, through a keyword of its own
+    (`rule=True`, `keep=False`): the precheck rule is read, and main's kept state, `_seen` and `_jobs`, is
+    neither read nor replaced, as a rollback's read leaves it — writes what it read onto `precheck.json` as
+    `verdict`, and writes `green.json` where the commit **passed**: its `precheck` is `success` and the fold
+    is not `failed` (`green`, or `pending` while another check still runs beside a precheck that passed — the
+    precheck is the check, as main's head's rule has it). Every other verdict is written too, `failed` and an
+    `unknown` among them, and an `absent` where the run's `exit` is a number other than 0, so each run's commit is read once; only a read
+    that was never made — `read_checks`' fourth part `unread`, a `gh` call that failed — writes none, and
+    so does a `precheck` of `absent` for a run whose `exit` is 0 or unknown (None: not this home's child),
+    since its status may not yet show, and the next pass reads it again (one `gh` read a pass), until a new
+    run replaces `precheck.json` or an hour has passed since the run's `at`, when what the last read found is
+    written as its `verdict` (`unread` where no read was made, which is read and not passed): a run's verdict a failed `gh` kept
+    unread past that is lost (accepted: the newer run's commit, if it passes, is the newer green). The read is
+    made before a new run's start replaces `precheck.json`, on the same pass, and never holds that start back:
+    one more status read for each run of the home's on main, never one for each commit of `live..main`. A write
+    replaces the file only where its commit is a descendant of the file's (`git merge-base --is-ancestor`),
+    so a verdict read late never moves it back (a commit neither side of the other, after a history rewrite of
+    main, replaces it), and never where its commit is the file's own, so `at` is when
+    that commit was first read green. Only the home's own runs on main are read: a repo without
+    `precheck` keeps no file. The file is never cleaned: after a rollback or a promote past it, its commit is
+    no longer in `pending`, and the reading reads no `green` from it.
+  - **The reading.** `green: {sha, subject, at, behind}`, derived on every pass from the file and the
+    pass's reading, as `acts` is, and set to None by every start (a press's, a rollback's, a green press's,
+    `auto`'s), as `stale` is, so a run in flight never serves a kept one; it is on the promote reading where `green.json`'s commit
+    is in the reading's `pending` (a commit of `live..main`) and is not main's head — `subject` from
+    `pending`, `at` the file's, `behind` the commits from it to main's head (its place in `pending`, newest
+    first, from 0) — and while main's head's checks do not read `green` (the plain press covers that), no
+    promote or rollback is in flight (an `inflight` intent; the precheck on main running on main's head is
+    not one, and is the very wait this answers) and no hold stands (the hold's row and its **Promote**, to main's head, stand in its place,
+    *The hold*). It is None otherwise, and where live or main is unread, the two cannot be compared, or
+    `pending_more` cut the list before it is found, since then whether the commit is ahead of live is not
+    known. Being in `pending` is the test that the commit is ahead of live and on main. A failure standing does
+    not clear it: a failure blocks only its own commit, and where that commit is the green one, a failed green
+    press, the button is offered again as its retry, as a failure row's **Promote** is.
+  - **The press.** `promote` with `green` (§4.7 `ao promote --green`; the Queue's promote line and the Inbox
+    row's **Promote `<sha7>`**, §4.5a) is a person's, refused to a session as every press is. It is a branch
+    of its own in the RPC, beside the plain press and the rollback, tested before the rollback's (`green` with
+    `back`, a `sha` given or not, refused in the existing words, *promote takes --sha or --back, not both*), and takes nothing of the rollback's road (no `resolve`,
+    no `run` from main's head, no hold). It takes a fresh survey, as the plain press does, and derives `green`
+    on it as it derives `acts` and `stale`, so every refusal below reads the fresh reading, never the held one, and promotes the commit it is given — the one the page showed, so
+    the press acts on what the person read; `ao promote --green` gives none and takes the fresh reading's
+    `green.sha` — refused in words, naming the reason, where: (1) or (3) is unmet, as for the plain press;
+    the commit is not in the fresh reading's `pending` (*`<sha7>` is not ahead of live*: live reached or
+    passed it; *live unknown — <why>* where live is unread, so there is no `pending`); a rollback's hold
+    stands (*live was rolled back to `<sha7>`: promote main's head, which ends the hold, or roll back with
+    `--sha`* — a green press would end the hold, *The hold*, without reaching main's head; reached only from a
+    page read before the hold or from `ao promote --green`, since the reading carries no `green` under a hold); its checks, read
+    again with `read_checks` with the precheck rule (`rule=True`, `keep=False`, as the file's read is), do not
+    pass as the file's write asks (*checks on `<sha7>` are <verdict>*: unlike the plain press it never goes through (2), since a commit that is not green is what
+    `--sha` is for); with no commit given, the reading carries no `green` (*main's head is green — ao promote* where it
+    is, else *no commit of main ahead of live has passed its precheck*); or its tree cannot be made or holds no usable `promote:` block, as a
+    plain press's is refused (*promote `<repo>` failed to start — <why>*, *A tree that cannot be made*). They
+    are asked in this order: (1) and (3), the hold, live unread, not ahead of live, the checks, no `green`,
+    the start; a `sha` that is main's head is tested before the hold, after `green` with `back`. A
+    `sha` that is main's head (never the page's, since a commit behind main's head never becomes it, but a
+    caller may give one) takes the plain press's branch, with all its tests. It skips the settle and the
+    wait, as any press does. Its reply is the plain press's, `{repo, sha, kind, from, started, log, checks,
+    checks_why}`, `sha` the green commit, `kind` `promote`, `checks` and `checks_why` the press's own re-read
+    of that commit, with `green: true` and `behind`, the commits of main past it. A newer green commit the fresh
+    reading holds than the one the page showed does not refuse the press: the person promotes what they read,
+    and the next press, or `auto`, takes main further (accepted).
+  - **It is a promote, not a rollback.** The run starts as a plain press's does (*How it reaches `run`*), in
+    the detached tree at that commit, its `run` and its `smoke` read from that tree; the intent's `kind` is
+    `promote`, `by` the person, `from` what is live, `ahead` the commits it makes live (those of
+    `live..<sha>`) and `green: true`. **It keeps a failure whose `blocks` is not its own commit** (a flag
+    of `start`'s): every other start clears a failure standing (TD-1554), since a press of a commit is the
+    person's word on that commit, but a press of the green commit says nothing of main's head, so a failure
+    at main's head still keeps `auto` off that head until main moves past it; and where the green run fails
+    while such a failure stands, `failed.json` keeps the standing one (`fail` skips its `failed.json` write and
+    does the rest as ever), the green run's failure told by its
+    *failed* note and its log alone. It writes no `held.json`, so
+    `auto` goes on: with live at the green commit, `ahead_since`
+    is the committer time of the first commit past it, so `auto` promotes main's head once that head is green
+    and main has stood still for `PROMOTE_SETTLE` or that first commit is `PROMOTE_MAX_WAIT` old, as for any
+    live behind main; the Inbox row draws its clock as ever. While the run is in flight the precheck on
+    main starts nothing (precondition (3), *The precheck on main*, *When*); a run already going on main's head
+    goes on, and a head no run has checked is checked on the pass after the press concludes. Its conclusion is
+    any run's: `last.json` with `done`, the tag moved (*The live ref*), the note *promoted `<repo>` `<sha7>` — n
+    commits · main is m ahead*, the clause *· main is m ahead* drawn for an intent with `green: true` where m,
+    the commits of `<sha>..main` at the conclusion, which `_conclude` computes for an intent with `green: true`
+    as it does a rollback's `behind` (in `_passed`, whose test becomes a rollback or `green: true`), is a
+    positive count. A failed run blocks its own commit, which is not main's head, so
+    it stops no later `auto` start: where no failure stood before it, its row is a failure's at an older commit — under `auto`, the FYI *retry*
+    row with the policy's clock, `ahead_since` counting from the first commit past it; with `auto` off, the
+    plain failure, counted — and the *failed* note is sent as for any failure; a failed smoke rolls back to `from`, as any smoke does (*The smoke*).
   **The live ref (TD-1437).** For each repo with a `promote:` block, the home keeps a tag on the
   repo's origin, **`promote/live`**, at the live commit, so a check run against the forge can see what
   runs (§4.9b *A live check waits on a gate for its build to be live*). A tag rather than a branch: it is
@@ -2594,9 +2696,11 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     key at the home — this rule, the checks reading, §4.8's `done` — reads the one copy the gate on
     main reads. A value that is not a non-empty string is no `precheck`; a file that does not parse
     is its own answer (`why` *docs/cadence.toml does not parse*), which leaves the checks `unknown`.
-  - **What it does not do.** It never checks a commit that is not main's head, never promotes one,
-    and never cuts `PROMOTE_MAX_WAIT` short: while merges land faster than a run takes, the head
-    never carries a status, the row says *prechecking*, and the person's press is the way through.
+  - **What it does not do.** It never runs on a commit that is not main's head and never promotes one — a
+    run's verdict is read once on the commit it ran on, and only a person's press promotes a commit behind
+    main's head (*The newest green commit*) — and never cuts `PROMOTE_MAX_WAIT` short: while merges land faster than a run takes, the head
+    never carries a status, the row says *prechecking*, and the person's press is the way through — of main's
+    head, or of the newest commit a run passed (*The newest green commit*, TD-2400).
     It runs on the home's machine beside the sessions' own `precheck.py --pr` runs, which it does not
     count: its load is one suite at a time per repo.
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone
