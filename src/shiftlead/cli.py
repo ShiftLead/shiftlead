@@ -5747,9 +5747,10 @@ def _ssh_reports() -> dict[str, bool | None]:
 
 def _switch_over_window(answers: pathlib.Path) -> list[Any]:
     """The window's nine steps on this home (§4.9e *The window*): the check read afresh at steps 1 and 3, the backup's
-    files read as they were at step 6, the host agents' own stop and start, and the ssh nodes' reports. A repo a team
-    is placed on another host by is asked of that host once and kept, so the second reading, made with the host
-    agents stopped, lands it as the first did."""
+    files read as they were at step 6, the host agents' own stop and start, and the ssh nodes' reports. A team placed
+    on another host has that host's registry asked once in this run and kept, so the second reading, made with the
+    host agents stopped, lands it as the first did; a run resumed past step 3 asks it afresh, and with the agents
+    stopped lands it as unknown."""
     import yaml
 
     from shiftlead import profiles as profiles_mod
@@ -5819,6 +5820,13 @@ def cmd_switch_over_move(args: argparse.Namespace) -> int:
     except sm.MoveError as e:
         print(f"ao switch-over move: {e}", file=sys.stderr)
         return 1
+    except Exception as e:  # noqa: BLE001 — outside a step (the journal's write): the journal says where it stopped
+        print(
+            f"ao switch-over move failed ({e}): run ao switch-over move again, or ao switch-over undo; if the host "
+            "agents were stopped, either starts them",
+            file=sys.stderr,
+        )
+        return 1
     print(f"switched over at {journal.at}: {', '.join(journal.done)}")
     at = switchover.shown(sm.backup_dir())
     print(f"the backup is {at}; until a team is started, ao switch-over undo puts it back")
@@ -5854,7 +5862,7 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
 
     try:
         why = refusal()
-    except sm.MoveError as e:
+    except Exception as e:  # noqa: BLE001 — a journal or record that does not read refuses, nothing changed
         why = str(e)
     if why:
         print(f"ao switch-over undo: {why}", file=sys.stderr)
@@ -5874,18 +5882,27 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     def say(line: str) -> None:
         print(line, file=sys.stderr)
 
+    def started_again() -> str:
+        try:
+            sm.agents_start(home=root, say=say)
+        except Exception as e:  # noqa: BLE001 — told, never a traceback
+            return f"starting the host agents again failed ({e}): start them yourself"
+        return "the host agents are started again"
+
     try:
         sm.agents_stop(home=root, say=say)
     except Exception as e:  # noqa: BLE001 — some agents may be stopped already: start them again, change nothing
-        print(f"ao switch-over undo: stopping the host agents failed ({e}); nothing changed", file=sys.stderr)
-        sm.agents_start(home=root, say=say)
+        print(f"ao switch-over undo: stopping the host agents failed ({e}); nothing changed; {started_again()}",
+              file=sys.stderr)  # fmt: skip
         return 1
     try:
         why = refusal()
-        if why:
-            sm.agents_start(home=root, say=say)
-            print(f"ao switch-over undo: {why}; the host agents are started again", file=sys.stderr)
-            return 1
+    except Exception as e:  # noqa: BLE001 — read as a refusal, nothing changed
+        why = str(e)
+    if why:
+        print(f"ao switch-over undo: {why}; {started_again()}", file=sys.stderr)
+        return 1
+    try:
         aside = sm.undo(root)
     except Exception as e:  # noqa: BLE001 — the files may be half put back: running it again mends them
         print(

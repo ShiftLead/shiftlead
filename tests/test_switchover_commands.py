@@ -170,3 +170,35 @@ def test_step_two_reads_each_ssh_nodes_report_from_the_home(today, monkeypatch, 
     assert "host gone: is not switched" in err and "host never: does not answer and has no earlier report" in err
     assert "host up" not in err and "host box" not in err and calls == []
     assert json.loads(sm.journal_file(h).read_text())["done"] == ["check"]
+
+
+def test_undo_failing_after_the_stop_leaves_the_agents_stopped_and_runs_again(today, monkeypatch, capsys):
+    h, calls = today
+    assert cli.main(["switch-over", "move"]) == 0
+    before = sm.undo
+    monkeypatch.setattr(sm, "undo", lambda root: (_ for _ in ()).throw(OSError("disk full")))
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    assert cli.main(["switch-over", "undo"]) == 1
+    assert "the host agents are left stopped; run ao switch-over undo again" in capsys.readouterr().err
+    assert calls == ["stop", "start", "stop"]
+    monkeypatch.setattr(sm, "undo", before)
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    assert cli.main(["switch-over", "undo"]) == 0, capsys.readouterr().err
+    assert calls[-2:] == ["stop", "start"] and not sm.journal_file(h).exists()
+
+
+def test_undo_whose_stop_and_start_again_fail_says_so_with_no_traceback(today, monkeypatch, capsys):
+    h, calls = today
+    assert cli.main(["switch-over", "move"]) == 0
+
+    def fail(**kw):
+        raise OSError("no systemd")
+
+    monkeypatch.setattr(sm, "agents_stop", fail)
+    monkeypatch.setattr(sm, "agents_start", fail)
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    assert cli.main(["switch-over", "undo"]) == 1
+    err = capsys.readouterr().err
+    assert "stopping the host agents failed (no systemd); nothing changed" in err
+    assert "starting the host agents again failed (no systemd): start them yourself" in err
+    assert sm.journal_file(h).is_file()
