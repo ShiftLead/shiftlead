@@ -1,7 +1,12 @@
 {
  "base": "0606567981e6ca588c7777500b4a1ef24c83ae4f",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-11-29T16:39:28Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-2451 TD-2452 TD-2453 TD-2454 TD-2455 TD-2456 TD-2457 TD-2458 TD-2459 TD-2460 TD-2461 TD-2462 TD-2463 TD-2464 TD-2465 TD-2466 TD-2467 TD-2468 TD-2469 TD-2470 TD-2471 TD-2472 TD-2473 TD-2474 TD-2475 TD-2476 TD-2477 TD-2478 TD-2479 TD-2480 TD-2481 TD-2482 TD-2483 TD-2484"
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-11-29T15:13:18Z"
 }
