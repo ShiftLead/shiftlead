@@ -789,8 +789,9 @@ def with_home_settings(org: Org) -> Org:
 
 def with_switched(org: Org, teams: Mapping[str, Any] | None, root: Path | str, here: str) -> Org:
     """`org` with a definition for each switched team of `teams` that the org file does not define (§4.9d *Before and
-    after the cut-over*: a team is switched when `settings.yml` holds `teams.<team>.repo`), as the home's stage pass
-    reads one for the repo checked out at `root` on `here` (TD-2403). After the cut-over a team made by **+ New team**,
+    after the cut-over*: a team is switched when `settings.yml` holds `teams.<team>.repo`), for the home's stage pass
+    over one repo (TD-2403): `root` is this host's registered checkout of that repo (`agent_stage`'s pass gives it),
+    and `here` this host's name. After the cut-over a team made by **+ New team**,
     or one whose repo's `teams:` block is gone, has no other definition, and the pass would start no stage and write
     no built-in seat for it. The definition is the team's name, its `repo` and its `host` from the settings, with no
     members, seats or flows, which a switched team does not have; the repo's checkout on `here` is `root` where the
