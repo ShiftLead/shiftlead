@@ -898,6 +898,11 @@ def window(
 
     def logins_step(_journal: Journal) -> None:
         if (got := doc()) is None and fresh:
+            if (written := root / PROFILES).is_file():  # the home was fresh when the window began, and is not now
+                raise MoveError(
+                    f"{written} was written during this window, begun on a fresh home, and is left as it is: run ao "
+                    "switch-over undo and begin a new window, or remove it and run ao switch-over move again"
+                )
             host_logins([], root)
             return
         made, node_made, blockers = logins_made(host, got, root, nodes=nodes, salt=salt, adapter_of=adapter_of)
