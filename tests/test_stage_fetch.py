@@ -640,3 +640,11 @@ def test_the_flow_that_runs_carries_its_own_text() -> None:
     assert team_flow(NEW_FLOW, [], OLD_FLOW).text == NEW_FLOW
     assert team_flow(OLD_FLOW, [], OLD_FLOW).text == OLD_FLOW
     assert team_flow(NEW_FLOW, ["broken"], OLD_FLOW).text == OLD_FLOW, "a failing flow's runs hash the kept copy"
+
+
+def test_a_stage_session_of_an_unpadded_entry_is_read_by_its_lanes_normalized_ref() -> None:
+    """TD-2422: a session of the ledger's `TD-8` is named `build-td-8`, its lane the normalized `TD-008`; either
+    spelling of its name is the stage's."""
+    assert strand({"a": staged("build-td-7", lane=("TD-007",))}) == ("a",)
+    assert strand({"a": staged("build-td-007", lane=("TD-007",))}) == ("a",)
+    assert strand({"a": staged("build-td-8", lane=("TD-007",))}) == ()

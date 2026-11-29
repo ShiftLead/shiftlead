@@ -300,7 +300,9 @@ def stranded(
         ):
             continue
         tid = str(s.lane[0]) if len(s.lane) == 1 else ""
-        if not TD_ID.fullmatch(tid) or s.name not in {f"{k}-{tid.lower()}" for k in keys}:
+        # the lane holds the normalized ref (TD-008), the name the ledger's spelling (build-td-8) (TD-2422)
+        spelt = {tid.lower(), f"td-{int(tid[3:])}"} if TD_ID.fullmatch(tid) else set()
+        if not spelt or s.name not in {f"{k}-{t}" for k in keys for t in spelt}:
             continue
         if not any(p.ref == tid and p.status != "claimed" for p in s.progress):
             out.append(address)
