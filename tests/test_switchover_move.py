@@ -822,6 +822,66 @@ def test_undo_names_each_login_changed_since_the_move_wrote_them(home, tmp_path,
     assert (aside / "wrote" / "logins.yml").is_file() and not sm.wrote_dir(home).exists(), "moved aside with it"
 
 
+HELD = (
+    "logins:\n  claude-code:paul: {folder: /p}\n  claude-code:gone: {folder: /g}\n"
+    "accounts:\n  claude-code:max: {billing: subscription}\n  claude-code:old: {billing: api}\n"
+)
+
+
+def test_undo_before_step_five_reads_a_held_logins_file_against_the_backups_and_names_each_account(home):
+    """TD-2377 (§4.9e *Going back*): before step 5 writes its copy, a home that held a `logins.yml` is read against
+    the backup's, so its unchanged logins are no loss; a login taken out of the file by hand is removed, and an
+    account changed or removed is named as a login is."""
+    (home / "logins.yml").write_text(HELD)
+    sm.back_up(home)
+    assert not (sm.wrote_dir(home) / "logins.yml").exists()
+    assert sm.undo_lost(home) == [], "nothing changed since the backup"
+    (home / "logins.yml").write_text(
+        "logins:\n  claude-code:paul: {folder: /p}\naccounts:\n  claude-code:max: {billing: api}\n"
+    )
+    assert sm.undo_lost(home) == [
+        "logins.yml: login claude-code:gone removed since the window began",
+        "logins.yml: account claude-code:max changed since the window began",
+        "logins.yml: account claude-code:old removed since the window began",
+    ]
+
+
+def test_undo_names_every_login_of_a_logins_file_deleted_since_the_move(home, tmp_path, monkeypatch):
+    _window(home, tmp_path, monkeypatch)
+    held = sorted(logins_mod.load(home)["logins"])
+    (home / "logins.yml").unlink()
+    got = [line for line in sm.undo_lost(home) if line.startswith("logins.yml")]
+    assert got == [f"logins.yml: login {k} removed since the window began" for k in held]
+
+
+def test_undo_reads_a_logins_file_holding_a_list_as_unreadable_not_as_logins_removed(home, tmp_path, monkeypatch):
+    _window(home, tmp_path, monkeypatch)
+    (home / "logins.yml").write_text("- claude-code:paul\n")
+    got = [line for line in sm.undo_lost(home) if line.startswith("logins.yml")]
+    assert got == ["logins.yml: cannot be read (it is not a mapping), and undo puts it back as it was"]
+
+
+def test_step_five_killed_between_its_two_writes_leaves_the_copy_and_no_logins_file(home, tmp_path, monkeypatch):
+    """TD-2377: the copy under `wrote/` is written before `logins.yml`, so a run killed between them leaves no
+    `logins.yml` without its copy; the resumed step writes the file and keeps that copy."""
+    real, calls = sm._atomic_write, []
+
+    def killed(path, text):
+        calls.append(path)
+        if len(calls) == 2:
+            raise KeyboardInterrupt("killed")
+        real(path, text)
+
+    monkeypatch.setattr(sm, "_atomic_write", killed)
+    with pytest.raises(KeyboardInterrupt):
+        sm.host_logins(_made(tmp_path), home)
+    kept = sm.wrote_dir(home) / "logins.yml"
+    assert kept.is_file() and not (home / "logins.yml").exists()
+    monkeypatch.setattr(sm, "_atomic_write", real)
+    sm.host_logins(_made(tmp_path), home)
+    assert (home / "logins.yml").read_bytes() == kept.read_bytes()
+
+
 def test_a_container_nodes_logins_are_kept_by_its_path_and_named_against_the_copy(home, tmp_path):
     node = home / "nodes" / "box" / "home"
     (node / "sessions").mkdir(parents=True)
