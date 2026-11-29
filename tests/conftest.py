@@ -533,6 +533,35 @@ def _never_docker():
     containers.Runner = original
 
 
+# The programs a test never runs as the machine has them: the forge's, the coding tools and the secrets tool, each of
+# which answers with the runner's own sign-in (TD-2448).
+GUARDED = ("gh", "glab", "claude", "gemini", "grok", "codex", "doppler")
+
+
+def refusing_bin(bin_dir: Path, names: tuple[str, ...] = GUARDED) -> Path:
+    """A directory holding a stand-in for each of `names` that refuses to run and says why."""
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        script = bin_dir / name
+        script.write_text(f'#!/bin/sh\necho "{name} is not in pdm run test: give the test a fake {name}" >&2\nexit 1\n')
+        script.chmod(0o755)
+    return bin_dir
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _never_the_machines_programs(tmp_path_factory):
+    """No test runs the machine's own `GUARDED` programs (TD-2448): whether one is installed and signed in, and
+    whether GitHub answers, is never a test's business. A refusing stand-in for each is first on `PATH`, which a
+    test's own fake, put before it, still shadows. Session scope, so the module- and function-scoped agents and their
+    tmux servers start with it. `AO_LIVE_CLAUDE` (tests/test_resize_repaint_live.py) asks for the real `claude`."""
+    names = tuple(n for n in GUARDED if n != "claude" or not os.environ.get("AO_LIVE_CLAUDE"))
+    mp = pytest.MonkeyPatch()
+    bin_dir = refusing_bin(tmp_path_factory.mktemp("refusing-bin"), names)
+    mp.setenv("PATH", str(bin_dir), prepend=os.pathsep)
+    yield bin_dir
+    mp.undo()
+
+
 @pytest.fixture(autouse=True)
 def _no_persons_settings_carried_over():
     """The UI keeps the person's `settings` read in a module global (`uiconf._read`, design §5): a
