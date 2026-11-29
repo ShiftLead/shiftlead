@@ -824,9 +824,11 @@ def window(
 
 @dataclass(frozen=True)
 class _NodeAt:
-    """A container node of the copy: its directory there, the one thing the window reads of a node."""
+    """A container node of the copy: its directory there, where the window reads and writes its home, and its
+    directory on the home, where its login folders are read (`switchover.node_logins`)."""
 
     node_dir: Path
+    folders: Path
 
 
 def rehearse(
@@ -860,7 +862,7 @@ def rehearse(
     if answers.is_file():
         copied.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(answers, copied)
-    at_copy = {n: _NodeAt(into / Path(v.node_dir).relative_to(root)) for n, v in nodes.items()}
+    at_copy = {n: _NodeAt(into / Path(v.node_dir).relative_to(root), Path(v.node_dir)) for n, v in nodes.items()}
 
     def at(where: Path) -> Reading:
         return reading_at(

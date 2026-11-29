@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import pytest
 import yaml
@@ -259,7 +260,7 @@ def test_rehearse_refuses_on_a_blocker_to_cure_beforehand_naming_no_agent_left_s
     assert _tree(h) == before and calls == []
 
 
-def test_a_rehearsal_failing_after_its_stop_names_no_agent_left_stopped(today, tmp_path, monkeypatch):
+def test_a_failed_step_in_a_rehearsal_names_no_agent_left_stopped(today, tmp_path, monkeypatch):
     h, _calls = today
 
     def fail(*a, **kw):
@@ -302,3 +303,39 @@ def test_a_rehearsal_refuses_a_container_nodes_home_outside_the_homes(today, tmp
             h / "switch-over" / "answers.yml", tmp_path / "copy", host="h", repos=[], home=h,
             nodes={"far": SimpleNamespace(node_dir=tmp_path / "elsewhere")},
         )  # fmt: skip
+
+
+def test_a_rehearsal_reads_a_container_nodes_login_folders_where_they_are_on_the_home(today, tmp_path):
+    """The copy holds a node's home, not its login folders: they are read at the node's directory on the home, so the
+    rehearsal finds the account each signs in to, as the move does, and refuses where two share one."""
+    from types import SimpleNamespace
+
+    h, _calls = today
+    node = h / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    (node / "profiles.yml").write_text(
+        "profiles:\n  a: {config_dir: /shiftlead/profiles/a}\n  b: {config_dir: /shiftlead/profiles/b}\n"
+    )
+    doc = yaml.safe_load((h / "switch-over" / "answers.yml").read_text())
+    doc["hosts"]["box"] = {"logins": {f"claude-code:/shiftlead/profiles/{n}": {"name": n} for n in "ab"}}
+    (h / "switch-over" / "answers.yml").write_text(yaml.safe_dump(doc))
+    seen = []
+
+    class Spy:
+        def default_home(self, _env):
+            return tmp_path / "default"
+
+        def model_family(self, _model):
+            return None
+
+        def identity(self, home, _salt):
+            seen.append(Path(home))
+            return {"match": "one account"} if Path(home).is_relative_to(node.parent) else None
+
+    with pytest.raises(sm.MoveError) as e:
+        sm.rehearse(
+            h / "switch-over" / "answers.yml", tmp_path / "copy", host="h", repos=[], home=h,
+            nodes={"box": SimpleNamespace(node_dir=node.parent)}, adapter_of=lambda _n: Spy(),
+        )  # fmt: skip
+    assert "host box: the keys claude-code:a, claude-code:b are signed in as one account" in str(e.value)
+    assert node.parent / "profiles" / "a" in seen and not any(p.is_relative_to(tmp_path / "copy") for p in seen)
