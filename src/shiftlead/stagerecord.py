@@ -272,7 +272,15 @@ class StageStore:
         return f"entries/{tid}.json"
 
     def entry(self, tid: str) -> dict[str, Any] | None:
-        text = self._read(self.tip(), self._entry_path(tid))
+        """The entry's record, by its id as the ledger writes it, else by the same number written another way: a
+        session's lane holds the normalized ref (`TD-008`, `models.normalize_ref`) where the record is filed under the
+        ledger's own `TD-8` (TD-2422). The record's `id` is the ledger's; a caller that found it so goes on with it."""
+        tip = self.tip()
+        text = self._read(tip, self._entry_path(tid))
+        if not text:
+            n = int(tid[3:])  # `_entry_path` has checked it is TD-<digits>
+            same = [p for p in self._list(tip, "entries") if _ID.fullmatch(Path(p).stem) and int(Path(p).stem[3:]) == n]
+            text = self._read(tip, same[0]) if len(same) == 1 else ""
         return json.loads(text) if text else None
 
     def entries(self) -> dict[str, dict[str, Any]]:

@@ -525,6 +525,7 @@ def end(
         record = store.entry(tid)
         if record is None:
             raise Refused(f"{tid} has no stage record")
+        tid = str(record.get("id") or tid)  # the ledger's spelling, where the lane's normalized ref found it (TD-2422)
         if record.get("holder") != caller:
             if _repeat(record, caller, outcome, session):
                 return {"entry": tid, "outcome": outcome, "went": where_now(record), "repeat": True}
