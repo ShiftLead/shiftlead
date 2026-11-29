@@ -278,6 +278,25 @@ def precheck_command(root: Path | str, rev: str) -> tuple[str | None, str | None
     return (got.strip(), None) if isinstance(got, str) and got.strip() else (None, None)
 
 
+NO_PRECHECK = "{repo} sets no precheck, so its pull requests cannot finish"  # §4.9d, §4.9e *Blockers* (TD-2421)
+NO_PRECHECK_CURE = "set precheck in {repo}'s docs/cadence.toml"
+
+
+def sets_no_precheck(root: Path | str) -> bool:
+    """Whether the repo at `root` sets no `precheck` on its default branch (TD-2421): `origin`'s as this clone last
+    saw it, else the local branch of that name. A flow takes a stage's work as finished only on a passing
+    `cadence/precheck`, so such a repo's pull requests can never finish (§4.9d *A team whose repo sets no
+    precheck*). False where it sets one, and where neither branch can be read: what is not known is not said."""
+    from sessionorc import board
+
+    branch = board.default_branch(Path(root))
+    for rev in (f"origin/{branch}", branch):
+        command, why = precheck_command(root, rev)
+        if why is None:
+            return command is None
+    return False
+
+
 def precheck_script(root: Path | str) -> tuple[tuple[list[str], dict[str, str] | None] | None, str | None]:
     """How to start agent-cadence's `precheck.py` for `root` (design §6 *What runs*, TD-1037): `((argv, env), None)`
     in the gate's three layouts — agent-cadence's own `files/scripts/`, the resolver's `agent-cadence run` in a
