@@ -5,19 +5,26 @@
  "object": "5028",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5028",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2431",
  "pr": 5028,
- "entered_at": "2026-11-29T17:07:30Z",
+ "entered_at": "2026-11-29T17:11:27Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ce42e668dc23d95f5c220249848cc3e2b2b81bce",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "ce42e668dc23d95f5c220249848cc3e2b2b81bce",
    "at": "2026-11-29T17:07:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Reviewed at ce42e668d. One blocking finding. 1. README.md:38-40, under the new \"Mockups\" heading, still says \"the dark artboard is a token swap of the light one, which is how the real dark mode should work too\" (and calls the gen.py CSS block \"the seed for the app's stylesheet tokens\"). Dark mode is built: src/shiftlead/ui/static/app.css opens its tokens with \"tokens seeded from docs/mockups/gen.py; dark mode is a token swap\", defines html[data-theme=\"dark\"], and the \u25d0 toggle is a row in design \u00a74.5a. So the README states a missing feature the code shows as built, which fails the entry's Done when. The sentence is from 2026-09-04 and was carried over from the handoff section; the entry's Fix asked to keep only what is still true. Fix: say it in the past/present, e.g. \"The app's stylesheet tokens (src/shiftlead/ui/static/app.css) were seeded from the CSS block at the top of docs/mockups/gen.py; dark mode is a token swap in both\", or drop the two sentences. Otherwise checked and sound: the status paragraph matches the status line of docs/design.md; the \"Sessions outside tmux\" text matches \u00a74.1; no remaining link points at the removed headings; the merge with origin/main is clean; cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-review-job-pr-5028",
+   "to": "build",
+   "head": "ce42e668dc23d95f5c220249848cc3e2b2b81bce",
+   "at": "2026-11-29T17:11:27Z"
   }
  ],
  "closed_at": null
