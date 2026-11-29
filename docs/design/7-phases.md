@@ -36,7 +36,9 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    source on the tick, the card's report line and the Focus Reports panel, and last the
    presets — with a manager run as a session for a few evenings before its mechanical rules
    become policies here.
-   **Built:** the stop time (`ao until`) and the usage gate (§6 *Usage gate*, TD-100). The manager's mechanical
+   **Built:** capabilities, report channels and presets (§4.8): the caller check and the `control` grant,
+   `progress` / `findings` with `ao progress` / `ao finding`, and the role presets of `.shiftlead.yml`'s
+   `roles:`; the stop time (`ao until`) and the usage gate (§6 *Usage gate*, TD-100). The manager's mechanical
    rules are the home's tick (§6 *Keeping a team running*), and the manager is a seat on call,
    filled only for a reading no policy makes (§6 rule 3 `team`). The samscrape team is
    defined, its briefs ported from tdgrind. **Not built:** the run window, stall,
@@ -45,8 +47,9 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
 4. **Commands + board.** `.shiftlead.yml` buttons (cmdorc where it fits), command-kind sessions
    and the Commands page, the Resumable page (§4.5 screen 4), the Due strip on the Sessions page,
    stranded-work flags; each page the person works in gets its tab when it is built (TD-123; the tabs are §4.5a *the bar's three groups*). **Not
-   started**, except the board's Snooze / Done write-back, built for the Inbox's board rows
-   (TD-069 step 3); the Attention tab is struck (§4.5 screen 7).
+   started**, except the board's write-backs, built for the Inbox's and the Repo page's board rows:
+   Snooze / Done (TD-069 step 3), *Put on the board* (TD-140), Reply (TD-142) and a row's answers,
+   the decide (TD-255); the Attention tab is struck (§4.5 screen 7).
 5. **Second adapter.** Gemini CLI, hook-fed with its terminal title as the check (§4.3 *The second
    adapter*, TD-112; designed, built by TD-785 and TD-786), and the adapter conformance suite every
    adapter passes (§4.3, TD-784, built first); a third, Grok Build, hook-fed (§4.3 *The third adapter*,
