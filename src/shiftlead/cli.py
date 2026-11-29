@@ -5745,15 +5745,25 @@ def _ssh_reports() -> dict[str, bool | None]:
     return out
 
 
-def _switch_over_aggregate(roots: list[Any]) -> Any:
+def _switch_over_aggregate(roots: list[Any], keep: pathlib.Path | None = None) -> Any:
     """`ao org`'s aggregate for the move: the repos' teams added to the org file's, a team placed on another host
-    having that host's registry asked once in this run and kept."""
+    having that host's registry asked once in this run and kept. With `keep` (the window's home) what a registry
+    answered is kept beside the window's journal too (`switchover_move.keep_asked`), and read back before asking,
+    so a run resumed with the host agents stopped lands such a team as the first run did (TD-2395)."""
+    from shiftlead import switchover_move as sm
+
     asked: dict[str, list[str]] = {}
     via = teamrun.repos_via(call_sync)
 
     def repos_of(name: str) -> list[str]:
         if name not in asked:
-            asked[name] = via(name)
+            kept = sm.asked_repos(keep) if keep is not None else {}
+            if name in kept:
+                asked[name] = kept[name]
+            else:
+                asked[name] = via(name)
+                if keep is not None:
+                    sm.keep_asked(name, asked[name], keep)
         return asked[name]
 
     def aggregate(org: Any) -> Any:
@@ -5765,10 +5775,9 @@ def _switch_over_aggregate(roots: list[Any]) -> Any:
 def _switch_over_window(answers: pathlib.Path) -> tuple[list[Any], bool]:
     """The window's nine steps on this home (§4.9e *The window*): the check read afresh at steps 1 and 3, the backup's
     files read as they were at step 6, the host agents' own stop and start, and the ssh nodes' reports. A team placed
-    on another host has that host's registry asked once in this run and kept, so the second reading, made with the
-    host agents stopped, lands it as the first did; a run resumed past step 3 asks it afresh, and with the agents
-    stopped lands it as unknown. Returned with whether the home is a fresh one (`switchover.fresh`), moved with no
-    answers file."""
+    on another host has that host's registry asked once in this window and kept beside its journal, so the second
+    reading, made with the host agents stopped, lands it as the first did, and so does a run resumed past step 3
+    (TD-2395). Returned with whether the home is a fresh one (`switchover.fresh`), moved with no answers file."""
     import yaml
 
     from shiftlead import profiles as profiles_mod
@@ -5777,7 +5786,7 @@ def _switch_over_window(answers: pathlib.Path) -> tuple[list[Any], bool]:
 
     host = hosts.local_host().name
     roots = hosts.local_host().repos()
-    aggregate = _switch_over_aggregate(roots)
+    aggregate = _switch_over_aggregate(roots, keep=paths.home())
 
     def read() -> Any:
         profs, default = profiles_mod.load(with_logins=False)
