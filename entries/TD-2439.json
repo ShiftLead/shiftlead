@@ -2,22 +2,29 @@
  "id": "TD-2439",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2439",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2439",
  "pr": 5043,
- "entered_at": "2026-11-29T17:04:37Z",
+ "entered_at": "2026-11-29T17:08:55Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7c6ee396e770043c72ffe79d7c2e03708db42152",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -103,6 +110,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T17:04:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7c6ee396e770043c72ffe79d7c2e03708db42152. The four passages the entry lists are fixed, and test_primer, test_history, test_design_doc and test_ledger pass (29), with the ledger check at 0 errors. One current document is still missed. 1 (blocking). AGENTS.md:192, documentation map: \"What Org, Team, Project and Role mean, and why the name stays agentorc for now\". This still tells every session that the old name is current and the rename is to come; the ADR it points at says \"keep agentorc as the repo and package name for now\" (docs/decisions/2026-09-13-org-teams-projects.md:98). Done when says no current document may say that, and this PR archives the entry, so nothing else would pick it up. Fix: drop the clause about the name from the row, or put it in the past tense (the ADR itself is a dated record and stays). Extend the history line and PR body to match. 2 (minor). \"The packages ... carry the name shiftlead\" (docs/design.md:3-4, docs/briefs/techlead-context.md:20-21, docs/glossary.md:78) is not true of sessionorc, one of the two import packages, which TD-060 kept: design/10-open-questions.md:155-157, pyproject.toml's includes, and the primer's own section 2. Say the distribution and the product package, or add that sessionorc keeps its name. README.md:8 words it the same loose way. 3 (minor). \"(TD-060, done 2026-10-10)\" (docs/design.md:4, docs/glossary.md:79): TD-060 is Resolved 2026-10-20, and its machine-name step merged (#1505) and was cut over on 2026-10-11; 2026-10-10 is the day it was decided and built, the date README and section 10 use. Drop \"done\", or do not tie that date to TD-060 being done.",
+   "by": "ao-shiftlead-review-td-2439",
+   "to": "build",
+   "head": "7c6ee396e770043c72ffe79d7c2e03708db42152",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2439",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T17:06:04Z",
+    "ended": "2026-11-29T17:08:55Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 979197,
+      "cache_write": 156395,
+      "input": 18,
+      "output": 12300,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9445
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T17:08:55Z"
   }
  ],
  "intent": null,
