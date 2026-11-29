@@ -2207,10 +2207,13 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     made before a new run's start replaces `precheck.json`, on the same pass, and never holds that start back:
     one more status read for each run of the home's on main, never one for each commit of `live..main`. A write
     replaces the file only where its commit is a descendant of the file's (`git merge-base --is-ancestor`),
-    so a verdict read late never moves it back. Only the home's own runs on main are read: a repo without
+    so a verdict read late never moves it back, and never where its commit is the file's own, so `at` is when
+    that commit was first read green. Only the home's own runs on main are read: a repo without
     `precheck` keeps no file. The file is never cleaned: after a rollback or a promote past it, its commit is
     no longer in `pending`, and the reading reads no `green` from it.
-  - **The reading.** `green: {sha, subject, at, behind}` on the promote reading where `green.json`'s commit
+  - **The reading.** `green: {sha, subject, at, behind}`, derived on every pass from the file and the
+    pass's reading, as `acts` is, and set to None by every start (a press's, a rollback's, a green press's,
+    `auto`'s), as `stale` is, so a run in flight never serves a kept one; it is on the promote reading where `green.json`'s commit
     is in the reading's `pending` (a commit of `live..main`) and is not main's head — `subject` from
     `pending`, `at` the file's, `behind` the commits from it to main's head (its place in `pending`, newest
     first, from 0) — and while main's head's checks do not read `green` (the plain press covers that), nothing
@@ -2226,19 +2229,27 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     the press acts on what the person read; `ao promote --green` gives none and takes the fresh reading's
     `green.sha` — refused in words, naming the reason, where: (1) or (3) is unmet, as for the plain press;
     the commit is not in the fresh reading's `pending` (*`<sha7>` is not ahead of live*: live reached or
-    passed it); its checks, read again with `read_checks`, are not `green` (*checks on `<sha7>` are
-    <verdict>*: unlike the plain press it never goes through (2), since a commit that is not green is what
-    `--sha` is for); with no commit given, the reading carries no `green` (*no commit of main ahead of
-    live has passed its precheck*); or its tree cannot be made or holds no usable `promote:` block, as a
+    passed it; *live unknown — <why>* where live is unread, so there is no `pending`); a rollback's hold
+    stands (*live was rolled back to `<sha7>`: promote main's head, which ends the hold, or roll back with
+    `--sha`* — a green press would end the hold, *The hold*, without reaching main's head); its checks, read
+    again with `read_checks` with the precheck rule (`rule=True`, `keep=False`, as the file's read is), are
+    not `green` or carry no `cadence/precheck` that succeeded (*checks on `<sha7>` are <verdict>*: unlike the plain press it never goes through (2), since a commit that is not green is what
+    `--sha` is for); with no commit given, the reading carries no `green` (*main's head is green — ao promote* where it
+    is, else *no commit of main ahead of live has passed its precheck*); or its tree cannot be made or holds no usable `promote:` block, as a
     plain press's is refused (*promote `<repo>` failed to start — <why>*, *A tree that cannot be made*). A
-    commit that is main's head by then is promoted as the plain press would. It skips the settle and the
+    `sha` that is main's head (never the page's, since a commit behind main's head never becomes it, but a
+    caller may give one) takes the plain press's branch, with all its tests. It skips the settle and the
     wait, as any press does. Its reply is the plain press's, `{repo, sha, kind, from, started, log, checks,
     checks_why}`, `sha` the green commit, `kind` `promote`, with `green: true` and `behind`, the commits of
     main past it.
   - **It is a promote, not a rollback.** The run starts as a plain press's does (*How it reaches `run`*), in
     the detached tree at that commit, its `run` and its `smoke` read from that tree; the intent's `kind` is
     `promote`, `by` the person, `from` what is live, `ahead` the commits it makes live (those of
-    `live..<sha>`) and `green: true`. It writes no `held.json`, so `auto` goes on: with live at the green commit, `ahead_since`
+    `live..<sha>`) and `green: true`. **It keeps a failure whose `blocks` is not its own commit** (a flag
+    of `start`'s): every other start clears a failure standing (TD-1554), since a press of a commit is the
+    person's word on that commit, but a press of the green commit says nothing of main's head, so a failure
+    at main's head still keeps `auto` off that head until main moves past it. It writes no `held.json`, so
+    `auto` goes on: with live at the green commit, `ahead_since`
     is when main first moved past it, which is commonly past `PROMOTE_MAX_WAIT` already, so `auto` promotes
     main's head as soon as that head is green, without the settle. While the run is in flight the precheck on
     main starts nothing (precondition (3), *The precheck on main*, *When*); a run already going on main's head
@@ -2247,7 +2258,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     commits · main is m ahead*, the clause *· main is m ahead* drawn for an intent with `green: true` where m,
     the conclusion's reading's `ahead` (passed to `note_text` as `behind`, as a rollback's is), is a positive
     count. A failed run blocks its own commit, which is not main's head, so
-    it stops no later `auto` start; a failed smoke rolls back to `from`, as any smoke does (*The smoke*).
+    it stops no later `auto` start: its row is a failure's at an older commit — under `auto`, the FYI *retry*
+    row with the policy's clock, `ahead_since` counting from the first commit past it; with `auto` off, the
+    plain failure, counted — and the *failed* note is sent as for any failure; a failed smoke rolls back to `from`, as any smoke does (*The smoke*).
   **The live ref (TD-1437).** For each repo with a `promote:` block, the home keeps a tag on the
   repo's origin, **`promote/live`**, at the live commit, so a check run against the forge can see what
   runs (§4.9b *A live check waits on a gate for its build to be live*). A tag rather than a branch: it is
