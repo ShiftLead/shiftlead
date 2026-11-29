@@ -2,17 +2,18 @@
  "id": "TD-2432",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2432",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2432",
  "pr": 5030,
- "entered_at": "2026-11-29T16:13:38Z",
+ "entered_at": "2026-11-29T16:34:08Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "668be80704617115981fc102bd4760a72f1f33bd",
+   "head": "991cc049a19a4cbf9318ccb2a55e982142fb663a",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T16:13:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready to ship at 991cc049a. The README paragraph agrees with design \u00a74.4a and the code: forwarding and the offline behaviour (modes.offline_refusal, agent_serve's node branch, wait included), a node's own list staying local, and a machine node having no terminal from the home (ui/app.py /term, cli.py _attach). Both blocking points of the review at 668be8070 are fixed, TD-2488 records the stale \u00a74.4a sentence accurately, and the branch merges cleanly with origin/main. Read by refs; no tests run (precheck status is green). Two findings, neither blocking: 1. The PR body still says \"the terminal still runs over the UI's ssh (\u00a77 phase 2)\", the claim the README no longer makes and the code contradicts. The squash message is built from commit messages, so it does not land on main. 2. README's list of what is forwarded reads as complete but leaves out finding and doing, the home's readings (ao repo), ao td reserve, ao rank and a stage's end, which modes.py also forwards. \"such as\" would cover it.",
+   "by": "ao-shiftlead-review-td-2432",
+   "to": "protected-read",
+   "head": "991cc049a19a4cbf9318ccb2a55e982142fb663a",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2432",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T16:31:01Z",
+    "ended": "2026-11-29T16:34:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 462842,
+      "cache_write": 87345,
+      "input": 14,
+      "output": 4803,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4901
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 8553,
+      "cache_read": 1045945,
+      "cache_write": 98221,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6876
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T16:34:08Z"
   }
  ],
  "intent": null,
