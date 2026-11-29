@@ -2,25 +2,88 @@
  "id": "TD-2435",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2435",
- "branch": null,
- "pr": null,
- "entered_at": "2026-11-29T15:26:22Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "first-read",
+ "holder": null,
+ "branch": "design-td-2435",
+ "pr": 5046,
+ "entered_at": "2026-11-29T16:51:16Z",
+ "counts": {
+  "design:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-2435",
+   "to": "first-read",
+   "head": "d3a244bedff752ea0a434dce5d2215680a3ff39a",
+   "run": {
+    "session": "ao-shiftlead-design-td-2435",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T15:21:50Z",
+    "ended": "2026-11-29T16:51:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 656542,
+      "cache_write": 93715,
+      "input": 20,
+      "output": 11804,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6288
+      }
+     },
+     "claude-opus-5-5": {
+      "cache_read": 22808718,
+      "cache_write": 201044,
+      "input": 322,
+      "output": 72060,
+      "turns": 146,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.6126
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 4429954,
+      "cache_write": 608314,
+      "input": 170,
+      "output": 49920,
+      "turns": 84,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8188
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 2,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T16:51:16Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2435": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": null
 }
