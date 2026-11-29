@@ -2,17 +2,18 @@
  "id": "TD-2417",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2417",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2417",
  "pr": 5024,
- "entered_at": "2026-11-29T15:33:34Z",
+ "entered_at": "2026-11-29T16:12:30Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5dead9188d9cf58fe36406587f7d2399e8f03164",
+   "head": "3c6306f83c646f9c5a85b4329a02aa474cd0a11c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T15:33:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Reviewed #5024 at 3c6306f83c646f9c5a85b4329a02aa474cd0a11c: ready. Done when is met where the node's checkout is a directory on the home (the built case: a container node on this machine); the earlier review's three findings are dealt with. In a clone at this head: tests/test_switched_team_defs.py, test_stage_tick.py, test_stage_pass_agent.py, test_stage_seats*.py and test_org.py pass (153), and breaking the registries hand-off or the setting-wins line each fails a test. cadence/precheck is green and it merges clean. 1. Non-blocking, a limit older than this PR that its text does not say. On a node whose checkout is NOT a directory on the home (a machine node), no seat record is written: stage_seats._launch and prompts_launch call teams._checkout with files=None, and the pass hands stage launches no reader either. Run with a node-only path: with_switched fills the checkout, then techlead, sweeper and prompts each raise 'is not a directory on h, and nothing here reads it on n' and nothing is created. The new tests make the node's checkout a local directory, so they do not show it. docs/history/TD-2417.md says a switched team on a node now gets those records, with no such condition. Design 7 phase 2 says a machine node in use is not built, and an org.yml-named node path fails the same way, so it does not hold this PR: file an entry (hand the pass teamrun.files_via(call)) or say the condition in 4.9d. I found no open entry for it. 2. Non-blocking. The docstring of org._one_checkout says '//r' counts once with '/r'. posixpath.normpath keeps exactly two leading slashes, so _one_checkout(['//r', '/r']) returns None. Only a doubled slash inside the path (or three or more leading) collapses; drop '//r' from the docstring.",
+   "by": "ao-shiftlead-review-td-2417",
+   "to": "protected-read",
+   "head": "3c6306f83c646f9c5a85b4329a02aa474cd0a11c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T16:04:52Z",
+    "ended": "2026-11-29T16:12:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1176699,
+      "cache_write": 139505,
+      "input": 24,
+      "output": 11447,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9079
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 38,
+      "output": 18462,
+      "cache_read": 2491640,
+      "cache_write": 149814,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2823
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T16:12:30Z"
   }
  ],
  "intent": null,
