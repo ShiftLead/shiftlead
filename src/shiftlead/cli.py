@@ -5721,9 +5721,9 @@ def _switch_over_check_host(args: argparse.Namespace, host: str, profs: Any) -> 
             print(f"ao switch-over check: {at} cannot be written: {e}", file=sys.stderr)
             return 1
         print(f"{'wrote' if wrote else 'left as it is'} {at}", file=sys.stderr)
-    answers, blockers = switchover.read_answers()
-    made, more = switchover.host_logins(host, profs, names=switchover.names_of(answers, host))
-    blockers += more + switchover.unnamed(host, made, answers)
+    answers, _ = switchover.read_answers()
+    made, _ = switchover.host_logins(host, profs, names=switchover.names_of(answers, host))
+    blockers = switchover.host_blockers(host, profs)
     print("\n".join(switchover.report(host, made, blockers)))
     return 1 if any(not b.day for b in blockers) else 0
 
@@ -5821,17 +5821,12 @@ def cmd_switch_over_move(args: argparse.Namespace) -> int:
     """`ao switch-over move` (§4.9e *The three commands*, *The window*): the window's nine steps on this home, from the
     first its journal does not hold; a refusal or a failed step is printed, with whether the host agents are left
     stopped, and exits 1. `--rehearse` runs the window on a copy in a scratch directory and prints what the home would
-    hold. An ssh node's own move (`--host`) is not built yet."""
+    hold. `--host` is an ssh node's own move, run on it (`_switch_over_move_host`)."""
     from shiftlead import switchover
     from shiftlead import switchover_move as sm
 
-    if hosts.is_node():
-        print(
-            "ao switch-over move: this host is a node; the home's move moves a container node, and an ssh node's own "
-            "move (--host) is not built yet",
-            file=sys.stderr,
-        )
-        return 1
+    if args.host or hosts.is_node():
+        return _switch_over_move_host(args)
     answers = switchover.answers_file()
     if args.rehearse:
         return _switch_over_rehearse(answers)
@@ -5851,6 +5846,78 @@ def cmd_switch_over_move(args: argparse.Namespace) -> int:
     print(f"switched over at {journal.at}: {', '.join(journal.done)}")
     at = switchover.shown(sm.backup_dir())
     print(f"the backup is {at}; until a team is started, ao switch-over undo puts it back")
+    return 0
+
+
+def _host_refusal(verb: str, args: argparse.Namespace) -> str | None:
+    """Why `ao switch-over <verb>` (`move` or `undo`) cannot run its `--host` form here, or its plain form on a node:
+    the plain one is the home's, `--host` an ssh node's, and a container node is moved and put back by the home's."""
+    from sessionorc import containers
+
+    if not hosts.is_node():
+        return "--host is an ssh node's own, run on it; on the home, run it without --host" if args.host else None
+    if paths.home() == pathlib.Path(containers.INSIDE) / "home":
+        return f"this is a container node: the home's {verb} {'moves it' if verb == 'move' else 'puts it back'}"
+    if not args.host:
+        return f"this host is an ssh node: run ao switch-over {verb} --host here"
+    return None
+
+
+def _switch_over_say(line: str) -> None:
+    print(line, file=sys.stderr)
+
+
+def _switch_over_move_host(args: argparse.Namespace) -> int:
+    """`ao switch-over move --host` on an ssh node (§4.9e *The window* step 2): its own check, then its host agent
+    stopped, its files backed up, its `logins.yml` written from its profiles by its own answers file and its records
+    given a login, and its agent started again, from its own journal; the home's move waits for it to report
+    `switched`. Refused on the home and on a container node, which the home's move moves."""
+    import yaml
+
+    from shiftlead import profiles as profiles_mod
+    from shiftlead import switchover
+    from shiftlead import switchover_move as sm
+
+    if why := _host_refusal("move", args):
+        print(f"ao switch-over move: {why}", file=sys.stderr)
+        return 1
+    if args.rehearse:
+        print("ao switch-over move: --rehearse is the home's; an ssh node's check is ao switch-over check --host",
+              file=sys.stderr)  # fmt: skip
+        return 1
+    host = hosts.local_host().name
+    answers = switchover.answers_file()
+
+    def read() -> list[Any]:
+        try:
+            profs, _default = profiles_mod.load(with_logins=False)
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, yaml.YAMLError) as e:
+            return [switchover.Blocker(f"host {host}", f"profiles.yml cannot be read: {e}", "mend it")]
+        return switchover.host_blockers(host, profs, answers)
+
+    steps = sm.host_window(
+        answers,
+        read,
+        lambda: sm.agents_stop(nodes={}, home=paths.home(), say=_switch_over_say),
+        lambda: sm.agents_start(nodes={}, home=paths.home(), say=_switch_over_say),
+        host=host,
+        home=paths.home(),
+    )
+    try:
+        journal = sm.run(steps, answers)
+    except sm.MoveError as e:
+        print(f"ao switch-over move --host: {e}", file=sys.stderr)
+        return 1
+    except Exception as e:  # noqa: BLE001 — outside a step (the journal's write): the journal says where it stopped
+        print(
+            f"ao switch-over move --host failed ({e}): run it again, or ao switch-over undo --host; if this host's "
+            "agent was stopped, either starts it",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"{host} switched over at {journal.at}: {', '.join(journal.done)}")
+    print(f"the backup is {switchover.shown(sm.backup_dir())}; ao switch-over undo --host puts this host back")
+    print("its host agent reports switched to the home once it links; then run ao switch-over move on the home")
     return 0
 
 
@@ -5890,18 +5957,16 @@ def _undo_alive(rec: dict[str, Any]) -> bool:
 def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     """`ao switch-over undo` (§4.9e *Going back*): refused once a team is started since the cut-over or while a session
     launched since lives; else it prints what is lost, asks once on stdin, stops the host agents, reads the refusal
-    once more with them stopped, puts the home back from its backup and starts them again."""
+    once more with them stopped, puts the home back from its backup and starts them again. `--host`, on an ssh node,
+    puts that host back from its own backup the same way, after the home's undo (§4.9e *Going back*)."""
     from shiftlead import switchover
     from shiftlead import switchover_move as sm
 
-    if hosts.is_node():
-        print(
-            "ao switch-over undo: this host is a node; the home's undo puts a container node back, and an ssh node's "
-            "own undo (--host) is not built yet",
-            file=sys.stderr,
-        )
+    if why := _host_refusal("undo", args):
+        print(f"ao switch-over undo: {why}", file=sys.stderr)
         return 1
     root = paths.home()
+    scope: dict[str, Any] | None = {} if args.host else None  # an ssh node has no container node of its own to stop
 
     def refusal() -> str | None:
         answers, _ = switchover.read_answers()
@@ -5932,13 +5997,13 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
 
     def started_again() -> str:
         try:
-            sm.agents_start(home=root, say=say)
+            sm.agents_start(nodes=scope, home=root, say=say)
         except Exception as e:  # noqa: BLE001 — told, never a traceback
             return f"starting the host agents again failed ({e}): start them yourself"
         return "the host agents are started again"
 
     try:
-        sm.agents_stop(home=root, say=say)
+        sm.agents_stop(nodes=scope, home=root, say=say)
     except Exception as e:  # noqa: BLE001 — some agents may be stopped already: start them again, change nothing
         print(f"ao switch-over undo: stopping the host agents failed ({e}); nothing changed; {started_again()}",
               file=sys.stderr)  # fmt: skip
@@ -5959,7 +6024,7 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
         )
         return 1
     try:
-        sm.agents_start(home=root, say=say)
+        sm.agents_start(nodes=scope, home=root, say=say)
     except Exception as e:  # noqa: BLE001 — the home is put back; only the start is left
         print(f"the home is put back, but starting the host agents failed ({e}): start them yourself", file=sys.stderr)
         return 1
@@ -7290,8 +7355,10 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument(
         "--rehearse", action="store_true", help="run it on a copy in a scratch directory and print what it would hold"
     )
+    q.add_argument("--host", action="store_true", help="this host's own move, on an ssh node, before the home's")
     q.set_defaults(fn=cmd_switch_over_move)
     q = so_sub.add_parser("undo", help="put the home back from the move's backup, until a team is started")
+    q.add_argument("--host", action="store_true", help="put this ssh node back from its own backup, after the home's")
     q.set_defaults(fn=cmd_switch_over_undo)
 
     p = add("service", help="systemd user units for the agent and the UI (install | uninstall | status)")
