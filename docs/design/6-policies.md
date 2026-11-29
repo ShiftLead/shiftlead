@@ -26,8 +26,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   the general form the rest of this section's schedules reduce to: the run window sets a stop time
   rather than being a second mechanism. Setting one on an interactive session is refused rather
   than stored: policies leave those alone (§4.2). The card and the Focus header show it, and the
-  New session form takes one (§4.5a). Not built: window overrides with an expiry, and
-  calendar-shaped schedules (the one start rule designed is *Schedule*, below).
+  New session form takes one (§4.5a). Window overrides with an expiry and calendar-shaped schedules
+  were dropped on the person's scope answer of 2026-09-25; the start rules are *Start time* and
+  *Schedule*, below.
 - **Start time** (`start_at`): the stop time's twin. `ao new --unattended --at 20:00 | +2h | <ISO>`
   (and the New session form's **At** field, §4.5a) creates the **record now** — the name taken
   under §4.1's rule, the worktree made, the launch record written (`launch/<id>.json`, the same one
@@ -2865,8 +2866,8 @@ teams:
   the ledger still empty each member runs once, declares `none`, and the team winds down again. The
   team card says it (§4.5a *starts* note); `ao schedule` (§4.7) and the Settings page's **schedule**
   field set and clear it (the field's shape is §4.5a *Settings page: Teams*; TD-1346). A rule on a **metered** profile (§4.2a) waits on that profile's own spend reading, which has no account to fall back on and is kept only while some session — anyone's — runs under that profile, so with none running a wound-down team's rule has no reset to wait for and fires nothing; the field offers no such profile. A start time for one session is **Start time**,
-  above. **Not designed**: window overrides with an expiry (TD-101: not wanted yet), calendar-shaped
-  windows and one-off runs — TD-026 holds them for the person's word on scope.
+  above. Window overrides with an expiry, calendar-shaped windows and one-off runs were dropped on the
+  person's scope answer of 2026-09-25: none is designed or to be built.
 - **Team stop time** (§5 `teams.<team>.until`; the Settings page and `ao team until`, §4.7): the
   team-wide form of a session's `run_until`. On every tick, each live session carrying the team's
   badge — members and seats — whose `run_until` is unset or later than the team's takes the team's
