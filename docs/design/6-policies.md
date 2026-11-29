@@ -27,8 +27,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   rather than being a second mechanism. Setting one on an interactive session is refused rather
   than stored: policies leave those alone (§4.2). The card and the Focus header show it, and the
   New session form takes one (§4.5a). Window overrides with an expiry and calendar-shaped schedules
-  were dropped on the person's scope answer of 2026-09-25; the start rules are *Start time* and
-  *Schedule*, below.
+  were dropped on the person's scope answer of 2026-09-25; the start rules by the clock are *Start
+  time* and *Schedule*, below.
 - **Start time** (`start_at`): the stop time's twin. `ao new --unattended --at 20:00 | +2h | <ISO>`
   (and the New session form's **At** field, §4.5a) creates the **record now** — the name taken
   under §4.1's rule, the worktree made, the launch record written (`launch/<id>.json`, the same one
