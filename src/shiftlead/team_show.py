@@ -15,7 +15,8 @@ from typing import Any
 
 import yaml
 
-from sessionorc import builtinstore, gitinfo, logins, teamstore
+from sessionorc import builtinstore, cadence, gitinfo, logins, teamstore
+from sessionorc.cadence import NO_PRECHECK, NO_PRECHECK_CURE
 from shiftlead import flow3, flow_save, flowdefs, repoconfig, stage_audit, stage_audit_pass
 from shiftlead import org as orgmod
 from shiftlead.stage_acts import switch_case
@@ -105,10 +106,13 @@ def view(
     director: bool = False,
     rounds: Mapping[str, str] | None = None,
     node_mark: Mapping[str, Any] | None = None,
+    no_precheck: bool = False,
 ) -> dict[str, Any]:
     """The reply, from what was read. A team not switched has no flow or logins to show yet. `rounds` is when each
     audit, by key, next comes round (`audit_rounds`); one not read is drawn with none. A team on a node is *cannot
-    run* where `node_mark` stands (`node_cannot_run`)."""
+    run* where `node_mark` stands (`node_cannot_run`). `no_precheck` marks a repo that sets no `precheck`
+    (`cadence.sets_no_precheck`, TD-2421), said with its cure beside *cannot run*, which it is not: the team runs,
+    and its pull requests cannot finish."""
     teams = doc.get("teams")
     entry: Mapping[str, Any] = (teams.get(team) if isinstance(teams, Mapping) else None) or {}
     switched = teamstore.switched(doc, team)
@@ -128,10 +132,14 @@ def view(
         "builtins_cannot_run": [],
         "logins": [],
         "cannot_run": None,
+        "no_precheck": None,
         "note": None if switched else teamstore.BEFORE,
     }
     if not switched:
         return out
+    if no_precheck:
+        repo = str(entry["repo"])
+        out["no_precheck"] = f"{NO_PRECHECK.format(repo=repo)}: {NO_PRECHECK_CURE.format(repo=repo)}"
     out["builtins"] = builtinstore.repo_set(doc, str(entry["repo"]))
     order = [str(lk) for lk in entry.get("logins") or ()]
     on_node = str(entry.get("host") or here) != here
@@ -422,7 +430,11 @@ def call(
             except UNREADABLE as again:
                 unread = f"{unread}; the flow could not be read: {again}"
     rounds = audit_rounds(team, flow_doc, store, root) if unread is None else {}
-    reply = view(team, doc, rows, head, here, flow_doc, records, director=director, rounds=rounds, node_mark=node_mark)
+    bare = root is not None and cadence.sets_no_precheck(root)
+    reply = view(
+        team, doc, rows, head, here, flow_doc, records, director=director, rounds=rounds, node_mark=node_mark,
+        no_precheck=bare,
+    )  # fmt: skip
     return {**reply, "unread": unread}
 
 

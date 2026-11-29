@@ -1815,3 +1815,27 @@ def test_a_switched_teams_head_presses_start_and_wind_down_after_the_cut_over(wo
     now = client.post("/api/teams/solo/stop", json={"now": True})
     assert now.status_code == 409 and now.json()["detail"] == teamrun.NO_STOP_NOW
     assert client.get("/api/teams/solo/lanes").json() == {"line": "", "empty": False, "roles": {}}
+
+
+def test_the_page_says_a_repo_that_sets_no_precheck_on_its_flow_band(world, client, monkeypatch):
+    """§4.9d *A team whose repo sets no precheck says so* (TD-2421): the words and the cure, drawn as a warning."""
+    _tmp_path, fleet = world
+    plain = fleet.handle
+    why = "shiftlead sets no precheck, so its pull requests cannot finish"
+    why += ": set precheck in shiftlead's docs/cadence.toml"
+
+    def handle(method, params):
+        if method == "settings":
+            return {"teams": {}, "labels": {}, "switched_teams": {"solo": "shiftlead"}}
+        if method == "team_show":
+            return _switched_show(no_precheck=why)
+        if method == "tools":
+            return _switched_tools()
+        return plain(method, params)
+
+    monkeypatch.setattr(fleet, "handle", handle)
+    page = client.get("/teams/solo").text
+    band = page.split('<div class="note warn" id="teamnoprecheck">')[1].split("</div>")[0]
+    assert band.replace("&#39;", "'") == why
+    monkeypatch.setattr(fleet, "handle", lambda m, p: _switched_show() if m == "team_show" else handle(m, p))
+    assert 'id="teamnoprecheck"' not in client.get("/teams/solo").text

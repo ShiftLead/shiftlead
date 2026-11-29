@@ -1485,7 +1485,7 @@ def _team_show_prose(got: dict[str, Any]) -> None:
     print(f"{title}: {word}")
     if got.get("repo"):
         print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {got.get('builtins')}")
-    for line in (got.get("cannot_run"), got.get("note"), got.get("unread")):
+    for line in (got.get("cannot_run"), got.get("no_precheck"), got.get("note"), got.get("unread")):
         if line:
             print(line)
     flow = got.get("flow")
