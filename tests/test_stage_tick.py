@@ -386,6 +386,50 @@ def test_the_pass_writes_a_started_teams_tech_lead_and_its_repos_sweeper_through
     assert calls == [], "a team not started writes no seat and reads no sweep switch"
 
 
+@pytest.mark.unit
+def test_a_switched_team_no_definition_names_gets_its_seats_and_its_stages(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After the cut-over the org file defines no team: a switched team is read from its settings, so the pass writes
+    its built-in seats on the repo's own checkout and its stages reach a launch (§4.9d *Before and after the
+    cut-over*, TD-2403). Before the fix the pass read `org.yml` alone, wrote no seat and started no stage."""
+    from shiftlead import org as orgmod
+    from shiftlead import teams
+
+    (root / "rules.md").write_text("THE REPO RULES\n")
+    (root / ".shiftlead.yml").write_text("roles: {techlead: {brief: rules.md}, sweeper: {brief: rules.md}}\n")
+    monkeypatch.setattr(orgmod, "load", lambda: orgmod.Org(path=root / "org.yml"))
+    monkeypatch.setattr(teams, "_person", lambda *_a: ([], False))
+    real = stage_tick.stage_pass.repo_pass
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", lambda s, st, _flows, *a, **k: real(s, st, {}, *a, **k))
+    monkeypatch.setattr(stage_tick, "_audits", lambda *_a: ())
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    def call(method: str, **params: Any) -> Any:
+        calls.append((method, params))
+        if method == "sweep_switch":
+            return {"on": True, "every": "7d", "off": []}
+        if method == "name_check":
+            return {"verdict": "free"}
+        assert method == "create", method
+        return {"id": f"ao-r-{params['name']}"}
+
+    started = {"t": {"started": {"since": "2026-11-28T00:00:00Z", "by": "person"}}}
+    a_pass(root, Kept(), host_teams=started, call=call)
+    made = [(p["builtin"], p["name"], p["dir"]) for m, p in calls if m == "create"]
+    assert made == [
+        ("techlead", "techlead-t", str(root)),
+        ("sweeper", "sweeper-r", str(root)),
+        ("prompts", "prompts-r", str(root)),
+    ]
+
+    reached: list[str] = []
+    monkeypatch.setattr(stage_tick.stage_pass, "reach_for", lambda _c, _o, team, *_a, **_k: reached.append(team.name))
+    org = orgmod.with_switched(orgmod.load(), {"t": TEAM}, root, "h")
+    stage_tick._reach(call, root, TEAM, "h", Kept(), "t", lambda: org, {})
+    assert reached == ["t"], "the team's stages reach a launch, not the no-op of a team no definition names"
+
+
 def _director_pass(root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An org whose `org.yml` has `director:`, its create read as given, and a teams' pass over no flow."""
     from types import SimpleNamespace
@@ -393,7 +437,7 @@ def _director_pass(root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     from shiftlead import org as orgmod
     from shiftlead import teams
 
-    org = SimpleNamespace(teams={}, director=SimpleNamespace(name="director"))
+    org = SimpleNamespace(teams={}, checkouts={}, director=SimpleNamespace(name="director"))
     params = {"name": "director", "dir": str(tmp_path / "director"), "seat": {"trigger": "prompt"}, "held": True}
     monkeypatch.setattr(orgmod, "load", lambda: org)
     monkeypatch.setattr(teams, "director_create", lambda _org: params)
