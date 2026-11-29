@@ -28,6 +28,7 @@ no login of its name, a `shell` profile's above all, is answered as it is today.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -236,9 +237,14 @@ def _forgotten_default(path: Path | None) -> bool:
 
 def _login_profile(lk: str, entry: dict) -> Profile:
     """One login as the profile a launch and today's readers take: its tool as the adapter, its folder as the config
-    directory, its account's key, its pin as the model, and its own billing, prices and arguments."""
+    directory, its account's key, its pin as the model, and its own billing, prices and arguments. A folder that is
+    its tool's default home is no config directory (TD-2419): the launch then sets nothing, as the adapter's
+    `home_env` and a profile with no `config_dir` do, so Claude Code reads `~/.claude.json` rather than the
+    never-onboarded `~/.claude/.claude.json` that `CLAUDE_CONFIG_DIR=~/.claude` would make it read."""
     tool, name = logins.split(lk)
     folder = entry.get("folder")
+    if folder and _default_home(tool, Path(str(folder))):
+        folder = None
     billing = entry.get("billing") if entry.get("billing") in BILLINGS else "subscription"
     prices = entry.get("prices") if billing == "metered" and isinstance(entry.get("prices"), dict) else {}
     wait = entry.get("permission_wait")
@@ -254,6 +260,19 @@ def _login_profile(lk: str, entry: dict) -> Profile:
         billing=str(billing),
         prices={str(k): float(v) for k, v in prices.items() if k in PRICE_KINDS and isinstance(v, int | float)},
     )
+
+
+def _default_home(tool: str, folder: Path) -> bool:
+    """Whether `folder` is `tool`'s default home, the one its launch uses with no variable set (`default_home` of
+    the adapter, read against this process's environment); False for a tool with no registered adapter."""
+    from sessionorc import adapters  # an adapter imports this module: read at the call, never at import
+
+    try:
+        ad = adapters.get(tool)
+    except KeyError:
+        return False
+    default = getattr(ad, "default_home", None)
+    return default is not None and adapters.same_home(folder, default(os.environ))
 
 
 def _bare_account(tool: str, acct: str) -> str:

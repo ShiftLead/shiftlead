@@ -381,3 +381,29 @@ def test_an_explicit_default_naming_no_profile_still_raises_beside_a_forgotten_d
     (tmp_path / "profiles.yml").write_text("default: nope\nprofiles: {}\n")
     with pytest.raises(ValueError, match="default 'nope' is not a declared profile"):
         profiles.load(tmp_path / "profiles.yml")
+
+
+def test_a_login_on_the_tools_default_home_launches_with_no_config_dir(tmp_path, monkeypatch):
+    """TD-2419: a login whose folder is Claude Code's default home (`~/.claude`) is a profile with no `config_dir`,
+    as the first shape's `default` was, so its launch sets no `CLAUDE_CONFIG_DIR` and Claude Code reads
+    `~/.claude.json`. With the variable set to `~/.claude` it read `~/.claude/.claude.json`, never onboarded, and
+    every unattended session on the live home's `claude-code:default` sat on the first-run theme screen."""
+    from shiftlead.adapters.claude_code import global_config_file
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    (tmp_path / "logins.yml").write_text(
+        "logins:\n"
+        "  claude-code:default: {folder: ~/.claude, account: claude-code:paul}\n"
+        "  claude-code:other: {folder: ~/.claude-other, account: claude-code:paul}\n"
+    )
+    got, _ = profiles.load(tmp_path / "profiles.yml")
+    assert got["default"].config_dir is None
+    assert global_config_file(got["default"]) == tmp_path / ".claude.json"
+    assert got["other"].config_dir == tmp_path / ".claude-other", "any other folder is the login's config dir"
+    with um.patch.object(profiles, "get", lambda name: got[name or "default"]):
+        ad = ClaudeCodeAdapter(binary="claude")
+        spec = ad.launch(profile="default", resume=None, prompt=None, unattended=True, cwd=tmp_path)
+        other = ad.launch(profile="other", resume=None, prompt=None, unattended=True, cwd=tmp_path)
+    assert "CLAUDE_CONFIG_DIR" not in spec.env
+    assert other.env["CLAUDE_CONFIG_DIR"] == str(tmp_path / ".claude-other")
