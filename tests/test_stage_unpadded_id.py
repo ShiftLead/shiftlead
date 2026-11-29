@@ -94,3 +94,10 @@ def test_a_stage_of_an_unpadded_entry_ends_by_its_lanes_ref_and_writes_the_ledge
 def test_stage_show_answers_the_lanes_ref(store):
     store.put_entry(new_record("TD-8", "t", "build", holder=ME), "offered")
     assert stage_end.show(root=str(store.root), tid="TD-008")["id"] == "TD-8"
+
+
+def test_stage_show_closed_answers_the_lanes_ref(store):
+    store.put_entry({**new_record("TD-8", "t", "build"), "closed_at": "2026-11-28T10:00:00Z"}, "closed")
+    store.keep_closed(["TD-8"], "kept")
+    got = stage_end.show(root=str(store.root), tid="TD-008", closed=True)
+    assert [c["id"] for c in got["closed"]] == ["TD-8"]

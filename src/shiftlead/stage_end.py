@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import subprocess
 import tempfile
 from collections.abc import Callable, Mapping
@@ -690,7 +691,11 @@ def show(*, root: str, tid: str, closed: bool = False) -> dict[str, Any]:
     closed copies in the order of their `closed_at` (§4.7 `ao stage show --closed`)."""
     try:
         if closed:
-            return {"entry": tid, "closed": StageStore(root).closed(tid)}
+            store = StageStore(root)
+            got = store.closed(tid)
+            if not got and re.fullmatch(r"TD-\d+", tid):  # a lane's padded ref, the copies under the ledger's spelling
+                got = store.closed(f"TD-{int(tid[3:])}")  # (TD-2422)
+            return {"entry": tid, "closed": got}
         record = StageStore(root).entry(tid)
     except (StateError, ValueError) as e:
         return {"refused": str(e)}
