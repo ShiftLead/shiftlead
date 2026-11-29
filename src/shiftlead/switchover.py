@@ -283,7 +283,9 @@ def node_logins(
     at the node's directory on the home; one elsewhere, or climbing out of it, makes no login. A node with no
     profiles file makes no login; one whose file cannot be read is a blocker.
     `nodes` is `containers.container_nodes()`'s, by name. `profiles_at` gives the file read for a node's
-    `home/profiles.yml` (the move's resume reads the backup's copy once the window removed it, §4.9e step 5)."""
+    `home/profiles.yml` (the move's resume reads the backup's copy once the window removed it, §4.9e step 5). A node
+    with a `folders` directory (a rehearsal's copy of it) has its login folders read there, where they are on the home,
+    and its profiles at its `node_dir`."""
     from sessionorc import containers
     from shiftlead import profiles as profiles_mod
 
@@ -293,6 +295,7 @@ def node_logins(
     blockers: list[Blocker] = []
     for name in sorted(nodes):
         root = Path(nodes[name].node_dir)
+        folders = Path(getattr(nodes[name], "folders", None) or root)
         path = root / "home" / "profiles.yml"
         if profiles_at is not None:
             path = profiles_at(path)
@@ -305,7 +308,7 @@ def node_logins(
             blockers.append(Blocker(f"host {name}", f"its profiles.yml cannot be read: {e}", f"mend {shown(path)}"))
             continue
 
-        def outside(folder: Path, root: Path = root) -> Path | None:
+        def outside(folder: Path, root: Path = folders) -> Path | None:
             inside = Path(containers.INSIDE)
             if not folder.is_relative_to(inside) or ".." in folder.relative_to(inside).parts:
                 return None

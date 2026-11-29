@@ -5745,6 +5745,23 @@ def _ssh_reports() -> dict[str, bool | None]:
     return out
 
 
+def _switch_over_aggregate(roots: list[Any]) -> Any:
+    """`ao org`'s aggregate for the move: the repos' teams added to the org file's, a team placed on another host
+    having that host's registry asked once in this run and kept."""
+    asked: dict[str, list[str]] = {}
+    via = teamrun.repos_via(call_sync)
+
+    def repos_of(name: str) -> list[str]:
+        if name not in asked:
+            asked[name] = via(name)
+        return asked[name]
+
+    def aggregate(org: Any) -> Any:
+        return orgmod.with_repos(org, roots, repos_of=repos_of)[0]
+
+    return aggregate
+
+
 def _switch_over_window(answers: pathlib.Path) -> list[Any]:
     """The window's nine steps on this home (§4.9e *The window*): the check read afresh at steps 1 and 3, the backup's
     files read as they were at step 6, the host agents' own stop and start, and the ssh nodes' reports. A team placed
@@ -5759,16 +5776,7 @@ def _switch_over_window(answers: pathlib.Path) -> list[Any]:
 
     host = hosts.local_host().name
     roots = hosts.local_host().repos()
-    asked: dict[str, list[str]] = {}
-    via = teamrun.repos_via(call_sync)
-
-    def repos_of(name: str) -> list[str]:
-        if name not in asked:
-            asked[name] = via(name)
-        return asked[name]
-
-    def aggregate(org: Any) -> Any:
-        return orgmod.with_repos(org, roots, repos_of=repos_of)[0]
+    aggregate = _switch_over_aggregate(roots)
 
     def read() -> Any:
         profs, default = profiles_mod.load(with_logins=False)
@@ -5803,7 +5811,8 @@ def _switch_over_window(answers: pathlib.Path) -> list[Any]:
 def cmd_switch_over_move(args: argparse.Namespace) -> int:
     """`ao switch-over move` (§4.9e *The three commands*, *The window*): the window's nine steps on this home, from the
     first its journal does not hold; a refusal or a failed step is printed, with whether the host agents are left
-    stopped, and exits 1. An ssh node's own move (`--host`) and the rehearsal (`--rehearse`) are not built yet."""
+    stopped, and exits 1. `--rehearse` runs the window on a copy in a scratch directory and prints what the home would
+    hold. An ssh node's own move (`--host`) is not built yet."""
     from shiftlead import switchover
     from shiftlead import switchover_move as sm
 
@@ -5815,6 +5824,8 @@ def cmd_switch_over_move(args: argparse.Namespace) -> int:
         )
         return 1
     answers = switchover.answers_file()
+    if args.rehearse:
+        return _switch_over_rehearse(answers)
     try:
         journal = sm.run(_switch_over_window(answers), answers)
     except sm.MoveError as e:
@@ -5830,6 +5841,33 @@ def cmd_switch_over_move(args: argparse.Namespace) -> int:
     print(f"switched over at {journal.at}: {', '.join(journal.done)}")
     at = switchover.shown(sm.backup_dir())
     print(f"the backup is {at}; until a team is started, ao switch-over undo puts it back")
+    return 0
+
+
+def _switch_over_rehearse(answers: pathlib.Path) -> int:
+    """`ao switch-over move --rehearse` (§4.9e *The three commands*): the window on a copy of the home's files in a
+    scratch directory, removed after; it stops and starts nothing and runs past a blocker of the day."""
+    import tempfile
+
+    from shiftlead import switchover_move as sm
+
+    roots = hosts.local_host().repos()
+    with tempfile.TemporaryDirectory(prefix="ao-rehearse-") as d:
+        into = pathlib.Path(d) / "home"
+        try:
+            sm.rehearse(
+                answers, into, host=hosts.local_host().name, repos=roots, aggregate=_switch_over_aggregate(roots)
+            )
+        except sm.MoveError as e:
+            print(f"ao switch-over move --rehearse: {e}", file=sys.stderr)
+            return 1
+        except Exception as e:  # noqa: BLE001 — the copy is a scratch one: nothing of the home's changed
+            print(f"ao switch-over move --rehearse failed ({e}); nothing of the home's changed", file=sys.stderr)
+            return 1
+        lines = sm.rehearsal_lines(into)
+    print("rehearsed on a copy; the home would hold:")
+    print("\n".join(lines) if lines else "  nothing changed")
+    print("nothing of the home's changed: ao switch-over move runs the window")
     return 0
 
 
@@ -7239,6 +7277,9 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--host", action="store_true", help="this host's own part alone, as on an ssh node")
     q.set_defaults(fn=cmd_switch_over_check)
     q = so_sub.add_parser("move", help="run the window: every team stopped, the home moved to logins and flows")
+    q.add_argument(
+        "--rehearse", action="store_true", help="run it on a copy in a scratch directory and print what it would hold"
+    )
     q.set_defaults(fn=cmd_switch_over_move)
     q = so_sub.add_parser("undo", help="put the home back from the move's backup, until a team is started")
     q.set_defaults(fn=cmd_switch_over_undo)

@@ -170,15 +170,16 @@ def run(steps: Sequence[Step], answers: Path, home: Path | None = None, now: dat
     return journal
 
 
+LEFT_STOPPED = (
+    "; the host agents are left stopped: run ao switch-over move again, or ao switch-over undo, either of which "
+    "starts them"
+)
+
+
 def _left_stopped(journal: Journal) -> str:
     """What a failed step adds where the window stopped the host agents and has not started them (§4.9e *The window*:
     a step that fails leaves them stopped and says so, with the two ways on, each of which starts them)."""
-    if STOP_STEP in journal.done and START_STEP not in journal.done:
-        return (
-            "; the host agents are left stopped: run ao switch-over move again, or ao switch-over undo, either of "
-            "which starts them"
-        )
-    return ""
+    return LEFT_STOPPED if STOP_STEP in journal.done and START_STEP not in journal.done else ""
 
 
 def _refusal(blockers: Sequence[Blocker]) -> str:
@@ -381,17 +382,23 @@ def back_up(home: Path | None = None, extra: Iterable[Path] = ()) -> Path:
     if part.exists():
         shutil.rmtree(part)
     part.mkdir(parents=True)
-    for where in (root, *nodes):
-        rel = where.relative_to(root)
-        into = part / rel
-        into.mkdir(parents=True, exist_ok=True)
-        for name in (*FILES, LOGINS, TEAMS):
-            if (Path(where) / name).is_file():
-                shutil.copy2(Path(where) / name, into / name)
-        if (Path(where) / SESSIONS).is_dir():
-            shutil.copytree(Path(where) / SESSIONS, into / SESSIONS)
+    copy_homes(root, nodes, part)
     os.replace(part, dest)
     return dest
+
+
+def copy_homes(root: Path, nodes: Iterable[Path], into: Path) -> None:
+    """Copy the four files, `logins.yml`, the teams' record and the stored session records of the home at `root` and
+    of each container node's home in `nodes` (each under `root`) into `into`, each at its path under `root`: what the
+    backup holds (step 4), and the copy a rehearsal runs on."""
+    for where in (root, *nodes):
+        to = into / Path(where).relative_to(root)
+        to.mkdir(parents=True, exist_ok=True)
+        for name in (*FILES, LOGINS, TEAMS):
+            if (Path(where) / name).is_file():
+                shutil.copy2(Path(where) / name, to / name)
+        if (Path(where) / SESSIONS).is_dir():
+            shutil.copytree(Path(where) / SESSIONS, to / SESSIONS)
 
 
 PROFILES = "profiles.yml"
@@ -808,6 +815,106 @@ def window(
         Step("marker", lambda journal: marker(journal.at, root / "settings.yml")),
         start_step(start),
     ]
+
+
+# The rehearsal (§4.9e *The three commands*): the window run on a copy of the home's files in a scratch directory,
+# stopping and starting nothing, refusing on a blocker to cure beforehand but not on one of the day, and printing what
+# the home would hold afterwards.
+
+
+@dataclass(frozen=True)
+class _NodeAt:
+    """A container node of the copy: its directory there, where the window reads and writes its home, and its
+    directory on the home, where its login folders are read (`switchover.node_logins`)."""
+
+    node_dir: Path
+    folders: Path
+
+
+def rehearse(
+    answers: Path,
+    into: Path,
+    *,
+    host: str,
+    repos: Iterable[str | Path],
+    aggregate: Callable[[Any], Any] | None = None,
+    home: Path | None = None,
+    nodes: Mapping[str, Any] | None = None,
+    salt: bytes | None = None,
+    adapter_of: Callable[[str], Any] | None = None,
+) -> Journal:
+    """Run the window's nine steps on a copy of the home made at `into` (an empty or missing directory): the home's
+    files and records and each container node's home, copied as the backup copies them, and the answers file. The
+    check at steps 1 and 3 is the copy's files read with no record and no team record, so no blocker of the day
+    refuses; the host agents are neither stopped nor started, and no ssh node is asked. Nothing outside `into` is
+    written. A refusal or a failed step is a `MoveError` that names no host agent left stopped."""
+    from sessionorc import containers
+
+    root = home or paths.home()
+    if nodes is None:
+        nodes = containers.container_nodes()
+    if outside := [n for n, v in sorted(nodes.items()) if not Path(v.node_dir).is_relative_to(root)]:
+        raise MoveError(f"a container node's home lies under the home's, not {', '.join(outside)}'s")
+    homes = [Path(v.node_dir) / "home" for _n, v in sorted(nodes.items()) if (Path(v.node_dir) / "home").is_dir()]
+    into.mkdir(parents=True, exist_ok=True)
+    copy_homes(root, homes, into)
+    copied = journal_file(into).parent / "answers.yml"
+    if answers.is_file():
+        copied.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(answers, copied)
+    at_copy = {n: _NodeAt(into / Path(v.node_dir).relative_to(root), Path(v.node_dir)) for n, v in nodes.items()}
+
+    def at(where: Path) -> Reading:
+        return reading_at(
+            where, copied, host=host, repos=repos, aggregate=aggregate, home=into, nodes=at_copy, salt=salt,
+            adapter_of=adapter_of,
+        )  # fmt: skip
+
+    def nothing() -> None:
+        return None
+
+    steps = window(
+        copied, lambda: at(into), at, nothing, nothing, host=host, home=into, nodes=at_copy, salt=salt,
+        adapter_of=adapter_of,
+    )  # fmt: skip
+    try:
+        return run(steps, copied, into)
+    except MoveError as e:
+        raise MoveError(str(e).replace(LEFT_STOPPED, "")) from e
+
+
+def rehearsal_lines(into: Path, home: Path | None = None) -> list[str]:
+    """What a rehearsal at `into` leaves the home holding, beside the home at `home` as it stands: each file the
+    window wrote or removed there and on each container node's home, in full, its paths read as the home's; the
+    teams written stopped; and how many stored records took a login."""
+    root = home or paths.home()
+    out: list[str] = []
+    for where in [into, *sorted(d for d in into.glob("nodes/*/home") if d.is_dir())]:
+        rel = where.relative_to(into)
+
+        def name_of(f: str, rel: Path = rel) -> str:
+            return f if rel == Path(".") else f"{rel}/{f}"
+
+        for f in ("settings.yml", "org.yml", LOGINS):
+            now, was = where / f, root / rel / f
+            if now.is_file() and (not was.is_file() or now.read_text() != was.read_text()):
+                text = now.read_text().replace(str(into), str(root))
+                out += [f"--- {name_of(f)} ---", *text.rstrip("\n").splitlines()]
+        if (root / rel / PROFILES).is_file() and not (where / PROFILES).exists():
+            out.append(f"--- {name_of(PROFILES)}: removed ---")
+        moved = 0
+        for rec in sorted((where / SESSIONS).glob("*.json")):
+            before = _read_json(root / rel / SESSIONS / rec.name)
+            after = _read_json(rec)
+            if after and after.get("login") and (before or {}).get("login") != after.get("login"):
+                moved += 1
+        if moved:
+            out.append(f"{name_of(SESSIONS)}: {moved} stored record{'s' if moved != 1 else ''} given a login")
+    teams = (_read_json(into / TEAMS) or {}).get("teams") or {}
+    for team in sorted(teams):
+        if isinstance(teams[team], Mapping) and isinstance(stopped := teams[team].get("stopped"), Mapping):
+            out.append(f"team {team}: stopped at {stopped.get('at')} by {stopped.get('by')}")
+    return out
 
 
 # Going back (§4.9e *Going back*): what `ao switch-over undo` does to the files, with the host agents stopped

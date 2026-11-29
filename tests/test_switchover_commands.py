@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import pytest
 import yaml
@@ -202,3 +203,139 @@ def test_undo_whose_stop_and_start_again_fail_says_so_with_no_traceback(today, m
     assert "stopping the host agents failed (no systemd); nothing changed" in err
     assert "starting the host agents again failed (no systemd): start them yourself" in err
     assert sm.journal_file(h).is_file()
+
+
+# `ao switch-over move --rehearse` (§4.9e *The three commands*, *Blockers*): the window on a copy in a scratch
+# directory, stopping and starting nothing, running past a blocker of the day, refusing on one to cure beforehand, and
+# printing what the home would hold.
+
+
+def _tree(h):
+    return {p.relative_to(h): p.read_bytes() for p in sorted(h.rglob("*")) if p.is_file()}
+
+
+def _scratch(tmp_path, monkeypatch):
+    import tempfile
+
+    t = tmp_path / "scratch"
+    t.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(t))
+    return t
+
+
+def test_rehearse_prints_what_the_home_would_hold_and_changes_nothing_with_a_team_started(
+    today, tmp_path, monkeypatch, capsys
+):
+    from sessionorc import models
+
+    h, calls = today
+    (h / "host.json").write_text(json.dumps({"teams": {"grind": {"started": {"since": "x", "by": "person"}}}}))
+    live = models.Session(id="w2", name="w2", kind="claude", adapter="claude-code", dir="/w", team="grind",
+                          unattended=True, profile="p")  # fmt: skip
+    (h / "sessions" / "w2.json").write_text(json.dumps(live.to_dict()))
+    scratch = _scratch(tmp_path, monkeypatch)
+    assert cli.main(["switch-over", "move"]) == 1, "the move itself refuses on the blockers of the day"
+    assert "session w2" in capsys.readouterr().err
+    before = _tree(h)
+    assert cli.main(["switch-over", "move", "--rehearse"]) == 0, capsys.readouterr().err
+    out = capsys.readouterr().out
+    assert out.startswith("rehearsed on a copy; the home would hold:\n")
+    assert "--- logins.yml ---" in out and "claude-code:paul" in out and "--- profiles.yml: removed ---" in out
+    assert "--- settings.yml ---" in out and "cut_over:" in out and "--- org.yml ---" in out
+    assert "sessions: 2 stored records given a login" in out and "team grind: stopped at " in out
+    assert calls == [], "a rehearsal stops and starts no host agent"
+    assert _tree(h) == before, "nothing of the home's is written, its journal neither"
+    assert list(scratch.iterdir()) == [], "the scratch copy is removed"
+
+
+def test_rehearse_refuses_on_a_blocker_to_cure_beforehand_naming_no_agent_left_stopped(today, monkeypatch, capsys):
+    h, calls = today
+    doc = yaml.safe_load((h / "switch-over" / "answers.yml").read_text())
+    doc["hosts"]["h"]["logins"] = {}  # the profile's folder left unnamed
+    (h / "switch-over" / "answers.yml").write_text(yaml.safe_dump(doc))
+    before = _tree(h)
+    assert cli.main(["switch-over", "move", "--rehearse"]) == 1
+    err = capsys.readouterr().err
+    assert "ao switch-over move --rehearse: the check refuses the move" in err and "left stopped" not in err
+    assert _tree(h) == before and calls == []
+
+
+def test_a_failed_step_in_a_rehearsal_names_no_agent_left_stopped(today, tmp_path, monkeypatch):
+    h, _calls = today
+
+    def fail(*a, **kw):
+        raise OSError("the settings could not be written")
+
+    monkeypatch.setattr(sm, "home_settings", fail)
+    with pytest.raises(sm.MoveError) as e:
+        sm.rehearse(h / "switch-over" / "answers.yml", tmp_path / "copy", host="h", repos=[], home=h, nodes={})
+    assert "could not be written" in str(e.value) and "left stopped" not in str(e.value)
+
+
+def test_a_rehearsal_moves_a_container_nodes_copy_and_reads_its_paths_as_the_homes(today, tmp_path):
+    from types import SimpleNamespace
+
+    h, _calls = today
+    node = h / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    (node / "profiles.yml").write_text("profiles: {box: {config_dir: /shiftlead/profiles/box}}\n")
+    doc = yaml.safe_load((h / "switch-over" / "answers.yml").read_text())
+    doc["hosts"]["box"] = {"logins": {"claude-code:/shiftlead/profiles/box": {"name": "box"}}}
+    (h / "switch-over" / "answers.yml").write_text(yaml.safe_dump(doc))
+    before = _tree(h)
+    copy = tmp_path / "copy"
+    nodes = {"box": SimpleNamespace(node_dir=node.parent)}
+    sm.rehearse(h / "switch-over" / "answers.yml", copy, host="h", repos=[], home=h, nodes=nodes)
+    assert _tree(h) == before
+    assert not (copy / "nodes/box/home/profiles.yml").exists() and (copy / "nodes/box/home/logins.yml").is_file()
+    lines = sm.rehearsal_lines(copy, h)
+    assert "--- nodes/box/home/logins.yml ---" in lines and "--- nodes/box/home/profiles.yml: removed ---" in lines
+    text = "\n".join(lines)
+    assert "    folder: /shiftlead/profiles/box" in lines and str(copy) not in text, "the node's folder, inside it"
+
+
+def test_a_rehearsal_refuses_a_container_nodes_home_outside_the_homes(today, tmp_path):
+    from types import SimpleNamespace
+
+    h, _calls = today
+    with pytest.raises(sm.MoveError, match="lies under the home's"):
+        sm.rehearse(
+            h / "switch-over" / "answers.yml", tmp_path / "copy", host="h", repos=[], home=h,
+            nodes={"far": SimpleNamespace(node_dir=tmp_path / "elsewhere")},
+        )  # fmt: skip
+
+
+def test_a_rehearsal_reads_a_container_nodes_login_folders_where_they_are_on_the_home(today, tmp_path):
+    """The copy holds a node's home, not its login folders: they are read at the node's directory on the home, so the
+    rehearsal finds the account each signs in to, as the move does, and refuses where two share one."""
+    from types import SimpleNamespace
+
+    h, _calls = today
+    node = h / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    (node / "profiles.yml").write_text(
+        "profiles:\n  a: {config_dir: /shiftlead/profiles/a}\n  b: {config_dir: /shiftlead/profiles/b}\n"
+    )
+    doc = yaml.safe_load((h / "switch-over" / "answers.yml").read_text())
+    doc["hosts"]["box"] = {"logins": {f"claude-code:/shiftlead/profiles/{n}": {"name": n} for n in "ab"}}
+    (h / "switch-over" / "answers.yml").write_text(yaml.safe_dump(doc))
+    seen = []
+
+    class Spy:
+        def default_home(self, _env):
+            return tmp_path / "default"
+
+        def model_family(self, _model):
+            return None
+
+        def identity(self, home, _salt):
+            seen.append(Path(home))
+            return {"match": "one account"} if Path(home).is_relative_to(node.parent) else None
+
+    with pytest.raises(sm.MoveError) as e:
+        sm.rehearse(
+            h / "switch-over" / "answers.yml", tmp_path / "copy", host="h", repos=[], home=h,
+            nodes={"box": SimpleNamespace(node_dir=node.parent)}, adapter_of=lambda _n: Spy(),
+        )  # fmt: skip
+    assert "host box: the keys claude-code:a, claude-code:b are signed in as one account" in str(e.value)
+    assert node.parent / "profiles" / "a" in seen and not any(p.is_relative_to(tmp_path / "copy") for p in seen)
