@@ -206,3 +206,44 @@ def test_a_container_nodes_profiles_file_written_under_a_fresh_window_refuses_st
     (node / "home" / "profiles.yml").unlink()
     assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
     assert calls == ["stop", "start"]
+
+
+def test_a_home_with_an_answers_file_and_nothing_else_is_not_fresh(tmp_path):
+    # TD-2408: the answers file alone keeps a home from being fresh, so its blockers and models are read
+    from types import SimpleNamespace
+
+    from shiftlead import switchover
+
+    org = SimpleNamespace(director=None)
+    gone = tmp_path / "none.yml"
+    answers = tmp_path / "answers.yml"
+    assert switchover.fresh(answers, gone, [], org, nodes={})
+    answers.write_text("teams: {}\n")
+    assert not switchover.fresh(answers, gone, [], org, nodes={})
+
+
+def test_the_check_and_the_move_read_an_answers_file_on_an_otherwise_empty_home(fresh, capsys):
+    h, calls = fresh
+    (h / "switch-over").mkdir()
+    answers = h / "switch-over" / "answers.yml"
+    answers.write_text("builtins: [not, a, mapping]\n")
+    assert cli.main(["switch-over", "check"]) == 1
+    out = capsys.readouterr().out
+    assert "builtins must each be a mapping" in out, "the answers' blocker stands"
+    assert "a fresh home" not in out
+    assert cli.main(["switch-over", "move"]) == 1
+    assert "builtins must each be a mapping" in capsys.readouterr().err
+    assert calls == [] and not (h / "settings.yml").exists(), "refused before any agent stops"
+
+    doc = {
+        "hosts": {"h": {"logins": {"claude-code:~/.claude": {"name": "paul"}}}},
+        "builtins": {"default": {"models": {"tech-lead": "haiku"}, "logins": []}},
+    }
+    answers.write_text(yaml.safe_dump(doc))
+    assert cli.main(["switch-over", "check"]) == 0, capsys.readouterr().out
+    assert "a fresh home" not in capsys.readouterr().out
+    assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
+    settings = yaml.safe_load((h / "settings.yml").read_text())
+    assert settings["builtins"]["default"]["models"]["tech-lead"] == "haiku", "the answers' model, not the package's"
+    assert "claude-code:paul" in (h / "logins.yml").read_text(), "the login the answers name, where fresh makes none"
+    assert json.loads(sm.journal_file(h).read_text())["answers"] != sm.NO_ANSWERS
