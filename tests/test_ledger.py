@@ -12,6 +12,7 @@ import importlib.util
 import re
 import sys
 from collections import Counter
+from pathlib import Path
 from typing import NamedTuple
 
 import pytest
@@ -256,3 +257,27 @@ def test_no_entry_writes_a_pickable_line(declared):
     lines = [ln for ln in TEXTS[OPEN].splitlines() if ln.startswith("**Pickable:**")]
     assert not lines, f"the ledger writes Pickable on {len(lines)} line(s): say what blocks it as Blocked by"
     assert "pickable" not in declared.words, "the preamble's Fields: line declares no Pickable words"
+
+
+def test_the_readme_writes_every_ledger_command_as_the_pinned_script_runs():
+    """TD-2441: the README's ledger commands run as written in a fresh worktree.
+
+    The repo carries no `scripts/ledger.py` (it pins agent-cadence, TD-129), so a command written as
+    `python3 scripts/ledger.py …` or a bare `ledger.py set …` fails as typed. Every backticked command
+    naming the script is `agent-cadence run ledger.py …`, and each subcommand or option it starts with
+    is one the pinned script's parser accepts.
+    """
+    import subprocess
+
+    readme = (Path(__file__).resolve().parents[1] / "docs/ledger/README.md").read_text()
+    commands = [c for c in re.findall(r"`([^`\n]*ledger\.py[^`\n]*)`", readme) if c != "tests/test_ledger.py"]
+    assert commands, "the README names no ledger.py command"
+    bad = [c for c in commands if not c.startswith("agent-cadence run ledger.py")]
+    assert not bad, f"not runnable as written: {bad}"
+    script = pinned_script("ledger.py")
+    for head in sorted({c.split()[3] for c in commands}):
+        option = head.startswith("--")
+        args = ["--help"] if option else [head, "--help"]
+        out = subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
+        assert out.returncode == 0, f"ledger.py {head}: {out.stderr}"
+        assert not option or head in out.stdout, f"ledger.py has no option {head}"
