@@ -6017,6 +6017,9 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
 
     try:
         sm.agents_stop(nodes=scope, home=root, say=say)
+    except sm.SystemdNotAsked as e:  # asked before any agent is stopped: nothing to start again (TD-2420)
+        print(f"ao switch-over undo: {e}; nothing changed", file=sys.stderr)
+        return 1
     except Exception as e:  # noqa: BLE001 — some agents may be stopped already: start them again, change nothing
         print(f"ao switch-over undo: stopping the host agents failed ({e}); nothing changed; {started_again()}",
               file=sys.stderr)  # fmt: skip
@@ -6075,13 +6078,16 @@ def cmd_service(args: argparse.Namespace) -> int:
             ),
         )
     if args.action == "install":
-        written = service.install(
-            bind=args.bind,
-            port=args.port,
-            start=not args.no_start,
-            route_port=args.route_port,
-            allow_hosts=args.allow_host,
-        )
+        try:
+            written = service.install(
+                bind=args.bind,
+                port=args.port,
+                start=not args.no_start,
+                route_port=args.route_port,
+                allow_hosts=args.allow_host,
+            )
+        except service.UserSystemdUnreachable as e:  # the units are written; systemd was not reached (TD-2420)
+            return fail(args, str(e), 1)
         status = service.status()
         try:
             # the tmux server's and the watch's system units, root's (design §4.1, §4.10, TD-495, TD-497)
@@ -6100,7 +6106,10 @@ def cmd_service(args: argparse.Namespace) -> int:
             ),
         )
     if args.action == "uninstall":
-        service.uninstall()
+        try:
+            service.uninstall()
+        except service.UserSystemdUnreachable as e:
+            return fail(args, str(e), 1)
         return emit(args, {"ok": True}, lambda: print("units disabled and removed (tmux sessions untouched)"))
     status = service.status()
     running = _running_build()

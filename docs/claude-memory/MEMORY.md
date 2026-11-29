@@ -58,7 +58,7 @@
 - [Replace the span, not the lead](replace-the-span-not-the-lead.md) — an edit that swaps a section's lead sentence leaves its old items standing; replace from the lead to the next survivor, then grep for the old items (#2154, 2026-10-18)
 - [Walk an unregistered adapter](walk-an-unregistered-adapter.md) — conformance walk on an adapter with no entry point (Gemini before TD-785): a scratch `*.dist-info` on `PYTHONPATH`, nothing installed
 - [Prefer standard practice before custom design](prefer-standard-practice-before-custom-design.md) — find the tool's own check (git branch -d, worktree remove, reflog fork-point) before inventing one; TD-978 rounds 8–11 reinvented git cherry (2026-10-23)
-- [`!` commands run as this session](bang-commands-run-as-this-session.md) — person-only acts (`ao promote`, `clear`) are refused from a `!` line; `ao service install` there needs `XDG_RUNTIME_DIR`
+- [`!` commands run as this session](bang-commands-run-as-this-session.md) — person-only acts (`ao promote`, `clear`) are refused from a `!` line; `ao service install` sets `XDG_RUNTIME_DIR` itself since TD-2420
 - [Shiftlead is pinned: run agent-cadence's scripts](shiftlead-is-pinned-run-dev-cadence-scripts.md) — since #2391 no `scripts/ledger.py`/`check_cadence.py`/`precheck.py`; `agent-cadence run <script>`
 - [Precheck and merge in one command](precheck-and-merge-in-one-command.md) — ~12 min precheck, main moves the ledger under it; precheck, gate and merge as one background command
 - [Show the unconstrained design pass](show-the-unconstrained-design-pass.md) — frontend-design on a mockup: render the skill's own pick beside the house-style refinement (TD-1203, 2026-10-28)
