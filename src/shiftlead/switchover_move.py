@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -273,10 +274,23 @@ def _answers_at(sock: Path) -> bool:
     return True
 
 
-def _units_home(root: Path) -> bool:
-    """Whether the window's home is this host's own, the one its unit serves: a move of another (a scratch home, a
-    test's) never stops or starts the unit, which would take down the live agent."""
-    return root.resolve() == paths.home().resolve()
+def _unit_home(systemctl: Callable[..., subprocess.CompletedProcess[str]]) -> Path:
+    """The home the agent's unit serves: the `SHIFTLEAD_HOME` its environment names, else the default home. Read from
+    the unit, never from this process's own `SHIFTLEAD_HOME`, which a scratch home sets to itself."""
+    cp = systemctl("show", "-p", "Environment", "--value", AGENT_UNIT)
+    if cp.returncode != 0:
+        why = (cp.stderr or cp.stdout or "").strip() or f"exit {cp.returncode}"
+        raise MoveError(f"which home {AGENT_UNIT} serves cannot be read: {why}")
+    for word in shlex.split(cp.stdout.strip()):
+        if word.startswith("SHIFTLEAD_HOME="):
+            return Path(word.split("=", 1)[1]).expanduser()
+    return paths.DEFAULT_HOME.expanduser()
+
+
+def _units_home(root: Path, systemctl: Callable[..., subprocess.CompletedProcess[str]]) -> bool:
+    """Whether the window's home is the one the loaded unit serves: a move of another (a scratch home, a test's)
+    never stops or starts the unit, which would take down the live agent."""
+    return _unit_loaded(systemctl) and root.resolve() == _unit_home(systemctl).resolve()
 
 
 def _running_nodes(nodes: Mapping[str, Any], r: Any) -> list[tuple[Any, str, str]]:
@@ -306,7 +320,7 @@ def agents_stop(
     from sessionorc import containers
 
     root = home or paths.home()
-    if _units_home(root) and _unit_loaded(systemctl):
+    if _units_home(root, systemctl):
         _unit(systemctl, "stop")
     else:
         say(f"no {AGENT_UNIT} serves {root}: its host agent is not stopped by the move")
@@ -345,7 +359,7 @@ def agents_start(
             if containers.agent_pid(r, cid, user) is None:
                 containers.start_agent(n, r, cid, user)
     root = home or paths.home()
-    if _units_home(root) and _unit_loaded(systemctl):
+    if _units_home(root, systemctl):
         _unit(systemctl, "start")
     else:
         say(f"no {AGENT_UNIT} serves {root}: start its host agent yourself")
