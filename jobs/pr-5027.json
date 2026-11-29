@@ -13,8 +13,8 @@
  "counts": {},
  "moves": 0,
  "offers": 0,
- "waits": "person",
- "person_line": "73bd65aa",
+ "waits": null,
+ "person_line": null,
  "verdicts": {},
  "history": [
   {
