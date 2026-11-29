@@ -1360,6 +1360,35 @@ def ask_lines(asks: Iterable[FirstShapeAsk]) -> list[str]:
     return lines
 
 
+def fresh(
+    answers_path: Path | None,
+    profiles_path: Path,
+    plans: Iterable[TeamPlan] | None,
+    org: Any,
+    *,
+    nodes: Mapping[str, Any] | None = None,
+    profiles_at: Callable[[Path], Path] | None = None,
+) -> bool:
+    """Whether this is a fresh home (§4.9e *A fresh home is switched by the same move*): no answers file, no
+    `profiles.yml` at `profiles_path` (the home's) or on any container node (read where `node_logins` reads it), no
+    team and no director. The files are read, never the profiles parsed from them, since a declared `default` with
+    nothing set parses as the placeholder an absent file gives. The move then writes an empty `logins.yml` and the
+    package's models for the set, and asks for no answers; the placeholder's folder becomes no login."""
+    from sessionorc import containers
+
+    if (answers_path or answers_file()).exists() or org is None or plans is None:
+        return False
+    if profiles_path.exists() or list(plans) or org.director is not None:
+        return False
+    if nodes is None:
+        nodes = containers.container_nodes()
+    for node in nodes.values():
+        path = Path(node.node_dir) / "home" / "profiles.yml"
+        if (profiles_at(path) if profiles_at is not None else path).exists():
+            return False
+    return True
+
+
 @dataclass
 class Reading:
     """One reading of the check (§4.9e *The three commands*): what `ao switch-over check` prints, and what the move
@@ -1376,6 +1405,7 @@ class Reading:
     director: DirectorPlan | None = None
     flights: list[Flight] | None = None
     asks: list[FirstShapeAsk] | None = None
+    fresh: bool = False
 
     def lines(self) -> list[str]:
         return report(
@@ -1408,6 +1438,7 @@ def reading(
     profiles_at: Callable[[Path], Path] | None = None,
     salt: bytes | None = None,
     adapter_of: Callable[[str], Any] | None = None,
+    profiles_path: Path | None = None,
 ) -> Reading:
     """The check, read once (§4.9e *The three commands*, *Blockers*): the home's logins from `profs` (its
     `profiles.yml`, `default` the file's default) and each container node's (`node_logins`, `nodes` and `profiles_at`
@@ -1415,7 +1446,11 @@ def reading(
     team, the built-in set, the director, the work in flight from `repo_readings` and the open asks to the first
     shape; and every blocker, those of the day among them. `org` None is a blocker naming `org_error`, and then no
     blocker of the day is read. `records` are `stored_records()` and `host_teams` the home's record of its teams
-    where it stands, read here where not given; `ssh` each ssh node's last `switched` report by name."""
+    where it stands, read here where not given; `ssh` each ssh node's last `switched` report by name.
+    `profiles_path` is the file `profs` was read from (the home's `profiles.yml` where not given), which `fresh`
+    reads."""
+    from shiftlead import profiles as profiles_mod
+
     answers, blockers = read_answers(answers_path)
     made, more = host_logins(host, profs, names=names_of(answers, host), salt=salt, adapter_of=adapter_of)
     blockers += more + unnamed(host, made, answers)
@@ -1429,6 +1464,15 @@ def reading(
     more += node_name_blockers(made, node_made, out.plans)
     out.builtins, sets = builtin_set(answers, made, out.plans, host, director=org.director is not None)
     blockers += more + sets
+    declared = profiles_path or profiles_mod.profiles_file()
+    # §4.9e *A fresh home is switched by the same move*
+    if fresh(answers_path, declared, out.plans, org, nodes=nodes, profiles_at=profiles_at):
+        out.fresh, out.made = True, []
+        blockers[:] = [b for b in blockers if b.where != ANSWERS]
+        out.builtins = SetPlan(
+            {k: builtinstore.model({}, k) for k in builtinstore.SEAT_KEYS},
+            note="a fresh home: the move writes these models, no login and an empty logins.yml, asking no answers",
+        )
     if org.director is not None:  # the profile it launches on today: its own, else the profiles file's default
         out.director, more = director(answers, made, out.builtins, org.director.profile or default)
         blockers += more
