@@ -232,7 +232,7 @@ def team_pass(
             store.put_flow(repo.team, put)
         except (StateError, ValueError):
             log.exception("the flow copy of team %s could not be stored", repo.team)
-            return TeamPass(seen=found.seen, unended=tuple(unended), flow_unstored=True, read=False)
+            return TeamPass(seen=(*found.seen, *found.finished), unended=tuple(unended), flow_unstored=True, read=False)
     waiting = {ledgerboard._num(str(read.sessions[a].lane[0])) for a in found.seen}
     room = stage_size.room(store, repo.limits, records, repo.team, repo.doc) if repo.limits is not None else None
     steps = []
@@ -246,7 +246,7 @@ def team_pass(
         except Exception:  # noqa: BLE001 — a failed read is no reading of this entry and never stops the pass
             log.exception("reading the stage entry %s failed", tid)
             steps.append(Step(tid, read=False))
-    return TeamPass(tuple(steps), found.seen, tuple(unended))
+    return TeamPass(tuple(steps), (*found.seen, *found.finished), tuple(unended))
 
 
 def addressed(read: SessionsRead, local: str) -> SessionsRead:

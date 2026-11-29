@@ -257,7 +257,9 @@ def run(
             journal.save(path)
             raise MoveError(str(e)) from e
         except MoveError as e:
-            if step.name == STOP_STEP:  # step 3 started the agents again and says so: they are not left stopped
+            # step 3 started the agents again and says so: they are not left stopped; where systemd could not be
+            # asked, it stopped and started nothing, so an earlier step 3's mark stands and is said (TD-2420)
+            if step.name == STOP_STEP and not isinstance(e, SystemdNotAsked):
                 if journal.unstarted:
                     journal.unstarted = False
                     journal.save(path)
@@ -336,6 +338,8 @@ def stop_step(stop: Callable[[], None], start: Callable[[], None], read: Callabl
     def go(_journal: Journal) -> None:
         try:
             stop()
+        except SystemdNotAsked as e:  # asked of the home's unit first, before any agent is stopped: none is started
+            raise SystemdNotAsked(f"{e}; nothing has changed") from e
         except Exception as e:  # noqa: BLE001 — some agents may be stopped already
             raise back(f"stopping the host agents failed ({e})") from e
         try:
@@ -360,8 +364,18 @@ def start_step(start: Callable[[], None]) -> Step:
 AGENT_UNIT = "shiftlead-agent.service"  # `service.UNITS`' agent, the home's host agent (§4.7 `ao service`)
 
 
+class SystemdNotAsked(MoveError):
+    """The user's systemd could not be asked (no bus), so whether a unit serves the home is not known: never read as
+    no unit (design §4.1, §4.9e step 3, TD-2420). Raised before the unit is stopped or started, so nothing changed."""
+
+
 def _systemctl(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=120)
+    from shiftlead import service
+
+    try:
+        return service.systemctl_user(*args, timeout=120)
+    except service.UserSystemdUnreachable as e:
+        raise SystemdNotAsked(str(e)) from e
 
 
 def _unit_loaded(systemctl: Callable[..., subprocess.CompletedProcess[str]]) -> bool:

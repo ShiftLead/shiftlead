@@ -158,12 +158,14 @@ def run(
     orders: Collection[Mapping[str, Any]] | None = None,
     pr_orders: Collection[Mapping[str, Any]] | None = None,
     boards: Mapping[str, Any] | None = None,
+    registries: Mapping[str, Collection[str]] | None = None,
 ) -> RepoPass | None:
     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
     runs takes as long as the cadence check does, so the caller runs this in a thread of its own. With `orders` and
     `pr_orders` (`teamrun.work_orders` and `pr_orders` of the repo reading) and its `boards`, the built-in seats' jobs
-    are passed over after the teams (`jobs`); without them, they are not."""
+    are passed over after the teams (`jobs`); without them, they are not. `registries` is each node's registry's
+    checkouts of the repo, apart from `checkouts`, which adds its sessions' repos."""
     root = Path(root)
     now = now or datetime.now(UTC)
     try:
@@ -228,8 +230,8 @@ def run(
     def org() -> orgmod.Org | None:
         if not held:
             try:
-                # a switched team the org file does not define is read from its settings (§4.9d, TD-2403)
-                held.append(orgmod.with_switched(orgmod.load(), teams, root, local))
+                # a switched team is its setting, its checkout on each host the pass holds (§4.9d, TD-2403, TD-2417)
+                held.append(orgmod.with_switched(orgmod.load(), teams, root, local, checkouts, registries))
             except Exception:  # noqa: BLE001 — an unreadable org starts nothing; holders are still claimed and ended
                 log.exception("the org could not be read for the stage pass of %s", root)
                 held.append(None)

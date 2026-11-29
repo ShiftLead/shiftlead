@@ -257,10 +257,13 @@ def held_read(
 
 class Stranded(NamedTuple):
     """`seen`: the sessions that read as stranded this pass, kept for the next pass's `before`. `end`: those that also
-    did on the pass before, which are the ones to end."""
+    did on the pass before, which are the ones to end, with the finished ones that did. `finished`: the sessions that
+    read as finished this pass (TD-2489), kept for the next pass's `before` too; unlike a stranded one, a finished one
+    holds no entry back from an offer, since it has reported its part over."""
 
     seen: tuple[str, ...] = ()
     end: tuple[str, ...] = ()
+    finished: tuple[str, ...] = ()
 
 
 def stranded(
@@ -277,15 +280,18 @@ def stranded(
     name, so the entry could be offered to nobody until it is ended. `read` must be taken before `records`, and
     `records` under the store's lock, or a session an offer has just started reads as stranded. `ao stage end` clears
     the holder before it marks the claim done, so one reading proves nothing: only a session also in `before`, the
-    last pass's `seen`, is to be ended. A session on a node not read is left alone, as is one whose claim is done or
-    dropped, which is on its way out."""
+    last pass's `seen`, is to be ended. A session on a node not read is left alone.
+
+    A session of the team whose one lane ref has a progress row and none of them `claimed` (done or dropped) has
+    reported its part over, a stage's, a job's or an audit's: it is **finished**, and is ended once it reads `idle` on
+    two passes running, since its tool may stay at its prompt after its last command, as Claude Code does (TD-2489)."""
     keys = {flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping)}
     holders = {
         naming.qualify(str(r["holder"]), local=local)
         for r in records.values()
         if r.get("holder") and not r.get("closed_at")
     }
-    out = []
+    out, done = [], []
     for address, s in read.sessions.items():
         at = naming.qualify(address, local=local)
         node = at.partition("@")[2]
@@ -299,14 +305,20 @@ def stranded(
             or s.state in ("exited", "closed")
         ):
             continue
-        tid = str(s.lane[0]) if len(s.lane) == 1 else ""
+        ref = str(s.lane[0]) if len(s.lane) == 1 else ""
+        rows = [p for p in s.progress if ref and p.ref == ref]
+        if rows and not any(p.status == "claimed" for p in rows):
+            if s.state == "idle":
+                done.append(address)
+            continue
+        tid = ref
         # the lane holds the normalized ref (TD-008), the name the ledger's spelling (build-td-8) (TD-2422)
         spelt = {tid.lower(), f"td-{int(tid[3:])}"} if TD_ID.fullmatch(tid) else set()
         if not spelt or s.name not in {f"{k}-{t}" for k in keys for t in spelt}:
             continue
         if not any(p.ref == tid and p.status != "claimed" for p in s.progress):
             out.append(address)
-    return Stranded(tuple(out), tuple(a for a in out if a in before))
+    return Stranded(tuple(out), tuple(a for a in (*out, *done) if a in before), tuple(done))
 
 
 @dataclass(frozen=True)
