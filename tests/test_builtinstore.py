@@ -437,3 +437,17 @@ def test_a_set_the_homes_own_logins_cannot_run_is_dotted_and_flagged(capsys):
     assert setmod.builtins_page({**view, "tools": {"tools": []}})["tabs"][0]["dot"] == "; ".join(own)
     cli._builtins_show_prose(view)
     assert "sets: default (cannot run a seat)" in capsys.readouterr().out
+
+
+def test_the_glossarys_built_in_seats_are_the_stores_seats():
+    # TD-2438: the glossary wins over the design on a word, so its list must be SEATS'
+    import pathlib
+    import re
+
+    text = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "glossary.md").read_text()
+    entry = re.search(r"^- \*\*built-in seat\*\* — (.*?)(?=^- \*\*)", text, re.S | re.M).group(1)
+    entry = " ".join(entry.split())
+    assert len(bs.SEATS) == 5 and "one of the five seats" in entry
+    for _key, _shown, words, _does, _for in bs.SEATS:
+        assert words.removeprefix("the ") in entry, words
+    assert "manager" not in entry
