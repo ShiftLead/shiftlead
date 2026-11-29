@@ -193,8 +193,12 @@ takes `volatile: true` (a laptop: an unreachable agent is asleep, not an alert),
 the agent's tick, `0` keeps all) — the full shape is in `sessionorc/hosts.py`. A top-level `home: <host>` makes this
 host agent a *node* of that home (design §4.4a); leave it out on a single machine.
 
-**Linking a second machine to the home** (TD-057 step 3a — the link comes up and stays up; nothing is
-forwarded over it yet, so a node still serves only its own host's sessions):
+**Linking a second machine to the home** (design §4.4a). Once the link is up the home holds the org: its
+UI and `ao` list and act on the node's sessions as `<id>@<name>`, gated at the home and run on the node,
+and what a node cannot answer alone (mail, `inbox`, `wait`, `progress`, the home-owned edits, a create)
+is forwarded to the home; while the link is down the node serves only its own host's sessions, labelled
+*offline*. A node's own `list` and UI stay its host's sessions even with the link up, and the terminal
+still runs over the UI's own ssh to the node, not over the link (§7 phase 2):
 
 ```bash
 # on the node (say `laptop`): a key used for nothing else
