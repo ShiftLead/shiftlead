@@ -1062,8 +1062,10 @@ class _Agents:
         self.calls.append("start")
 
 
-def _agent_window(agents, readings, fail_at=None):
-    """The steps 1, 3 and 9 around a step that may fail; each read of the check takes the next of `readings`."""
+def _agent_window(agents, readings, fail_at=None, nodes=False):
+    """The steps 1, 3 and 9 around a step that may fail; each read of the check takes the next of `readings`.
+
+    With `nodes`, step 2 (which changes nothing) stands between the check and the stop, as in the home's window."""
     reads = iter(readings)
 
     def read():
@@ -1078,6 +1080,7 @@ def _agent_window(agents, readings, fail_at=None):
 
     return [
         sm.check_step(read),
+        *([sm.Step("nodes", lambda _journal: None)] if nodes else []),
         sm.stop_step(agents.stop, agents.start, read),
         sm.Step("logins", middle),
         sm.start_step(agents.start),
@@ -1709,12 +1712,12 @@ def test_a_move_refused_at_the_second_reading_runs_again_once_its_answers_are_co
     agents = _Agents()
     answers = home / "switch-over" / "answers.yml"
     with pytest.raises(sm.MoveError, match="read once more with the host agents stopped"):
-        sm.run(_agent_window(agents, [[], [_blocker()]]), answers, home, NOW)
-    assert json.loads(sm.journal_file(home).read_text())["done"] == ["check"]
+        sm.run(_agent_window(agents, [[], [_blocker()]], nodes=True), answers, home, NOW)
+    assert json.loads(sm.journal_file(home).read_text())["done"] == ["check", "nodes"], "the home's window at step 3"
     answers.write_text(ANSWERS + "  more: {flow: build}\n")
     agents.calls.clear()
-    got = sm.run(_agent_window(agents, [[], []]), answers, home, NOW)
-    assert got.done == ["check", "stop", "logins", "start"], "no undo between"
+    got = sm.run(_agent_window(agents, [[], []], nodes=True), answers, home, NOW)
+    assert got.done == ["check", "nodes", "stop", "logins", "start"], "no undo between"
     assert agents.calls == ["stop", "start"]
 
 
