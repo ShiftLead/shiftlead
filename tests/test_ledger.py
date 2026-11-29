@@ -226,6 +226,20 @@ def test_the_preamble_declares_the_owner_and_kind_words(declared):
         assert set(re.findall(r"`([^`]+)`", said[1])) == words, f"{name}: the paragraph and the Fields: line differ"
 
 
+def test_the_template_offers_the_declared_owner_and_kind_words(declared):
+    """TD-2442: a new entry is copied from the preamble's template, so its words are the `Fields:` line's.
+
+    The template offered `dev-cadence` as an Owner the line did not declare, which a session copying
+    it would write and the ledger's check would then flag.
+    """
+    template = re.search(r"<!-- Entry template:(.*?)-->", TEXTS[OPEN], re.S)
+    assert template, "the preamble carries an entry template in a comment"
+    for name, words in {"Owner": declared.owners, "Kind": declared.kinds}.items():
+        line = re.search(rf"^\*\*{name}:\*\* (.+)$", template[1], re.M)
+        assert line, f"the template has an {name} line"
+        assert {w.strip() for w in line[1].split("|")} == words, f"{name}: the template and the Fields: line differ"
+
+
 def test_every_open_entry_carries_the_header_in_order_with_known_values(declared):
     """TD-118: `Owner` and `Kind` after `Added`, so an out-of-work search filters on them.
 
