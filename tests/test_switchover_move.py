@@ -1733,13 +1733,49 @@ def test_a_step_3_that_left_the_agents_stopped_is_marked_and_a_later_refusal_say
     assert doc["done"] == ["check"] and doc["unstarted"] is True
     answers.write_text(ANSWERS + "  more: {flow: build}\n")
     with pytest.raises(sm.MoveError, match=r"nothing has changed:\n.*; the host agents may be left stopped, an earlier "
-                       r"step 3 having failed to start them again: run ao switch-over move again, or ao switch-over "
-                       r"undo"):  # fmt: skip
+                       r"step 3 having failed to start them again: run ao switch-over undo, which starts them, or "
+                       r"start them yourself and run ao switch-over move again"):  # fmt: skip
         sm.run(_agent_window(agents, [[_blocker()]]), answers, home, NOW)
     assert sm.Journal.load(sm.journal_file(home)).unstarted, "kept by the journal begun again"
     agents.calls.clear()
     got = sm.run(_agent_window(agents, [[], []]), answers, home, NOW)
     assert got.done[-1] == "start" and agents.calls == ["stop", "start"]
+
+
+def test_a_window_begun_again_with_the_agents_maybe_stopped_names_only_ways_on_that_work(home):
+    """TD-2402: after a step 3 that left the agents stopped, the answers edited, the window begins again and step 2
+    asks the home's agent for each ssh node's report, which fails while it is stopped. The words name undo, and
+    starting the agents by hand before moving again, never a move alone, which reads step 2 the same way each time."""
+    answers = home / "switch-over" / "answers.yml"
+    sm.Journal(sm.answers_hash(answers), "2026-11-28T21:05:00Z", ["check", "nodes"], unstarted=True).save(
+        sm.journal_file(home)
+    )
+    answers.write_text(ANSWERS + "  more: {flow: build}\n")
+
+    def nodes(_journal):
+        raise OSError("the host agent is stopped")
+
+    steps = [sm.check_step(lambda: []), sm.Step("nodes", nodes)]
+    for _ in range(2):  # a second move reads step 2 the same way: the words are the same
+        with pytest.raises(sm.MoveError) as e:
+            sm.run(steps, answers, home, NOW)
+        said = str(e.value)
+        assert said.startswith("step 'nodes' failed: the host agent is stopped; the host agents may be left stopped")
+        assert said.endswith("run ao switch-over undo, which starts them, or start them yourself and run ao "
+                             "switch-over move again")  # fmt: skip
+        assert "either of which starts them" not in said
+    assert sm.Journal.load(sm.journal_file(home)).done == ["check"]
+
+
+def test_an_unreadable_answers_file_says_the_agents_may_be_left_stopped(home):
+    """TD-2402: the refusal for an answers file that cannot be read reads the journal's mark as a step's does."""
+    answers = home / "switch-over" / "answers.yml"
+    sm.Journal(sm.answers_hash(answers), "2026-11-28T21:05:00Z", ["check"], unstarted=True).save(sm.journal_file(home))
+    answers.unlink()
+    answers.mkdir()  # read as a file, it raises
+    with pytest.raises(sm.MoveError) as e:
+        sm.run([sm.check_step(lambda: [])], answers, home, NOW)
+    assert "cannot be read" in str(e.value) and str(e.value).endswith(sm.MAY_BE_STOPPED.removeprefix("; "))
 
 
 def test_the_unstarted_mark_is_dropped_once_step_3_starts_the_agents_again(home):
