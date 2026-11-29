@@ -2197,19 +2197,22 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     readings' pass writes it when the checks on main's head read `green` (writing `verdict` `green` onto
     `precheck.json` too where it names main's head, so that run is not read again once main moves), and for the commit `precheck.json`
     names (*The precheck on main*) once that commit is not main's head, its run has ended (the file's `pid`
-    set and the process gone, as `precheck_on_main` tests it: the read is made inside `precheck_on_main`,
-    directly after it writes `exit` and ahead of its returns on a head that already carries a status, so a
-    run that ended while main's head was green or failed is read too) and the file carries no **`verdict`** yet: the pass reads that commit's checks with `read_checks` —
+    set and the process gone, as `precheck_on_main` tests it: the read is made inside `precheck_on_main` on
+    every pass that finds those true and no `verdict`, after the `exit` write where that pass makes it and
+    ahead of its returns on a head that already carries a status, so a run that ended while main's head was
+    green or failed is read too, and a read not yet made is tried again on the next pass) and the file carries no **`verdict`** yet: the pass reads that commit's checks with `read_checks` —
     the fold main's head is read with, the precheck rule among it, through a keyword of its own
     (`rule=True`, `keep=False`): the precheck rule is read, and main's kept state, `_seen` and `_jobs`, is
     neither read nor replaced, as a rollback's read leaves it — writes what it read onto `precheck.json` as
     `verdict`, and writes `green.json` where the commit **passed**: its `precheck` is `success` and the fold
     is not `failed` (`green`, or `pending` while another check still runs beside a precheck that passed — the
     precheck is the check, as main's head's rule has it). Every other verdict is written too, `failed` and an
-    `unknown` among them, and an `absent` where the run's `exit` is not 0, so each run's commit is read once; only a read
+    `unknown` among them, and an `absent` where the run's `exit` is a number other than 0, so each run's commit is read once; only a read
     that was never made — `read_checks`' fourth part `unread`, a `gh` call that failed — writes none, and
-    so does a `precheck` of `absent` for a run whose `exit` is 0, since its status may not yet show, and the
-    next pass reads it again (one `gh` read a pass, accepted), until a new run replaces `precheck.json`: a run's verdict a failed `gh` kept
+    so does a `precheck` of `absent` for a run whose `exit` is 0 or unknown (None: not this home's child),
+    since its status may not yet show, and the next pass reads it again (one `gh` read a pass), until a new
+    run replaces `precheck.json` or an hour has passed since the run's `at`, when what the last read found is
+    written as its `verdict`: a run's verdict a failed `gh` kept
     unread past that is lost (accepted: the newer run's commit, if it passes, is the newer green). The read is
     made before a new run's start replaces `precheck.json`, on the same pass, and never holds that start back:
     one more status read for each run of the home's on main, never one for each commit of `live..main`. A write
@@ -2235,7 +2238,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   - **The press.** `promote` with `green` (§4.7 `ao promote --green`; the Queue's promote line and the Inbox
     row's **Promote `<sha7>`**, §4.5a) is a person's, refused to a session as every press is. It is a branch
     of its own in the RPC, beside the plain press and the rollback, tested before the rollback's (`green` with
-    `back` refused as *--sha or --back, not both* is), and takes nothing of the rollback's road (no `resolve`,
+    `back`, a `sha` given or not, refused in the existing words, *promote takes --sha or --back, not both*), and takes nothing of the rollback's road (no `resolve`,
     no `run` from main's head, no hold). It takes a fresh survey, as the plain press does, and derives `green`
     on it as it derives `acts` and `stale`, so every refusal below reads the fresh reading, never the held one, and promotes the commit it is given — the one the page showed, so
     the press acts on what the person read; `ao promote --green` gives none and takes the fresh reading's
@@ -2264,7 +2267,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     of `start`'s): every other start clears a failure standing (TD-1554), since a press of a commit is the
     person's word on that commit, but a press of the green commit says nothing of main's head, so a failure
     at main's head still keeps `auto` off that head until main moves past it; and where the green run fails
-    while such a failure stands, `failed.json` keeps the standing one, the green run's failure told by its
+    while such a failure stands, `failed.json` keeps the standing one (`fail` skips its `failed.json` write and
+    does the rest as ever), the green run's failure told by its
     *failed* note and its log alone. It writes no `held.json`, so
     `auto` goes on: with live at the green commit, `ahead_since`
     is when main first moved past it, which is commonly past `PROMOTE_MAX_WAIT` already, so `auto` promotes
@@ -2275,7 +2279,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     any run's: `last.json` with `done`, the tag moved (*The live ref*), the note *promoted `<repo>` `<sha7>` — n
     commits · main is m ahead*, the clause *· main is m ahead* drawn for an intent with `green: true` where m,
     the commits of `<sha>..main` at the conclusion, which `_conclude` computes for an intent with `green: true`
-    as it does a rollback's `behind`, is a positive count. A failed run blocks its own commit, which is not main's head, so
+    as it does a rollback's `behind` (in `_passed`, whose test becomes a rollback or `green: true`), is a
+    positive count. A failed run blocks its own commit, which is not main's head, so
     it stops no later `auto` start: where no failure stood before it, its row is a failure's at an older commit — under `auto`, the FYI *retry*
     row with the policy's clock, `ahead_since` counting from the first commit past it; with `auto` off, the
     plain failure, counted — and the *failed* note is sent as for any failure; a failed smoke rolls back to `from`, as any smoke does (*The smoke*).
