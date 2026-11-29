@@ -56,6 +56,26 @@ def test_a_write_under_the_real_home_is_refused_and_recorded(write, recorded):
     assert recorded and str(PROBE) in recorded[-1]
 
 
+def test_the_machines_agent_cadence_checkout_is_still_looked_for_where_it_is():
+    """The temp `HOME` never turns the tests that read that checkout into skips."""
+    assert not os.environ["AGENT_CADENCE_SOURCE"].startswith(os.environ["HOME"])
+
+
+def test_the_guard_needs_no_working_directory(tmp_path, monkeypatch, recorded):
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    monkeypatch.chdir(gone)
+    gone.rmdir()
+    (tmp_path / "f").write_text("x")
+    with pytest.raises(PermissionError, match="TD-2446"):
+        PROBE.write_text("x")
+
+
+def test_a_link_to_the_real_home_is_no_write_there(tmp_path, recorded):
+    (tmp_path / "link").symlink_to(REAL_HOME)
+    assert recorded == []
+
+
 def test_a_read_under_the_real_home_is_not_this_guards(recorded):
     os.listdir(REAL_HOME)  # TD-2413's ground, not a write
     assert recorded == []

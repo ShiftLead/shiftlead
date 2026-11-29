@@ -619,7 +619,10 @@ def _home_path(p) -> str | None:
         p = os.fspath(p)
     if not isinstance(p, str):  # a file descriptor
         return None
-    path = os.path.normpath(os.path.join(os.getcwd(), p))
+    try:  # an absolute path needs no working directory, which a test may have removed
+        path = os.path.normpath(p if os.path.isabs(p) else os.path.join(os.getcwd(), p))
+    except OSError:
+        return None
     if not _under(path, _REAL_HOMES) or _under(path, _WRITABLE_UNDER_HOME) or "__pycache__" in path.split(os.sep):
         return None
     return path
@@ -631,8 +634,10 @@ def _home_write_hook(event: str, args: tuple) -> None:
         if not ((isinstance(mode, str) and any(c in mode for c in "wax+")) or (flags or 0) & _WRITE_FLAGS):
             return
         paths = (path,)
-    elif event in ("os.rename", "os.link", "os.symlink"):
+    elif event == "os.rename":
         paths = args[:2]
+    elif event in ("os.link", "os.symlink"):  # what a link names is not written
+        paths = args[1:2]
     elif event in ("os.remove", "os.rmdir", "os.mkdir", "shutil.rmtree", "os.truncate"):
         paths = args[:1]
     else:
@@ -669,6 +674,8 @@ def _temp_os_home(factory: pytest.TempPathFactory) -> None:
     os_home = factory.mktemp("os-home")
     (os_home / ".gitconfig").write_text("[user]\n\tname = shiftlead tests\n\temail = tests@shiftlead.invalid\n")
     os.environ["XDG_CACHE_HOME"] = _REAL_CACHE
+    # the tests of the machine's agent-cadence checkout look for it under `~` and would skip without a word
+    os.environ.setdefault("AGENT_CADENCE_SOURCE", os.path.join(os.environ["SHIFTLEAD_TEST_REAL_HOME"], "agent-cadence"))
     os.environ.pop("XDG_CONFIG_HOME", None)
     os.environ["HOME"] = str(os_home)
 
