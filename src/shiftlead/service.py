@@ -362,8 +362,44 @@ def watch_reading() -> dict[str, Any]:
     }
 
 
+RUNTIME_ROOT = Path("/run/user")  # where logind makes each user's `XDG_RUNTIME_DIR`
+
+
+class UserSystemdUnreachable(RuntimeError):
+    """`systemctl --user` could not reach the user's manager: no bus, which is not the same as no unit (TD-2420)."""
+
+
+def user_systemd_env(env: dict[str, str] | None = None, uid: int | None = None) -> dict[str, str]:
+    """The environment `systemctl --user` runs in: this process's, with `XDG_RUNTIME_DIR` set to `/run/user/<uid>`
+    when it is unset and that directory exists, as a login shell would (design §4.1). A ShiftLead session's
+    environment carries none, and without it `systemctl --user` cannot find the user's bus (TD-2420)."""
+    env = dict(os.environ if env is None else env)
+    if not env.get("XDG_RUNTIME_DIR"):
+        run = RUNTIME_ROOT / str(os.getuid() if uid is None else uid)
+        if run.is_dir():
+            env["XDG_RUNTIME_DIR"] = str(run)
+    return env
+
+
+def _not_reached(cp: subprocess.CompletedProcess[str]) -> bool:
+    """Whether systemctl failed for want of the bus (*Failed to connect to bus: …*, or *… user scope bus …*)."""
+    why = cp.stderr or ""
+    return cp.returncode != 0 and "Failed to connect to" in why and "bus" in why
+
+
+def systemctl_user(*args: str, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+    """`systemctl --user <args>` in `user_systemd_env`. Raises `UserSystemdUnreachable` where the user's manager
+    still cannot be reached, so no caller reads that as a unit absent or inactive (design §4.1, TD-2420)."""
+    cp = subprocess.run(
+        ["systemctl", "--user", *args], capture_output=True, text=True, timeout=timeout, env=user_systemd_env()
+    )
+    if _not_reached(cp):
+        raise UserSystemdUnreachable(f"the user's systemd could not be asked: {cp.stderr.strip()}")
+    return cp
+
+
 def _systemctl(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+    return systemctl_user(*args)
 
 
 def install(
@@ -450,7 +486,11 @@ def uninstall() -> None:
 def status() -> str:
     lines = []
     for name in UNITS:
-        cp = _systemctl("is-active", f"{name}.service")
+        try:
+            cp = _systemctl("is-active", f"{name}.service")
+        except UserSystemdUnreachable as e:
+            lines.append(f"{name}: {e}")
+            continue
         lines.append(f"{name}: {cp.stdout.strip() or cp.stderr.strip()}")
     linger = subprocess.run(
         ["loginctl", "show-user", getpass.getuser(), "-p", "Linger"], capture_output=True, text=True
