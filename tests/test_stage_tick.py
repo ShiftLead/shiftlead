@@ -467,6 +467,10 @@ def test_a_switched_team_on_a_node_gets_its_seats_on_the_nodes_registered_checko
     two = {"h": [str(root)], "n": [str(node), str(tmp_path / "again" / "r")]}
     a_pass(root, Kept(), teams=on_node, host_teams=started, call=call, checkouts=two)
     assert [m for m, _ in calls if m == "create"] == [], "a node holding two checkouts names none: no seat is written"
+    calls.clear()
+    a_pass(root, Kept(), teams=on_node, host_teams=started, call=call, checkouts=two, registries={"n": [str(node)]})
+    made = [(p["name"], p["dir"]) for m, p in calls if m == "create"]
+    assert made[0] == ("techlead-t", str(node)), "the node's registry's one checkout is read before its sessions' repos"
 
 
 def _director_pass(root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

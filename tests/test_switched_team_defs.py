@@ -86,6 +86,42 @@ def test_a_switched_team_on_a_node_takes_the_nodes_one_checkout_and_none_of_two(
     assert got.checkout("r", "n") == Path("/named"), "the org file's path for the node stands"
 
 
+@pytest.mark.parametrize("spelled", ["/home/x/r/", "/home/x//r", "/home/x/r"])
+def test_two_spellings_of_one_checkout_on_a_node_are_one(root, spelled):
+    """Review of #5024: a registry line as written (`/home/x/r/`) and a session's resolved repo (`/home/x/r`) are one
+    checkout, in the registry's spelling."""
+    on_node = {"t": {"repo": "r", "host": "n"}}
+    got = orgmod.with_switched(orgmod.Org(path=root / "org.yml"), on_node, root, "h", {"n": [spelled, "/home/x/r"]})
+    assert got.checkout("r", "n") == Path(spelled)
+
+
+def test_a_nodes_registry_is_read_before_its_sessions_repos(root):
+    """Review of #5024: the registry's one checkout stands though the node's sessions work in a `~` spelling of it, a
+    symlink to it, or a second clone of the same name; the sessions' repos are read only where the registry gave
+    none."""
+    on_node = {"t": {"repo": "r", "host": "n"}}
+    blank = orgmod.Org(path=root / "org.yml")
+    held = {"n": ["~/r", "/home/x/r", "/scratch/other/r"]}
+    got = orgmod.with_switched(blank, on_node, root, "h", held, {"n": ["~/r"]})
+    assert got.checkout("r", "n") == Path("~/r"), "the registry's one entry, whatever the sessions' repos"
+    got = orgmod.with_switched(blank, on_node, root, "h", {"n": ["/home/x/r"]}, {})
+    assert got.checkout("r", "n") == Path("/home/x/r"), "no registry answer: the sessions' one repo"
+    two = {"n": ["/a/r", "/b/r"]}
+    assert orgmod.with_switched(blank, on_node, root, "h", held, two).checkout("r", "n") is None
+
+
+def test_a_team_only_a_repo_defines_is_made_with_no_members(root, monkeypatch, tmp_path):
+    """Review of #5024: the pass's org is `load`'s, the org file alone, so a team only a repo's `.shiftlead.yml`
+    `teams:` defines is made from its setting with no members' lines, as design §4.9d says."""
+    (root / "sup.md").write_text("SUPPLEMENT\n")
+    (root / ".shiftlead.yml").write_text("teams: {t: {members: [{role: grinder, profile: grind, brief: sup.md}]}}\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    got = orgmod.with_switched(orgmod.load(), SWITCHED, root, "h")
+    assert got.teams["t"].members == []
+
+
 def test_a_switched_team_on_a_node_gets_its_seats_on_the_nodes_registered_checkout(root, tmp_path):
     """TD-2417's Done when: the tech lead, sweeper and prompts records of a team placed on a node whose checkout
     `org.yml` does not name are on that node's registered checkout; a node holding two gets none."""

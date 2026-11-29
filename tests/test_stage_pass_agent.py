@@ -105,6 +105,7 @@ def test_a_repo_read_is_passed_with_what_only_the_home_holds(body: list[dict[str
     assert got["entries"] is not agent._repos["/c/r"]["ledger"]["entries"], "the thread gets copies"
     assert got["snapshotted"] == frozenset({"n"}) and got["local"] == "here"
     assert got["checkouts"] == {"here": ["/c/r"], "n": ["/n/r"]}
+    assert got["registries"] == {"n": ["/n/r"]}, "the node's registry apart from its sessions' repos (TD-2417)"
     assert got["host_teams"] == agent._host_rec["teams"] and got["host_teams"] is not agent._host_rec["teams"]
     assert set(got["graph"]) == {"w1", "w2@n", "w3@n"}
     kept = got["kept"]
@@ -116,6 +117,7 @@ def test_a_repo_read_is_passed_with_what_only_the_home_holds(body: list[dict[str
 def test_a_node_whose_roster_gave_nothing_is_named_with_its_sessions_repos(body: list[dict[str, Any]]) -> None:
     asyncio.run(_Agent(roster=[])._stage_pass())
     assert body[0]["checkouts"]["n"] == ["/n/r"]
+    assert body[0]["registries"] == {}, "no registry answer: the sessions' repos alone name the node's checkout"
 
 
 def test_a_node_with_no_checkout_of_the_repo_is_left_out(body: list[dict[str, Any]]) -> None:

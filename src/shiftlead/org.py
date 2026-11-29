@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import posixpath
 import re
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
@@ -793,18 +794,22 @@ def with_switched(
     root: Path | str,
     here: str,
     checkouts: Mapping[str, Collection[str]] | None = None,
+    registries: Mapping[str, Collection[str]] | None = None,
 ) -> Org:
     """`org` with each switched team of `teams` defined from its setting (§4.9d *A switched team is its setting*: a
     team is switched when `settings.yml` holds `teams.<team>.repo`), for the home's stage pass over one repo (TD-2403,
     TD-2417): `root` is this host's registered checkout of that repo (`agent_stage`'s pass gives it), `here` this
-    host's name, and `checkouts` each host's checkouts of the repo as the pass holds them (the home's registry and
-    each node's). After the cut-over a team made by **+ New team**, or one whose repo's `teams:` block is gone, has no
-    other definition, and the pass would start no stage and write no built-in seat for it. The team's `repo`, `host`
-    and `flow` are the setting's, never a first-shape definition's: a team the org file (or a repo) also defines keeps
-    that definition's members' lines, seats and the rest, which a stage's launch reads for a supplement and profile,
-    and takes those three from the setting. The repo's checkout on a host is the one the org file names under the
-    repo's heading; else, on `here`, `root`; else, on another host, the one checkout of it that host holds in
-    `checkouts` (as `host_checkout` reads a registry), and none where it holds two or more. A copy: `org` is
+    host's name, `checkouts` each host's checkouts of the repo as the pass holds them (its registry's and its sessions'
+    repos), and `registries` each node's registry's alone. After the cut-over a team made by **+ New team**, or one
+    whose repo's `teams:` block is gone, has no other definition, and the pass would start no stage and write no
+    built-in seat for it. The team's `repo`, `host` and `flow` are the setting's, never a first-shape definition's: a
+    team the org file also defines keeps that definition's members' lines, seats and the rest, which a stage's launch
+    reads for a supplement and profile, and takes those three from the setting. A repo's `teams:` block is not read
+    here (the pass's org is `load`'s, the org file alone), so a team only a repo defines is made with no members. The
+    repo's checkout on a host is the one the org file names under the repo's heading; else, on `here`, `root`; else,
+    on another host, the one checkout of it that host's registry holds in `registries` (as `host_checkout` reads a
+    registry), or, where the registry gave none, the one its sessions' repos in `checkouts` name; none where there are
+    two or more. Two spellings of one path (a trailing slash, a doubled one) are one checkout. A copy: `org` is
     untouched."""
     made: dict[str, TeamDef] = {}
     for name, entry in (teams or {}).items():
@@ -830,11 +835,20 @@ def with_switched(
     for team in made.values():
         by_host = out.checkouts.setdefault(team.repo, {})
         by_host.setdefault(here, Path(root))
-        for at, held in (checkouts or {}).items():
-            found = list(dict.fromkeys(str(p) for p in held))
-            if at not in by_host and len(found) == 1:
-                by_host[at] = Path(found[0])
+        for at in {**(checkouts or {}), **(registries or {})}:
+            found = _one_checkout((registries or {}).get(at) or (checkouts or {}).get(at) or ())
+            if at not in by_host and found is not None:
+                by_host[at] = Path(found)
     return out
+
+
+def _one_checkout(held: Collection[str]) -> str | None:
+    """The one path `held` names, counting two spellings of one path (`/r/` and `/r`, `//r`) once, in its first
+    spelling; None where it names none or two or more."""
+    found: dict[str, str] = {}
+    for p in held:
+        found.setdefault(posixpath.normpath(str(p)), str(p))
+    return next(iter(found.values())) if len(found) == 1 else None
 
 
 # ── parsing ───────────────────────────────────────────────────────────────────────────────────
