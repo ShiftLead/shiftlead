@@ -2,22 +2,29 @@
  "id": "TD-2436",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2436",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2436",
  "pr": 5038,
- "entered_at": "2026-11-29T16:57:52Z",
+ "entered_at": "2026-11-29T17:04:06Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "903e430da6eafc47b99375b528835dca74836625",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -103,6 +110,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T16:57:52Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of PR #5038 at 903e430da. Done-when's pointers are in: teams are settings.yml's (\u00a74.9d), protected paths are .shiftlead.yml's held:, and the org.yml review rule is gone. The cited headings exist, and tests/test_primer.py passes at the head (5 passed); the new test's assertions fail on the old text. But two sentences the PR adds to docs/briefs/techlead-context.md are wrong. 2 blocking, 2 not. 1. BLOCKING, lines 108-109: \"Every session is started for one entry in one stage of the team's flow\". False. \u00a74.9d \"What a team is\" says this of sessions \"for one entry in one stage\", and in the same sentence adds an audit's session (one run) and a built-in seat's (one call); \u00a74.9c also has jobs (board answers, unheld PRs) that are no stage, and a person's own sessions are neither. The next clause calls the tech lead \"outside every flow\", contradicting \"every session\". Cure: say a flow's stage session is for one entry in one stage, with audits, jobs and built-in seats apart, or just point at \u00a74.9d. 2. BLOCKING, lines 144-146: \"Which PRs must be read before they merge is .shiftlead.yml's top-level held: ... under a flow their reading is a review stage's\". held: does not decide that. \u00a74.9c \"What is the repo's: held:\" makes it the paths a review stage with only-when: protected-files reads. In design-wise the Review stage has no only-when, so every build PR is read before merge, held or not (build-review's too); in the built-in build flow there is no review stage, so no stage reads a held PR at all (flows3/*/flow.yml). A tech lead would answer that an unheld PR needs no read. Cure: held: is where the protected paths are listed; the team's flow decides what is read, and an only-when: protected-files stage reads those paths. The PR body repeats the claim. 3. Not blocking, lines 146-147: \"a held PR that reaches you anyway comes as an ask carrying pr, which your brief's A held PR says how to read\". No design path sends one after the cut-over (\u00a74.9c: the reading is no longer the seat's; \u00a74.9e: ao pr held answers none held), and the section pointed at (src/shiftlead/briefs/techlead.stage.md) still states the role review: rule and tells the seat to merge it itself, while under a flow the home merges. Drop the clause, or say that section is the first shape's (TD-2056). 4. Not blocking, outside the two passages the Fix names, so fix here or file: line 114, right under the new bullet, still says a run ends by ao progress none/restart and that the tick restarts a silent exit, but a stage's session ends by ao stage end, restart is refused and \u00a76 rules 1-5 do not act on it (\u00a74.9e). Line 41 (\u00a72) likewise still says the host agent starts nothing by itself and cites teams.<team>.on_work (\u00a76 rule 8), which the cut-over drops while the home now starts stage sessions.",
+   "by": "ao-shiftlead-review-td-2436",
+   "to": "build",
+   "head": "903e430da6eafc47b99375b528835dca74836625",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2436",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T17:00:29Z",
+    "ended": "2026-11-29T17:04:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1730939,
+      "cache_write": 146309,
+      "input": 32,
+      "output": 16238,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0939
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T17:04:06Z"
   }
  ],
  "intent": null,
