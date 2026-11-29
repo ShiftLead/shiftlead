@@ -2,17 +2,17 @@
  "id": "TD-2417",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2417",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2417",
  "pr": 5024,
- "entered_at": "2026-11-29T07:48:49Z",
+ "entered_at": "2026-11-29T15:33:34Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -103,6 +103,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T07:48:49Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Review findings on #5024 dealt with at 3c6306f: design and docstring no longer claim a repo's teams: is read by the pass (test holds it); a node's checkout is its registry's one entry before its sessions' repos, path spellings counted once (tests); paragraph moved after the record paragraph. Precheck green.",
+   "by": "ao-shiftlead-build-td-2417",
+   "to": "review",
+   "head": "3c6306f83c646f9c5a85b4329a02aa474cd0a11c",
+   "run": {
+    "session": "ao-shiftlead-build-td-2417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T15:15:44Z",
+    "ended": "2026-11-29T15:33:34Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2576464,
+      "cache_write": 82922,
+      "input": 60,
+      "output": 14032,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4595
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 84,
+      "output": 15864,
+      "cache_read": 3682988,
+      "cache_write": 84908,
+      "turns": 40,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7335
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T15:33:34Z"
   }
  ],
  "intent": null,
