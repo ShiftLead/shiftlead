@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "558033138e7c",
+  "ask": "Build ended as other, what next?",
+  "context": "PR #5060 (TD-2447, test-only: conftest gives the run its own GIT_CONFIG_GLOBAL identity) is pushed and open; the 23 identity tests pass with an empty HOME (23 failed before). Its precheck is red four times on kmaster load (load average 20-180): each run fails a different set of tests, every one a timeout, none a git identity error, and the failed modules pass alone (593 passed). It needs a precheck rerun when the machine is quiet. One leftover empty-HOME failure, not about git, is filed as TD-2502 in the PR.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-11-29T23:23:23Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,18 +68,7 @@
    "at": "2026-11-29T23:23:23Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as other, what next?",
-  "context": "PR #5060 (TD-2447, test-only: conftest gives the run its own GIT_CONFIG_GLOBAL identity) is pushed and open; the 23 identity tests pass with an empty HOME (23 failed before). Its precheck is red four times on kmaster load (load average 20-180): each run fails a different set of tests, every one a timeout, none a git identity error, and the failed modules pass alone (593 passed). It needs a precheck rerun when the machine is quiet. One leftover empty-HOME failure, not about git, is filed as TD-2502 in the PR.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-11-29T23:23:23Z",
-  "nonce": "558033138e7c",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2447": {}
