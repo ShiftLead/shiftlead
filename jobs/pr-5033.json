@@ -5,17 +5,18 @@
  "object": "5033",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5033",
+ "stage": "build",
+ "holder": null,
  "branch": "sweep/2026-11-29",
  "pr": 5033,
- "entered_at": "2026-11-29T17:30:33Z",
+ "entered_at": "2026-11-29T18:21:09Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -23,6 +24,11 @@
    "head": "d783ae7552ec77a0880944b0ea1b3e3689bfb860",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d783ae7552ec77a0880944b0ea1b3e3689bfb860",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -43,6 +49,15 @@
    "to": "protected-read",
    "head": "d783ae7552ec77a0880944b0ea1b3e3689bfb860",
    "at": "2026-11-29T17:30:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d783ae7552ec77a0880944b0ea1b3e3689bfb860 (one added file, docs/user_attention/2026-11-29-d98f383f.md). 1 (blocking) \u2014 the item's one claim is no longer true. It says \"the check for event (gemini-explain-flake) errors\", an act item due today. The error it was filed from was a single timeout (the journal's \"hostlog.py gave no answer in 120 s\", 02:24 local, as the first review comment records). Every run since answers: the home's sweeps at 09:38, 09:47 and 09:50 local each log \"TD-1237 event (gemini-explain-flake), host-log not yet \u2014 0 counted\", and my own read-only run of the pinned hostlog.py check with the sweep's arguments returned {\"outcome\": \"not yet\", \"count\": 0, \"problem\": null}. The home's own sweep already plans to undo this item: \"gate sweep \u2014 15 event check(s); lifts: none; 0 item(s) to file, 1 to close \u2026 an earlier sweep PR #5033 is open \u2014 0 to file, 1 to close wait for it\" (ledgerboard's close rule for a broken-check act: closed once the outcome is anything but error). Merging would put a false do-this-today line on the person's board and in every session start, then cost a second sweep PR and review to take it off. What must change: close #5033 unmerged rather than merge it. A closed sweep/ PR's items are not counted (design \u00a74.4), and with the check answering \"not yet\" the next sweep files nothing; if the reader errors again a fresh sweep files a true item. 2 (not blocking) \u2014 why the reader gave no answer in 120 s that once is not established, and one timeout was enough to file a due-today act item. Worth a ledger entry if it recurs; nothing in this PR to change for it. Checked and sound: the file is what the writer writes (structural cadence rows all pass, board row included); TD-1237 is open with that gate and check line; no other item on the board or its archive names the gate.",
+   "by": "ao-shiftlead-protected-read-job-pr-5033",
+   "to": "build",
+   "head": "d783ae7552ec77a0880944b0ea1b3e3689bfb860",
+   "at": "2026-11-29T18:21:09Z"
   }
  ],
  "closed_at": null
