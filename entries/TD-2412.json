@@ -129,7 +129,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-11-29T07:21:41Z",
  "spent_before": {
   "ao-shiftlead-build-td-2412": {},
   "ao-shiftlead-review-td-2412": {}
