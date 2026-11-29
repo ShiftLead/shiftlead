@@ -227,6 +227,17 @@
     return r.json();
   }
   AO.act = act;
+  // §4.5 *Focus watches* (TD-2444): the mode a press's answer drew (`held`, the view's `MODE_KEYS`) holds against a
+  // delta whose `mode_at` is older — the events stream can run minutes behind the record — and the rest of that delta
+  // is drawn as it came; a delta as new as the drawn mode, or newer, ends the hold. Stamps are whole-second ISO
+  // strings, so they order as strings; one with no stamp is current where its mode agrees.
+  AO.modeKept = (v, held) => {
+    if (!held || !v) return { v, held: null };
+    const a = String(v.mode_at || ""), b = String(held.mode_at || "");
+    const same = !!v.unattended === !!held.unattended;
+    const current = a && b ? a > b || (a === b && same) : same;
+    return current ? { v, held: null } : { v: { ...v, ...held }, held };
+  };
 
   // The Focus composer's **Attach** (§4.5a, TD-002): a pasted image carries the browser's own name
   // for it, `image.png`, every time, so it is named for the moment instead — `paste-20261007-171204.png`.
@@ -2307,6 +2318,9 @@
       }
       pressed(key === "board_decide" ? body.answer : undefined);
       const res = await act(id, action2 || action, body);
+      // the mode switch's answer carries the record's mode: the Focus page drawing it draws it now (§4.5 *Focus
+      // watches*, TD-2444), not when its events stream catches up
+      if (action === "mode" && res && res.mode && typeof AO.modeAnswered === "function") AO.modeAnswered(id, res.mode);
       // a scheduled Focus page (§4.5 screen 6 rule 2, TD-1997), which wires no delta: its Start now and time move and
       // its controller chips reload at the response, the reload drawing the effect — a move to now with no toast, the
       // drawn wait its answer, the others' said once on the loaded page; its Cancel goes where Forget on its own Focus
@@ -10375,11 +10389,24 @@
     render(s); AO.remarkPresses(document); phone.render(s);
     const looked = AO.unseenLook(document, () => act(id, "seen", {}).catch(() => {}));
     looked(s);
+    // the mode switch's answer (TD-2444): drawn as a delta would be, its mode held until the stream catches up
+    let heldMode = null;
+    AO.modeAnswered = (sid, mv) => {
+      if (sid !== id || !lastV) return;
+      heldMode = mv;
+      const v = { ...lastV, ...mv };
+      render(v);
+      AO.remarkPresses(document);
+      phone.render(v);
+      if (!!v.unattended !== mode) { mode = !!v.unattended; reattach(); drawMark(); }
+    };
     connectEvents((ev) => {
       // another record moved or went (the light stream): the strip's ▲ n and the switcher (TD-1299)
       if (ev.event === "session" && ev.id !== id && ev.state) phone.state(ev.id, ev.state);
       if (ev.event === "gone" && ev.id !== id) phone.gone(ev.id);
       if (ev.event === "session" && ev.id === id) {
+        // …save its mode, where it is older than the one a press's answer drew (TD-2444)
+        ({ v: ev.session, held: heldMode } = AO.modeKept(ev.session, heldMode));
         // The pushed delta is authoritative and arrives before any reconnect (TD-029): a closed or
         // pane-less session ends the terminal here, rather than letting it discover it by retrying.
         if (!paneGone && AO.paneIsGone(ev.session)) {
