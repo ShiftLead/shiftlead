@@ -24,6 +24,13 @@ def test_a_guarded_program_is_a_stand_in_that_refuses(name, _never_the_machines_
     assert cp.stderr == f"{name} is not in pdm run test: give the test a fake {name}\n"
 
 
+def test_the_adapters_that_look_in_the_persons_home_find_the_stand_ins(_never_the_machines_programs):
+    from sessionorc import adapters
+
+    for name in ("grok", "gemini"):
+        assert type(adapters._REGISTRY[name])().binary == str(_never_the_machines_programs / name)
+
+
 def test_a_tests_own_fake_shadows_the_stand_in(forge, tmp_path):
     assert shutil.which("gh") == str(tmp_path / "fake-bin" / "gh")
 

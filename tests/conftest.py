@@ -40,7 +40,7 @@ from typing import NamedTuple
 
 import pytest
 from _pytest.faulthandler import fault_handler_stderr_fd_key
-from _stubs import AgentShellStub, ComposerStub, HookFedStub
+from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
 from sessionorc import paths
 from sessionorc.agent import HostAgent
@@ -553,11 +553,15 @@ def _never_the_machines_programs(tmp_path_factory):
     """No test runs the machine's own `GUARDED` programs (TD-2448): whether one is installed and signed in, and
     whether GitHub answers, is never a test's business. A refusing stand-in for each is first on `PATH`, which a
     test's own fake, put before it, still shadows. Session scope, so the module- and function-scoped agents and their
-    tmux servers start with it. `AO_LIVE_CLAUDE` (tests/test_resize_repaint_live.py) asks for the real `claude`."""
+    tmux servers start with it. Grok's and Gemini's adapters also look in the person's home, past `PATH`, so those
+    two paths name the stand-ins too, in a child agent through `AO_TEST_REFUSING_BIN` (`_agent_child.py`).
+    `AO_LIVE_CLAUDE` (tests/test_resize_repaint_live.py) asks for the real `claude`."""
     names = tuple(n for n in GUARDED if n != "claude" or not os.environ.get("AO_LIVE_CLAUDE"))
     mp = pytest.MonkeyPatch()
     bin_dir = refusing_bin(tmp_path_factory.mktemp("refusing-bin"), names)
     mp.setenv("PATH", str(bin_dir), prepend=os.pathsep)
+    mp.setenv("AO_TEST_REFUSING_BIN", str(bin_dir))
+    refuse_home_binaries(bin_dir, mp.setattr)
     yield bin_dir
     mp.undo()
 
