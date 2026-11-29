@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "fff588b72941",
+  "ask": "Build ended as other, what next?",
+  "context": "Built and pushed: PR #5027 is open, the entry archived in it, its own tests and lint green. Its cadence/precheck is red only from machine load: three runs (load avg 220\u2013680, memory near zero) failed on timeouts and crashed workers in tests this change does not touch, each set passing when re-run by hand, and main's own precheck is red too. Claude Code stopped two reruns for low memory and may not restart them unasked. Needs a precheck of #5027 once the machine is quiet, then it goes on as work-pushed.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-11-29T10:02:12Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,18 +68,7 @@
    "at": "2026-11-29T10:02:12Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as other, what next?",
-  "context": "Built and pushed: PR #5027 is open, the entry archived in it, its own tests and lint green. Its cadence/precheck is red only from machine load: three runs (load avg 220\u2013680, memory near zero) failed on timeouts and crashed workers in tests this change does not touch, each set passing when re-run by hand, and main's own precheck is red too. Claude Code stopped two reruns for low memory and may not restart them unasked. Needs a precheck of #5027 once the machine is quiet, then it goes on as work-pushed.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-11-29T10:02:12Z",
-  "nonce": "fff588b72941",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2421": {}
