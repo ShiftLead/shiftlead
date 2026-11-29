@@ -228,7 +228,10 @@ def run(
     try:
         digest = NO_ANSWERS if fresh and not answers.exists() else answers_hash(answers)
     except OSError as e:
-        raise MoveError(f"the answers file {answers} cannot be read ({e}): run ao switch-over check --answers") from e
+        said = _left_stopped(journal) if journal is not None else ""
+        raise MoveError(
+            f"the answers file {answers} cannot be read ({e}): run ao switch-over check --answers{said}"
+        ) from e
     if journal is not None and UNDOING in journal.done:
         raise MoveError(
             "an undo of this window stopped part way, so its files are half put back: run ao switch-over undo again "
@@ -276,9 +279,12 @@ LEFT_STOPPED = (
 )
 
 
+# not *move again*, as `LEFT_STOPPED` says: a window begun again (TD-2389) reads steps 1 and 2 with the agents
+# stopped, and step 2 asks the home's agent for each ssh node's report, so on a home with an ssh node a move alone
+# never reaches step 3 (TD-2402); undo, or a start by hand first, works in every state the mark is set in
 MAY_BE_STOPPED = (
     "; the host agents may be left stopped, an earlier step 3 having failed to start them again: run ao switch-over "
-    "move again, or ao switch-over undo, either of which starts them"
+    "undo, which starts them, or start them yourself and run ao switch-over move again"
 )
 
 
