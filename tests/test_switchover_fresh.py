@@ -152,3 +152,28 @@ def test_a_container_node_with_profiles_keeps_a_home_from_being_fresh(tmp_path):
     assert switchover.fresh(gone, gone, [], org, nodes=nodes)
     (node / "home" / "profiles.yml").write_text("profiles: {}\n")
     assert not switchover.fresh(gone, gone, [], org, nodes=nodes)
+
+
+def test_a_profiles_file_written_under_a_fresh_window_refuses_step_5_and_is_left_as_it_is(fresh, monkeypatch, capsys):
+    # TD-2396: written by hand after the backup and before step 5, the backup does not hold it, so removing it would
+    # keep nothing
+    h, calls = fresh
+    written = "profiles:\n  mine: {tool: claude-code}\n"
+    back_up = sm.back_up
+
+    def then_written(*a, **k):
+        back_up(*a, **k)
+        (h / "profiles.yml").write_text(written)
+
+    monkeypatch.setattr(sm, "back_up", then_written)
+    assert cli.main(["switch-over", "move"]) == 1
+    err = capsys.readouterr().err
+    assert "profiles.yml was written during this window, begun on a fresh home, and is left as it is" in err
+    assert "the host agents are left stopped" in err
+    assert (h / "profiles.yml").read_text() == written
+    assert not (h / "logins.yml").exists()
+    assert json.loads(sm.journal_file(h).read_text())["done"] == ["check", "nodes", "stop", "back-up"]
+    assert calls == ["stop"]
+    (h / "profiles.yml").unlink()  # one way on: remove it and run the move again
+    assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
+    assert calls == ["stop", "start"]
