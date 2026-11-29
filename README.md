@@ -195,10 +195,11 @@ host agent a *node* of that home (design §4.4a); leave it out on a single machi
 
 **Linking a second machine to the home** (design §4.4a). Once the link is up the home holds the org: its
 UI and `ao` list and act on the node's sessions as `<id>@<name>`, gated at the home and run on the node,
-and what a node cannot answer alone (mail, `inbox`, `wait`, `progress`, the home-owned edits, a create)
-is forwarded to the home; while the link is down the node serves only its own host's sessions, labelled
-*offline*. A node's own `list` and UI stay its host's sessions even with the link up, and the terminal
-still runs over the UI's own ssh to the node, not over the link (§7 phase 2):
+and what a node cannot answer alone (mail, `inbox`, `wait`, `progress`, the home-owned edits, and a
+session's create and its acts on another session) is forwarded to the home. While the link is down the
+node serves only its own host's sessions, labelled *offline*. A node's own `list` and UI stay its host's sessions even with the link up,
+and a machine node's session has no terminal from the home yet: the Focus terminal and `ao focus` say so
+(§4.4a, §7 phase 2):
 
 ```bash
 # on the node (say `laptop`): a key used for nothing else
