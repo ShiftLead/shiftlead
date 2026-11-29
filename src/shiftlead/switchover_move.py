@@ -166,6 +166,25 @@ def keep_asked(host: str, repos: Sequence[str], home: Path | None = None) -> Non
     _atomic_write(asked_file(home), json.dumps({"at": journal.at, "repos_of": kept}, indent=1))
 
 
+def unasked_way_past(host: str, home: Path | None = None) -> str | None:
+    """What a refusal adds where a window has begun and kept no answer of `host`'s registry, which cannot be asked now
+    (the host agents stopped): before the backup, the checkout's path under the repo's heading in `org.yml`; after it,
+    whose `org.yml` step 6 reads, an undo and a new window (§4.9e *The window*, TD-2390). None where no window has
+    begun."""
+    try:
+        journal = Journal.load(journal_file(home))
+    except MoveError:
+        return None
+    if journal is None:
+        return None
+    if STEPS[3] in journal.done:  # the backup
+        return f"this window kept no answer of {host}'s registry: run ao switch-over undo, then begin a new window"
+    return (
+        f"this window kept no answer of {host}'s registry: write the checkout's path on {host} under the repo's "
+        "heading in org.yml (a project's `repos:`, added where the repo has none), then run ao switch-over move again"
+    )
+
+
 @dataclass(frozen=True)
 class Step:
     """One step of the window: its name in the journal, and what it does, given the journal (for the window's time)."""
