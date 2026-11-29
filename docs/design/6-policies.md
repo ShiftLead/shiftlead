@@ -2197,12 +2197,15 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     readings' pass writes it when the checks on main's head read `green`, and for the commit `precheck.json`
     names (*The precheck on main*) once that commit is not main's head, its run has ended (the file's `pid`
     set and the process gone, as `precheck_on_main` tests it: the read is made inside `precheck_on_main`,
-    after it writes `exit` and before it may start a new run) and the file carries no **`verdict`** yet: the pass reads that commit's checks with `read_checks` —
+    directly after it writes `exit` and ahead of its returns on a head that already carries a status, so a
+    run that ended while main's head was green or failed is read too) and the file carries no **`verdict`** yet: the pass reads that commit's checks with `read_checks` —
     the fold main's head is read with, the precheck rule among it, through a keyword of its own
     (`rule=True`, `keep=False`): the precheck rule is read, and main's kept state, `_seen` and `_jobs`, is
     neither read nor replaced, as a rollback's read leaves it — writes what it read onto `precheck.json` as
-    `verdict`, and writes `green.json` where it read `green`. Every verdict is written, `pending`, `failed`
-    and an `unknown` whose `precheck` is `absent` among them, so each run's commit is read once; only a read
+    `verdict`, and writes `green.json` where the commit **passed**: its `precheck` is `success` and the fold
+    is not `failed` (`green`, or `pending` while another check still runs beside a precheck that passed — the
+    precheck is the check, as main's head's rule has it). Every other verdict is written too, `failed` and an
+    `unknown` among them, and an `absent` where the run's `exit` is not 0, so each run's commit is read once; only a read
     that was never made — `read_checks`' fourth part `unread`, a `gh` call that failed — writes none, and
     so does a `precheck` of `absent` for a run whose `exit` is 0, since its status may not yet show, and the
     next pass reads it again, until a new run replaces `precheck.json`: a run's verdict a failed `gh` kept
@@ -2237,8 +2240,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     stands (*live was rolled back to `<sha7>`: promote main's head, which ends the hold, or roll back with
     `--sha`* — a green press would end the hold, *The hold*, without reaching main's head; reached only from a
     page read before the hold or from `ao promote --green`, since the reading carries no `green` under a hold); its checks, read
-    again with `read_checks` with the precheck rule (`rule=True`, `keep=False`, as the file's read is), are
-    not `green` or carry no `cadence/precheck` that succeeded (*checks on `<sha7>` are <verdict>*: unlike the plain press it never goes through (2), since a commit that is not green is what
+    again with `read_checks` with the precheck rule (`rule=True`, `keep=False`, as the file's read is), do not
+    pass as the file's write asks (*checks on `<sha7>` are <verdict>*: unlike the plain press it never goes through (2), since a commit that is not green is what
     `--sha` is for); with no commit given, the reading carries no `green` (*main's head is green — ao promote* where it
     is, else *no commit of main ahead of live has passed its precheck*); or its tree cannot be made or holds no usable `promote:` block, as a
     plain press's is refused (*promote `<repo>` failed to start — <why>*, *A tree that cannot be made*). A
@@ -2264,9 +2267,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     goes on, and a head no run has checked is checked on the pass after the press concludes. Its conclusion is
     any run's: `last.json` with `done`, the tag moved (*The live ref*), the note *promoted `<repo>` `<sha7>` — n
     commits · main is m ahead*, the clause *· main is m ahead* drawn for an intent with `green: true` where m,
-    the conclusion's reading's `ahead` (passed to `note_text` as `behind`, as a rollback's is), is a positive
-    count. A failed run blocks its own commit, which is not main's head, so
-    it stops no later `auto` start: its row is a failure's at an older commit — under `auto`, the FYI *retry*
+    the commits of `<sha>..main` at the conclusion, which `_conclude` computes for an intent with `green: true`
+    as it does a rollback's `behind`, is a positive count. A failed run blocks its own commit, which is not main's head, so
+    it stops no later `auto` start: where no failure stood before it, its row is a failure's at an older commit — under `auto`, the FYI *retry*
     row with the policy's clock, `ahead_since` counting from the first commit past it; with `auto` off, the
     plain failure, counted — and the *failed* note is sent as for any failure; a failed smoke rolls back to `from`, as any smoke does (*The smoke*).
   **The live ref (TD-1437).** For each repo with a `promote:` block, the home keeps a tag on the
