@@ -134,6 +134,38 @@ class Journal:
         _atomic_write(path, json.dumps({"answers": self.answers, "at": self.at, "done": self.done}, indent=1))
 
 
+def asked_file(home: Path | None = None) -> Path:
+    """`~/.shiftlead/switch-over/asked.json`: each host registry the window asked for a team placed on another host,
+    kept for the window's journal, so a run resumed with the host agents stopped lands such a team as the first run
+    did (§4.9e *The window* step 6, TD-2395)."""
+    return switch_over_dir(home) / "asked.json"
+
+
+def asked_repos(home: Path | None = None) -> dict[str, list[str]]:
+    """The host registries this window asked (`asked_file`), by host: none where no window has begun, or where the file
+    was kept for another window's journal (its `at` not the journal's)."""
+    try:
+        journal = Journal.load(journal_file(home))
+    except MoveError:
+        return {}
+    raw = _read_json(asked_file(home)) if journal is not None else None
+    if not raw or raw.get("at") != journal.at or not isinstance(got := raw.get("repos_of"), Mapping):
+        return {}
+    return {str(h): [str(r) for r in v] for h, v in got.items() if isinstance(v, list)}
+
+
+def keep_asked(host: str, repos: Sequence[str], home: Path | None = None) -> None:
+    """Keep what `host`'s registry answered for this window (`asked_file`); nothing where no window has begun."""
+    try:
+        journal = Journal.load(journal_file(home))
+    except MoveError:
+        return
+    if journal is None:
+        return
+    kept = {**asked_repos(home), host: list(repos)}
+    _atomic_write(asked_file(home), json.dumps({"at": journal.at, "repos_of": kept}, indent=1))
+
+
 @dataclass(frozen=True)
 class Step:
     """One step of the window: its name in the journal, and what it does, given the journal (for the window's time)."""
@@ -1187,7 +1219,7 @@ def undo(home: Path | None = None, today: str | None = None) -> Path:
         n += 1
     aside.mkdir(parents=True)
     # the backup first: a journal left alone is undone again, a backup never; the move's copies of what it wrote with it
-    for p in (backup, wrote_dir(root), journal_file(root)):
+    for p in (backup, wrote_dir(root), asked_file(root), journal_file(root)):
         if p.exists():
             os.replace(p, aside / p.name)
     return aside

@@ -577,3 +577,44 @@ def test_a_name_two_teams_share_through_an_extra_is_lacking_until_one_is_off(wor
     ]
     (home / "settings.yml").write_text("teams: {alpha-grind: {max: 'off'}}\n")
     assert check(capsys) == (0, {"ok": True, "lacks": [], "warnings": []})
+
+
+def test_a_resumed_switch_over_lands_a_placed_team_where_the_first_run_did(world, monkeypatch):
+    """TD-2395 (§4.9e *The window* step 6): what a host's registry answered for a team placed on it is kept beside the
+    window's journal, so a run resumed with the host agents stopped, which cannot ask it again, lands the team on
+    that host as the first run did; a kept answer of another window's journal is not read, and undo moves it aside."""
+    from shiftlead import switchover_move as sm
+
+    _, home, org = world
+    (home / "org.yml").write_text(yaml.safe_dump({**org, "place": {"alpha-grind": "devenv"}}))  # no path given there
+    roots = cli.hosts.local_host().repos()
+    asked: list[str] = []
+
+    def agent(method, **params):
+        if method == "host_repos":
+            asked.append(params["host"])
+            return {"repos": ["/work/alpha"]}
+        raise cli.AgentError(f"unknown method: {method}")
+
+    def stopped(method, **params):
+        raise cli.AgentError("the host agent is stopped")
+
+    monkeypatch.setattr(cli, "call_sync", agent)
+    aggregate = cli._switch_over_aggregate(roots, keep=home)
+    aggregate(cli.orgmod.load(home / "org.yml"))  # a fresh home's first reading, before the journal begins
+    assert asked == ["devenv"] and not sm.asked_file(home).exists()
+    sm.Journal("h", "2026-11-29T00:00:00Z", list(sm.STEPS[:3])).save(sm.journal_file(home))
+    first = aggregate(cli.orgmod.load(home / "org.yml"))
+    assert first.teams["alpha-grind"].host == "devenv" and asked == ["devenv"], "asked once in the run"
+    assert sm.asked_file(home).is_file(), "the answer asked before the journal is kept once it begins"
+    monkeypatch.setattr(cli, "call_sync", stopped)
+    resumed = cli._switch_over_aggregate(roots, keep=home)(cli.orgmod.load(home / "org.yml"))
+    assert resumed.teams["alpha-grind"].host == "devenv" and not resumed.unlanded, "read from the kept answer"
+    assert resumed.checkouts["alpha"]["devenv"] == first.checkouts["alpha"]["devenv"] == Path("/work/alpha")
+    unkept = cli._switch_over_aggregate(roots)(cli.orgmod.load(home / "org.yml"))
+    assert "alpha-grind" in unkept.unlanded, "a run that keeps nothing asks, and with the agents stopped cannot land it"
+    sm.Journal("h", "2026-11-30T00:00:00Z", []).save(sm.journal_file(home))
+    other = cli._switch_over_aggregate(roots, keep=home)(cli.orgmod.load(home / "org.yml"))
+    assert "alpha-grind" in other.unlanded, "an answer kept for another window's journal is not read"
+    aside = sm.undo(home, today="2026-11-29")
+    assert (aside / "asked.json").is_file() and not sm.asked_file(home).exists()
