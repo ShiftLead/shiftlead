@@ -1360,6 +1360,15 @@ def ask_lines(asks: Iterable[FirstShapeAsk]) -> list[str]:
     return lines
 
 
+def host_blockers(host: str, profs: Mapping[str, Profile], answers_path: Path | None = None) -> list[Blocker]:
+    """An ssh node's own check (`ao switch-over check --host`, §4.9e *The window* step 2): its answers file read, the
+    logins its profiles make named by it, and their blockers; no team, set, director or work in flight, which are the
+    home's."""
+    answers, blockers = read_answers(answers_path)
+    made, more = host_logins(host, profs, names=names_of(answers, host))
+    return blockers + more + unnamed(host, made, answers)
+
+
 def fresh(
     answers_path: Path | None,
     profiles_path: Path,

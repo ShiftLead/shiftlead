@@ -52,6 +52,7 @@ MARKER = re.compile(r"^cut_over\s*:")
 
 # the window's steps as the journal names them, in order (§4.9e *The window*)
 STEPS = ("check", "nodes", "stop", "back-up", "logins", "settings", "teams", "marker", "start")
+HOST_STEPS = ("check", "stop", "back-up", "logins", "start")  # an ssh node's own window, `--host` (§4.9e step 2)
 TEAMS_STEP = "teams"
 STOP_STEP = "stop"
 START_STEP = "start"
@@ -842,6 +843,43 @@ def window(
         Step("settings", settings_step),
         Step(TEAMS_STEP, lambda journal: teams_stopped(answer_teams(doc()), journal.at, HostStore(root / TEAMS))),
         Step("marker", lambda journal: marker(journal.at, root / "settings.yml")),
+        start_step(start),
+    ]
+
+
+def host_window(
+    answers: Path,
+    read: Callable[[], Sequence[Blocker]],
+    stop: Callable[[], None],
+    start: Callable[[], None],
+    *,
+    host: str,
+    home: Path | None = None,
+    salt: bytes | None = None,
+    adapter_of: Callable[[str], Any] | None = None,
+) -> list[Step]:
+    """An ssh node's own window, `ao switch-over move --host` on it (§4.9e *The window* step 2): its own check
+    (`read`, the blockers `ao switch-over check --host` gives), then steps 3 to 5 for this host alone — its host
+    agent stopped and the check read once more, its files and records backed up, its `logins.yml` written from its
+    profiles named by its own answers file (its `hosts:` part alone), `profiles.yml` removed and its records given a
+    login — and its agent started again, with its own journal and backup under its own home. Its agent then reports
+    `switched` to the home, whose move waits for it. No team, set or director is written: those are the home's."""
+    root = home or paths.home()
+
+    def logins_step(_journal: Journal) -> None:
+        from shiftlead import switchover
+
+        got, blockers = switchover.read_answers(answers)
+        _beforehand(blockers, "answers")
+        made, _node_made, blockers = logins_made(host, got, root, nodes={}, salt=salt, adapter_of=adapter_of)
+        _beforehand(blockers, "logins")
+        records_moved(made, root / SESSIONS, host_logins(made, root))
+
+    return [
+        check_step(read),
+        stop_step(stop, start, read),
+        Step("back-up", lambda _journal: back_up(root)),
+        Step("logins", logins_step),
         start_step(start),
     ]
 
