@@ -603,6 +603,41 @@ def test_undo_puts_the_files_back_byte_for_byte_and_the_records_three_fields(hom
     assert sm.Journal.load(sm.journal_file(home)) is None, "a second move runs from its first step"
 
 
+def test_undo_keeps_a_record_made_since_whose_seat_is_not_a_directors(home, tmp_path, monkeypatch):
+    """§4.9e *Going back*: of the records made since the cut-over undo removes only a seat record the home wrote, one
+    with `builtin` or a director's (a seat whose trigger is `prompt`); a seat of another trigger is left as it is."""
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    _rec(home / "sessions", "staged", adapter="claude-code", profile="paul", seat={"trigger": "stage"})
+    (home / "launch").mkdir()
+    (home / "launch" / "staged.json").write_text("{}")
+    assert sm.undo_refusal(journal, ["ao-grind"], home=home) is None
+    sm.undo(home, today="2026-11-29")
+    assert (home / "sessions" / "staged.json").exists() and (home / "launch" / "staged.json").exists()
+
+
+def test_an_undo_killed_between_its_two_moves_aside_has_moved_the_backup_and_runs_again(home, tmp_path, monkeypatch):
+    """§4.9e *Going back*: the backup is moved aside before the journal, since a journal left alone is undone again and
+    a backup never; an undo killed between the two leaves the journal, and the next undo moves it aside."""
+    _window(home, tmp_path, monkeypatch)
+    real, aside = sm.os.replace, home / "switch-over" / "undone-2026-11-29"
+
+    def killed(a, b):  # `os.replace` writes every file atomically too: only the moves aside are killed
+        if Path(b).parent == aside and Path(a) != sm.backup_dir(home):
+            raise OSError("killed")
+        return real(a, b)
+
+    monkeypatch.setattr(sm.os, "replace", killed)
+    with pytest.raises(OSError, match="killed"):
+        sm.undo(home, today="2026-11-29")
+    monkeypatch.setattr(sm.os, "replace", real)
+    assert not sm.backup_dir(home).exists() and (aside / "before").is_dir(), "the backup goes first"
+    assert sm.journal_file(home).is_file()
+    assert sm.UNDOING in sm.Journal.load(sm.journal_file(home)).done
+    again = sm.undo(home, today="2026-11-29")
+    assert (again / "journal.json").is_file() and not sm.journal_file(home).exists()
+    assert (aside / "before").is_dir(), "the first undo's backup stays aside"
+
+
 def test_undo_is_refused_once_a_team_is_started_and_not_on_a_window_killed_before_step_seven(
     home, tmp_path, monkeypatch
 ):
@@ -718,6 +753,27 @@ def test_undo_lists_what_it_loses(home, tmp_path, monkeypatch):
     assert "settings.yml: changed since the window began" in got
     assert "team later: made since the window began" in got
     assert not any("profiles.yml" in line or "logins.yml" in line for line in got), "the move's own changes"
+
+
+def test_undo_lists_a_container_nodes_changed_file_and_a_file_removed_since(home):
+    """TD-2368 (§4.9e *Going back*): every setting changed since the window is lost, on each container node's home
+    as on the home's, and a file removed since is a change too; only `profiles.yml`, which step 5 removes, is not."""
+    node = home / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    for where in (home, node):
+        (where / "settings.yml").write_text("a: 1\n")
+        (where / "profiles.yml").write_text("profiles: {}\n")
+    (home / "org.yml").write_text("teams: {}\n")
+    sm.back_up(home, [node])
+    assert sm.undo_lost(home) == []
+    (node / "settings.yml").write_text("a: 2\n")
+    (home / "org.yml").unlink()
+    (home / "profiles.yml").unlink()
+    (node / "profiles.yml").unlink()
+    assert sorted(sm.undo_lost(home)) == [
+        "nodes/box/home/settings.yml: changed since the window began",
+        "org.yml: changed since the window began",
+    ]
 
 
 def test_undo_names_each_login_changed_since_the_move_wrote_them(home, tmp_path, monkeypatch):
