@@ -1,0 +1,4 @@
+t1	Which functions or methods in src/ (not tests) call `unmet` from src/sessionorc/promote.py, and what value does each pass for its `kind` argument? List file:function and the kind value.
+t2	If the signature of `ServeMixin._view` in src/sessionorc/agent_serve.py changed, which non-test source files and which methods in them call it and would need updating? Give the count of call sites per file.
+t3	Trace the call chain from the `ao promote` command's `--back` option down to `make_tree` in src/sessionorc/promote.py. List each function in order with its file.
+t4	Where does the host agent notice that the precheck on main failed, and what does it do in response? Name the functions and files involved.

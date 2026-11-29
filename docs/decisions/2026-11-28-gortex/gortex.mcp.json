@@ -1,0 +1,1 @@
+{"mcpServers":{"gortex":{"command":"$SHIFTLEAD_SCRATCH/gx/gortex","args":["mcp","--no-progress","--log-level","error"],"env":{"HOME":"$SHIFTLEAD_SCRATCH/gx/home","XDG_CONFIG_HOME":"$SHIFTLEAD_SCRATCH/gx/home/.config","XDG_CACHE_HOME":"$SHIFTLEAD_SCRATCH/gx/home/.cache"}}}}
