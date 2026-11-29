@@ -615,6 +615,27 @@ def test_undo_keeps_a_record_made_since_whose_seat_is_not_a_directors(home, tmp_
     assert (home / "sessions" / "staged.json").exists() and (home / "launch" / "staged.json").exists()
 
 
+def test_undo_removes_a_container_nodes_seat_record_with_the_homes_launch_record_for_it(home, tmp_path, monkeypatch):
+    """TD-2394 (§4.9e *Going back*): a seat record made since the cut-over on a container node goes with the launch
+    record the home keeps for it, `launch/<id>@<node>.json`; a node's record the backup holds keeps its own."""
+    journal, _ = _window(home, tmp_path, monkeypatch)
+    where = Path("nodes") / "box" / "home"
+    (sm.backup_dir(home) / where / "sessions").mkdir(parents=True)
+    (sm.backup_dir(home) / where / "profiles.yml").write_text("profiles: {box: {adapter: claude-code}}\n")
+    _rec(sm.backup_dir(home) / where / "sessions", "old", adapter="claude-code")
+    _rec(home / where / "sessions", "old", adapter="claude-code")
+    _rec(home / where / "sessions", "seat", adapter="claude-code", builtin="sweeper")
+    (home / "launch").mkdir()
+    for name in ("seat@box.json", "old@box.json", "seat.json"):
+        (home / "launch" / name).write_text("{}")
+    assert sm.undo_refusal(journal, ["ao-grind"], home=home) is None
+    sm.undo(home, today="2026-11-29")
+    assert not (home / where / "sessions" / "seat.json").exists()
+    assert not (home / "launch" / "seat@box.json").exists(), "the home's launch record for the node's seat goes"
+    assert (home / "launch" / "old@box.json").exists(), "a record the backup holds keeps its launch record"
+    assert (home / "launch" / "seat.json").exists(), "the home's own record of that id is not the node's"
+
+
 def test_an_undo_killed_between_its_two_moves_aside_has_moved_the_backup_and_runs_again(home, tmp_path, monkeypatch):
     """§4.9e *Going back*: the backup is moved aside before the journal, since a journal left alone is undone again and
     a backup never; an undo killed between the two leaves the journal, and the next undo moves it aside."""

@@ -1001,6 +1001,12 @@ def _homes(backup: Path) -> list[Path]:
     return sorted(found)
 
 
+def _node_of(where: Path) -> str | None:
+    """The container node whose home is `where` (a path under the home, `nodes/<name>/home`), or None for the home's."""
+    parts = where.parts
+    return parts[1] if len(parts) == 3 and parts[0] == "nodes" and parts[2] == "home" else None
+
+
 def _read_json(path: Path) -> dict[str, Any] | None:
     try:
         got = json.loads(path.read_text(encoding="utf-8"))
@@ -1128,8 +1134,8 @@ def undo(home: Path | None = None, today: str | None = None) -> Path:
     where the backup held none, and a file the backup lacks removed; the marker removed; of each stored record the
     backup holds with the same `created`, `profile`, `login` and `account` alone put back, so what a session wrote to
     its record since is kept; one made since (the backup lacks it, or holds it with another `created`) left as it is,
-    but a seat record (`_seat_record`) removed with its launch record (the home's alone so far: a node's
-    is the home's `launch/<id>@<node>.json`, not yet removed). The journal first holds `undo`, so a run killed part
+    but a seat record (`_seat_record`) removed with its launch record (a container node's with the home's
+    `launch/<id>@<node>.json` too). The journal first holds `undo`, so a run killed part
     way runs again past the refusals. Then the backup and the journal are moved aside to `undone-<date>/`, so a later
     window starts from its first step. Returns where they went. The caller has read `undo_refusal`, printed
     `undo_lost`, asked, and stopped the host agents."""
@@ -1164,6 +1170,8 @@ def undo(home: Path | None = None, today: str | None = None) -> Path:
                 elif _seat_record(rec):
                     p.unlink(missing_ok=True)
                     (into / "launch" / p.name).unlink(missing_ok=True)
+                    if node := _node_of(where):  # the home keeps a node's launch record as its own (TD-2394)
+                        (root / "launch" / f"{p.stem}@{node}.json").unlink(missing_ok=True)
         settings = root / "settings.yml"
         if settings.is_file():
             text = settings.read_text(encoding="utf-8")
