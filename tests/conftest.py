@@ -370,6 +370,15 @@ def make_git_template(base: Path) -> Path:
     return template
 
 
+def make_git_config(base: Path) -> Path:
+    """The run's own global git config (TD-2447): a fixed `user.name` and `user.email` and nothing else, so a `git
+    commit` in a test's checkout, or in the code it drives, needs no identity of the runner's and reads none of the
+    runner's other git settings. A test of a missing identity points `GIT_CONFIG_GLOBAL` elsewhere itself."""
+    config = base / "gitconfig"
+    config.write_text("[user]\n\tname = shiftlead tests\n\temail = tests@shiftlead.invalid\n")
+    return config
+
+
 def _mark_run(config: pytest.Config, base: Path) -> None:
     """Say whose this base temp is (design §4.6 *A live seat's rebuildable copies*, part 2): its pid in `TEST_RUN_MARK`
     and, for a caller's `--basetemp` strictly under `SHIFTLEAD_SCRATCH`, one file in the seat's run list naming it, so
@@ -408,8 +417,9 @@ def _mark_run(config: pytest.Config, base: Path) -> None:
 def pytest_sessionstart(session: pytest.Session) -> None:
     """The dead runs' sweep (TD-2028), in the xdist controller alone (a worker's base temp is inside the
     controller's run), from the controller's own base temp,
-    over every seat's scratch where it lies in one (TD-2032). The run's small `git init` template too (TD-2098), set in
-    `os.environ` so subprocess agents, clones and the adopt scripts get it."""
+    over every seat's scratch where it lies in one (TD-2032). The run's small `git init` template too (TD-2098), and its
+    own global git config with a fixed identity (TD-2447), set in `os.environ` so subprocess agents, tmux panes, clones
+    and the adopt scripts get them."""
     if os.environ.get("PYTEST_XDIST_WORKER"):
         return
     factory = getattr(session.config, "_tmp_path_factory", None)
@@ -420,6 +430,8 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     _mark_run(session.config, factory.getbasetemp())
     with contextlib.suppress(OSError):  # without it git copies its default template, which only costs inodes
         os.environ["GIT_TEMPLATE_DIR"] = str(make_git_template(factory.getbasetemp()))
+    # in place of the runner's `~/.gitconfig`, which a fresh CI runner or container has not got (TD-2447)
+    os.environ["GIT_CONFIG_GLOBAL"] = str(make_git_config(factory.getbasetemp()))
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
