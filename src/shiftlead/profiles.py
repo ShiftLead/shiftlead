@@ -271,6 +271,8 @@ def _default_home(tool: str, folder: Path) -> bool:
         ad = adapters.get(tool)
     except KeyError:
         return False
+    if getattr(ad, "own_home", None) is not None:
+        return False  # it writes into its tool home, so a launch always names a config dir (`_adapter_rules`)
     default = getattr(ad, "default_home", None)
     return default is not None and adapters.same_home(folder, default(os.environ))
 
