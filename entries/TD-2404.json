@@ -2,17 +2,18 @@
  "id": "TD-2404",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2404",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2404",
  "pr": 5017,
- "entered_at": "2026-11-29T16:42:13Z",
+ "entered_at": "2026-11-29T16:50:58Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ba5f07268e95ddab0742086beac8274756a572b7",
+   "head": "406645209fc739f6f740482157fede03f61887ab",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-29T16:42:13Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 406645209fc739f6f740482157fede03f61887ab. Ready: the earlier rounds' blocking points are cured. Run in a scratch sandbox with the four variables redirected: 'agent-cadence -C <clone> adopt <repo>' registered the repo in $AGENT_CADENCE_REG_DIR/repos.txt; 'ledger.py --split' converted the seeded ledger; after People: and precheck were set, committed and pushed, the installed readers gave serve ok (one warning: agent-cadence age not read, the source being a local path), named the person, and 'ledger.py --check' passed. Not run: a scratch host agent, a team start, a GitHub repo. The People: skip and the stage-end refusal match stage_tick.run and stage_end.call. Two nits, neither blocking. (1) docs/history/TD-2404.md, first line: 'TD-2073's proof run had found each by failing on it' covers the home's variables too, but the entry's Why records four repo needs as found by failing (GitHub, v2 ledger, People:, precheck), says only that the home also needs AGENT_CADENCE_REG_DIR, and says nothing of finding SHIFTLEAD_HOME, the tmux socket or CLAUDE_CONFIG_DIR that way. The PR body repeats it. (2) docs/ledger/archive/TD-2404.md: the Resolved line is a bare date; cadence 2.8 asks for '(PR #5017)' and a pointer to design 4.9e The runbook.",
+   "by": "ao-shiftlead-review-td-2404",
+   "to": "protected-read",
+   "head": "406645209fc739f6f740482157fede03f61887ab",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2404",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-29T16:47:32Z",
+    "ended": "2026-11-29T16:50:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2610331,
+      "cache_write": 141984,
+      "input": 44,
+      "output": 18621,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2763
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 76,
+      "output": 38421,
+      "cache_read": 3757307,
+      "cache_write": 230267,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0569
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-29T16:50:58Z"
   }
  ],
  "intent": null,
