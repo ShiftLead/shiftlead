@@ -2,22 +2,29 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2522",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-11-30T09:38:29Z",
+ "entered_at": "2026-11-30T09:48:59Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "1d592dfee81dd774d13833d967562729a3a1f71c",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T09:38:29Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5081 at 1d592dfee. Changes wanted: 2 blocking, 4 smaller. The role-to-brief mapping, the seat composing with no primer, the refused unknown role key, the --team ask road and the work-pushed archive check match the code. F1 (blocking) The pre-merge look is closed by the merge. \u00a74.9b \"Under a format-3 flow\" sends the look just before work-pushed, and says a later answer is an orphaned question whose \"Not right\" lands on the board; the steer lapses to Works. A look names its entry in `about`, and the same pull request archives that entry. \u00a74.10 \"A question the work settled closes itself\" closes every open ask or steer to the person, orphaned or not, whose `about` entry is archived by a commit later than the question: `mail.work_settles` (src/sessionorc/mail.py:626-668), run by `_settle_by_work`, with no exemption for a look. The squash merge is always later than a look sent before it, so on the first tick that reads the merge the ask leaves Needs you as \"settled\", the steer applies no default, no answer can be given and nothing reaches the board. The old after-merge look survived only because its entry was already archived when asked. No build changes this. Say how the look stays open (for example, looks exempt from `settled`/`merged`, with a build; or an `about` the merge does not settle, such as the live-check entry), or change when it is sent. Also say, in the design and the synopsis, that a \"Not right\" given before the merge does not stop it, if that stays the choice. F2 (blocking) The new product behaviour has no build outside this repo's own briefs, and the packaged text says the opposite. src/shiftlead/briefs/techlead.md still tells the built-in tech lead that the builder sends the look \"after the merge\" (lines 34 and 36) and that a builder's look handed to it is about a change \"after its merge\" (line 39). stage.md and standard/build.md say nothing of the scratch-home check, the screenshot ask, the live-check entry or the look; standard/review.md nothing of \"a page change without a UI check is changes wanted\". TD-2531 touches only this repo's docs, so every other switched repo gets none of it, and this repo's tech lead is told the old order. The design also still contradicts the new paragraph: \u00a74.10 \"A look\" (line 1877) says a builder's look is about a merged change, and \u00a74.9b \"Send to reviewer\" has the seat stand up origin/main, which lacks an unmerged change. File the build for the packaged briefs and fix those passages, or say these rules are this repo's alone. F3 TD-2531 step 2 keeps grinder-ao-1.md's \"You are running inside the thing you are fixing\" less what moved to AGENTS.md. That paragraph also says a fix needing a live look \"stays open as Kind: live-check #<n>\" with its gate. The new design replaces that, and work-pushed refuses a build whose entry is not archived. The step should say to drop it. F4 TD-2531 step 1 has AGENTS.md say a role's file is read \"from the team's checkout, as it stands there\" at launch. True of a stage, audit or job create; a seat fill or a restart replay reads it at origin's default branch (`_refill_prompt` -> `brief.fill(merged=True)`, brief.py:68-90), which covers the tech lead's and sweeper's files. \u00a74.9d's \"read from the team's checkout as the launch is made\" needs the same qualification. F5 \u00a74.9d says AGENTS.md is what \"every brief has a session read first\". Every packaged template says \"read CLAUDE.md\"; none names AGENTS.md. It holds only where CLAUDE.md imports it, as here. Say so. F6 TD-2532's Fix sentence \"After `ao promote status` shows the change where the checkout carries it, `ao team list` and the sessions' starts still read the file\" cannot be followed: say what the builder checks, and when (its session ends before the merge).",
+   "by": "ao-shiftlead-first-read-td-2522",
+   "to": "design",
+   "head": "1d592dfee81dd774d13833d967562729a3a1f71c",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T09:41:47Z",
+    "ended": "2026-11-30T09:48:59Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 5774264,
+      "cache_write": 270670,
+      "input": 60,
+      "output": 33219,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5698
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T09:48:59Z"
   }
  ],
  "intent": null,
