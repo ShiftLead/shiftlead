@@ -1114,7 +1114,9 @@ def who_note(who: Any) -> str:
     else:
         signal = f" ({who['signal']})" if who.get("signal") else ""
         where = f"The host agent cannot tell that this web UI is yours{signal}"
-        refused = "every press here that the host agent carries out is refused, and so are some pages, your Inbox among them"
+        refused = (
+            "every press here that the host agent carries out is refused, and so are some pages, your Inbox among them"
+        )
     if who.get("mode") == "enforce":
         then = f"{where}, so {refused}."
     else:
