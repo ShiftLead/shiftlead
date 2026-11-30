@@ -207,7 +207,10 @@ def test_a_profiles_file_written_under_a_fresh_window_refuses_step_5_and_is_left
     monkeypatch.setattr(sm, "back_up", then_written)
     assert cli.main(["switch-over", "move"]) == 1
     err = capsys.readouterr().err
-    assert "profiles.yml was written during this window, begun on a fresh home, and is left as it is" in err
+    assert (
+        f"{h / 'profiles.yml'} was written during this window, begun on a fresh home, and is left as it is: "
+        "run ao switch-over undo and begin a new window, or remove it and run ao switch-over move again"
+    ) in err
     assert "the host agents are left stopped" in err
     assert (h / "profiles.yml").read_text() == written
     assert not (h / "logins.yml").exists()
@@ -243,6 +246,39 @@ def test_a_container_nodes_profiles_file_written_under_a_fresh_window_refuses_st
     assert json.loads(sm.journal_file(h).read_text())["done"] == ["check", "nodes", "stop", "back-up"]
     assert calls == ["stop"]
     (node / "home" / "profiles.yml").unlink()
+    assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
+    assert calls == ["stop", "start"]
+
+
+def test_profiles_files_written_on_the_home_and_a_node_are_both_named_by_the_refusal(fresh, monkeypatch, capsys):
+    # TD-2414: every file that stands is named by the one refusal, with the two ways on
+    from types import SimpleNamespace
+
+    h, calls = fresh
+    node = h / "nodes" / "c1"
+    (node / "home").mkdir(parents=True)
+    monkeypatch.setattr(containers, "container_nodes", lambda: {"c1": SimpleNamespace(node_dir=node)})
+    written = "profiles:\n  mine: {tool: claude-code}\n"
+    files = [h / "profiles.yml", node / "home" / "profiles.yml"]
+    back_up = sm.back_up
+
+    def then_written(*a, **k):
+        back_up(*a, **k)
+        for f in files:
+            f.write_text(written)
+
+    monkeypatch.setattr(sm, "back_up", then_written)
+    assert cli.main(["switch-over", "move"]) == 1
+    assert (
+        f"{files[0]}, {files[1]} were written during this window, begun on a fresh home, and are left as they are: "
+        "run ao switch-over undo and begin a new window, or remove them and run ao switch-over move again"
+    ) in capsys.readouterr().err
+    assert [f.read_text() for f in files] == [written, written]
+    assert not (h / "logins.yml").exists() and not (node / "home" / "logins.yml").exists()
+    assert json.loads(sm.journal_file(h).read_text())["done"] == ["check", "nodes", "stop", "back-up"]
+    assert calls == ["stop"]
+    for f in files:
+        f.unlink()
     assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
     assert calls == ["stop", "start"]
 
