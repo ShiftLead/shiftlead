@@ -99,8 +99,10 @@ class SettingsMixin:
         if merged != was:
             self._usage_acct[key] = merged
             await self._usage_spread(key)
-            self._usage_limits(self._usage_live(), self._metered)
-            await self._push_changes()
+            # the reading itself went out with the spread: a record is pushed only where the cap rule moved one, and
+            # a fresh report moves the reading every time (TD-2507: two thirds of the home's CPU)
+            if self._usage_limits(self._usage_live(), self._metered):
+                await self._push_changes()
             await self._push_usage_readings()
         return key
 

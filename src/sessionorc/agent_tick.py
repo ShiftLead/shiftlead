@@ -7727,10 +7727,12 @@ class TickMixin:
         except (TypeError, ValueError):  # no reading, or one with no time: none will say more
             return (datetime.now(UTC) - at).total_seconds() >= agent_common.USAGE_FRESH
 
-    def _usage_limits(self, live: list[Session], metered: set[str]) -> None:
+    def _usage_limits(self, live: list[Session], metered: set[str]) -> bool:
         """The `limited` rule over the readings `_usage` holds (§4.2), for the poll and for a report
         between polls alike (TD-233 slice 2): a session's cap is marked when it is read, not on the
-        next poll. A `limited` a modal screen rule set is never lifted: only its screen ends it (§4.3)."""
+        next poll. A `limited` a modal screen rule set is never lifted: only its screen ends it (§4.3). Says
+        whether any record moved."""
+        moved = False
         for s in live:
             found = None if s.profile in metered else agent_common.cap_window(self._usage.get(s.profile))
             cap = found[0] if found else None
@@ -7739,6 +7741,7 @@ class TickMixin:
                 if found[1] is not None and s.limited_reset is None:
                     s.limited_reset = found[1].isoformat().replace("+00:00", "Z")
                     self.store.save(s)
+                    moved = True
             elif found and s.state not in ("limited", "needs-you"):
                 # the tool's own endpoint, not the screen: reported, so `hook` (design §9 invariant 4)
                 s.limited_hook_at = None
@@ -7747,6 +7750,7 @@ class TickMixin:
                 if found[1] is not None:  # the spell's reset, read once (§4.3, TD-1474)
                     s.limited_reset = found[1].isoformat().replace("+00:00", "Z")
                 self.store.save(s)
+                moved = True
             elif not cap and s.state == "limited" and s.pending and s.pending.kind == "limit":
                 if agent_common.limit_is_modal(s, adapters.get(s.adapter)):
                     continue  # the record's own tail is the authority: a restart forgets nothing
@@ -7770,6 +7774,8 @@ class TickMixin:
                     back = self._pre_limited.pop(s.id, "idle")
                     s.set_state("idle" if hooked else back, confidence="hook")
                 self.store.save(s)
+                moved = True
+        return moved
 
     def _usage_only_due(self, key: str, profs: list[str], whole: dict[str, Any]) -> bool:
         """Whether a young reading still wants the endpoint, for a window only it gives (§4.4
