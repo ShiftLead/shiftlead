@@ -242,6 +242,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     usage_clock,  # noqa: F401
     usage_read,  # noqa: F401
     vscode_url,  # noqa: F401
+    who_note,
     with_lines,  # noqa: F401
 )
 from .counts import CountsKeeper
@@ -2111,6 +2112,26 @@ def create_app() -> FastAPI:
                 uiconf.set_read(await call("settings"))
             except Exception:  # noqa: BLE001 — a read that failed keeps the last answer; it never costs the page
                 log.debug("the settings read failed; the last person: stands", exc_info=True)
+        return await call_next(request)
+
+    # this UI's own standing with the host agent (§4.8a *The UI must not run under a pane*, TD-2456)
+    who_at: dict[str, Any] = {"at": None, "note": ""}
+
+    @app.middleware("http")
+    async def who_am_i(request: Request, call_next: Any) -> Any:
+        """The `whoami` read before a page is drawn, asked again once the answer is `DEFS_TTL` seconds old, so
+        the first page after a start — the UI's or the host agent's — has it. A read that failed keeps the last
+        note and is asked again at the next page."""
+        path = request.url.path
+        if request.method == "GET" and not path.startswith(("/static", "/api/", "/sw.js")):
+            now = time.monotonic()
+            if who_at["at"] is None or now - who_at["at"] > DEFS_TTL:
+                try:
+                    note = who_note(await call("whoami"))
+                    who_at.update(at=now, note=note)
+                except Exception:  # noqa: BLE001 — the host agent down or too old to answer: it never costs the page
+                    log.debug("the whoami read failed; the last note stands", exc_info=True)
+            request.state.who_note = who_at["note"]
         return await call_next(request)
 
     @app.middleware("http")
