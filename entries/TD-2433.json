@@ -2,17 +2,18 @@
  "id": "TD-2433",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2433",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2433",
  "pr": 5031,
- "entered_at": "2026-11-30T06:02:19Z",
+ "entered_at": "2026-11-30T06:10:34Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "bc1ada76b6a734d1e508377f56d29504bffa4c4f",
+   "head": "a6b8da089f50b11eaf52ba041ec009fc50ca5963",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -452,6 +453,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T06:02:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at a6b8da089f50b11eaf52ba041ec009fc50ca5963. Ready to ship: one finding, not blocking. The three blocking points of the last review are fixed: the worktree sweep, the stall flag and the stranded-work flag are under Built, and the code bears each out. I checked the cited ledger entries (archived Resolved; TD-2056, TD-2480, TD-2481 open), the three adapter entry points and tests/conformance/, the command adapter and kind:command, the login move (next_login moves a not-signed-in login too), the board controls, and samscrape's local origin/main for tdgrind (script and cron line still there, paused). 1 (not blocking) docs/design/7-phases.md phase 3: \"the credential lapse's refusal, a login not signed in starting nothing\" is wider than the code. The sign-in test is in teamstore.unusable, read by the pick and the move down the list (teams' stages, built-in seats, the director). A launch that names its login (a person's `ao new --login`, or the last-used login) goes through agent_common._on_login, which reads no login state. The \u00a74.9d reference limits the sense; \"a login not signed in is picked for nothing\" would say it exactly.",
+   "by": "ao-shiftlead-review-td-2433",
+   "to": "protected-read",
+   "head": "a6b8da089f50b11eaf52ba041ec009fc50ca5963",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2433",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T06:04:33Z",
+    "ended": "2026-11-30T06:10:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 5757670,
+      "cache_write": 184767,
+      "input": 76,
+      "output": 26517,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.156
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 162,
+      "output": 73974,
+      "cache_read": 10430483,
+      "cache_write": 619873,
+      "turns": 81,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.3056
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T06:10:34Z"
   }
  ],
  "intent": null,
