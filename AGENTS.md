@@ -64,12 +64,13 @@ change in behaviour is a change to the design first, and the dated fact goes to 
 
 ## Building against live sessions
 
-ShiftLead installs Claude Code hooks and creates `ao-*` tmux sessions on **this machine, in your own
-sessions' config**. Develop and test against a scratch home and a throwaway profile config dir first, never
-the live ones: `pdm run python scripts/look_home.py` stands up both, with a tmux server and a port of
-their own, and takes them down (design §4.9b *A UI change is verified by its builder*). The
-one-agent-per-directory anchor rule (design §9 invariant 2) is the same rule this repo's cadence
-enforces on its own checkout (below), and it applies to the sessions ShiftLead creates.
+ShiftLead creates `ao-*` tmux sessions on **this machine** and hooks each Claude Code session it launches
+through a per-launch `--settings` layer, never by editing your `settings.json` (design §4.2); a launch does
+write the directory's trust flag into the profile's `.claude.json`. Develop and test against a scratch home
+and a throwaway profile config dir, never the live ones: `pdm run python scripts/look_home.py` stands up
+both, with a tmux server and a port of their own, and takes them down (design §4.9b *A UI change is
+verified by its builder*). The one-agent-per-directory anchor rule (design §9 invariant 2) is the same rule
+this repo's cadence enforces on its own checkout (below), and it applies to the sessions ShiftLead creates.
 
 ## The live copy is promoted, not edited (TD-062, 2026-09-17)
 
