@@ -307,7 +307,8 @@ def test_every_swap_that_can_redraw_a_marked_control_marks_it_again():
     assert "old.replaceWith(fresh); AO.restoreDenyWhys(fresh, kept);" in src
     assert src.count("AO.remarkPresses(fresh);") == 2  # a session card's swap, a team summary's
     assert "render(s); AO.remarkPresses(document); phone.render(s);" in src
-    assert src.count("AO.remarkPresses(document);") == 2
+    # the Focus page's load, its delta, and the mode switch's answer drawn as a delta (TD-2444)
+    assert src.count("AO.remarkPresses(document);") == 3
     assert 'renderReports(reportsV); AO.remarkPresses($("#reportsmenu"));' in src
     assert "AO.remarkPresses(document.body);  // a press whose card went ends with it" in src
     assert src.count("AO.restoreRowErrs(") == src.count("AO.remarkPresses(lists)") + src.count(

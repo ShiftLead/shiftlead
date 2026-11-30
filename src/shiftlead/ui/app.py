@@ -74,6 +74,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     FLOW_WHATS,  # noqa: F401
     FLOWS,  # noqa: F401
     MEMBER_HOLD,  # noqa: F401
+    MODE_KEYS,  # noqa: F401
     MODE_VIA_WORDS,  # noqa: F401
     NO_TEAM,  # noqa: F401
     NODE_RESTART,  # noqa: F401
@@ -105,6 +106,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     held_words,  # noqa: F401
     host_volatile,  # noqa: F401
     mode_line,  # noqa: F401
+    mode_part,
     next_act,  # noqa: F401
     pill_title,  # noqa: F401
     pr_repo,  # noqa: F401
@@ -4506,7 +4508,16 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # the session is not a deadline any more — the resume's rule — and nothing acted on it
                 # while it was interactive, so handing back must not kill it on the next tick. One
                 # still ahead stays.
-                await call("set_stop", id=sid, run_until=None)
+                s = await call("set_stop", id=sid, run_until=None)  # the answer's stop time is the cleared one
+            with contextlib.suppress(HTTPException):
+                await call("seen", id=sid)  # acting on a card counts as looking at it (TD-017)
+            # the record's mode as the home now holds it — a node's, once the node took it — so the pressing page
+            # draws it at the answer, not when its events stream catches up (§4.5 *Focus watches*, TD-2444); the
+            # fleet the stream keeps names a lead in the mode line, and reads nothing from the agent
+            run = getattr(getattr(h, "fan", None), "run", None)
+            known = (getattr(run.state, "known", None) if run is not None else None) or {}
+            v = view(s, [*known.values()] or [s], fleet_known=bool(known))
+            return JSONResponse({"ok": True, "mode": mode_part(v)})
         elif action == "keys":
             await call("keys", id=sid, keys=list(body.get("keys") or []))
         elif action == "shell-here":
@@ -7197,6 +7208,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     # the run keeps the reading the Org, the Repo page and a card draw, so it is sent what they read (TD-754)
     fan = Fanout(lambda: LocalClient(), fan_seed, fan_step, fan_regroup, omit=REPOS_OMIT_PAGE)
+    h.fan = fan  # its fleet names a lead in the mode switch's answer (TD-2444)
     # §4.5 *A reconnect reloads once, never in a loop* (TD-694): a page opening `/events` in a loop is
     # one warning line, and the handler's own failure is logged, at most once a minute
     opens, events_failed = OpenRate(), Every(60.0)
