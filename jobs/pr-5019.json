@@ -5,19 +5,26 @@
  "object": "5019",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5019",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2418-design",
  "pr": 5019,
- "entered_at": "2026-11-30T06:54:09Z",
+ "entered_at": "2026-11-30T07:02:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a8f3c31991f5cb33de336500d142cefd8640db51",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "a8f3c31991f5cb33de336500d142cefd8640db51",
    "at": "2026-11-30T06:54:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at a8f3c31991f5cb33de336500d142cefd8640db51. The design covers the entry's Done when (writing rule, link drawing, search, section 4.5a rows, four builds), and the code claims I spot-checked hold. Two places would break what the pages do today if built as written. Read by refs; no code run. Blocking 1. `a.ref` is already taken. Today's templates draw existing links as `<a class=\"ref\">`: the sender's name to Focus (inbox_row.html:42, 448, 859), the PR links (inbox_row.html:51, 916) and the synopsis links (queue_row.html:146-147). TD-2428 step 7 says \"on every other page every `a.ref` opens in a new tab\", which by that selector sends the Focus links to new tabs. Step 8's `a.ref` CSS restyles all of them. And `.inbox .mail .ref` and `.inboxpage .mailrow .ref` (app.css:205, 323) would draw a reference in a row's body monospace (bold on the Inbox pages), outranking `a.ref`. Give the renderer's link a class of its own, in 4.10, 4.5a, the glossary and TD-2428. 2. The message page's order (4.5 screen 6 *The message page*, 4.5a, TD-2430 step 2) says: a person-inbox entry draws as today, else a copy found anywhere draws read-only. An entry the person handed a seat is not in the person inbox (it is the seat's copy, listed as `handed`), yet today its page draws the row with its controls and a thread of its own (`inbox_entry_page`'s `handed_row` branch; test_the_handed_row_reaches_the_page_its_own_page_and_the_org_count). As written it turns read-only, loses Dismiss, and reads \"between sessions \u2014 not addressed to you\". A message or reply the person sent a session has the same fault: it lives in the session's inbox, so the line chosen by its addressee calls the person's own words \"between sessions\". Say that a handed row draws as today, and give mail from the person its own line. Non-blocking 3. The note that reports an outcome is in the person inbox but in no section (`inbox_sections`: `elif e[\"id\"] in settles: continue`), so `/inbox/<its id>` takes the gone branch. \"Draws as today\" keeps that, and the new wording \"no mailbox holds m-\u2026: retention pruned it, or the id is mistyped\" would be false. Enter on its id in the find lands there. 4. Neither page's refs include a mail item's `about`: they are the text's references, `pr`, a red PR's qid and the mail id. A message naming a PR only by `--about \"#5003\"` (which ties it to a card, `only_pr`/`pr_card`) is missed by `#5003` on the Queue, whose find text is ids and titles. On the Inbox, `shiftlead#5003` or `shiftlead#TD-n` misses a row that names it only in `about`. Add `about` to the refs in TD-2429 and 4.5. 5. The whole-id match narrows today's Inbox find without saying so: with the after-edge `(?![\\w-]|\\.\\w)`, `TD-2418` no longer finds a row that says `docs/ledger/TD-2418.md` or the branch `td-2418-design`. Allow those in the find, or state the loss. 6. The new `ao msg` warning reads the text, answers, default and the pass-up's lines, not `--subject`, which is the headline the person reads on the row and the message page. 7. The rule goes to \"every brief that carries either paragraph\". The package director.md carries neither, yet writes to the person (`ao msg person --kind note`, `--pass-up \u2026 --question`). Name it in TD-2427. 8. After merge two decide items are open on the one gate `TD-2418 decision (paul)`: 742febdd (from main, due 2026-11-29: Back to Design | Something else) and this PR's 2d37758e (Go | One more round | Hold). The entry keeps only the first as its Ask and Lifts. Close or reconcile the stage question, so that an answer to it cannot restart or release the design by accident (I did not test what each answer lifts).",
+   "by": "ao-shiftlead-review-job-pr-5019",
+   "to": "build",
+   "head": "a8f3c31991f5cb33de336500d142cefd8640db51",
+   "at": "2026-11-30T07:02:30Z"
   }
  ],
  "closed_at": null
