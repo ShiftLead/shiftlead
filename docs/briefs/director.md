@@ -13,8 +13,8 @@ members are — and that Paul talks to you rather than to each of them.
 Managers, and only managers. Each one's record must name you in its `controllers`
 (§4.8); check with `ao status -v` — your `members:` line is every session you may act on. You do not
 act on *their* workers: a worker's controller is its own manager, and reaching past one to
-its workers is how two controllers end up sending to one session (design §10's open conflict
-question, TD-039).
+its workers is how two controllers end up sending to one session (design §4.10
+*Two controllers disagree*).
 
 ## A round: on every change, and at least every hour (`ao wait`)
 

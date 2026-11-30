@@ -12,6 +12,7 @@ import importlib.util
 import re
 import sys
 from collections import Counter
+from pathlib import Path
 from typing import NamedTuple
 
 import pytest
@@ -226,6 +227,20 @@ def test_the_preamble_declares_the_owner_and_kind_words(declared):
         assert set(re.findall(r"`([^`]+)`", said[1])) == words, f"{name}: the paragraph and the Fields: line differ"
 
 
+def test_the_template_offers_the_declared_owner_and_kind_words(declared):
+    """TD-2442: a new entry is copied from the preamble's template, so its words are the `Fields:` line's.
+
+    The template offered `dev-cadence` as an Owner the line did not declare, which a session copying
+    it would write and the ledger's check would then flag.
+    """
+    template = re.search(r"<!-- Entry template:(.*?)-->", TEXTS[OPEN], re.S)
+    assert template, "the preamble carries an entry template in a comment"
+    for name, words in {"Owner": declared.owners, "Kind": declared.kinds}.items():
+        line = re.search(rf"^\*\*{name}:\*\* (.+)$", template[1], re.M)
+        assert line, f"the template has an {name} line"
+        assert {w.strip() for w in line[1].split("|")} == words, f"{name}: the template and the Fields: line differ"
+
+
 def test_every_open_entry_carries_the_header_in_order_with_known_values(declared):
     """TD-118: `Owner` and `Kind` after `Added`, so an out-of-work search filters on them.
 
@@ -256,3 +271,27 @@ def test_no_entry_writes_a_pickable_line(declared):
     lines = [ln for ln in TEXTS[OPEN].splitlines() if ln.startswith("**Pickable:**")]
     assert not lines, f"the ledger writes Pickable on {len(lines)} line(s): say what blocks it as Blocked by"
     assert "pickable" not in declared.words, "the preamble's Fields: line declares no Pickable words"
+
+
+def test_the_readme_writes_every_ledger_command_as_the_pinned_script_runs():
+    """TD-2441: the README's ledger commands run as written in a fresh worktree.
+
+    The repo carries no `scripts/ledger.py` (it pins agent-cadence, TD-129), so a command written as
+    `python3 scripts/ledger.py …` or a bare `ledger.py set …` fails as typed. Every backticked command
+    naming the script is `agent-cadence run ledger.py …`, and each subcommand or option it starts with
+    is one the pinned script's parser accepts.
+    """
+    import subprocess
+
+    readme = (Path(__file__).resolve().parents[1] / "docs/ledger/README.md").read_text()
+    commands = [c for c in re.findall(r"`([^`\n]*ledger\.py[^`\n]*)`", readme) if c != "tests/test_ledger.py"]
+    assert commands, "the README names no ledger.py command"
+    bad = [c for c in commands if not c.startswith("agent-cadence run ledger.py")]
+    assert not bad, f"not runnable as written: {bad}"
+    script = pinned_script("ledger.py")
+    for head in sorted({c.split()[3] for c in commands}):
+        option = head.startswith("--")
+        args = ["--help"] if option else [head, "--help"]
+        out = subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
+        assert out.returncode == 0, f"ledger.py {head}: {out.stderr}"
+        assert not option or head in out.stdout, f"ledger.py has no option {head}"

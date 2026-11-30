@@ -2533,3 +2533,15 @@ def test_a_reply_filling_a_lifting_form_on_a_gated_decide_lifts_it(repo):
     assert "**Blocked by:**" not in entry and "gate lifted: decision (paul)" in entry
     it = origin_item(repo, ref_of(held))
     assert it.closed is not None and it.decided[0] == "Hold: until the release"
+
+
+def test_the_board_readmes_relative_links_all_resolve():
+    """TD-2443: the board's README pointed durable debt at a `technical_debt.md` that has not existed since
+    TD-1195 made the ledger `docs/ledger/`; a session following it could start a second ledger."""
+    import re
+
+    readme = Path(__file__).resolve().parent.parent / "docs" / "user_attention" / "README.md"
+    targets = [t.split("#")[0] for t in re.findall(r"\]\(([^)\s]+)\)", readme.read_text())]
+    relative = [t for t in targets if t and "://" not in t and not t.startswith("mailto:")]
+    assert relative, "the README links the ledger"
+    assert [t for t in relative if not (readme.parent / t).exists()] == []

@@ -227,6 +227,17 @@
     return r.json();
   }
   AO.act = act;
+  // §4.5 *Focus watches* (TD-2444): the mode fields of the view a Focus page last drew (`drawn`) stand against a view
+  // whose mode is older — the events stream can run minutes behind the record, so a page loaded or pressed on meanwhile
+  // is sent old deltas — and the rest of that view is drawn as it came. Older is an earlier `mode_at`, or none where
+  // the drawn mode has one (a record never flipped); the stamps are whole-second ISO strings, so they order as strings.
+  AO.MODE_KEYS = ["unattended", "mode_at", "mode_by", "mode_via", "mode_act", "mode_title", "mode_place", "mode_confirm",
+    "mode_line", "taken_over", "taken_lead", "taken_at", "taken_tail", "taken_age", "taken_line", "taken_hover", "own",
+    "shell_close", "stop_note", "run_until"];
+  AO.modeKept = (v, drawn) => {
+    if (!v || !drawn || String(v.mode_at || "") >= String(drawn.mode_at || "")) return v;
+    return { ...v, ...Object.fromEntries(AO.MODE_KEYS.map((k) => [k, drawn[k]])) };
+  };
 
   // The Focus composer's **Attach** (§4.5a, TD-002): a pasted image carries the browser's own name
   // for it, `image.png`, every time, so it is named for the moment instead — `paste-20261007-171204.png`.
@@ -2307,6 +2318,9 @@
       }
       pressed(key === "board_decide" ? body.answer : undefined);
       const res = await act(id, action2 || action, body);
+      // the mode switch's answer carries the record's mode: the Focus page drawing it draws it now (§4.5 *Focus
+      // watches*, TD-2444), not when its events stream catches up
+      if (action === "mode" && res && res.mode && typeof AO.modeAnswered === "function") AO.modeAnswered(id, res.mode);
       // a scheduled Focus page (§4.5 screen 6 rule 2, TD-1997), which wires no delta: its Start now and time move and
       // its controller chips reload at the response, the reload drawing the effect — a move to now with no toast, the
       // drawn wait its answer, the others' said once on the loaded page; its Cancel goes where Forget on its own Focus
@@ -10375,11 +10389,22 @@
     render(s); AO.remarkPresses(document); phone.render(s);
     const looked = AO.unseenLook(document, () => act(id, "seen", {}).catch(() => {}));
     looked(s);
+    // the mode switch's answer (TD-2444): drawn as a delta would be, unless the page already drew a newer mode
+    AO.modeAnswered = (sid, mv) => {
+      if (sid !== id || !lastV) return;
+      const v = AO.modeKept({ ...lastV, ...mv }, lastV);
+      render(v);
+      AO.remarkPresses(document);
+      phone.render(v);
+      if (!!v.unattended !== mode) { mode = !!v.unattended; reattach(); drawMark(); }
+    };
     connectEvents((ev) => {
       // another record moved or went (the light stream): the strip's ▲ n and the switcher (TD-1299)
       if (ev.event === "session" && ev.id !== id && ev.state) phone.state(ev.id, ev.state);
       if (ev.event === "gone" && ev.id !== id) phone.gone(ev.id);
       if (ev.event === "session" && ev.id === id) {
+        // a mode older than the one drawn — by the page's load, a delta or a press's answer — is not drawn (TD-2444)
+        ev.session = AO.modeKept(ev.session, lastV);
         // The pushed delta is authoritative and arrives before any reconnect (TD-029): a closed or
         // pane-less session ends the terminal here, rather than letting it discover it by retrying.
         if (!paneGone && AO.paneIsGone(ev.session)) {

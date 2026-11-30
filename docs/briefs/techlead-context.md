@@ -17,14 +17,15 @@ hold the prose to the truth, so check before you lean on it.
 A self-hosted dashboard that orchestrates **interactive AI coding-agent sessions** (Claude Code
 first) and plain shells, each in its own tmux session, across hosts (§1, §2). A person watches
 and steers many sessions from one page; teams of unattended sessions work a repo's ledger
-through PRs. The project is to be renamed `shiftlead` (TD-060); the code and docs still say
-ShiftLead.
+through PRs. The distribution, the product package, the state directory, the units and the config
+file carry the name `shiftlead` (TD-060); the package `sessionorc` keeps its own.
 
 The design is the source of truth: one file per section under `docs/design/`, and `docs/design.md`
 its index. **A change in behaviour is a change to the design first**, and **a control that is not
 in §4.5a's table does not exist**. What a word means is `docs/glossary.md`. What is open or
-half-built is the ledger, `docs/ledger/` (each `TD-NNN.md` has a
-Status that says what is built and what is not — *designed* is not *built*). What waits on the
+half-built is the ledger, `docs/ledger/` (each `TD-NNN.md`'s
+**Log** says what is built and what is not — *designed* is not *built* — and its **Kind** and
+`**Blocked by:**` what state it is in; its **Status** is `Open`). What waits on the
 person is `docs/user_attention.md`. Both are written only through the helpers, `ledger.py` and
 `board_edit.py` (design §4.4 *A session writes the ledger and the board only through the helpers*).
 
@@ -145,7 +146,7 @@ N` exits 0. **A PR touching `src/sessionorc/` or `docs/briefs/` waits for this s
 (TD-093, design §4.9b *The reader*): the grinder role carries `review: {reader: techlead,
 held: [...]}` in `org.yml`, the PR reaches you as an `ask` carrying `pr`, and your brief's
 *A held PR* says how you read it and, for an unattended asker, merge it. **A change to a page is verified by its builder** on a scratch home (`scripts/look_home.py`, design §4.9b): what a browser cannot settle reaches you as an `ask` naming screenshots and a design section, and your brief's *A screenshot ask* says how it is answered — never passed up. `org.yml` is not in
-the repo; a change to it is Paul's. A ledger entry's Status changes in the PR that changes the
+the repo; a change to it is Paul's. A ledger entry changes in the PR that changes the
 thing; a PR number is written only after the PR exists; bare dates are the machine's local date.
 agent-cadence's scripts and docs are not in this repo: `docs/cadence.toml` pins the commit, and
 `agent-cadence run <script>` / `agent-cadence path <name>` reach them; they are changed in agent-cadence.
