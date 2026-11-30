@@ -939,7 +939,9 @@ def rollup_rows(items: list[dict[str, Any]], counted: Collection[str]) -> list[d
             if it.get("stopped"):
                 names = {str(m.get("name") or "") for m in cards}
                 row["stubs"] = [n for n in it.get("seat_names") or () if n not in names]
-                if it.get("concluded_age"):
+                if it.get("run"):  # a switched team that is started, with no session now
+                    row["word"] = "running · no session now"
+                elif it.get("concluded_age"):
                     row["word"] = f"concluded {it['concluded_age']} ago"
                 elif it.get("wound_down_age"):
                     row["word"] = f"wound down {it['wound_down_age']} ago"
@@ -953,7 +955,9 @@ def rollup_rows(items: list[dict[str, Any]], counted: Collection[str]) -> list[d
             # a stopped team's ⋯ has Start first (§4.5a *rollup: press and menus*); a team whose start would leave a
             # busy seat running (`startable`, §4.9a, TD-1569) offers all three, Start first where it reads stopped
             entry = ["add-entry"] if bool(facet) and _rollup_debt(facet)["ledger"] else []
-            if not it.get("defined"):
+            if isinstance(it.get("run"), bool):  # a switched team, defined in a file or not: by its mark, no Stop now
+                row["acts"] = [*entry, "new-team", "wind-down"] if it["run"] else ["start", *entry, "new-team"]
+            elif not it.get("defined"):
                 row["acts"] = [*entry, "new-team"]
             elif it.get("startable"):
                 both = ["start", "wind-down", "stop-now"]

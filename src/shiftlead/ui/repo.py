@@ -720,6 +720,7 @@ def team_groups(
     needs: Collection[dict[str, Any]] = (),
     spend: Mapping[str, Any] | None = None,
     repo_page: bool = False,
+    team_marks: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]] | None:
     """Design §4.5a Sessions **team groups** (§4.9, §9 invariant 9): the grid grouped by the `team` badge,
     derived from the views on every render and every delta, never stored. `rows` is the definitions
@@ -761,11 +762,18 @@ def team_groups(
     `spend` is today's `seats` row by team (`Readings.team_spend`): the header's **spend** figure (§4.5a
     *team card: spend*, TD-832), absent while the team spent nothing today.
 
+    `team_marks` is the home's started marks (`host`'s `team_marks`, §4.9d *Started is a mark the home keeps*): with
+    them each switched team (`uiconf.switched_teams`) has a group, defined in a file or not, and its `run` says
+    whether it is started, which its Start or Wind down reads in place of its live sessions; `run` is None on any
+    other team.
+
     `repo_page`: the Repo page's cards draw no Repo facet, its line drawing it always; on the Sessions page
     every card that draws a summary draws it first (§4.5a *team card: Repo facet*, TD-1189)."""
     defs = {str(r["name"]): r for r in rows}
     order = {name: i for i, name in enumerate(defs)}  # definition order, within a repo (§4.9 *The Sessions page*)
-    by_team: dict[str, list[dict[str, Any]]] = {name: [] for name in defs}
+    switched = uiconf.switched_teams() if isinstance(team_marks, Mapping) else {}
+    runs = {t: isinstance(((team_marks or {}).get(t) or {}).get("started"), Mapping) for t in switched}
+    by_team: dict[str, list[dict[str, Any]]] = {name: [] for name in (*defs, *switched)}
     for v in views:
         by_team.setdefault(str(v.get("team") or NO_TEAM), []).append(v)
     if not any(t != NO_TEAM for t in by_team):
@@ -815,7 +823,7 @@ def team_groups(
         # `needs`: the Inbox's *Needs you* rows, whose open asks from a member are its *asked you* line (TD-354)
         # the team's repo is its definition's `repo:`; a badge no definition holds, where its records sit
         # (§4.9 *The Sessions page*, TD-725) — the heading `org_layout` draws it under
-        repo_name = str(row.get("repo") or "") if team != NO_TEAM else ""
+        repo_name = str(row.get("repo") or switched.get(team) or "") if team != NO_TEAM else ""
         if team != NO_TEAM and not repo_name:
             repo_name = str((team_repo(members, repos or {}) or {}).get("name") or "")
         summary = (
@@ -868,6 +876,8 @@ def team_groups(
                 else [],
                 # a definition exists, so the group's card carries Start, or Stop / Stop now (§4.5a)
                 "defined": team in defs,
+                # a switched team's started mark, which its Start or Wind down is drawn by (§4.9d); None on any other
+                "run": runs.get(team),
                 "source": row.get("source"),
                 "in_org": bool(row.get("in_org")),  # Members… edits org.yml's teams only (TD-172)
                 # the repo whose `.shiftlead.yml` defines it, for the disabled Members…'s reason (TD-229)
