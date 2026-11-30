@@ -2,17 +2,17 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2522",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-11-30T10:16:07Z",
+ "entered_at": "2026-11-30T10:30:19Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "1d592dfee81dd774d13833d967562729a3a1f71c",
+   "head": "4e3caa29657452441c4f480dd0167495647b0c06",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T10:16:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5081 at 4e3caa296. Changes wanted: 1 blocking, 3 smaller. The earlier six findings are taken; F1 below is in the new text that answers the first of them. F1 (blocking) Nothing picks up the answer to a builder's look. \u00a74.9b \"Under a format-3 flow\" says a late answer is an orphaned question's, that \"a Not right written on the board is a board answer's job, which ledgers what is wrong\", and that a closed-unmerged pull request's board line is \"closed by that job\"; the synopsis says a Not right \"becomes an entry to fix\". An orphaned answer is written by board.add(answer=...), which calls plan_add(said=...): an item with no Decided:, the answer only a Log reply (agent_inbox._answer_orphan_one, board.py add). A board-answers job starts only on a decided line (\u00a74.9c Built-in seats; workorders.orders keeps decided items alone; stage_job.board_objects reads those). Reproduced with the vendored writer: the item for \"Not right: the button is cut off\" reads decided=None and orders is []. So no job starts, and the paragraph itself says no member reads the board between sessions. The builder's session closes at work-pushed, so nearly every answered look takes this road: a Works or Go with it also leaves an open item due today that no job or stage is given to close, against \"nothing more is owed\". Give the road a reader (with its build) or say what really happens, and correct the synopsis. If the answer is made a decided line, note that job/board-answers.md says \"a look's Works: archive the entry it checked\", which before the merge would archive the built entry on main under its open pull request (\u00a74.9c: an entry archived by hand has its record closed). F2 \u00a74.8's new sentence says a switched team's sessions take their supplement from roles.<role>.brief \"alone\" (the history line too). The new \u00a74.9d paragraph and the code say otherwise: an org.yml member line's brief: takes the role's place (stage_start.launch, supplement=line.brief; the audit and job launches alike). F3 TD-2532's pre-push check. It reads only that primer is in ROLE_KEYS, though the same pull request turns the look on in builder.md and both event gates are one-way: a live copy holding TD-2530 but not TD-2533 (a rollback, where TD-2533 merged later) passes, and builders send looks that copy closes at the merge. And where the check fails, \"the entry takes a fresh gate ... and the stage ends other\" lands nothing: other merges no branch and check-waits is a live check's alone, so the gate never reaches main. F4 Design \u00a76 (6-policies.md, the manager on call: \"shiftlead's own (docs/briefs/manager-ao-1.md) keeps its first reads\") and \u00a74.9b's seats example (docs-audit.md, test-audit.md) name files TD-2531 archives. Neither this pull request nor any of its builds changes them.",
+   "by": "ao-shiftlead-first-read-td-2522",
+   "to": "design",
+   "head": "4e3caa29657452441c4f480dd0167495647b0c06",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T10:18:46Z",
+    "ended": "2026-11-30T10:30:19Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 9109027,
+      "cache_write": 314822,
+      "input": 80,
+      "output": 48445,
+      "turns": 40,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5657
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 66,
+      "output": 35598,
+      "cache_read": 6663780,
+      "cache_write": 274334,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7862
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T10:30:19Z"
   }
  ],
  "intent": null,
