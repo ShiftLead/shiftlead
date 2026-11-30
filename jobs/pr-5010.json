@@ -5,19 +5,26 @@
  "object": "5010",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5010",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td2413-test-audit-4992-5002",
  "pr": 5010,
- "entered_at": "2026-11-30T09:36:50Z",
+ "entered_at": "2026-11-30T09:50:00Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b36d7d7423dc3dbd1964feaec9d86c58e26b5461",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "b36d7d7423dc3dbd1964feaec9d86c58e26b5461",
    "at": "2026-11-30T09:36:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at b36d7d742 (same tree as b5f838f05). The four entries hold: audit hook gives 14 opening tests at 74ba01e60 and 15 at head, all from test_switchover_fresh.py; each of the five named changes applied alone at head passes the switch-over, cli_org and user_systemd tests (350) or, for TD-2415, 10 Focus/UI modules (369). Whole suite not rerun. One nit, not blocking: TD-2416's Why says 'The one test of this refusal has the mark set', but tests/test_switchover_move.py test_no_answers_file_refuses_before_any_journal also raises that refusal (no journal); the mutation still passes it, so the entry's conclusion and Done when stand.",
+   "by": "ao-shiftlead-review-job-pr-5010",
+   "to": "protected-read",
+   "head": "b36d7d7423dc3dbd1964feaec9d86c58e26b5461",
+   "at": "2026-11-30T09:50:00Z"
   }
  ],
  "closed_at": null
