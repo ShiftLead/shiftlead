@@ -27,6 +27,7 @@ are whatever the adapter reports, and nothing here knows one by name.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import math
 import os
@@ -68,7 +69,8 @@ def _parsed(path: Path) -> Any:
             return copy.deepcopy(held[1])
         doc = yamltext.load(f.read())
     if time.time_ns() - max(st.st_mtime_ns, st.st_ctime_ns) > PARSED_AGE * 1e9:
-        _parsed_docs[str(path)] = (key, copy.deepcopy(doc))
+        with contextlib.suppress(RecursionError):  # nested too deeply to copy: parsed each time, as before
+            _parsed_docs[str(path)] = (key, copy.deepcopy(doc))
     return doc
 
 

@@ -64,7 +64,8 @@ def test_a_changed_file_is_read_as_it_is_now(tmp_path, parses, settled):
     assert settings.load(p) == {} and settings.read(p) is None
 
 
-def test_a_file_written_moments_ago_is_parsed_each_time_and_kept_once_it_has_settled(tmp_path, parses):
+def test_a_file_written_moments_ago_is_parsed_each_time_and_kept_once_it_has_settled(tmp_path, parses, monkeypatch):
+    monkeypatch.setattr(settings, "PARSED_AGE", 3600.0)  # a slow machine's two seconds may pass between these lines
     p = tmp_path / "settings.yml"
     p.write_text("a: 1\n")
     settings.load(p)
