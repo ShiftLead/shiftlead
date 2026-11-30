@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2436",
+ "holder": null,
  "branch": "build-td-2436",
  "pr": 5038,
  "entered_at": "2026-11-30T08:50:12Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "f3f4cb8593398a6e4e7189c8de51e27bfd2d6fae",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f3f4cb8593398a6e4e7189c8de51e27bfd2d6fae",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -404,6 +409,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T08:50:12Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of PR #5038 at f3f4cb859 (docs/briefs/techlead-context.md, a protected file). Ready. The primer's \u00a74 and \u00a76 agree with the design at that head: a team is settings.yml's with no members or lanes (\u00a74.9d What a team is; \u00a74.9e: no lane exists, a teams: block in org.yml or .shiftlead.yml is not read), the tech lead is a built-in seat outside every flow and its reading of protected files is a review stage's (\u00a74.9c Built-in seats are no part of a flow), and the protected files are .shiftlead.yml's top-level held:, read by an only-when: protected-files stage (\u00a74.9c A review that runs only sometimes; What is the repo's: held:). Every heading the primer cites exists; no org.yml review rule is left, so the Done when is met. The new test fails on main's primer (its three phrases are absent there). The head merges cleanly with main at 78cfeec8a; cadence/precheck is green. 1 finding, not blocking. 1. docs/ledger/TD-2506.md, new in this PR, is a second entry for a failure main already holds: TD-2505 (merged with #5039 after this branch's base) names tests/test_agent.py::test_a_session_that_never_settles_is_stopped_when_the_grace_runs_out with the same assertion (asked, not stopped; idle where working is wanted). After the merge two open build entries cover one test. Either drop TD-2506 here and put its two sightings and its suspected cause (the agent's own tick reading the idle pane during the await) in TD-2505's Log, or archive one as the other's duplicate afterwards. The two findings of the review at this head (\u00a76's 'in a flow with no review stage' is narrower than \u00a74.9c's condition; \u00a77's manager row) stand as it gave them and are not counted again.",
+   "by": "ao-shiftlead-protected-read-td-2436",
+   "to": "merge",
+   "head": "f3f4cb8593398a6e4e7189c8de51e27bfd2d6fae",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2436",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T08:51:39Z",
+    "ended": "2026-11-30T08:54:05Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 384004,
+      "cache_write": 61541,
+      "input": 12,
+      "output": 3667,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5103
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T08:54:05Z"
   }
  ],
  "intent": null,
@@ -438,5 +484,10 @@
   "ao-shiftlead-protected-read-td-2436": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f3f4cb8593398a6e4e7189c8de51e27bfd2d6fae",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
