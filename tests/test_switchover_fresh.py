@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import pwd
 import shutil
+import sys
 
 import pytest
 import yaml
@@ -16,6 +19,38 @@ from sessionorc import builtinstore, containers
 from shiftlead import cli
 from shiftlead import switchover_move as sm
 
+# What the runner's own files are: named by `HOME` as it stood before any test, and by the account's entry.
+_OWN = tuple(
+    os.path.join(home, name)
+    for named in (os.path.expanduser("~"), pwd.getpwuid(os.getuid()).pw_dir)
+    for home in {named, os.path.realpath(named)}
+    for name in (".claude", ".claude.json", ".shiftlead")
+)
+_opened: list[str] | None = None  # a list while one of this module's tests runs; an audit hook cannot be removed
+
+
+def _record_opens(event: str, args: tuple) -> None:
+    if _opened is None or event not in ("open", "os.listdir", "os.scandir") or not isinstance(args[0], str | bytes):
+        return
+    path = os.path.abspath(os.fsdecode(args[0]))
+    if any(path == own or path.startswith(own + os.sep) for own in _OWN):
+        _opened.append(path)
+
+
+sys.addaudithook(_record_opens)
+
+
+@pytest.fixture(autouse=True)
+def no_file_of_the_runner(tmp_path_factory):
+    """TD-2413: fails a test of this module that opens anything under the runner's own `~/.claude`, `~/.claude.json`
+    or `~/.shiftlead`. The run's own temp directories may lie there."""
+    global _opened
+    _opened = []
+    yield
+    seen, _opened = _opened, None
+    ours = str(tmp_path_factory.getbasetemp()) + os.sep
+    assert not sorted({p for p in seen if not p.startswith(ours)}), "opened the runner's own files"
+
 
 @pytest.fixture
 def fresh(tmp_path, monkeypatch):
@@ -23,6 +58,10 @@ def fresh(tmp_path, monkeypatch):
     h = tmp_path / "fresh"
     h.mkdir()
     monkeypatch.setenv("SHIFTLEAD_HOME", str(h))
+    # the built-in default profile's folder is ~/.claude: a temp HOME keeps the check off the runner's own (TD-2413)
+    me = tmp_path / "me"
+    me.mkdir()
+    monkeypatch.setenv("HOME", str(me))
     registry = h / "repos.txt"
     registry.write_text("")
     monkeypatch.setattr(
