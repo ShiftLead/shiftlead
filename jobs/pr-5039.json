@@ -5,24 +5,25 @@
  "object": "5039",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5039",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2438-glossary-built-in-seats",
  "pr": 5039,
- "entered_at": "2026-11-30T08:31:52Z",
+ "entered_at": "2026-11-30T08:38:11Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "fe5d11b938fc566fa3dce3ff7c3a5c6e14fe36a9",
+   "head": "8ac5e3f6b8eb3e303a7e9c6e7310ceaf071a1446",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -52,6 +53,15 @@
    "to": "review",
    "head": "8ac5e3f6b8eb3e303a7e9c6e7310ceaf071a1446",
    "at": "2026-11-30T08:31:52Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 8ac5e3f6b. Ready: the glossary's built-in seat entry names exactly builtinstore.SEATS' five, and the prompts seat's gloss matches design \u00a74.9c/\u00a74.9d. Both earlier findings are cured (tests/test_builtinstore.py is in test-docs; TD-2505 says the 120 s timeout). The new test passes at head and fails on the old entry; the file ran 33 passed; cadence/precheck is green at head; merging into origin/main 81153d107 is conflict-free. 1 finding, minor, not blocking: test_the_glossarys_built_in_seats_are_the_stores_seats checks that each of the five is present and that 'manager' is absent, so any other sixth name passes (tried: adding 'director' to the list stays green). Matching the parsed list for equality with SEATS would close that.",
+   "by": "ao-shiftlead-review-job-pr-5039",
+   "to": "protected-read",
+   "head": "8ac5e3f6b8eb3e303a7e9c6e7310ceaf071a1446",
+   "at": "2026-11-30T08:38:11Z"
   }
  ],
  "closed_at": null
