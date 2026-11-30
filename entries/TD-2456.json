@@ -2,22 +2,29 @@
  "id": "TD-2456",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2456",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2456",
  "pr": 5082,
- "entered_at": "2026-11-30T09:40:23Z",
+ "entered_at": "2026-11-30T09:44:49Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "16b957ae7de3f08b5c3e0aa402cb18642e849125",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T09:40:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at 16b957ae7. The Done-when cases (unknown, a session, the person's shell, no channel) are met; 1 blocking finding, 4 not. 1. BLOCKING: the banner and \u00a74.8a understate what a session-classed UI is refused under enforce. who_note (src/shiftlead/ui/common.py) says \"what only you may do is refused here\", and \u00a74.8a now says \"the person-only ones from a session\" (and \"every press would be a session's, and one only the person may make refused\"). The UI sends no caller, so _identify puts the session id on every non-read press; agent._gate then runs mail.act_gate, which refuses that session every ACTING_RPCS call on another session (send, keys, kill, close, set_mode, keep, remove, create, decide, grants, controllers) unless it holds `control` and is in the target's controllers, and refuses an interactive target whatever it holds. None of these is in PERSON_ONLY. So from a worker's pane, Send, Stop, Close and New session are refused while the banner says only person-only presses are; the observe wording promises the same too little. Say both (person-only acts, and acts on other sessions beyond what that session controls) in the note and in \u00a74.8a, and move the test's \"only you may do is refused\" assertion with it. 2. The phone's Focus hides the banner: html.phonefocus .page.focus is position:fixed over the whole viewport with an opaque background (app.css ~743), and .whonote is a static block before it in base.html, so it is painted underneath. \u00a74.8a and base.html say \"on every page\". Draw it inside that screen, or say the exception. 3. A popped Focus sizes its terminal as calc(100vh - 150px - softh) (app.css ~547), which does not allow for a standing banner: the page grows by the banner's height and what is under the terminal goes below the fold. 4. \u00a74.8a \"the first page after the UI starts or the host agent restarts has it\" holds only if the last ask is over 5 s old: a page drawn just before a quick restart leaves its answer cached, and the reload on the stream's return within DEFS_TTL draws the old note. 5. tests/test_identity.py test_enforce_against_real_panes: `whoami[\"channel\"] == \"outside\"` was replaced by `person is True`, so the outside classification is no longer asserted there; and that line, asked from outside after resetting controllers, is true whatever the record says, so it does not show the record being read again. Keep the channel assertion, and re-probe from pane a if the reset is meant to be tested.",
+   "by": "ao-shiftlead-review-td-2456",
+   "to": "build",
+   "head": "16b957ae7de3f08b5c3e0aa402cb18642e849125",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2456",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T09:41:28Z",
+    "ended": "2026-11-30T09:44:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 815038,
+      "cache_write": 99412,
+      "input": 20,
+      "output": 11631,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.677
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T09:44:49Z"
   }
  ],
  "intent": null,
