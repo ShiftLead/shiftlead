@@ -234,7 +234,8 @@ not mix:
 - **profile** — `(adapter, account, model)` a session runs under (design §4.2a). — *proposed*.
 - **grant** — a capability on a session record (the field is `capabilities`; prose says
   *grant*). **`control`** is the one that lets a session act on its members, so one word names the
-  whole authority mechanism: the `control` grant, the `controllers` list, `ao control`. *Not:*
+  whole authority mechanism: the `control` grant, the `controllers` list, `ao control`. The one other, **`permit`**, is the director seat's or a repo's
+  prompts seat's: it answers an unattended session's permission prompt and nothing more (design §4.8 *Grants*). *Not:*
   `orchestrate`, now an unknown grant (TD-107). — **decided** 2026-09-16 (Paul); renamed 2026-09-17
   (TD-055 step 3).
 - **home** — the one checkout an agent lives in; **reach** — other repos a project lets it read or

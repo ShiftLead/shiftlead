@@ -9,6 +9,8 @@ import re
 import pytest
 from design_doc import DIR, INDEX, files, section, whole
 
+from sessionorc.models import ALL_GRANTS
+
 pytestmark = pytest.mark.unit
 
 
@@ -30,3 +32,20 @@ def test_section_and_whole_read_the_files():
     assert section("4.5a").startswith("### 4.5a Controls")
     assert section("9").startswith("## 9. Invariants")
     assert whole().startswith("## 1. Problem") and section("4.9c") in whole()
+
+
+def test_grants_list_names_the_grants_the_code_has():
+    """§4.8 *Grants*: one item per grant a record can hold (`ALL_GRANTS`), any other marked designed (TD-2454)."""
+    text = section("4.8")
+    grants = text[text.index("**Grants** — gated") : text.index("**Membership: `controllers` on the target.**")]
+    items = re.findall(r"^- (.*)", grants, re.M)
+    names = [re.match(r"`(\w+)`(.*)", i) for i in items]
+    assert items and all(names), f"an item that is no grant: {[i for i, n in zip(items, names, strict=True) if not n]}"
+    built = [n[1] for n in names if not n[2].startswith(" (designed,")]
+    assert sorted(built) == sorted(ALL_GRANTS)
+
+
+def test_invariant_11_names_the_permit_exception():
+    inv = section("9")
+    inv = inv[inv.index("\n11. ") : inv.index("\n12. ")]
+    assert "`permit`" in inv and "`decide`" in inv
