@@ -49,3 +49,13 @@ def test_invariant_11_names_the_permit_exception():
     inv = section("9")
     inv = inv[inv.index("\n11. ") : inv.index("\n12. ")]
     assert "`permit`" in inv and "`decide`" in inv
+
+
+def test_a_tools_own_messaging_has_one_rule():
+    """§4.10: the early paragraph and *The tool's own peer channel* agree on an unattended launch (TD-2457)."""
+    text = section("4.10")
+    early = text[text.index("**A tool's own messaging") : text.index("**Portability: the mailbox is core")]
+    assert "An interactive launch keeps the tool's default; an unattended one refuses" in " ".join(early.split())
+    later = "The tool's own peer channel is refused on an unattended session"
+    assert f"*{later}*" in " ".join(early.split()) and f"**{later} (TD-064).**" in text
+    assert "does not switch it off" not in text and "own messaging is left alone" not in text
