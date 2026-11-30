@@ -3,6 +3,8 @@ test of a first paragraph; an answer read as its label and what it leads to; a l
 
 from __future__ import annotations
 
+from design_doc import section
+
 from sessionorc import ledger, ledgerboard, mail
 from shiftlead import cli
 from shiftlead.ui import render
@@ -59,6 +61,20 @@ def test_an_answer_splits_on_its_first_dash_and_a_dashless_one_reads_whole():
     assert mail.split_answer("x" * 150 + " — y") == ("x" * mail.ANSWER_CAP, "y")
     assert mail.answer_mark("Merge it (default)") == ("Merge it", True)
     assert mail.answer_mark("(default)") == ("(default)", False)
+
+
+def test_the_answer_flags_help_and_the_design_state_both_caps():
+    """TD-2460, design §4.10 *The answers' split*: the stored line and its label have a cap each, and 80 is the
+    label's alone — `ao msg --answer`'s help and the design's two statements of it say both."""
+    line, label = mail.ANSWER_LINE_CAP, mail.ANSWER_CAP
+    msg = next(a for a in cli.build_parser()._actions if a.dest == "cmd").choices["msg"]
+    answer = next(a for a in msg._actions if "--answer" in a.option_strings)
+    assert f"cut at {line} characters and its label read at {label}" in answer.help
+    suggested = " ".join(section("4.10").split()).split("**Suggested answers (TD-070).**")[1]
+    cut = f"stored line cut at **{line}** characters, consequence and all (`ANSWER_LINE_CAP`)"
+    assert cut in suggested and f"read at **{label}** (`ANSWER_CAP`;" in suggested
+    row = next(r for r in section("4.5a").splitlines() if "Inbox row: suggested answers" in r)
+    assert f"each line cut at {line} characters and its label read at {label}" in row
 
 
 def test_the_recommended_mark_one_default_label_or_a_steers_default():
