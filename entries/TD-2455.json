@@ -2,22 +2,29 @@
  "id": "TD-2455",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2455",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2455-bound-refusal",
  "pr": 5080,
- "entered_at": "2026-11-30T09:06:00Z",
+ "entered_at": "2026-11-30T09:15:02Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8539dce29979923a84f76548ec616011dad542b5",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T09:06:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8539dce29. The entry's Done when is met: neither exchange refusal nor any \u00a74.10 sentence about one names the board, and the full-inbox redirect is unchanged. tests/test_mail.py, test_td_max_seat_one_open.py and test_history.py: 110 passed. 3 findings, 1 blocking. 1. BLOCKING. The pair road can be refused, and TD-2529 says it cannot. The new pair refusal (src/sessionorc/agent_mail.py, `_check_bounds`) and the new \u00a74.10 sentence say to write the ruling as a `reply` on the message it rules on. A reply must name an entry in the sender's own inbox (`held = [e for e in me.inbox ...]`). Where the traffic is one-way (A sends B reply-less notes up to the bound, B answers none: the looping sender), A holds nothing from B. Probe at PAIR_BOUND=2: A refused, A asked the person, the person replied, A's inbox held that reply alone, and both `reply --reply-to <ruled message>` sends were refused \"ao-a holds no entry m-\u2026 in its inbox\"; a fresh note was refused at the pair bound. Read messages are also pruned at 12 h against a 24 h pair window, which can leave a two-way pair the same way (read in the code, not probed). docs/ledger/TD-2529.md states \"A pair's bound does not have this, since a `reply` there belongs to the replied message's own thread\", which is false here, and its Done when covers the thread bound alone, so closing it would leave this standing. Fix: drop that sentence and put the one-way pair in TD-2529's Why and Done when. Better still, also name in the pair refusal and \u00a74.10 a road that lands: in the same probe, `ao msg <other end> --kind reply --reply-to <the person's answer>` was delivered (on the ask's own thread). 2. Non-blocking. \u00a74.10 (A bounded exchange) now says the ruling is written as a reply on that thread \"as the refusal's own words say\", with no word that the home refuses it at the thread bound today (TD-2529). The design says what is true now; point at TD-2529 there. Related: TD-2529's title says the session cannot pass on the ruling. It cannot do so on the stuck thread; by the code, a fresh note (counted under the pair, not the thread) or a reply on the person's answer would still deliver it. Worth saying in its Why. 3. Non-blocking. The test does not hold the pair's own words. `_asks_the_person_never_the_board` checks only what both refusals share, so removing \"naming both ends\" from the pair refusal, which \u00a74.10 now says it carries, would still pass. Add that assert beside the pair case, as the thread case has for the root.",
+   "by": "ao-shiftlead-review-td-2455",
+   "to": "build",
+   "head": "8539dce29979923a84f76548ec616011dad542b5",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2455",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T09:09:02Z",
+    "ended": "2026-11-30T09:15:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1011390,
+      "cache_write": 117247,
+      "input": 22,
+      "output": 15067,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.822
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T09:15:02Z"
   }
  ],
  "intent": null,
