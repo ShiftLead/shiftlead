@@ -38,12 +38,19 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    become policies here.
    **Built:** capabilities, report channels and presets (§4.8): the caller check and the `control` grant,
    `progress` / `findings` with `ao progress` / `ao finding`, and the role presets of `.shiftlead.yml`'s
-   `roles:`; the stop time (`ao until`) and the usage gate (§6 *Usage gate*, TD-100). The manager's mechanical
+   `roles:`; the stop time (`ao until`) and the usage gate (§6 *Usage gate*, TD-100), whose pause and resume
+   are PAUSE's; Start and Wind down (§4.9d *Start and Wind down*), which stand for tdgrind's `on` and `off`,
+   the stop time standing for `off --now`; the worktree sweep (§4.6 *The disk sweep*, TD-1945), which removes
+   the landed worktrees a close leaves; the stall flag, `stalled?` (§4.2, TD-1475); the credential lapse's
+   refusal, a login not signed in starting nothing (§4.9d *The logins, in order*, TD-2060) and its running
+   session moved to the next login (§4.9e, TD-2069); and the stranded-work flag: the card's dirty / unpushed
+   flag (§4.5 screen 1, its measure TD-080) and the Inbox's *exited with unpushed work* row (TD-069). The manager's mechanical
    rules are the home's tick (§6 *Keeping a team running*), and after the cut-over there is no manager
    (§4.9d *There is no manager*); under the first shape, whose code stays until TD-2056, it is a seat on
    call, filled only for a reading no policy makes (§6 rule 3 `team`). The samscrape team runs from the
-   home's settings and its flow (§4.9c, §4.9d). **Not built:** the run window, stall, credential-lapse,
-   exit-reap, worktree-reap, stranded-work and PAUSE policies (§6). **Not done:** the side-by-side window
+   home's settings and its flow (§4.9c, §4.9d). **Not built** (§6): the run window; the
+   stall's one prompt and wrap-up; the credential lapse's send to the running workers when fresh credentials
+   land; the exit reap; a PAUSE a person sets by hand. **Not done:** the side-by-side window
    and its comparison, and the deletion: tdgrind is paused and the shiftlead grinders do its work, but
    `tdgrind.sh` and its cron line are still samscrape's.
 4. **Commands + board.** `.shiftlead.yml` buttons (cmdorc where it fits), command-kind sessions
@@ -52,9 +59,10 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    the board's write-backs: the board rows' Snooze / Done (TD-069 step 3), Reply (TD-142), answers (the
    decide, TD-255) and Have a session do it (TD-1543), on the Inbox and the Repo page, and *Put on the
    board* (TD-140) on the Inbox's FYI rows (a note, a closed question, a trail row); and of the
-   command-kind sessions the record kind and its adapter, with the Sessions filter's `kind:command`.
+   command-kind sessions the record kind and its adapter, with the Sessions filter's `kind:command`;
+   and the stranded-work flags, which phase 3 names.
    **Not built:** the buttons and their command specs, so nothing starts a command run; the Commands page
-   and its tab (§4.5 screen 5); the Resumable page; the Due strip; the stranded-work flags. The Attention
+   and its tab (§4.5 screen 5); the Resumable page; the Due strip. The Attention
    tab is struck (§4.5 screen 7).
 5. **Second adapter.** Gemini CLI, hook-fed with its terminal title as the check (§4.3 *The second
    adapter*, TD-112; designed, built by TD-785 and TD-786), and the adapter conformance suite every
