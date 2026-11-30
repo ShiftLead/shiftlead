@@ -82,7 +82,16 @@ def test_git_info_ahead_of_upstream(tmp_path):
     run("git", "commit", "-q", "-am", "two", cwd=repo)
     info = git_info(repo)
     assert info and info.upstream == "origin/main" and info.ahead == 1 and info.behind == 0 and info.dirty == 0
-    assert git_info(tmp_path / "not-a-repo") is None or True  # a non-repo returns None or a parent's info
+
+
+def test_git_info_is_none_outside_a_checkout(tmp_path, monkeypatch):
+    """What a record's `git`, the `occupancy` reply and `ao org check` rest on (TD-2450)."""
+    # a temp directory under a checkout would answer with its parent's
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert git_info(plain) is None
+    assert git_info(tmp_path / "not-there") is None
 
 
 def test_unpushed_is_one_measure_of_exists_only_on_this_machine(tmp_path):

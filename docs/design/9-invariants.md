@@ -55,7 +55,10 @@
 11. A session **acts on** another session only through the host agent, only with the `control`
     grant on its record, and only when the caller is in the target's `controllers` list (an
     empty list means nobody may act on it; §4.8) — and never when the target is
-    interactive, whatever the list says (invariant 5). Grant and membership are both read from
+    interactive, whatever the list says (invariant 5). **One exception**: a holder of the `permit`
+    grant may `decide` — that RPC alone — on an unattended record's pending prompt without `control`
+    and without being in its `controllers`, never on itself, and a repo's prompts seat on a record
+    of its own repo only (§4.8 *Grants*). Grant and membership are both read from
     the records on every call, so a revoke or a membership edit takes effect on the session's
     next call and neither is cached. Reads are never gated (save a Tools page's tools shell, whose pane reads are the person's, §4.2b), and a person at a terminal or the
     UI is not a session, nor is the person's own shell (§4.8, TD-801). Acting is what changes a

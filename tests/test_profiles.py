@@ -409,6 +409,47 @@ def test_a_login_on_the_tools_default_home_launches_with_no_config_dir(tmp_path,
     assert other.env["CLAUDE_CONFIG_DIR"] == str(tmp_path / ".claude-other")
 
 
+def test_a_login_on_the_target_of_a_linked_default_home_launches_with_no_config_dir(tmp_path, monkeypatch):
+    """TD-2449: the two folders are compared resolved, so a login written as the directory a linked `~/.claude`
+    points to is on the default home too, and its launch sets no `CLAUDE_CONFIG_DIR` (TD-2419's first-run screen)."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    (tmp_path / "real-claude").mkdir()
+    (tmp_path / ".claude").symlink_to(tmp_path / "real-claude")
+    (tmp_path / "logins.yml").write_text(
+        f"logins:\n  claude-code:default: {{folder: {tmp_path / 'real-claude'}, account: claude-code:paul}}\n"
+    )
+    got, _ = profiles.load(tmp_path / "profiles.yml")
+    assert got["default"].config_dir is None
+    with um.patch.object(profiles, "get", lambda name: got[name or "default"]):
+        spec = ClaudeCodeAdapter(binary="claude").launch(
+            profile="default", resume=None, prompt=None, unattended=True, cwd=tmp_path
+        )
+    assert "CLAUDE_CONFIG_DIR" not in spec.env
+
+
+def test_a_login_on_the_home_folder_keeps_it_where_the_environment_names_another(tmp_path, monkeypatch):
+    """TD-2449: the default home is read against this process's environment. Where that holds `CLAUDE_CONFIG_DIR`
+    naming another folder, the other folder is the default, and the login on `~/.claude` keeps its folder: its
+    launch would else set nothing, inherit the variable and run on the other folder's sign-in."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / ".claude-other"))
+    monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)  # in a session the variable is its own launch's: ignored
+    (tmp_path / "logins.yml").write_text(
+        "logins:\n"
+        "  claude-code:default: {folder: ~/.claude, account: claude-code:paul}\n"
+        "  claude-code:other: {folder: ~/.claude-other, account: claude-code:paul}\n"
+    )
+    got, _ = profiles.load(tmp_path / "profiles.yml")
+    assert got["default"].config_dir == tmp_path / ".claude"
+    assert got["other"].config_dir is None, "the folder the environment names is the default home"
+    with um.patch.object(profiles, "get", lambda name: got[name or "default"]):
+        spec = ClaudeCodeAdapter(binary="claude").launch(
+            profile="default", resume=None, prompt=None, unattended=True, cwd=tmp_path
+        )
+    assert spec.env["CLAUDE_CONFIG_DIR"] == str(tmp_path / ".claude")
+
+
 def test_a_login_of_a_tool_that_writes_into_its_home_keeps_its_folder(tmp_path, monkeypatch):
     """TD-2419: an adapter with an `own_home` (Grok's) launches only with a config dir of its own, so a login on its
     default home keeps the folder and meets the launch's own refusal, never a launch with no home."""

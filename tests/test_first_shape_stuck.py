@@ -24,7 +24,8 @@ def _mark(text: str = "cut_over: 2026-12-01\n") -> None:
 
 def _rec(**kw) -> Session:
     base = {"id": "ao-t-w", "name": "w", "kind": "agent", "adapter": "shell", "dir": "/tmp/x", "state": "idle"}
-    return Session(**{**base, "team": "g", "unattended": True, "created": "2026-11-20T00:00:00Z", **kw})
+    fixed = {"created": "2026-11-20T00:00:00Z", "since": "2026-11-20T00:00:00Z"}  # before NOW, never the real clock
+    return Session(**{**base, "team": "g", "unattended": True, **fixed, **kw})
 
 
 @pytest.mark.parametrize(
