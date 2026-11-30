@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-job-pr-5033",
  "branch": "sweep/2026-11-29",
  "pr": 5033,
  "entered_at": "2026-11-29T18:21:09Z",
@@ -16,7 +16,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 3,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
