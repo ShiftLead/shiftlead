@@ -2,17 +2,17 @@
  "id": "TD-2456",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2456",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2456",
  "pr": 5082,
- "entered_at": "2026-11-30T10:22:21Z",
+ "entered_at": "2026-11-30T10:31:35Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "16b957ae7de3f08b5c3e0aa402cb18642e849125",
+   "head": "01c5239dea4b76a5b22aedee4def32d7361ad076",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T10:22:21Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 01c5239. The four changed test files pass (117), but changes are wanted. 1 (blocking). The banner is missing from the main pages in the very case the entry is about. I ran the app at this head against a real host agent with identity: enforce and the channel classification faked. With the UI unknown, GET /, /inbox, /inbox/<mid> and /new answer 400 with raw JSON ({\"detail\":\"identity mismatch: ...\"}): no page, no banner, no cure. With the UI under a session, /inbox and /inbox/<mid> answer 400 (\"<id> cannot read person's inbox\"), again with no banner. /queue, /settings, /help, /spend, /tools, /flows, /briefs, /focus and /transcript draw it; in observe, every page I tried does. The 400s come from reads that are not in identity.READS (or are refused to a session), so they are likely older than this PR, but the entry's Done when (such a UI shows a banner) and the new design text (\"draws a banner on every page\", docs/design/4.8a-identity.md:238) do not hold: a person landing on / or opening the Inbox sees a JSON error. tests/test_ui_who_note.py:44 uses a fake host agent that answers every RPC but whoami with success, so test_every_page_draws_the_banner passes for / and /inbox although the real ones fail. Fix: have a refused page draw the banner (for example a page-GET error handler rendering an HTML page with who_note and the refusal, or those routes tolerating the refused reads), with a test whose fake refuses what a real enforcing agent refuses. 2 (not blocking). The text promises more refusal than there is (ui/common.py:1117 and the session sentence above it; 4.8a-identity.md:240-241 \"every one that changes something from unknown\"). The Focus terminal does not go through the host agent: /term/<sid> (ui/app.py:7294) runs tmux attach from the UI process and only reads `get`. Checked: with the UI unknown under enforce, `send` was refused, while keys sent over /term to an interactive shell ran there (a touch created its file). So typing and the phone's soft keys still reach panes, on the very page that says every changing press is refused; the same holds for another session's terminal under the session wording. Also, before the cut-over, Members Add/Remove (ui/app.py:4892) writes org.yml from the UI process, and only its commit_defs is refused, silently (teamrun._commit; by code, not run). Fix: say that presses through the host agent are refused and that the terminal still takes keys, in the banner and in 4.8a.",
+   "by": "ao-shiftlead-review-td-2456",
+   "to": "build",
+   "head": "01c5239dea4b76a5b22aedee4def32d7361ad076",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2456",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T10:24:45Z",
+    "ended": "2026-11-30T10:31:35Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3055135,
+      "cache_write": 140840,
+      "input": 48,
+      "output": 24737,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4218
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 14947,
+      "cache_read": 1192665,
+      "cache_write": 105774,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8112
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T10:31:35Z"
   }
  ],
  "intent": null,
