@@ -5,22 +5,22 @@
  "object": "5019",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5019",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2418-design",
  "pr": 5019,
- "entered_at": "2026-11-30T09:00:56Z",
+ "entered_at": "2026-11-30T09:11:32Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "a8f3c31991f5cb33de336500d142cefd8640db51",
+   "head": "995326a54300cc40aa9165efb10ee97e8b88ed84",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -52,6 +52,15 @@
    "to": "review",
    "head": "995326a54300cc40aa9165efb10ee97e8b88ed84",
    "at": "2026-11-30T09:00:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at 995326a54300cc40aa9165efb10ee97e8b88ed84. The fixes for findings 1-7 of the a8f3c319 review are in the design and the build entries. Read by refs; no code run. Blocking 1. The search misses words that the rows draw as links. \u00a74.5 screen 6 *Find* and TD-2429 step 2 take a row's refs from \"its text\" (with `about`, `pr` and the id). A passed-up question is drawn from `recommend.question`, not `text`: its lead and its fold go through the renderer (`inbox_row.html` body, `passed_question`; `card_shape`), so TD-2428 links them. `row_find` (inbox.py) holds only `text` and the subject, which for such a row is the question's first paragraph clipped to 80 characters (`mail.heading`). So `#5003` named later in the passer's question is a link on screen that neither the refs nor the visible text finds, against TD-2429's *Done when*. The same wording leaves out an *answered for you* row's quoted question (refs, so `shiftlead#5003` misses it) and a board line's detail block and replies; TD-2429 step 2 does not name ledger rows at all, though their folds are drawn linked, and it takes the repo from `text_repo`, which only mail has. Say that a row's refs come from every field its renderer draws as markdown, read with the repo that field is drawn with, per row kind (ledger rows included), with a test on a passed-up row. 2. The writing rule does not reach flow stage sessions. \u00a74.10 *Where the rule is held* and TD-2427 step 3 name `entry.md`, the briefs under `src/shiftlead/briefs/` carrying either paragraph, and `director.md`. A flow's stage session is started from `briefs/stage.md` plus `flows/<flow>/<stage>.md` (`stage_start.py`); I found neither paragraph in `stage.md` or any flow brief, and `flows/td/build.md` and `flows/build-review/build.md` write `ao msg person`, which is the reason given for adding `director.md`. These sessions write ledger entries, board items and PR bodies, which the design says are \"held to the rule by the brief alone\". `skill.md`, which carries the person-text rule and is what a session with no brief reads (the rule covers a session's chat reply), is not named either. Name `stage.md` or the flow briefs, and `skill.md`, in \u00a74.10 and TD-2427 (its Location and its brief-wording tests), or say why they are left out. Non-blocking 3. The synopsis says numbers \"in anything the pages draw from a session's words become links\". The design links only what goes through `md`, `shaped` and `card_shape`. A steer's default (`inbox_row.html:692`), a recommendation (`_recommends_html`) and an outcome line (`inbox_row.html:416`, where a *done* outcome names its reference) are drawn as plain text, so they are neither linked nor, for an outcome, in the row's refs or find text. \u00a74.10 *Where references are not drawn* does not list them. Link them or list them there and in the synopsis. 4. Known and logged, still not cured, and the board item does not say it: TD-2418's Log notes that the home's stage record may read an answer to 2026-11-29-2d37758e as the answer to the closed question 742febdd. By reading, `answer_move` (`stagerecord.py`) finds no `Go` in that question's answers and falls to *Something else*, which would send the entry back to the design stage. I did not read the record's current state or test it. Clear it before Paul answers, or put one line in the item's context.",
+   "by": "ao-shiftlead-review-job-pr-5019",
+   "to": "build",
+   "head": "995326a54300cc40aa9165efb10ee97e8b88ed84",
+   "at": "2026-11-30T09:11:32Z"
   }
  ],
  "closed_at": null
