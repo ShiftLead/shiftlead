@@ -2,17 +2,18 @@
  "id": "TD-2436",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2436",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2436",
  "pr": 5038,
- "entered_at": "2026-11-30T08:44:44Z",
+ "entered_at": "2026-11-30T08:50:12Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d74dc0ce026c178e2ad610eb4b81f7d7535d656c",
+   "head": "f3f4cb8593398a6e4e7189c8de51e27bfd2d6fae",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -350,6 +351,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T08:44:44Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Review of PR #5038 at f3f4cb859. The entry's Done when is met: the primer names where teams (settings.yml, \u00a74.9d) and protected files (.shiftlead.yml held:, \u00a74.9c) are defined, and states no org.yml review rule. Both findings of the review at d74dc0ce are fixed: the head merges cleanly with main, and the new test fails on main's primer and when the teams pointer or the held: pointer is changed to name org.yml. tests/test_primer.py, test_entry_status_words.py and test_ledger.py pass at the head (112 passed); cadence/precheck is green. 2 findings, neither blocking. 1. docs/briefs/techlead-context.md \u00a76 says the builder's own review is the only read 'in a flow with no review stage'. The design's condition is wider (\u00a74.9c, the merge gate): a route to merge with no review stage that always runs, so an unprotected PR in a flow whose only review stages are only-when: protected-files has just that read too. No built-in flow has that shape. 2. \u00a77's table still has the row 'what is the tick's and what is the manager's; a manager on call is the default', though a format-3 flow has no manager (\u00a74.9c Built-in seats are no part of a flow, \u00a74.9d). It is outside this entry's two passages, and TD-2504 names only \u00a72 and \u00a74; add it there.",
+   "by": "ao-shiftlead-review-td-2436",
+   "to": "protected-read",
+   "head": "f3f4cb8593398a6e4e7189c8de51e27bfd2d6fae",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2436",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T08:46:06Z",
+    "ended": "2026-11-30T08:50:12Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1178172,
+      "cache_write": 101846,
+      "input": 26,
+      "output": 11799,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.761
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 68,
+      "output": 33793,
+      "cache_read": 3770311,
+      "cache_write": 280032,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2123
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T08:50:12Z"
   }
  ],
  "intent": null,
