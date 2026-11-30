@@ -849,6 +849,39 @@ MODE_VIA_WORDS = {
 }
 
 
+# what a view says of its mode, and what Focus draws from it (§4.5 *Focus watches*, TD-2444): the fields the mode
+# switch's answer carries, so the pressing page draws the new mode at the answer however far its events stream runs
+# behind; `mode_at` orders them. `own` and `shell_close` follow the mode, and Hand back clears a passed stop time.
+# `AO.MODE_KEYS` is this list, and a test holds the two equal.
+MODE_KEYS = (
+    "unattended",
+    "mode_at",
+    "mode_by",
+    "mode_via",
+    "mode_act",
+    "mode_title",
+    "mode_place",
+    "mode_confirm",
+    "mode_line",
+    "taken_over",
+    "taken_lead",
+    "taken_at",
+    "taken_tail",
+    "taken_age",
+    "taken_line",
+    "taken_hover",
+    "own",
+    "shell_close",
+    "stop_note",
+    "run_until",
+)
+
+
+def mode_part(v: Mapping[str, Any]) -> dict[str, Any]:
+    """A view's mode fields alone (`MODE_KEYS`), as the mode switch's answer carries them."""
+    return {k: v.get(k) for k in MODE_KEYS}
+
+
 def mode_line(s: Mapping[str, Any], by_id: Mapping[Any, Mapping[str, Any]] | None = None) -> str:
     """Focus's Session card *mode* row (design §4.5 *A taken-over member*, §4.5a, TD-1439): the mode
     word and, on an agent's record, its stamp — *interactive since 14:02 · by you from Focus*; *by* the
