@@ -5,17 +5,17 @@
  "object": "5032",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-5032",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2434",
  "pr": 5032,
- "entered_at": "2026-11-29T17:21:22Z",
+ "entered_at": "2026-11-30T07:38:43Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -43,6 +43,15 @@
    "to": "build",
    "head": "039b176d81201d2387b8bc05797261b9fbed5f2b",
    "at": "2026-11-29T17:21:22Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-5032",
+   "to": "review",
+   "head": "0e25c5520d923093f80248195d71ccc5c78c8b41",
+   "at": "2026-11-30T07:38:43Z"
   }
  ],
  "closed_at": null
