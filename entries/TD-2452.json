@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2452",
+ "holder": null,
  "branch": "td-2452",
  "pr": 5076,
  "entered_at": "2026-11-30T08:03:39Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "f348d8b328747a99922e283bb44adb6c256e7c2c",
+   "head": "c7f0a32c48cbef66ed8d20ef33ffed6e3c8b43e9",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T08:03:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c7f0a32c: ready, no findings. Every TD id in docs/briefs/*.md outside archive/ read in context at the head: all are citations of where a rule came from; none is named as open or off limits (the one open id among them, TD-071 in techlead-context.md, is a citation and is open anyway). TD-003/004/006/008/019/039 are archived Resolved; TD-005 is open with Owner paul, Kind evaluation, which ledger.lane_matches gives no lane. director.md's new pointer exists (design 4.10-messages.md:2139, Two controllers disagree). The lane line differs from main only by the six ids. TD-2519's claims hold (grinder.md:18, designer.md:33, TD-1388 Resolved 2026-11-06, #2997). MERGEABLE on main e3443d340; cadence/precheck success on this head. No code or tests run by me.",
+   "by": "ao-shiftlead-protected-read-td-2452",
+   "to": "merge",
+   "head": "c7f0a32c48cbef66ed8d20ef33ffed6e3c8b43e9",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2452",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T08:04:11Z",
+    "ended": "2026-11-30T08:07:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 367867,
+      "cache_write": 56769,
+      "input": 12,
+      "output": 2801,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3675
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 12,
+      "output": 4089,
+      "cache_read": 376407,
+      "cache_write": 60392,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5065
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T08:07:49Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c7f0a32c48cbef66ed8d20ef33ffed6e3c8b43e9",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
