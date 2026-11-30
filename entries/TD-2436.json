@@ -2,17 +2,17 @@
  "id": "TD-2436",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2436",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2436",
  "pr": 5038,
- "entered_at": "2026-11-30T07:44:18Z",
+ "entered_at": "2026-11-30T07:53:23Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "903e430da6eafc47b99375b528835dca74836625",
+   "head": "d74dc0ce026c178e2ad610eb4b81f7d7535d656c",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -248,6 +248,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T07:44:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of PR #5038 at d74dc0ce026c178e2ad610eb4b81f7d7535d656c. The two passages now say what the entry asks: teams are settings.yml's (\u00a74.9d), protected files are .shiftlead.yml's held: and the flow decides what is read (\u00a74.9c), and the org.yml review rule is gone. Findings 1-3 of the review at 903e430da are fixed and 4 is filed as TD-2504. tests/test_primer.py passes at the head (5 passed). 2 findings, 1 blocking. 1. BLOCKING: the head conflicts with main in docs/briefs/techlead-context.md (\u00a76), since e544a25e8 (TD-2451, #5075) rewrote a sentence inside the paragraph this PR replaces. Keeping this branch's side brings back \"A ledger entry's Status changes in the PR that changes the thing\", and main's tests/test_entry_status_words.py fails on it (checked on a simulated resolution: 1 failed). Cure: rebase on origin/main, keep this PR's new review-stage text and take main's ledger sentence, \"A ledger entry changes in the PR that changes the thing\". Main's \u00a71 wording (Log, Kind, Blocked by) merges cleanly and stays. 2. Not blocking: the new test in tests/test_primer.py does not hold two of the pointers the entry's Fix asks it to hold. Nothing asserts `.shiftlead.yml`: changing the primer's \"The protected files are listed in `.shiftlead.yml`'s top-level `held:`\" to name `~/.shiftlead/org.yml` still gives 5 passed. And the \"`settings.yml`\" assertion already passes on the old text (\u00a72 names it). Cure, in the same rebase: assert the phrases that tie the two together, e.g. \"A team is `settings.yml`'s\" and \"`.shiftlead.yml`'s top-level `held:`\", on whitespace-collapsed text.",
+   "by": "ao-shiftlead-review-td-2436",
+   "to": "build",
+   "head": "d74dc0ce026c178e2ad610eb4b81f7d7535d656c",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2436",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T07:49:10Z",
+    "ended": "2026-11-30T07:53:23Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1713114,
+      "cache_write": 131499,
+      "input": 32,
+      "output": 16627,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0349
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 34,
+      "output": 16763,
+      "cache_read": 1901473,
+      "cache_write": 147598,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1384
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T07:53:23Z"
   }
  ],
  "intent": null,
