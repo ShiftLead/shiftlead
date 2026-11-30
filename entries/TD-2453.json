@@ -2,17 +2,17 @@
  "id": "TD-2453",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2453",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2453",
  "pr": 5077,
- "entered_at": "2026-11-30T09:18:12Z",
+ "entered_at": "2026-11-30T09:24:01Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "aba58f7b6042468da7d6d854fd3f541d7768c178",
+   "head": "ae45354038dcf500a9a1a4bfd4050f0403a4015c",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T09:18:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ae45354038dcf500a9a1a4bfd4050f0403a4015c. The Done when is met: AGENTS.md's section waits on no phase, and the anchor-rule sentence is kept. The hooks and trust-flag sentences match the Claude adapter, and both findings of the 1040a6d34 review and the TD-2505 duplicate are dealt with. 1. (blocking) AGENTS.md, Building against live sessions: \"The one exception is the seat smoke\" is not so. `pdm run judge <role> --profile <p>` does the same thing: design 4.9b \"A model's fitness, before the role\" gives each case a seat \"launched as the smoke launches one\" on the walk's homes and refusals, and scripts/judge.py:505 calls conformance.scratch_profile(..., smoke=True), which hands back the profile's own config_dir even when other profiles share it (scripts/conformance.py, scratch_profile: the shared-home refusal is skipped under smoke). So it runs the real tool from a scratch home on a seat profile's config dir. The comment above .shiftlead.yml's seats: requires that run before a seat line holding the fact-checker role alone lands, so a builder who reads this file first is told the required step is forbidden. Cure: name both and drop \"the one\", e.g. \"The exceptions are the seat smoke and `pdm run judge`, which run the real tool from a scratch home on the named profile's own config dir (design 4.3 The live smoke, unattended; 4.9b A model's fitness, before the role).\" While rewording, keep \"never the live ones\" about developing and testing a change: a live check still reads the live copy after a promote (design 4.9b \"The live copy is read, never pressed\"). Correct the PR body's \"the one exception\" with it.",
+   "by": "ao-shiftlead-review-td-2453",
+   "to": "build",
+   "head": "ae45354038dcf500a9a1a4bfd4050f0403a4015c",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2453",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T09:20:37Z",
+    "ended": "2026-11-30T09:24:01Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 735069,
+      "cache_write": 101325,
+      "input": 18,
+      "output": 6626,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6186
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 48,
+      "output": 28500,
+      "cache_read": 2669344,
+      "cache_write": 268338,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8923
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T09:24:01Z"
   }
  ],
  "intent": null,
