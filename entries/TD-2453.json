@@ -2,17 +2,17 @@
  "id": "TD-2453",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2453",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2453",
  "pr": 5077,
- "entered_at": "2026-11-30T08:46:54Z",
+ "entered_at": "2026-11-30T08:56:13Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "1040a6d34bcd6a4a64807eb82bc1127ca52fdda4",
+   "head": "aba58f7b6042468da7d6d854fd3f541d7768c178",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T08:46:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at aba58f7b6, against origin/main 6bd84a5d5 (merges cleanly). The AGENTS.md work meets the Done when: no rule in it waits on a built phase, the phase 1 heading and success-test gate are gone, the anchor-rule sentence is kept. The hooks and trust-flag sentences match the Claude adapter (launch, write_hooks_file, pretrust), and look_home.py does make and remove a scratch home, a scratch CLAUDE_CONFIG_DIR, a private tmux server and a port. The earlier review's two findings are fixed. The TD-1991 note matches the test's lines, the sweep code and the red status at fe19e1d30. 1. (blocking) docs/ledger/TD-2527.md duplicates TD-2505, which reached main with #5039 after this head was pushed. TD-2505's third item is the same test, tests/test_ledger_writes.py::test_no_code_writes_ledger_text_by_its_own_file_handling, ended by the same 120 s timeout on a busy machine, with its own Fix. Merging leaves two open grinder build entries for one defect, so two sessions can pick them and rewrite the same test. Cure: rebase; keep one. Carry TD-2527's profile finding, Fix and under-25 s bound for that test into TD-2505 with ledger.py, then take TD-2527 out of the PR (or archive it as superseded by TD-2505), and update the PR body's \"Files TD-2527\" line. 2. (not blocking) AGENTS.md, Building against live sessions: \"Develop and test against a scratch home and a throwaway profile config dir, never the live ones\" is wider than the design. The seat smoke (design 4.3, \"The live smoke, unattended\"; also the comment above .shiftlead.yml's seats:) uses a scratch home but runs the real tool on a seat profile's own config_dir, which live seats share, and a builder who changes an adapter, a role's brief or a seat's profile is to run it. Name that exception, e.g. \"... never the live ones, except where design 4.3's seat smoke runs on a seat's own profile\". 3. (not blocking) TD-2527 Why: ast.get_source_segment does not split the whole module's source on each call on kmaster's Python 3.13.3; it calls _splitlines_no_ff(source, maxlines=end_lineno+1), so it splits from the top to the unit's end. The proposed fix still holds; correct the sentence in whatever text is carried into TD-2505.",
+   "by": "ao-shiftlead-review-td-2453",
+   "to": "build",
+   "head": "aba58f7b6042468da7d6d854fd3f541d7768c178",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2453",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T08:52:01Z",
+    "ended": "2026-11-30T08:56:13Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1312254,
+      "cache_write": 150194,
+      "input": 22,
+      "output": 13476,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.998
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 12039,
+      "cache_read": 1007005,
+      "cache_write": 114164,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7785
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T08:56:13Z"
   }
  ],
  "intent": null,
