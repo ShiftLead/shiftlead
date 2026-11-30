@@ -2,17 +2,17 @@
  "id": "TD-2433",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2433",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2433",
  "pr": 5031,
- "entered_at": "2026-11-30T04:48:21Z",
+ "entered_at": "2026-11-30T05:09:10Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 2,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4a2f18159548b919c9a67591ab708429d03c89e8",
+   "head": "bc1ada76b6a734d1e508377f56d29504bffa4c4f",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -350,6 +350,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T04:57:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at bc1ada76b6a734d1e508377f56d29504bffa4c4f. Three findings, two blocking. The cited entries I read are archived as the text says, and the phase 1, 2 and 5 moves, the board write-backs and the tdgrind paragraph showed nothing wrong. The unbuilt policy lists do not meet the Done when (each Built and Not built agrees with the archive and the code). 1 (blocking) docs/design/7-phases.md phase 3: this PR adds \"worktree-reap\" to Not built, and it is built. TD-1945 (Resolved 2026-11-19, PR #4189), widened by TD-2103 (PR #4420): the host agent's hourly sweep calls _sweep_worktrees (src/sessionorc/agent_tick.py), and src/sessionorc/worktreesweep.py removes each landed, clean, idle, unlocked, old-enough worktree of a registered repo, using the tests of reap_worktrees.sh. That is the \"generalized form\" for \"the rest\" that section 6's Worktree reap sentence asks for, and section 4.6 The disk sweep describes it as running. Section 6's \"Not built\" there is stale: open entry TD-2480, in this PR's own tree, says exactly this. Fix: take worktree-reap out of Not built, name it under Built (section 4.6, TD-1945), and correct the third line of docs/history/TD-2433.md, which says Not built gains it. 2 (blocking) phase 3 \"stranded-work ... policies\" and phase 4 \"Not built: ... the stranded-work flags\": the flag section 6 describes (a session idle or exited with a dirty tree or unpushed commits is flagged in the team) is on screen. src/shiftlead/ui/cards.py sets \"dirty \u00b7 N unpushed\" on idle, exited, stalled? and needs-you records and templates/card.html draws it (tests/test_ui.py, tests/test_ui_org.py; section 4.5 \"The dirty / unpushed flag sits at the right\"; TD-080), and the Inbox draws an \"exited with unpushed work\" row (ui/inbox.py, TD-069). Fix: say the card flag and the Inbox row are built and drop stranded-work from both Not built lists, or, if something more is meant by the flag, name the missing part. 3 (not blocking) phase 3 \"stall\" under Not built: the flag half is built (TD-1475, _stall_check sets stalled?); only the prompt and the wrap-up are not. Open entry TD-2481 says the same of section 6. Fix: say which half is missing.",
+   "by": "ao-shiftlead-review-td-2433",
+   "to": "build",
+   "head": "bc1ada76b6a734d1e508377f56d29504bffa4c4f",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2433",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T05:01:00Z",
+    "ended": "2026-11-30T05:09:10Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 4239049,
+      "cache_write": 198798,
+      "input": 54,
+      "output": 21617,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8593
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 104,
+      "output": 47258,
+      "cache_read": 5732433,
+      "cache_write": 412140,
+      "turns": 52,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2678
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T05:09:10Z"
   }
  ],
  "intent": null,
