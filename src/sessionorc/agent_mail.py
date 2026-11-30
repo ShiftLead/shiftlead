@@ -2378,7 +2378,9 @@ class MailMixin:
                         self._save(r)
                 raise RpcError(
                     f"thread {root} is at its bound of {limit} entries ({', '.join(at_bound)}): the send is "
-                    f"refused — write the user_attention.md line yourself, with the thread attached (design §4.10)"
+                    f"refused — ask the person, naming the thread's root {root} (`ao msg person --kind ask`), and "
+                    f"write the ruling as a `reply` on the thread; two peers ask their own team's techlead seat "
+                    f"first, where it has one (design §4.10)"
                 )
             return
         limit = mail.PAIR_BOUND
@@ -2409,8 +2411,9 @@ class MailMixin:
                     self._save(r)
                 raise RpcError(
                     f"{x} and {y} have exchanged {limit} messages replying to nothing inside "
-                    f"{mail.PAIR_WINDOW}: the send is refused — write the user_attention.md line yourself "
-                    f"(design §4.10)"
+                    f"{mail.PAIR_WINDOW}: the send is refused — ask the person, naming both ends "
+                    f"(`ao msg person --kind ask`), and write the ruling as a `reply` on the message it rules on; "
+                    f"two peers ask their own team's techlead seat first, where it has one (design §4.10)"
                 )
 
     def _person_holds(self, msg_id: str) -> list[MailEntry]:

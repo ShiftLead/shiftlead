@@ -227,6 +227,14 @@ async def test_an_ask_is_closed_by_its_first_reply_uncounted_and_expires_on_its_
             await person.call("kill", id=sid)
 
 
+def _asks_the_person_never_the_board(refusal: str) -> None:
+    """A refusal at a thread or pair bound names §4.10's road, the person (two peers their techlead seat first), and
+    never the board, which is the full person inbox's alone (TD-2455)."""
+    assert "ask the person" in refusal and "ao msg person --kind ask" in refusal
+    assert "the ruling as a `reply`" in refusal and "techlead seat first" in refusal
+    assert "user_attention" not in refusal and "board" not in refusal
+
+
 async def test_the_exchange_bound_refuses_and_marks_both_sides_and_a_person_resets_it(agent, tmp_path, monkeypatch):
     """Design §4.10 "A bounded exchange": past the bound the send is refused naming the bound and
     the thread, `bound_hit` is written on every record holding it, a copy recipient's tally never
@@ -250,6 +258,8 @@ async def test_the_exchange_bound_refuses_and_marks_both_sides_and_a_person_rese
             with pytest.raises(AgentError, match="at its bound of 2") as e:
                 await ld.call("msg", text="then Y", kind="reply", reply_to=done["id"])
             assert root["id"] in str(e.value)
+            _asks_the_person_never_the_board(str(e.value))
+            assert f"naming the thread's root {root['id']}" in str(e.value)
             for sid in (lead, lead2, worker):
                 assert (await person.call("get", id=sid))["threads"][root["id"]]["bound_hit"] is True
                 assert (await person.call("get", id=sid))["mail"]["bound_hit"] == [root["id"]]
@@ -269,8 +279,9 @@ async def test_the_exchange_bound_refuses_and_marks_both_sides_and_a_person_rese
             # the root note above was one, in either direction
             await w.call("msg", to=lead, text="ping 1")
             assert (await person.call("get", id=worker))["threads"][f"pair:{lead}"]["count"] == 2
-            with pytest.raises(AgentError, match="replying to nothing"):
+            with pytest.raises(AgentError, match="replying to nothing") as e:
                 await ld.call("msg", to=worker, text="ping 2")
+            _asks_the_person_never_the_board(str(e.value))
             assert (await person.call("get", id=lead))["threads"][f"pair:{worker}"]["bound_hit"] is True
             # the window rolls: old entries fall out and the pair may talk again
             monkeypatch.setattr(mail, "PAIR_WINDOW", timedelta(seconds=0))
