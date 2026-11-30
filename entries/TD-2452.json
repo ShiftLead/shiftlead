@@ -2,17 +2,18 @@
  "id": "TD-2452",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2452",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2452",
  "pr": 5076,
- "entered_at": "2026-11-30T07:29:53Z",
+ "entered_at": "2026-11-30T07:35:05Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "f348d8b328747a99922e283bb44adb6c256e7c2c",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f348d8b328747a99922e283bb44adb6c256e7c2c",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T07:29:53Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f348d8b: the two edits are right, but the head no longer merges. 1 blocking: PR #5075 (TD-2451) merged to main (e544a25e8) and rewrote the same lane line of docs/briefs/grinder-ao-1.md; GitHub reports #5076 CONFLICTING and git merge-tree of origin/main (5accb8b) with f348d8b conflicts in that file. Rebase on origin/main and keep both edits: main's wording 'any entry whose design round has not landed (its Kind is design-first, or its Blocked by carries the rounds decision (paul) gate)' with the six ids TD-003/008/005/006/019/004 dropped; the head's own 'whose status says' wording is what TD-2451 removed, so it must not come back. The rebased head is a new commit on a held path and needs its precheck and read again. Checked and sound at f348d8b: TD-003/004/006/008/019/039 are archived, TD-005 is open with Owner paul; design 4.10 carries the heading Two controllers disagree; every other id in docs/briefs/*.md is a citation of where a rule came from (the one open one, TD-071 in techlead-context.md, is cited for a rule, not as open); the ledger archive of TD-2452 is well formed. 1 non-blocking: docs/briefs/archive/td036-migration.md line 75 still calls TD-039 an open question; it is a retired brief no session is started from and outside the entry's Location, so leave it or fix it in passing.",
+   "by": "ao-shiftlead-protected-read-td-2452",
+   "to": "build",
+   "head": "f348d8b328747a99922e283bb44adb6c256e7c2c",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2452",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T07:32:03Z",
+    "ended": "2026-11-30T07:35:05Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 148340,
+      "cache_write": 46399,
+      "input": 6,
+      "output": 1985,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0644
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T07:35:05Z"
   }
  ],
  "intent": null,
