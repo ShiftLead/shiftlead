@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import pytest
+from conftest import git_env
 
 from sessionorc import adapters, cadence, mail, start_hooks
 from sessionorc.start_hooks import NO_LAUNCHER, PIN_FAILED, START_HOOKS_TIMED_OUT
@@ -56,7 +57,7 @@ def _stub(tmp_path: Path) -> Path:
 
 
 def _env(path: str, **more: str) -> dict[str, str]:
-    return {"PATH": path, "HOME": os.environ.get("HOME", "/"), **more}
+    return {**git_env(), "PATH": path, **more}
 
 
 def _alive(pid: int) -> bool:

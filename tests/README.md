@@ -50,7 +50,9 @@ before, so a test may lean on no other test's leftovers, and a wait bounds an ev
   temp directories, which no real session occupies, so this is harmless but not isolated.
 - No global git config is needed: `pytest_sessionstart` in `tests/conftest.py` points `GIT_CONFIG_GLOBAL` at
   a file in the run's base temp naming a fixed `user.name` and `user.email` (TD-2447), which subprocess agents
-  and tmux panes inherit; the runner's `~/.gitconfig` is not read. `test_gitinfo` sets its own identity per repo too.
+  and tmux panes inherit in place of the runner's `~/.gitconfig` (the system's git config is still read). A test that
+  builds a git environment from scratch starts it from conftest's `git_env()`, or git reads the runner's file again.
+  `test_gitinfo` sets its own identity per repo too.
 - `TestClient` keeps a portal thread alive, so `ptyprocess`'s `forkpty()` in the `/term` tests
   runs in a multi-threaded process and Python warns it may deadlock the child. The child only
   execs `tmux attach`, so the exposure is accepted and the warning is filtered in

@@ -372,11 +372,22 @@ def make_git_template(base: Path) -> Path:
 
 def make_git_config(base: Path) -> Path:
     """The run's own global git config (TD-2447): a fixed `user.name` and `user.email` and nothing else, so a `git
-    commit` in a test's checkout, or in the code it drives, needs no identity of the runner's and reads none of the
-    runner's other git settings. A test of a missing identity points `GIT_CONFIG_GLOBAL` elsewhere itself."""
+    commit` in a test's checkout, or in the code it drives, needs no identity of the runner's and reads nothing of their
+    `~/.gitconfig` (the system's config is still read). A test of a missing identity points `GIT_CONFIG_GLOBAL`
+    elsewhere itself."""
     config = base / "gitconfig"
     config.write_text("[user]\n\tname = shiftlead tests\n\temail = tests@shiftlead.invalid\n")
     return config
+
+
+def git_env() -> dict[str, str]:
+    """What a git call's environment built from scratch takes from this run's: `PATH`, `HOME` and the run's own
+    global git config, without which git reads the runner's `~/.gitconfig` again (TD-2447)."""
+    return {
+        "PATH": os.environ["PATH"],
+        "HOME": os.environ.get("HOME", "/tmp"),
+        "GIT_CONFIG_GLOBAL": os.environ["GIT_CONFIG_GLOBAL"],
+    }
 
 
 def _mark_run(config: pytest.Config, base: Path) -> None:

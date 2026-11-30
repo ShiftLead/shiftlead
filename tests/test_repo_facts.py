@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from conftest import park_ticks, repo_ledger
+from conftest import git_env, park_ticks, repo_ledger
 
 from sessionorc import hosts, ledger, modes, paths, reports
 from sessionorc import ledgerboard as lb
@@ -113,13 +113,7 @@ def _git(root: Path, *args: str, when: datetime | None = None) -> None:
     env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
     if when:
         env |= {"GIT_AUTHOR_DATE": when.isoformat(), "GIT_COMMITTER_DATE": when.isoformat()}
-    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, env={**_path_env(), **env})
-
-
-def _path_env() -> dict[str, str]:
-    import os
-
-    return {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/tmp")}
+    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, env={**git_env(), **env})
 
 
 def _commit(root: Path, text: str, when: datetime, subject: str = "ledger") -> None:

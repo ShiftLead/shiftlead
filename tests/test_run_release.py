@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import make_git_template
+from conftest import git_env, make_git_template
 
 HERE = Path(__file__).parent
 PASSES = "def test_ok(tmp_path):\n    (tmp_path / 'f').write_text('x')\n"
@@ -72,6 +72,14 @@ def test_a_repo_from_the_template_has_no_sample_hooks_and_keeps_what_tests_write
     assert not list((repo / ".git").rglob("*.sample"))
     assert (repo / ".git" / "hooks").is_dir()
     assert (repo / ".git" / "info" / "exclude").is_file()
+
+
+def test_this_runs_git_reads_its_own_identity_not_the_runners():
+    """TD-2447: on a machine with a `~/.gitconfig`, as every precheck's has, only this notices the run's own gone."""
+    for env in (None, git_env()):
+        argv = ["git", "config", "--global", "user.email"]
+        got = subprocess.run(argv, check=True, capture_output=True, text=True, env=env)
+        assert got.stdout.strip() == "tests@shiftlead.invalid"
 
 
 def test_this_runs_git_init_uses_the_small_template(tmp_path):

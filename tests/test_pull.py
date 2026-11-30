@@ -4,13 +4,12 @@ outcome a reading under `pulls` on `host`, and `repos.<repo>.pull: false` leavin
 
 from __future__ import annotations
 
-import os
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from conftest import park_ticks
+from conftest import git_env, park_ticks
 
 from sessionorc import adapters, hosts, promote, settings
 from sessionorc.adapters import ExternalSession
@@ -22,7 +21,7 @@ NOW = datetime(2026, 10, 2, 12, 0, tzinfo=UTC)
 
 
 def _git(root: Path, *args: str) -> str:
-    env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/tmp"), **GIT_ENV}
+    env = {**git_env(), **GIT_ENV}
     cp = subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True, env=env)
     return cp.stdout.strip()
 

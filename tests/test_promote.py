@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from conftest import park_ticks
+from conftest import git_env, park_ticks
 
 from sessionorc import hosts, promote
 from sessionorc.client import AgentError, LocalClient
@@ -27,7 +27,7 @@ GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAM
 
 
 def _git(root: Path, *args: str) -> str:
-    env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/tmp"), **GIT_ENV}
+    env = {**git_env(), **GIT_ENV}
     cp = subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True, env=env)
     return cp.stdout.strip()
 
@@ -939,7 +939,7 @@ def _merge_at(root: Path, name: str, when: datetime) -> str:
     (root / name).write_text(name)
     _git(root, "add", "-A")
     stamp = when.isoformat()
-    env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/tmp"), **GIT_ENV}
+    env = {**git_env(), **GIT_ENV}
     env |= {"GIT_COMMITTER_DATE": stamp, "GIT_AUTHOR_DATE": stamp}
     subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", name], check=True, capture_output=True, env=env)
     _git(root, "push", "-q", "origin", "main")
@@ -1661,7 +1661,7 @@ def _dated(root: Path, name: str, when: str) -> str:
     """A merge to main committed at `when`, so `ahead_since` can tell commits apart."""
     (root / name).write_text(name)
     _git(root, "add", "-A")
-    env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/tmp"), **GIT_ENV}
+    env = {**git_env(), **GIT_ENV}
     env |= {"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when}
     subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", name], check=True, env=env)
     _git(root, "push", "-q", "origin", "main")
