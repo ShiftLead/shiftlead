@@ -34,6 +34,10 @@ def test_permit_is_a_grant_and_passes_decide_alone():
     gate = mail.act_gate
     assert gate(recs, "d", "decide", {"id": "w"}) is None
     assert mail.by_permit(recs, "d", {"id": "w"}) is True
+    # the gate reads `unattended`, never `supervised` (§4.8 *Grants*, TD-2454)
+    assert recs["w"].supervised is False
+    recs["w"].supervised = True
+    assert gate(recs, "d", "decide", {"id": "w"}) is None
     # a controller holding control answers as before, not by permit
     assert mail.by_permit(recs, "m", {"id": "w"}) is False
     assert mail.by_permit(recs, None, {"id": "w"}) is False  # the person
