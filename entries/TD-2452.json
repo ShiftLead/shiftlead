@@ -2,18 +2,18 @@
  "id": "TD-2452",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2452",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2452",
  "pr": 5076,
- "entered_at": "2026-11-30T07:51:01Z",
+ "entered_at": "2026-11-30T08:03:39Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f348d8b328747a99922e283bb44adb6c256e7c2c",
+   "head": "c7f0a32c48cbef66ed8d20ef33ffed6e3c8b43e9",
    "stage": "review",
    "outcome": "ship"
   },
@@ -199,6 +199,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T07:51:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c7f0a32c: ready, no findings. Done when holds for every docs/briefs/*.md outside archive/: no ledger id is named as open or off limits (the other ids are citations). TD-003/004/006/008/019 and TD-039 are archived. TD-005 stays out of a grinder's lane without its id: Kind evaluation matches no lane (ledger.lane_matches), ao repo flags it, and the grinder template says an entry whose Owner is not your lane's is not yours. Design \u00a74.10 has Two controllers disagree and \u00a710 marks the question answered. The lane line differs from main only by the six ids. TD-2519's claims hold (grinder.md:18, designer.md:33, TD-1388 resolved in #2997). Merges cleanly with main e3443d340; cadence/precheck is success on this head. No code or tests run by me.",
+   "by": "ao-shiftlead-review-td-2452",
+   "to": "protected-read",
+   "head": "c7f0a32c48cbef66ed8d20ef33ffed6e3c8b43e9",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2452",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T07:55:29Z",
+    "ended": "2026-11-30T08:03:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1218579,
+      "cache_write": 107641,
+      "input": 28,
+      "output": 14838,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8227
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 38,
+      "output": 18801,
+      "cache_read": 2326031,
+      "cache_write": 154902,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2729
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T08:03:39Z"
   }
  ],
  "intent": null,
