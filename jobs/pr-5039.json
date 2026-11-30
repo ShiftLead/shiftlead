@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5039",
+ "holder": null,
  "branch": "td-2438-glossary-built-in-seats",
  "pr": 5039,
- "entered_at": "2026-11-30T08:38:11Z",
+ "entered_at": "2026-11-30T08:43:02Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
   "review:ship": 1
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "8ac5e3f6b8eb3e303a7e9c6e7310ceaf071a1446",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8ac5e3f6b8eb3e303a7e9c6e7310ceaf071a1446",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -62,7 +67,21 @@
    "to": "protected-read",
    "head": "8ac5e3f6b8eb3e303a7e9c6e7310ceaf071a1446",
    "at": "2026-11-30T08:38:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 8ac5e3f6b8eb. Ready. The glossary's built-in seat entry names the five seats of builtinstore.SEATS (tech lead, prompts seat, board answers, pull requests nobody holds, sweeper) and no manager, which is the entry's Done when; the prompts seat's gloss is design \u00a74.9c's own words. The new test, replayed by refs, passes on the head's glossary, fails on main's (no prompts seat) and fails when any one seat is dropped. tests/test_builtinstore.py is in test-docs, so a docs-only PR that edits the glossary runs it. TD-2505's cited lines (test_agent.py:1468, test_mail.py:1391 at 39dbb6a78) and the 120 s timeout match the code; TD-1229, TD-2194 and TD-2497 are open entries. TD-2438 stays open under decision (paul), as its Log line says. cadence/precheck is green at this head (an earlier red run there named tests TD-2505 and TD-2497 cover) and the merge into origin/main 81153d107 is conflict-free. 1 finding, minor, not blocking, the same one the review stage raised: the test checks each of the five is present and 'manager' absent, so another sixth name passes (replayed: adding 'director' to the list stays green); comparing the parsed list for equality with SEATS would close it.",
+   "by": "ao-shiftlead-protected-read-job-pr-5039",
+   "to": "merge",
+   "head": "8ac5e3f6b8eb3e303a7e9c6e7310ceaf071a1446",
+   "at": "2026-11-30T08:43:02Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "8ac5e3f6b8eb3e303a7e9c6e7310ceaf071a1446",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
