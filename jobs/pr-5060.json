@@ -5,24 +5,25 @@
  "object": "5060",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5060",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2447",
  "pr": 5060,
- "entered_at": "2026-11-30T11:23:48Z",
+ "entered_at": "2026-11-30T11:37:21Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "08d471f69c2da056eea5533b744772fcf9573a7c",
+   "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -52,6 +53,15 @@
    "to": "review",
    "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
    "at": "2026-11-30T11:23:48Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 48609bc62; the four findings on 08d471f69 are answered. With an empty HOME (env -i, no /etc/gitconfig) the three identity modules, test_pull, test_td_next, test_repo_facts, test_promote, test_start_hooks and test_run_release gave 371 passed, 2 failed: both xdist cases, because the venv used has no pytest-xdist. ruff check and format pass on tests; ledger.py --check --since origin/main has 0 errors; cadence/precheck is green on this head; the merge with main is clean. Not run: the full suite with an empty HOME at this head. Done when is not yet met (TD-2496), and TD-2447 correctly stays open, blocked by it.",
+   "by": "ao-shiftlead-review-job-pr-5060",
+   "to": "protected-read",
+   "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
+   "at": "2026-11-30T11:37:21Z"
   }
  ],
  "closed_at": null
