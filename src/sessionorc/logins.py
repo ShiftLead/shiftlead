@@ -89,7 +89,7 @@ def load(home: Path | None = None) -> dict[str, Any] | None:
     if not p.is_file():
         return None
     try:
-        raw = yamltext.load(p.read_text(encoding="utf-8")) or {}
+        raw = yamltext.load_file(p) or {}
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
         raise LoginError(f"{p} could not be read: {type(e).__name__}") from None
     if not isinstance(raw, dict):

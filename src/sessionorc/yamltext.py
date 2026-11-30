@@ -6,9 +6,19 @@ a problem then reads that one too, never crashing on a RecursionError."""
 
 from __future__ import annotations
 
+import contextlib
+import copy
+import os
+import time
+from pathlib import Path
 from typing import Any
 
 import yaml
+
+# A parsed file is kept once it has stood unwritten this long, so a second write inside one tick of the file system's
+# clock, of the same size, is never read as the first (the reason git re-reads a file as young as its index).
+PARSED_AGE = 2.0
+_parsed: dict[str, tuple[tuple[int, ...], Any]] = {}
 
 
 def load(text: str) -> Any:
@@ -17,3 +27,21 @@ def load(text: str) -> Any:
         return yaml.safe_load(text)
     except RecursionError:
         raise yaml.YAMLError("nested too deeply to read") from None
+
+
+def load_file(path: Path) -> Any:
+    """The file's YAML, parsed again only once the file has changed: a copy of its own for each caller, since callers
+    write into what they are given. The home's own files are read for every account of every built-in seat on every
+    tick, and one parse takes milliseconds (TD-2507). The key is taken from the open file, so it is the key of the
+    bytes read. A file that cannot be read or parsed raises as reading and `load` do, and nothing is kept of it."""
+    with path.open(encoding="utf-8") as f:
+        st = os.fstat(f.fileno())
+        key = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        held = _parsed.get(str(path))
+        if held is not None and held[0] == key:
+            return copy.deepcopy(held[1])
+        doc = load(f.read())
+    if time.time_ns() - max(st.st_mtime_ns, st.st_ctime_ns) > PARSED_AGE * 1e9:
+        with contextlib.suppress(RecursionError):  # nested too deeply to copy: parsed each time, as before
+            _parsed[str(path)] = (key, copy.deepcopy(doc))
+    return doc

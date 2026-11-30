@@ -649,6 +649,7 @@ def answered_hold(
     entries: Mapping[str, Mapping[str, Any]] | None = None,
     live: Mapping[str, str] | None = None,
     asker_repo: Mapping[str, str] | None = None,
+    lines: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     """A `decision (paul)` member whose question the person has answered, while its asker acts on the answer
     (§4.4 *The card's status*, TD-1316): `{mid, asker, kind, closed_at, outcome}` of the newest such question
@@ -671,7 +672,9 @@ def answered_hold(
     mail = _mail_hold(member, questions, states, refs_open, now, asker_repo)
     if mail is not None or boards is None:
         return mail  # a mail question that holds wins (§4.4 *The card's status*, TD-1368)
-    return board_hold(member, boards, refs_open, now, claims=claims or {}, entries=entries or {}, live=live or {})
+    return board_hold(
+        member, boards, refs_open, now, claims=claims or {}, entries=entries or {}, live=live or {}, lines=lines
+    )
 
 
 def _mail_hold(
@@ -1251,6 +1254,7 @@ def board_hold(
     claims: Mapping[str, str],
     entries: Mapping[str, Mapping[str, Any]],
     live: Mapping[str, str],
+    lines: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     """A `decision (paul)` member the person answered on the board (§4.4 *The card's status*, *A question the
     person answered on the board holds the member the same way*, TD-1368), or None — it needs the person.
@@ -1275,7 +1279,7 @@ def board_hold(
     me = qid(str(member.get("repo") or ""), str(member.get("id") or ""))
     parent = parent_qid(member)
     today = now.astimezone().date()  # the board's dates are civil dates, local
-    lines = _board_lines(boards)
+    lines = _board_lines(boards) if lines is None else lines
     if covered_by_open_line(member, lines, refs_open):
         return None  # an open undecided line covering the member asks again
     picked: tuple[tuple[Any, ...], dict[str, Any], list[str]] | None = None
@@ -1770,6 +1774,7 @@ def reading(
     restart_homes = {q for sid, q in holder_claims(holds, open_).items() if sid in marked}
     # the open decided lines that hide an entry's item, each with what it covers: a row's ⋯ Lift reads them (TD-1831)
     decided_lines = open_decided_lines(boards, open_, linked, person_only=True)
+    board_lines = _board_lines(boards)  # once for the reading: every `decision` member reads them all (TD-2507)
     # the design PR an item about each entry links (TD-1531), with its synopsis (TD-1536)
     synopses = {n: r.get("synopses") for n, r in rs.by_name.items() if isinstance(r.get("synopses"), Mapping)}
     designs = design_prs(rs.roots, {n: r.get("prs") for n, r in rs.by_name.items()}, open_, archived, synopses)
@@ -1802,6 +1807,7 @@ def reading(
                     entries=open_,
                     live=live,
                     asker_repo=askers,
+                    lines=board_lines,
                 )  # fmt: skip
                 if needs and not mine
                 else None

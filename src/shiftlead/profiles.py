@@ -175,7 +175,7 @@ def load(path: Path | None = None, *, with_logins: bool = True) -> tuple[dict[st
     placeholder = {} if DEFAULT in _names(data) else {DEFAULT: Profile(name=DEFAULT)}
     if not path.is_file():
         return {**placeholder, **kept}, DEFAULT
-    data = yamltext.load(path.read_text(encoding="utf-8")) or {}
+    data = yamltext.load_file(path) or {}
     out: dict[str, Profile] = {}
     for name, raw in (data.get("profiles") or {}).items():
         raw = dict(raw or {})
