@@ -69,8 +69,10 @@ through a per-launch `--settings` layer, never by editing your `settings.json` (
 write the directory's trust flag into the profile's `.claude.json`. Develop and test against a scratch home
 and a throwaway profile config dir, never the live ones: `pdm run python scripts/look_home.py` stands up
 both, with a tmux server and a port of their own, and takes them down (design §4.9b *A UI change is
-verified by its builder*). The one-agent-per-directory anchor rule (design §9 invariant 2) is the same rule
-this repo's cadence enforces on its own checkout (below), and it applies to the sessions ShiftLead creates.
+verified by its builder*). The one exception is the seat smoke, which runs the real tool from a scratch home
+on a seat profile's own config dir (design §4.3 *The live smoke, unattended*). The one-agent-per-directory
+anchor rule (design §9 invariant 2) is the same rule this repo's cadence enforces on its own checkout (below),
+and it applies to the sessions ShiftLead creates.
 
 ## The live copy is promoted, not edited (TD-062, 2026-09-17)
 
