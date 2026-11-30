@@ -535,3 +535,22 @@ def test_a_rehearsal_that_fails_outside_a_step_says_nothing_of_the_homes_changed
     err = capsys.readouterr().err
     assert "ao switch-over move --rehearse failed (the scratch disk is full); nothing of the home's changed" in err
     assert _tree(h) == before and calls == [] and list(scratch.iterdir()) == []
+
+
+def test_undo_with_the_user_systemd_unreachable_names_it_and_starts_nothing(today, monkeypatch, capsys):
+    """Review of #5025 (TD-2420): the agents' stop asks the user's systemd before it stops anything, so where it
+    cannot be asked undo says so and that nothing changed, and starts nothing."""
+    h, calls = today
+    assert cli.main(["switch-over", "move"]) == 0
+    moved = _files(h)
+
+    def stop(**kw):
+        raise sm.SystemdNotAsked("the user's systemd could not be asked: Failed to connect to bus")
+
+    monkeypatch.setattr(sm, "agents_stop", stop)
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    assert cli.main(["switch-over", "undo"]) == 1
+    err = capsys.readouterr().err
+    assert "the user's systemd could not be asked: Failed to connect to bus; nothing changed" in err
+    assert "starting the host agents again" not in err and "stopping the host agents failed" not in err
+    assert calls == ["stop", "start"] and _files(h) == moved

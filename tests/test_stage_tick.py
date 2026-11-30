@@ -343,8 +343,6 @@ def test_the_pass_writes_a_started_teams_tech_lead_and_its_repos_sweeper_through
     """After the audits, the pass writes the built-in tech lead of a started team and, while the sweep switch is on,
     its repo's sweeper, and, the org having no director, its repo's prompts seat, each through the `call` the home
     gives it; the switch is read only while a team is started (§4.9d *How each one runs*, TD-2065)."""
-    from types import SimpleNamespace
-
     from shiftlead import org as orgmod
     from shiftlead import teams
 
@@ -352,14 +350,9 @@ def test_the_pass_writes_a_started_teams_tech_lead_and_its_repos_sweeper_through
     seat.mkdir()
     (seat / "rules.md").write_text("THE REPO RULES\n")
     (seat / ".shiftlead.yml").write_text("roles: {techlead: {brief: rules.md}, sweeper: {brief: rules.md}}\n")
-    team = SimpleNamespace(name="t", repo="r", members=[])
-    org = SimpleNamespace(
-        checkout=lambda _repo, _host: str(seat),
-        roles={},
-        project_of=lambda repo: repo,
-        checkouts={"r": str(seat)},
-        teams={"t": team},
-    )
+    # the org file defines the team and names its checkout here (TD-2417: the setting's repo and host win, the path
+    # the org file names stands)
+    org = orgmod.Org(teams={"t": orgmod.TeamDef(name="t", repo="r")}, checkouts={"r": {"h": seat}})
     monkeypatch.setattr(orgmod, "load", lambda: org)
     monkeypatch.setattr(teams, "_person", lambda *_a: ([], False))
     real = stage_tick.stage_pass.repo_pass  # the teams' pass over no flow, so it starts no stage
@@ -378,8 +371,12 @@ def test_the_pass_writes_a_started_teams_tech_lead_and_its_repos_sweeper_through
 
     started = {"t": {"started": {"since": "2026-11-25T00:00:00Z", "by": "person"}}}
     a_pass(root, Kept(), host_teams=started, call=call)
-    made = [(p["builtin"], p["name"]) for m, p in calls if m == "create"]
-    assert made == [("techlead", "techlead-t"), ("sweeper", "sweeper-r"), ("prompts", "prompts-r")]
+    made = [(p["builtin"], p["name"], p["dir"]) for m, p in calls if m == "create"]
+    assert made == [
+        ("techlead", "techlead-t", str(seat)),
+        ("sweeper", "sweeper-r", str(seat)),
+        ("prompts", "prompts-r", str(seat)),
+    ]
     assert [m for m, _ in calls].count("sweep_switch") == 1
     calls.clear()
     a_pass(root, Kept(), host_teams=None, call=call)
@@ -428,6 +425,52 @@ def test_a_switched_team_no_definition_names_gets_its_seats_and_its_stages(
     org = orgmod.with_switched(orgmod.load(), {"t": TEAM}, root, "h")
     stage_tick._reach(call, root, TEAM, "h", Kept(), "t", lambda: org, {})
     assert reached == ["t"], "the team's stages reach a launch, not the no-op of a team no definition names"
+
+
+@pytest.mark.unit
+def test_a_switched_team_on_a_node_gets_its_seats_on_the_nodes_registered_checkout(
+    root: Path, tmp_path: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A switched team placed on a node whose checkout `org.yml` does not name has its built-in seats written on the
+    node's one registered checkout of the repo, which the pass's `checkouts` holds (§4.9d *A switched team is its
+    setting*, TD-2417). Before, the repo's checkout was filled on the home alone, so every seat failed *no checkout*."""
+    from shiftlead import org as orgmod
+    from shiftlead import teams
+
+    node = tmp_path / "node" / "r"
+    node.mkdir(parents=True)
+    (node / "rules.md").write_text("THE REPO RULES\n")
+    (node / ".shiftlead.yml").write_text("roles: {techlead: {brief: rules.md}, sweeper: {brief: rules.md}}\n")
+    monkeypatch.setattr(orgmod, "load", lambda: orgmod.Org(path=root / "org.yml"))
+    monkeypatch.setattr(teams, "_person", lambda *_a: ([], False))
+    real = stage_tick.stage_pass.repo_pass
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", lambda s, st, _flows, *a, **k: real(s, st, {}, *a, **k))
+    monkeypatch.setattr(stage_tick, "_audits", lambda *_a: ())
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    def call(method: str, **params: Any) -> Any:
+        calls.append((method, params))
+        if method == "sweep_switch":
+            return {"on": True, "every": "7d", "off": []}
+        if method == "name_check":
+            return {"verdict": "free"}
+        assert method == "create", method
+        return {"id": f"ao-r-{params['name']}"}
+
+    started = {"t": {"started": {"since": "2026-11-29T00:00:00Z", "by": "person"}}}
+    on_node = {"t": {**TEAM, "host": "n"}}
+    held = {"h": [str(root)], "n": [str(node)]}
+    a_pass(root, Kept(), teams=on_node, host_teams=started, call=call, checkouts=held)
+    made = [(p["name"], p["dir"], p.get("host")) for m, p in calls if m == "create"]
+    assert made == [("techlead-t", str(node), "n"), ("sweeper-r", str(node), "n"), ("prompts-r", str(node), "n")]
+    calls.clear()
+    two = {"h": [str(root)], "n": [str(node), str(tmp_path / "again" / "r")]}
+    a_pass(root, Kept(), teams=on_node, host_teams=started, call=call, checkouts=two)
+    assert [m for m, _ in calls if m == "create"] == [], "a node holding two checkouts names none: no seat is written"
+    calls.clear()
+    a_pass(root, Kept(), teams=on_node, host_teams=started, call=call, checkouts=two, registries={"n": [str(node)]})
+    made = [(p["name"], p["dir"]) for m, p in calls if m == "create"]
+    assert made[0] == ("techlead-t", str(node)), "the node's registry's one checkout is read before its sessions' repos"
 
 
 def _director_pass(root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

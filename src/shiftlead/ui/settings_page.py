@@ -678,6 +678,7 @@ def switched_team(show: Mapping[str, Any], tools: Mapping[str, Any] | None) -> d
         "word": _switched_word(show.get("head") or {}),
         "running": (show.get("head") or {}).get("word") == "running",
         "cannot_run": show.get("cannot_run"),
+        "no_precheck": show.get("no_precheck"),
         "note": show.get("note"),
         "unread": show.get("unread"),
         "builtins": show.get("builtins"),
