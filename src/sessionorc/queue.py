@@ -14,6 +14,7 @@ person inbox's classification.
 
 from __future__ import annotations
 
+import functools
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import UTC, date, datetime, timedelta
@@ -58,9 +59,15 @@ TD_REF = re.compile(r"(?<![\w-])(?:([\w.-]+(?:/[\w.-]+)*)#)?TD-(\d+)\b")
 
 def refs(text: Any) -> list[str]:
     """The entries a text names, in order, each once: `TD-n` with its number as the ledger writes it, and an
-    origin path's `<repo>` lowercased, as ledgerboard compares it (TD-1371)."""
+    origin path's `<repo>` lowercased, as ledgerboard compares it (TD-1371). A list of the caller's own."""
+    return list(_refs(str(text or "")))
+
+
+@functools.lru_cache(maxsize=4096)
+def _refs(text: str) -> tuple[str, ...]:
+    """`refs`' reading: the Queue reads the same board lines and mail on every tick, so each text is searched once
+    while it is among the last few thousand (TD-2507)."""
     seen: list[str] = []
-    text = str(text or "")
     for m in TD_REF.finditer(text):
         repo, n = m.group(1) or "", m.group(2)
         if repo and m.start(1) and text[m.start(1) - 1] == "/":
@@ -69,7 +76,7 @@ def refs(text: Any) -> list[str]:
         ref = f"{repo}#TD-{int(n):03d}" if repo else f"TD-{int(n):03d}"
         if ref not in seen:
             seen.append(ref)
-    return seen
+    return tuple(seen)
 
 
 # a completed card's entry in `card_index`, keyed `kept:<ref>` so no open card's lookup meets it: only an item that

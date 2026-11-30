@@ -443,6 +443,16 @@ def test_part_of_edge_cases_a_cycle_the_tops_archived_parent_and_a_card_of_waiti
     ]
 
 
+def test_refs_gives_each_caller_a_list_of_its_own_and_searches_a_text_once():
+    """TD-2507: a text is searched once, and no caller's write reaches another's."""
+    queue._refs.cache_clear()
+    first = queue.refs("TD-7 and a#TD-8")
+    first.append("other")
+    assert queue.refs("TD-7 and a#TD-8") == ["TD-007", "a#TD-008"]
+    assert queue._refs.cache_info().misses == 1 and queue._refs.cache_info().hits == 1
+    assert queue.refs(None) == [] and queue.refs(7) == []
+
+
 def test_an_origin_path_ref_finds_its_card(tmp_path):
     """TD-1371: `refs` reads a `<repo>` that is an origin path, lowercased; the reading carries each repo's
     origin path, so the card index answers `o/a#TD-n` as it answers `a#TD-n`; `_Repos` resolves exact first."""

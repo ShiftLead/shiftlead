@@ -189,7 +189,10 @@ class SettingsMixin:
         account's rows the gate's (`_gate_windows`), projected past `max_age` as the gate reads them."""
         doc, amounts = settings_mod.reserves(whole), settings_mod.amounts(whole)
         keys = {str(k) for k in raw if settings_mod.account_key(k)}
-        keys |= {k for p in self._gate_profiles() if (k := self._account_key(p)) is not None}
+        # each profile's account resolved once for the reading: `_account_on` asks it of every profile for every key
+        # (TD-2507)
+        known = {p: self._account_key(p) for p in self._gate_profiles()}
+        keys |= {k for k in known.values() if k is not None}
         keys |= set(self._usage_remote_keys.values())
         keys |= {k for accts in self._spend_named.values() for k in accts}
         records = [*self.sessions.values(), *(r for recs in self.remote.values() for r in recs.values())]
@@ -201,7 +204,7 @@ class SettingsMixin:
         )
         out: dict[str, Any] = {}
         for key in sorted(keys):
-            on = self._account_on(key)
+            on = self._account_on(key, known)
             if key == bare and "" not in on:
                 on[""] = "metered" if self._is_metered("") else "subscription"  # as `_account_on` bills a record's
             names, bills = sorted(on), set(on.values())
@@ -1551,10 +1554,12 @@ class SettingsMixin:
             "unchecked": windows is None,
         }
 
-    def _account_on(self, key: str) -> dict[str, str]:
+    def _account_on(self, key: str, known: dict[str, str | None] | None = None) -> dict[str, str]:
         """The profiles on the account `key`, each to its billing (§6 *The profiles on an account*): those
         its adapter's `profiles()` lists on it, those a record here or on a node runs under that resolve to
-        it, and those a node's usage or spend call named under it (a node's spend is metered)."""
+        it, and those a node's usage or spend call named under it (a node's spend is metered). `known` are the
+        profiles' account keys a caller reading several accounts has resolved, and is added to."""
+        known = {} if known is None else known
         out: dict[str, str] = {}
         name, account = key.split(":", 1)
         if adapters.has_agent(name):
@@ -1570,7 +1575,9 @@ class SettingsMixin:
         for prof in sorted(
             {r.profile for r in records if adapters.has_agent(r.adapter)} - set(out) - ({""} if out else set())
         ):
-            if self._account_key(prof) == key:
+            if prof not in known:
+                known[prof] = self._account_key(prof)
+            if known[prof] == key:
                 out[prof] = "metered" if self._is_metered(prof) else "subscription"
         for accts in self._spend_named.values():
             for prof in accts.get(key) or ():

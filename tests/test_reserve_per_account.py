@@ -444,6 +444,40 @@ async def test_the_gate_reply_lists_each_account_its_profiles_an_orphan_and_a_no
 
 
 @pytest.mark.integration
+async def test_the_gate_reply_resolves_each_profiles_account_once_however_many_accounts_there_are(
+    agent, hookstub, monkeypatch
+):
+    """TD-2507: the home makes this reading for every ended built-in seat on every tick."""
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    await park_ticks(agent)
+    hookstub.accounts = {"pa": "paul", "pb": "paul", "pc": "other"}
+    for p in ("pa", "pb", "pc", "unlisted"):
+        agent.sessions[f"ao-x-{p}"] = SimpleNamespace(
+            profile=p, adapter="hookstub", unattended=False, state="idle", id=f"ao-x-{p}"
+        )
+    whole = settings_mod.load()
+    whole["usage_gate"] = {f"hookstub:acct{i}": {"5h": 30} for i in range(4)}
+    asked: list[str] = []
+    real = agent._account_key
+
+    def key(profile):
+        asked.append(profile)
+        return real(profile)
+
+    try:
+        before = {k: agent._account_on(k) for k in ("hookstub:paul", "hookstub:other", "hookstub:unlisted")}
+        monkeypatch.setattr(agent, "_account_key", key)
+        got = agent._gate_accounts(whole, whole["usage_gate"], set(), datetime.now(UTC))
+    finally:
+        for p in ("pa", "pb", "pc", "unlisted"):
+            agent.sessions.pop(f"ao-x-{p}", None)
+    assert len(asked) == len(set(asked)), asked
+    assert {k: got[k]["profiles"] for k in before} == {k: sorted(v) for k, v in before.items()}
+
+
+@pytest.mark.integration
 async def test_the_gate_reply_reads_a_watched_profile_a_mixed_accounts_rows_a_fetch_and_a_spend_only_key(
     agent, hookstub, monkeypatch
 ):
