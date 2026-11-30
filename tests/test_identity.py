@@ -617,7 +617,10 @@ async def test_enforce_against_real_panes(agent, tmp_path):
         got = await _probe(me, tmp_path, a, "who2", {"id": 1, "method": "whoami", "params": {}})
         assert got["result"]["channel"] == "session" and got["result"]["person"] is False
         agent.sessions[a].controllers = []
-        assert (await me.call("whoami"))["person"] is True
+        got = await _probe(me, tmp_path, a, "who3", {"id": 1, "method": "whoami", "params": {}})
+        assert got["result"]["channel"] == "session" and got["result"]["person"] is True
+        here = await me.call("whoami")
+        assert here["channel"] == "outside" and here["person"] is True
         # detached completely — double fork, setsid, no terminal — it has shed three signals. Where
         # tmux starts each pane in a scope of its own (systemd), the scope is the fourth and it is the
         # session's own (TD-362); elsewhere it is outside (the cgroup check is off under a test), and

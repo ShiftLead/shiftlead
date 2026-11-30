@@ -19,7 +19,7 @@ QUERY = "(max-width: 720px), (pointer: coarse) and (max-height: 500px)"
 pytestmark = pytest.mark.unit
 
 
-def _page(tmp_path, monkeypatch, **rec) -> str:
+def _page(tmp_path, monkeypatch, popped=False, who_note="", **rec) -> str:
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     from shiftlead.ui.app import templates, view
 
@@ -41,7 +41,8 @@ def _page(tmp_path, monkeypatch, **rec) -> str:
         s={**v, "grants_all": [], "ready": []},
         host="h",
         active="Sessions",
-        popped=False,
+        popped=popped,
+        who_note=who_note,
         switch_rows=phone.switch_rows([s, *others], s["id"]),
     )
 

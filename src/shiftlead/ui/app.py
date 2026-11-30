@@ -2116,23 +2116,19 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     # this UI's own standing with the host agent (§4.8a *The UI must not run under a pane*, TD-2456)
-    who_at: dict[str, Any] = {"at": None, "note": ""}
+    who_last = {"note": ""}
 
     @app.middleware("http")
     async def who_am_i(request: Request, call_next: Any) -> Any:
-        """The `whoami` read before a page is drawn, asked again once the answer is `DEFS_TTL` seconds old, so
-        the first page after a start — the UI's or the host agent's — has it. A read that failed keeps the last
-        note and is asked again at the next page."""
+        """The `whoami` read before each page is drawn, never from a cache: the page the stream's return reloads
+        after a quick host agent restart has the new answer. A read that failed keeps the last note."""
         path = request.url.path
         if request.method == "GET" and not path.startswith(("/static", "/api/", "/sw.js")):
-            now = time.monotonic()
-            if who_at["at"] is None or now - who_at["at"] > DEFS_TTL:
-                try:
-                    note = who_note(await call("whoami"))
-                    who_at.update(at=now, note=note)
-                except Exception:  # noqa: BLE001 — the host agent down or too old to answer: it never costs the page
-                    log.debug("the whoami read failed; the last note stands", exc_info=True)
-            request.state.who_note = who_at["note"]
+            try:
+                who_last["note"] = who_note(await call("whoami"))
+            except Exception:  # noqa: BLE001 — the host agent down or too old to answer: it never costs the page
+                log.debug("the whoami read failed; the last note stands", exc_info=True)
+            request.state.who_note = who_last["note"]
         return await call_next(request)
 
     @app.middleware("http")

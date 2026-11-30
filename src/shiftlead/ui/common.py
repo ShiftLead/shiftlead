@@ -1106,7 +1106,11 @@ def who_note(who: Any) -> str:
         return ""
     if kind == "session":
         where = f"This web UI is running inside the session {who.get('session') or '?'}"
-        refused = "what only you may do is refused here, since each press counts as that session's"
+        refused = (
+            "each press counts as that session's, and what it may not do is refused: what only you may do, "
+            "starting a session without the control grant, and acting on another one (Send, Stop, Close) "
+            "it does not control"
+        )
     else:
         signal = f" ({who['signal']})" if who.get("signal") else ""
         where = f"The host agent cannot tell that this web UI is yours{signal}"
