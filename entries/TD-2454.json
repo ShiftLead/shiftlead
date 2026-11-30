@@ -2,22 +2,29 @@
  "id": "TD-2454",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2454",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2454",
  "pr": 5078,
- "entered_at": "2026-11-30T08:27:49Z",
+ "entered_at": "2026-11-30T08:35:18Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4a202047132657e90006baee40f61d9f5f2b1c3a",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T08:27:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of PR #5078 at 4a202047132657e90006baee40f61d9f5f2b1c3a. One finding, blocking. 1. (blocking) \u00a74.8 *Grants* still does not agree with `act_gate`, which is the entry's *Done when*. The `permit` item (docs/design/4.8-capabilities-roles.md:218-220) says `decide` passes on a prompt of \"any **unattended** supervised record of the org\". Nothing checks `supervised`: `mail.act_gate` (src/sessionorc/mail.py, the `by_permit` branch) refuses only an interactive or not-unattended target, and neither `Agent._gate` nor `rpc_decide` adds the test. Run at the head: a `permit` holder's `decide` on an `unattended=True, supervised=False` record with empty `controllers` gives `act_gate` \u2192 None. The new invariant 11 says \"an unattended record's pending prompt\" and points to \u00a74.8 *Grants*, so the two now state different reaches, as do the `ALL_GRANTS` comment and director.md (\"any unattended session\"). `supervised` is a real record field (\u00a79 invariant 9), false by default on create. The word came across from the old text; this entry is the one that makes the list agree with the code. Change: drop \"supervised\" from the `permit` item (the director's fill cause, which does read only supervised records, is \u00a74.9b's and the tick's, not the grant's gate), and check the same wording at \u00a74.9b (docs/design/4.9b-techlead.md:1317, \"lets it allow or deny a pending prompt of any unattended supervised record\"). If the narrower reach is what is intended, then the code is what is short: keep the word, say in \u00a74.8 and invariant 11 that the gate does not yet check it, and file the build. Checked and sound: Grants lists `control` and `permit` = `ALL_GRANTS`, `work` marked designed (no code holds it; TD-1934 to TD-1938 open); the invariant's other limits (decide alone, never itself, never interactive, a prompts seat its own repo only) match the code; the `control` bullet and *The gate* are qualified; the doing-log paragraph moved with only its indent changed; TD-2520's five places read as it says. tests/test_design_doc.py and the ledger/docs tests picked with it pass at the head (134 passed); both new tests fail against the base docs. cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-review-td-2454",
+   "to": "build",
+   "head": "4a202047132657e90006baee40f61d9f5f2b1c3a",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T08:28:56Z",
+    "ended": "2026-11-30T08:35:18Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1577874,
+      "cache_write": 125289,
+      "input": 30,
+      "output": 15423,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.971
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T08:35:18Z"
   }
  ],
  "intent": null,
