@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "design",
- "holder": "ao-shiftlead-design-td-2435",
+ "holder": null,
  "branch": "design-td-2435",
  "pr": 5046,
  "entered_at": "2026-11-29T17:00:36Z",
@@ -217,9 +217,120 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T04:43:23Z"
+  },
+  {
+   "from": "design",
+   "to": "design",
+   "outcome": "lost",
+   "by": "home",
+   "reason": "to-person",
+   "run": {
+    "session": "ao-shiftlead-design-td-2435",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T04:46:56Z",
+    "ended": "2026-11-30T04:58:06Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-5": {
+      "cache_read": 589945,
+      "cache_write": 74108,
+      "input": 14,
+      "output": 5644,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8238
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 504046,
+      "cache_write": 70490,
+      "input": 20,
+      "output": 3676,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4196
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 20,
+      "output": 11804,
+      "cache_read": 656542,
+      "cache_write": 93715,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6288
+      }
+     },
+     "claude-opus-5-5": {
+      "input": 388,
+      "output": 98059,
+      "cache_read": 26762275,
+      "cache_write": 543606,
+      "turns": 174,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.664
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 206,
+      "output": 61258,
+      "cache_read": 5651443,
+      "cache_write": 704415,
+      "turns": 102,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5609
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T04:58:06Z"
+  },
+  {
+   "from": "design",
+   "to": "person",
+   "outcome": "ask",
+   "by": "home",
+   "reason": "to-person",
+   "at": "2026-11-30T04:58:06Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Two sessions in a row were lost on this entry, what next?",
+  "context": "The sessions holding it in the stage design ended or went silent twice.",
+  "answers": {
+   "Back to Design \u2014 a session starts this stage again": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-11-30T04:58:06Z",
+  "nonce": "6503709c29ad",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2435": {
@@ -260,5 +371,6 @@
   "ao-shiftlead-first-read-td-2435": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "gate_after_merge": false
 }
