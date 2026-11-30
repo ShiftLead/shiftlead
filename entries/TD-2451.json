@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2451",
+ "holder": null,
  "branch": "td-2451-status-log",
  "pr": 5075,
  "entered_at": "2026-11-30T07:13:13Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "ad3fdf9cc9fb76ca120489039c5247e86c626ad8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ad3fdf9cc9fb76ca120489039c5247e86c626ad8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T07:13:13Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "SHIP at ad3fdf9cc, 2 minor findings, neither blocking. Read by refs against the entry's Done when: at this head no brief (docs/briefs/*.md), package text (src/shiftlead/**/*.md) or design section tells a session to write about an entry in its Status, and no --status is left in any command; what remains only reads an archived entry's Status word or says an open one is Open. The replacements are ones the pinned ledger tool takes (note; edit --section Why|Fix|Done when; set --kind), and ledgerboard refuses any filed Status but Open, as entry.md now says. Back to design matches agent_inbox.py _ledger_road: the home writes only the board's decided line. Nothing in the code reads a Designed status word. The head is one commit behind main (#5074, other files), which touches none of these texts. 1. (minor) docs/ledger/TD-2517.md names three memory files; a fourth has the wording: docs/claude-memory/designer-run-lessons-2026-09-28.md:13, 'a condition goes in Status'. Its Done when covers every memory file, so its builder can pick it up, or add it to the Why and Location. 2. (minor) tests/test_entry_status_words.py catches little past the exact old wordings: '--status Designed', 'a condition goes in Status', 'put the agreement in Status' and 'its Status is `Designed`' all pass its pattern (probed), so a reworded return of the instruction would not fail.",
+   "by": "ao-shiftlead-protected-read-td-2451",
+   "to": "merge",
+   "head": "ad3fdf9cc9fb76ca120489039c5247e86c626ad8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2451",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T07:14:23Z",
+    "ended": "2026-11-30T07:27:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1363149,
+      "cache_write": 96278,
+      "input": 30,
+      "output": 10806,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8069
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T07:27:49Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2451": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ad3fdf9cc9fb76ca120489039c5247e86c626ad8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
