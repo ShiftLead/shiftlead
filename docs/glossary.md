@@ -134,8 +134,9 @@ not mix:
   with a brief (the standard docs, tests or code brief, or one of the person's own) that says where to look, it
   files each problem as a new entry and fixes nothing. What a hunter
   or an auditor seat did on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
-- **built-in seat** — one of the five seats that stand outside every flow's path: tech lead, board answers, pull
-  requests nobody holds, manager, sweeper. No flow or team sets them. Called a *support seat* until 2026-11-22.
+- **built-in seat** — one of the five seats that stand outside every flow's path: tech lead, the prompts seat
+  (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
+  sweeper. No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
 - **built-in set** — a name, a model for each of the five built-in seats and a list of logins in order. A repo
   uses one set, `default` unless it names another, and the Built-in seats page sets them. — *proposed* 2026-11-22
