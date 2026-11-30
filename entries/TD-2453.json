@@ -2,17 +2,18 @@
  "id": "TD-2453",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2453",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2453",
  "pr": 5077,
- "entered_at": "2026-11-30T09:51:02Z",
+ "entered_at": "2026-11-30T09:59:10Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ae45354038dcf500a9a1a4bfd4050f0403a4015c",
+   "head": "24846b618424422672c1055e647963ff70cdb0b1",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T09:51:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 24846b618. The Done when is met: no rule in AGENTS.md waits on a built phase and the anchor-rule sentence is kept. The rewritten section matches the Claude adapter (--settings layer, pretrust), look_home.py, conformance.py's scratch_profile as judge calls it, and design 4.2, 4.3 and 4.9b; the finding of the ae4535403 review is dealt with. The TD-2505 call count (10,397) and the get_source_segment behaviour check out, the TD-1991 note matches the test and the sweep code, it merges cleanly with origin/main, and cadence/precheck is green at this head.",
+   "by": "ao-shiftlead-review-td-2453",
+   "to": "protected-read",
+   "head": "24846b618424422672c1055e647963ff70cdb0b1",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2453",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T09:55:40Z",
+    "ended": "2026-11-30T09:59:10Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 544026,
+      "cache_write": 100088,
+      "input": 14,
+      "output": 8527,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5945
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 72,
+      "output": 38874,
+      "cache_read": 3819368,
+      "cache_write": 385397,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6943
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T09:59:10Z"
   }
  ],
  "intent": null,
