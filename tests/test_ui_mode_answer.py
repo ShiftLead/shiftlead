@@ -31,6 +31,8 @@ def test_mode_part_is_the_views_mode_fields_alone():
     got = mode_part(v)
     assert tuple(got) == MODE_KEYS
     assert (got["unattended"], got["mode_act"], got["mode_place"]) == (True, "Take over", "slot")
+    assert got["own"] is True and mode_part(view({**v, "team": "t"}))["own"] is False  # a member's follows its mode
+    assert mode_part(view({**v, "team": "t", "unattended": False}))["own"] is True
     assert got["mode_at"] == "2026-11-28T23:13:36Z"
 
 
@@ -59,7 +61,14 @@ async def test_a_node_sessions_take_over_and_hand_back_answer_with_the_new_mode(
             assert (took["unattended"], took["mode_act"], took["mode_place"]) == (False, "Hand back", "slot")
             assert took["mode_via"] == "focus" and took["mode_at"]
             assert node.sessions[w["id"]].unattended is False
+            # a stop time that passes while it is held: Hand back clears it, and the answer says none
+            async with LocalClient(sock=home.dir / "agent.sock") as person:
+                await person.call("set_mode", id=address, unattended=True)
+                await person.call("set_stop", id=address, run_until="2026-01-01T06:00:00Z")
+                held = await person.call("set_mode", id=address, unattended=False)
+            assert held["run_until"]
             r = await ui.post(f"/api/sessions/{address}/mode", json={"unattended": True, "via": "focus"})
+            assert (r.json()["mode"]["run_until"], r.json()["mode"]["stop_note"]) == (None, "")
             back = r.json()["mode"]
             assert (back["unattended"], back["mode_act"]) == (True, "Take over")
             assert back["mode_at"] >= took["mode_at"]
@@ -76,20 +85,25 @@ const out = {};
 const took = { unattended: false, mode_act: "Hand back", mode_at: "2026-11-28T23:13:36Z" };
 const stale = { id: "w@cm", state: "working", unattended: true, mode_act: "Take over",
   mode_at: "2026-11-28T20:00:00Z" };
-// a delta from before the press, still in the stream: its mode is the press's, the rest its own, the hold kept
-let r = AO.modeKept(stale, took);
-out.stale = [r.v.unattended, r.v.mode_act, r.v.state, r.held === took];
-// the press's own delta: drawn as it came, the hold ended
-r = AO.modeKept({ ...stale, unattended: false, mode_act: "Hand back", mode_at: took.mode_at }, took);
-out.own = [r.v.unattended, r.held];
-// a later flip elsewhere (another tab's Hand back): drawn, the hold ended
-r = AO.modeKept({ ...stale, mode_at: "2026-11-28T23:18:09Z" }, took);
-out.later = [r.v.unattended, r.v.mode_act, r.held];
-// no hold: the delta as it came
-r = AO.modeKept(stale, null);
-out.none = [r.v === stale, r.held];
-// a delta with no stamp is current where its mode agrees, else the hold stands
-out.unstamped = [AO.modeKept({ unattended: false }, took).held, AO.modeKept({ unattended: true }, took).held === took];
+const was = { ...stale, ...took, own: true, stop_note: "" };  // the page as the press's answer drew it
+const kept = (v, d) => { const r = AO.modeKept(v, d); return [r.unattended, r.mode_act]; };
+out.keys = AO.MODE_KEYS;
+// a delta from before the press, still in the stream: its mode is the press's, the rest its own
+let r = AO.modeKept({ ...stale, state: "idle", own: false, stop_note: "stops 06:00" }, was);
+out.stale = [r.unattended, r.mode_act, r.mode_at, r.own, r.stop_note, r.state];
+// the press's own delta, and a later flip elsewhere (another tab's Hand back): drawn as they came
+const own = { ...stale, unattended: false, mode_at: took.mode_at };
+const later = { ...stale, mode_at: "2026-11-28T23:18:09Z" };
+out.own = AO.modeKept(own, was) === own;
+out.later = AO.modeKept(later, was) === later;
+// a page freshly loaded after the press, with no press of its own: its load is the drawn mode
+out.fresh = kept(stale, { id: "w@cm", unattended: false, mode_act: "Hand back", mode_at: took.mode_at });
+// a delta with no stamp is from before the first flip; a record never flipped yields to its first one, and to a delta
+out.unstamped = kept({ ...stale, mode_at: null }, was);
+const never = { id: "w@cm", unattended: true, mode_act: "Take over", mode_at: null };
+out.first = kept(own, never).concat(AO.modeKept({ ...never, unattended: false }, never).unattended);
+// an answer older than a delta already drawn (another tab flipped while the press was out)
+out.late_answer = kept({ ...later, ...took }, later);
 console.log(JSON.stringify(out));
 """
 )
@@ -106,12 +120,14 @@ def probe(tmp_path_factory) -> dict:
     return json.loads(got.stdout.strip().splitlines()[-1])
 
 
-def test_a_delta_older_than_the_answered_mode_keeps_the_drawn_mode(probe):
-    assert probe["stale"] == [False, "Hand back", "working", True]
-    assert probe["own"] == [False, None]
-    assert probe["later"] == [True, "Take over", None]
-    assert probe["none"] == [True, None]
-    assert probe["unstamped"] == [None, True]
+def test_a_mode_older_than_the_drawn_one_keeps_the_drawn_one(probe):
+    assert probe["keys"] == list(MODE_KEYS)
+    assert probe["stale"] == [False, "Hand back", "2026-11-28T23:13:36Z", True, "", "idle"]
+    assert probe["own"] is True and probe["later"] is True
+    assert probe["fresh"] == [False, "Hand back"]
+    assert probe["unstamped"] == [False, "Hand back"]
+    assert probe["first"] == [False, "Take over", False]
+    assert probe["late_answer"] == [True, "Take over"]
 
 
 def test_the_press_hands_its_answer_to_the_focus_page_which_draws_and_reattaches():
@@ -121,10 +137,17 @@ def test_the_press_hands_its_answer_to_the_focus_page_which_draws_and_reattaches
     assert wired + "AO.modeAnswered(id, res.mode);" in src[press : press + 400]
     hook = src[src.index("    AO.modeAnswered = (sid, mv) => {") :]
     hook = hook[: hook.index("\n    };\n")]
-    for step in ("heldMode = mv;", "render(v);", "AO.remarkPresses(document);", "reattach();"):
+    for step in (
+        "AO.modeKept({ ...lastV, ...mv }, lastV);",
+        "render(v);",
+        "AO.remarkPresses(document);",
+        "reattach();",
+    ):
         assert step in hook
-    # the delta handler takes the hold before it draws or re-attaches
+    # the drawn view starts as the page's load, and every draw moves it
+    assert "    let lastV = s;\n" in src and "      lastV = v; drawAsk(v);\n" in src
+    # the delta handler keeps the drawn mode before it draws or re-attaches
     focus = src.index('      if (ev.event === "session" && ev.id === id) {', src.index("    AO.modeAnswered = "))
-    kept = src.index("({ v: ev.session, held: heldMode } = AO.modeKept(ev.session, heldMode));", focus)
+    kept = src.index("ev.session = AO.modeKept(ev.session, lastV);", focus)
     assert kept < src.index("        render(ev.session);", focus)
     assert kept < src.index("if (!!ev.session.unattended !== mode)", focus)

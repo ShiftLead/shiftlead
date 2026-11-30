@@ -4508,7 +4508,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # the session is not a deadline any more — the resume's rule — and nothing acted on it
                 # while it was interactive, so handing back must not kill it on the next tick. One
                 # still ahead stays.
-                await call("set_stop", id=sid, run_until=None)
+                s = await call("set_stop", id=sid, run_until=None)  # the answer's stop time is the cleared one
             with contextlib.suppress(HTTPException):
                 await call("seen", id=sid)  # acting on a card counts as looking at it (TD-017)
             # the record's mode as the home now holds it — a node's, once the node took it — so the pressing page
@@ -4516,7 +4516,8 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # fleet the stream keeps names a lead in the mode line, and reads nothing from the agent
             run = getattr(getattr(h, "fan", None), "run", None)
             known = (getattr(run.state, "known", None) if run is not None else None) or {}
-            return JSONResponse({"ok": True, "mode": mode_part(view(s, [*known.values()] or [s]))})
+            v = view(s, [*known.values()] or [s], fleet_known=bool(known))
+            return JSONResponse({"ok": True, "mode": mode_part(v)})
         elif action == "keys":
             await call("keys", id=sid, keys=list(body.get("keys") or []))
         elif action == "shell-here":

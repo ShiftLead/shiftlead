@@ -227,16 +227,16 @@
     return r.json();
   }
   AO.act = act;
-  // §4.5 *Focus watches* (TD-2444): the mode a press's answer drew (`held`, the view's `MODE_KEYS`) holds against a
-  // delta whose `mode_at` is older — the events stream can run minutes behind the record — and the rest of that delta
-  // is drawn as it came; a delta as new as the drawn mode, or newer, ends the hold. Stamps are whole-second ISO
-  // strings, so they order as strings; one with no stamp is current where its mode agrees.
-  AO.modeKept = (v, held) => {
-    if (!held || !v) return { v, held: null };
-    const a = String(v.mode_at || ""), b = String(held.mode_at || "");
-    const same = !!v.unattended === !!held.unattended;
-    const current = a && b ? a > b || (a === b && same) : same;
-    return current ? { v, held: null } : { v: { ...v, ...held }, held };
+  // §4.5 *Focus watches* (TD-2444): the mode fields of the view a Focus page last drew (`drawn`) stand against a view
+  // whose mode is older — the events stream can run minutes behind the record, so a page loaded or pressed on meanwhile
+  // is sent old deltas — and the rest of that view is drawn as it came. Older is an earlier `mode_at`, or none where
+  // the drawn mode has one (a record never flipped); the stamps are whole-second ISO strings, so they order as strings.
+  AO.MODE_KEYS = ["unattended", "mode_at", "mode_by", "mode_via", "mode_act", "mode_title", "mode_place", "mode_confirm",
+    "mode_line", "taken_over", "taken_lead", "taken_at", "taken_tail", "taken_age", "taken_line", "taken_hover", "own",
+    "shell_close", "stop_note", "run_until"];
+  AO.modeKept = (v, drawn) => {
+    if (!v || !drawn || String(v.mode_at || "") >= String(drawn.mode_at || "")) return v;
+    return { ...v, ...Object.fromEntries(AO.MODE_KEYS.map((k) => [k, drawn[k]])) };
   };
 
   // The Focus composer's **Attach** (§4.5a, TD-002): a pasted image carries the browser's own name
@@ -10389,12 +10389,10 @@
     render(s); AO.remarkPresses(document); phone.render(s);
     const looked = AO.unseenLook(document, () => act(id, "seen", {}).catch(() => {}));
     looked(s);
-    // the mode switch's answer (TD-2444): drawn as a delta would be, its mode held until the stream catches up
-    let heldMode = null;
+    // the mode switch's answer (TD-2444): drawn as a delta would be, unless the page already drew a newer mode
     AO.modeAnswered = (sid, mv) => {
       if (sid !== id || !lastV) return;
-      heldMode = mv;
-      const v = { ...lastV, ...mv };
+      const v = AO.modeKept({ ...lastV, ...mv }, lastV);
       render(v);
       AO.remarkPresses(document);
       phone.render(v);
@@ -10405,8 +10403,8 @@
       if (ev.event === "session" && ev.id !== id && ev.state) phone.state(ev.id, ev.state);
       if (ev.event === "gone" && ev.id !== id) phone.gone(ev.id);
       if (ev.event === "session" && ev.id === id) {
-        // …save its mode, where it is older than the one a press's answer drew (TD-2444)
-        ({ v: ev.session, held: heldMode } = AO.modeKept(ev.session, heldMode));
+        // a mode older than the one drawn — by the page's load, a delta or a press's answer — is not drawn (TD-2444)
+        ev.session = AO.modeKept(ev.session, lastV);
         // The pushed delta is authoritative and arrives before any reconnect (TD-029): a closed or
         // pane-less session ends the terminal here, rather than letting it discover it by retrying.
         if (!paneGone && AO.paneIsGone(ev.session)) {

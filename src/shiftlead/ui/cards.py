@@ -849,8 +849,10 @@ MODE_VIA_WORDS = {
 }
 
 
-# what a view says of its mode (§4.5 *Focus watches*, TD-2444): the fields the mode switch's answer carries, so the
-# pressing page draws the new mode at the answer however far its events stream runs behind; `mode_at` orders them
+# what a view says of its mode, and what Focus draws from it (§4.5 *Focus watches*, TD-2444): the fields the mode
+# switch's answer carries, so the pressing page draws the new mode at the answer however far its events stream runs
+# behind; `mode_at` orders them. `own` and `shell_close` follow the mode, and Hand back clears a passed stop time.
+# `AO.MODE_KEYS` is this list, and a test holds the two equal.
 MODE_KEYS = (
     "unattended",
     "mode_at",
@@ -868,6 +870,10 @@ MODE_KEYS = (
     "taken_age",
     "taken_line",
     "taken_hover",
+    "own",
+    "shell_close",
+    "stop_note",
+    "run_until",
 )
 
 
