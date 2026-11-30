@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5019",
+ "holder": null,
  "branch": "td-2418-design",
  "pr": 5019,
- "entered_at": "2026-11-30T11:04:51Z",
+ "entered_at": "2026-11-30T11:13:49Z",
  "counts": {
   "build:work-pushed": 4,
   "review:changes-wanted": 3,
   "review:ship": 1
  },
  "moves": 8,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "38bffc0cefc039c5e9c64a558147bc4f19e75878",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "38bffc0cefc039c5e9c64a558147bc4f19e75878",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -98,7 +103,21 @@
    "to": "protected-read",
    "head": "38bffc0cefc039c5e9c64a558147bc4f19e75878",
    "at": "2026-11-30T11:04:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at 38bffc0cefc039c5e9c64a558147bc4f19e75878. Read by refs against the code at that head; no tests run. The design meets TD-2418's Done when: it says which references a session writes and where the rule is held, how the four forms are drawn as links, what the search finds, 4.5a holds the new control row, and the four builds are filed, held on the same decision. The code it names reads as it says (mail_repo's order, inbox_sections' askers, find_words' edge set, _finds and AO.qFinds, onCard and showHash, rpc_thread over self.sessions, _graph, cmd_msg's delivered, the briefs that carry either paragraph, the stage role briefs filling a slot). Six non-blocking findings, none of which I would hold the design for; the first three change what a builder builds, so they belong in TD-2429 and TD-2430 before or at the build, since a builder reads the entry and not this comment. 1. Queue find, finished rows (the earlier read's, confirmed): AO.qCardRows selects \".qhead[data-qid], .qrows > .qrow[data-qid]\", and a finished row is drawn inside details.qfold (queue_row.html fold, queue_card.html line 87), so the browser's find text lacks its id and title while the server's _find_text has them. Older than this PR, but TD-2429 keeps ids as find text as before, reads no row id into data-refs, and its Done when says TD-2073 keeps every card that names it. Have TD-2429 fix the selector and test the browser's own selector. 2. State and stuck items on a card (confirmed): inbox.state_rows' base() writes no repo, so by 4.5 screen 6 \"any other row's repo where it carries one, else empty\" a bare #n in a doing line or a state row's text is no ref, and the Queue matches no item's visible text, so #5003 hides a card that draws it there, against TD-2429's Done when and its test over the drawn card's text. Give such an item the repo of the row it is on, or its work's. 3. Message page, which copy: the order is the person inbox, the first addressee's inbox, the sender's outbox. A person's note to two sessions has no outbox, so once the first addressee's copy is gone the order names none, while The order says a copy found anywhere draws. End the list with any inbox that holds it, in 4.5 and TD-2430 step 1. 4. A bare TD-n in text with no repo, on a Queue of several repos: 4.10 says the link falls to the find across every repo. By showHash, onCard misses, then lineFor and AO.qIdsHave match a bare id against any repo's completed line, so it opens and rings the first line with that number and never reaches the find. Say so, or have the handler skip a bare id's line match where the Queue holds several repos. 5. A typed origin-path form: 4.10 calls ShiftLead/shiftlead#5003 and shiftlead#5003 one, but refs carry the table's name and the typed find word is not resolved, so the path form finds only rows whose visible text writes it so. Resolve the typed word, or state the limit. 6. docs/history/TD-2418.md has no line for the third read's change (38bffc0c: a card's and a row's refs take every word they draw and each row's pr), which changed 4.5, 4.5a and 4.10.",
+   "by": "ao-shiftlead-protected-read-job-pr-5019",
+   "to": "merge",
+   "head": "38bffc0cefc039c5e9c64a558147bc4f19e75878",
+   "at": "2026-11-30T11:13:49Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "38bffc0cefc039c5e9c64a558147bc4f19e75878",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
