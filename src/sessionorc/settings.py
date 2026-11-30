@@ -27,9 +27,11 @@ are whatever the adapter reports, and nothing here knows one by name.
 
 from __future__ import annotations
 
+import copy
 import math
 import os
 import re
+import time
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -47,11 +49,34 @@ def settings_file() -> Path:
     return paths.home() / "settings.yml"
 
 
+# A parsed file is kept once it has stood unwritten this long, so a second write inside one tick of the file system's
+# clock, of the same size, is never read as the first (the reason git re-reads a file as young as its index).
+PARSED_AGE = 2.0
+_parsed_docs: dict[str, tuple[tuple[int, ...], Any]] = {}
+
+
+def _parsed(path: Path) -> Any:
+    """The file's YAML, parsed again only once the file has changed: a copy of its own for each caller, since callers
+    write into what they are given. The settings are read for every record of every push, and one parse takes
+    milliseconds (TD-2507). The key is taken from the open file, so it is the key of the bytes
+    read. A file that cannot be read or parsed raises as before, and nothing is kept of it."""
+    with path.open(encoding="utf-8") as f:
+        st = os.fstat(f.fileno())
+        key = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        held = _parsed_docs.get(str(path))
+        if held is not None and held[0] == key:
+            return copy.deepcopy(held[1])
+        doc = yamltext.load(f.read())
+    if time.time_ns() - max(st.st_mtime_ns, st.st_ctime_ns) > PARSED_AGE * 1e9:
+        _parsed_docs[str(path)] = (key, copy.deepcopy(doc))
+    return doc
+
+
 def load(path: Path | None = None) -> dict[str, Any]:
     """The whole file, `{}` when it is missing or unreadable: a broken file gates nothing, which is
     the side a person would pick — a gate that pauses on a typo stops a team for no reason."""
     try:
-        doc = yamltext.load((path or settings_file()).read_text(encoding="utf-8"))
+        doc = _parsed(path or settings_file())
     except (OSError, yaml.YAMLError):
         return {}
     return doc if isinstance(doc, dict) else {}
@@ -63,7 +88,7 @@ def read(path: Path | None = None) -> dict[str, Any] | None:
     What the home sends its nodes (§4.4a *Settings, replicated*, TD-147): a broken file is not
     settings, and a node keeps the replica it has rather than take nothing over it."""
     try:
-        doc = yamltext.load((path or settings_file()).read_text(encoding="utf-8"))
+        doc = _parsed(path or settings_file())
     except (OSError, yaml.YAMLError):
         return None
     if doc is None:

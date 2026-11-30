@@ -190,6 +190,51 @@ async def test_a_report_reaches_the_accounts_reading_and_holds_the_endpoint_off(
             await c.call("kill", id=s["id"])
 
 
+async def test_a_report_pushes_the_records_only_where_the_cap_rule_moved_one(agent, hookstub, tmp_path, monkeypatch):
+    """TD-2507: a fresh report moves the reading every time, so its reading is told and the records are pushed only at
+    a cap met, lifted, or given its reset."""
+    monkeypatch.setattr(hookstub, "accounts", {"pa": "paul"})
+    hookstub.usage_value = None
+    async with LocalClient() as c:
+        sa = await c.call("create", name="ra", dir=str(tmp_path), adapter="hookstub", profile="pa")
+        s = agent.sessions[sa["id"]]
+        pushes: list[str] = []
+        told: list[dict] = []
+        real = agent._broadcast
+
+        async def push():
+            pushes.append(s.state)
+
+        async def broadcast(msg):
+            told.append(msg)
+            await real(msg)
+
+        monkeypatch.setattr(agent, "_broadcast", broadcast)
+
+        async def report(pct: float, fresh: bool = True) -> int:
+            """How many pushes the report's own merge made: the tick's and the poll's stay out of the count."""
+            pushes.clear()
+            with monkeypatch.context() as m:
+                m.setattr(agent, "_push_changes", push)
+                await agent._usage_merge_report(s, [w("5h", pct)], fresh)
+            return len(pushes)
+
+        monkeypatch.setattr(agent, "_refresh_usage_inner", _nothing)
+        assert await report(10.0) == 0
+        assert await report(11.0) == 0
+        usage_told = [m for m in told if m.get("event") == "usage" and m.get("profile") == "pa"]
+        assert [m["usage"]["windows"][0]["pct"] for m in usage_told][-2:] == [10.0, 11.0]
+        assert await report(100.0) == 1 and s.state == "limited"
+        assert await report(100.0) == 0  # capped already: nothing moved
+        assert await report(5.0) == 1 and s.state != "limited"
+        assert await report(100.0, fresh=False) == 0
+        await c.call("kill", id=s.id)
+
+
+async def _nothing() -> None:
+    return None
+
+
 # -- a node's sessions report to their node, which sends each on to the home (TD-233 slice 2) ---------
 
 
