@@ -2,22 +2,29 @@
  "id": "TD-2453",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2453",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2453",
  "pr": 5077,
- "entered_at": "2026-11-30T07:40:42Z",
+ "entered_at": "2026-11-30T07:47:33Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "1040a6d34bcd6a4a64807eb82bc1127ca52fdda4",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T07:40:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1040a6d34. The Done when is met: the rewritten section waits on no phase, the phase 1 heading and success-test gate are gone, the anchor-rule sentence is unchanged, look_home.py does stand up and tear down a scratch home, a scratch CLAUDE_CONFIG_DIR, a private tmux server and a port, and the archived entry has the cadence's form. The promote's \"until that lands\" is TD-2434's, open. 1. (blocking) AGENTS.md, Building against live sessions, first sentence: \"ShiftLead installs Claude Code hooks ... in your own sessions' config\" is not so. Hooks reach only a session ShiftLead launches, as a per-launch layer (`claude --settings <SHIFTLEAD_HOME>/claude-hooks/...json`): src/shiftlead/adapters/claude_code/__init__.py says in its module docstring that nothing in the person's own settings.json is edited and hand-started sessions are untouched (launch() and write_hooks_file bear it out), and design 4.2 says \"never by editing the person's own settings.json\". The old phase-1 sentence is now stated as today's fact, in the section the entry asks to have rewritten for today; commit 1040a6d34 put that wording back. Say what holds, e.g.: \"ShiftLead creates `ao-*` tmux sessions on this machine and hooks each one it launches through a per-launch `--settings` layer (design 4.2), never by editing your settings.json; a launch does write the directory's trust flag into the profile's `.claude.json`.\" (that write is pretrust()). 2. (not blocking) Same paragraph: \"Develop and test against a scratch home and a throwaway profile config dir first, never the live ones\". \"first\" is what is left of the dropped gate (\"first; point it at real repos only when...\"): it implies a later step on the live ones that \"never\" forbids. Drop \"first\".",
+   "by": "ao-shiftlead-review-td-2453",
+   "to": "build",
+   "head": "1040a6d34bcd6a4a64807eb82bc1127ca52fdda4",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2453",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T07:44:06Z",
+    "ended": "2026-11-30T07:47:33Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 610186,
+      "cache_write": 105244,
+      "input": 16,
+      "output": 5878,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6018
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T07:47:33Z"
   }
  ],
  "intent": null,
