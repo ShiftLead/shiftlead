@@ -5,18 +5,18 @@
  "object": "5033",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5033",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "sweep/2026-11-29",
  "pr": 5033,
- "entered_at": "2026-11-30T07:49:00Z",
+ "entered_at": "2026-11-30T07:51:46Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -67,6 +67,15 @@
    "to": "review",
    "head": "d783ae7552ec77a0880944b0ea1b3e3689bfb860",
    "at": "2026-11-30T07:49:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d783ae755. Diff is one added board item; matches TD-1237's gate and check line; no copy on main's board or archive; merges cleanly with origin/main; cadence/precheck green. 1 non-blocking: the item's 'check errors' claim is stale (home's sweep at 2026-11-29 21:58 reads 'not yet') and it is due 11-29. Design \u00a74.4 'A sweep PR' says a board-only one is merged as filed, with no staleness test; the sweep plans to close the item once this PR is no longer open.",
+   "by": "ao-shiftlead-review-job-pr-5033",
+   "to": "protected-read",
+   "head": "d783ae7552ec77a0880944b0ea1b3e3689bfb860",
+   "at": "2026-11-30T07:51:46Z"
   }
  ],
  "closed_at": null
