@@ -5,24 +5,25 @@
  "object": "5028",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5028",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2431",
  "pr": 5028,
- "entered_at": "2026-11-30T07:19:57Z",
+ "entered_at": "2026-11-30T07:25:12Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "ce42e668dc23d95f5c220249848cc3e2b2b81bce",
+   "head": "671db0bd59f172c2a88d944d780738bda6f7ef9c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -52,6 +53,15 @@
    "to": "review",
    "head": "671db0bd59f172c2a88d944d780738bda6f7ef9c",
    "at": "2026-11-30T07:19:57Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 671db0bd5. Ready to merge: 1 finding, not blocking. (1) README.md:16-18, untouched by this PR: the intro says the dashboard lets you 'press configured command buttons' and supervise workers 'with run windows', and names a Codex CLI adapter. docs/design/7-phases.md lists the command buttons and the run window as not built, and src/shiftlead/adapters/ has no Codex adapter, while the built Grok adapter is not named. It overstates rather than reports built work as missing, so it is outside TD-2431's Done when; no open entry's Location or title that I saw covers it, so it is worth a follow-up. Checked: the status paragraph matches docs/design.md's status line; the earlier dark-mode finding is fixed (app.css has the dark token block, gen.py swaps colours); the outside-tmux sentence matches design 4.1; no reference to the removed headings is left; the merge with origin/main is clean; cadence/precheck is green on this head. The stale Stand up a team and --json lines are already filed (TD-2463, TD-2464).",
+   "by": "ao-shiftlead-review-job-pr-5028",
+   "to": "protected-read",
+   "head": "671db0bd59f172c2a88d944d780738bda6f7ef9c",
+   "at": "2026-11-30T07:25:12Z"
   }
  ],
  "closed_at": null
