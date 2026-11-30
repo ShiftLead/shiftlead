@@ -39,17 +39,23 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    **Built:** capabilities, report channels and presets (§4.8): the caller check and the `control` grant,
    `progress` / `findings` with `ao progress` / `ao finding`, and the role presets of `.shiftlead.yml`'s
    `roles:`; the stop time (`ao until`) and the usage gate (§6 *Usage gate*, TD-100). The manager's mechanical
-   rules are the home's tick (§6 *Keeping a team running*), and the manager is a seat on call,
-   filled only for a reading no policy makes (§6 rule 3 `team`). The samscrape team is
-   defined, its briefs ported from tdgrind. **Not built:** the run window, stall,
-   credential-lapse, exit-reap and stranded-work policies; tdgrind's cron still runs, so the
-   side-by-side window has not started.
+   rules are the home's tick (§6 *Keeping a team running*), and after the cut-over there is no manager
+   (§4.9d *There is no manager*); under the first shape, whose code stays until TD-2056, it is a seat on
+   call, filled only for a reading no policy makes (§6 rule 3 `team`). The samscrape team runs from the
+   home's settings and its flow (§4.9c, §4.9d). **Not built:** the run window, stall, credential-lapse,
+   exit-reap, worktree-reap, stranded-work and PAUSE policies (§6). **Not done:** the side-by-side window
+   and its comparison, and the deletion: tdgrind is paused and the shiftlead grinders do its work, but
+   `tdgrind.sh` and its cron line are still samscrape's.
 4. **Commands + board.** `.shiftlead.yml` buttons (cmdorc where it fits), command-kind sessions
    and the Commands page, the Resumable page (§4.5 screen 4), the Due strip on the Sessions page,
-   stranded-work flags; each page the person works in gets its tab when it is built (TD-123; the tabs are §4.5a *the bar's three groups*). **Not
-   started**, except the board's write-backs, built for the Inbox's and the Repo page's board rows:
-   Snooze / Done (TD-069 step 3), *Put on the board* (TD-140), Reply (TD-142) and a row's answers,
-   the decide (TD-255); the Attention tab is struck (§4.5 screen 7).
+   stranded-work flags; each page the person works in gets its tab when it is built (TD-123; the tabs are §4.5a *the bar's three groups*). **Built:**
+   the board's write-backs: the board rows' Snooze / Done (TD-069 step 3), Reply (TD-142), answers (the
+   decide, TD-255) and Have a session do it (TD-1543), on the Inbox and the Repo page, and *Put on the
+   board* (TD-140) on the Inbox's FYI rows (a note, a closed question, a trail row); and of the
+   command-kind sessions the record kind and its adapter, with the Sessions filter's `kind:command`.
+   **Not built:** the buttons and their command specs, so nothing starts a command run; the Commands page
+   and its tab (§4.5 screen 5); the Resumable page; the Due strip; the stranded-work flags. The Attention
+   tab is struck (§4.5 screen 7).
 5. **Second adapter.** Gemini CLI, hook-fed with its terminal title as the check (§4.3 *The second
    adapter*, TD-112; designed, built by TD-785 and TD-786), and the adapter conformance suite every
    adapter passes (§4.3, TD-784, built first); a third, Grok Build, hook-fed (§4.3 *The third adapter*,
