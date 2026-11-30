@@ -29,7 +29,7 @@ def reading(root: str) -> dict:
 pytestmark = pytest.mark.unit
 
 
-def client(monkeypatch, tmp_path, pushed, *, wait=1.6, doing_log=None):
+def client(monkeypatch, tmp_path, pushed, *, wait=1.6, doing_log=None, more=None):
     """g1 holds TD-301, g2 works; `subscribe` yields `pushed(g1, g2)` and stays open `wait` seconds:
     one `HEADS_EVERY` and some, the flush's turn."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
@@ -37,6 +37,7 @@ def client(monkeypatch, tmp_path, pushed, *, wait=1.6, doing_log=None):
     claim = [{"ref": "TD-301", "status": "claimed", "at": NOW, "pr": 811}]
     g1, g2 = member("g1", root, progress=claim, tail=["a"]), member("g2", root, state="working")
     replies = {"repos": {root: reading(root)}, "doing_log": doing_log or {}, "list": [g1, g2], "usage": {}, "host": {}}
+    replies |= more or {}
 
     class Fake:
         def __init__(self, *a, **k):
@@ -194,6 +195,19 @@ def test_the_groups_are_built_off_the_loop(tmp_path, monkeypatch):
     monkeypatch.setattr(ui, "team_groups", spy)
     evs = received(client(monkeypatch, tmp_path, first_then()), "/events")
     assert evs[0]["groups"] and on_loop and not any(on_loop)
+
+
+def test_a_deltas_groups_draw_a_switched_teams_button_by_its_mark(tmp_path, monkeypatch):
+    """TD-2573: a delta's headers read the started marks as the page does, so a card keeps its Wind down."""
+    from shiftlead.ui import uiconf
+
+    monkeypatch.setitem(uiconf._read, "switched", {})
+    marks = {"lb-grind": {"started": {"since": NOW, "by": "person"}}}
+    settings = {"teams": {}, "cut_over": {"at": NOW}, "switched_teams": {"lb-grind": "ledgerboard", "gd": "g"}}
+    more = {"host": {"team_marks": marks}, "settings": settings}
+    evs = received(client(monkeypatch, tmp_path, first_then(), more=more), "/events")
+    heads = {g["team"]: g["html"] for g in evs[0]["groups"]}
+    assert 'data-team-act="stop"' in heads["lb-grind"] and 'data-team-act="start"' in heads["gd"]
 
 
 def test_a_reading_equal_to_the_last_one_sent_is_not_sent_again(tmp_path, monkeypatch):

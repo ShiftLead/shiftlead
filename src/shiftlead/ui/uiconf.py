@@ -82,7 +82,7 @@ def parse_open_in(raw: object) -> OpenIn:
 
 
 WHERE = "settings.yml person.open_in"
-_read: dict[str, Any] = {"person": {}, "migrate": [], "teams": {}}  # the last `settings` answer's parts
+_read: dict[str, Any] = {"person": {}, "migrate": [], "teams": {}, "switched": {}}  # the last `settings` answer's parts
 
 
 def set_read(answer: dict[str, Any] | None) -> None:
@@ -97,6 +97,14 @@ def set_read(answer: dict[str, Any] | None) -> None:
     _read["migrate"] = [str(m) for m in migrate] if isinstance(migrate, list) else []
     teams = teams if isinstance(teams, dict) else {}
     _read["teams"] = {str(k): dict(v) for k, v in teams.items() if isinstance(v, dict)}
+    held = answer.get("switched_teams") if answer.get("cut_over") else None
+    _read["switched"] = {str(k): str(v) for k, v in held.items()} if isinstance(held, dict) else {}
+
+
+def switched_teams() -> dict[str, str]:
+    """The switched teams by name, each to its repo, as last read: those `settings.yml` holds after the cut-over
+    (design §4.9d *Before and after the cut-over*), `{}` before it."""
+    return dict(_read["switched"])
 
 
 def team_until(team: str) -> str:

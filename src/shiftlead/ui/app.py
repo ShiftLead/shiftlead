@@ -2218,6 +2218,7 @@ def create_app() -> FastAPI:
         seats, waits = await seats_of(fleet), await person_waits()  # *waiting* (§4.2, TD-428)
         rows, marks = await team_rows(fleet), await work_marks()
         flows, balance, needs = flow_cache["flows"], work_cache["balance"], needs_cache["rows"]
+        team_marks = work_cache["team_marks"]  # the started marks, read beside `work` (§4.9d, TD-2573)
         spend = await rd.team_spend()  # each header's *spend* figure (TD-832)
         projects = list((await defs()).projects.values())
 
@@ -2233,6 +2234,7 @@ def create_app() -> FastAPI:
                 balance,  # the home's balance marks, read beside `work` (TD-330)
                 needs,  # a member's open ask to the person: its team's *asked you* line (TD-354)
                 spend,
+                team_marks=team_marks,
             )
             # the layout made once, for the groups and the rollup's rows (TD-1204)
             layout = org_layout(groups, repos, projects, vs)
@@ -2244,7 +2246,7 @@ def create_app() -> FastAPI:
         # its lock, so no delta changes `repos` or `doing` while the thread reads them
         return await asyncio.to_thread(build)
 
-    work_cache: dict[str, Any] = {"at": 0.0, "work": None, "waiting": None, "balance": None}
+    work_cache: dict[str, Any] = {"at": 0.0, "work": None, "waiting": None, "balance": None, "team_marks": None}
 
     async def home_reading(fresh: bool = False) -> None:
         now = time.monotonic()
@@ -2259,6 +2261,8 @@ def create_app() -> FastAPI:
                 work=dict(got.get("work") or {}),
                 waiting=dict(got.get("waiting") or {}),
                 balance=dict(got.get("balance") or {}),
+                # a read that failed keeps the last marks: without them a card loses its Start or Wind down
+                team_marks=got.get("team_marks") if got else work_cache["team_marks"],
             )
 
     async def home_waiting(fresh: bool = False) -> dict[str, Any]:
@@ -2459,6 +2463,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                             {} if agent_down else (info or {}).get("balance"),
                             h.needs_cache["rows"],
                             {} if agent_down else await h.team_spend(),
+                            team_marks=None if agent_down else (info or {}).get("team_marks"),
                         ),
                         repos,
                         (await h.defs()).projects.values(),
@@ -2591,6 +2596,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 h.needs_cache["rows"],
                 spend,
                 repo_page=True,
+                team_marks=info.get("team_marks"),
             )
             # no team anywhere (the Org's flat page): the repo's sessions still stand under its line, as a strip
             groups = groups if groups is not None else [{"team": NO_TEAM, "members": vs}]
@@ -4777,6 +4783,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
         """Start and Wind down after the cut-over (§4.9d *Start and Wind down*, TD-2065): the team's started mark set
         or cleared at the home (`team_mark`), as `ao team start|stop` does; no session is started or ended here."""
         got = await call("team_mark", team=name, started=started)
+        await h.home_waiting(fresh=True)  # the marks the next delta's headers are drawn by
         return JSONResponse({"ok": True, "team": name, "sessions": [], "text": got.get("change") or ""})
 
     @app.get("/api/teams")
