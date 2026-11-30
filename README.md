@@ -35,9 +35,9 @@ Sessions page, by design (design §4.1).
 ## Mockups
 
 The mockups: https://claude.ai/code/artifact/0e14af3a-5e5a-4d9c-88b2-74205c394c04 (sources and
-regeneration notes in [`docs/mockups/`](docs/mockups/)). The CSS block at the top of
-`docs/mockups/gen.py` is the seed for the app's stylesheet tokens; the dark artboard is a token
-swap of the light one, which is how the real dark mode should work too.
+regeneration notes in [`docs/mockups/`](docs/mockups/)). The app's stylesheet tokens
+(`src/shiftlead/ui/static/app.css`) were seeded from the CSS block at the top of
+`docs/mockups/gen.py`; in both, dark mode is a swap of the light one's colours.
 
 ## Layout
 
