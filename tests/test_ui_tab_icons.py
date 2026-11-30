@@ -176,7 +176,7 @@ def test_an_icon_is_served_as_svg_and_kept(tmp_path, monkeypatch):
     assert got.headers["cache-control"] == "public, max-age=31536000, immutable"
 
 
-PROBE = """
+PROBE = r"""
 const fs = require("fs");
 const noop = () => {};
 const el = (o) => Object.assign({
@@ -197,8 +197,34 @@ global.matchMedia = () => ({ matches: false });
 global.setInterval = noop; global.setTimeout = noop; global.clearTimeout = noop;
 global.location = { pathname: "/", protocol: "http:", host: "x" };
 global.fetch = () => Promise.reject(new Error("the probe makes no calls"));
-eval(fs.readFileSync(process.argv[2], "utf8"));
+let src = fs.readFileSync(process.argv[2], "utf8");
+const GONE = process.argv[4] === "gone-tab" || process.argv[4] === "gone-popped";
+if (GONE) {
+  // `AO.focus`'s own `gone` branch (TD-2415), its text lifted out of the stream's handler into a function of the
+  // same module scope, so it sets the real `focusGone`, without standing up the terminal the rest of Focus needs
+  const at = src.indexOf("  AO.focus = function (s, popped) {"), end = src.indexOf("\n  };\n", at);
+  const open = '\n      if (ev.event === "gone" && ev.id === id) {';
+  const from = src.indexOf(open, at), to = src.indexOf("\n      }\n", from);
+  if (at < 0 || from < 0 || to < 0 || to > end || src.lastIndexOf(open, end) !== from) {
+    throw new Error("AO.focus no longer has the one `gone` branch this probe drives");
+  }
+  const fn = "  AO.probeGone = (ev, id, s, popped, banner) => {" + src.slice(from, to) + "\n      }\n  };\n";
+  src = src.slice(0, at) + fn + src.slice(at);
+}
+eval(src);
 const AO = window.AO, out = [];
+if (GONE) {
+  const change = (state) => { document.visibilityState = state; for (const f of heard) f(); out.push(link.href); };
+  const popped = process.argv[4] === "gone-popped", s = { id: "a", name: "x" };
+  const gone = (id) => AO.probeGone({ event: "gone", id }, s.id, s, popped, (m) => out.push(m));
+  document.visibilityState = "visible";
+  const look = AO.focusIconLook(document, AO.focusIcon);
+  look({ state_class: "idle", unseen: true });
+  gone("b"); change("hidden"); change("visible");
+  gone("a"); change("hidden"); change("visible");
+  console.log(JSON.stringify(out));
+  process.exit(0);
+}
 if (process.argv[4] === "look") {
   // `AO.focusIconLook` (TD-2372): an unseen record drawn visible, then hidden, then visible again, then gone
   const change = (state) => { document.visibilityState = state; for (const f of heard) f(); out.push(link.href); };
@@ -289,6 +315,19 @@ def test_focus_icon_look_redraws_on_a_visibility_change_until_the_record_is_gone
     URL here, so the tile stays)."""
     icons = json.dumps({"idle": "/i.svg", "idle-unseen": "/iu.svg"})
     assert probe(icons, "look") == ["/i.svg", "/iu.svg", "/i.svg", "/i.svg", "/i.svg"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("window", "after"),
+    [("gone-tab", ["session removed", "/i.svg", "/i.svg"]), ("gone-popped", ["/x.svg", "/x.svg"])],
+)
+def test_the_streams_gone_stops_the_redraw_on_a_visibility_change(window, after):
+    """§4.5 *A tab's icon* (TD-2372, TD-2415): the stream's `gone` for the page's own record stops the redraw, on a
+    tab (its last draw kept) as on a popped window (the ended tile), so a forgotten record never takes the dot;
+    another record's `gone` leaves it running."""
+    icons = json.dumps({"idle": "/i.svg", "idle-unseen": "/iu.svg", "exited": "/x.svg", "exited-unseen": "/xu.svg"})
+    assert probe(icons, window) == ["/iu.svg", "/i.svg", *after]
 
 
 def _focus_of(monkeypatch, tmp_path, rec: dict) -> str:
