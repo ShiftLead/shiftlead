@@ -2,17 +2,18 @@
  "id": "TD-2444",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2444",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2444",
  "pr": 5059,
- "entered_at": "2026-11-30T06:18:53Z",
+ "entered_at": "2026-11-30T06:26:19Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f60cdf76170aff05510dfaf933f84c6225785809",
+   "head": "ef3043aaccb3fc17664dbbce9fbf04820ed163ce",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T06:18:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ef3043aac. SHIP. The earlier review's five points are answered: a Focus page keeps its drawn mode from its load on, own/shell_close/stop_note/run_until ride the answer, the answer is ordered by mode_at, TD-2500 names the card and Inbox bounce and its Done when covers them. tests/test_ui_mode_answer.py with the press-twin, press-focus, taken-over, mode-stamp, fanout and phone-focus files: 89 passed; cadence/precheck green. 1 finding, not blocking: a node session's start stamp is the node's clock (agent_remote.py:619, mode_at = created) while a later flip's is the home's. If a machine node's clock is ahead and Take over is pressed within that skew of the start, AO.modeKept reads the answer and every later delta of that flip as older, so that Focus page keeps the old mode until reloaded. Negligible on synced clocks and on container nodes.",
+   "by": "ao-shiftlead-review-td-2444",
+   "to": "protected-read",
+   "head": "ef3043aaccb3fc17664dbbce9fbf04820ed163ce",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2444",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T06:20:48Z",
+    "ended": "2026-11-30T06:26:19Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1507237,
+      "cache_write": 164200,
+      "input": 28,
+      "output": 16988,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1281
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 22795,
+      "cache_read": 1965259,
+      "cache_write": 178974,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.337
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T06:26:19Z"
   }
  ],
  "intent": null,
