@@ -3,8 +3,13 @@
 
 import pathlib
 
+import httpx
 import pytest
+from fastapi.responses import HTMLResponse
 from fastapi.testclient import TestClient
+
+from sessionorc import identity
+from sessionorc.client import LocalClient
 
 UI = pathlib.Path(__file__).resolve().parent.parent / "src" / "shiftlead" / "ui"
 UNKNOWN = {"channel": "unknown", "session": None, "signal": "cgroup", "person": False, "mode": "enforce"}
@@ -26,9 +31,11 @@ def test_the_note_names_the_class_the_consequence_and_the_cure():
     assert "what only you may do" in session and "acting on another one (Send, Stop, Close)" in session
     assert "starting a session without the control grant" in session
     assert "cannot tell that this web UI is yours (cgroup)" in unknown
-    assert "every press here that changes something is refused" in unknown
+    assert "every press here that the host agent carries out is refused" in unknown
     for note in (session, unknown):
         assert "Start the UI outside ShiftLead's sessions" in note and "only observes" not in note
+        assert "your Inbox" in note  # refused too
+        assert "keys typed in it still reach its session" in note  # `/term` is the UI's own pty (§4.6)
     for who in (PANE, UNKNOWN):  # `observe`: the presses pass, and the note says so
         assert "Presses still work while this host only observes" in who_note({**who, "mode": "observe"})
 
@@ -119,3 +126,61 @@ def test_a_popped_terminal_leaves_the_banner_its_height():
     popped = css.split("body.popped .termwrap.cfold .termbox {")[1].split("}")[0]
     assert "- var(--whoh, 0px)" in popped
     assert 'setProperty("--whoh", `${whoEl.offsetHeight + 10}px`)' in js
+
+
+def _page_routes(app):
+    """Every page route: a GET that answers HTML, whatever it is called, `/api/` aside."""
+    return [
+        r.path
+        for r in app.routes
+        if getattr(r, "response_class", None) is HTMLResponse and "GET" in r.methods and not r.path.startswith("/api/")
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("kind", ["unknown", "session", "outside"])
+async def test_every_page_of_a_real_enforcing_agent_draws_the_banner(agent, tmp_path, monkeypatch, kind):
+    """No fake: the host agent refuses what it refuses, with the UI's connections classified as the test says. A
+    page it refuses is a page that draws the banner over the refusal, at the refusal's status."""
+    from shiftlead.ui import app as uiapp
+
+    async with LocalClient() as me:
+        sid = (await me.call("create", name="w", dir=str(tmp_path), adapter="shell", argv=["bash", "--norc"]))["id"]
+        # a controller is a session like any other, not the person's own shell (§4.8)
+        other = (await me.call("create", name="x", dir=str(tmp_path), adapter="shell", argv=["bash", "--norc"]))["id"]
+        agent.sessions[sid].controllers = [other]
+    agent.identity_mode = "enforce"
+
+    async def channel(*a, **k):
+        signal = None if kind == "outside" else "cgroup"
+        return identity.Channel(kind, session=sid if kind == "session" else None, signal=signal)
+
+    monkeypatch.setattr(agent, "_id_channel", channel)
+    app = uiapp.create_app()
+    drawn = {}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ui") as c:
+        for path in _page_routes(app):
+            url = path
+            for name, value in {"{sid}": sid, "{mid}": "m-0", "{cid:path}": "loose:other"}.items():
+                url = url.replace(name, value)
+            for name in ("{name}", "{team}"):
+                url = url.replace(name, "nosuch")
+            drawn[path] = await c.get(url)
+        part = await c.get("/queue?part=1")
+        api = await c.get("/api/person/inbox")
+        unrouted = await c.get("/nosuchpage")
+    n = 0 if kind == "outside" else 1
+    if n:  # a refusal, and a page that is not there
+        assert [r.status_code for p, r in drawn.items() if p in ("/inbox", "/inbox/{mid}")] == [400, 400]
+        assert 'id="undrawnwhy"' in drawn["/inbox"].text and "ShiftLead" in drawn["/inbox"].text
+        words = "identity mismatch" if kind == "unknown" else "inbox"
+        assert words in drawn["/inbox"].text
+        if kind == "unknown":
+            assert [drawn[p].status_code for p in ("/", "/new")] == [400, 400]
+        assert api.headers["content-type"].startswith("application/json") and api.status_code == 400
+    else:
+        assert drawn["/"].status_code == drawn["/inbox"].status_code == drawn["/new"].status_code == 200
+        assert api.status_code == 200 and drawn["/teams/{team}"].json()  # no banner: a refusal is the JSON it was
+    got = {p: r.text.count('id="whonote"') for p, r in drawn.items() if r.status_code not in (302, 303, 307)}
+    assert got == dict.fromkeys(got, n) and len(got) >= 12
+    assert 'id="whonote"' not in part.text and unrouted.json() == {"detail": "Not Found"}

@@ -26,6 +26,7 @@ from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from markupsafe import Markup
@@ -183,7 +184,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _usage_hover,  # noqa: F401
     _usage_line,  # noqa: F401
     _usage_profiles,  # noqa: F401
-    _who_ctx,  # noqa: F401
+    _who_ctx,
     asked_once_words,  # noqa: F401
     bare_id,  # noqa: F401
     build_chip,  # noqa: F401
@@ -2130,6 +2131,29 @@ def create_app() -> FastAPI:
                 log.debug("the whoami read failed; the last note stands", exc_info=True)
             request.state.who_note = who_last["note"]
         return await call_next(request)
+
+    @app.exception_handler(HTTPException)
+    async def undrawn_page(request: Request, exc: HTTPException) -> Any:
+        """A page's refusal, while the banner stands, is a page that draws it (§4.8a, TD-2456): a read the host
+        agent refuses this UI (the person's Inbox) must not cost the line that says why. The status stays, and
+        a page's part, an endpoint's answer and every refusal with no banner are FastAPI's own JSON."""
+        page = getattr(request.scope.get("route"), "response_class", None) is HTMLResponse
+        if request.method == "GET" and page and _who_ctx(request)["who_note"] and not request.query_params.get("part"):
+            return templates.TemplateResponse(
+                request,
+                "undrawn.html",
+                {
+                    "why": str(exc.detail),
+                    "host": host_name(),
+                    "active": "",
+                    "usage": {},
+                    "build_chip": None,
+                    "volatile": hosts.local_host().volatile,
+                },
+                status_code=exc.status_code,
+                headers=exc.headers,
+            )
+        return await http_exception_handler(request, exc)
 
     @app.middleware("http")
     async def server_timing(request: Request, call_next: Any) -> Any:

@@ -1109,16 +1109,18 @@ def who_note(who: Any) -> str:
         refused = (
             "each press counts as that session's, and what it may not do is refused: what only you may do, "
             "starting a session without the control grant, and acting on another one (Send, Stop, Close) "
-            "it does not control"
+            "it does not control; so is reading your Inbox"
         )
     else:
         signal = f" ({who['signal']})" if who.get("signal") else ""
         where = f"The host agent cannot tell that this web UI is yours{signal}"
-        refused = "every press here that changes something is refused"
+        refused = "every press here that the host agent carries out is refused, and so are some pages, your Inbox among them"
     if who.get("mode") == "enforce":
         then = f"{where}, so {refused}."
     else:
         then = f"{where}. Presses still work while this host only observes; once it enforces, {refused}."
+    # the pty is this process's own (`/term`, §4.6): the host agent judges none of its keys
+    then += " A terminal here does not go through the host agent: keys typed in it still reach its session."
     return f"{then} Start the UI outside ShiftLead's sessions: as its service, or from your own terminal."
 
 

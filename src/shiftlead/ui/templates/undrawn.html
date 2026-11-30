@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Not drawn · ShiftLead{% endblock %}
+{# design §4.8a *The UI must not run under a pane* (TD-2456): a page refused while this UI is not the person
+   to the host agent, drawn as a page so it holds the banner and its cure; no control #}
+{% block body %}
+<div class="page">
+  <span class="h1">This page could not be drawn</span>
+  <p class="note" id="undrawnwhy">{{ why }}</p>
+</div>
+{% endblock %}
