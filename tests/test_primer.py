@@ -53,11 +53,12 @@ def test_the_primer_points_at_where_teams_and_held_paths_are_defined_today():
     """TD-2436: a team is `settings.yml`'s after the cut-over (§4.9d) and the protected files
     are `.shiftlead.yml`'s `held:`, read by a flow's `only-when: protected-files` stage (§4.9c); the primer
     points there and states no `org.yml` review rule, which no install writes any more."""
-    text = _text()
-    assert "`settings.yml`" in text and "§4.9d" in text
-    assert "`held:`" in text and "§4.9c" in text
+    text = " ".join(_text().split())
+    assert "A team is `settings.yml`'s since the cut-over** (§4.9d" in text
+    assert "protected files are listed in `.shiftlead.yml`'s top-level `held:`" in text
+    assert "the team's flow's to say** (design §4.9c)" in text
     assert "review: {reader" not in text, "the primer states the first shape's `org.yml` review rule"
     assert not re.search(r"org\.yml`? defines[^.]*teams", text), "the primer says org.yml defines teams"
-    assert "every session is" not in " ".join(text.split()).lower(), "audits, jobs and seats hold no stage"
+    assert "every session is" not in text.lower(), "audits, jobs and seats hold no stage"
     assert "`only-when: protected-files`" in text, "`held:` alone decides no read; the flow's stages do"
     assert "What is the repo's: `held:`" in section("4.9c"), "the heading the primer cites has moved"
