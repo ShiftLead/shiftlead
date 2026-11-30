@@ -80,22 +80,26 @@ every worker for 31 minutes, and any branch checked out in this checkout was liv
 **The home promotes** (design §6 *Promote*, TD-132): it reads `.shiftlead.yml`'s `promote:` block and makes
 main's head live on the person's press — **Promote** on the Inbox's promote row, or `ao promote shiftlead` from
 the person's own shell (refused to every session) — or by its own policy when `auto` is on (the Settings page),
-once main's head reads green. It installs from a detached worktree at main's head (TD-2314), so it asks nothing
-of this checkout. Never promote from a feature branch; a lead or a worker never promotes.
+once main's head reads green. It installs from a detached worktree at main's head (TD-2314), so neither the install
+nor a person's press asks what branch or changes this checkout holds. `auto` can wait on them: the home starts its
+precheck on main only where this checkout is on main's head with no tracked file changed, so while main's head has no
+`cadence/precheck` status yet, a branch or a changed tracked file here (a memory edit among them) holds the policy
+(design §6 *The precheck on main*).
 Once `check` reads the commit, the home runs `.shiftlead.yml`'s `smoke:` (`scripts/smoke.py`: every page but a Focus,
 and `ao`'s reads), and a failed smoke puts back what was live (design §6 *The smoke*); its browser half wants
 `~/.local/share/shiftlead-venv/bin/python scripts/smoke.py --setup`, run once by hand.
 
 **The pair by hand** is for a first install, before the host agent runs, and for when the home cannot promote
 because the host agent is down (design §6 *Promote* keeps it as that fallback); the anchor session runs it. It
-installs from this checkout, so only with `main` clean and current:
+installs from this checkout, so only with `main` clean and current. Never promote from a feature branch; a lead or a
+worker never promotes.
 
 ```bash
 V=~/.local/share/shiftlead-venv/bin
 $V/pip install --upgrade '/home/kmaster/shiftlead[ui]' && $V/ao service install
 ```
 
-— pip rebuilds a local directory even at an unchanged version and picks up a new dependency; the
+`pip` rebuilds a local directory even at an unchanged version and picks up a new dependency; the
 pair replaces client and host agent together and restarts both units (sessions live in tmux and
 survive it), and writes the wheel of what it installed to `~/.shiftlead/wheels/`, which is what a
 container node is provisioned from (`ao host up`, design §4.4a). One thing
