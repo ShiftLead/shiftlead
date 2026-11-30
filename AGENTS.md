@@ -62,14 +62,14 @@ change in behaviour is a change to the design first, and the dated fact goes to 
   symlink install cache (`~/.cache/pdm/packages`) lost files: `pdm sync -G ui -G dev --reinstall`
   (seen 2026-09-06).
 
-## Building against live sessions — read before phase 1
+## Building against live sessions
 
-Phase 1 installs Claude Code hooks and creates `ao-*` tmux sessions on **this machine, in your
-own sessions' config**. Develop and test against a scratch directory and a throwaway profile
-config dir first; point it at real repos (samscrape) only when the success test in design §7
-passes there. The one-agent-per-directory anchor rule (design §9 invariant 2) is the same rule
-this repo's cadence enforces on its own checkout (below), and it applies to the sessions
-ShiftLead creates.
+ShiftLead installs Claude Code hooks and creates `ao-*` tmux sessions on **this machine, beside your
+own and the person's**. Develop and test against a scratch home and a throwaway profile config dir, never
+the live ones: `pdm run python scripts/look_home.py` stands up both, with a tmux server and a port of
+their own, and takes them down (design §4.9b *A UI change is verified by its builder*). The
+one-agent-per-directory anchor rule (design §9 invariant 2) is the same rule this repo's cadence
+enforces on its own checkout (below), and it applies to the sessions ShiftLead creates.
 
 ## The live copy is promoted, not edited (TD-062, 2026-09-17)
 
