@@ -93,7 +93,7 @@ def test_a_broken_file_is_kept_as_nothing_and_reads_once_mended(tmp_path, parses
 
 
 def test_the_logins_and_the_profiles_are_parsed_once_however_many_accounts_are_looked_up(tmp_path, parses, settled):
-    (tmp_path / "logins.yml").write_text("accounts: {}\nlogins: {}\n")
+    (tmp_path / "logins.yml").write_text("logins: {'claude-code:x': {extra_args: [--y]}}\n")
     (tmp_path / "profiles.yml").write_text("default: a\nprofiles: {a: {account: x, extra_args: [--y]}}\n")
     for _ in range(5):
         assert profiles.account_of("a", profiles.DEFAULT_ADAPTER, tmp_path / "profiles.yml") == "x"
@@ -103,8 +103,8 @@ def test_the_logins_and_the_profiles_are_parsed_once_however_many_accounts_are_l
     assert profiles.load(tmp_path / "profiles.yml")[0]["a"].extra_args == ["--y"]
     held = logins.load(tmp_path)
     assert held is not None
-    held["logins"]["claude-code:new"] = {}
-    assert "claude-code:new" not in (logins.load(tmp_path) or {})["logins"]
+    held["logins"]["claude-code:x"]["extra_args"].append("--z")  # `load` copies one level of an entry, no deeper
+    assert (logins.load(tmp_path) or {})["logins"]["claude-code:x"]["extra_args"] == ["--y"]
     (tmp_path / "logins.yml").write_text("logins: [1]\n")
     with pytest.raises(logins.LoginError):
         logins.load(tmp_path)
