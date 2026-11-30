@@ -2,17 +2,18 @@
  "id": "TD-2455",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2455",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2455-bound-refusal",
  "pr": 5080,
- "entered_at": "2026-11-30T09:47:58Z",
+ "entered_at": "2026-11-30T09:53:31Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8539dce29979923a84f76548ec616011dad542b5",
+   "head": "477d85fe771a4b18447d6f534f49088b3755c402",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T09:47:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 477d85fe7. Done when is met: neither exchange refusal nor any \u00a74.10 sentence about one names the board, and the full person inbox still does (tests/test_mail.py). The 3 findings of the earlier round are dealt with. test_mail, test_td_max_seat_one_open, test_history and test_ledger: 127 passed. 1 finding, non-blocking. 1. src/sessionorc/agent_mail.py, _check_bounds, the pair refusal: the command it prints, `ao msg <the other end> --kind reply --reply-to <the answer>`, has no text argument, and tests/test_mail.py asserts that exact string. Run as printed with only the two placeholders filled (probed through cli.main and the home), it succeeds, but the CLI takes the one positional as the text and no addressee, so the reply goes to the person with the other end's id as its body and the other end gets nothing. A session that adds its ruling as the last argument lands it correctly. Cure: end the command with \"<the ruling>\" and assert that in the test.",
+   "by": "ao-shiftlead-review-td-2455",
+   "to": "protected-read",
+   "head": "477d85fe771a4b18447d6f534f49088b3755c402",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2455",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T09:49:53Z",
+    "ended": "2026-11-30T09:53:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 738115,
+      "cache_write": 116220,
+      "input": 16,
+      "output": 10377,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7163
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 18060,
+      "cache_read": 1445685,
+      "cache_write": 124348,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9672
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T09:53:31Z"
   }
  ],
  "intent": null,
