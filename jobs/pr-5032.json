@@ -5,24 +5,25 @@
  "object": "5032",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5032",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2434",
  "pr": 5032,
- "entered_at": "2026-11-30T07:38:43Z",
+ "entered_at": "2026-11-30T07:44:14Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "039b176d81201d2387b8bc05797261b9fbed5f2b",
+   "head": "0e25c5520d923093f80248195d71ccc5c78c8b41",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -52,6 +53,15 @@
    "to": "review",
    "head": "0e25c5520d923093f80248195d71ccc5c78c8b41",
    "at": "2026-11-30T07:38:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 0e25c5520. Ready to ship: AGENTS.md now describes the promote as built and says when the hand pair is used, which meets TD-2434's Done when; both findings of the review at 039b176d8 are fixed; the auto/precheck-on-main sentence matches precheck_on_main (promote.py) and design \u00a76; the merge with current origin/main is clean; cadence/precheck is green on this head. TD-2434 rightly stays open while board item 2026-11-29-073ed871 is open. One minor finding, not blocking: 'neither the install nor a person's press asks what branch or changes this checkout holds' is slightly too wide for the press. rpc_promote (agent_promote.py) refuses an unserved repo, and that serve reading (seams.reading -> seams.serve) comes from the checkout's working tree (the agent-cadence pin, the ledger), so a checkout whose pin does not resolve or whose ledger is faulted can refuse the press. This is an edge case, and design \u00a76 words the claim the same way.",
+   "by": "ao-shiftlead-review-job-pr-5032",
+   "to": "protected-read",
+   "head": "0e25c5520d923093f80248195d71ccc5c78c8b41",
+   "at": "2026-11-30T07:44:14Z"
   }
  ],
  "closed_at": null
