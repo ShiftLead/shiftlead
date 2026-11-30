@@ -17,41 +17,27 @@ see git status per checkout; press configured command buttons; jump to VS Code; 
 unattended workers with run windows and usage caps. Sessions live on the host, so closing the
 laptop changes nothing.
 
-**Status: phase 1 in progress.** The host agent, the Claude Code adapter, the Sessions page, Focus and
-Inbox pages (mail and the sessions' states; due board items are still to come — TD-069), New session and the CLI are built and
-running; phase 2 (a second host over ssh) is not.
-Read [`docs/design.md`](docs/design.md) — §7 has the phase plan, and what is deferred is in
+**Status: past phase 1.** The host agent, the Claude Code adapter, the Sessions, Focus, Inbox and New
+session pages, the CLI, teams, mail between sessions, a home/node split with one container node, and
+identity on one host are built, each with the parts still open under its ledger entry.
+[`docs/design.md`](docs/design.md) §7 lists what each phase still lacks, and what is deferred is in
 [`docs/ledger/`](docs/ledger/README.md).
 
 Grew out of [samscrape](https://github.com/eyecantell/samscrape)'s `tdgrind` worker supervisor
 and the [agent-cadence](https://github.com/eyecantell/agent-cadence) working-cadence system, whose
 repo registry it depends on.
 
-## Start here (handoff, updated 2026-09-06 evening; the next-steps list below is from that
-date — the live lists are [`docs/user_attention.md`](docs/user_attention.md) and
-[`docs/ledger/`](docs/ledger/README.md))
+## Sessions outside tmux
 
-**Phase 1 is built** (PRs #1–#4; each was reviewed by a Sonnet subagent in the build session and
-the findings folded into the PR before merge — see the "review fixes" commits): host agent, Claude Code adapter, Sessions
-and Focus pages, New session, CLI. Run it per "Run it" below. What to do next, in order:
+A session started outside tmux (a Claude Code session in a VS Code terminal, say) is not shown on the
+Sessions page, by design (design §4.1).
 
-1. **Use it** against a real repo and note what the flows get wrong (board item, due 2026-09-13).
-   From the laptop, reach the UI with `ssh -L 8765:127.0.0.1:8765 kmaster`; from the phone, set up
-   the Tailscale route (*Reach it from your phone*, below).
-2. **Decisions waiting on Paul**: see [`docs/user_attention.md`](docs/user_attention.md)
-   (agent-cadence PRs #82/#83, GitHub merge settings, the two permission-dialog questions).
-3. **Deferred work** is in [`docs/ledger/`](docs/ledger/README.md) (TD-001 `limited`
-   state, TD-002 attachments, TD-003 phone, TD-004 `hosts.yml`, TD-010 adopting hand-started
-   sessions), then **phase 2** of [`docs/design.md`](docs/design.md) §7: second host, ssh
-   transport, agent install script.
-4. Known gap in the phase 1 success test: only sessions ShiftLead launched (or hand-started
-   `ao-*` tmux sessions) appear in the Sessions page. A Claude Code session opened in a VS Code terminal
-   is not a tmux session and is invisible until Adopt (TD-010) exists.
+## Mockups
 
-Mockups: https://claude.ai/code/artifact/0e14af3a-5e5a-4d9c-88b2-74205c394c04 (sources and
-regeneration notes in [`docs/mockups/`](docs/mockups/)). The CSS block at the top of
-`docs/mockups/gen.py` is the seed for the app's stylesheet tokens; the dark artboard is a token
-swap of the light one, which is how the real dark mode should work too.
+The mockups: https://claude.ai/code/artifact/0e14af3a-5e5a-4d9c-88b2-74205c394c04 (sources and
+regeneration notes in [`docs/mockups/`](docs/mockups/)). The app's stylesheet tokens
+(`src/shiftlead/ui/static/app.css`) were seeded from the CSS block at the top of
+`docs/mockups/gen.py`; in both, dark mode is a swap of the light one's colours.
 
 ## Layout
 
@@ -67,7 +53,7 @@ Python 3.12+, tmux 3.2+ (`new-session -e`, bracketed `paste-buffer -p`; kmaster 
 on each session host a user systemd session with `loginctl enable-linger` so the agent and its
 tmux server survive logout and reboot.
 
-## Run it (phase 1, one host)
+## Run it (one host)
 
 ```bash
 pdm install -G ui                      # or: pipx install 'shiftlead[ui]' once published
