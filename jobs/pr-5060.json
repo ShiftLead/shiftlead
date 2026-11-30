@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5060",
+ "holder": null,
  "branch": "build-td-2447",
  "pr": 5060,
- "entered_at": "2026-11-30T11:37:21Z",
+ "entered_at": "2026-11-30T11:42:18Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
   "review:ship": 1
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -62,7 +67,21 @@
    "to": "protected-read",
    "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
    "at": "2026-11-30T11:37:21Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 48609bc62. The diff does what the entry's Fix says: the controller's pytest_sessionstart (tryfirst, before xdist starts workers) writes a global git config holding only a name and email into the base temp and sets GIT_CONFIG_GLOBAL; the five modules that built a git environment from PATH and HOME alone now start from git_env(); the new test in test_run_release.py fails without the conftest line (git_env raises, and --global reads the runner's own). No other test builds a git environment from the runner's HOME without its own GIT_CONFIG_GLOBAL; test_board's missing-identity test sets its own. Product code reads the global config in one place (feedback_report.user_names), and the green precheck on this head shows no test leaned on the runner's name there. Ledger: TD-2447 stays open, blocked by TD-2496 and decision (paul), which matches Done when (the full suite with an empty HOME still has TD-2496's one failure); TD-2502 is gone from the branch. Not run by me: any test; I relied on the green cadence/precheck on this head and the review's empty-HOME runs of the changed modules. The full suite with an empty HOME was last run at 08d471f69, not at this head.",
+   "by": "ao-shiftlead-protected-read-job-pr-5060",
+   "to": "merge",
+   "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
+   "at": "2026-11-30T11:42:18Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
