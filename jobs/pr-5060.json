@@ -5,19 +5,26 @@
  "object": "5060",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5060",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2447",
  "pr": 5060,
- "entered_at": "2026-11-30T10:26:10Z",
+ "entered_at": "2026-11-30T10:49:14Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "08d471f69c2da056eea5533b744772fcf9573a7c",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "08d471f69c2da056eea5533b744772fcf9573a7c",
    "at": "2026-11-30T10:26:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Reviewed 08d471f69. The fix itself works. With an empty HOME, env -i and no /etc/gitconfig, the three modules give 23 failed / 83 passed on base 5004f1dcc and all pass at head. The full suite at head gives 11016 passed, 29 skipped, 1 failed, with no git identity error. 1. BLOCKING. docs/ledger/TD-2502.md duplicates TD-2496, which is open on main (filed by #5051, hours before TD-2502 was written, and in this branch's base). Both name the same test (tests/test_worktree_sweep.py::test_the_pinned_script_reads_the_same_worktrees_the_same_way_but_for_empty_and_detached), the same cause (no ~/.claude registry, so idle=?), the same priority and a test-only fix. Merging puts two pickable entries for one fix on main. Drop TD-2502 from the branch and note on TD-2496 (ledger.py note) that this PR saw it too, if worth recording. TD-2447's Context and board item 2026-11-29-250b8b10 on main already name TD-2502, so the new note on TD-2447 should say it is TD-2496. 2. docs/ledger/TD-2447.md, the new Log line: \"with the PR merged, what is left is to check Done when and archive the entry\" is not so. Done when asks for the full suite to pass with an empty HOME, and at this head it does not: the TD-2496 test fails. Say that it waits on TD-2496 and put that id in Blocked by beside decision (paul) (cadence \u00a72.4), or fix that test in this PR. 3. tests/README.md:51-53 and the make_git_config docstring say the runner's ~/.gitconfig and other git settings are not read. That is false where a test builds its git env from PATH and the runner's HOME alone, dropping GIT_CONFIG_GLOBAL: tests/test_pull.py:25, test_td_next.py:26, test_repo_facts.py:122, test_promote.py:30. With commit.gpgsign=true and gpg.program=/bin/false in HOME/.gitconfig, test_pull, test_td_next and test_repo_facts give 51 failed and 14 errors; with an empty HOME, 128 passed. Not a regression. Pass GIT_CONFIG_GLOBAL into those envs, or narrow the claim. 4. No test guards the change: on a machine with a ~/.gitconfig, which every precheck is, removing the new conftest lines leaves the suite green. A small test that git config --global user.email reads tests@shiftlead.invalid would fail without them.",
+   "by": "ao-shiftlead-review-job-pr-5060",
+   "to": "build",
+   "head": "08d471f69c2da056eea5533b744772fcf9573a7c",
+   "at": "2026-11-30T10:49:14Z"
   }
  ],
  "closed_at": null
