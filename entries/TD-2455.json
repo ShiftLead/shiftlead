@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2455",
+ "holder": null,
  "branch": "td-2455-bound-refusal",
  "pr": 5080,
  "entered_at": "2026-11-30T09:53:31Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "477d85fe771a4b18447d6f534f49088b3755c402",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "477d85fe771a4b18447d6f534f49088b3755c402",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T09:53:31Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 477d85fe7 (the PR's head, cadence/precheck green). Done when is met: neither refusal in _check_bounds nor any \u00a74.10 sentence about an exchange bound names the board (A bounded exchange, An ask carries its bound, Done when; the glossary, \u00a74.9 scaled-seat bounds, the briefs and skill.md carry no such wording either), and the full person inbox still names it. The pair's road is borne out by the code: a reply on the answer has a root, so it is checked and counted under the ask's thread and never the pair. The wording test fails without the change; the one-way pair test holds existing behaviour, as it says. 1 finding, non-blocking, the earlier round's, confirmed in src/shiftlead/cli.py cmd_msg: the pair refusal prints 'ao msg <the other end> --kind reply --reply-to <the answer>' with no text, and '*to, text = words' takes a lone word as the text, so run as printed the reply goes to the answer's sender with the other end's id as its body. Cure: end the printed command with \"<the ruling>\" and assert it in tests/test_mail.py. The thread refusal still names a reply the home refuses today; that is the design's road, said in \u00a74.10 and filed as TD-2529, so no finding.",
+   "by": "ao-shiftlead-protected-read-td-2455",
+   "to": "merge",
+   "head": "477d85fe771a4b18447d6f534f49088b3755c402",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2455",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T09:56:07Z",
+    "ended": "2026-11-30T09:59:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 618148,
+      "cache_write": 109197,
+      "input": 14,
+      "output": 3836,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5304
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T09:59:35Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2455": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "477d85fe771a4b18447d6f534f49088b3755c402",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
