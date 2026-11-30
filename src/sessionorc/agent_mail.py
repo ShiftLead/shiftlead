@@ -2412,7 +2412,8 @@ class MailMixin:
                 raise RpcError(
                     f"{x} and {y} have exchanged {limit} messages replying to nothing inside "
                     f"{mail.PAIR_WINDOW}: the send is refused — ask the person, naming both ends "
-                    f"(`ao msg person --kind ask`), and write the ruling as a `reply` on the message it rules on; "
+                    f"(`ao msg person --kind ask`), and write the ruling as a `reply` on the answer, to the other end "
+                    f"(`ao msg <the other end> --kind reply --reply-to <the answer>`); "
                     f"two peers ask their own team's techlead seat first, where it has one (design §4.10)"
                 )
 

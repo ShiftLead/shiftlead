@@ -282,11 +282,37 @@ async def test_the_exchange_bound_refuses_and_marks_both_sides_and_a_person_rese
             with pytest.raises(AgentError, match="replying to nothing") as e:
                 await ld.call("msg", to=worker, text="ping 2")
             _asks_the_person_never_the_board(str(e.value))
+            assert "naming both ends" in str(e.value)
+            assert "ao msg <the other end> --kind reply --reply-to <the answer>" in str(e.value)
             assert (await person.call("get", id=lead))["threads"][f"pair:{worker}"]["bound_hit"] is True
             # the window rolls: old entries fall out and the pair may talk again
             monkeypatch.setattr(mail, "PAIR_WINDOW", timedelta(seconds=0))
             assert (await w.call("msg", to=lead, text="ping 3"))["delivered"] == [lead]
         for sid in (lead, lead2, worker):
+            await person.call("kill", id=sid)
+
+
+async def test_a_one_way_pairs_ruling_lands_as_a_reply_on_the_persons_answer(agent, tmp_path, monkeypatch):
+    """Design §4.10 "A bounded exchange": a sender nobody answered holds nothing from the other end to reply to, so
+    the pair refusal's road is a `reply` on the person's answer, and that lands while the pair is at its bound."""
+    monkeypatch.setattr(mail, "PAIR_BOUND", 2)
+    async with LocalClient() as person:
+        mk = _mk(person, tmp_path)
+        lead, worker = [await mk(n, unattended=True) for n in ("lead", "w")]
+        await person.call("set_controllers", id=worker, add=[lead])
+        async with LocalClient(caller=lead) as ld:
+            last = [(await ld.call("msg", to=worker, text=f"ping {i}"))["entry"] for i in (1, 2)][-1]
+            with pytest.raises(AgentError, match="replying to nothing"):
+                await ld.call("msg", to=worker, text="ping 3")
+            with pytest.raises(AgentError, match="holds no entry"):
+                await ld.call("msg", to=worker, text="the ruling", kind="reply", reply_to=last["id"])
+            asked = (await ld.call("msg", to="person", text="Should I stop?", kind="ask"))["entry"]
+            answer = (await person.call("msg", text="yes, stop", kind="reply", reply_to=asked["id"]))["entry"]
+            got = await ld.call("msg", to=worker, text="the ruling", kind="reply", reply_to=answer["id"])
+            assert got["delivered"] == [worker] and got["entry"]["root"] == asked["id"]
+            with pytest.raises(AgentError, match="replying to nothing"):  # the pair itself is still at its bound
+                await ld.call("msg", to=worker, text="ping 4")
+        for sid in (lead, worker):
             await person.call("kill", id=sid)
 
 
