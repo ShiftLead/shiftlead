@@ -5,22 +5,22 @@
  "object": "5019",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5019",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2418-design",
  "pr": 5019,
- "entered_at": "2026-11-30T10:10:13Z",
+ "entered_at": "2026-11-30T10:18:04Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "995326a54300cc40aa9165efb10ee97e8b88ed84",
+   "head": "bf8cb38e7106f993d7f63591e7ec9d692c4b19ae",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -70,6 +70,15 @@
    "to": "review",
    "head": "bf8cb38e7106f993d7f63591e7ec9d692c4b19ae",
    "at": "2026-11-30T10:10:13Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at bf8cb38e7106f993d7f63591e7ec9d692c4b19ae. The second read's four findings are addressed in the design, the build entries and the board item. Read by refs against the code; no tests run. Blocking 1. The Queue's search misses the pull requests the cards' own rows name. A card row draws its state word, and the header draws the top entry's: *in review #n*, *#n conflicting*, *#n failing*, *done #n* (`sessionorc/queue.py` `_state_word` and the archived row; `queue_row.html` `state`; `queue_card.html` header). \u00a74.5 screen 12 and TD-2429 step 3 keep the card's find text to ids and titles (`queue._find_text` agrees) and build `data-refs` from attached items plus a red PR row's qid. Entry rows are not items. So typing #5003 hides the card whose entry reads *in review #5003* unless a message or red-PR row also names it. The same holds for *#n failing \u00b7 being fixed*, and for *done #n* on an open card (found only on a completed line). This fails TD-2429's Done when (*keeps exactly the cards and rows that name it*), TD-2418's *find a pull request by #n* and the synopsis's *every card*. The card's *passed over by <name>: <why>* note, a session's words, is left out the same way. Put each row's PR (and the card's other drawn words) in the card's and completed line's refs, in \u00a74.5, \u00a74.5a and TD-2429, with a test on a card that has an *in review* row and no attached item. Non-blocking 2. The field list of \u00a74.5 screen 6 *A row's refs* and TD-2429 step 2 is short of its own rule (*every field of a session's words the row draws*), and the planned test covers only *these fields*, so it would pass without them. Missing: a mail row's subject (drawn on the Inbox, and as the sentence on a card when the first paragraph is not one sentence; a `--subject` naming #n alone is not found on the Queue); the *doing:* lines on a handed and a waiting row (`inbox_row.html` 428, 466); a ledger row's `answered.outcome.text` (its status and foot lines, absent from `row_find` too, so not found by a bare #n either). 3. *A title adds no ref ... since by \u00a74.10's title rule it carries no id* is not so today: 10 of 179 open entry titles in docs/ledger carry a TD or # id (*Build TD-820 (1): ...*), so `shiftlead#TD-820` finds none of those by title on either page. Read titles into the refs, or state the loss.",
+   "by": "ao-shiftlead-review-job-pr-5019",
+   "to": "build",
+   "head": "bf8cb38e7106f993d7f63591e7ec9d692c4b19ae",
+   "at": "2026-11-30T10:18:04Z"
   }
  ],
  "closed_at": null
