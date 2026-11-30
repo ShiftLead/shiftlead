@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-job-pr-5039",
  "branch": "td-2438-glossary-built-in-seats",
  "pr": 5039,
  "entered_at": "2026-11-30T08:38:11Z",
@@ -16,7 +16,7 @@
   "review:ship": 1
  },
  "moves": 4,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
