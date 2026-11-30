@@ -17,8 +17,8 @@ hold the prose to the truth, so check before you lean on it.
 A self-hosted dashboard that orchestrates **interactive AI coding-agent sessions** (Claude Code
 first) and plain shells, each in its own tmux session, across hosts (§1, §2). A person watches
 and steers many sessions from one page; teams of unattended sessions work a repo's ledger
-through PRs. The packages, the state directory, the units and the config file carry the name
-`shiftlead` (TD-060).
+through PRs. The distribution, the product package, the state directory, the units and the config
+file carry the name `shiftlead` (TD-060); the package `sessionorc` keeps its own.
 
 The design is the source of truth: one file per section under `docs/design/`, and `docs/design.md`
 its index. **A change in behaviour is a change to the design first**, and **a control that is not

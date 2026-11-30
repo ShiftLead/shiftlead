@@ -76,8 +76,8 @@ not mix:
   means the manager.
 - **ShiftLead** — the project's name (shiftlead.dev): the thing that runs a shift of agents and
   tells the person what needs them. Spelled as one word with two capitals in prose; the command
-  is `ao`, and `shiftlead` is the name of the packages, the state directory, the units and the
-  config file (TD-060, done 2026-10-10). — **decided** 2026-09-21 (Paul).
+  is `ao`, and `shiftlead` is the name of the distribution, the product package, the state
+  directory, the units and the config file (TD-060); the package `sessionorc` keeps its own. — **decided** 2026-09-21 (Paul).
 - **designer** — a team's design member: an `unattended` session whose lane is the ledger's `design-first` entries (a decision owed to it is that `Kind:`, TD-1296). It writes the design and the entries the grinders pick, merges nothing on a held path, and shows the person only what needs them — an obvious design is merged and noted, a defensible default is a bounded `steer`, taste is an `ask` with answers (design §4.8 *Role names*, TD-120; decided 2026-09-24, an interactive seat from 2026-09-23 until then).
 - **prep file** — **retired** 2026-11-14 (TD-1871). A design's `docs/reviews/TD-<design>.prep.yml`: the claims it makes about code (each with the file and line it rests on), the rules it states in more than one place (each with the terms every statement must hold), the paths its builds will create, and the waivers of false alarms; the file `scripts/design_prep.py` reads; no rule asks for one since the trial of the new shape ended at *Stop* (design §4.9c *What a design's author prepares before a review*, TD-1720, TD-1871).
 - **pass line** — **retired** 2026-11-14 (TD-1871). The pre-review script's `design-prep: PASS · TD-<design> · <commit> · …`, which no reviewer is asked to meet since the trial of the new shape ended at *Stop* (design §4.9c, TD-1720, TD-1871). *Not:* a precheck, which is a PR's gate before merge.

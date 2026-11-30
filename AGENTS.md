@@ -189,7 +189,7 @@ Fix them upstream in agent-cadence and bump the pin (`agent-cadence bump`, a rev
 | Why agent-cadence was adopted, what it changed in the design | [docs/decisions/2026-09-06-adopt-dev-cadence.md](docs/decisions/2026-09-06-adopt-dev-cadence.md) |
 | Why herdr is prior art and not the session substrate | [docs/decisions/2026-09-10-herdr-spike.md](docs/decisions/2026-09-10-herdr-spike.md) |
 | Why OpenAI's Agents API is not the substrate, and the four lessons taken from it | [docs/decisions/2026-09-13-openai-agents-api.md](docs/decisions/2026-09-13-openai-agents-api.md) |
-| What Org, Team, Project and Role mean, and why the name stays agentorc for now | [docs/decisions/2026-09-13-org-teams-projects.md](docs/decisions/2026-09-13-org-teams-projects.md) |
+| What Org, Team, Project and Role mean | [docs/decisions/2026-09-13-org-teams-projects.md](docs/decisions/2026-09-13-org-teams-projects.md) |
 | Why ShiftLead builds its own agent messaging instead of Claude Code's or mcp_agent_mail | [docs/decisions/2026-09-16-agent-messaging-prior-art.md](docs/decisions/2026-09-16-agent-messaging-prior-art.md) |
 | Who else builds session desks and supervisors, and what was taken from them | [docs/decisions/2026-09-20-session-desk-neighbours.md](docs/decisions/2026-09-20-session-desk-neighbours.md) |
 | How Paperclip (the "AI company" control plane) compares, and what to learn from it | [docs/decisions/2026-09-24-paperclip.md](docs/decisions/2026-09-24-paperclip.md) |
