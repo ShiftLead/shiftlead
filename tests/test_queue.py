@@ -451,6 +451,8 @@ def test_refs_gives_each_caller_a_list_of_its_own_and_searches_a_text_once():
     assert queue.refs("TD-7 and a#TD-8") == ["TD-007", "a#TD-008"]
     assert queue._refs.cache_info().misses == 1 and queue._refs.cache_info().hits == 1
     assert queue.refs(None) == [] and queue.refs(7) == []
+    kept = queue._refs.cache_info().currsize
+    assert queue.refs("TD-9 " + "x" * queue.REFS_KEPT) == ["TD-009"] and queue._refs.cache_info().currsize == kept
 
 
 def test_an_origin_path_ref_finds_its_card(tmp_path):

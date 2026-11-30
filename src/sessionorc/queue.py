@@ -60,7 +60,12 @@ TD_REF = re.compile(r"(?<![\w-])(?:([\w.-]+(?:/[\w.-]+)*)#)?TD-(\d+)\b")
 def refs(text: Any) -> list[str]:
     """The entries a text names, in order, each once: `TD-n` with its number as the ledger writes it, and an
     origin path's `<repo>` lowercased, as ledgerboard compares it (TD-1371). A list of the caller's own."""
-    return list(_refs(str(text or "")))
+    text = str(text or "")
+    return list(_refs(text) if len(text) <= REFS_KEPT else _refs.__wrapped__(text))
+
+
+# a text longer than this is searched each time: the kept texts are held, and the host agent's memory is watched
+REFS_KEPT = 2000
 
 
 @functools.lru_cache(maxsize=4096)
