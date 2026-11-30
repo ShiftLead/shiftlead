@@ -2261,7 +2261,8 @@ def create_app() -> FastAPI:
                 work=dict(got.get("work") or {}),
                 waiting=dict(got.get("waiting") or {}),
                 balance=dict(got.get("balance") or {}),
-                team_marks=got["team_marks"] if isinstance(got.get("team_marks"), dict) else None,
+                # a read that failed keeps the last marks: without them a card loses its Start or Wind down
+                team_marks=got.get("team_marks") if got else work_cache["team_marks"],
             )
 
     async def home_waiting(fresh: bool = False) -> dict[str, Any]:

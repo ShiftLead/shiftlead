@@ -79,6 +79,24 @@ def test_a_switched_team_a_file_still_defines_reads_its_mark_too():
     assert acts(one(live(), STOPPED, rows)) == {"start"}
 
 
+def test_a_mark_wins_over_a_concluded_or_startable_reading_and_its_press_says_nothing_it_does_not_do():
+    row = {"name": "lb-grind", "manager": "person", "members": 0, "repo": "ledgerboard", "project": "", "live": 1}
+    row |= {"wound_down": None, "concluded": {"names": ["build-td-1"], "at": "", "restart": False}}
+    row |= {"startable": {"closes": ["build-td-1"], "leaves": []}}
+    flows = {"lb-grind": {"changed": [{"act": "rename", "line": "a is now b"}]}}
+    for marks, want in ((STARTED, {"stop"}), (STOPPED, {"start"})):
+        (g,) = [g for g in team_groups(live("idle"), [row], flows=flows, team_marks=marks) if g["team"] == "lb-grind"]
+        h = head(g)
+        assert acts(g) == want and ">concluded" not in h and "data-closes" not in h and "It first" not in h
+        assert 'data-moved="' not in h
+
+
+def test_a_started_team_with_no_session_sorts_with_the_running_ones():
+    views = [sess("ao-z", "z", team="zz", state="exited")]
+    names = [g["team"] for g in team_groups(views, (), team_marks=STARTED)]
+    assert names.index("lb-grind") < names.index("zz")
+
+
 def test_the_rollups_menu_offers_what_the_card_does():
     for marks, want in ((STARTED, "wind-down"), (STOPPED, "start")):
         layout = org_layout(team_groups(live(), (), team_marks=marks), {}, [], live())
@@ -112,6 +130,7 @@ def test_the_sessions_page_reads_the_marks_and_a_press_reads_them_again(world, c
         return html[at : html.index('<div class="grid">', at)]
 
     assert 'data-team-act="stop"' in card() and 'data-team-act="stopnow"' not in card()
+    assert uiconf.switched_teams() == {"lb-grind": "ledgerboard"}
     assert client.post("/api/teams/lb-grind/stop", json={}).json()["text"] == "lb-grind: stopped"
     assert 'data-team-act="start"' in card() and "stopped · 1 finishing" in card()
 

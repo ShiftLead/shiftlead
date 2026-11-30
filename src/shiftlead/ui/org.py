@@ -939,9 +939,7 @@ def rollup_rows(items: list[dict[str, Any]], counted: Collection[str]) -> list[d
             if it.get("stopped"):
                 names = {str(m.get("name") or "") for m in cards}
                 row["stubs"] = [n for n in it.get("seat_names") or () if n not in names]
-                if it.get("run"):  # a switched team that is started, with no session now
-                    row["word"] = "running · no session now"
-                elif it.get("concluded_age"):
+                if it.get("concluded_age"):
                     row["word"] = f"concluded {it['concluded_age']} ago"
                 elif it.get("wound_down_age"):
                     row["word"] = f"wound down {it['wound_down_age']} ago"

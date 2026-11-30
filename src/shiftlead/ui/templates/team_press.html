@@ -6,7 +6,7 @@
 {% if by_mark %}{% set can_start, can_stop = not g.run, g.run %}{% else %}{% set can_start, can_stop = (g.stopped or g.startable), (not g.stopped or g.startable) %}{% endif %}
 {% if can_start %}{#- Start reads the definition's renames and removals as Apply does (§4.9 *A member renamed or removed*,
     TD-706): its confirm says so first -#}
-{% set moved = (g.flow_changed or []) | selectattr('act', 'in', ['rename', 'removed']) | map(attribute='line') | list %}
+{% set moved = [] if by_mark else (g.flow_changed or []) | selectattr('act', 'in', ['rename', 'removed']) | map(attribute='line') | list %}
 {% set moved_line = ("It first applies the definition: " ~ moved | join("; ") ~ ".") if moved else "" %}
 {%- if g.startable %}{% set closes = g.startable.closes or [] %}{% set leaves = g.startable.leaves or [] %}
 {%- else %}{% set closes = g.concluded.names if g.concluded else [] %}{% set leaves = [] %}{% endif %}

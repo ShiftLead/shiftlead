@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import ledger
+from sessionorc import ledger, teamstore
 from sessionorc import settle as settle_mod
 from sessionorc.models import (
     has_control,
@@ -772,7 +772,7 @@ def team_groups(
     defs = {str(r["name"]): r for r in rows}
     order = {name: i for i, name in enumerate(defs)}  # definition order, within a repo (§4.9 *The Sessions page*)
     switched = uiconf.switched_teams() if isinstance(team_marks, Mapping) else {}
-    runs = {t: isinstance(((team_marks or {}).get(t) or {}).get("started"), Mapping) for t in switched}
+    runs = {t: teamstore.started(team_marks, t) for t in switched}
     by_team: dict[str, list[dict[str, Any]]] = {name: [] for name in (*defs, *switched)}
     for v in views:
         by_team.setdefault(str(v.get("team") or NO_TEAM), []).append(v)
@@ -816,6 +816,9 @@ def team_groups(
         # the row's `live` is the card's own count, as `concluded` is guarded; set, it governs the controls
         st = row.get("startable")
         startable = st if live and isinstance(st, dict) and row.get("live") == live else None
+        run = runs.get(team)
+        if run is not None:  # a switched team: its mark alone, never a reading of its live sessions (§4.9d)
+            concluded = startable = None
         # never a person's card, live or closed: Forget all is a team act (§4.9 *A person in the team*)
         dead = [m for m in crew if not m.get("seat") and m.get("state") in DEAD] if team != NO_TEAM and not live else []
         ready = sum(1 for m in members if (m.get("slot") or {}).get("ccls") == "ready" and m.get("state") == "idle")
@@ -877,7 +880,7 @@ def team_groups(
                 # a definition exists, so the group's card carries Start, or Stop / Stop now (§4.5a)
                 "defined": team in defs,
                 # a switched team's started mark, which its Start or Wind down is drawn by (§4.9d); None on any other
-                "run": runs.get(team),
+                "run": run,
                 "source": row.get("source"),
                 "in_org": bool(row.get("in_org")),  # Members… edits org.yml's teams only (TD-172)
                 # the repo whose `.shiftlead.yml` defines it, for the disabled Members…'s reason (TD-229)
@@ -931,7 +934,7 @@ def team_groups(
                 ),
                 "startable": startable,
                 "concluded_age": row.get("concluded_age") if concluded else "",
-                "stopped": not live or concluded is not None,
+                "stopped": (not live or concluded is not None) and not run,
                 # a person's live sessions in the team, named apart in Wind down's and Stop now's
                 # confirm: a team act never stops an interactive session (§4.9, §9 invariant 5)
                 "stays": [teamrun.stays_line(m) for m in people],

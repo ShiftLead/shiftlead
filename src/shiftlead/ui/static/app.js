@@ -3875,7 +3875,7 @@
       (o.notes || []).forEach((w) => AO.toast(`${name}: ${w}`));
       if (o.manager) watchStop(name, o.manager);
       // a switched team's mark moves no session, so no delta redraws its card: the page is read again (TD-2573)
-      if (btn.dataset.run !== undefined) setTimeout(() => location.reload(), 1200);
+      if (btn.dataset.run !== undefined) setTimeout(() => { if (!$("dialog[open]")) location.reload(); }, 1200);
     } catch (e) {
       AO.toast(`${name}: ${e.message}`);
     } finally {
