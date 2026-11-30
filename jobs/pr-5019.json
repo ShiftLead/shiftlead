@@ -5,24 +5,25 @@
  "object": "5019",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5019",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2418-design",
  "pr": 5019,
- "entered_at": "2026-11-30T10:53:43Z",
+ "entered_at": "2026-11-30T11:04:51Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "bf8cb38e7106f993d7f63591e7ec9d692c4b19ae",
+   "head": "38bffc0cefc039c5e9c64a558147bc4f19e75878",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -88,6 +89,15 @@
    "to": "review",
    "head": "38bffc0cefc039c5e9c64a558147bc4f19e75878",
    "at": "2026-11-30T10:53:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 38bffc0cefc039c5e9c64a558147bc4f19e75878. The third read's three findings are addressed. The design meets the entry's Done when, the four builds are filed, and the head merges cleanly with main. Read by refs against the code; no tests run. Five non-blocking findings, for the builds or a follow-up. 1. Queue find, finished rows. `AO.qCardRows` (app.js) selects `.qhead[data-qid], .qrows > .qrow[data-qid]`, but a folded finished row is `.qrows > details.qfold > .qrow` (queue_row.html `fold`), so the browser's find text omits its id and title, while the server's `_find_text` has them. Typing that TD id hides the card. The parity test (`test_a_cards_find_text_built_in_the_browser_is_the_servers`) reads every `.qrow[data-qid]` with a Python parser, so it passes. The bug predates this PR, but TD-2429 keeps ids as find text \"as before\", its list of card words leaves row ids out, and its Done when says `TD-2073` keeps every card that names it. Have TD-2429 fix the selector and test it against that selector. 2. Holder and stuck rows on a card. They have no top-level `repo` (inbox.py `state_rows` `base()`; a stuck row has only `work.repo`), so under 4.5 screen 6 \"any other row's `repo` ..., else \\\"\\\"\" a bare `#n` in their text or doing line is no ref. The Queue has no visible-text match for items, so typing `#5003` hides a card that draws it there, against TD-2429's Done when and its test over the drawn card's text. Read such an item with its `on_row`'s repo (or `work.repo`), as the passed-over note is read. 3. Message page, which copy (4.5 screen 6, TD-2430 step 1). The order is the person inbox, the first addressee's inbox, the sender's outbox. A copy held only elsewhere is not covered: a person's note to two sessions has no outbox, so once the first addressee's copy is gone only the second's remains. As written a builder may answer \"no mailbox holds m-...\" for it. End the order with \"else any inbox that holds it\". 4. A typed origin-path form. 4.10 says `ShiftLead/shiftlead#5003` and `shiftlead#5003` are one, but refs carry the table name and the typed find word is not resolved, so the origin-path form finds only rows whose visible text writes it that way. Resolve it, or state the limit. 5. docs/history/TD-2418.md has no line for the third read's change (38bffc0c: titles and every drawn word read into card and row refs), which changed 4.5, 4.5a and 4.10.",
+   "by": "ao-shiftlead-review-job-pr-5019",
+   "to": "protected-read",
+   "head": "38bffc0cefc039c5e9c64a558147bc4f19e75878",
+   "at": "2026-11-30T11:04:51Z"
   }
  ],
  "closed_at": null
