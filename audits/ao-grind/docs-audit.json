@@ -1,12 +1,7 @@
 {
- "base": "55205b8a537fc23f54678809b7859d1aa04606a5",
- "ended": {
-  "at": "2026-11-30T08:41:47Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "findings-filed",
-  "reason": "TD-2521, TD-2522, TD-2523, TD-2524, TD-2525, TD-2526 filed from the docs audit at 55205b8a537f, merged in PR #5079. TD-2521 is High: a design session given the repo's designer brief merged its own pull request and the flow's reviewers never read it."
- },
- "holder": null,
+ "base": "bff11d40e5f107b0f7afc563e61f8f76f94c0bfd",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
- "started_at": "2026-11-30T07:51:48Z"
+ "started_at": "2026-11-30T10:44:59Z"
 }
