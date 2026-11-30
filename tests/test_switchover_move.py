@@ -1790,6 +1790,33 @@ def test_an_unreadable_answers_file_says_the_agents_may_be_left_stopped(home):
     assert "cannot be read" in str(e.value) and str(e.value).endswith(sm.MAY_BE_STOPPED.removeprefix("; "))
 
 
+@pytest.mark.parametrize("done", [["check"], ["check", "stop", "logins", "start", "marker"]])
+def test_an_unreadable_answers_file_says_nothing_of_the_agents_where_nothing_says_they_are_stopped(home, done):
+    """TD-2416: with no mark, before step 3 or once the window has finished and started them."""
+    answers = home / "switch-over" / "answers.yml"
+    sm.Journal(sm.answers_hash(answers), "2026-11-28T21:05:00Z", done).save(sm.journal_file(home))
+    answers.unlink()
+    answers.mkdir()  # read as a file, it raises
+    with pytest.raises(sm.MoveError) as e:
+        sm.run([sm.check_step(lambda: [])], answers, home, NOW)
+    assert "cannot be read" in str(e.value) and str(e.value).endswith("run ao switch-over check --answers")
+
+
+@pytest.mark.parametrize(("done", "unstarted"), [(["check"], True), (["check", "stop"], False)])
+def test_the_refusal_after_an_undo_that_stopped_part_way_says_nothing_of_the_agents(home, done, unstarted):
+    """TD-2416: a window marked, or stopped and not started, is not told to run the move again beside the refusal
+    that forbids it (§4.9e *The window*)."""
+    answers = home / "switch-over" / "answers.yml"
+    journal = sm.Journal(sm.answers_hash(answers), "2026-11-28T21:05:00Z", [*done, sm.UNDOING], unstarted=unstarted)
+    journal.save(sm.journal_file(home))
+    with pytest.raises(sm.MoveError) as e:
+        sm.run([sm.check_step(lambda: [])], answers, home, NOW)
+    assert str(e.value) == (
+        "an undo of this window stopped part way, so its files are half put back: run ao switch-over undo again "
+        "to finish it, then begin a new window (design §4.9e The window)"
+    )
+
+
 def test_the_unstarted_mark_is_dropped_once_step_3_starts_the_agents_again(home):
     agents = _Agents()
     answers = home / "switch-over" / "answers.yml"
