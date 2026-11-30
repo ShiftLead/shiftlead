@@ -2,17 +2,18 @@
  "id": "TD-2456",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2456",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2456",
  "pr": 5082,
- "entered_at": "2026-11-30T11:59:38Z",
+ "entered_at": "2026-11-30T12:15:14Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "01c5239dea4b76a5b22aedee4def32d7361ad076",
+   "head": "81debdae92a3c10ee6bb03efdb6aa223a40f4410",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T11:59:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship at 81debdae9. The Done-when holds: unknown and a session that is not the person's shell draw the banner, no channel and the person's shell draw none, and tests hold both. The earlier rounds' blockers are fixed: a refused page is a page with the banner, and the banner no longer promises that a terminal takes no keys. The five changed or new test files pass (124) at this head; cadence/precheck is green. 2 findings, neither blocking. 1. docs/design/4.8a-identity.md, \"A page refused while the banner stands is still a page\": \"the person's inbox and the other reads outside the never-gated ones are refused to such a UI\" is true for unknown only. From a session, a read outside identity.READS is served as that session unless it is the person's or another record's: probed under enforce, `host` answers, and `inbox` with no id returns the session's own box. That is why / and New session draw there (and is TD-2536's case). Say that from a session it is the person's reads that are refused. 2. In the person's own shell, which draws no banner, /inbox is still raw JSON: under enforce, whoami answers person: true, and GET /inbox answers 400 application/json \"<shell> cannot read person's inbox\" (rpc_inbox keeps is_person for mail reads; design \u00a74.8 says so). Older than this PR, and the Done-when asks for no banner there, so not blocking; but docs/history/TD-2456.md says that shell draws none \"since its presses pass\", and whoami's `person` is described as \"whether its requests are the person's\", neither of which holds for the Inbox. Qualify the text, and file the page as an entry.",
+   "by": "ao-shiftlead-review-td-2456",
+   "to": "protected-read",
+   "head": "81debdae92a3c10ee6bb03efdb6aa223a40f4410",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2456",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T12:05:45Z",
+    "ended": "2026-11-30T12:15:14Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1852485,
+      "cache_write": 141858,
+      "input": 34,
+      "output": 23402,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.172
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 76,
+      "output": 40184,
+      "cache_read": 4417191,
+      "cache_write": 247733,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2764
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T12:15:14Z"
   }
  ],
  "intent": null,
