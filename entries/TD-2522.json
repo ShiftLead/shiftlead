@@ -2,17 +2,17 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2522",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-11-30T12:02:46Z",
+ "entered_at": "2026-11-30T12:21:08Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4e3caa29657452441c4f480dd0167495647b0c06",
+   "head": "7978836cfd36f2f6cabcbc67b3120594e4dca0bd",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-11-30T12:02:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Third first read of #5081 at 7978836cf. Changes wanted: 1 blocking, 3 smaller. The four findings of the second read are taken. The role-to-file mapping (stage, audit and job launches), the seat composed with no primer, the open line a board-answers job does not read, and the settling that closes a look at the merge match the code. F1 (blocking) A design stage's look takes the builder's road. \u00a74.10 \"A stage's look is read by a job\" covers every stage's look (\"whatever team's it was\"), and TD-2562 stamps any record whose lane is the one reference, a design stage's included. \u00a74.10 \"A look\" and \u00a74.9b both have a designer send one about a mockup before its design merges. The road is written for a build alone: the job reads \"the screenshots its UI check names\", files \"what is wrong\" as a new entry blocked by the looked-at entry, and no holder is mailed. A design has no UI check, its look asks for a choice that should shape the open pull request, and the review sessions that then hold the entry (today mailed the answer, and able to send it back) no longer hear it: the design merges without the choice and a follow-up waits behind the design entry. The history's own reason for not giving every orphaned question this road is that \"a later stage's session may hold the work a design's question is about\", which is as true of a design's look; the \u00a74.10 reason that the holder \"has nothing to do with the look\" is not. Say which stages take the road (for example a build stage's look alone, the mark and TD-2562's tests following), or say what happens to a design's answer before and after its merge. F2 Go with it still describes the old road. The orphaned row's confirm reads \"Its default is written on the board as your answer, and sent to whoever holds TD-n\" (src/shiftlead/ui/templates/inbox_row.html:752 and :761), and the standing line's hover \"the board always, and whoever holds the reference\" (:740). For a stage's look both are false: a default of Works writes nothing, and nobody is mailed on any answer. Neither \u00a74.5a's row nor TD-2562's Fix or Location names them (the row gives the standing, clock and toasts only). F3 \u00a74.8 still names files TD-2531 archives. docs/design/4.8-capabilities-roles.md:841 says the reading rule goes in \"this repo's docs/briefs/grinder-ao-*.md\"; TD-2531 moves both to the archive and the rule to AGENTS.md. Neither this pull request nor a build changes the line, and the entry's Log says \u00a74.8 agrees with \u00a74.9d. F4 A flow builder's look cannot be sent to the reviewer once its session ends. \u00a74.9b now sends the look just before work-pushed, so it is orphaned almost at once, and an orphaned row draws no Send to reviewer (inbox_row.html dispatches it to the orphaned macro, which never calls review_btn; \u00a74.5a's orphaned row lists no such control). The changed \"Send to reviewer\" text (\"so an unmerged change is what it runs\"), TD-2533 step 2's \"merged or not\" and the tech lead's end under \"Which of this is a repo's own\" are then reachable only in the moments before the session closes. Give the orphaned look the control (with its build), or say it is not offered.",
+   "by": "ao-shiftlead-first-read-td-2522",
+   "to": "design",
+   "head": "7978836cfd36f2f6cabcbc67b3120594e4dca0bd",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T12:06:12Z",
+    "ended": "2026-11-30T12:21:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 8416226,
+      "cache_write": 309923,
+      "input": 76,
+      "output": 48659,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4097
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 152,
+      "output": 89316,
+      "cache_read": 16810396,
+      "cache_write": 602227,
+      "turns": 76,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.6644
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-11-30T12:21:08Z"
   }
  ],
  "intent": null,
