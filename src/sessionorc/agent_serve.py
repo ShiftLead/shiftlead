@@ -212,6 +212,13 @@ class ServeMixin:
         await self._report_home()  # a node tells its home, whether or not a browser is watching
         if self._intent_sent:
             await self._push_intent()  # and the home tells each node what it holds of its records
+        # one push at a time from the reading to the last send: a push that waited on a slow subscriber would otherwise
+        # send the payload it built before a later push's newer one, over it (TD-2575)
+        async with self._push_lock:
+            await self._push_records()
+
+    async def _push_records(self) -> None:
+        """`_push_changes`' records: each subscriber what changed since it was last told, under `_push_lock`."""
         gone, self._gone = self._gone, []
         if not self._subscribers:
             return
@@ -229,13 +236,36 @@ class ServeMixin:
             log.info("the view of %s fits again: pushing", sid)
         self._oversize = big  # so a record that has gone leaves the set with its view
         payloads = {sid: payload for sid, payload in payloads.items() if sid not in big}
-        for w, last in list(self._subscribers.items()):
-            for sid, payload in payloads.items():
-                if last.get(sid) != payload:
-                    last[sid] = payload
-                    await self._send(w, PUSH_OPEN.decode() + payload + "}")
-            for sid in gone:
-                await self._send(w, json.dumps({"event": "gone", "id": sid}))
+        try:
+            for w, last in list(self._subscribers.items()):
+                try:  # one subscriber's whole push has one bound: one that takes an event now and then is let go too
+                    async with asyncio.timeout(agent_common.PUSH_WRITE):
+                        await self._push_to(w, last, payloads, gone)
+                except TimeoutError:
+                    self._let_go(w)
+        except asyncio.CancelledError:  # a handler cancelled mid-push: the gone it had taken are still to tell
+            self._gone = [*gone, *self._gone]
+            raise
+
+    async def _push_to(self, w: Any, last: dict[str, str], payloads: dict[str, str], gone: list[str]) -> None:
+        """One subscriber's part of a push: what changed since it was last told, then what went. `last` is written only
+        once an event is taken, so a push cut off tells it again."""
+        for sid, payload in payloads.items():
+            if last.get(sid) != payload:
+                await self._send(w, PUSH_OPEN.decode() + payload + "}")
+                if w not in self._subscribers:
+                    return  # let go: the rest would only fail
+                last[sid] = payload
+        for sid in gone:
+            await self._send(w, json.dumps({"event": "gone", "id": sid}))
+
+    def _let_go(self, w: Any) -> None:
+        """A subscriber that takes nothing: its stream is ended, since a half-written line may follow nothing, and it
+        holds every push behind it. A client that subscribes again is sent the whole snapshot (TD-2575)."""
+        log.warning("a subscriber took no more events: its stream is ended")
+        w.transport.abort()
+        self._subscribers.pop(w, None)
+        self._sub_omit.pop(w, None)
 
     async def _broadcast(self, msg: dict[str, Any]) -> None:
         # a `repos` event is sent each subscriber without what its subscribe omits (TD-754), the
@@ -254,9 +284,13 @@ class ServeMixin:
         return {**msg, "repo": reports.omitted(msg["repo"], omit)}
 
     async def _send(self, w: asyncio.StreamWriter, line: str) -> None:
+        """One event to one subscriber. One that takes nothing within `SEND_WRITE` is let go (`_let_go`)."""
         try:
-            w.write((line + "\n").encode())
-            await w.drain()
+            async with asyncio.timeout(agent_common.SEND_WRITE):
+                w.write((line + "\n").encode())
+                await w.drain()
+        except TimeoutError:
+            self._let_go(w)
         except (ConnectionError, OSError):
             self._subscribers.pop(w, None)
             self._sub_omit.pop(w, None)
