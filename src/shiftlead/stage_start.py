@@ -21,6 +21,7 @@ from sessionorc import builtinstore, logins, teamstore
 from sessionorc.client import AgentError, AgentUnavailable
 from shiftlead import flow3, repoconfig, teams
 from shiftlead import org as orgmod
+from shiftlead.stage_fetch import idle_stamp
 
 log = logging.getLogger(__name__)
 
@@ -431,3 +432,28 @@ def end(call: Any, holder: str, why: str = "its stage record no longer names it"
     except AgentError as e:
         if "@" in holder or str(e) != f"no session {holder}":
             raise
+        return
+    log.info("%s: closed, %s", holder, why)
+
+
+FINISHED = "its part is over"
+
+
+def finish(call: Any, holder: str, stamp: str) -> bool:
+    """Close a session that reported its part over and has rested at `stamp` since the pass before (§4.9c act 5). The
+    pass reads a copy of the records, so the session is read again first, and left alone where it has taken a turn,
+    runs a subagent or a background shell, or reads anything but `idle` (TD-2574). Whether it was closed."""
+    try:
+        now = call("get", id=holder)
+    except AgentUnavailable:
+        raise
+    except AgentError as e:
+        if str(e) == f"no session {holder}":
+            return False
+        raise
+    if now.get("state") != "idle" or now.get("shells_live") or now.get("subagents_live"):
+        return False
+    if idle_stamp(now) != stamp:
+        return False
+    end(call, holder, FINISHED)
+    return True

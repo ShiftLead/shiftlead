@@ -15,7 +15,7 @@ import pytest
 
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.models import ProgressEntry, Session
-from shiftlead import stage_fetch, stage_pass, stage_size, stage_start
+from shiftlead import ending, stage_fetch, stage_pass, stage_size, stage_start
 from shiftlead.stage_acts import Act
 from shiftlead.stage_fetch import LedgerRead, RepoFacts, SessionsRead
 from shiftlead.stage_make import Made
@@ -396,16 +396,92 @@ def test_a_stranded_session_is_ended_on_its_second_pass_and_its_entry_waits(stor
     assert world.ended == ["a"] and second.steps == () and store.entry(TID) is None
 
 
-def test_a_finished_idle_session_is_ended_on_its_second_pass_and_holds_no_entry_back(store, read_as_given):
-    """TD-2489: a session that reported its part over and sits idle at its prompt is closed by the home."""
-    world = World()
+def finished_session() -> Any:
     s = stage_session()
-    s.state, s.progress = "idle", [ProgressEntry(ref=TID, status="done")]
-    read = SessionsRead({"a": s}, frozenset(), frozenset())
-    first = stage_pass.team_pass(store, repo_facts(store, row()), read, world.reach, local="home")
-    assert first.seen == ("a",) and world.ended == [] and [x.act.name for x in first.steps] == ["offer"]
-    stage_pass.team_pass(store, repo_facts(store), read, world.reach, local="home", before=first.seen)
-    assert world.ended[0] == "a"  # then the offer's own session, which this reading does not show
+    s.state, s.confidence, s.since = "idle", "hook", "2026-11-30T10:00:00Z"
+    s.progress = [ProgressEntry(ref=TID, status="done")]
+    return s
+
+
+def test_a_finished_session_that_rests_is_closed_on_its_second_pass_and_holds_no_entry_back(store, read_as_given):
+    """TD-2489, TD-2574: a session that reported its part over and sits at its prompt is closed by the home, by the
+    finished road and never the stranded one."""
+    world, closed = World(), []
+    reach = replace(world.reach, finish=lambda a, at: closed.append((a, at)))
+    read = SessionsRead({"a": finished_session()}, frozenset(), frozenset())
+    first = stage_pass.team_pass(store, repo_facts(store, row()), read, reach, local="home")
+    assert first.seen == () and list(first.finished) == ["a"] and closed == []
+    assert [x.act.name for x in first.steps] == ["offer"]
+    ended = list(world.ended)
+    stage_pass.team_pass(store, repo_facts(store), read, reach, local="home", rested=first.finished)
+    assert closed == [("a", "2026-11-30T10:00:00Z||")] and "a" not in world.ended[len(ended) :]
+
+
+def test_a_finished_session_that_cannot_be_closed_is_tried_again(store, read_as_given):
+    def fails(_address, _stamp):
+        raise AgentError("down")
+
+    reach = replace(World().reach, finish=fails)
+    read = SessionsRead({"a": finished_session()}, frozenset(), frozenset())
+    first = stage_pass.team_pass(store, repo_facts(store), read, reach, local="home")
+    got = stage_pass.team_pass(store, repo_facts(store), read, reach, local="home", rested=first.finished)
+    assert got.unended == ("a",) and got.finished == first.finished
+
+
+def test_the_repos_passes_keep_the_stamps_from_one_to_the_next(store, read_as_given):
+    state, teams = stage_pass.RepoState(finished={"gone": {"z": "x"}}), Teams(store)
+    closed: list[str] = []
+    teams.world.reach = replace(teams.world.reach, finish=lambda a, _at: closed.append(a))
+    read = SessionsRead({"a": finished_session()}, frozenset(), frozenset())
+    for want in ([], ["a"]):
+        stage_pass.repo_pass(store, state, {"t": (GOOD, ())}, teams.facts, read, teams.reach, local="h")
+        assert state.finished == {"t": {"a": "2026-11-30T10:00:00Z||"}} and closed == want
+
+
+class Get(Calls):
+    """`Calls` whose `get` answers a view."""
+
+    def __init__(self, view: Any) -> None:
+        super().__init__()
+        self.view = view
+
+    def __call__(self, method: str, **kw: Any) -> Any:
+        self.seen.append((method, kw))
+        if method == "get":
+            if isinstance(self.view, Exception):
+                raise self.view
+            return self.view
+        return None
+
+
+IDLE = {"state": "idle", "since": "t", "shells_at": None, "subagent_at": None}
+
+
+def test_the_close_of_a_finished_session_says_so_and_reads_it_again_first() -> None:
+    call = Get(IDLE)
+    assert stage_start.finish(call, "a", "t||") is True
+    assert call.seen == [
+        ("get", {"id": "a"}),
+        ("close", {"id": "a", "closer": {"by": "tick", "why": "its part is over"}}),
+    ]
+    assert ending.TICK_WHY["its part is over"]
+
+
+@pytest.mark.parametrize(
+    "over",
+    [{"state": "working"}, {"state": "unreachable"}, {"shells_live": True}, {"subagents_live": True}, {"since": "u"}],
+)
+def test_a_finished_session_that_moved_since_the_pass_read_it_is_left_alone(over: dict[str, Any]) -> None:
+    call = Get({**IDLE, **over})
+    assert stage_start.finish(call, "a", "t||") is False
+    assert [m for m, _ in call.seen] == ["get"]
+
+
+def test_a_finished_session_already_gone_is_no_failure_and_an_unreachable_agent_is() -> None:
+    assert stage_start.finish(Get(AgentError("no session a")), "a", "t||") is False
+    for e in (AgentUnavailable("no session a"), AgentError("no session a@n1")):
+        with pytest.raises(AgentError):
+            stage_start.finish(Get(e), "a", "t||")
 
 
 def test_a_stranded_session_that_cannot_be_ended_is_tried_again(store, read_as_given):
