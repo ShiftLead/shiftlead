@@ -14,9 +14,10 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, NamedTuple
 
 import yaml
@@ -265,8 +266,12 @@ class Stranded(NamedTuple):
 
     seen: tuple[str, ...] = ()
     end: tuple[str, ...] = ()
-    finished: Mapping[str, str] = field(default_factory=dict)
+    finished: Mapping[str, str] = MappingProxyType({})
     over: tuple[str, ...] = ()
+
+
+# a `scraped` idle of a finished session is believed this long after it began: no hook comes to confirm one that is over
+SCRAPED_REST = timedelta(minutes=30)
 
 
 def idle_stamp(s: Any) -> str:
@@ -297,8 +302,8 @@ def stranded(
     A session of the team whose one lane ref has a progress row and none of them `claimed` (done or dropped) has
     reported its part over, a stage's, a job's or an audit's: it is **finished**, and is closed once it has rested, from
     one pass to the next, at one idle stretch, since its tool may stay at its prompt after its last command, as Claude
-    Code does (TD-2489). It rests while it reads `idle` by its own word (never a screen's scrape), runs no subagent and
-    no background shell of its own and has no question of its own open (TD-2574). `rested` is the last pass's
+    Code does (TD-2489). It rests while it reads `idle` (a `scraped` one once it is `SCRAPED_REST` old), runs no
+    subagent and no background shell of its own and has no question of its own open (TD-2574). `rested` is the last pass's
     `finished`; `now` is the time a live shell or subagent is read at, the clock where none is given."""
     now = now or datetime.now(UTC)
     keys = {flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping)}
@@ -327,7 +332,7 @@ def stranded(
         if rows and not any(p.status == "claimed" for p in rows):
             if (
                 s.state == "idle"
-                and s.confidence != "scraped"
+                and (s.confidence != "scraped" or (now - (agent_common.idle_from(s) or now)) > SCRAPED_REST)
                 and address not in read.open_asks
                 and not agent_common.on_its_own(s, now)
             ):

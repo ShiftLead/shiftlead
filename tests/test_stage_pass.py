@@ -454,7 +454,7 @@ class Get(Calls):
         return None
 
 
-IDLE = {"state": "idle", "since": "t", "shells_at": None, "subagent_at": None}
+IDLE = {"state": "idle", "unattended": True, "since": "t", "shells_at": None, "subagent_at": None}
 
 
 def test_the_close_of_a_finished_session_says_so_and_reads_it_again_first() -> None:
@@ -469,7 +469,14 @@ def test_the_close_of_a_finished_session_says_so_and_reads_it_again_first() -> N
 
 @pytest.mark.parametrize(
     "over",
-    [{"state": "working"}, {"state": "unreachable"}, {"shells_live": True}, {"subagents_live": True}, {"since": "u"}],
+    [
+        {"state": "working"},
+        {"state": "unreachable"},
+        {"shells_live": True},
+        {"subagents_live": True},
+        {"since": "u"},
+        {"unattended": False},
+    ],
 )
 def test_a_finished_session_that_moved_since_the_pass_read_it_is_left_alone(over: dict[str, Any]) -> None:
     call = Get({**IDLE, **over})

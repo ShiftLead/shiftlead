@@ -635,7 +635,7 @@ def test_a_session_stranded_on_one_pass_and_finished_on_the_next_has_rested_once
     [
         {"shells": [{"id": "b1", "since": "2026-11-30T10:01:00Z"}]},
         {"subagents": 1, "subagent_at": "2026-11-30T10:04:00Z"},
-        {"confidence": "scraped"},
+        {"confidence": "scraped", "since": "2026-11-30T09:40:00Z"},
         {"state": "needs-you"},
         {"state": "limited"},
     ],
@@ -645,6 +645,16 @@ def test_a_finished_session_at_work_on_its_own_or_not_plainly_idle_is_spared(ove
     s = rests(**over)
     got = finish({"a": s}, {"a": idle_stamp(s)})
     assert got.finished == {} and got.over == ()
+
+
+def test_a_scraped_idle_that_has_stood_long_enough_is_a_rest() -> None:
+    """A capped session goes back to a `scraped` idle and no hook comes after its part is over."""
+    s = rests(confidence="scraped", since="2026-11-30T09:30:00Z")
+    assert finish({"a": s}, {"a": idle_stamp(s)}).over == ("a",)
+
+
+def test_nothing_finished_reads_as_an_empty_mapping() -> None:
+    assert dict(stage_fetch.Stranded().finished) == {}
 
 
 def test_a_finished_session_with_a_question_of_its_own_open_is_spared() -> None:
