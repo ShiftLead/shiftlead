@@ -6,17 +6,20 @@ run's own, as a plain start's are, and what finds or kills the run by them is un
 
 from __future__ import annotations
 
-import functools
 import logging
 import os
 import shutil
 import subprocess
+import time
 
 log = logging.getLogger("shiftlead.ownscope")
 
 MEMORY = "6G"  # a suite of this repo takes about 3 GB
 PROBE_TIMEOUT = 10.0
+RETRY = 600.0  # seconds before a no is asked again
 _used = False
+_answer: bool | None = None
+_asked_at = 0.0
 
 
 def use() -> None:
@@ -35,11 +38,9 @@ def _scope() -> list[str]:
     ]  # fmt: skip
 
 
-@functools.cache
-def _works() -> bool:
-    """Whether this host's user systemd makes a scope, tried once: a container has none, and a start that failed there
-    would end having run nothing."""
+def _tried() -> bool:
     if not shutil.which("systemd-run") or not os.environ.get("XDG_RUNTIME_DIR"):
+        log.warning("a run starts in the host agent's own cgroup: no systemd-run or no user manager here")
         return False
     try:
         p = subprocess.run([*_scope(), "true"], stdin=subprocess.DEVNULL, capture_output=True, timeout=PROBE_TIMEOUT)
@@ -50,6 +51,15 @@ def _works() -> bool:
         words = p.stderr.decode(errors="replace").strip()[-200:]
         log.warning("a run starts in the host agent's own cgroup: no user scope here (%s)", words)
     return p.returncode == 0
+
+
+def _works() -> bool:
+    """Whether this host's user systemd makes a scope: a yes is kept, a no is tried again after `RETRY`, since a busy
+    machine's manager may only have been slow. Where there is none, a start that failed would end having run nothing."""
+    global _answer, _asked_at
+    if _answer is None or (not _answer and time.monotonic() - _asked_at >= RETRY):
+        _answer, _asked_at = _tried(), time.monotonic()
+    return _answer
 
 
 def command(argv: list[str], env: dict[str, str] | None) -> tuple[list[str], dict[str, str] | None]:

@@ -31,9 +31,8 @@ def host(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", f"{fake.parent}:{os.environ['PATH']}")
     monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/1000")
     monkeypatch.setattr(ownscope, "_used", True)
-    ownscope._works.cache_clear()
-    yield note
-    ownscope._works.cache_clear()
+    monkeypatch.setattr(ownscope, "_answer", None)
+    return note
 
 
 def test_a_run_asks_for_a_scope_with_its_own_limit(host):
@@ -64,15 +63,28 @@ def test_an_env_of_the_runs_own_keeps_where_the_user_manager_is(host):
 def test_where_no_scope_can_be_made_the_run_starts_as_it_is(host, monkeypatch):
     monkeypatch.setenv("SCOPE_FAILS", "1")
     assert ownscope.command(["x"], None) == (["x"], None)
-    assert ownscope._works.cache_info().currsize == 1, "tried once"
-    ownscope._works.cache_clear()
+    monkeypatch.setattr(ownscope, "_answer", None)
     monkeypatch.delenv("SCOPE_FAILS")
     monkeypatch.delenv("XDG_RUNTIME_DIR")
     assert ownscope.command(["x"], {"A": "1"}) == (["x"], {"A": "1"})
-    ownscope._works.cache_clear()
+    monkeypatch.setattr(ownscope, "_answer", None)
     monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/1000")
     monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: (_ for _ in ()).throw(subprocess.TimeoutExpired("x", 1)))
     assert ownscope.command(["x"], None) == (["x"], None)
+
+
+def test_a_no_is_asked_again_after_a_while_and_a_yes_is_kept(host, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(ownscope.time, "monotonic", lambda: clock[0])
+    monkeypatch.setenv("SCOPE_FAILS", "1")
+    assert ownscope.command(["x"], None)[0] == ["x"]
+    monkeypatch.delenv("SCOPE_FAILS")
+    assert ownscope.command(["x"], None)[0] == ["x"], "a no stands a while"
+    clock[0] += ownscope.RETRY
+    assert "--scope" in ownscope.command(["x"], None)[0]
+    tries = host.read_text().count("--scope")
+    clock[0] += ownscope.RETRY * 3
+    assert "--scope" in ownscope.command(["x"], None)[0] and host.read_text().count("--scope") == tries, "a yes is kept"
 
 
 def test_only_the_service_asks_for_one(monkeypatch):
