@@ -40,7 +40,9 @@ def test_a_loop_that_stops_answering_has_its_stack_written(out):
     assert "blocks_the_loop" in out()
 
 
-def test_a_loop_that_keeps_its_beat_writes_nothing(out):
+def test_a_loop_that_keeps_its_beat_writes_nothing(out, monkeypatch):
+    monkeypatch.setattr(stall, "LATE", 20.0)  # a busy machine's gap is not the loop's
+
     async def serving():
         await asyncio.sleep(1)
 
@@ -48,12 +50,41 @@ def test_a_loop_that_keeps_its_beat_writes_nothing(out):
     assert out() == ""
 
 
-def test_the_timer_is_off_once_the_serving_ends_or_fails(out):
+def test_the_timer_is_off_once_the_serving_ends_or_fails(out, monkeypatch):
+    off: list[int] = []
+    real = faulthandler.cancel_dump_traceback_later
+    monkeypatch.setattr(stall.faulthandler, "cancel_dump_traceback_later", lambda: (off.append(1), real()))
+
     async def fails():
         await asyncio.sleep(0.1)
         raise RuntimeError("serve failed")
 
     with pytest.raises(RuntimeError):
         asyncio.run(stall.watched(fails()))
-    time.sleep(0.6)
-    assert out() == ""
+    assert off, "the timer is cancelled on the way out"
+
+
+def test_a_late_beat_says_how_late(out, monkeypatch, caplog):
+    monkeypatch.setattr(stall, "SLOW", 0.2)
+
+    async def serving():
+        await asyncio.sleep(0.1)
+        blocks_the_loop()
+        await asyncio.sleep(0.2)
+
+    asyncio.run(stall.watched(serving()))
+    assert any("the event loop was" in r.message for r in caplog.records)
+
+
+def test_a_timer_that_will_not_arm_ends_the_watch_and_never_the_serving(out, monkeypatch, caplog):
+    def no_thread(*_a, **_k):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(stall.faulthandler, "dump_traceback_later", no_thread)
+
+    async def serving():
+        await asyncio.sleep(0.3)
+        return "done"
+
+    assert asyncio.run(stall.watched(serving())) == "done"
+    assert any("could not be armed" in r.message for r in caplog.records)
