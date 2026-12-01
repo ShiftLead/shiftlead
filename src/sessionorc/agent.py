@@ -51,6 +51,7 @@ from sessionorc import (
     logins,
     mail,
     naming,
+    ownscope,
     paths,
     reports,
     stall,
@@ -5726,6 +5727,7 @@ def main(argv: list[str] | None = None) -> int:
         agent = HostAgent(tmux=tmux)
         agent._quiet_until = time.monotonic() + agent_common.START_QUIET
         gil.share()
+        ownscope.use()
         asyncio.run(stall.watched(serve_until_signal(agent)))
         return 0
     if args.cmd == "rpc":

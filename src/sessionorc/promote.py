@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import balance, build, cadence, gitinfo, ledgerboard, paths, reports, yamltext
+from sessionorc import balance, build, cadence, gitinfo, ledgerboard, ownscope, paths, reports, yamltext
 
 log = logging.getLogger(__name__)
 
@@ -768,6 +768,7 @@ def _spawn_precheck(
     if script is None:
         return None, why
     argv, env = script
+    argv, env = ownscope.command([*argv, *args], env)
     d = repo_dir(repo)
     d.mkdir(parents=True, exist_ok=True)
     log_path = d / log_name
@@ -775,7 +776,7 @@ def _spawn_precheck(
     _write(d / f"{name}.json", f)
     with open(log_path, "ab") as out:
         p = subprocess.Popen(
-            [*argv, *args], cwd=str(root), stdout=out, stderr=subprocess.STDOUT,
+            argv, cwd=str(root), stdout=out, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, start_new_session=True, env=env,
         )  # fmt: skip
     f["pid"], f["started"] = p.pid, proc_start(p.pid)
