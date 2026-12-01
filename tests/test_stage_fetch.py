@@ -14,11 +14,13 @@ from shiftlead import stage_fetch, stage_work
 from shiftlead.stage_fetch import (
     EntryOn,
     RepoFacts,
+    SessionsRead,
     entry_on,
     entry_text,
     facts_on,
     files_at,
     held_read,
+    idle_stamp,
     ledger_read,
     over_line,
     protected_at,
@@ -563,14 +565,26 @@ def test_a_session_that_reported_its_stage_over_is_not_stranded(status: str) -> 
     assert strand({"a": staged(progress=[ProgressEntry(ref="TD-7", status=status)])}) == ()
 
 
-def finish(graph: dict[str, Session], before: tuple[str, ...] = ()) -> Any:
-    return stranded(sessions_read(graph, ()), {}, "t", STAGED, local="home", before=before)
+SINCE = "2026-11-30T10:00:00Z"
+AT = datetime(2026, 11, 30, 10, 5, tzinfo=UTC)
+REST = f"{SINCE}||"
+
+
+def finish(graph: dict[str, Session], rested: dict[str, str] | None = None, read: SessionsRead | None = None) -> Any:
+    read = read or sessions_read(graph, ())
+    return stranded(read, {}, "t", STAGED, local="home", rested=rested, now=AT)
+
+
+def rests(name: str = "build-td-7", ref: str = "TD-7", **over: Any) -> Session:
+    """A session that reported its part over and sits at its prompt, idle by its own hook's word."""
+    base = {"state": "idle", "confidence": "hook", "since": SINCE}
+    return staged(name, lane=(ref,), progress=[ProgressEntry(ref=ref, status="done")], **{**base, **over})
 
 
 @pytest.mark.parametrize("status", ["done", "dropped"])
 def test_a_finished_session_still_working_is_left_to_finish_its_turn(status: str) -> None:
-    got = finish({"a": staged(progress=[ProgressEntry(ref="TD-7", status=status)])}, before=("a",))
-    assert got.finished == () and got.end == ()
+    got = finish({"a": staged(progress=[ProgressEntry(ref="TD-7", status=status)])}, {"a": REST})
+    assert got.finished == {} and got.over == () and got.end == ()
 
 
 @pytest.mark.parametrize(
@@ -583,22 +597,87 @@ def test_a_finished_session_still_working_is_left_to_finish_its_turn(status: str
         ("audit-t-tests-audit", "audit:t/tests-audit"),
     ],
 )
-def test_a_finished_session_that_reads_idle_on_two_passes_is_ended(name: str, ref: str) -> None:
+def test_a_finished_session_that_rests_from_one_pass_to_the_next_is_closed(name: str, ref: str) -> None:
     """TD-2489: a stage's, a job's or an audit's session that reported its part over and sits at its prompt."""
-    s = staged(name, lane=(ref,), state="idle", progress=[ProgressEntry(ref=ref, status="done")])
+    s = rests(name, ref)
     first = finish({"a": s})
-    assert first.finished == ("a",) and first.end == () and first.seen == ()
-    assert finish({"a": s}, before=first.finished).end == ("a",)
+    assert first.finished == {"a": REST} and first.over == () and first.end == () and first.seen == ()
+    assert finish({"a": s}, first.finished).over == ("a",)
+
+
+def test_a_finished_session_that_took_a_turn_between_the_passes_starts_over() -> None:
+    """TD-2574: two idle readings with a turn between them are not one rest."""
+    got = finish({"a": rests(since="2026-11-30T10:04:00Z")}, {"a": REST})
+    assert got.over == () and got.finished == {"a": "2026-11-30T10:04:00Z||"}
+    got = finish({"a": rests(shells_at="2026-11-30T10:04:30Z")}, {"a": REST})  # a background shell has just ended
+    assert got.over == ()
+
+
+def test_a_session_stranded_on_one_pass_and_finished_on_the_next_has_rested_once() -> None:
+    """TD-2574: `ao stage end` clears the holder before it marks the claim done."""
+    first = finish({"a": staged(state="idle", since=SINCE)})
+    assert first.seen == ("a",) and first.finished == {}
+    got = stranded(
+        sessions_read({"a": rests()}, ()),
+        {},
+        "t",
+        STAGED,
+        local="home",
+        before=first.seen,
+        rested=first.finished,
+        now=AT,
+    )
+    assert got.end == () and got.over == () and got.finished == {"a": REST}
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"shells": [{"id": "b1", "since": "2026-11-30T10:01:00Z"}]},
+        {"subagents": 1, "subagent_at": "2026-11-30T10:04:00Z"},
+        {"confidence": "scraped", "since": "2026-11-30T09:40:00Z"},
+        {"state": "needs-you"},
+        {"state": "limited"},
+    ],
+)
+def test_a_finished_session_at_work_on_its_own_or_not_plainly_idle_is_spared(over: dict[str, Any]) -> None:
+    """TD-2574: a background command, a subagent, an idle only a screen says, a prompt of its tool's."""
+    s = rests(**over)
+    got = finish({"a": s}, {"a": idle_stamp(s)})
+    assert got.finished == {} and got.over == ()
+
+
+def test_a_scraped_idle_that_has_stood_long_enough_is_a_rest() -> None:
+    """A capped session goes back to a `scraped` idle and no hook comes after its part is over."""
+    s = rests(confidence="scraped", since="2026-11-30T09:30:00Z")
+    assert finish({"a": s}, {"a": idle_stamp(s)}).over == ("a",)
+
+
+def test_nothing_finished_reads_as_an_empty_mapping() -> None:
+    assert dict(stage_fetch.Stranded().finished) == {}
+
+
+def test_a_finished_session_with_a_question_of_its_own_open_is_spared() -> None:
+    read = SessionsRead({"a": rests()}, frozenset(), frozenset({"a"}))
+    got = finish({}, {"a": REST}, read)
+    assert got.finished == {} and got.over == ()
+
+
+def test_the_stamp_reads_a_record_and_the_view_of_it_alike() -> None:
+    s = rests(shells_at="2026-11-30T09:59:00Z")
+    assert idle_stamp(s) == idle_stamp({"since": s.since, "shells_at": s.shells_at, "subagent_at": s.subagent_at})
 
 
 def test_a_finished_session_with_its_claim_still_open_is_not_finished() -> None:
-    rows = [ProgressEntry(ref="TD-7", status="done"), ProgressEntry(ref="TD-7", status="claimed")]
-    assert finish({"a": staged(state="idle", progress=rows)}, before=("a",)).finished == ()
+    s = rests()
+    s.progress = [ProgressEntry(ref="TD-7", status="done"), ProgressEntry(ref="TD-7", status="claimed")]
+    assert finish({"a": s}, {"a": REST}).finished == {}
 
 
 def test_a_finished_session_of_another_entrys_row_is_not_finished() -> None:
-    s = staged(state="idle", progress=[ProgressEntry(ref="TD-8", status="done")])
-    assert finish({"a": s}).finished == ()
+    s = rests()
+    s.progress = [ProgressEntry(ref="TD-8", status="done")]
+    assert finish({"a": s}).finished == {}
 
 
 @pytest.mark.parametrize(
@@ -608,18 +687,28 @@ def test_a_finished_session_of_another_entrys_row_is_not_finished() -> None:
         {"unattended": False},
         {"seat": "techlead"},
         {"superseded_by": "b"},
-        {"lane": ("TD-7", "TD-8")},
+        {"lane": ["TD-7", "TD-8"]},
     ],
 )
 def test_no_other_session_is_finished(over: dict[str, Any]) -> None:
-    s = staged(state="idle", progress=[ProgressEntry(ref="TD-7", status="done")], **over)
-    assert finish({"a": s}, before=("a",)).finished == ()
+    s = rests()
+    for k, v in over.items():
+        setattr(s, k, v)
+    got = finish({"a": s}, {"a": REST})
+    assert got.finished == {} and got.over == ()
 
 
 def test_the_records_holder_is_never_finished() -> None:
-    s = staged(state="idle", progress=[ProgressEntry(ref="TD-7", status="done")])
-    got = stranded(sessions_read({"a": s}, ()), {"TD-7": {"holder": "a"}}, "t", STAGED, local="home", before=("a",))
-    assert got.finished == () and got.end == ()
+    got = stranded(
+        sessions_read({"a": rests()}, ()),
+        {"TD-7": {"holder": "a"}},
+        "t",
+        STAGED,
+        local="home",
+        rested={"a": REST},
+        now=AT,
+    )
+    assert got.finished == {} and got.over == () and got.end == ()
 
 
 @pytest.mark.parametrize("status", ["done", "dropped"])

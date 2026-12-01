@@ -15,13 +15,14 @@ import os
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, NamedTuple
 
 import yaml
 
-from sessionorc import held, ledger, ledgerboard, naming, reports
+from sessionorc import agent_common, held, ledger, ledgerboard, naming, reports
 from sessionorc.models import Session
 from shiftlead import flow3, repoconfig
 from shiftlead.stage_read import (
@@ -257,13 +258,27 @@ def held_read(
 
 class Stranded(NamedTuple):
     """`seen`: the sessions that read as stranded this pass, kept for the next pass's `before`. `end`: those that also
-    did on the pass before, which are the ones to end, with the finished ones that did. `finished`: the sessions that
-    read as finished this pass (TD-2489), kept for the next pass's `before` too; unlike a stranded one, a finished one
-    holds no entry back from an offer, since it has reported its part over."""
+    did on the pass before, which are the ones to end. `finished`: the sessions that read as finished this pass
+    (TD-2489), each with its idle stamp (`idle_stamp`), kept for the next pass's `rested`; unlike a stranded one, a
+    finished one holds no entry back from an offer, since it has reported its part over. `over`: the finished ones
+    that stood at the same stamp on the pass before, which are the ones to close. The two are never one list: a session
+    stranded on one pass and finished on the next has read idle once (TD-2574)."""
 
     seen: tuple[str, ...] = ()
     end: tuple[str, ...] = ()
-    finished: tuple[str, ...] = ()
+    finished: Mapping[str, str] = MappingProxyType({})
+    over: tuple[str, ...] = ()
+
+
+# a `scraped` idle of a finished session is believed this long after it began: no hook comes to confirm one that is over
+SCRAPED_REST = timedelta(minutes=30)
+
+
+def idle_stamp(s: Any) -> str:
+    """When `s`'s idle stretch began, as one text that moves whenever it takes a turn, or a subagent or a background
+    shell of its own ends (`agent_common.idle_from`'s three times). A `Session` or the view a `get` answers."""
+    read = s.get if isinstance(s, Mapping) else lambda k: getattr(s, k, None)
+    return "|".join(str(read(k) or "") for k in ("since", "subagent_at", "shells_at"))
 
 
 def stranded(
@@ -274,6 +289,8 @@ def stranded(
     *,
     local: str,
     before: Collection[str] = (),
+    rested: Mapping[str, str] | None = None,
+    now: datetime | None = None,
 ) -> Stranded:
     """The live sessions of `team`'s stages that no open record names and that have not reported their stage over: left
     by a crash between a start and its record, or by an end that failed (design §4.9c act 5). Each holds its stage's
@@ -283,15 +300,20 @@ def stranded(
     last pass's `seen`, is to be ended. A session on a node not read is left alone.
 
     A session of the team whose one lane ref has a progress row and none of them `claimed` (done or dropped) has
-    reported its part over, a stage's, a job's or an audit's: it is **finished**, and is ended once it reads `idle` on
-    two passes running, since its tool may stay at its prompt after its last command, as Claude Code does (TD-2489)."""
+    reported its part over, a stage's, a job's or an audit's: it is **finished**, and is closed once it has rested, from
+    one pass to the next, at one idle stretch, since its tool may stay at its prompt after its last command, as Claude
+    Code does (TD-2489). It rests while it reads `idle` (a `scraped` one once it is `SCRAPED_REST` old), runs no
+    subagent and no background shell of its own and has no question of its own open (TD-2574). `rested` is the last
+    pass's `finished`; `now` is the time a live shell or subagent is read at, the clock where none is given."""
+    now = now or datetime.now(UTC)
     keys = {flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping)}
     holders = {
         naming.qualify(str(r["holder"]), local=local)
         for r in records.values()
         if r.get("holder") and not r.get("closed_at")
     }
-    out, done = [], []
+    out: list[str] = []
+    done: dict[str, str] = {}
     for address, s in read.sessions.items():
         at = naming.qualify(address, local=local)
         node = at.partition("@")[2]
@@ -308,8 +330,13 @@ def stranded(
         ref = str(s.lane[0]) if len(s.lane) == 1 else ""
         rows = [p for p in s.progress if ref and p.ref == ref]
         if rows and not any(p.status == "claimed" for p in rows):
-            if s.state == "idle":
-                done.append(address)
+            if (
+                s.state == "idle"
+                and (s.confidence != "scraped" or (now - (agent_common.idle_from(s) or now)) > SCRAPED_REST)
+                and address not in read.open_asks
+                and not agent_common.on_its_own(s, now)
+            ):
+                done[address] = idle_stamp(s)
             continue
         tid = ref
         # the lane holds the normalized ref (TD-008), the name the ledger's spelling (build-td-8) (TD-2422)
@@ -318,7 +345,13 @@ def stranded(
             continue
         if not any(p.ref == tid and p.status != "claimed" for p in s.progress):
             out.append(address)
-    return Stranded(tuple(out), tuple(a for a in (*out, *done) if a in before), tuple(done))
+    was = rested or {}
+    return Stranded(
+        tuple(out),
+        tuple(a for a in out if a in before),
+        done,
+        tuple(a for a, at in done.items() if was.get(a) == at),
+    )
 
 
 @dataclass(frozen=True)
