@@ -157,6 +157,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     SEAT_IDLE_GRACE,  # noqa: F401
     SEAT_PR_WAIT,  # noqa: F401
     SEND_STALL_SECONDS,  # noqa: F401
+    SEND_WRITE,  # noqa: F401
     SETTLED,  # noqa: F401
     SHELL_WAIT,  # noqa: F401
     STALL_AFTER,  # noqa: F401
@@ -813,6 +814,7 @@ class HostAgent(
         # subscriber → what it was last sent, per session (TD-009: a new tab gets its own snapshot
         # without every other tab being re-sent everything)
         self._subscribers: dict[asyncio.StreamWriter, dict[str, str]] = {}
+        self._push_lock = asyncio.Lock()  # one push builds and sends at a time, so no older payload lands after a newer
         # subscriber → the dotted paths its `repos` events are sent without (the subscribe's `omit`,
         # TD-754): a page's stream is not sent the parts of a reading its pages never draw
         self._sub_omit: dict[asyncio.StreamWriter, tuple[str, ...]] = {}
@@ -1340,9 +1342,12 @@ class HostAgent(
         while True:
             try:
                 await self.tick()
-                await self._push_changes()
             except Exception:  # noqa: BLE001
                 log.exception("tick failed")
+            try:  # whatever the tick did before it failed is told, and what nothing else pushes (TD-2575)
+                await self._push_changes()
+            except Exception:  # noqa: BLE001
+                log.exception("the tick's push failed")
             await asyncio.sleep(agent_common.TICK_SECONDS)
 
     # -- RPC methods -----------------------------------------------------------------------------

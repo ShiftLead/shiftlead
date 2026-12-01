@@ -212,6 +212,13 @@ class ServeMixin:
         await self._report_home()  # a node tells its home, whether or not a browser is watching
         if self._intent_sent:
             await self._push_intent()  # and the home tells each node what it holds of its records
+        # one push at a time from the reading to the last send: a push that waited on a slow subscriber would otherwise
+        # send the payload it built before a later push's newer one, over it (TD-2575)
+        async with self._push_lock:
+            await self._push_records()
+
+    async def _push_records(self) -> None:
+        """`_push_changes`' records: each subscriber what changed since it was last told, under `_push_lock`."""
         gone, self._gone = self._gone, []
         if not self._subscribers:
             return
@@ -254,10 +261,16 @@ class ServeMixin:
         return {**msg, "repo": reports.omitted(msg["repo"], omit)}
 
     async def _send(self, w: asyncio.StreamWriter, line: str) -> None:
+        """One event to one subscriber. One that takes no more within `SEND_WRITE` has its stream ended: it holds every
+        push behind it, and a client that subscribes again is sent the whole snapshot (TD-2575)."""
         try:
-            w.write((line + "\n").encode())
-            await w.drain()
-        except (ConnectionError, OSError):
+            async with asyncio.timeout(agent_common.SEND_WRITE):
+                w.write((line + "\n").encode())
+                await w.drain()
+        except (ConnectionError, OSError) as e:  # a `TimeoutError` is an `OSError`
+            if isinstance(e, TimeoutError):
+                log.warning("a subscriber took no event for %gs: its stream is ended", agent_common.SEND_WRITE)
+                w.transport.abort()  # a half-written line: nothing more may follow it
             self._subscribers.pop(w, None)
             self._sub_omit.pop(w, None)
 
