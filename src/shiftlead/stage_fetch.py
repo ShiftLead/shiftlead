@@ -16,6 +16,7 @@ import re
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import cached_property
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, NamedTuple
@@ -28,7 +29,9 @@ from shiftlead import flow3, repoconfig
 from shiftlead.stage_read import (
     EntryFacts,
     EntryLedger,
+    LedgerIndex,
     held_on,
+    index_ledger,
     ledger_on,
     only_when_protected,
     renumbered_on,
@@ -74,10 +77,10 @@ def entry_text(text: str, tid: str) -> str | None:
     return None
 
 
-def entry_on(root: Path | str, ref: str, read: LedgerRead, tid: str) -> EntryOn:
+def entry_on(root: Path | str, ref: str, read: LedgerRead, tid: str, index: LedgerIndex | None = None) -> EntryOn:
     """Where `tid` stands in `read`, taken at `ref`: open with its own text, archived, or renumbered. An entry in
     neither file and not renumbered is the empty answer, no reading of it this pass."""
-    standing = ledger_on(tid, read.text, read.archive)
+    standing = ledger_on(tid, read.text, read.archive, index)
     names = tuple(dict.fromkeys((tid, f"TD-{ledgerboard._num(tid):03d}")))  # a file's name may be padded, the id not
     if standing is None:
         return EntryOn(renumbered_to=next(filter(None, (renumbered_on(root, ref, read.rel, n) for n in names)), None))
@@ -392,6 +395,11 @@ class RepoFacts:
     named: Callable[[str], Mapping[str, Any] | None] | None = None  # another flow's doc by its name, for a switch
     flow_text: str | None = None  # `doc`'s own text (`TeamFlow.text`), which an offer hashes
 
+    @cached_property
+    def index(self) -> LedgerIndex:
+        """`read`'s entries, parsed once for every entry of the pass (TD-2576)."""
+        return index_ledger(self.read.text, self.read.archive)
+
 
 def _files_for(repo: RepoFacts, live: Mapping[str, Any] | None) -> tuple[str | None, list[str] | None]:
     """The head and files an `only-when` stage is judged on. Nothing is asked of the forge for any other record."""
@@ -436,7 +444,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         return None
     if live is None and repo.held is None:
         return None
-    on = entry_on(repo.root, repo.ref, repo.read, tid)
+    on = entry_on(repo.root, repo.ref, repo.read, tid, repo.index)
     row = _row_of(repo.entries, tid)
     read_at, files = _files_for(repo, live)
     written_under = live.get("flow") if live else None
