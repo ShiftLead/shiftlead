@@ -1170,7 +1170,8 @@ class HostAgent(
         # that adoption reaches the home first, which then refuses the real record as another
         # session (TD-952). The create's own record goes in on the loop, before its next await.
         self._starting: set[str] = set()
-        self._pruned_at = datetime.min.replace(tzinfo=UTC)  # first tick sweeps
+        self._pruned_at = datetime.min.replace(tzinfo=UTC)  # first tick sweeps, once past `_quiet_until`
+        self._quiet_until = 0.0  # monotonic: set by `main` alone (§4.6 *The sweeps wait out the start*, TD-2507)
         self._oversize: set[str] = set()  # ids whose view is past the line limit, logged once each
         self._backed_up = ""  # the local date of the last nightly tarball tried (a home only)
         self._witness_pruned = ""  # the UTC month the witness log was last pruned in (§4.4, TD-1386)
@@ -5712,7 +5713,9 @@ def main(argv: list[str] | None = None) -> int:
         # `SHIFTLEAD_TMUX_SOCKET` names a private tmux server (TD-298), as the tests and `scripts/look_home.py`
         # use: a scratch home's agent never lists or drives the default server's sessions.
         tmux = Tmux(socket_name=os.environ.get("SHIFTLEAD_TMUX_SOCKET") or None)
-        asyncio.run(serve_until_signal(HostAgent(tmux=tmux)))
+        agent = HostAgent(tmux=tmux)
+        agent._quiet_until = time.monotonic() + agent_common.START_QUIET
+        asyncio.run(serve_until_signal(agent))
         return 0
     if args.cmd == "rpc":
         from sessionorc.client import bridge_stdio
