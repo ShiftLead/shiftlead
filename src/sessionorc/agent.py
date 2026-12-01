@@ -43,6 +43,7 @@ from sessionorc import (
     containers,
     defs,
     diskbook,
+    gil,
     hosts,
     identity,
     ledgerboard,
@@ -52,6 +53,7 @@ from sessionorc import (
     naming,
     paths,
     reports,
+    stall,
     start_hooks,
     witness,
     work,
@@ -5722,7 +5724,8 @@ def main(argv: list[str] | None = None) -> int:
         tmux = Tmux(socket_name=os.environ.get("SHIFTLEAD_TMUX_SOCKET") or None)
         agent = HostAgent(tmux=tmux)
         agent._quiet_until = time.monotonic() + agent_common.START_QUIET
-        asyncio.run(serve_until_signal(agent))
+        gil.share()
+        asyncio.run(stall.watched(serve_until_signal(agent)))
         return 0
     if args.cmd == "rpc":
         from sessionorc.client import bridge_stdio
