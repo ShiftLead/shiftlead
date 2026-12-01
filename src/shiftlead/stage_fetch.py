@@ -303,8 +303,8 @@ def stranded(
     reported its part over, a stage's, a job's or an audit's: it is **finished**, and is closed once it has rested, from
     one pass to the next, at one idle stretch, since its tool may stay at its prompt after its last command, as Claude
     Code does (TD-2489). It rests while it reads `idle` (a `scraped` one once it is `SCRAPED_REST` old), runs no
-    subagent and no background shell of its own and has no question of its own open (TD-2574). `rested` is the last pass's
-    `finished`; `now` is the time a live shell or subagent is read at, the clock where none is given."""
+    subagent and no background shell of its own and has no question of its own open (TD-2574). `rested` is the last
+    pass's `finished`; `now` is the time a live shell or subagent is read at, the clock where none is given."""
     now = now or datetime.now(UTC)
     keys = {flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping)}
     holders = {
