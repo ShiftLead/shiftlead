@@ -1342,6 +1342,7 @@ class TickMixin:
             await self._join_orders()  # a design's answer routed against the records as they are now (TD-1705)
         except Exception:  # noqa: BLE001 — the join's surprise is a log line; the rules run on the stored orders
             log.exception("joining the work orders failed")
+        self._login_read = None  # read again for this pass, at the first ended built-in seat that asks (TD-2507)
         for s in records:
             try:
                 self._released_prune(s)  # every record of the repo, at work or not (TD-1706)
@@ -4705,7 +4706,7 @@ class TickMixin:
         # due or not, a question asks whether rule 3 would fill it (TD-1443), a built-in seat's login too (TD-2068):
         # one the fill below reads is read there
         if ended and not self._unfillable_word(s, now) and self._on_set_login(s) and not s.seat_due:
-            await self._builtin_login(s)
+            await self._builtin_login(s, shared=True)
         if s.state in ("exited", "closed") and s.seat_due and s.id not in self._send_filling:
             await self._fill(s, now, records)  # a held extra a send is filling is the send's (TD-1547)
         elif s.state == "idle" and self._seat_done(s) and self._seat_has_run(s, now):
@@ -5263,7 +5264,7 @@ class TickMixin:
         log.info("%s: not filled — its node refused the list: %s", s.id, words)
         return True
 
-    async def _builtin_login(self, s: Session) -> dict[str, Any] | None:
+    async def _builtin_login(self, s: Session, shared: bool = False) -> dict[str, Any] | None:
         """The `create` arguments that put a built-in seat's fill on its login (§4.9d *The login a seat starts on*,
         §4.9e *The launch on a login*, TD-2068): `{}` for a fill as before — before the cut-over, or a record that is no
         built-in seat's; on a node the list as names (`_node_seat_list`) — else the first usable login of the
@@ -5272,13 +5273,20 @@ class TickMixin:
         *no login usable* (the usage gate holds it) or *cannot run* (no login of the list offers the model). The
         director's fill picks from its own record's `seat_model` and `login_list`, which the home writes from
         `org.yml`'s `director:` (this host reads no `org.yml`), passing over a login that leaves its prompts on
-        (§4.9d)."""
+        (§4.9d). `shared` takes the pass's one reading of the tools and the gate, which is the same for every seat of
+        it: a fill never does, and reads afresh (TD-2507)."""
         if not self._on_set_login(s):
             return {}
         if s.host and s.host != self.host:
             return self._node_seat_list(s)
         doc = settings_mod.load()
-        read, gate = await self.rpc_tools(), await self.rpc_gate()
+        if not shared or self._login_read is None:
+            got = await self.rpc_tools(), await self.rpc_gate()
+            if shared:
+                self._login_read = got
+        else:
+            got = self._login_read
+        read, gate = got
         now = datetime.now(UTC)
         rows = teamstore.login_rows(read, self._projected(gate["accounts"], doc, now), 0, now)
         if _director(s):
