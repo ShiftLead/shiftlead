@@ -202,6 +202,7 @@ RELAUNCH_KEPT = ("profile", "name")
 # who did what, so it is allowed more than `doing`'s 200 characters.
 ROUND_LINE_CAP = 500
 SEND_WRITE = 30.0  # seconds a subscriber may take to accept one event before its stream is ended (§4.4, TD-2575)
+PUSH_WRITE = 60.0  # and one whole push: its every changed record and what went (§4.4, TD-2575)
 REPORT_WRITE = 5.0  # seconds a node's report may take to write before the link is given up
 # An act routed to a node (§4.4a, step 4a) is answered within this, on top of any wait the act
 # itself carries (`send --wait --timeout N`): a `create` runs a worktree add and a tmux start.
