@@ -61,7 +61,7 @@ bounds live sessions on a host under the new flows, while §4.9d says `scale.liv
 ## C. Process
 
 - Withdrawn: "files faster than it closes". Closes were 96% of filings over the four busy weeks.
-- Scope the audits now: diff since the previous base, count merges that are not docs-only, amend TD-2531 (#5081).
+- Scope the audits now: diff since the previous base, count merges that are not docs-only, amend TD-2531 (filed in open PR #5081, TD-2522's design).
 - The per-PR test audit ended at the cut-over. Whole life: 8 of 214 closed entries changed `src`; docs audit 32 of 93.
   Regression catches were never measured.
 - `tests/ledgerboard` (125,782 lines) can go if the test itself checks the header hash and ADR 2026-10-12 is amended.
