@@ -2655,7 +2655,14 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     is `cadence.command`'s, as the pinned gate is run with it; None in the other two), or None with a
     why when the script is absent, as in a pinned tree older than it; then nothing starts and main's reading is
     `unknown`, *no precheck.py here*, as step 4 waits uncounted — started from that argv with `--commit <sha>` appended (no shell), in the checkout, stdin closed, in a session of its
-    own (`start_new_session`) and detached from the tick as the promote's run is. It runs the command in a clean detached worktree of its own at the
+    own (`start_new_session`) and detached from the tick as the promote's run is. It runs in a systemd scope of its own under the person's
+    user manager, with a memory limit of its own (6 GB, 1 GB of swap; `sessionorc.ownscope`, TD-2577), so a suite
+    that runs out of memory meets its own limit first, not the host agent's, whose cgroup it was in. Where no scope can be made
+    (no systemd-run or user manager, as in a container, or a try that failed, asked again after ten minutes) it runs in the
+    host agent's as before, with a line in the log. The limit needs systemd 253 and the memory controller in the user
+    manager's, and the person's slice (`user-1000.slice`) above both can still be met first. `systemd-run --scope` runs it in
+    the process that asked, so its pid, start time and session are its own. The sync pass's run is started the same way.
+    It runs the command in a clean detached worktree of its own at the
     commit and records a `cadence/precheck` commit status there, so the verdict outlives the home and
     is the one any reader sees. Its output goes to `~/.shiftlead/promotes/<repo>/precheck-<sha7>.log`
     (pruned with the run logs), and **`~/.shiftlead/promotes/<repo>/precheck.json`** — `{sha, at, pid,

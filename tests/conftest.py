@@ -757,6 +757,12 @@ async def park_ticks(agent) -> None:
                     await task
 
 
+@pytest.fixture(autouse=True)
+def _no_scope_of_the_machines(monkeypatch):
+    """No test asks this machine's systemd for a scope (TD-2577), whatever an earlier one's `agent.main` left set."""
+    monkeypatch.setattr("sessionorc.ownscope._used", False)
+
+
 @pytest.fixture
 async def agent(tmp_path, monkeypatch):
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
