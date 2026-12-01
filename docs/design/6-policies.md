@@ -2653,13 +2653,15 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     on, and the next one waits.
   - **Memory, at the take.** `slot-0` is always taken, so one suite always runs. A higher slot is kept only if, at the
     take, the caller's own cgroup and each ancestor that sets a limit leave it `SUITE_GB` plus 1 GB, and the machine's
-    available memory, and each limit the caller shares with another holder, leave it that plus `SUITE_GB` for each other
-    holder of under five minutes, whose suite has not yet taken its memory (a slower one is under-reserved by what it
-    still has to take, accepted); it is let go at once otherwise and the wait goes on. So a run with a limit of its own
-    (the home's, TD-2577) is not asked for another's. Free memory under a limit is the limit less what it holds and has
-    not freely reclaimable (as `sessionorc.memory` reads it). It is one check, not a watch. Active file cache counts as
-    held, so after a large `pdm sync` the second slot can be refused, which the wait line and the Settings page say with
-    the numbers.
+    available memory, and each limit the caller shares with another holder, leave it that plus `SUITE_GB` for each
+    other holder of under five minutes, whose suite has not yet taken its memory (a slower one is under-reserved by
+    what it still has to take, accepted); it is let go at once otherwise and the wait goes on. The limits shared with
+    a holder are the common ancestors of `/proc/self/cgroup` and `/proc/<its pid>/cgroup` that set a numeric
+    `memory.max`; a holder that cannot be read counts on the machine only. So a run with a limit of its own (the
+    home's, TD-2577) is not asked for another's. Free memory under a limit is the limit less what it holds and has not
+    freely reclaimable (as `sessionorc.memory` reads it). It is one check, not a watch. Active file cache counts as
+    held, so after a large `pdm sync` the second slot can be refused, which the wait line and the Settings page say
+    with the numbers.
   - **The wait.** With no slot free a run looks again every 5 s, says so at once and each minute, *waiting for a suite
     slot, 2 of 2 held (shiftlead #5021, 4m; samscrape main, 1m), 3m so far*, or *short of memory, 2.1 GB free of 4
     needed*, and keeps a `wait-<pid>` file with its pid, start time and session id, read only while its pid lives. A
@@ -2673,12 +2675,11 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     is ended after 60 minutes of it: the kill is *waited 60 minutes for a suite slot*, counts as no failure, and drops
     the run's file, so the run is started again, since a main run that ended and recorded nothing is never run again
     on its commit. A wait that stands is told as any is (*A wait that stands is told*), so an hour on the row is never
-    unnoticed. The home's runs take slots from the build that gives them a limit of their own (TD-2577): in the host
-    agent's 4 GB unit a higher slot's memory check never passes, and the first is everyone's first choice. Until then
-    the home starts them with `CADENCE_SUITE_OFF=1`, which takes no slot and is for nothing else. A run of 45 minutes
-    holding a slot (`CADENCE_SUITE_MAX`, for a repo that needs longer) is ended by `precheck.py`, its group killed,
-    exit 124, nothing recorded; a nested run and one that opts out are not bounded by it, and a run by hand only by
-    pytest's own timeouts.
+    unnoticed. The home's runs take slots as any precheck does; each has a limit of its own (TD-2577), and where no
+    scope can be made it reads the host agent's unit's instead, so it may get only `slot-0`, accepted. A run of 45
+    minutes holding a slot (`CADENCE_SUITE_MAX`, for a repo that needs longer) is ended by `precheck.py`, its group
+    killed, exit 124, nothing recorded; a nested run and one that opts out are not bounded by it, and a run by hand
+    only by pytest's own timeouts.
   - **Where the person sees it.** The Settings page's **Hosts** section: *suites at once*, the number, the default and
     what it came from, and the holders and waiters as they stand, and `ao doctor` the same line; a repo's row says
     *main waits for a suite slot* in place of *prechecking*. A suite's own wait is on its terminal or its log.
