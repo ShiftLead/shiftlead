@@ -2388,7 +2388,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   is, by review. A push that lands, or an adoption that changes the lease (the tag put at the live
   commit by hand reads at once too), clears that repo's last-swept day (the event runner's `_swept_on`,
   §4.4), or, while its sweep is running, adds it to `_resweep`, which clears its day when that run
-  ends; the check reads the forge, so the next sweep reads the gate at once, and only its lift PR is
+  ends; the check reads the forge, so the next sweep reads the gate (once past the start's quiet time, §4.6), and only its lift PR is
   written from the clone as last fetched. GitHub and GitLab both answer `file-contains` at a tag (the
   forge reader resolves a ref by name).
   **A rollback** is a person's press with a commit: `ao promote --sha <commit>` or `--back` (§4.7),

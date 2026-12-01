@@ -114,6 +114,7 @@ SETTLED = ("idle", "needs-you", "exited", "closed", "limited", "stalled?")  # wh
 # `ACTING_RPCS` lives in `sessionorc.mail` beside the gates, and is re-exported here for the
 # callers that always read it from the agent.
 REMOVED_GUARD_SECONDS = 60.0  # how long a removed session's name is checked against re-adoption
+START_QUIET = 600.0  # seconds after the service starts before the hourly sweep and the gate sweep run (§4.6, TD-2507)
 PRUNE_EVERY = timedelta(hours=1)  # run-log retention sweep (design §4.6, `runs_keep_days`)
 ID_RECHECK = 30.0  # seconds between re-reads of the tmux server's pid (design §4.8a, TD-077)
 TRAIL_KEEP = 100  # attention-trail entries kept, newest first (design §4.10, TD-079)

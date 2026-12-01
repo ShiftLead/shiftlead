@@ -532,7 +532,10 @@ class TickMixin:
         # the hourly sweep is a detached pass (§4.6 *The disk sweep*, TD-1945): a tick that finds the last pass still
         # running, or a dry run holding its lock, starts none and leaves `_pruned_at` as it was, to try at the next
         sweeping = (self._prune_task is not None and not self._prune_task.done()) or self._sweep_lock.locked()
-        if snapshot_at - self._pruned_at > PRUNE_EVERY and not sweeping:
+        quiet = (
+            time.monotonic() < self._quiet_until
+        )  # the minutes after a start are the pages' and the smoke's (TD-2507)
+        if snapshot_at - self._pruned_at > PRUNE_EVERY and not sweeping and not quiet:
             pruned_before, self._pruned_at = self._pruned_at, snapshot_at
             live, live_ids, scratch, named = self._sweep_snapshot(snapshot_at)
             # kept as a pass (TD-1506) the tick never waits on (TD-1945): `_prune_task` is what the tests drain, as
@@ -1398,7 +1401,7 @@ class TickMixin:
         ):
             self._conventions_read_at = now  # rule 12: the script runs git, so detached as well
             self._conventions_task = asyncio.create_task(self._conventions_pass(records))
-        if self._sweep_task is None or self._sweep_task.done():
+        if (self._sweep_task is None or self._sweep_task.done()) and time.monotonic() >= self._quiet_until:
             today = now.astimezone(UTC).date()
             if any(gatesweep_mod.due(self._swept_on.get(r), today) for r in self._repos):
                 # the event runner (TD-1376): the sweep asks the forge and opens PRs, so detached as well
