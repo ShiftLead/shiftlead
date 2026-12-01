@@ -88,7 +88,7 @@ class PromoteMixin:
 
     def _live_ref_moved(self, roots: list[str]) -> None:
         """A repo whose `promote/live` push landed, or whose adoption changed the lease (§6 *The live ref*,
-        TD-1437): its gates are due for a sweep on the next tick — its last-swept day cleared, or, while its
+        TD-1437): its gates are due for a sweep on the next tick past the start's quiet time — its last-swept day cleared, or, while its
         sweep runs, kept in `_resweep` and cleared when that run ends."""
         for root in roots:
             if root in self._sweeping:
