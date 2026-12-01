@@ -7469,7 +7469,7 @@ app = create_app()
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
-    from sessionorc import gil, hosts
+    from sessionorc import gil, hosts, stall
     from shiftlead.service import DEFAULT_BIND, DEFAULT_PORT, DEFAULT_ROUTE_PORT
     from shiftlead.ui import listener
 
@@ -7494,13 +7494,15 @@ def main(argv: list[str] | None = None) -> int:
     # lifespan="off" (in `listener.serve`): the app has no startup/shutdown handlers, and with lifespan on,
     # Ctrl+C makes uvicorn log a CancelledError traceback from starlette's lifespan task (seen 2026-09-06).
     asyncio.run(
-        listener.serve(
-            app,
-            bind=args.bind,
-            port=args.port,
-            route_port=args.route_port,
-            allow_hosts=args.allow_host,
-            is_node=bool(args.route_port) and hosts.is_node(),
+        stall.watched(
+            listener.serve(
+                app,
+                bind=args.bind,
+                port=args.port,
+                route_port=args.route_port,
+                allow_hosts=args.allow_host,
+                is_node=bool(args.route_port) and hosts.is_node(),
+            )
         )
     )
     return 0
