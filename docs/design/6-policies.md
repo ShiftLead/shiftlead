@@ -2620,6 +2620,73 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
       judges, and the log says *browser half skipped: run scripts/smoke.py --setup*.
+  **Suites at once** (TD-2511, designed 2026-12-01, not built). A host runs at most **N** full test suites at a time.
+  A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
+  repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
+  however it was started (`pytest -n 8` on one file is one). Anything smaller is none. The host agent starts and stops
+  nothing for it: whoever runs a suite takes a slot for it first.
+  - **The slots.** `~/.cache/agent-cadence/suites/` (`CADENCE_SUITE_DIR` names another: this repo's pytest controller
+    names a temp one to what it runs, after its own take, so a test that starts `precheck.py` never waits in the real
+    line) holds `slot-0` to `slot-<N-1>`. A run takes the first it can lock by `flock`, without waiting, lowest first,
+    and writes `{pid, start, sid, repo, what, since}` into it: the holder's pid and start time (field 22 of
+    `/proc/<pid>/stat`), its session id, and what it runs, a pull request, `main` or *by hand*. The lock is the
+    holder's own, never passed to what it runs, so any end of the holder frees it, a kill included, and nothing is
+    swept. A reader takes no lock: a slot whose pid and start time are no live process's, or whose text is empty or
+    half-written, is free to it. A directory that cannot be made or locked (no write, a file system without `flock`)
+    is one warning line, and the run goes on uncounted.
+  - **Two kinds of holder.** `precheck.py` around the repo's command, for every repo that pins a version that does;
+    and this repo's pytest controller, in `tests/conftest.py`'s `pytest_sessionstart`, for a run by hand whose
+    workers, as xdist has resolved them (`config.option.numprocesses`), are four or more. The second prints through
+    the terminal reporter. A run inside a holder takes none: the holder exports
+    `CADENCE_SUITE_SLOT=<n>:<pid>:<start>`, and a run that finds it takes no slot while that slot's file still names
+    that live process, and its own otherwise, so a shell, a tmux server or a session that outlives the holder is
+    counted. A `precheck.py` killed with `SIGKILL` leaves what it ran going and its slot free: one suite more than N
+    for that while, kept rather than a lock a dead parent could hold for good.
+  - **N** is `settings.yml`'s `scale: {suites: {<host>: <n>}}` (a whole number, 1 or more), else the host's own: the
+    smaller of *half the memory limit over 3 GB* (`SUITE_GB`) and *the cores over 4*, rounded down, never below one.
+    The limits are the sessions' unit's (`/sys/fs/cgroup/system.slice/shiftlead-tmux.service/`: `memory.max`, and
+    `cpu.max`'s quota over its period), and the machine's memory and cores where it sets none (`max`). On kmaster (16
+    GB, eight cores) that is 2. The host agent reads them at its start, writes the number to `limit` in the slots'
+    directory then, when the setting changes, and on a tick that finds the file gone, as nothing else does. A caller
+    with no `limit` reads the same default from its own cgroup, or the nearest ancestor that sets one. The home's
+    setting is for its own host; a node runs its own default. A number lowered frees no slot held: a run past it goes
+    on, and the next one waits.
+  - **Memory, at the take.** `slot-0` is always taken, so one suite always runs. A higher slot is kept only if, at the
+    take, the caller's own cgroup and each ancestor that sets a limit leave it `SUITE_GB` plus 1 GB, and the machine's
+    available memory, and each limit the caller shares with another holder, leave it that plus `SUITE_GB` for each
+    other holder of under five minutes, whose suite has not yet taken its memory (a slower one is under-reserved by
+    what it still has to take, accepted); it is let go at once otherwise and the wait goes on. The limits shared with
+    a holder are the common ancestors of `/proc/self/cgroup` and `/proc/<its pid>/cgroup` that set a numeric
+    `memory.max`; a holder that cannot be read counts on the machine only. So a run with a limit of its own (the
+    home's, TD-2577) is not asked for another's. Free memory under a limit is the limit less what it holds and has not
+    freely reclaimable (as `sessionorc.memory` reads it). It is one check, not a watch. Active file cache counts as
+    held, so after a large `pdm sync` the second slot can be refused, which the wait line and the Settings page say
+    with the numbers.
+  - **The wait.** With no slot free a run looks again every 5 s, says so at once and each minute, *waiting for a suite
+    slot, 2 of 2 held (shiftlead #5021, 4m; samscrape main, 1m), 3m so far*, or *short of memory, 2.1 GB free of 4
+    needed*, and keeps a `wait-<pid>` file with its pid, start time and session id, read only while its pid lives. A
+    caller's own time limit (a session's `timeout`) counts the wait, and a session runs a suite in the background: a
+    foreground call ends at ten minutes, wait included. The wait reaches neither a holder's silence (`SILENT_AFTER`,
+    two hours) nor `SHELL_WAIT`.
+  - **The home's runs.** `PRECHECK_BOUND` on a main precheck and a sync precheck (`promote.precheck_on_main` and
+    `promote.precheck_pr_bound`) counts from the `since` of the slot whose pid or session id is the one in the run's
+    file, and from the run's own `at`, as now, for a run that holds none and waits for none (a light precheck, a repo
+    whose pin has no slots). A run is *waiting* only while a live `wait-<pid>` file names its pid or session id, and
+    is ended after 60 minutes of it: the kill is *waited 60 minutes for a suite slot*, counts as no failure, and drops
+    the run's file, so the run is started again, since a main run that ended and recorded nothing is never run again
+    on its commit. A wait that stands is told as any is (*A wait that stands is told*), so an hour on the row is never
+    unnoticed. The home's runs take slots as any precheck does; each has a limit of its own (TD-2577), and where no
+    scope can be made it reads the host agent's unit's instead, so it may get only `slot-0`, accepted. A run of 45
+    minutes holding a slot (`CADENCE_SUITE_MAX`, for a repo that needs longer) is ended by `precheck.py`, its group
+    killed, exit 124, nothing recorded; a nested run and one that opts out are not bounded by it, and a run by hand
+    only by pytest's own timeouts.
+  - **Where the person sees it.** The Settings page's **Hosts** section: *suites at once*, the number, the default and
+    what it came from, and the holders and waiters as they stand, and `ao doctor` the same line; a repo's row says
+    *main waits for a suite slot* in place of *prechecking*. A suite's own wait is on its terminal or its log.
+  - **Not here.** Weights per repo, an order or a priority among waiters, other repos' runs by hand, a limit across
+    two users, and the suites of a container with its own home (the contractmatch node), which are counted in its own
+    directory and beside the host's. A host with no room for one more session (TD-2512) and who sets the units' memory
+    limits (TD-2515) are their own.
   **The precheck on main** (TD-1033). A repo that gates its PRs on `precheck` runs no CI on `main`,
   and a squash merge's commit carries no status of its own: its tree is its PR's head's only when
   that PR was current with main, which the cadence does not ask (agent-cadence's `base` row reads the
