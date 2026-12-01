@@ -220,6 +220,17 @@ def test_facts_take_the_entrys_own_row_text_and_team_line(repo: Path) -> None:
     assert got.text is not None and got.text.startswith("## TD-7:")
 
 
+def test_the_ledger_is_parsed_once_for_every_entry_of_a_pass(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TD-2576: the archive has thousands of entries and one parse of it takes a third of a second."""
+    parsed: list[int] = []
+    real = stage_fetch.index_ledger
+    monkeypatch.setattr(stage_fetch, "index_ledger", lambda *a: parsed.append(1) or real(*a))
+    facts = pass_read(repo, entries=({"id": "TD-7"}, {"id": "TD-8"}), teams=("t",))
+    for tid in ("TD-7", "TD-8", "TD-70"):
+        facts_on(facts, tid, None)
+    assert parsed == [1]
+
+
 def test_an_entry_with_no_team_line_names_none(repo: Path) -> None:
     got = facts_on(pass_read(repo, entries=({"id": "TD-7", "team": ""},)), "TD-7", None)
     assert got is not None and got.named is None
