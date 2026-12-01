@@ -1176,6 +1176,7 @@ class HostAgent(
         # that adoption reaches the home first, which then refuses the real record as another
         # session (TD-952). The create's own record goes in on the loop, before its next await.
         self._starting: set[str] = set()
+        self._login_read: tuple[dict[str, Any], dict[str, Any]] | None = None  # one keep-running pass's (TD-2507)
         self._pruned_at = datetime.min.replace(tzinfo=UTC)  # first tick sweeps, once past `_quiet_until`
         self._quiet_until = 0.0  # monotonic: set by `main` alone (§4.6 *The sweeps wait out the start*, TD-2507)
         self._oversize: set[str] = set()  # ids whose view is past the line limit, logged once each
