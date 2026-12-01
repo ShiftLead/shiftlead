@@ -41,10 +41,10 @@ def test_a_loop_that_stops_answering_has_its_stack_written(out):
 
 
 def test_a_loop_that_keeps_its_beat_writes_nothing(out, monkeypatch):
-    monkeypatch.setattr(stall, "LATE", 20.0)  # a busy machine's gap is not the loop's
+    monkeypatch.setattr(stall, "LATE", 2.0)  # run past it, so a timer never re-armed would fire; a gap under 2 s is not
 
     async def serving():
-        await asyncio.sleep(1)
+        await asyncio.sleep(4)
 
     asyncio.run(stall.watched(serving()))
     assert out() == ""
