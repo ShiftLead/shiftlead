@@ -43,6 +43,7 @@ from sessionorc import (
     containers,
     defs,
     diskbook,
+    gil,
     hosts,
     identity,
     ledgerboard,
@@ -5722,6 +5723,7 @@ def main(argv: list[str] | None = None) -> int:
         tmux = Tmux(socket_name=os.environ.get("SHIFTLEAD_TMUX_SOCKET") or None)
         agent = HostAgent(tmux=tmux)
         agent._quiet_until = time.monotonic() + agent_common.START_QUIET
+        gil.share()
         asyncio.run(serve_until_signal(agent))
         return 0
     if args.cmd == "rpc":

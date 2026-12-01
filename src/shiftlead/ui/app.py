@@ -7469,7 +7469,7 @@ app = create_app()
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
-    from sessionorc import hosts
+    from sessionorc import gil, hosts
     from shiftlead.service import DEFAULT_BIND, DEFAULT_PORT, DEFAULT_ROUTE_PORT
     from shiftlead.ui import listener
 
@@ -7490,6 +7490,7 @@ def main(argv: list[str] | None = None) -> int:
         help="a name the plain port also serves, beside the loopback names (repeatable; design §4.5b)",
     )
     args = ap.parse_args(argv)
+    gil.share()
     # lifespan="off" (in `listener.serve`): the app has no startup/shutdown handlers, and with lifespan on,
     # Ctrl+C makes uvicorn log a CancelledError traceback from starlette's lifespan task (seen 2026-09-06).
     asyncio.run(
