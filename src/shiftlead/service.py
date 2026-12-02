@@ -6,8 +6,8 @@ on the agent is load-bearing: tmux daemonises inside the service's cgroup, and t
 `control-group` kill mode would take the tmux server — and every session in it — down with any
 agent restart or stop. With `process`, only the agent's own process is signalled; the tmux server
 is deliberately left running when the unit stops. `OOMPolicy=continue` (TD-2601): a child the kernel kills for
-memory (a precheck's worker) ends alone, and a `daemon-reload` that seems to re-read a kill the unit's cgroup still counts
-does not stop the agent; the agent's own kill is still an exit that `Restart=on-failure` restarts.
+memory (a precheck's worker) ends alone, and a `daemon-reload` that seems to re-read a kill the unit's cgroup
+still counts does not stop the agent; the agent's own kill is still an exit that `Restart=on-failure` restarts.
 
 A third unit, `shiftlead-tmux`, is a **system** unit (design §4.1, TD-488): the tmux server under
 `system.slice`, outside the user manager's subtree, so a stop of `systemd --user` takes the agent
