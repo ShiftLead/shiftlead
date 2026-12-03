@@ -2,22 +2,29 @@
  "id": "TD-662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-662",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-662",
  "pr": 5138,
- "entered_at": "2026-12-03T13:55:54Z",
+ "entered_at": "2026-12-03T15:03:41Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "466995fe2e0bade2913705a6d1eb059cc835ef6c",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T13:55:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 466995fe. tests/test_director_preferences.py and test_director_seat_start.py pass there (37 passed). Changes wanted: 5 findings, 3 blocking. 1. BLOCKING. A failed layer listing fills \"none written\". teams.director_create does `mine, _why = prefs.own()` and drops the reason; own() returns (None, words) on layers.ListingError and on NoSource. The slot is stored as {own: None}, so the director's brief says the person wrote no preferences, their \"Always ask me\" lines are gone, and nothing says why. Reproduced: with layers.preferences raising ListingError, the slot is {'own': None} and the prompt reads \"none written\". Because the record is written once (finding 2), one transient failure lasts for good. Design 4.8 \"A listing that fails\" says it is never read as no layer set, and names the director's preferences as TD-662's no-repo reader that must name the failure in the preferences' place. Cure: put the listing's words (or NO_SOURCE) in the slot, or refuse to write the seat; make it re-readable at a later fill; update 4.8's \"once built\" sentence; add a test. 2. BLOCKING. An existing director record never gets the person's preferences. brief.fill's older-record branch fills {my_preferences} as \"none written\" \"until the seat is written again\", and the comment says \"the next start of the seat names the layer\". No start does: teamrun.write_director returns [] whenever any director record exists (any state), and stage_seats._rewrite_director runs only when model or logins are stale. So on any install with a director from TD-642, the director never reads the person's file (their \"Always ask me\" included), while ao prefs and the Director card list it as a layer it reads. The same holds for a record written with no layer set ({own: None}) after the person later sets one. This misses the Done when (\"the director's fill carries the package's and the person's preferences\"). Cure: rewrite the ended record when its slots lack or have a stale {my_preferences} (keep_mail), or resolve the path at each fill. 3. BLOCKING. The level on the closing line covers only the first cause, but one run answers more. _director_reads names one repo's level and paths (the cause in seat_due). director.md tells the same run to read a passed-up question before the named prompt, then every other pending prompt, from any repo, and to take \"the level on the last line\" as the asking repo's. With alpha at liberal (the cause) and beta at conservative, beta's question or prompt is judged at liberal against alpha's preference path, while agent_mail / agent_hook record answered.level = conservative, so the row says a level the director did not use. A repo's override does not win for its questions. Cure: give the director each item's level and paths (e.g. the line lists every repo with an override plus the org's level, or the brief has it read `ao prefs` per item and says how to find that repo's file), or have the run handle only the named repo. 4. Tests do not cover the wiring. The only test of the second line calls agent._director_reads directly with an asks cause. Removing the append in _fill (agent_tick.py, `said = f\"{said}\\n{self._director_reads(...)}\"`), the whole prompt-cause branch of _director_reads, or the answered[\"level\"] block in agent_hook._answered_by_director fails no test in the new file, and no test elsewhere names them. The entry's step 6 asks that \"a prompt fill carries the level\". 5. Nit: the comment in sessionorc/brief.py above PREFS_SLOT says older records fill the slots \"by `PREFS_SLOTS`\", which does not exist.",
+   "by": "ao-shiftlead-review-td-662",
+   "to": "build",
+   "head": "466995fe2e0bade2913705a6d1eb059cc835ef6c",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T14:59:59Z",
+    "ended": "2026-12-03T15:03:41Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2471244,
+      "cache_write": 187082,
+      "input": 38,
+      "output": 15986,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4025
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T15:03:41Z"
   }
  ],
  "intent": null,
