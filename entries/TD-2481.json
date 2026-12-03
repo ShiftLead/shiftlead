@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -116,9 +116,31 @@
    "to": "merge",
    "head": "65cbf0c45a70c8ed04e9de93eec31dd95dd30af6",
    "at": "2026-12-03T22:50:11Z"
+  },
+  {
+   "from": "protected-read",
+   "to": "person",
+   "outcome": "ask",
+   "by": "home",
+   "reason": "merge-unread",
+   "at": "2026-12-03T23:52:24Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "The merge of this entry needs you, what next?",
+  "context": "The merge gate gave no reading for an hour:   gh pr checkout 5187 && git fetch origin main && git merge origin/main.",
+  "answers": {
+   "Try the merge again \u2014 the home runs the gate and merges": {
+    "merge": true
+   },
+   "Back to Protected read \u2014 a session starts this stage again": "protected-read",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-03T23:52:24Z",
+  "nonce": "2059f57d6547",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2481": {},
@@ -131,5 +153,6 @@
   "stage": "protected-read",
   "outcome": "ship",
   "unread_since": "2026-12-03T22:51:18Z"
- }
+ },
+ "gate_after_merge": false
 }
