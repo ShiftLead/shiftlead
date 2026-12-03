@@ -3339,15 +3339,16 @@ templates.env.globals["rail_rows"] = rail_rows
 templates.env.globals["rail_counts"] = rail_counts
 
 
-def _added_words(day: str) -> str:
+def _added_words(day: str, today: date | None = None) -> str:
     """A ledger row's age words from its `Added:` date (§4.5a **Inbox row: ledger entry**):
-    *added Oct 7*, the year after it when it is not this year's; nothing for a date it cannot read."""
+    *added Oct 7*, the year after it when it is not `today`'s year (the caller's local day, else the clock's, TD-2491);
+    nothing for a date it cannot read."""
     try:
         d = date.fromisoformat(day)
     except ValueError:
         return ""
     words = f"added {d.strftime('%b')} {d.day}"
-    return words if d.year == date.today().year else f"{words}, {d.year}"
+    return words if d.year == (today or date.today()).year else f"{words}, {d.year}"
 
 
 def ledger_rows(lf: Mapping[str, Any] | None) -> list[dict[str, Any]]:
@@ -3563,7 +3564,7 @@ def ledger_for_you(
                     "until": str(e.get("until") or ""),  # *held until <it>* (TD-795)
                     "team": team,
                     "at": added,
-                    "added": _added_words(added),
+                    "added": _added_words(added, now.astimezone().date()),
                     "detail": "\n".join(str(x) for x in e.get("detail") or () if isinstance(x, str)).strip("\n"),
                     "answers": answers,
                     "consequences": [c for _, c in pairs],
