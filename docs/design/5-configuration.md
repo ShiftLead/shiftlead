@@ -493,8 +493,9 @@ the ledger by the default rule (§4.4 *Either layout*). No window or stop time i
 team's stop time is `settings.yml`'s `teams.<team>.until` (or `ao team until`), a session's is `ao until`, kept on
 its own record outside both files (§6 *Team stop time*), and the schedule and the usage gate's reserves are the
 person's, in `settings.yml`. The run window is not built (§6, §7), and the `unattended:` block, time keys and all, is
-accepted and read by nothing (*Read by nothing yet*, above). The one time-shaped key read from the repo file is `settle:`,
-which wins over `settings.yml`'s key by key (above). A `roles:` preset never carries a schedule, and a
+accepted and read by nothing (*Read by nothing yet*, above). The repo file's durations are its own: a
+team seat's `trigger: {every: 6h}` (§4.9b) and a role's `review:` bound (§4.9b *The reader*, default 2h); the one
+that overrides a `settings.yml` key is `settle:`, which wins over `settings.yml`'s key by key (above). A `roles:` preset never carries a schedule, and a
 grant never carries one either. A directory session (no repo) reduces to `ready_when:
 [no_subagents]`.
 
