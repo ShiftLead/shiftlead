@@ -313,7 +313,7 @@ def _write_moves(moves: Mapping[str, str], read: Mapping[str, str | None], home:
             e = data["logins"].get(n)
             if e is not None and e.get("account") == read.get(n):
                 e["account"] = key
-                done.append(f"{n} joined {key}")
+                done.append(f"{logins.shown(data, n)} joined {logins.shown(data, key, account=True)}")
         return ", ".join(done) or None
 
     try:

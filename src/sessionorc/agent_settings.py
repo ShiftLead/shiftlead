@@ -57,29 +57,61 @@ SWITCH_SECTION = "§4.9d *The flow pick and a switch*"
 NODE_FLOWS_WAIT = 20.0  # how long the pick waits for a node to say which repo flows its checkout holds
 
 
-def settings_labels(before: object, after: object, home: Path | None = None) -> dict[str, str]:
-    """The labels a settings commit line tells keys by (§4.2b *Where it lives*: *composed by `agent_settings` with
-    labels*): each login's and account's from this host's `logins.yml` (an account's over a login's of the same key,
-    as `usage_gate` is keyed by account), and each team's from the document, the written side's over the side it
-    left. A `logins.yml` that is absent or does not read gives none; the line is never refused for it."""
+def key_labels(home: Path | None = None, accounts: bool = True) -> dict[str, str]:
+    """This host's `logins.yml` labels by key (§4.2b *Where it lives*): with `accounts` each account's, an account with
+    none of its own that is a login's own account taking that login's (as `usage_gate` is keyed by account); without,
+    each login's alone. A `logins.yml` that is absent or does not read gives none; nothing that tells a key by its
+    label is refused for it."""
     out: dict[str, str] = {}
-    with contextlib.suppress(logins.LoginError):
+    with contextlib.suppress(logins.LoginError, OSError):
         data = logins.load(home) or {}
-        for part in ("logins", "accounts"):
+        for part in ("logins", "accounts") if accounts else ("logins",):
             for k, e in (data.get(part) or {}).items():
                 if isinstance(e, dict) and isinstance(e.get("label"), str) and e["label"]:
                     out[str(k)] = e["label"]
-    for doc in (before, after):
-        teams = doc.get("teams") if isinstance(doc, dict) else None
-        for t, e in (teams if isinstance(teams, dict) else {}).items():
-            if isinstance(e, dict) and isinstance(e.get("label"), str) and e["label"]:
-                out[str(t)] = e["label"]
     return out
+
+
+def _doc_labels(before: object, after: object, section: str) -> dict[str, str]:
+    """Each `<section>.<name>.label` of the two sides of a write, the written side's over the side it left."""
+    out: dict[str, str] = {}
+    for doc in (before, after):
+        held = doc.get(section) if isinstance(doc, dict) else None
+        for name, e in (held if isinstance(held, dict) else {}).items():
+            if isinstance(e, dict) and isinstance(e.get("label"), str) and e["label"]:
+                out[str(name)] = e["label"]
+    return out
+
+
+def settings_labels(before: object, after: object, home: Path | None = None) -> dict[str, dict[str, str]]:
+    """The labels a settings commit line tells keys by (§4.2b *Where it lives*: *composed by `agent_settings` with
+    labels*), by position: under `usage_gate` each account's key (`key_labels`), under `teams` each team's and under
+    `builtins` each built-in set's, from the document. A key elsewhere is never told by a label, so a repo or a stage
+    named as a team is left bare."""
+    return {
+        "usage_gate": key_labels(home),
+        "teams": _doc_labels(before, after, "teams"),
+        "builtins": _doc_labels(before, after, "builtins"),
+    }
 
 
 def settings_message(before: object, after: object, home: Path | None = None) -> str:
     """A settings write's commit line, `defs.settings_message` with the keys told by their labels."""
     return defs.settings_message(before, after, labels=settings_labels(before, after, home))
+
+
+def team_labels(teams: dict[str, Any], doc: dict[str, Any], keys: dict[str, str]) -> dict[str, Any]:
+    """The `settings` read's and `set_settings`' `teams` with each team's `label` where `settings.yml` holds one, and a
+    switched team's schedule's login's `login_label` from `keys` (`key_labels(accounts=False)`), so `ao` tells each by
+    its label (§4.2b, §4.7)."""
+    held = _doc_labels(doc, None, "teams")
+    for name, t in teams.items():
+        if held.get(name):
+            t["label"] = held[name]
+        lk = (t.get("schedule") or {}).get("login") if isinstance(t.get("schedule"), dict) else None
+        if lk and keys.get(lk):
+            t["login_label"] = keys[lk]
+    return teams
 
 
 class SettingsMixin:
@@ -149,8 +181,13 @@ class SettingsMixin:
             if s.unattended and s.state not in ("exited", "closed", "scheduled")
         }
         max_age = settings_mod.usage(whole).get("max_age", settings_mod.MAX_AGE_DEFAULT)
+        accounts = self._gate_accounts(whole, raw, watched, now)
+        keys = key_labels()
+        for key, entry in accounts.items():  # an account told by its label where one is set (§4.2b, TD-2465)
+            if keys.get(key):
+                entry["label"] = keys[key]
         return {
-            "accounts": self._gate_accounts(whole, raw, watched, now),
+            "accounts": accounts,
             "file": str(settings_mod.settings_file()),
             "max_age": max_age,
         }
@@ -311,10 +348,13 @@ class SettingsMixin:
             }
             for name, t in settings_mod.teams(doc).items()
         }
+        team_labels(teams, doc, key_labels(accounts=False))
         out = {
             "file": str(settings_mod.settings_file()),
             "usage_accounts": reply["accounts"],  # `ao settings` prints by account (TD-1610)
             "teams": teams,
+            # every team's label `settings.yml` holds, one with no other setting too: `ao schedule` lists by it (§4.2b)
+            "team_labels": _doc_labels(doc, None, "teams"),
             # the team page's tabs (§4.9d *The page*): a switched team is in this file and in no `org.yml`
             "switched_teams": {
                 str(n): str(t["repo"])
@@ -636,6 +676,7 @@ class SettingsMixin:
                 for name, t in out[key].items():
                     if "schedule" in t:
                         t["starts"] = self._schedule_starts(name, t["schedule"], now)
+                team_labels(out[key], doc, key_labels(accounts=False))
         if person is not None:
             doc["person"] = self._person_change(doc.get("person"), person)
             out["person"] = settings_mod.person(doc)
@@ -1573,6 +1614,7 @@ class SettingsMixin:
         return {
             "profile": prof,
             "account": key,
+            **({"account_label": label} if (label := key_labels().get(key)) else {}),
             "profiles": names,
             "reserves": mine,
             "windows": settings_mod.lines(mine, windows, datetime.now(UTC)),
@@ -1657,6 +1699,7 @@ class SettingsMixin:
         return {
             "profile": prof,
             "account": key,
+            **({"account_label": label} if (label := key_labels().get(key)) else {}),
             "reserves": mine,
             "windows": self._amount_rows(prof, mine),
             "metered": True,

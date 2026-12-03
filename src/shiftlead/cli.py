@@ -969,12 +969,17 @@ def _shown_as(name: str, label: object) -> str:
 
 
 def _login_line(lg: dict[str, Any]) -> str:
-    """One login of `ao tools`' tree: its name by its label, its folder, a pin and a note, its state's words."""
+    """One login of `ao tools`' tree: its name by its label, its folder, a pin and a note, the teams and built-in sets
+    whose list names it (each by its label), its state's words."""
     bits = [_shown_as(str(lg.get("name")), lg.get("label")), str(lg.get("folder") or "")]
     if lg.get("pin"):
         bits.append(f"pinned: {lg['pin']}")
     if lg.get("note"):
         bits.append(str(lg["note"]))
+    if isinstance(lg.get("lists"), dict):  # the teams and built-in sets listing it, by label, as the page (§4.2b)
+        held = [_shown_as(str(x["name"]), x.get("label")) for x in lg["lists"].get("teams") or ()]
+        held += [f"built-in set {_shown_as(str(x['name']), x.get('label'))}" for x in lg["lists"].get("sets") or ()]
+        bits.append(f"in {', '.join(held)}" if held else "in no team's list")
     state = str(lg.get("state") or "")
     said = logins.STATE_WORDS.get(state, state)
     with contextlib.suppress(ValueError, TypeError):
@@ -2141,10 +2146,12 @@ def _gate_read(reading: Any) -> str:
     return f" · read {age} ago ({GATE_SOURCE.get(source, source)})"
 
 
-def _account_name(key: str, profiles: Any) -> str:
-    """*claude-code:paul (grind, grind-ask)*: an account's usage key and the profiles on it (§4.7 `ao gate`)."""
+def _account_name(key: str, profiles: Any, label: object = None) -> str:
+    """*claude-code:paul (grind, grind-ask)*: an account's usage key, by its label where one is set (§4.2b), and the
+    profiles on it (§4.7 `ao gate`)."""
     names = [p or "(default)" for p in profiles or []]
-    return f"{key} ({', '.join(names)})" if names else key
+    shown = _shown_as(key, label)
+    return f"{shown} ({', '.join(names)})" if names else shown
 
 
 def _gate_account_line(key: str, v: dict[str, Any]) -> str:
@@ -2153,7 +2160,9 @@ def _gate_account_line(key: str, v: dict[str, Any]) -> str:
     written = {**(v.get("reserves") or {}), **(v.get("amounts") or {})}
     rows = v.get("windows") or [{"label": k, "reserve": r, "unread": True} for k, r in written.items()]
     line = _gate_line(
-        _account_name(key, v.get("profiles")), rows, "" if v.get("billing") == "metered" else _gate_read(v)
+        _account_name(key, v.get("profiles"), v.get("label")),
+        rows,
+        "" if v.get("billing") == "metered" else _gate_read(v),
     )
     if not written:
         line += " · no reserves"
@@ -2891,7 +2900,11 @@ def cmd_gate(args: argparse.Namespace) -> int:
     def said() -> None:
         if "usage" in got:
             print(_max_age_said(got["usage"]["max_age"]))
-        name = _account_name(got["account"], got.get("profiles")) if got.get("account") else prof or "(default)"
+        name = (
+            _account_name(got["account"], got.get("profiles"), got.get("account_label"))
+            if got.get("account")
+            else prof or "(default)"
+        )
         if not got["reserves"]:
             print(f"{name}: no reserves — the gate pauses nothing on this account")
         else:
@@ -2954,7 +2967,7 @@ def _team_setting_line(
     if words := teamrun.size_words(t.get("size"), team):  # §4.9 *A team's size*: a line its size differs on
         parts.append("size " + ", ".join(words))
     parts += [f"max.{key} set aside: {why}" for key, why in _max_set_aside(t, team, org)]
-    return f"{name}: " + " · ".join(parts)
+    return f"{_shown_as(name, t.get('label'))}: " + " · ".join(parts)
 
 
 def _max_set_aside(t: dict[str, Any], team: orgmod.TeamDef | None, org: orgmod.Org | None) -> list[tuple[str, str]]:
@@ -2980,7 +2993,9 @@ def _schedule_words(t: dict[str, Any]) -> str:
     rule = t.get("schedule")
     if not isinstance(rule, dict):
         return "no schedule"
-    whose = rule.get("profile") or rule.get("login") or "the first login"  # a switched team's rule (§4.9d)
+    # a switched team's rule names a login (§4.9d), told by its label where one is set (§4.2b)
+    whose = rule.get("profile") or (rule.get("login") and _shown_as(rule["login"], t.get("login_label")))
+    whose = whose or "the first login"
     head = f"starts at the reset of {whose}'s {rule.get('window')}"
     starts = t.get("starts") if isinstance(t.get("starts"), dict) else {}
     if not starts.get("at"):
@@ -3008,16 +3023,15 @@ def cmd_schedule(args: argparse.Namespace) -> int:
         with contextlib.suppress(ValueError, OSError, AgentError, AgentUnavailable):  # the org adds *no schedule* rows
             names = sorted(_org_here().teams)
         names += sorted(n for n in teams if n not in names)
-        rows = [
-            {"team": n, "schedule": (teams.get(n) or {}).get("schedule"), "starts": (teams.get(n) or {}).get("starts")}
-            for n in names
-        ]
+        keep = ("schedule", "starts", "login_label")
+        labels = got.get("team_labels") or {}  # each team by its label where one is set (§4.2b)
+        rows = [{"team": n, "label": labels.get(n), **{k: (teams.get(n) or {}).get(k) for k in keep}} for n in names]
 
         def prose() -> None:
             if not rows:
                 print("no teams")
             for r in rows:
-                print(f"{r['team']} · {_schedule_words(r)}")
+                print(f"{_shown_as(r['team'], r.get('label'))} · {_schedule_words(r)}")
 
         return emit(args, rows, prose)
     if args.what is None:
@@ -3049,7 +3063,7 @@ def cmd_schedule(args: argparse.Namespace) -> int:
 
     def said() -> None:
         print(
-            f"{name} · {_schedule_words(t)}"
+            f"{_shown_as(name, t.get('label'))} · {_schedule_words(t)}"
             + (" (the profile has no reading yet, so the window was not checked)" if got.get("unchecked") else "")
         )
 

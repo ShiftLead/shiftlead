@@ -407,6 +407,17 @@ def _one_line(text: object, what: str, most: int) -> str | None:
     return text or None
 
 
+def shown(data: Mapping[str, Any], k: str, account: bool = False) -> str:
+    """A login's key, or with `account` an account's, as a `logins: <change>` line tells it (§4.2b *Where it lives*): by
+    its label where one is set, the key beside it (`claude-code:claude-paul (shown as "work laptop")`); an account with
+    no label of its own that is a login's own account takes that login's. The bare key where none is."""
+    for part in ("accounts", "logins") if account else ("logins",):
+        e = (data.get(part) or {}).get(k)
+        if isinstance(e, Mapping) and isinstance(e.get("label"), str) and e["label"]:
+            return f'{k} (shown as "{e["label"]}")'
+    return k
+
+
 def _put(entry: dict[str, Any], k: str, v: Any) -> None:
     if v is None:
         entry.pop(k, None)
@@ -445,7 +456,7 @@ def note_login(data: dict[str, Any], ref: str, text: object, sent: str | None = 
     check_version(e, sent, lk)
     got = _one_line(text, "note", NOTE_MAX)
     _put(e, "note", got)
-    return f"{lk}'s note set" if got else f"{lk}'s note cleared"
+    return f"{shown(data, lk)}'s note set" if got else f"{shown(data, lk)}'s note cleared"
 
 
 def _arg_list(v: object, k: str) -> list[str]:
@@ -545,7 +556,7 @@ def set_setting(data: dict[str, Any], ref: str, k: str, v: object, sent: str | N
     check_version(e, sent, lk)
     got = setting_value(data, lk, k, v, **rules)
     _put(e, k, got)
-    return f"{lk} {k} set" if got is not None else f"{lk} {k} cleared"
+    return f"{shown(data, lk)} {k} set" if got is not None else f"{shown(data, lk)} {k} cleared"
 
 
 def join(
@@ -591,12 +602,12 @@ def join(
     _put(e, "account", None if acct == lk else acct)
     if left not in live_keys(data):  # its last login gone, the account's entry leaves `accounts:`, as forget's does
         data["accounts"].pop(left, None)
-    pin = e.get("pin")
+    pin, said = e.get("pin"), f"{shown(data, lk)} joined {shown(data, acct, account=True)}"
     if not pin:
-        return f"{lk} joined {acct}"
+        return said
     offered = families(acct)
     if offered is not None and pin in set(offered):
-        return f"{lk} joined {acct}"
+        return said
     del e["pin"]
     if offered is not None:
         why = f"{acct} offers no {pin}"
@@ -604,7 +615,7 @@ def join(
         why = f"{acct} is a new account no read has yet: pin it once it is signed in"
     else:
         why = f"{acct}'s families are not read yet: Check again, then pin"
-    return f"{lk} joined {acct}; its pin {pin} cleared, as {why}"
+    return f"{said}; its pin {pin} cleared, as {why}"
 
 
 def account_key(
@@ -687,8 +698,8 @@ def add(
         else:  # its own account, named over a forgotten login's old one
             entry.pop("account", None)
     data["logins"][lk] = entry
-    under = f" under {entry['account']}" if entry.get("account") else ""
-    return lk, f"{lk} added{' back' if back else ''}{under}"
+    under = f" under {shown(data, entry['account'], account=True)}" if entry.get("account") else ""
+    return lk, f"{shown(data, lk)} added{' back' if back else ''}{under}"
 
 
 def forget(data: dict[str, Any], ref: str, sent: str | None = None, *, in_use: Iterable[str] = ()) -> str:
@@ -700,9 +711,9 @@ def forget(data: dict[str, Any], ref: str, sent: str | None = None, *, in_use: I
     users = sorted(set(in_use))
     if users:
         raise LoginError(f"{lk} cannot be forgotten while {', '.join(users)} use it")
-    acct = account_of(lk, e)
+    acct, said = account_of(lk, e), f"{shown(data, lk)} forgotten"  # told by its label before the entry goes
     data["forgotten"][lk] = {"folder": e.get("folder"), "account": acct}
     del data["logins"][lk]
     if acct not in live_keys(data):
         data["accounts"].pop(acct, None)
-    return f"{lk} forgotten"
+    return said

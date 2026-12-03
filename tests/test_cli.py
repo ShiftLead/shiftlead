@@ -3361,7 +3361,7 @@ def test_a_switched_team_no_file_defines_takes_its_running_settings(subprocess_a
     assert cli.main(["team", "until", "nope", "+2h"]) != 0
     assert "no team 'nope': the org defines ao-grind, sw" in capsys.readouterr().err
     assert cli.main(["team", "until", "sw", "+2h"]) == 0
-    assert capsys.readouterr().out.startswith("sw: members stop ")
+    assert capsys.readouterr().out.startswith('sw (shown as "Builders"): members stop ')
     assert cli.main(["team", "reserve", "sw", "10"]) == 0
     assert "reserve priority +10" in capsys.readouterr().out
     held = settings_mod.load()["teams"]["sw"]
