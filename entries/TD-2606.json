@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -154,9 +154,30 @@
    "to": "merge",
    "head": "53b5e11206810efcbb1d005d2d6bf160cc0664f1",
    "at": "2026-12-03T20:36:12Z"
+  },
+  {
+   "from": "protected-read",
+   "to": "person",
+   "outcome": "ask",
+   "by": "home",
+   "reason": "merged-entry-open",
+   "at": "2026-12-03T20:39:18Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Its pull request merged but the entry is still open, what next?",
+  "context": "Pull request 5171 merged and did not archive this entry.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-03T20:39:18Z",
+  "nonce": "24fd2000ad02",
+  "after_merge": true
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2606": {},
@@ -169,5 +190,6 @@
   "head": "53b5e11206810efcbb1d005d2d6bf160cc0664f1",
   "stage": "protected-read",
   "outcome": "ship"
- }
+ },
+ "gate_after_merge": false
 }
