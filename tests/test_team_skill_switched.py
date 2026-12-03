@@ -4,17 +4,22 @@
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import copy
+import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from sessionorc import settings as settings_mod
 from sessionorc import teamstore as ts
 from sessionorc.agent_common import RpcError
 from sessionorc.agent_settings import SettingsMixin
+from shiftlead import cli, flow3, stage_start, teams
 from shiftlead.cli import team_skill_text
 
 
@@ -128,7 +133,85 @@ def test_the_recipe_says_what_a_switched_home_refuses_and_what_it_does_not(home)
 
 def test_the_recipe_says_a_stage_reads_the_checkout_and_a_leftover_org_team():
     """Review of #5148: a stage's supplement comes from the registered checkout's files on disk, and an `org.yml` team
-    of the same name lends its member lines' brief and profile (`stage_start.launch`, `org.with_switched`)."""
+    of the same name lends its member lines' brief (`stage_start.launch`, `org.with_switched`) — never its profile
+    (`test_a_leftover_org_teams_profile_reaches_no_switched_session` holds the code to that)."""
     part = " ".join(_part_a().split())
     assert "as they stand on its host's disk" in part and "until that checkout holds it" in part
     assert "in place of `roles.<role>.brief`" in part
+    assert "Its `profile:` reaches no session" in part and "stops the stage's start" in part
+    assert "`brief` and `profile`" not in " ".join(team_skill_text().split())
+
+
+@pytest.fixture
+def leftover(tmp_path, monkeypatch):
+    """A switched team `t` on repo `r`, and an `org.yml` team of the same name whose grinder line names a profile."""
+    monkeypatch.setattr(teams, "_person", lambda *_a: ([], False))
+    (tmp_path / ".shiftlead.yml").write_text("{}\n")
+    org = SimpleNamespace(
+        checkout=lambda _repo, _host: str(tmp_path),
+        roles={},
+        project_of=lambda repo: repo,
+        checkouts={"r": str(tmp_path)},
+    )
+    line = SimpleNamespace(role="grinder", brief=None, profile="grind")
+    return org, SimpleNamespace(name="t", repo="r", members=[line])
+
+
+def test_a_leftover_org_teams_profile_reaches_no_switched_session(leftover, monkeypatch):
+    """Review of #5148: the line's profile is set on the launch, but the create a switched team sends is the login's —
+    profile empty, the adapter the login's — so the recipe says only the brief is lent; a profile there that is not
+    declared, or runs a shell, still stops the start (A6)."""
+    org, team = leftover
+    monkeypatch.setattr(teams.profiles, "get", lambda _n: SimpleNamespace(adapter="claude-code"))
+    doc = yaml.safe_load((flow3.PACKAGE_DIR / "build" / flow3.FILE).read_text(encoding="utf-8"))
+    got = stage_start.launch(org, team, doc, "build", stage_start.Work("TD-7"), host="h", here="h")
+    assert got.launch.profile == "grind"
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    shown = {
+        "switched": True,
+        "flow": {"stages": [{"key": "build", "now": {"state": "usable", "login": "gemini:g"}}]},
+        "logins": [{"login": "gemini:g"}],
+    }
+    calls: list[tuple[str, dict]] = []
+
+    def call(method, **kw):
+        calls.append((method, kw))
+        return {"name_check": {"verdict": "free"}, "team_show": shown}.get(method, {"id": "new"})
+
+    assert stage_start.start(call, org, team, got) == {"id": "new"}
+    create = dict(calls)["create"]
+    assert (create["profile"], create["login"], create["adapter"]) == ("", "gemini:g", "gemini")
+    monkeypatch.setattr(teams.profiles, "get", lambda _n: (_ for _ in ()).throw(KeyError("no profile grind")))
+    with pytest.raises(teams.TeamError, match="no profile grind"):
+        stage_start.launch(org, team, doc, "build", stage_start.Work("TD-7"), host="h", here="h")
+
+
+def test_ao_tools_prints_no_login_so_the_recipe_reads_them_from_the_json(monkeypatch, capsys):
+    """Review of #5148: plain `ao tools` prints each tool's version, binary and folders, never a login; the logins are
+    `tools[].logins` of `ao --json tools`, which is what A1 and the agent rules give."""
+    login = {"name": "spare-login", "account": "claude-code:acct", "state": "signed_in"}
+    tool = {"adapter": "claude-code", "label": "Claude", "binary": "/bin/claude", "version": "2.0", "found": []}
+    tool |= {"logins": [login], "accounts": [{"key": "claude-code:acct", "models": {"families": ["opus"]}}]}
+    r = {"host": "home", "read_at": "", "tools": [tool], "not_ready": []}
+    monkeypatch.setattr(cli, "call_sync", lambda *_a, **_k: r)
+    cli.cmd_tools(argparse.Namespace(json=False, action=None))
+    assert "spare-login" not in capsys.readouterr().out
+    cli.cmd_tools(argparse.Namespace(json=True, action=None))
+    assert json.loads(capsys.readouterr().out)["tools"][0]["logins"][0]["name"] == "spare-login"
+    text = " ".join(team_skill_text().split())
+    assert "ao tools #" not in text and "A login is one `ao tools` lists" not in text
+    assert "ao --json tools # tools[].logins" in text and "`claude-code:default`" in text
+    assert "A login is one `ao --json tools` lists under `tools[].logins`" in text
+    assert "`ao --json tools` (its `tools[].logins`, A1) say what exists" in text
+
+
+def test_the_recipe_names_what_the_page_draws_and_where_its_words_are_wrong():
+    """Review of #5148: A5's Starts is the page's checkbox, and A3 says the page's *its Start is refused* is wrong."""
+    page = (Path(cli.__file__).parent / "ui" / "templates" / "team.html").read_text(encoding="utf-8")
+    part = " ".join(_part_a().split())
+    assert "> start at a reset</label>" in page and "**start at a reset**, unticked by default" in part
+    assert "when I press Start" not in part and "at each week's reset" not in part
+    for words in ("so its Start is refused", "the team is marked undeclared and its Start is refused"):
+        assert words in " ".join(page.split()), words
+    assert "*Undeclared in `<repo>`'s ledger, so its Start is refused*" in part
+    assert "*the team is marked undeclared and its Start is refused*" in part

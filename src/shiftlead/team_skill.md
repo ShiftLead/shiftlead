@@ -21,7 +21,7 @@ manager and members in `org.yml` or a repo's `.shiftlead.yml`, started by `ao te
 Neither recipe works on the other's home: on a switched home a repo's `.shiftlead.yml` `teams:` block is
 not read, an `org.yml` team defines no team (`ao team start` on a name only `org.yml` holds
 answers *no switched team*), and an `org.yml` team that shares a switched team's name lends it only
-its member lines' `brief` and `profile` (A6); on a home not yet switched the Teams page's **+ New team** is drawn disabled, *after the switch-over*,
+its member lines' `brief` (A6); on a home not yet switched the Teams page's **+ New team** is drawn disabled, *after the switch-over*,
 and `ao team show <team>` says the rest of the team comes *after the switch-over*. That is how to tell
 which you are on: the gear, then **Teams** — **+ New team** enabled means switched.
 
@@ -91,7 +91,7 @@ nobody holds and the sweeper — take their models and logins from the built-in 
 (the gear, then **Built-in seats**; `ao builtins show`). All of a team is in the home's `settings.yml`
 under `teams.<team>`, written by the Teams page: **nothing of a team goes in `org.yml` or a repo's
 file.** The switch-over window removes `org.yml`'s `teams:` block; a team of the same name left there, or
-written there by hand, still lends its member lines' `brief` and `profile` to its stages (A6). Every step that writes is **the person's own act** — the page's controls, and `ao login` and
+written there by hand, still lends its member lines' `brief` to its stages (A6). Every step that writes is **the person's own act** — the page's controls, and `ao login` and
 `ao team start|stop` from the person's own shell, each refused to every session. An agent session
 reads, readies the repo and says what is left (*For an agent session told to do this*, below).
 
@@ -103,8 +103,15 @@ the person's own shell, `ao login add <tool> [--name <name>]` and `ao login shel
 the person's one-time step. Read what a host has with:
 
 ```
-ao tools                     # each tool, its logins, each one's account, models and state
+ao --json tools              # tools[].logins: each login's name, account and state;
+                             # tools[].accounts: each account's key and models (models.families)
 ```
+
+**Read the logins from the JSON, or on the Tools page.** Plain `ao tools` prints each tool's version,
+binary and the folders found signed in, then *Not ready to run here*, and no login. A login's name in a
+team's list is `<adapter>:<name>` — `tools[].adapter`, then `tools[].logins[].name`, as in
+`claude-code:default` — and its `account` is the key of one of the tool's `accounts`, whose `models`
+say which models it offers.
 
 A stage's session starts on the first **usable** login of the team's list that offers the stage's
 model (signed in, not at its reserve, not `limited`); a team whose list offers no model a stage names
@@ -138,6 +145,9 @@ from one team to two*); the form shows the line to write. Until it is merged the
 *undeclared in `<repo>`'s ledger*. **That mark is a warning, not a refusal**: the page draws **Start**
 beside it, and neither **Start** nor `ao team start` checks the ledger, so a team started before the
 `Fields:` line lands runs undeclared (design §4.9d *New team* asks for the refusal; TD-2670 builds it).
+**The page's own words say otherwise today, and are wrong**: the team page's note reads *Undeclared in
+`<repo>`'s ledger, so its Start is refused*, and the **+ New team** form's *the team is marked undeclared
+and its Start is refused*; neither is true until TD-2670 lands.
 Merge the ledger's pull request before pressing **Start**. A repo's first team needs no pull request.
 
 ## A4. Give it its logins, in order
@@ -152,8 +162,9 @@ read the node's logins: **Add a login** takes a typed `<tool>:<name>`, and nothi
 ## A5. Say how much, and when (optional)
 
 On the same page: **sessions at once** for each stage (− and +), and a whole-team limit (**Set one**);
-and **When it runs** — **Starts** (*when I press Start*, the default, or *at each week's reset* on a
-login of the list; `ao schedule`), **Stops** (*never*, the default, or at a time), **Reserve
+and **When it runs** — **Starts** (a checkbox, **start at a reset**, unticked by default: unticked, the
+team starts when you press **Start**; ticked, it starts at a reset of the **login** picked beside it, on
+the **window** picked beside that; `ao schedule`), **Stops** (*never*, the default, or at a time), **Reserve
 priority** and **Holds new work** (design §4.9d *When it runs*, §6). A new team needs none of them: it
 runs once started and stops when it is wound down.
 
@@ -177,8 +188,10 @@ its host's disk** (a node's across the link), at each launch — never the defau
 a merged `.shiftlead.yml` or brief reaches no session until that checkout holds it (pull it there).
 **An `org.yml` team of the same name overrides this**: where `org.yml` still defines a team by the
 switched team's name, a member line of the stage's role gives its `brief:` as the supplement in place
-of `roles.<role>.brief`, and its `profile:` in place of the role's. The switch-over window removes that
-block; a leftover or hand-written one is the only way this bites. The tech lead of a switched home is given no primer (`{context}` reads
+of `roles.<role>.brief`. Its `profile:` reaches no session — a switched team's session starts on the
+login its list picks, never on a profile — but it is still checked, so a `profile:` there that
+`~/.shiftlead/profiles.yml` does not declare, or one that runs a shell, stops the stage's start. The
+switch-over window removes that block; a leftover or hand-written one is the only way this bites. The tech lead of a switched home is given no primer (`{context}` reads
 *none*; TD-2522).
 
 ## A7. Start it, and read it
@@ -619,7 +632,7 @@ they are about behaving inside a session; these are about setting one up.
    definition written for Part B on a switched home is read by nothing, and Part A's page is disabled
    before the switch-over.
 2. **Read before you write.** On a switched home `ao team show <team>`, `ao builtins show` and
-   `ao tools` say what exists; before it, `ao team list` and `ao roles`. A team that already exists is
+   `ao --json tools` (its `tools[].logins`, A1) say what exists; before it, `ao team list` and `ao roles`. A team that already exists is
    changed, not made again under a second name.
 3. **On a switched home every write is the person's.** **+ New team**, the login list, the numbers,
    Start and Wind down are the page's controls, and `ao login …` and `ao team start|stop` are refused
@@ -637,7 +650,8 @@ they are about behaving inside a session; these are about setting one up.
    `start`.
 5. **Never invent a host, a repo path, a login or a profile.** A repo with no checkout on the host the
    team runs on — in its registry or under its `projects:` heading — is a refusal, not a guess — ask
-   the person for the path. A login is one `ao tools` lists; before the switch-over a `profile:` in a
+   the person for the path. A login is one `ao --json tools` lists under `tools[].logins`, named
+   `<adapter>:<name>` (A1); before the switch-over a `profile:` in a
    role or a member must be a key in `~/.shiftlead/profiles.yml`, and `ao team start` refuses one
    that is not.
 6. **The one-time human steps are not yours**: a login's sign-in, a profile's `claude` login, a node's
