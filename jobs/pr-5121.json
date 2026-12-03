@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5121",
+ "holder": null,
  "branch": "design-td-2592",
  "pr": 5121,
- "entered_at": "2026-12-03T15:37:18Z",
+ "entered_at": "2026-12-03T15:44:42Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
   "review:ship": 1
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "1541e10dbf33aa053fa7f322b37530a96e570233",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1541e10dbf33aa053fa7f322b37530a96e570233",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -62,7 +67,21 @@
    "to": "protected-read",
    "head": "1541e10dbf33aa053fa7f322b37530a96e570233",
    "at": "2026-12-03T15:37:18Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 1541e10dbf33aa053fa7f322b37530a96e570233. SHIP. The design meets TD-2592's Done when: it says, for a send, a read, a ring and a wait, what happens when the process or the link ends at each step, and the five builds are filed. I checked its claims against src at the head (rpc_msg/_msg's save order, rpc_inbox's stamp, _decide_wake and the ring's in-memory state, rpc_wait's cursor, store.py's loads, the outbox's retention, modes.BLOCKING, RECONNECT_GRACE, BACKOFF_FIRST, SEND_KEY_SECONDS); they hold but for the three below. 3 new findings, none blocking; the review stage's four (the ack's sync in TD-2597, the wait's lost member changes, td add, the review record's pending lines) still stand at this head, which is the commit it read. 1. (minor, case left out) The home's copy of a node's record, remote/<host>/<id>.json, is where a node session's inbox, outbox, wakes and mail_decided live, and an unreadable one is overwritten by neither road the save bullet names (a pane adopted, a create) but by the node's first snapshot: agent.py:766 loads it with SessionStore.load_all, which skips it, and agent_remote.py's snapshot loop then takes the id as new (Session.from_dict(raw)) and saves over the file. A rename inside load_all would cover it, but the bullet's \"before the first tick and before any call is served\" does not name a link's snapshot, and TD-2597's Done when tests only a live pane and a create. Name the home's copies in the bullet and add the test: an unreadable remote copy keeps its bytes after its node's snapshot, and is named in the note. 2. (minor, claim the code does not bear out) The send bullet says a kill anywhere before the sender's outbox save \"lands the retry again (a repeat)\", and TD-2541's Done when asks \"a kill between the addressees' save and the sender's lands a session-addressed retry\". For an ask on the question-seat edge alone (ao msg --team/--repo, ao td add --repo) the retry is refused instead: mail.may_message counts the sender's open ask in the seat's inbox, which is saved by then (\"its question m-\u2026 is still open\"). Nothing is lost and nothing doubles, as with the person's One open copy, but the sender is left with no outbox copy of an open question (ao inbox --sent, its card's asking count and held.py's read of the outbox for a PR's ask do not see it). Say so beside the person's case. This also narrows the review stage's finding 3: a rerun of td add after a lost reply is refused by that rule where the question-seat edge is the only one, and lands twice only where another edge (team, project) joins the sender and the seat; and _entry_request marks `entry` and clears the bound in a second save after _msg, a kill window the \"What this does not do\" list and TD-2605 do not name. 3. (minor, wording) \u00a74.10 *Damped at delivery* still says delivery \"refuses an identical repeat\" in bold, and two sentences on \"The identical repeat is answered as the first send was, not refused\". Reword the first so the paragraph says one thing.",
+   "by": "ao-shiftlead-protected-read-job-pr-5121",
+   "to": "merge",
+   "head": "1541e10dbf33aa053fa7f322b37530a96e570233",
+   "at": "2026-12-03T15:44:42Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "1541e10dbf33aa053fa7f322b37530a96e570233",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
