@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5117",
+ "holder": null,
  "branch": "lift/TD-2584/until-2026-12-03",
  "pr": 5117,
- "entered_at": "2026-12-03T13:48:35Z",
+ "entered_at": "2026-12-03T13:50:25Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "cce5afae92e9503e8e5bbbbde87a23c56c4d9f74",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "cce5afae92e9503e8e5bbbbde87a23c56c4d9f74",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "cce5afae92e9503e8e5bbbbde87a23c56c4d9f74",
    "at": "2026-12-03T13:48:35Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at cce5afae9. The diff is the one file docs/ledger/TD-2584.md: the entry's only gate, until 2026-12-03, is removed and the Log line is the lift's own (same shape as the other sweep lifts). The date is reached by the UTC day cadence 2.14 reads (13:50Z on 2026-12-03 now); main still holds the gate on an open TD-2584 and has not touched the file since the base; merge state clean, precheck green on this head. One finding, not blocking and nothing to change in this PR: the Fix says the hold was to the 2026-12-03 work on TD-2056, and TD-2056 is still open behind TD-2073, so the date came before the work it stood for. An until gate reads as lifted on its day whether or not this merges, so the PR changes no behaviour; whoever takes TD-2584 should read that sentence against main, and if the wait still matters it is a Blocked by: TD-2056, a new edit, not a reason to hold this lift.",
+   "by": "ao-shiftlead-protected-read-job-pr-5117",
+   "to": "merge",
+   "head": "cce5afae92e9503e8e5bbbbde87a23c56c4d9f74",
+   "at": "2026-12-03T13:50:25Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "cce5afae92e9503e8e5bbbbde87a23c56c4d9f74",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
