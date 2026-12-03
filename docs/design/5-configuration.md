@@ -456,16 +456,19 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   agent, at the home, reads `ledger:`, `board:`, `worktree_setup:`, `settle:` and `held:` and the three
   requirements as it reads `promote:` (`sessionorc`'s own readers, each its key alone) — for the repo facts (§4.4: the
   seam state and the lacks the Repo page and `ao doctor` draw), the gate run (§6 rule 10 runs at the home), the
-  write-back (§4.4: the board's path), a worktree's creation and the repo's held key (`sessionorc.held.repo_key`, §4.4
-  *A held PR nobody asked is marked, never ordered*). The `shiftlead` code the host agent runs in its own process
+  write-back (§4.4: the board's path), a worktree's creation, the repo's held key (`sessionorc.held.repo_key`, §4.4
+  *A held PR nobody asked is marked, never ordered*) and the Sync policy's held paths (`sessionorc.sync.held_globs`,
+  §4.9c *What is the repo's*). The `shiftlead` code the host agent runs in its own process
   through the `shiftlead.home_calls` entry points loads the whole file through `repoconfig`: the stage pass on a
   switched home (`sessionorc.agent_stage` and the tick, §4.9c *The home acts only where no session will*), which
   resolves the roles and their supplements that compose a stage's, an audit's and a built-in seat's launch; switched
   or not, the Flows page's calls (`flows`, `flow_save`: each registered checkout's flows, and the teams that run a
-  flow, §4.9c *The Flows page*); and, on a switched home, the team calls `team_new` and `team_switch` and `team_show`
-  of a switched team (§4.9d *Controls and verbs*). Before the switch-over `team_new` and `team_switch` are refused
-  before they read, and `team_show` of a team not switched answers without reading; `team_delete` reads neither file
-  on any home (it reads the state branch alone). The clients (`repoconfig.py`) read every key for the briefs and `ao board edit`; `commands:`
+  flow, §4.9c *The Flows page*); and, on a switched home, the team calls `team_new`, `team_switch`,
+  `team_switch_preview` (the team page's flow pick, through `flow_save.listing`) and `team_show` of a switched team
+  (§4.9d *Controls and verbs*), each for the flows of the checkouts. Before the switch-over `team_new` and
+  `team_switch` are refused before they read, and `team_show` of a team not switched answers without reading;
+  `team_delete` reads neither file on any home (it reads the state branch alone). `org.yml` (below) has readers of
+  its own among these calls. The clients (`repoconfig.py`) read every key for the briefs and `ao board edit`; `commands:`
   and the rest of the file are read only through `repoconfig`, by the clients and that `shiftlead.home_calls` code.
 
   **How the readers find agent-cadence** (*Decision* 3, TD-1014). While the copy stands, each reader
@@ -512,8 +515,10 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   roster that sits between the package's built-ins and a repo's own, each preset checked key by key
   exactly as a repo's `roles:` is. Read by the clients on every use, and by the `shiftlead.home_calls` code the host
   agent runs (*Who reads them*, above), which loads it whole: the stage pass for the teams and the `roles:` overlay
-  its launches resolve, the Flows page's calls and, on a switched home, the team calls that read it (above) for the
-  teams they list and check. `sessionorc`'s own code
+  its launches resolve; the Flows page's calls, for the teams that run a flow; switched or not, `builtins_show`
+  (`ao builtins show` and the Built-in seats page, §4.9d), for whether the org has a director; and, on a switched
+  home, `team_show` of a switched team, for the director too, and `team_switch` and `team_switch_preview` of a team
+  on a node, for where its repo is checked out there (`team_show.node_checkout`). `team_new` reads no `org.yml`. `sessionorc`'s own code
   never reads it: the director's fill reads the director's record, which after the cut-over the stage pass writes from
   the file's `director:` and `projects:` (§4.9b), and `director:` holds `model` and `logins` in
   place of `profile` (§4.9d *How each one runs*, §4.9e):
