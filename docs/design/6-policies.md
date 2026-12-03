@@ -3131,7 +3131,8 @@ teams:
   that asks whether a profile is over its line asks that reader, so a profile paused on a
   projection is not restarted or filled the next tick. A window with no age at all (never
   confirmed, on a reading with none) and a metered profile's spend are read as they are. **When the
-  projection reaches the line** — the account's, less a team's reserve priority as ever — **the gate
+  projection reaches the line** — the account's, less a team's reserve priority where the session is under one
+  (*A team's reserve priority*, below) — **the gate
   pauses as it pauses on a reading**, the mark saying which it was — *paused · usage (projected
   week 96% ≥ 95%, last read 6h ago)* — and one `system` note tells the person, FYI, *pausing on a
   projection: no reading of Claude · paul for 6h*, once per account while a pause on a projection
@@ -3190,7 +3191,7 @@ teams:
     labels from the node calls made under its key; with none and no profile, a set is refused naming
     the account as one this home has not seen.
   - **A team's reserve priority stays the team's** (below): the one way to make some sessions on an
-    account stop sooner.
+    account stop sooner — the team's own, never a session on a built-in set's list.
   - **The migration** — the host agent's second write of `settings.yml` outside `set_settings` (§5),
     beside the td-max one (§4.9 *On by default*), which it leaves as it is. Once per tick, first in the
     home's part of the tick, before any pass that reads a reserve (the detached usage refresh may read
@@ -3254,7 +3255,8 @@ teams:
   team's reserve priority** (§5 `teams.<team>.reserve`, the Settings page, `ao team reserve`) is a
   flat percent added to the account's reserve for the sessions carrying that team's badge on every
   window that has one (it lowers a line and never makes one), **except a session launched on a built-in set's list**
-  — a built-in seat's, the tech lead's among them, or a job's, each read by its record's `builtin` or `login_set` —
+  — a built-in seat's on a login, the tech lead's among them, or a job's, each read by its record's `login_set`, or
+  its `builtin` with a `login_list` (before the cut-over a seat on a profile keeps its team's reserve) —
   which is under its account's reserve alone, at the gate as at its fill, its move and every policy's reading of
   whether it is over its line (§4.9d *The login a seat starts on*, TD-2544), so its mark never carries `team_extra`; for the rest, the mark carries `team_extra: {team,
   n}`: with claude-code:paul at 30 on the session window and ao-grind at 10, ao-grind's sessions pause at 60%
