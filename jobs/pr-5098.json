@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5098",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-01T00:06:31.597365+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-2507 was re-gated on main to until 2026-12-09 by #5118; the until 2026-12-01 gate this lift removes is gone",
+   "by": "ao-shiftlead-job-pr-5098",
+   "to": "closed",
+   "head": "94287a68ddcd771cafab3e2b34df93831752dd13",
+   "at": "2026-12-03T05:07:14Z"
+  }
+ ],
+ "closed_at": "2026-12-03T05:07:14Z",
+ "closed_holder": "ao-shiftlead-job-pr-5098"
 }
