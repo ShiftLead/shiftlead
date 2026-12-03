@@ -1568,7 +1568,7 @@ def test_the_recipe_covers_a_repos_first_team():
     from shiftlead.repoconfig import PRESETS
 
     text = team_skill_text()
-    step = text[text.index("## 0b. Is the repo ready?") : text.index("## 1. Decide where the team runs")]
+    step = text[text.index("## 0b. Is the repo ready?") : text.index("# Part A — a switched home")]
     assert "ao doctor repos" in step and "`ao team start` refuses it" in step and " init" not in step
     assert "**A repo with little or no work**" in text and "--anyway" in text
     # no anchor seat (§4.9b *No anchor seat*, TD-757): the recipe says none, and no preset is one
