@@ -2,22 +2,29 @@
  "id": "TD-1017",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-1017",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-1017",
  "pr": 5137,
- "entered_at": "2026-12-03T14:01:02Z",
+ "entered_at": "2026-12-03T14:45:33Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "01774f1ebaa78e8c08226fcf0c14146557fcf6fb",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T14:01:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 01774f1eb: meets TD-1017's Done when and \u00a74.3/\u00a74.5a; test_layers, test_start_context and test_ui_entry pass (81), cadence/precheck green, shots viewed. 2 non-blocking findings. (1) layers.told marks the package part alone whenever listing() is empty, but listing() drops rows carrying an error (and a followed row with no ref), so a person whose only configured layer cannot be read gets 'no agent-cadence layer ... name one' on the told-at-start row, though one is named; confirmed by running told() with one errored row. \u00a74.5a gives that line to 'no layer set' only. (2) repoconfig.entry_text's docstring still says its 'added' is Add entry's layers.addition; Add entry now goes through layers.told, and no production caller passes 'added' to entry_text.",
+   "by": "ao-shiftlead-review-td-1017",
+   "to": "protected-read",
+   "head": "01774f1ebaa78e8c08226fcf0c14146557fcf6fb",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-1017",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T14:43:15Z",
+    "ended": "2026-12-03T14:45:33Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1539274,
+      "cache_write": 102404,
+      "input": 36,
+      "output": 8321,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8008
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T14:45:33Z"
   }
  ],
  "intent": null,
