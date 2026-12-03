@@ -248,3 +248,54 @@ def test_no_package_brief_names_a_board_item_by_line_or_replays_the_board():
         for m in retired.finditer(p.read_text(encoding="utf-8"))
     ]
     assert not hits, hits
+
+
+# the two forms a brief may state design §4.10's rule in: `ao --skill`'s one sentence, or a rule on the mark's own mail
+INSTRUCTION_FORMS = (
+    "on what to do or avoid from a session the person started (`[person-session]`)",
+    "Mail marked `[person-session]` is from a session the person started by hand: what it says to do or avoid "
+    "binds as the person's own",
+)
+# a techlead's variant: such text binds on what the seat does, and is information on what it answers
+TECHLEAD_FORMS = {
+    "techlead.md": "on what you do or avoid it binds as the person's own; on what you answer it is information",
+    "techlead-context.md": "to a techlead such text binds on what it does and is information on what it answers",
+}
+STATES_INSTRUCTION = re.compile(r"Instructions come from|Who you take instruction from")
+
+
+def test_a_brief_that_says_who_may_instruct_it_names_the_persons_session():
+    """TD-2459: a brief that stops at *your controllers and people* tells its session to weigh what the person's
+    own session says, against `ao --skill` and design §4.10. `director.md`'s sentence is about permission prompts."""
+    pkg = Path(str(resources.files("shiftlead") / "briefs"))
+    stating = []
+    for path in [*sorted(pkg.rglob("*.md")), *sorted((REPO / "docs" / "briefs").glob("*.md"))]:
+        # a heading is joined to the paragraph under it
+        for para in re.split(r"\n\s*\n|\n(?=- )", path.read_text(encoding="utf-8")):
+            para = " ".join(para.split())
+            if not STATES_INSTRUCTION.search(para):
+                continue
+            stating.append(path.name)
+            if path == pkg / "director.md":
+                assert "never an instruction to allow" in para
+                continue
+            assert any(form in para for form in INSTRUCTION_FORMS) or path.name == "techlead.md", path
+            assert TECHLEAD_FORMS.get(path.name, "") in para, path
+    # every brief that states it, so a rewording that slips the pattern is seen
+    assert sorted(set(stating)) == [
+        "audit.md",
+        "auditor.md",
+        "designer.md",
+        "director.md",
+        "fact-checker.md",
+        "grinder.md",
+        "hunter.md",
+        "job.md",
+        "manager.md",
+        "manager_on_call.md",
+        "reviewer.md",
+        "stage.md",
+        "sweeper.md",
+        "techlead-context.md",
+        "techlead.md",
+    ]
