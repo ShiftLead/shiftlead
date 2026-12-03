@@ -13,13 +13,30 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "build",
   "count": "review:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Carry on": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "939e058607f2",
+  "ask": "Review ended as changes wanted, what next?",
+  "context": "Changes wanted at ce5da03a1. The four fixes for the review at b0afdf5d4 read as done, and test_director_work, test_director_preferences and test_repo_facts pass (129). One new finding, BLOCKING, reproduced. 1. A director's questions to the person die when its fill ends. The tick closes an idle, done director seat with rpc_close (agent_tick.py, closer why=seat; _seat_done does not look at open asks, and the director's brief says \"end your turn: the home closes you\"). rpc_close calls _asker_gone (agent_attention.py), which closes every open ask or steer of the seat to the person as asker_gone unless reference_of(about) matches. reference_of knows only a bare TD-n or #n, so none of the director's required refs (<repo>#TD-n, <repo>#<n>, board:<key>, <repo>#gap:<slug>) matches, and superseded_by is not yet set at the close. Probe in a scratch clone: a director with work on sent a gap ask and an ask about shiftlead#TD-1, then rpc_close(d, closer={by: tick, why: seat}); both came out open=False, closed_reason=asker_gone, orphaned=None. So no director decision or File this? outlives the fill that sent it, the person cannot answer it, and \"due at once on the person's answer to one of its asks\" does not happen in a real run. The work-off close in _director_work_pass takes the same road, against 4.9b \"every other item already sent stays, an open File this? among them, and its answer is still carried out\". UNASKED also leaves asker_gone out, so \"already asked\" then refuses that gap for 30 days though it was never answered. The new tests never close the seat with an ask open. Fix: keep the director seat's open asks to the person through its seat's closes (the tick's and the work-off one), say so in 4.9b and 4.10 (asker_gone), and test both closes with an ask open, then the person's answer reaching the next fill. Decide as well what a person's close or a forget of the seat does, and count asker_gone as never answered for \"already asked\" if it can still happen.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-03T20:43:07Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -418,20 +435,7 @@
    "at": "2026-12-03T20:43:07Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Review ended as changes wanted, what next?",
-  "context": "Changes wanted at ce5da03a1. The four fixes for the review at b0afdf5d4 read as done, and test_director_work, test_director_preferences and test_repo_facts pass (129). One new finding, BLOCKING, reproduced. 1. A director's questions to the person die when its fill ends. The tick closes an idle, done director seat with rpc_close (agent_tick.py, closer why=seat; _seat_done does not look at open asks, and the director's brief says \"end your turn: the home closes you\"). rpc_close calls _asker_gone (agent_attention.py), which closes every open ask or steer of the seat to the person as asker_gone unless reference_of(about) matches. reference_of knows only a bare TD-n or #n, so none of the director's required refs (<repo>#TD-n, <repo>#<n>, board:<key>, <repo>#gap:<slug>) matches, and superseded_by is not yet set at the close. Probe in a scratch clone: a director with work on sent a gap ask and an ask about shiftlead#TD-1, then rpc_close(d, closer={by: tick, why: seat}); both came out open=False, closed_reason=asker_gone, orphaned=None. So no director decision or File this? outlives the fill that sent it, the person cannot answer it, and \"due at once on the person's answer to one of its asks\" does not happen in a real run. The work-off close in _director_work_pass takes the same road, against 4.9b \"every other item already sent stays, an open File this? among them, and its answer is still carried out\". UNASKED also leaves asker_gone out, so \"already asked\" then refuses that gap for 30 days though it was never answered. The new tests never close the seat with an ask open. Fix: keep the director seat's open asks to the person through its seat's closes (the tick's and the work-off one), say so in 4.9b and 4.10 (asker_gone), and test both closes with an ask open, then the person's answer reaching the next fill. Decide as well what a person's close or a forget of the seat does, and count asker_gone as never answered for \"already asked\" if it can still happen.",
-  "answers": {
-   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T20:43:07Z",
-  "nonce": "939e058607f2",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-1934": {
