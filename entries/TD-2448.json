@@ -2,22 +2,29 @@
  "id": "TD-2448",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2448",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2448",
  "pr": 5063,
- "entered_at": "2026-12-03T13:41:23Z",
+ "entered_at": "2026-12-03T14:43:02Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Back to Review",
- "verdicts": {},
+ "answer": null,
+ "verdicts": {
+  "review": {
+   "head": "f6f56dbc66397114d997de9fbec5a703127f02fc",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -156,6 +163,59 @@
    "to": "review",
    "head": null,
    "at": "2026-12-03T13:41:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at f6f56dbc6. The guard works, but the PR cannot merge as it stands. 1. (blocking) The PR conflicts with main (GitHub: CONFLICTING). Main added the stage record's gate, Answers, Lifts, Ask, Context and Log lines to the live docs/ledger/TD-2448.md (#5069, #5143), and this branch moved that file to docs/ledger/archive/TD-2448.md; `git merge-tree` against origin/main leaves a content conflict in the Log. Merge main, take main's copy of the entry and run `ledger.py archive` on it again (as TD-2446 did in #5061), so the gate's history is kept; then re-run the precheck. 2. (not blocking) Part of the Grok/Gemini guard is held by no test. With `refuse_home_binaries(refusing)` removed from tests/_agent_child.py, and both `set_to(made, \"binary\", ...)` and the `NPM_BINARY` line removed from tests/_stubs.py, tests/test_never_the_machines_programs.py still passes 11 of 11: the child test reads only PATH, the adapter test builds a new instance rather than reading the registered one (`adapters._REGISTRY[\"grok\"].binary`), and Gemini's resolves to the PATH stand-in before it looks at NPM_BINARY. 3. (not blocking, cured by merging main) At this head the suite still runs the runner's own gh. A traced full run with recording stand-ins first on PATH logged no call to them, but ran /usr/bin/gh 8 times as `gh auth git-credential get`: the runner's ~/.gitconfig names it by absolute path as git's credential helper, and tests start `git remote-https` on https://github.com/o/r.git. On the tree merged with main (TD-2446's temp HOME) a traced full run ran none of the seven programs, so the Done when holds there; check it stays so after the merge. 4. (not blocking) After the merge, the bare home added to tests/test_look_home.py is likely redundant: main's conftest already gives every test a temp HOME, so `Path(\"~/.cache\").expanduser()` names that home's .cache rather than the machine's, and its comment no longer holds (the test passed merged; XDG_CACHE_HOME carries the cache). Runs: head, 10927 passed, 1 failed (test_a_session_that_never_settles_is_stopped_when_the_grace_runs_out, passes alone). Merged tree (an export with the entry taken from the branch), 11142 passed, 3 failed: that test and test_closed_sessions_are_forgotten_after_keep pass alone, and the promote-block test failed only for want of origin/main in the export and passes with it.",
+   "by": "ao-shiftlead-review-td-2448",
+   "to": "build",
+   "head": "f6f56dbc66397114d997de9fbec5a703127f02fc",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2448",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T13:42:53Z",
+    "ended": "2026-12-03T14:43:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3077501,
+      "cache_write": 128968,
+      "input": 56,
+      "output": 15719,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2887
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 120,
+      "output": 49672,
+      "cache_read": 7474680,
+      "cache_write": 605853,
+      "turns": 57,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.4153
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T14:43:02Z"
   }
  ],
  "intent": null,
