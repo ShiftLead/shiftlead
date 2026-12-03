@@ -453,7 +453,13 @@ async def test_a_served_connection_carries_its_peers_uid_to_the_classification(a
     async with LocalClient() as c:
         with pytest.raises(AgentError, match="did not come from"):
             await c.call("inbox_delete", ids=["m-none"])  # the person's act, refused: *unknown*, never outside
-        assert (await c.call("whoami")) == {"channel": "unknown", "session": None, "signal": "namespace"}
+        assert (await c.call("whoami")) == {
+            "channel": "unknown",
+            "session": None,
+            "signal": "namespace",
+            "person": False,
+            "mode": "enforce",
+        }
     assert agent.identity_tally["unknown:namespace"] == 1 and not agent.identity_tally["outside"]
     async with LocalClient() as c:  # a wait is served on its own path, and classified the same
         with contextlib.suppress(AgentError):
@@ -605,7 +611,16 @@ async def test_enforce_against_real_panes(agent, tmp_path):
         # whoami, from the pane and from here
         got = await _probe(me, tmp_path, a, "who", {"id": 1, "method": "whoami", "params": {}})
         assert got["result"]["channel"] == "session" and got["result"]["session"] == a
-        assert (await me.call("whoami"))["channel"] == "outside"
+        assert got["result"]["person"] is True and got["result"]["mode"] == "enforce"  # the person's own shell
+        # read from the record at each ask: a controller, and it is a session like any other
+        agent.sessions[a].controllers = [b]
+        got = await _probe(me, tmp_path, a, "who2", {"id": 1, "method": "whoami", "params": {}})
+        assert got["result"]["channel"] == "session" and got["result"]["person"] is False
+        agent.sessions[a].controllers = []
+        got = await _probe(me, tmp_path, a, "who3", {"id": 1, "method": "whoami", "params": {}})
+        assert got["result"]["channel"] == "session" and got["result"]["person"] is True
+        here = await me.call("whoami")
+        assert here["channel"] == "outside" and here["person"] is True
         # detached completely — double fork, setsid, no terminal — it has shed three signals. Where
         # tmux starts each pane in a scope of its own (systemd), the scope is the fourth and it is the
         # session's own (TD-362); elsewhere it is outside (the cgroup check is off under a test), and
@@ -697,7 +712,13 @@ async def test_off_classifies_nothing(agent, tmp_path):
     async with LocalClient(caller="ao-anything") as c:
         await c.call("list")
         assert (await c.call("identity"))["tally"] == {}
-        assert (await c.call("whoami")) == {"channel": None, "session": None, "signal": None}
+        assert (await c.call("whoami")) == {
+            "channel": None,
+            "session": None,
+            "signal": None,
+            "person": None,
+            "mode": "off",
+        }
 
 
 async def test_a_bug_in_the_check_serves_as_before_in_observe_and_refuses_in_enforce(agent, tmp_path, monkeypatch):
