@@ -93,6 +93,7 @@ Restart=on-failure
 RestartSec=2
 KillMode=process
 OOMPolicy=continue
+LimitNOFILE=8192:524288
 {env_lines}
 
 [Install]
