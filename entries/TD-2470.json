@@ -2,17 +2,18 @@
  "id": "TD-2470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2470",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2470",
  "pr": 5166,
- "entered_at": "2026-12-03T20:26:03Z",
+ "entered_at": "2026-12-03T20:29:26Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "da002132944617d9f034ab06e711a4a06693fb3e",
+   "head": "8e623b8f87f58fd01259fa9b8c43ae83e955ec5a",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T20:26:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 8e623b8f8. Done when is met: no remaining text found saying the host agent never reads .shiftlead.yml, and held: is in \u00a75's list. The new reader lists match the home_calls code I traced; 121 tests pass (design_doc, history, help, ledger, repoconfig, ui_settings, ui_settings_you); precheck is green at head. 1 non-blocking: src/sessionorc/promote.py's module text (line 5) still calls promote: 'the one key of .shiftlead.yml the host agent reads, by key alone', which contradicts the new \u00a75 (ledger:, board:, worktree_setup:, settle:, held: are read too, and home_calls code loads the whole file). TD-2689 does not cover it (it is about org.yml and definitions); fix it here later or add it there.",
+   "by": "ao-shiftlead-review-td-2470",
+   "to": "protected-read",
+   "head": "8e623b8f87f58fd01259fa9b8c43ae83e955ec5a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T20:26:36Z",
+    "ended": "2026-12-03T20:29:26Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2188209,
+      "cache_write": 154982,
+      "input": 36,
+      "output": 14525,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2029
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 90,
+      "output": 42005,
+      "cache_read": 5013120,
+      "cache_write": 414269,
+      "turns": 45,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0799
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:29:26Z"
   }
  ],
  "intent": null,
