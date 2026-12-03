@@ -2,22 +2,29 @@
  "id": "TD-2462",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2462",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2462",
  "pr": 5127,
- "entered_at": "2026-12-03T14:18:43Z",
+ "entered_at": "2026-12-03T14:51:11Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "473640ffed9605773416922154877b868cc4e058",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -168,6 +175,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T14:18:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #5127 at 473640ffed96. 5 findings, 3 blocking. 1 (blocking) The repo-root fix has no test that fails without it. In a scratch clone I removed `root=root` from the `balance_now` call in cmd_team_balance and test_a_switched_team_no_file_defines_takes_its_running_settings still passed. The test's repo has no reading, so numbers are \"could not look\" either way, and \"no live member\" is suppressed by `repo is None` alone. The entry names this defect (a switched team with no live session reads no numbers). Cure: give the home a reading for the team's repo (or fake `repos`) with open PRs and no live session, and assert the count. 2 (blocking) `ao team list` drops the over-its-line mark for a switched team no file defines. `_switched_rows` carries no `balance` and `_switched_line` never says it; the `marks` loop covers `rows` only. This PR lets such a team take a balance line, the tick marks it while it has live members, and design 4.7 (\"`ao team list` says *over its line since <t>*\") and 6 say the list reads the mark. Probe: with a mark on `sw`, `ao team balance sw` printed \"over its line since ...\", `ao team list` printed only \"sw stopped repo: ao ...\". Cure: attach the mark to these rows (text and --json) and test it. 3 (blocking) A switched team that a file still defines does not get what the new 4.7 text says of a switched team. `_setting_team` takes the org path whenever the name is in org.teams, so repo is None. Probe, cut_over set, `teams.ao-grind.repo` held and ao-grind in org.yml: `ao team balance ao-grind --prs 8 --review on` was accepted, printed \"no live member: a team with none is not read\" and the reader's-queue line. The new text says \"A switched team's numbers are its `repo`'s, read with or without a live session, and it has no reader's-queue line, so `--review` is refused for it\" (and 4.9d, 6 say the same of every switched team; the team page's card does it). `cmd_schedule` asks `switched_teams` first. Cure: decide switched-ness from the settings first in balance, with a test; or narrow the text to \"a switched team no file defines\" and file the rest. 4 (minor) A switched team whose name two repo files define (org.refused) is refused by until/reserve/balance with the two-repos reason and gets no switched row, while `ao schedule` takes it from the settings. The new text says until/reserve read it \"as `ao schedule` reads a switched team\". 5 (minor) For a stopped switched team whose sessions are still finishing, the list row says \"stopped\" with `live: 0` under --json although `team_show`'s head carries the live count in `sessions`/`finishing`; for a defined team `live` counts live sessions. Run: the new test passes at the head when the scratch clone's entry points are supplied (the main venv's are stale for `shiftlead.home_calls`); I ran that test only, not the suite.",
+   "by": "ao-shiftlead-review-td-2462",
+   "to": "build",
+   "head": "473640ffed9605773416922154877b868cc4e058",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2462",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T14:48:30Z",
+    "ended": "2026-12-03T14:51:11Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1020823,
+      "cache_write": 118538,
+      "input": 22,
+      "output": 8229,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7607
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T14:51:11Z"
   }
  ],
  "intent": null,
