@@ -2,18 +2,19 @@
  "id": "TD-2608",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2608",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2608",
  "pr": 5175,
- "entered_at": "2026-12-03T23:42:46Z",
+ "entered_at": "2026-12-03T23:47:25Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "188781dea5171c294233a647f431bcccd2b85262",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "188781dea5171c294233a647f431bcccd2b85262",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -418,6 +424,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T23:42:46Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 188781dea: ready. Checked against the code: rpc_team_mark only writes the mark; stage, audit and job passes gate on the mark alone (stage_tick), seats by _builtin_runs/_builtin_hold (tech lead and prompts seat run on for a finishing session; prompts held where a director exists); help.py GROUPS/SCREENS, test_help's literal regexes, team.html's two typed titles, group_head's state titles and repo.py's unguarded not_concluded are as TD-2717 says. Four minor findings, none blocking. 1 (first read's, confirmed): TD-2717 step 1's Start paragraph and the synopsis name the usage gate and sessions-at-once limits as what holds a start, but Holds new work also stops a first offer (stage_acts._first_offer, holds_new); audits and entries already in a stage are not held. 2 (first read's, confirmed): step 7 titles 'stopped \u00b7 n finishing' 'each running one ends its stage', which an audit's session has none of; F31 fixed the paragraph to 'finishes what it is doing' but not this title. 3 (first read's, confirmed): the PR body says 35 applied, 3 rejected; docs/reviews/TD-2608.md holds 4 rejected (F2, F8, F18, F38), so 34 applied. 4 (new): the may_start comments in stage_acts.py:84, stage_audit.py:65 and stage_job.py:85 still say 'inside its schedule', which this PR drops from \u00a74.9c; TD-2717 could fix them with its build.",
+   "by": "ao-shiftlead-second-read-td-2608",
+   "to": "fact-check",
+   "head": "188781dea5171c294233a647f431bcccd2b85262",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T23:44:54Z",
+    "ended": "2026-12-03T23:47:25Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1000482,
+      "cache_write": 104701,
+      "input": 22,
+      "output": 6945,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6916
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T23:47:25Z"
   }
  ],
  "intent": null,
