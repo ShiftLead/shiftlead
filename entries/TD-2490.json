@@ -2,17 +2,17 @@
  "id": "TD-2490",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2490",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2490",
  "pr": 5192,
- "entered_at": "2026-12-03T23:51:16Z",
+ "entered_at": "2026-12-03T23:56:54Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "85a7655f911eddc91cdebbb93d9a7359b05b24f3",
+   "head": "04c3f85243f72cd1680b81c381086ee165a3beff",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T23:51:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5192 at 04c3f852. The code does what the design paragraph says: the new tests and test_service pass (28), and 9 of the 11 gone-client tests fail on main's agent_serve.py/agent_identity.py (the other 2 are the half-close and quick-call guards). I found no code defect that blocks. The ledger split does. 1 (blocking) docs/ledger/TD-2737.md has no live gate. Its Fix starts \"Once TD-2490's merge is promoted\", but it is Kind: build, Open, with no Blocked by, so a grinder can claim it at merge, before the promote. The journal then holds no \"pending ... awaiting\" line because the old code is running, and its Fix says a day with no such line and low descriptors closes it. Design \u00a74.9b \"A live check is a grinder's once its build is live\" (TD-320, TD-1437) requires Kind: live-check #5192 and, in the same PR, an \"**Event (live):** The build is live.\" section with \"check: file-contains shiftlead@promote/live docs/ledger/TD-2737.md \\\"**Event (live):**\\\"\" and Blocked by: event (live). Write it with ledger.py edit/set on TD-2737, or keep TD-2490 open as that live check instead of archiving it with an unmet Done when. 2 (non-blocking) TD-2737's Done when (\"no call is logged pending past 60 seconds, or every call that was is named in the history and fixed, each with a test\") counts calls that are long by design. _answer logs every non-wait/pr_wait call at DISPATCH_SLOW (60 s). That includes a permission hook, which rpc_hook -> _await_permission holds for wait_seconds (default 600 s) while a prompt is unanswered, and a send --wait on a long turn. So an ordinary unanswered prompt writes the warning, and there is nothing to \"fix\" in it. Reword TD-2737's Fix and Done when to except calls still inside their own bound (name them), or have the log line leave them out.",
+   "by": "ao-shiftlead-review-td-2490",
+   "to": "build",
+   "head": "04c3f85243f72cd1680b81c381086ee165a3beff",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2490",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T23:52:34Z",
+    "ended": "2026-12-03T23:56:54Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1101656,
+      "cache_write": 112445,
+      "input": 24,
+      "output": 15070,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8209
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 15032,
+      "cache_read": 1457386,
+      "cache_write": 122287,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.931
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T23:56:54Z"
   }
  ],
  "intent": null,
