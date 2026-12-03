@@ -2,17 +2,18 @@
  "id": "TD-2473",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2473",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2473",
  "pr": 5176,
- "entered_at": "2026-12-03T21:22:42Z",
+ "entered_at": "2026-12-03T21:25:09Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c5b1e389e36528ba4e17f776232255bfd15b039e",
+   "head": "1278ee7f8d69f702c86802ba1ee3c147db76844b",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T21:22:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 1278ee7f8. Ready: \u00a74.2a defines all three fields and the launch, default and check claims match profiles.py, logins.py, the claude-code, gemini and grok launches and the permission hook; the earlier review's four findings are fixed or filed (TD-2718, TD-2721). Three non-blocking: (1) \u00a74.2a says a list lacking the skip arguments reads as leaving prompts on to 'a seat's pick'; only the director's and the prompts seat's pick reads it (teamstore.pick/next_login, unasked=True), as \u00a74.9d says. (2) The same bullet ends '\u00a74.3 says how the conformance case checks it': \u00a74.3's case asserts the launch argv under skip and all, not that another spelling reads as asking, so 'it' points at nothing there. (3) The PR body names only TD-2718 as filed; the branch also files TD-2721.",
+   "by": "ao-shiftlead-review-td-2473",
+   "to": "protected-read",
+   "head": "1278ee7f8d69f702c86802ba1ee3c147db76844b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2473",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T21:23:11Z",
+    "ended": "2026-12-03T21:25:09Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 524835,
+      "cache_write": 91001,
+      "input": 14,
+      "output": 6839,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5374
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 10628,
+      "cache_read": 804781,
+      "cache_write": 112740,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7182
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T21:25:09Z"
   }
  ],
  "intent": null,
