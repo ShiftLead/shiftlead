@@ -237,9 +237,11 @@ It prints the recipe, each step a control or a command and what it does. On a sw
 switch-over window has run on, design §4.9e) a team is a repo, a flow and a list of logins: the person
 makes it on the Teams page with **+ New team**, adds its logins in order, and presses **Start** (or runs
 `ao team start <team>`); **Wind down** or `ao team stop` stops it. Its second part is the recipe for a home
-not yet switched — the node, the project and the team definition in `~/.shiftlead/org.yml` or a repo's own
-`.shiftlead.yml`, the roles and their briefs, and `ao team list / start / status / stop` — which no
-switched home reads, and which goes with the first shape's code (TD-2056). It needs no host
+not yet switched — the project, and the team defined as a manager and members in `~/.shiftlead/org.yml` or
+a repo's own `.shiftlead.yml` `teams:`, with their profiles and lanes, started by `ao team start` — which no
+switched home reads, and which goes with the first shape's code (TD-2056). The steps both shapes need come
+before either part: the repo's readiness and its `.gitignore`, the keys of its own `.shiftlead.yml`, and a
+node for a team that runs on one. It needs no host
 agent and no checkout of this repo, so it works inside a container node too. That is the source;
 this section is the pointer (TD-067). `ao --skill` is the other document and answers the other
 question: how to behave *inside* a session, once one is running.

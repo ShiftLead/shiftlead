@@ -25,7 +25,7 @@ its member lines' `brief` (A6); on a home not yet switched the Teams page's **+ 
 and `ao team show <team>` says the rest of the team comes *after the switch-over*. That is how to tell
 which you are on: the gear, then **Teams** — **+ New team** enabled means switched.
 
-Steps 0 and 0b hold on either home; what each home refuses differs, and each step says so.
+Steps 0 to 0d hold on either home; what each home refuses differs, and each step says so.
 
 ---
 
@@ -78,6 +78,77 @@ never its prose (design §6 rule 6), so the ledger's entries carry them first:
 - **The rules a PR lands by**, written down — agent-cadence's review and merge rules (its §4) where the repo
   uses them (branch → PR → independent review → the gate → merge), else in the repo's briefs (*A
   repo's brief*, step B4). A team merges its own PRs by what is written, never by a person's habit.
+- **`.claude/worktrees/` ignored** in the repo's `.gitignore`, on either home, before the first start:
+  every team session works in `<repo>/.claude/worktrees/<name>` (a switched team's stage sessions too),
+  and a repo that does not ignore it leaves nested checkouts that a `git add -A` in the main checkout
+  stages as gitlinks. Land it by the repo's pull request: each session's worktree is cut from
+  `origin/HEAD` after a fetch, so a line only in the main checkout's working tree reaches none of them.
+
+## 0c. What the repo's own file takes
+
+A repo's `.shiftlead.yml` is read on either home, by one loader. `.shiftlead.yml` takes these keys and refuses any other: `ledger`, `roles`, `controllers`,
+`teams` and `promote` (read by the home's promote, design §6), `gate` (the merge gate's command,
+`{pr}` filled; unset, agent-cadence's `check_cadence.py` where the checkout holds it, design §5 *The seams*),
+`worktree_setup` (a command run in each new worktree; unset, agent-cadence's `hydrate_worktree.sh` where
+the checkout holds it, or the pinned tree's in a pinned repo, design §5 *The seams*), `board` (the person's board, from the repo's root; unset,
+agent-cadence's `user_attention.md` where the checkout holds it, design §5 *The seams*), `settle` (how long a new
+ledger entry of each Kind waits before a lane may take it, `{design-first: 10m}`, design §4.4), `held` (the paths a flow's review stage waits for, design §4.9c),
+`commands` (a mapping, `test: …` and `lint: …` filling the briefs' `{test}` and `{lint}`, design §5 *The seams*), and
+`unattended` and `ready_when`, which nothing reads yet — **never `projects`**, which is the org's (design §5).
+
+On a switched home its `teams` block is not read (*Which shape this home runs*); every other key is,
+`roles` for a stage's supplement (A6), `held` by a flow's review stage, and `gate`, `worktree_setup`,
+`board`, `ledger`, `settle` and `commands` as their seams say. Change it by the repo's own pull request.
+
+## 0d. A team on a node
+
+A team runs on the home unless it is placed on a **node** (§4.4a): on a switched home the **host** of
+**+ New team** (A3); before it a definition's `host:`, or `org.yml`'s `place:` (B1). A node is set up the
+same way on either home, by the person, before the team that runs there starts.
+
+For a container node, in `~/.shiftlead/hosts.yml`:
+
+```yaml
+nodes:
+  contractmatch: {container: {devcontainer: ~/contractmatch}}
+```
+
+then bring it up and check it:
+
+```
+ao host up contractmatch
+ao host status contractmatch
+```
+
+`ao host` takes `up`, `rebuild`, `forget` and `status`, and the name must be a `nodes:` entry with
+a `container:` block. A node whose link is down runs nothing.
+
+**The one-time human steps are not `ao`'s**, and all come before the first start:
+
+- **The node's `env` file**, `~/.shiftlead/nodes/<name>/env`, mode `0600`, one `KEY=value` a line
+  and **unquoted** (`docker --env-file` keeps quotes as part of the value): `GH_TOKEN`, a
+  fine-grained GitHub token (`gh auth setup-git` at provisioning makes `git push` use it);
+  `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL`; and whatever the repo's own briefs say a worker needs
+  (contractmatch's is a Doppler service token). Never the person's own token.
+- **The token is the fence.** It names the repos the team pushes to and nothing else: a repo the
+  node can see but the team must not change (a sibling clone, a symlink's target) is left out of
+  it, so a push there fails whatever a brief says.
+- **The node's logins, each signed in once inside it.** On a switched home the node has its own
+  `logins.yml`: `ao host up <name>` adds to it each login the node's teams' lists name (A4), and those
+  of the built-in set their repo uses, that it lacks — copied from the home's login of the same name,
+  its folder `/shiftlead/profiles/<login's name>`, not signed in — and passes over, with a line, one the
+  home does not hold. So make the team and give it its logins first, then run `ao host up <name>`
+  (again, on a node already up: it adds what is missing and removes nothing), then sign each new
+  `claude-code` login in: `docker exec -u <the image's user> -it <container> env
+  CLAUDE_CONFIG_DIR=/shiftlead/profiles/<login's name> claude`, the container's id from `ao host status
+  <name>`. Before the switch-over the node runs the home's profiles instead (step B1).
+
+**What a node does to the repo's devcontainer** (design §4.4a): the image, its `features`,
+`remoteUser` and the lifecycle commands are kept; `mounts`, `customizations` and `containerEnv` are
+dropped, each dropped mount an empty tmpfs at its target; and the checkout is mounted at **its host
+path**, never `/workspaces/<x>`. A lifecycle script written for `/workspaces/<x>` does nothing
+there, or fails `ao host up`, which names the cause: point it at the checkout's path, and pin the image user's uid to the
+person's (`useradd --uid 1000`), before `ao host up`.
 
 ---
 
@@ -135,7 +206,7 @@ On the Teams page (the gear, then **Teams**), **+ New team** asks for:
   or digit, unique in the org compared case-folded. It is the word an entry's `Team:` line carries;
 - an optional **label**, what the pages show (✎ changes it later);
 - the **repo**, a registered checkout (step 0b);
-- the **host**, the home or a node that has the repo (§4.4a);
+- the **host**, the home or a node that has the repo (step 0d, §4.4a);
 - the **flow**, the built-in `build` chosen.
 
 The team is made **stopped, with an empty login list**, and its page says it cannot run until a login
@@ -157,7 +228,8 @@ host's logins not yet in the list; ▲ and ▼ reorder, × removes. Every launch
 of the list that offers its stage's model, and a session whose login stops being usable moves down
 the list (design §4.9d *The logins, in order*). A login marked *spends money* is metered. A change
 applies at each next launch and moves no running session. **For a team on a node** the home does not
-read the node's logins: **Add a login** takes a typed `<tool>:<name>`, and nothing is checked here.
+read the node's logins: **Add a login** takes a typed `<tool>:<name>`, and nothing is checked here; the
+node gets each one by `ao host up` and its sign-in inside it (step 0d).
 
 ## A5. Say how much, and when (optional)
 
@@ -245,44 +317,11 @@ things by mail (§4.10). Everywhere else the badges are labels.
 A team runs on the machine you start it from, unless its definition carries `host:` — then every
 session lands on that **node** (§4.4a). Skip to step B2 if it runs here.
 
-For a container node, in `~/.shiftlead/hosts.yml`:
-
-```yaml
-nodes:
-  contractmatch: {container: {devcontainer: ~/contractmatch}}
-```
-
-then bring it up and check it:
-
-```
-ao host up contractmatch
-ao host status contractmatch
-```
-
-`ao host` takes `up`, `rebuild`, `forget` and `status`, and the name must be a `nodes:` entry with
-a `container:` block. A node whose link is down is not a team you can start — `ao team start`
-refuses before it creates anything.
-
-**The one-time human steps are not `ao`'s**, and both come before the first start:
-
-- **The node's `env` file**, `~/.shiftlead/nodes/<name>/env`, mode `0600`, one `KEY=value` a line
-  and **unquoted** (`docker --env-file` keeps quotes as part of the value): `GH_TOKEN`, a
-  fine-grained GitHub token (`gh auth setup-git` at provisioning makes `git push` use it);
-  `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL`; and whatever the repo's own briefs say a worker needs
-  (contractmatch's is a Doppler service token). Never the person's own token.
-- **The token is the fence.** It names the repos the team pushes to and nothing else: a repo the
-  node can see but the team must not change (a sibling clone, a symlink's target) is left out of
-  it, so a push there fails whatever a brief says.
-- **One `claude` login per profile** the team's roles name, inside the node:
-  `docker exec -u <the image's user> -it <container> env CLAUDE_CONFIG_DIR=/shiftlead/profiles/<profile> claude`,
-  the container's id from `ao host status <name>`.
-
-**What a node does to the repo's devcontainer** (design §4.4a): the image, its `features`,
-`remoteUser` and the lifecycle commands are kept; `mounts`, `customizations` and `containerEnv` are
-dropped, each dropped mount an empty tmpfs at its target; and the checkout is mounted at **its host
-path**, never `/workspaces/<x>`. A lifecycle script written for `/workspaces/<x>` does nothing
-there, or fails `ao host up`, which names the cause: point it at the checkout's path, and pin the image user's uid to the
-person's (`useradd --uid 1000`), before `ao host up`.
+Set the node up by step 0d — its `hosts.yml` entry, `ao host up`, its `env` file and token, and what it
+does to the repo's devcontainer hold on either home — with **one `claude` login per profile** the team's
+roles name, inside the node:
+`docker exec -u <the image's user> -it <container> env CLAUDE_CONFIG_DIR=/shiftlead/profiles/<profile> claude`.
+A node whose link is down is not a team you can start — `ao team start` refuses before it creates anything.
 
 ## B2. Say where the repo is
 
@@ -379,21 +418,9 @@ repo's name (a repo's file never names a host). **A public repo's team goes in `
 shape and wherever it runs: the repo's file is published with the repo, and with it the definition's
 profile and session names.
 
-`.shiftlead.yml` takes these keys and refuses any other: `ledger`, `roles`, `controllers`,
-`teams` and `promote` (read by the home's promote, design §6), `gate` (the merge gate's command,
-`{pr}` filled; unset, agent-cadence's `check_cadence.py` where the checkout holds it, design §5 *The seams*),
-`worktree_setup` (a command run in each new worktree; unset, agent-cadence's `hydrate_worktree.sh` where
-the checkout holds it, or the pinned tree's in a pinned repo, design §5 *The seams*), `board` (the person's board, from the repo's root; unset,
-agent-cadence's `user_attention.md` where the checkout holds it, design §5 *The seams*), `settle` (how long a new
-ledger entry of each Kind waits before a lane may take it, `{design-first: 10m}`, design §4.4), `held` (the paths a flow's review stage waits for, design §4.9c),
-`commands` (a mapping, `test: …` and `lint: …` filling the briefs' `{test}` and `{lint}`, design §5 *The seams*), and
-`unattended` and `ready_when`, which nothing reads yet — **never `projects`**, which is the org's (design §5).
+The keys `.shiftlead.yml` takes are step 0c's, and the `.gitignore` line step 0b's.
 
-**Ignore `.claude/worktrees/`** in the repo's `.gitignore` before the first start: every team
-session works in `<repo>/.claude/worktrees/<name>`, and a repo that does not ignore it leaves
-nested checkouts that a `git add -A` in the main checkout stages as gitlinks.
-
-**Commit and push both before the start.** The definition is read from the checkout as it is on
+**Commit and push the file and that line before the start.** The definition is read from the checkout as it is on
 disk, but each session's worktree is cut from `origin/HEAD` after a fetch, so a `.shiftlead.yml`,
 a `.gitignore` line or a brief that is only in the main checkout's working tree is missing from
 every member's worktree.
@@ -631,9 +658,10 @@ they are about behaving inside a session; these are about setting one up.
 1. **Tell the shape first** (*Which shape this home runs*, above), and follow that part alone. A
    definition written for Part B on a switched home is read by nothing, and Part A's page is disabled
    before the switch-over.
-2. **Read before you write.** On a switched home `ao team show <team>`, `ao builtins show` and
-   `ao --json tools` (its `tools[].logins`, A1) say what exists; before it, `ao team list` and `ao roles`. A team that already exists is
-   changed, not made again under a second name.
+2. **Read before you write.** `ao team list`, on either home, lists the teams there are; on a switched
+   home `ao team show <team>` reads one of them, `ao builtins show` the built-in seats and `ao --json
+   tools` (its `tools[].logins`, A1) the logins; before it, `ao roles` the roles. A team that already
+   exists is changed, not made again under a second name.
 3. **On a switched home every write is the person's.** **+ New team**, the login list, the numbers,
    Start and Wind down are the page's controls, and `ao login …` and `ao team start|stop` are refused
    to a session. What is yours: the repo's readiness (step 0b, a ledger entry's header lines by its

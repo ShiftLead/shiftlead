@@ -202,7 +202,7 @@ def test_ao_tools_prints_no_login_so_the_recipe_reads_them_from_the_json(monkeyp
     assert "ao tools #" not in text and "A login is one `ao tools` lists" not in text
     assert "ao --json tools # tools[].logins" in text and "`claude-code:default`" in text
     assert "A login is one `ao --json tools` lists under `tools[].logins`" in text
-    assert "`ao --json tools` (its `tools[].logins`, A1) say what exists" in text
+    assert "`ao --json tools` (its `tools[].logins`, A1) the logins" in text
 
 
 def test_the_recipe_names_what_the_page_draws_and_where_its_words_are_wrong():
@@ -215,3 +215,48 @@ def test_the_recipe_names_what_the_page_draws_and_where_its_words_are_wrong():
         assert words in " ".join(page.split()), words
     assert "*Undeclared in `<repo>`'s ledger, so its Start is refused*" in part
     assert "*the team is marked undeclared and its Start is refused*" in part
+
+
+def test_what_a_switched_team_still_needs_is_in_the_shared_steps_not_part_b(leftover, monkeypatch):
+    """Third review of #5148: a switched team's stage session still runs in `<repo>/.claude/worktrees/<name>` (the
+    create a stage sends names a worktree), a switched home still reads `hosts.yml`'s nodes and the repo's
+    `.shiftlead.yml` keys, so the `.gitignore` step, the keys and the node's setup sit in steps 0b–0d, which Part A
+    reaches and TD-2056's removal keeps, and Part B only points at them."""
+    org, team = leftover
+    monkeypatch.setattr(teams.profiles, "get", lambda _n: SimpleNamespace(adapter="claude-code"))
+    doc = yaml.safe_load((flow3.PACKAGE_DIR / "build" / flow3.FILE).read_text(encoding="utf-8"))
+    got = stage_start.launch(org, team, doc, "build", stage_start.Work("TD-7"), host="h", here="h")
+    assert got.launch.create_params([])["worktree"] == got.launch.name
+
+    text = team_skill_text()
+    shared = text[text.index("## 0b. Is the repo ready?") : text.index("# Part A — a switched home")]
+    part_b = text[text.index("# Part B — a home not yet switched") : text.index("## For an agent session")]
+    flat = " ".join(shared.split())
+    assert "**`.claude/worktrees/` ignored** in the repo's `.gitignore`, on either home" in flat
+    assert "## 0c. What the repo's own file takes" in shared and "`.shiftlead.yml` takes these keys" in shared
+    assert "its `teams` block is not read" in flat and "`held` by a flow's review stage" in flat
+    assert "## 0d. A team on a node" in shared and "nodes:\n  contractmatch:" in shared
+    assert "ao host up contractmatch" in shared and "~/.shiftlead/nodes/<name>/env" in shared
+    assert "`ao host up <name>` adds to it each login the node's teams' lists name" in flat
+    assert "CLAUDE_CONFIG_DIR=/shiftlead/profiles/<login's name> claude" in flat
+    for gone in ("nodes:\n", "takes these keys", "~/.shiftlead/nodes/", "nested checkouts", "`remoteUser`"):
+        assert gone not in part_b, gone
+    assert "step 0d" in part_b and "step 0c's" in part_b and "step 0b's" in part_b
+    assert "a node that has the repo (step 0d" in _part_a()
+    assert "Steps 0 to 0d hold on either home" in text
+
+    readme = (Path(cli.__file__).parents[2] / "README.md").read_text(encoding="utf-8")
+    para = " ".join(readme[readme.index("## Stand up a team") :].split("\n## ")[0].split())
+    assert "not yet switched — the node" not in para and "a node for a team that runs on one" in para
+    ledger = (Path(cli.__file__).parents[2] / "docs" / "ledger" / "TD-2056.md").read_text(encoding="utf-8")
+    assert "removal keeps all four" in ledger
+
+
+def test_the_agent_rules_name_ao_team_list_on_either_home():
+    """Third review of #5148: `ao team show` needs a name and none of A's reads lists the teams; since TD-2462
+    `ao team list` lists switched teams (`cli._switched_rows`), so rule 2 names it for both shapes."""
+    assert callable(cli._switched_rows)
+    text = " ".join(team_skill_text().split())
+    rules = text[text.index("## For an agent session told to do this") :]
+    assert "`ao team list`, on either home, lists the teams there are" in rules
+    assert "before it, `ao team list` and `ao roles`" not in rules
