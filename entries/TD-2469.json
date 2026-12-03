@@ -2,17 +2,18 @@
  "id": "TD-2469",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2469",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2469",
  "pr": 5161,
- "entered_at": "2026-12-03T18:55:44Z",
+ "entered_at": "2026-12-03T19:02:45Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e9aecfc880e8e0d56ec3a43967ec01dd03cf537d",
+   "head": "b69bd9dc408c7371266b7c3b952b16b72da79ac9",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T18:55:44Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at b69bd9dc4. \u00a75's writer list matches the code's writes of settings.yml (set_settings, set_reach, team and built-in calls, flow_save re-key, window and undo, both migrations, login_account); director's hand-only fields survive a set_settings write; tests/test_design_doc.py passes. Two non-blocking findings. (1) The old sole-writer rule still stands outside \u00a75: the Settings page's settings.yml i marks (src/shiftlead/ui/settings_page.py:45 'written only through set_settings \u2026 never by hand'; ui/templates/settings.html:421, adding 'nobody edits it by hand while the agent runs', though \u00a75 now makes permissions, scale and most director fields the person's hand), docs/glossary.md:401 and docs/design/4.5-ui.md:1882. cli.py's WHERE, changed here, says it is those i marks in text, so the two now differ. Worth a follow-up entry; Done-when is scoped to \u00a75. (2) test_settings_writers_name_every_key_of_the_block's docstring and the PR body say it fails if a count or 'only by' returns anywhere in the bullet, but its regex reads only the text before the yaml block: adding 'written only by set_settings, under six keys' at 'A team after the cut-over', in the same bullet, still passes (tried).",
+   "by": "ao-shiftlead-review-td-2469",
+   "to": "protected-read",
+   "head": "b69bd9dc408c7371266b7c3b952b16b72da79ac9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2469",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T19:00:41Z",
+    "ended": "2026-12-03T19:02:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 741647,
+      "cache_write": 109821,
+      "input": 18,
+      "output": 8099,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6686
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 68,
+      "output": 30610,
+      "cache_read": 3414203,
+      "cache_write": 359404,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4267
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T19:02:45Z"
   }
  ],
  "intent": null,
