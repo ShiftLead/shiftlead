@@ -2,17 +2,17 @@
  "id": "TD-2468",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2468",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2468",
  "pr": 5160,
- "entered_at": "2026-12-03T17:49:47Z",
+ "entered_at": "2026-12-03T17:52:12Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "24436977686201d3a928838a58dc4d2a43852c11",
+   "head": "a58aa9d76bfe13f200d234612600c2d8a570c52d",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -140,6 +140,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T17:49:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Reviewed PR #5160 at a58aa9d76bfe13f200d234612600c2d8a570c52d. The earlier two findings (the universal 'every time setting is settings.yml's', and ao until's place) are fixed. 1 (blocking) docs/design/5-configuration.md, 'A repo without the file gets defaults': the new sentence 'The one time-shaped key read from the repo file is settle:' is false, and docs/history/TD-2468.md repeats it. Two other durations are read from .shiftlead.yml: (a) a repo team's seat trigger, teams.<team>.seats[].trigger {every: <n>m|h|d} or {swept: ...} (shiftlead/org.py _seats/_trigger, reached from with_repos; \u00a74.9b's own example is trigger: {every: 6h}); (b) a role's review: {reader, held, bound: <duration>} under roles: (repoconfig calls sessionorc.models.normalize_review, default 2h; teamrun reads the bound for balance). Checked by loading a scratch .shiftlead.yml at this head: repoconfig.load gave review bound 45m and org.with_repos gave a seat every 6h, with no note. Fix: drop the 'one time-shaped key' claim in both files (the sentence before it, 'no window or stop time is read from .shiftlead.yml', is true and answers the entry), or say settle: is the one time setting that overrides a settings.yml key, without claiming it is the only duration read; if a list is wanted, name the seat trigger and the review bound too. 2 (non-blocking) the PR title, its body and the archived entry's Log line still say '\u00a75 says time settings are settings.yml's', the universal the last two commits withdrew (the body also omits settle:); reword the title and body so the squash message does not carry it. The rest checks out: no window or stop-time key in the repo file's teams or roles, unattended: is only checked to be a mapping, and the run window is marked not built.",
+   "by": "ao-shiftlead-review-td-2468",
+   "to": "build",
+   "head": "a58aa9d76bfe13f200d234612600c2d8a570c52d",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2468",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:50:50Z",
+    "ended": "2026-12-03T17:52:12Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 400939,
+      "cache_write": 73890,
+      "input": 12,
+      "output": 3410,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4098
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 16,
+      "output": 5267,
+      "cache_read": 551578,
+      "cache_write": 67511,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4331
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:52:12Z"
   }
  ],
  "intent": null,
