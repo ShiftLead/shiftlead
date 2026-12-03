@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2608",
+ "holder": null,
  "branch": "design-td-2608",
  "pr": 5175,
  "entered_at": "2026-12-03T23:47:25Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "188781dea5171c294233a647f431bcccd2b85262",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "188781dea5171c294233a647f431bcccd2b85262",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -465,6 +470,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T23:47:25Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 188781dea: ready, nothing blocking. Code bears out: rpc_team_mark only writes the mark; the schedule never restarts a person-wound-down team (_schedule_switched); a spent stop time does not re-stop; built-in seat holds match the two paragraphs (_builtin_hold); no not-concluded reading after the cut-over; repo.py unguarded; the typed titles and test_help's literal regexes are as TD-2717 says; merges cleanly with main at 0f0e7c94a. Five minor findings. 1 (confirmed from earlier read): Start's paragraph and synopsis name the usage gate and sessions-at-once limits as what holds a start, but Holds new work also holds a first offer (stage_acts._first_offer). 2 (confirmed): step 7's 'each running one ends its stage' does not fit an audit's session; the synopsis's 'each running one finishes its stage, and its work waits' says the same. 3 (confirmed): PR body says 35 applied, 3 rejected; the record has 34 and 4 (F2, F8, F18, F38). 4 (confirmed): may_start comments in stage_acts.py:84, stage_audit.py:65, stage_job.py:85 still say 'inside its schedule'. 5 (new): step 7's 'stopped \u00b7 n finishing' title reads 'wound down: ... each running one ends its stage' also when the stop time cleared the mark, where running sessions get run_until and are wrapped up then killed (\u00a74.9d Stops, Start and Wind down: the stop time is the harder stop).",
+   "by": "ao-shiftlead-fact-check-td-2608",
+   "to": "merge",
+   "head": "188781dea5171c294233a647f431bcccd2b85262",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T23:48:32Z",
+    "ended": "2026-12-03T23:51:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1711005,
+      "cache_write": 163462,
+      "input": 28,
+      "output": 13264,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1287
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T23:51:22Z"
   }
  ],
  "intent": null,
@@ -522,5 +568,10 @@
   "ao-shiftlead-fact-check-td-2608": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "188781dea5171c294233a647f431bcccd2b85262",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
