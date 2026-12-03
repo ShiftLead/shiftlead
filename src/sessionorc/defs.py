@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import yaml
@@ -156,9 +157,11 @@ def commit(message: str, *, home: Path | None = None, files: tuple[str, ...] = D
     return True
 
 
-def changes(before: object, after: object, prefix: str = "") -> list[str]:
+def changes(before: object, after: object, prefix: str = "", labels: Mapping[str, str] | None = None) -> list[str]:
     """What a settings write changed, as a commit message reads it: `usage_gate.claude-code:paul.week 30 → 20`,
-    a key added or removed with `none` on its missing side."""
+    a key added or removed with `none` on its missing side. A key `labels` holds is told by its label, the name
+    beside it (§4.2b: `usage_gate.claude-code:paul (shown as "work laptop").week 30 → 20`); the caller composes
+    `labels`, this reads no file for them."""
     if before is None and isinstance(after, dict):
         before = {}  # a mapping added or removed is told leaf by leaf
     if after is None and isinstance(before, dict):
@@ -166,7 +169,8 @@ def changes(before: object, after: object, prefix: str = "") -> list[str]:
     if isinstance(before, dict) and isinstance(after, dict):
         out: list[str] = []
         for k in sorted(set(before) | set(after), key=str):
-            out += changes(before.get(k), after.get(k), f"{prefix}.{k}" if prefix else str(k))
+            seg = f'{k} (shown as "{labels[k]}")' if labels and isinstance(k, str) and labels.get(k) else str(k)
+            out += changes(before.get(k), after.get(k), f"{prefix}.{seg}" if prefix else seg, labels)
         return out
     if before == after:
         return []
@@ -179,9 +183,9 @@ def _word(v: object) -> str:
     return yaml.safe_dump(v, default_flow_style=True, width=10_000).strip().removesuffix("...").strip()
 
 
-def settings_message(before: object, after: object, cap: int = 200) -> str:
-    """`settings: <the changes>`, cut to `cap` characters."""
-    text = "; ".join(changes(before, after)) or "rewritten, unchanged"
+def settings_message(before: object, after: object, cap: int = 200, labels: Mapping[str, str] | None = None) -> str:
+    """`settings: <the changes>`, cut to `cap` characters, each key `labels` holds told by its label (`changes`)."""
+    text = "; ".join(changes(before, after, labels=labels)) or "rewritten, unchanged"
     return "settings: " + (text if len(text) <= cap else text[: cap - 1] + "…")
 
 

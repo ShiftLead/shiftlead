@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from sessionorc import adapters, agent_common, builtinstore, defs, logins
+from sessionorc import adapters, agent_common, agent_settings, builtinstore, logins
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError, log
 
@@ -222,7 +222,7 @@ class LoginsMixin:
 
     async def _after_reserve_move(self, before: dict[str, Any], doc: dict[str, Any]) -> None:
         await self._push_settings()
-        await self._commit_defs(defs.settings_message(before, doc), ("settings.yml",))
+        await self._commit_defs(agent_settings.settings_message(before, doc), ("settings.yml",))
 
     async def _login_pinned(self, ref: str) -> bool:
         """Whether the login `ref` names has a model pin as the file stands (False where it cannot be read)."""

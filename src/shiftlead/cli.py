@@ -962,12 +962,63 @@ def _login_said(r: dict[str, Any]) -> None:
         print(f"{n} ended sessions ran on this login: they read nothing until its folder is added again")
 
 
+def _shown_as(name: str, label: object) -> str:
+    """A name as `ao` prints it where a label is set, the name beside it (§4.2b: `claude-paul (shown as "work
+    laptop")`); the bare name where none is."""
+    return f'{name} (shown as "{label}")' if isinstance(label, str) and label else name
+
+
+def _login_line(lg: dict[str, Any]) -> str:
+    """One login of `ao tools`' tree: its name by its label, its folder, a pin and a note, its state's words."""
+    bits = [_shown_as(str(lg.get("name")), lg.get("label")), str(lg.get("folder") or "")]
+    if lg.get("pin"):
+        bits.append(f"pinned: {lg['pin']}")
+    if lg.get("note"):
+        bits.append(str(lg["note"]))
+    state = str(lg.get("state") or "")
+    said = logins.STATE_WORDS.get(state, state)
+    with contextlib.suppress(ValueError, TypeError):
+        if state == "limited" and lg.get("till"):  # *limited till 17:50*, the weekday in front past today
+            till = datetime.fromisoformat(str(lg["till"])).astimezone()
+            shape = "%H:%M" if till.date() == datetime.now().astimezone().date() else "%a %H:%M"
+            said += f" till {till:{shape}}"
+    bits.append(said + (" — these logins read different accounts" if lg.get("mismatch") else ""))
+    return "    " + "  ".join(b for b in bits if b)
+
+
+def _login_tree_prose(t: dict[str, Any]) -> None:
+    """A tool card's login tree on a switched host, as the Tools page draws it (§4.2b *The page*, §4.5a *Tools page*):
+    each account by its label (its key beside it), its logins under it, then *Not signed in* and *Signed in, account
+    not named* (TD-2465: every account and login told by its label where one is set)."""
+    logs = t.get("logins") or []
+    placed: set[int] = set()
+    for a in t.get("accounts") or []:
+        key = str(a.get("key") or "")
+        plan = a.get("plan") or "plan not recorded by the tool"
+        billing = f", {a['billing']}" if a.get("billing") else ""
+        print(f"  account {_shown_as(key, a.get('label'))}  {plan}{billing}")
+        for lg in logs:
+            if lg.get("account") == key and lg.get("state") != "not_signed_in":
+                placed.add(id(lg))
+                print(_login_line(lg))
+    rest = [lg for lg in logs if id(lg) not in placed]
+    for head, group in (
+        ("Not signed in", [lg for lg in rest if lg.get("state") != "name_account"]),
+        ("Signed in, account not named", [lg for lg in rest if lg.get("state") == "name_account"]),
+    ):
+        if group:
+            print(f"  {head}:")
+            for lg in group:
+                print(_login_line(lg))
+
+
 def _tools_prose(r: dict[str, Any]) -> None:
     """The Tools page as lines (design §4.2b, TD-1973): each tool found, its version and found rows, then *Not ready
     to run here*."""
     print(f"Tools on {r.get('host')}  (read {_age(str(r.get('read_at') or ''))} ago)")
     for t in r.get("tools") or []:
         print(f"{t['label']}  {t.get('version') or 'version not read'}  ({t.get('binary')})")
+        _login_tree_prose(t)
         for f in t.get("found") or []:
             if f.get("own_home"):
                 print(f"  {f['folder']}  the tool's own home: ShiftLead launches {t['label']} into a folder of its own")
@@ -1474,6 +1525,9 @@ def cmd_team_status(args: argparse.Namespace) -> int:
 _WAITS = {"person": " (waits on you)", "parts": " (waits on its parts)", "merging": " (merging)"}
 
 
+_NOW_WORDS = {"waits": "waits for a usable login", "none": "no login offers it"}
+
+
 def _team_show_prose(got: dict[str, Any]) -> None:
     """`ao team show`'s text: the same read as `--json`, in the page's order (§4.9d *Controls and verbs*)."""
     head = got["head"]
@@ -1482,8 +1536,8 @@ def _team_show_prose(got: dict[str, Any]) -> None:
     word = f"running · {count} session{'' if count == '1' else 's'}" if head["word"] == "running" else head["word"] + by
     if head.get("finishing"):  # a wound-down team's sessions still ending (§4.9d *Start and Wind down*)
         word += f" · {head['finishing']} finishing"
-    title = f"{got['team']} ({got['label']})" if got.get("label") else got["team"]
-    print(f"{title}: {word}")
+    print(f"{_shown_as(got['team'], got.get('label'))}: {word}")
+    labels = {lg["login"]: lg.get("label") for lg in got.get("logins") or ()}  # a login told by its label (§4.2b)
     if got.get("repo"):
         print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {got.get('builtins')}")
     for line in (got.get("cannot_run"), got.get("no_precheck"), got.get("note"), got.get("unread")):
@@ -1493,21 +1547,20 @@ def _team_show_prose(got: dict[str, Any]) -> None:
     if flow:
         print(f"flow: {flow['name']}" + ("" if flow["read"] else " (not read)"))
         for s in flow["stages"]:
-            now = s["now"]["login"] or {"waits": "waits for a usable login", "none": "no login offers it"}.get(
-                s["now"]["state"], "not read"
-            )
+            lk = s["now"]["login"]
+            now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS.get(s["now"]["state"], "not read")
             number = f"  at most {s['at_once']}" if s.get("at_once") else ""
             held = ", ".join(str(e["id"]) + _WAITS.get(str(e["waits"]), "") for e in s["entries"])
             print(f"  {s['name']} [{s['does']}]  {s['model']} on {now}{number}" + (f"  {held}" if held else ""))
         for key, n in flow["no_such_stage"].items():
             print(f"  {key}: at most {n}, no such stage")
     for a in got.get("audits") or ():
-        now = a["now"]["login"] or a["now"]["why"]
+        now = _shown_as(a["now"]["login"], labels.get(a["now"]["login"])) if a["now"]["login"] else a["now"]["why"]
         print(f"audit {a['name']}  every {a['every']}  {a['model']} on {now}")
     for lg in got.get("logins") or ():
         why = f" ({lg['why']})" if lg.get("why") else ""
         idle = "  its models are in no stage, so nothing runs on it yet" if lg.get("runs_nothing") else ""
-        print(f"login {lg['login']}  {lg['state']}{why}{idle}")
+        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg['state']}{why}{idle}")
     for key, value in (got.get("settings") or {}).items():
         print(f"{key}: {value}")
 
@@ -1528,8 +1581,8 @@ def cmd_team_show(args: argparse.Namespace) -> int:
 
 def _builtins_show_prose(got: dict[str, Any]) -> None:
     """`ao builtins show`'s text: the same read as `--json`, in the page's order (§4.9d *The page*)."""
-    title = f"{got['set']} ({got['label']})" if got.get("label") else got["set"]
-    print(f"{title}: used by {', '.join(got['used_by']) or 'no repo'}")
+    labels = {lg["login"]: lg.get("label") for lg in got.get("logins") or ()}  # a login told by its label (§4.2b)
+    print(f"{_shown_as(got['set'], got.get('label'))}: used by {', '.join(got['used_by']) or 'no repo'}")
     print(
         "sets: "
         + ", ".join(
@@ -1546,15 +1599,15 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
         if s["director"]:
             print(f"  {s['name']}: the director answers these")
             continue
-        now = (
-            s["now"]["login"] or {"waits": "waits for a usable login", "none": "no login offers it"}[s["now"]["state"]]
-        )
+        lk = s["now"]["login"]
+        now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS[s["now"]["state"]]
         print(f"  {s['name']}  {s['model']} on {now}  acts for {s['for']}")
         for line in (s.get("node_cannot_run") or {}).values():
             print(f"    {line}")
     for lg in got.get("logins") or ():
         why = f" ({lg['why']})" if lg.get("why") else ""
-        print(f"login {lg['login']}  {'not read here' if lg['state'] == 'not_read' else lg['state']}{why}")
+        state = "not read here" if lg["state"] == "not_read" else lg["state"]
+        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {state}{why}")
     for r in got.get("repos") or ():
         print(f"repo {r['repo']}: {r['set']}")
 
@@ -1645,7 +1698,12 @@ def cmd_team_list(args: argparse.Namespace) -> int:
             members = mark.get("members") if isinstance(mark, dict) and isinstance(mark.get("members"), dict) else {}
             waiting[team] = len({str(i) for ids in members.values() if isinstance(ids, list) for i in ids})
     here = hosts.local_host().name
+    held = (settings_mod.read() or {}).get("teams")
     for r in rows:
+        # its label where it has one, the name beside it (§4.7, §4.9d; TD-2465): `settings.yml` `teams.<team>.label`
+        entry = held.get(r["name"]) if isinstance(held, dict) else None
+        label = entry.get("label") if isinstance(entry, dict) else None
+        r["label"] = label if isinstance(label, str) and label else None
         # beside *wound down*, or a stopped team's *stopped* (§6 rule 8 *A team that stopped*, TD-781)
         r["work_waiting"] = waiting.get(r["name"], 0) if not r["live"] else 0
         # a team with no record: what its lanes hold, each id once (*A team with no record*, TD-781); None unread
@@ -1674,7 +1732,8 @@ def cmd_team_list(args: argparse.Namespace) -> int:
     def prose() -> None:
         if not rows and not switched:
             print(f"no team defined in {org.path} or any registered checkout's {repoconfig.FILE}")
-        names = [*(r["name"] for r in [*rows, *switched]), *org.shadowed, *org.refused]
+        shown = {r["name"]: _shown_as(r["name"], r.get("label")) for r in rows}
+        names = [*shown.values(), *(r["name"] for r in switched), *org.shadowed, *org.refused]
         w = max((len(n) for n in names), default=0)
         for r in rows:
             # *stopped* and *wound down* are different facts about a team (§4.9a, TD-053 step 6),
@@ -1696,8 +1755,9 @@ def cmd_team_list(args: argparse.Namespace) -> int:
                 live += f", {teamrun.balance_note(r['balance'])}"
             if not r["live"] and r["wound_down"]:  # who, how soon and why, the card's words (§4.5a, TD-265)
                 live += teamrun.wound_down_words(r)
+            name = shown[r["name"]]
             print(
-                f"{r['name']:<{w}}  {live:<10}  manager: {r['manager']}{' (on call)' if r.get('on_call') else ''}  "
+                f"{name:<{w}}  {live:<10}  manager: {r['manager']}{' (on call)' if r.get('on_call') else ''}  "
                 + (f"techlead: {r['techlead']}  " if r.get("techlead") else "")
                 + (f"seats: {', '.join(s['name'] for s in r['seats'])}  " if r.get("seats") else "")
                 + f"members: {r['members']}  "

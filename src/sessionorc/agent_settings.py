@@ -57,6 +57,31 @@ SWITCH_SECTION = "§4.9d *The flow pick and a switch*"
 NODE_FLOWS_WAIT = 20.0  # how long the pick waits for a node to say which repo flows its checkout holds
 
 
+def settings_labels(before: object, after: object, home: Path | None = None) -> dict[str, str]:
+    """The labels a settings commit line tells keys by (§4.2b *Where it lives*: *composed by `agent_settings` with
+    labels*): each login's and account's from this host's `logins.yml` (an account's over a login's of the same key,
+    as `usage_gate` is keyed by account), and each team's from the document, the written side's over the side it
+    left. A `logins.yml` that is absent or does not read gives none; the line is never refused for it."""
+    out: dict[str, str] = {}
+    with contextlib.suppress(logins.LoginError):
+        data = logins.load(home) or {}
+        for part in ("logins", "accounts"):
+            for k, e in (data.get(part) or {}).items():
+                if isinstance(e, dict) and isinstance(e.get("label"), str) and e["label"]:
+                    out[str(k)] = e["label"]
+    for doc in (before, after):
+        teams = doc.get("teams") if isinstance(doc, dict) else None
+        for t, e in (teams if isinstance(teams, dict) else {}).items():
+            if isinstance(e, dict) and isinstance(e.get("label"), str) and e["label"]:
+                out[str(t)] = e["label"]
+    return out
+
+
+def settings_message(before: object, after: object, home: Path | None = None) -> str:
+    """A settings write's commit line, `defs.settings_message` with the keys told by their labels."""
+    return defs.settings_message(before, after, labels=settings_labels(before, after, home))
+
+
 class SettingsMixin:
     async def rpc_usage_report(self, windows: Any = None, fresh: bool = False, caller: Any = None) -> dict[str, Any]:
         """What a session of the tool was told about its account's limits (§4.4 *Usage, reported
@@ -671,7 +696,7 @@ class SettingsMixin:
         await self._push_settings()
         # detached, as the tick's hand-edit commit is: a wedged git must not hold Save up to its
         # timeouts, and the write it follows has already happened (the techlead's read of #800)
-        task = asyncio.create_task(self._commit_defs(defs.settings_message(before, doc), ("settings.yml",)))
+        task = asyncio.create_task(self._commit_defs(settings_message(before, doc), ("settings.yml",)))
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
         return out
@@ -680,7 +705,7 @@ class SettingsMixin:
         """A team-store write's tail, as `set_settings`': the file, the nodes' replica, and a detached commit."""
         settings_mod.save(doc)
         await self._push_settings()
-        task = asyncio.create_task(self._commit_defs(defs.settings_message(before, doc), ("settings.yml",)))
+        task = asyncio.create_task(self._commit_defs(settings_message(before, doc), ("settings.yml",)))
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
 
@@ -1368,7 +1393,7 @@ class SettingsMixin:
         settings_mod.save(doc)
         log.info("settings.yml: reach %s", "removed" if reach is None else f"set to {doc['reach']['route']}")
         await self._push_settings()
-        task = asyncio.create_task(self._commit_defs(defs.settings_message(before_doc, doc), ("settings.yml",)))
+        task = asyncio.create_task(self._commit_defs(settings_message(before_doc, doc), ("settings.yml",)))
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
         return {"reach": doc.get("reach"), "before": before}
@@ -1719,7 +1744,7 @@ class SettingsMixin:
         settings_mod.save(doc)
         log.info("usage reserves moved to their accounts: %s", "; ".join(said))
         await self._push_settings()
-        await self._commit_defs(defs.settings_message(before, doc), ("settings.yml",))
+        await self._commit_defs(settings_message(before, doc), ("settings.yml",))
         text = "Usage reserves are now per account: " + "; ".join(said) + "."
         self._system_note(PERSON, text + (f" To go back, {restore}." if restore else ""))
 

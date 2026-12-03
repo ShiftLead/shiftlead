@@ -36,6 +36,14 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,23}")
 # what a login's Settings may set (§4.2b *A login's Settings*), `ao login set`'s keys
 SETTINGS = ("billing", "prices", "extra_args", "unattended_args", "permission_wait", "pin")
 ENTRY_KEYS = ("folder", "label", "note", "account", *SETTINGS)
+# a login's state in the words the Tools page and `ao tools` both print (§4.2b *A login's state*)
+STATE_WORDS = {
+    "signed_in": "signed in",
+    "limited": "limited",
+    "sign_in_again": "sign in again",
+    "not_signed_in": "not signed in",
+    "name_account": "signed in — name its account",
+}
 
 
 class LoginError(ValueError):
