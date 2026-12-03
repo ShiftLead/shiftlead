@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5115",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-03T00:01:41.142283+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-1016 was archived on main by #5125 (live check held) after this lift opened; nothing left to lift",
+   "by": "ao-shiftlead-job-pr-5115",
+   "to": "closed",
+   "head": "049435057aaf59e5a453941a84430dab055ab159",
+   "at": "2026-12-03T13:35:57Z"
+  }
+ ],
+ "closed_at": "2026-12-03T13:35:57Z",
+ "closed_holder": "ao-shiftlead-job-pr-5115"
 }
