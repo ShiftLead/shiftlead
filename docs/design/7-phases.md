@@ -28,8 +28,9 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    machine node in use — a VPS or laptop added as a node and a session started there from the UI, mail
    from a laptop worker to its kmaster manager through a laptop sleep, the laptop closed for an hour with
    the session still there. It is the person's to start, by adding a machine node (§4.4a), and no entry
-   waits on it; a machine node in use (the devenv host, §4.9) wants the terminal over the link and the
-   attachment copy too (§4.5b), which is when either is worth an entry.
+   waits on it; a machine node in use (the devenv host, §4.9) wants the terminal over the link (§4.5b),
+   which is when that is worth an entry. The attachment copy is refused today on a container node's
+   session too (contractmatch's), and stays untracked until the person wants files in such a session.
 3. **tdgrind migration.** Port tdgrind's supervisor into policies (§6) driven by samscrape's
    `.shiftlead.yml`; run both side by side for one window with tdgrind's cron disabled and the
    host agent's policies enabled; compare `tdgrind runs` reports against shiftlead run logs;
@@ -82,8 +83,9 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    either. **Dropped:** the New session flow's offer to install the `ao` skill in a repo, the rest of
    TD-019. Every brief the package ships for a role but the fact-checker's tells its session to run
    `ao --skill`, which prints the installed release's rules, where a copy in a repo is a snapshot that can
-   go stale at any promote that changes them. What the drop costs: a session with no brief — an
-   **Interactive** one from the New session form, or a role a repo defines with a brief of its own that
-   omits the line — learns `ao`'s rules only when the person tells it to run `ao --skill`, or installs the
-   copy with the one line §4.7 gives.
+   go stale at any promote that changes them. What the drop costs: a session whose brief lacks the line,
+   or that has none — an **Interactive** one from the New session form, an Add entry or a work card's
+   session (`entry.md`, `work.md`), or a role a repo defines with a brief of its own that omits it —
+   learns `ao`'s rules only when the person tells it to run `ao --skill`, or installs the copy with the
+   one line §4.7 gives.
 
