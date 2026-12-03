@@ -2,17 +2,17 @@
  "id": "TD-662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-662",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-662",
  "pr": 5138,
- "entered_at": "2026-12-03T16:20:04Z",
+ "entered_at": "2026-12-03T16:36:06Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "466995fe2e0bade2913705a6d1eb059cc835ef6c",
+   "head": "e4702e165122ffddf6f7e485dcb3130c5dd81d57",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T16:20:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e4702e16. The five earlier findings are addressed in the code, but the new stale-preferences rewrite brings two blocking problems. 1. BLOCKING. The rewrite lifts a person's suspension. stage_seats._ended_director and the loop in write_director never check `suspended`; the stage pass's `create` has no caller, so _refuse_suspended lets it through as a person, and the new record has no mark. Reproduced with a real HostAgent: an ended director record with `suspended`, restart_ceiling.held and seat_filled, its seat as TD-642 wrote it, comes back from write_director as closed, suspended None, restart_ceiling None, seat_filled []. Rule 3 can then fill it. Design 4.8a: a suspension is lifted only by a person. The held fill ceiling (tripped twice, a person's now) and the remembered causes are lost the same way. The older model/logins rewrite shares the hole, but this adds a trigger that fires for every TD-642 record on upgrade and on every preferences change. Cure: skip a suspended record, in the snapshot check and the loop; carry or respect the ceiling hold and seat_filled; test it. 2. BLOCKING. One failed listing replaces a good record with a not-read one. _prefs_stale treats {own: path} against {own: None, why} as stale (the parametrized test asserts the rewrite). A fill of the old record reads the file at its stored path with no listing, so it would still carry the person's preferences; after the rewrite the director is told they are unknown and their 'Always ask me' lines are gone, until a later pass finds the listing answering while the record is ended. A fill in between runs without them, and each flap rewrites again. Cure: where the record already holds a path and this reading only failed, write nothing; flip that test row. 3. Non-blocking. The rewrite runs only in the stage pass, which returns early with no switched team in settings.yml (agent_stage._stage_pass, `if not by_repo`), and teamrun.write_director leaves an existing record alone. On such an install, as before the cut-over, a TD-642 record still never reads the person's file, while design 4.9b and brief.py's comment say an ended one is written again. Cure: say so in the design, or run the director's write apart from the repos' passes. 4. Non-blocking. A repo's prompts seat fills {my_preferences} as 'none written' even where the person has written preferences, so it is told there are none, 'Always ask me' included, while it holds permit. The design now states this, but it is the same false claim the first finding removed for the director. Cure: give its record the own_spec slot, or word the fallback as not read.",
+   "by": "ao-shiftlead-review-td-662",
+   "to": "build",
+   "head": "e4702e165122ffddf6f7e485dcb3130c5dd81d57",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T16:33:06Z",
+    "ended": "2026-12-03T16:36:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1658192,
+      "cache_write": 138046,
+      "input": 30,
+      "output": 11616,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 42,
+      "output": 19366,
+      "cache_read": 2892042,
+      "cache_write": 191484,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5381
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T16:36:06Z"
   }
  ],
  "intent": null,
