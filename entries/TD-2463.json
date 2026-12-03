@@ -2,17 +2,17 @@
  "id": "TD-2463",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2463",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2463",
  "pr": 5148,
- "entered_at": "2026-12-03T16:42:42Z",
+ "entered_at": "2026-12-03T16:47:54Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "6cb33b2404bd9217204eadf5428eb748f0134296",
+   "head": "e5a7e288a736595d474bf0af707ebf762ce57c8d",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T16:42:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5148 at e5a7e288a736. Changes wanted: 2 findings, 1 blocking. The earlier rounds' fixes bear out against the code where I checked them, and tests/test_team_skill_switched.py + tests/test_cli_teams.py pass on a clone of the head (124). 1. BLOCKING. Setup that a switched team still needs is left only in Part B, which the recipe declares dead after the cut-over. (a) Node: A3 offers \"the home or a node that has the repo (\u00a74.4a)\" and Part A gives no way to make one. The only recipe (hosts.yml `nodes:`, `ao host up`/`status`, the node's env file and token, what a node does to the devcontainer) is B1, under \"This part holds only while the home's settings.yml has no cut_over:\". README says Part B's list, \"the node\" first, is what \"no switched home reads\"; a switched home does read hosts.yml's nodes. (b) Worktrees: a stage's session still runs in <repo>/.claude/worktrees/<name> (teams.Launch.create_params sends worktree=name; gitinfo.ensure_worktree ignores nothing itself), but \"Ignore .claude/worktrees/ in the repo's .gitignore before the first start\" is only in B3, so a person following Part A never does it and the main checkout gets the nested checkouts B3 warns of. (c) The new TD-2056 note tells the removal to delete Part B, moving only \"A repo's brief\", so B1's node setup, the .gitignore step and the .shiftlead.yml key list (with `held`, which a flow's review stage reads) would all go. Fix: move or share what holds on both shapes (node setup, with its profile-login bullet reworded for logins on a switched home; the .gitignore step, e.g. in 0b; the keys a switched home reads) so Part A reaches it; correct README's sentence; make the TD-2056 note keep them. 2. Non-blocking. \"For an agent session told to do this\", rule 2: on a switched home it gives `ao team show <team>`, `ao builtins show` and `ao --json tools` to \"say what exists\", with `ao team list` only for \"before it\". `ao team show` needs a name the agent may not have, and none of the three lists the teams. Since TD-2462 (#5127, in this branch's base) `ao team list` lists switched teams (cli._switched_rows). Name it for both shapes, so \"a team that already exists is changed, not made again\" can be followed.",
+   "by": "ao-shiftlead-review-td-2463",
+   "to": "build",
+   "head": "e5a7e288a736595d474bf0af707ebf762ce57c8d",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2463",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T16:45:01Z",
+    "ended": "2026-12-03T16:47:54Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1256751,
+      "cache_write": 138989,
+      "input": 24,
+      "output": 11510,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9225
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 76,
+      "output": 30747,
+      "cache_read": 4831292,
+      "cache_write": 324088,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5702
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T16:47:54Z"
   }
  ],
  "intent": null,
