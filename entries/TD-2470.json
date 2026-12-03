@@ -2,17 +2,17 @@
  "id": "TD-2470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2470",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2470",
  "pr": 5166,
- "entered_at": "2026-12-03T20:02:05Z",
+ "entered_at": "2026-12-03T20:04:59Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c516c11ea869f6583c4fad198e666dad861020b6",
+   "head": "da002132944617d9f034ab06e711a4a06693fb3e",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T20:02:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5166 at da002132944617d9f034ab06e711a4a06693fb3e. `held:` is now in \u00a75's list, and the \"never reads this file\" sentences the entry names are gone. But the new text lists which host-agent calls read the two files, as a complete list, and two readers are missing. Checked in code, and by a probe at this head that traced org.load and repoconfig.load. Blocking: 1. `builtins_show` is missing. rpc_builtins_show (sessionorc/agent_settings.py:1147) calls team_show.builtins_view with no `director`, so _has_director() runs orgmod.load() in the host agent. It is not refused before the switch-over (the probe with an empty settings doc read org.yml). It serves `ao builtins show` and the Built-in seats page. \u00a74.9, \u00a75 (*Who reads them* and the org.yml line), org.py, repoconfig.py and docs/history/TD-2470.md name only the stage pass, the Flows page's calls and, on a switched home, team_new/team_switch/team_show. A reader concludes that on an unswitched home only the Flows calls read these files, which is false. Add it to each list. 2. `team_switch_preview` is missing. rpc_team_switch_preview (agent_settings.py:954), which the team page reads for its flow pick (ui/app.py:5873), calls team_show.choices -> flow_save.listing -> flowdefs.visible -> repoconfig.load for each checkout with flows (probe confirmed). For a node team, node_checkout also calls orgmod.load(). It belongs in the same lists, with the switched-team calls. Non-blocking: 3. org.py's module text says org.yml is read by the team calls `team_new`, `team_switch` and `team_show`. `team_new` reads no org.yml: new_refusal -> flow_save.listing loads only .shiftlead.yml (probe). `team_switch` reads org.yml only for a node team (node_checkout). repoconfig's list is about .shiftlead.yml, where team_new is right. 4. \u00a75 *Who reads them* gives the purposes of sessionorc's own reads (\"for the repo facts ..., the gate run, the write-back, a worktree's creation and the repo's held key (sessionorc.held.repo_key)\") and leaves out the Sync policy's own read of `held:`, sessionorc/sync.py held_globs (called at sync.py:430). 5. TD-2689's list of remaining unqualified \"reads no org.yml / no definition\" places misses some: design \u00a74.9 ~499, \u00a76 ~854 (\"never reads a definition\"), \u00a74.9b ~1314; sessionorc/settings.py ~742, agent_inbox.py ~1549, agent_tick.py ~5333; shiftlead/cli.py ~2945, ui/app.py ~607. Its Done when covers them, but the Why and Location read as the full list.",
+   "by": "ao-shiftlead-review-td-2470",
+   "to": "build",
+   "head": "da002132944617d9f034ab06e711a4a06693fb3e",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T20:02:39Z",
+    "ended": "2026-12-03T20:04:59Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1542818,
+      "cache_write": 136740,
+      "input": 28,
+      "output": 10700,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9625
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 54,
+      "output": 26085,
+      "cache_read": 2794532,
+      "cache_write": 267623,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8904
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:04:59Z"
   }
  ],
  "intent": null,
