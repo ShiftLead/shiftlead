@@ -3476,7 +3476,7 @@ def record_spend_line(spend: dict[str, Any] | None) -> str:
 # §5): the Settings page's *i* marks, in text. Paths under the shiftlead home are the home's.
 WHERE = (
     ("settings.yml", "the settings a person moves: reserves, teams, repos, person",
-     "every tick; written only by set_settings"),
+     "every tick; written by set_settings and the other calls §5 names, and by hand"),
     ("hosts.yml", "this host: name, home, identity, nodes, link, VS Code alias, retention",
      "local.name, home: and local.identity at the host agent's start; the rest on use"),
     ("profiles.yml", "profiles: tool, account, model, config directory, billing", "on every use"),
