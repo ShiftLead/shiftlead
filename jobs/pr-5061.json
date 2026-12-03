@@ -5,19 +5,26 @@
  "object": "5061",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5061",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2446",
  "pr": 5061,
- "entered_at": "2026-11-30T12:39:30Z",
+ "entered_at": "2026-12-03T04:53:37Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5d8a11b2757e30eed724e03220ed292d8d0c5f01",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "5d8a11b2757e30eed724e03220ed292d8d0c5f01",
    "at": "2026-11-30T12:39:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 5d8a11b27: the temp HOME and the write guard do what TD-2446 asks; 110 tests of the four touched or related modules pass in a scratch clone; precheck green. 4 non-blocking findings. (1) tests/conftest.py, the comment above the hook, says _never_this_machines_home gives every test a temp HOME; it does not, _temp_os_home from pytest_sessionstart does. (2) --basetemp under the real home and outside TMPDIR now ends the run in INTERNALERROR (reproduced with a fake home): the basetemp is not a writable root. The precheck's basetemp is under its TMPDIR, so it is unaffected. (3) _home_path uses normpath without resolving symlinks, so a write through a link outside the home that points into it passes, against 'refuses every write under the real home'. (4) A swallowed write in the last module- or session-scoped teardown of a process is refused but fails no test: it runs after the last _no_write_under_the_real_home check.",
+   "by": "ao-shiftlead-review-job-pr-5061",
+   "to": "protected-read",
+   "head": "5d8a11b2757e30eed724e03220ed292d8d0c5f01",
+   "at": "2026-12-03T04:53:37Z"
   }
  ],
  "closed_at": null
