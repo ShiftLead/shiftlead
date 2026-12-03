@@ -2,17 +2,18 @@
  "id": "TD-2483",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2483",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2483",
  "pr": 5189,
- "entered_at": "2026-12-03T23:02:02Z",
+ "entered_at": "2026-12-03T23:07:02Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "7329e249f5dfc78b7d3565a5ca7bc0301c2266cd",
+   "head": "a462515de85cab2d6514627f45bb9f28e34e2396",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T23:02:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at a462515d: both rewritten sentences match the pinned ci row (3f8179b: _row_ci/_judge_runs/_judge_read, forge.check_runs) and neither section waits on TD-640 or dev-cadence#TD-115. 1 non-blocking finding: docs/design/6-policies.md ~l.2004 (The precheck on main) still says 'agent-cadence's ci row reads a never-started run as unknown whatever else passed', which the new \u00a74.4 text and _judge_runs contradict for an open PR whose base requires checks (a non-required never-started run is left out and the row can pass); qualify it with 'where the row judges that run' in this PR or a later one.",
+   "by": "ao-shiftlead-review-td-2483",
+   "to": "protected-read",
+   "head": "a462515de85cab2d6514627f45bb9f28e34e2396",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2483",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T23:05:36Z",
+    "ended": "2026-12-03T23:07:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 762306,
+      "cache_write": 82046,
+      "input": 20,
+      "output": 5708,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5378
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 7007,
+      "cache_read": 827615,
+      "cache_write": 80198,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5564
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T23:07:02Z"
   }
  ],
  "intent": null,
