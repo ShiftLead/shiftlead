@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from conftest import pane_line, run_hook, wait_for_sync, wait_screen
 
+from sessionorc import settings as settings_mod
 from sessionorc.client import AgentError, call_sync
 from sessionorc.models import CITES_ON_AN_ASK
 from shiftlead import cli
@@ -3331,3 +3332,99 @@ def test_ao_gate_says_a_mixed_accounts_profiles_disagree_and_ao_settings_skips_a
     block = out.split("usage_gate:\n", 1)[1].split("teams:\n", 1)[0]
     assert block.splitlines() == ["  " + cli._gate_account_line("claude-code:sam", plain)]
     assert "claude-code:empty" not in out
+
+
+def test_a_switched_team_no_file_defines_takes_its_running_settings(subprocess_agent, tmp_path, capsys, monkeypatch):
+    """TD-2462 (design §4.7, §4.9d *Before and after the cut-over*): a team held in `settings.yml` alone — made by
+    **+ New team**, or its repo block gone — is in no definition, yet `ao team until`, `reserve` and `balance` write
+    its running settings and `ao team list` lists it; its balance numbers are its repo's, with no reader's-queue
+    line, and `--review` is refused for it. A name neither holds is still refused, naming both."""
+    from sessionorc import paths
+
+    monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (paths.home() / "org.yml").write_text(
+        f"projects:\n  ao: {{repos: {{ao: {{kmaster: {tmp_path}}}}}}}\n"
+        "teams:\n  ao-grind:\n    repo: ao\n    manager: {role: manager, name: m}\n"
+        "    members: [{role: grinder, name: g}]\n"
+    )
+    settings_mod.save({"cut_over": "2026-11-30", "teams": {"sw": {"repo": "ao", "label": "Builders"}}})
+    # the team's repo has a reading, three open PRs and a mark on `sw`, and the team has no live session: its
+    # numbers are the repo's all the same (§6 *Balance*), and `ao team list` says its mark (§4.7)
+    old = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=2)).isoformat()
+    opened = [{"number": n, "created": old} for n in (1, 2, 3)]
+    since = datetime.datetime.now(datetime.UTC).isoformat()
+    mark = {"since": since, "crossed": [{"line": "prs", "value": 9, "limit": 8}]}
+    reading = {str(tmp_path): {"name": "ao", "root": str(tmp_path), "prs": {"open": opened}, "balance": {"sw": mark}}}
+    real = cli.call_sync
+    monkeypatch.setattr(cli, "call_sync", lambda m, **kw: reading if m == "repos" else real(m, **kw))
+    assert cli.main(["team", "until", "nope", "+2h"]) != 0
+    assert "no team 'nope': the org defines ao-grind, sw" in capsys.readouterr().err
+    assert cli.main(["team", "until", "sw", "+2h"]) == 0
+    assert capsys.readouterr().out.startswith("sw: members stop ")
+    assert cli.main(["team", "reserve", "sw", "10"]) == 0
+    assert "reserve priority +10" in capsys.readouterr().out
+    held = settings_mod.load()["teams"]["sw"]
+    assert held["reserve"] == 10 and held["until"] and held["repo"] == "ao" and held["label"] == "Builders"
+    assert cli.main(["team", "balance", "sw", "--review", "on"]) != 0
+    assert "sw is switched: it has no reader's-queue line" in capsys.readouterr().err
+    assert cli.main(["team", "balance", "sw", "--prs", "8"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("sw: balance prs 8\n") and "  open PRs: 3 (line 8)\n" in out and "reader's queue" not in out
+    assert "no live member" not in out  # a switched team's numbers are its repo's, live member or none
+    assert "over its line since " in out
+    assert cli.main(["--json", "team", "balance", "sw"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["balance"] == {"prs": 8} and got["now"]["members"] == 0
+    assert got["now"]["prs"] == 3 and got["now"]["repos"] == [str(tmp_path)]
+    assert cli.main(["team", "until", "sw", "--clear"]) == 0
+    assert cli.main(["team", "reserve", "sw", "0"]) == 0
+    assert "no stop time · no reserve priority" in capsys.readouterr().out.splitlines()[-1]
+    # `ao team list`: the definition's row, then the switched team's, by its label, from the settings file
+    assert cli.main(["team", "list"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("ao-grind ")
+    sw = next(x for x in lines if x.startswith("sw "))
+    assert '(shown as "Builders")' in sw and "stopped" in sw and "repo: ao" in sw and "[settings.yml]" in sw
+    assert "over its line since " in sw and "9 open PRs" in sw
+    assert cli.main(["--json", "team", "list"]) == 0
+    rows = {r["name"]: r for r in json.loads(capsys.readouterr().out)["teams"]}
+    assert rows["sw"]["switched"] is True and rows["sw"]["live"] == 0 and rows["sw"]["repo"] == "ao"
+    assert rows["sw"]["balance"] == mark
+    assert "switched" not in rows["ao-grind"]
+    # with no balance line, the mark is not said, as `ao team balance` says none (§4.7)
+    assert cli.main(["team", "balance", "sw", "--clear"]) == 0
+    capsys.readouterr()
+    assert cli.main(["--json", "team", "list"]) == 0
+    assert {r["name"]: r for r in json.loads(capsys.readouterr().out)["teams"]}["sw"]["balance"] is None
+
+
+def test_a_switched_team_a_file_still_defines_is_read_as_switched(subprocess_agent, tmp_path, capsys, monkeypatch):
+    """TD-2462 (design §4.7 `ao team balance`, §4.9d *Before and after the cut-over*): switched-ness is the settings',
+    asked first, so a switched team that `org.yml` still defines reads its `repo`'s numbers with no live session,
+    and has no reader's-queue line, so `--review` is refused for it; a team that is not switched keeps all three."""
+    from sessionorc import paths
+
+    monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (paths.home() / "org.yml").write_text(
+        f"projects:\n  ao: {{repos: {{ao: {{kmaster: {tmp_path}}}}}}}\n"
+        "teams:\n"
+        "  ao-grind:\n    repo: ao\n    manager: {role: manager, name: m}\n    members: [{role: grinder, name: g}]\n"
+        "  ao-old:\n    repo: ao\n    manager: {role: manager, name: m2}\n    members: [{role: grinder, name: g2}]\n"
+    )
+    settings_mod.save({"cut_over": "2026-11-30", "teams": {"ao-grind": {"repo": "ao"}}})
+    old = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=3)).isoformat()
+    opened = [{"number": n, "created": old} for n in (1, 2)]
+    reading = {str(tmp_path): {"name": "ao", "root": str(tmp_path), "prs": {"open": opened}}}
+    real = cli.call_sync
+    monkeypatch.setattr(cli, "call_sync", lambda m, **kw: reading if m == "repos" else real(m, **kw))
+    assert cli.main(["team", "balance", "ao-grind", "--prs", "8", "--review", "on"]) != 0
+    assert "ao-grind is switched: it has no reader's-queue line" in capsys.readouterr().err
+    assert cli.main(["team", "balance", "ao-grind", "--prs", "8"]) == 0
+    out = capsys.readouterr().out
+    assert "  open PRs: 2 (line 8)\n" in out and "reader's queue" not in out and "no live member" not in out
+    # a team that is not switched: read through its live members, with its reader's-queue line
+    assert cli.main(["team", "balance", "ao-old", "--prs", "8", "--review", "on"]) == 0
+    out = capsys.readouterr().out
+    assert "no live member" in out and "open PRs: could not look" in out and "reader's queue" in out

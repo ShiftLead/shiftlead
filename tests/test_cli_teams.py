@@ -90,6 +90,10 @@ def world(tmp_path, monkeypatch):
                 state.setdefault("teams", {}).setdefault(n, {}).update(f)
             (tmp_path / "home" / "settings.yml").write_text(yaml.safe_dump({"teams": state["teams"]}))
             return {"teams": state["teams"]}
+        if method == "settings":  # the running-settings verbs ask which teams are switched first (§4.7, TD-2462)
+            teams_now = state.get("teams", {})
+            held = {n: t["repo"] for n, t in teams_now.items() if isinstance(t, dict) and t.get("repo")}
+            return {"teams": teams_now, "switched_teams": held}
         if method == "name_check":
             return state["verdicts"].get(params["name"], {"name": params["name"], "verdict": "free"})
         if method == "host_dir":
