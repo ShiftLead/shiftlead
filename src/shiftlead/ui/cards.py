@@ -40,8 +40,8 @@ from sessionorc.models import (
     turn_stamp,
 )
 from sessionorc.reports import branch_ref
+from shiftlead import layers, repoconfig, teamrun
 from shiftlead import profiles as profiles_mod
-from shiftlead import repoconfig, teamrun
 from shiftlead.ending import (
     NO_CLOSER,
     closer_words,
@@ -481,6 +481,8 @@ def view(
     # the Session card's **told at start** row (§4.5a, TD-283 part 2, TD-993): the start context's length in lines
     told = s.get("start_context")
     d["start_lines"] = sum(1 for x in told.splitlines() if x.strip()) if isinstance(told, str) else 0
+    # open, each part headed by its source (TD-1017): from the record's parts, never from the text's own lines
+    d["start_parts"], d["start_alone"] = told_parts(s.get("start_parts")) if isinstance(told, str) else ([], "")
     bound = s.get("context_bound")
     d["context_bound"] = tokens_short(bound) if isinstance(bound, int) and bound > 0 else ""
     # A record whose `pending` is not a dict — another build, a hand repair — costs its card its
@@ -1697,3 +1699,28 @@ def prs_waiting(members: Collection[dict[str, Any]], now: datetime | None = None
     oldest = min((str(w["oldest"]) for w in got if w.get("oldest")), default="")
     by = sorted({str(m.get("role") or m.get("name") or "seat") for m in holding if m["prs_waiting"].get("n")})
     return {"n": n, "age": _age(oldest, now or datetime.now(UTC)), "by": " and the ".join(by)}
+
+
+def told_parts(parts: Any) -> tuple[list[dict[str, str]], str]:
+    """The **told at start** row's parts (§4.5a, TD-1017): `[{head, text}]` from the record's `start_parts`,
+    each head its source in the muted style — *package*, *layer ~/cadence-layer @ 3f2a1c9* — and the no-layer line
+    (`layers.NO_LAYER`) when the package's part says no layer was set. `([], "")` for a record with none, or with
+    parts of a shape this build does not know, which draws its joined text as before."""
+    if not isinstance(parts, list) or not parts:
+        return [], ""
+    out: list[dict[str, str]] = []
+    alone = False
+    for part in parts:
+        if not isinstance(part, dict) or not isinstance(part.get("text"), str):
+            return [], ""
+        if part.get("source") == "package":
+            head = "package"
+            alone = alone or part.get("alone") is True
+        elif part.get("source") == "layer":
+            root = part.get("root") if isinstance(part.get("root"), str) else ""
+            at = part.get("commit") if isinstance(part.get("commit"), str) else ""
+            head = " ".join(x for x in ("layer", root, f"@ {at[:7]}" if at else "") if x)
+        else:
+            return [], ""
+        out.append({"head": head, "text": part["text"]})
+    return out, layers.NO_LAYER if alone else ""

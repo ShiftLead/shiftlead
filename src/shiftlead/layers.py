@@ -61,15 +61,23 @@ class Layer:
     def own(self) -> bool:
         return self.kind == "own"
 
-    def head(self) -> str:
-        """The line a session reads above this layer's text (§4.8): *— from your layer ~/cadence-layer @ 3f2a1c9 —*,
-        a followed layer's at its `ref`."""
+    def where(self) -> str:
+        """The layer's root as a person reads it, under `~` where it is the home's."""
         home = os.path.expanduser("~").rstrip("/")
         where = str(self.root)
         if home and (where == home or where.startswith(home + "/")):
             where = "~" + where[len(home) :]
-        at = (self.commit if self.own else self.ref) or ""
-        return f"— from your layer {where}{f' @ {at[:7]}' if at else ''} —"
+        return where
+
+    def at(self) -> str:
+        """The commit a source names: one's own layer's as listed, a followed one's `ref`."""
+        return (self.commit if self.own else self.ref) or ""
+
+    def head(self) -> str:
+        """The line a session reads above this layer's text (§4.8): *— from your layer ~/cadence-layer @ 3f2a1c9 —*,
+        a followed layer's at its `ref`."""
+        at = self.at()
+        return f"— from your layer {self.where()}{f' @ {at[:7]}' if at else ''} —"
 
 
 def machine_file() -> Path:
@@ -218,6 +226,35 @@ def addition(rel: str, repo: Path | str | None, roots: Iterable[Path | str] = ()
         return ""
     text, _sources = brief_mod.layered(got)
     return "" if text == "none" else text
+
+
+def told(
+    package: str, rel: str, repo: Path | str | None, roots: Iterable[Path | str] = ()
+) -> tuple[str, list[dict[str, Any]] | None]:
+    """A start context made of the package's filled `rel` and the person's additions to it (§4.3 `start_parts`,
+    §4.5a *told at start*, TD-1017): the joined text the session holds — the package's, then each layer's file
+    under its head line, as `addition` joins them — and its parts, `{source: package|layer, path, commit, text,
+    root}`, which the Session card heads by source. The package's part carries `alone` when no layer is set, so
+    the row says the package's texts stood alone. With no agent-cadence to list them the parts are None, the
+    joined text naming the lack (the row then draws the text as it stands); a listing that fails is
+    `ListingError`."""
+    package = package.strip()
+    here = Path(repo).expanduser() if repo is not None else None
+    try:
+        found = listing(here if here is not None and here.is_dir() else None, source_of(roots))
+    except NoSource:
+        return f"{package}\n\n— {NO_SOURCE}: your own additions are not read —", None
+    out: list[dict[str, Any]] = [{"source": "package", "text": package, **({} if found else {"alone": True})}]
+    joined = [package]
+    for layer in found:
+        got = read(layer, rel)
+        if got is None or not got[0].strip():  # as `layered` leaves it out
+            continue
+        text = got[0].strip()
+        joined.append(f"{layer.head()}\n\n{text}")
+        path = str(path_of(layer, rel))
+        out.append({"source": "layer", "path": path, "commit": layer.at(), "root": layer.where(), "text": text})
+    return "\n\n".join(joined), out
 
 
 def preferences(roots: Iterable[Path | str] = ()) -> Path | None:

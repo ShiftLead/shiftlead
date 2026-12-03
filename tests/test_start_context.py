@@ -341,3 +341,37 @@ async def test_a_record_from_before_the_field_gets_it_at_load(agent, sysstub, tm
     assert again.sessions["old-stranger"].context_id is None
     assert again.sessions["old-shell"].context_id is None
     assert json.loads(agent.store.path("old-known").read_text()).get("context_id") is None  # unsaved
+
+
+async def test_the_start_parts_are_kept_beside_the_text_carried_by_a_resume_and_never_launched(
+    agent, ctxstub, tmp_path
+):
+    """§4.3 `start_parts` (TD-1017): the text by source rides on the record for the told-at-start row; the launch
+    is handed the joined text alone, a resume carries the parts with it, and a part of a shape not known drops
+    them all, so the row draws the joined text as before."""
+    lines = "The package's lines.\n\n— from your layer ~/l @ abc1234 —\n\nmine"
+    parts = [
+        {"source": "package", "text": "The package's lines."},
+        {"source": "layer", "text": "mine", "path": "/l/shiftlead/entry.md", "commit": "abc1234", "root": "~/l"},
+    ]
+    async with LocalClient() as c:
+        s = await c.call(
+            "create", name="e", dir=str(tmp_path), adapter="ctxstub", start_context=lines, start_parts=parts
+        )
+        assert s["start_parts"] == parts and s["start_context"] == lines
+        assert ctxstub.launches[-1]["start_context"] == mail.start_context_file_text(lines)
+        await c.call("hook", session=s["id"], adapter_id="cc-p")
+        await c.call("kill", id=s["id"])
+        again = await c.call("create", name="e", dir=str(tmp_path), adapter="ctxstub", resume="cc-p")
+        assert again["start_parts"] == parts and again["start_context"] == lines
+        await c.call("kill", id=again["id"])
+        odd = await c.call(
+            "create", name="o", dir=str(tmp_path), adapter="ctxstub", start_context=lines,
+            start_parts=[*parts, {"source": "elsewhere", "text": "x"}],
+        )  # fmt: skip
+        assert odd["start_parts"] is None
+        await c.call("kill", id=odd["id"])
+        # no text, no parts: they head a text, and stand on nothing alone
+        bare = await c.call("create", name="n", dir=str(tmp_path), adapter="ctxstub", start_parts=parts)
+        assert bare["start_parts"] is None
+        await c.call("kill", id=bare["id"])

@@ -572,6 +572,9 @@ body.popped .page { padding: 10px 12px; } body.popped .termbox, body.popped .ter
 .kv dd.told { grid-column: 1 / -1; display: none; margin: 2px 0 4px; font-size: var(--t-small); line-height: 1.5; overflow-wrap: anywhere; color: var(--muted); }
 .kv dd:has(> details.toldfold[open]) + dd.told { display: block; }
 .kv dd.told p, .kv dd.told ul { margin: 0 0 6px; } .kv dd.told ul { padding-left: 16px; }
+/* each part's source above it (TD-1017): smaller and in italics, so it reads as a label and never as the text */
+.kv dd.told .toldhead { font-size: var(--t-cap); font-style: italic; color: var(--muted); margin: 8px 0 2px; }
+.kv dd.told .toldhead:first-child { margin-top: 0; }
 #entryline { white-space: normal; }  /* the note under Open a session wraps */
 /* §4.5a *Add entry…*: *Its layout* (TD-1190, built by TD-1197), the mockup AddEntry.dc.html. The dialog's 720px is
    its own: the other dialogs that share .maildlg keep 560px */
