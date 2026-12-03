@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5099",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-01T00:06:31.597365+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-2508 is already archived on main (Resolved 2026-12-01, fixed with TD-2574 in #5104), so the gate sweep's lift has nothing to lift; #5099 closed with a comment saying so.",
+   "by": "ao-shiftlead-job-pr-5099",
+   "to": "closed",
+   "head": "21b7c3f322e6ff70c2df5ad41fb3418b1076bb34",
+   "at": "2026-12-03T05:08:36Z"
+  }
+ ],
+ "closed_at": "2026-12-03T05:08:36Z",
+ "closed_holder": "ao-shiftlead-job-pr-5099"
 }
