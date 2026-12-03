@@ -2,22 +2,29 @@
  "id": "TD-2471",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2471",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2471",
  "pr": 5167,
- "entered_at": "2026-12-03T19:46:32Z",
+ "entered_at": "2026-12-03T19:50:12Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e1b0959014ff3fd99b0e1fb684d8ab701ac07651",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T19:46:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e1b0959014ff3fd99b0e1fb684d8ab701ac07651. The two-commit claim matches the code, and the _defs_lock fix holds: the new test failed 9/15 runs with the lock removed, 0/15 with it; test_logins.py + test_login_verbs.py pass (53). One finding, blocking: docs/design/4.2b-tools.md (~l.344-347) newly says the host agent commits logins.yml after each of its own writes 'one git at a time with the home's other commits' (and so it is never committed later as edited by hand). Only the RPC verbs' write (agent_logins._login_write) takes _defs_lock. The host agent's tools-read join (tools.py:247 -> _write_moves -> logins.update -> defs.commit, l.305-320) commits outside it, and this PR's own TD-2690 says that commit can collide, be lost and be committed later as edited by hand. Fix: scope the sentence to what the code does (a verb's write is one git at a time; the tools read's join is not yet, TD-2690), and correct the same claim in the PR body; or put that write under the lock here and close TD-2690.",
+   "by": "ao-shiftlead-review-td-2471",
+   "to": "build",
+   "head": "e1b0959014ff3fd99b0e1fb684d8ab701ac07651",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2471",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T19:47:22Z",
+    "ended": "2026-12-03T19:50:12Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 494941,
+      "cache_write": 76782,
+      "input": 14,
+      "output": 4971,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4559
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T19:50:12Z"
   }
  ],
  "intent": null,
