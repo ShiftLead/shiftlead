@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2471",
+ "holder": null,
  "branch": "build-td-2471",
  "pr": 5167,
  "entered_at": "2026-12-03T20:16:28Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "7444573b2c507dc1ef56915ac0d192d86d1c5b79",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "7444573b2c507dc1ef56915ac0d192d86d1c5b79",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T20:16:28Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 7444573b2 (precheck green on it). Done when holds: \u00a74.2b and the code agree a verb's join that moves a reserve makes two commits, logins: (logins.yml, made inside logins.update under _defs_lock) then settings: (settings.yml alone, from _after_reserve_move via _commit_defs). Every login verb writes through _login_write; the only logins.yml writers outside it are the tools read (tools._write_moves, as the text now says, TD-2690), ao host up (a node's home, untracked) and the switch-over (host agent stopped, \u00a74.9). No deadlock: _defs_lock is never held when _login_write is entered, the edit callbacks take no asyncio lock, and the tools read's thread holds only logins._LOCK. The verb's logins: commit cannot meet the read's, both being under logins._LOCK, so 'never later as edited by hand' holds for a verb's logins write. TD-2692's claim checked: only agent_logins calls move_reserve. Two non-blocking findings, both read from the code, not run. (1) The new test pins the two commits but not the lock: nothing in it forces a _commit_defs to overlap the logins write, so it only fails by chance without the lock (I agree with the review's finding; a test holding agent._defs_lock across a login verb would pin it). (2) \u00a74.2b's last new sentence is narrower than the code: when the tools read's logins: commit meets a _commit_defs on git's lock either may lose, so a verb's settings: commit for a moved reserve can be the one lost; and a lost logins change is committed by whichever comes first, the hand-edit tick or the next logins: commit under that commit's own message, not only as 'edited by hand'. TD-2690 already carries the cure.",
+   "by": "ao-shiftlead-protected-read-td-2471",
+   "to": "merge",
+   "head": "7444573b2c507dc1ef56915ac0d192d86d1c5b79",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2471",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T20:17:57Z",
+    "ended": "2026-12-03T20:20:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 734425,
+      "cache_write": 92573,
+      "input": 18,
+      "output": 6322,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3513
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:20:35Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2471": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7444573b2c507dc1ef56915ac0d192d86d1c5b79",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
