@@ -148,6 +148,19 @@ def test_each_branch_that_has_not_landed_is_kept_with_its_why(repo, forge):
     assert not got.deleted and exists(repo, "pushed") and pushed
 
 
+def test_a_branch_used_again_after_its_merge_is_kept_while_the_merged_prs_head_is_not_its_tip(repo, forge):
+    first = branch(repo, "again", "a1")
+    merge = land_squash(repo, "again")
+    git(repo, "fetch", "-q", "origin")
+    git(repo, "checkout", "-q", "again")
+    later = commit(repo, "a2")
+    git(repo, "checkout", "-q", "main")
+    forge["again"] = [pr(10, first, merge)]
+    got = run(repo)
+    assert kept(got) == {"again": "not landed: 2 commits"}
+    assert not got.deleted and exists(repo, "again") and git(repo, "rev-parse", "again") == later
+
+
 def test_a_squash_merged_head_with_a_commit_only_in_its_reflog_is_kept(repo, forge):
     git(repo, "checkout", "-q", "--no-track", "-b", "amended", "origin/main")
     commit(repo, "a")
