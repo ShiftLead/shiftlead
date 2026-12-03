@@ -60,7 +60,9 @@ def test_groom_is_due_first_then_on_its_interval_and_on_a_press_never_while_a_pr
     now = datetime(2026, 12, 3, 12, tzinfo=UTC)
     assert prefs_groom.groom_cause("7d", now, {}) == {"by": "groom", "groom": "first"}, "the seed, at once"
     assert prefs_groom.groom_cause("off", now, {}) is None, "off is never, the first pass too"
-    done = {"concluded": "2026-12-01T12:00:00Z"}
+    # read from the director's own passes (`groomed`): an interview's conclusion is no groom pass, so the seed stands
+    assert prefs_groom.groom_cause("7d", now, {"concluded": "2026-12-02T12:00:00Z"})["groom"] == "first"
+    done = {"groomed": "2026-12-01T12:00:00Z"}
     assert prefs_groom.groom_cause("7d", now, done) is None, "two days of seven"
     assert prefs_groom.groom_cause("7d", now + timedelta(days=5), done) == {
         "by": "groom",
@@ -70,7 +72,7 @@ def test_groom_is_due_first_then_on_its_interval_and_on_a_press_never_while_a_pr
     pressed = {**done, "groom_now": "2026-12-02T09:00:00Z"}
     assert prefs_groom.groom_cause("off", now, pressed) == {"by": "groom", "groom": "2026-12-02T09:00:00Z"}
     # a press the pass's conclusion came after is spent
-    assert prefs_groom.groom_cause("off", now, {**pressed, "concluded": "2026-12-02T10:00:00Z"}) is None
+    assert prefs_groom.groom_cause("off", now, {**pressed, "groomed": "2026-12-02T10:00:00Z"}) is None
     standing = {**pressed, "proposal": {"why": "x"}}
     assert prefs_groom.groom_cause("7d", now + timedelta(days=30), standing) is None, "never while one stands"
 
@@ -263,14 +265,14 @@ async def test_a_remembered_answer_reaches_the_director_and_outlives_aging_until
         # read long ago: an ordinary copy ages out, the remembered one is kept
         old = (datetime.now(UTC) - timedelta(days=3)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
         for e in agent.sessions[d].inbox:
-            e.read_at = old
+            e.read_at = e.at = old
         plain_copy = MailEntry(id="m-plainold", from_=w, to=[d], at=old, kind="note", text="fyi", read_at=old)
         agent.sessions[d].inbox.append(plain_copy)
         await agent._sweep_mail(datetime.now(UTC))
         ids = [e.id for e in agent.sessions[d].inbox]
         assert mid in ids and "m-plainold" not in ids
         # a pass concludes: the next sweep lets it age as any read entry does
-        prefs_groom.propose(PROPOSED, "1 added", d)
+        prefs_groom.propose(PROPOSED, "1 added", d, director=True)
         prefs_groom.conclude("discarded")
         assert (await person.call("host"))["prefs"]["remembered"] == 0
         await agent._sweep_mail(datetime.now(UTC))
@@ -287,3 +289,163 @@ def test_the_state_file_is_json_and_a_proposal_without_its_file_does_not_stand(t
     assert json.loads(prefs_groom.state_file().read_text())["proposal"]["why"] == "1 added"
     prefs_groom.proposed_file().unlink()
     assert "proposal" not in prefs_groom.read() and prefs_groom.standing() is None
+
+
+# -- review of #5163 --------------------------------------------------------------------------------------------
+
+
+async def test_a_remembered_answer_that_comes_while_a_proposal_stands_waits_for_the_next_pass(agent, tmp_path):
+    """Release only what the concluding pass could have read: copies older than the director's own proposal; an
+    answer ticked while it waits, and every one at an interview's conclusion, reaches the next pass."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        w = await _make(person, tmp_path, "w", team="ao-grind")
+        d = await _make(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
+        own = await _make(person, tmp_path, "mine", unattended=False, supervised=False)
+        tl = await _make(person, tmp_path, "tl", team="ao-grind")
+        async with (
+            LocalClient(caller=w) as wc,
+            LocalClient(caller=tl) as tc,
+            LocalClient(caller=d) as dc,
+            LocalClient(caller=own) as oc,
+        ):
+            q = (await wc.call("msg", to=tl, text="rename the flag?", kind="ask"))["entry"]
+            await tc.call("pass_up", id=q["id"], recommend="keep it")
+            await dc.call("prefs_propose", text=PROPOSED, why="1 added; gaps: names")
+            await dc.call("pass_up", id=q["id"], recommend="keep it", question="Should the flag keep its name?")
+            await person.call("msg", reply_to=q["id"], kind="reply", text="keep names stable", remember=True)
+            rd = agent.sessions[d]
+            old = (datetime.now(UTC) - timedelta(days=3)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+            # the proposal came before the answer: back both by the same three days, the order kept
+            state = prefs_groom.read()
+            state["proposal"]["at"] = (datetime.now(UTC) - timedelta(days=4)).isoformat().replace("+00:00", "Z")
+            prefs_groom._write(state)
+            for e in rd.inbox:
+                e.read_at = e.at = old
+            at = prefs_groom.standing()["at"]
+            await person.call("prefs_discard", at=at)
+            assert prefs_groom.read()["read_before"] == at
+            assert (await person.call("host"))["prefs"]["remembered"] == 1, "the pass never saw it"
+            await agent._sweep_mail(datetime.now(UTC))
+            assert any(e.remember for e in rd.inbox)
+            # an interview's proposal ends no groom pass: it releases nothing, and the interval is not restarted
+            await oc.call("prefs_propose", text=PROPOSED, why="1 added; from the interview")
+            assert prefs_groom.read()["proposal"]["director"] is False
+            await person.call("prefs_discard", at=prefs_groom.standing()["at"])
+            assert prefs_groom.read()["read_before"] == at and (await person.call("host"))["prefs"]["remembered"] == 1
+            # the director's next pass, made after it came, releases it
+            await dc.call("prefs_propose", text=PROPOSED, why="1 added")
+            await person.call("prefs_discard")
+            assert (await person.call("host"))["prefs"]["remembered"] == 0
+            await agent._sweep_mail(datetime.now(UTC))
+            assert not any(e.remember for e in rd.inbox)
+        for sid in (w, d, own, tl):
+            await person.call("kill", id=sid)
+
+
+def test_an_interview_accept_before_any_director_pass_leaves_the_seed_due(tmp_path):
+    prefs_groom.propose(PROPOSED, "1 added; from the interview", "person")
+    prefs_groom.conclude("accepted")
+    state = prefs_groom.read()
+    assert state["concluded"] and "groomed" not in state and "read_before" not in state
+    assert prefs_groom.groom_cause("7d", datetime.now(UTC)) == {"by": "groom", "groom": "first"}
+
+
+def test_a_failed_commit_puts_the_persons_file_and_index_back(tmp_path):
+    up, clone, target = _layer(tmp_path)
+    hook = Path(_git(clone, "rev-parse", "--absolute-git-dir")) / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\necho 'hook says no' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    # a file Accept would create: gone again, nothing staged
+    with pytest.raises(prefs_groom.Refused, match="could not commit in .*: hook says no"):
+        prefs_groom.commit_to_layer(target, PROPOSED, "x")
+    assert not target.exists() and _git(clone, "status", "--porcelain") == ""
+    # a file that was there: its bytes back, the index HEAD's, so the next Accept is not refused for edits
+    hook.unlink()
+    target.parent.mkdir(exist_ok=True)
+    target.write_text("mine\n")
+    _git(clone, "add", "-A")
+    _git(clone, "commit", "-q", "-m", "mine")
+    _git(clone, "push", "-q")
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    with pytest.raises(prefs_groom.Refused, match="could not commit"):
+        prefs_groom.commit_to_layer(target, PROPOSED, "x")
+    assert target.read_text() == "mine\n" and _git(clone, "status", "--porcelain") == ""
+    hook.unlink()
+    sha = prefs_groom.commit_to_layer(target, PROPOSED, "x")
+    assert sha == _git(clone, "rev-parse", "HEAD") and target.read_text() == PROPOSED
+
+
+def test_an_unchanged_proposal_is_no_commit_whatever_else_the_clone_holds(tmp_path):
+    up, clone, target = _layer(tmp_path)
+    target.parent.mkdir()
+    target.write_text(PROPOSED)
+    _git(clone, "add", "-A")
+    _git(clone, "commit", "-q", "-m", "mine")
+    _git(clone, "push", "-q")
+    head = _git(clone, "rev-parse", "HEAD")
+    (clone / "untracked.md").write_text("not git's yet\n")  # nothing added to commit but untracked files present
+    assert prefs_groom.commit_to_layer(target, PROPOSED, "x") == head
+    (clone / "cadence-personal.md").write_text("# rules, edited\n")  # no changes added to commit
+    assert prefs_groom.commit_to_layer(target, PROPOSED, "x") == head
+    assert "M cadence-personal.md" in _git(clone, "status", "--porcelain"), "the other edit left as it was"
+
+
+async def test_accept_and_discard_name_their_proposal_and_conclude_that_one_alone(agent, tmp_path, monkeypatch):
+    await park_ticks(agent)
+    up, clone, target = _layer(tmp_path)
+    async with LocalClient() as person:
+        first = prefs_groom.propose(PROPOSED, "1 added", "person")
+        newer = prefs_groom.propose(PROPOSED + "- Newer.\n", "2 added", "person")
+        assert first["at"] != newer["at"]
+        for verb in ("prefs_accept", "prefs_discard"):
+            with pytest.raises(AgentError, match="a newer proposal replaced the one you pressed on"):
+                await person.call(verb, at=first["at"], **({"target": str(target)} if verb == "prefs_accept" else {}))
+        assert prefs_groom.standing()["why"] == "2 added" and not target.exists()
+        # one that lands while Accept's commit runs is not concluded with it: it stands for the person's press
+        real = prefs_groom.commit_to_layer
+
+        def slow(*a, **kw):
+            got = real(*a, **kw)
+            prefs_groom.propose(PROPOSED + "- Newest.\n", "3 added", "person")
+            return got
+
+        monkeypatch.setattr(prefs_groom, "commit_to_layer", slow)
+        got = await person.call("prefs_accept", target=str(target), at=newer["at"])
+        assert got["concluded"] is None and target.read_text() == PROPOSED + "- Newer.\n"
+        assert prefs_groom.standing()["why"] == "3 added"
+
+
+async def test_remember_this_on_an_orphaned_question_is_refused_not_dropped(agent, tmp_path, monkeypatch):
+    from shiftlead.ui.app import remember_ok
+
+    assert remember_ok({"passes": [{"to": "director", "by": "tl"}]})
+    assert not remember_ok({"passes": [{"to": "director", "by": "tl"}], "orphaned": {"repo": "r"}})
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        w = await _make(person, tmp_path, "w", team="ao-grind")
+        d = await _make(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
+        tl = await _make(person, tmp_path, "tl", team="ao-grind")
+        async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc, LocalClient(caller=d) as dc:
+            q = (await wc.call("msg", to=tl, text="rename the flag?", kind="ask"))["entry"]
+            await tc.call("pass_up", id=q["id"], recommend="keep it")
+            await dc.call("pass_up", id=q["id"], recommend="keep it", question="Should the flag keep its name?")
+        for e in agent.person_inbox:
+            if e.id == q["id"]:
+                e.orphaned = {"repo": str(tmp_path), "ref": "TD-1", "name": "w", "how": "closed"}
+        with pytest.raises(AgentError, match="Remember this is not kept on it"):
+            await person.call("msg", reply_to=q["id"], kind="reply", text="keep names stable", remember=True)
+        for sid in (w, d, tl):
+            await person.call("kill", id=sid)
+
+
+async def test_the_interview_is_the_persons_own(agent, tmp_path):
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        w = await _make(person, tmp_path, "w", team="ao-grind")
+        async with LocalClient(caller=w) as wc:
+            with pytest.raises(AgentError, match="a person's own act"):
+                await wc.call("prefs_interview", prompt="interview")
+        assert "prefs_interview" in mail.PERSON_ONLY
+        await person.call("kill", id=w)

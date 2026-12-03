@@ -2,15 +2,19 @@
 *Remember this*, *The interview*; §6 rule 3 `groom`; TD-657, built by TD-663).
 
 A proposal is this install's state, not the person's text: `~/.shiftlead/preferences.proposed.md`, one at a time, a
-newer replacing it, beside `~/.shiftlead/preferences.groom.json` — `{proposal: {why, at, by}, concluded, concluded_how,
-last_why, groom_now}`: the proposal's `--why`, when and by whom it came; when and how the last groom pass concluded
-(the person's Accept or Discard) and the `--why` it concluded, whose gaps the interview asks about; and the last
-**Groom now** press. The director's `groom` cause is read from both (`groom_cause`), and **Accept** moves
-the proposal over the person's agent-cadence layer's `shiftlead/preferences.md` and commits it there, never pushing
+newer replacing it, beside `~/.shiftlead/preferences.groom.json` — `{proposal: {why, at, by, director}, concluded,
+concluded_how, last_why, groomed, read_before, groom_now}`: the proposal's `--why`, when and by whom it came, and
+whether the director seat made it; when and how the last proposal concluded (the person's Accept or Discard) and the
+`--why` it concluded, whose gaps the interview asks about; when the last of the director's own passes concluded
+(`groomed`, which the interval and the seed are read from — an interview's proposal concludes no groom pass) and when
+that pass proposed (`read_before`: the remembered answers it could have read are the ones that came before it); and the
+last **Groom now** press. The director's `groom` cause is read from both (`groom_cause`), and **Accept** moves the
+proposal over the person's agent-cadence layer's `shiftlead/preferences.md` and commits it there, never pushing
 (`commit_to_layer`, *The home commits, the person pushes*)."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -90,8 +94,9 @@ def standing() -> dict[str, Any] | None:
     return {**got, "path": str(proposed_file()), "text": text}
 
 
-def propose(text: str, why: str, by: str) -> dict[str, Any]:
-    """Keep `text` as the proposal, replacing any standing one (§4.9b: one at a time, a newer replacing it)."""
+def propose(text: str, why: str, by: str, director: bool = False) -> dict[str, Any]:
+    """Keep `text` as the proposal, replacing any standing one (§4.9b: one at a time, a newer replacing it); `director`
+    when the director seat made it, so its conclusion is a groom pass's."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("a proposal is the whole preferences file, and this one is empty")
     if len(text.encode()) > TEXT_CAP:
@@ -107,24 +112,49 @@ def propose(text: str, why: str, by: str) -> dict[str, Any]:
         paths.home().mkdir(parents=True, exist_ok=True)
         _atomic_write(proposed_file(), text if text.endswith("\n") else text + "\n")
         doc = read()
-        doc["proposal"] = {"why": line, "at": _now(), "by": by}
+        doc["proposal"] = {"why": line, "at": _now(), "by": by, "director": bool(director)}
         _write(doc)
     return doc["proposal"]
 
 
-def conclude(how: str) -> str:
-    """End the groom pass (§4.9b: Accept or Discard concludes it): the proposal goes, and `concluded` is now, which
-    releases the remembered answers it read (`kept_remembered`) and starts the interval again. Returns the stamp."""
+class Moved(Exception):
+    """The proposal a press named is no longer the one standing: a newer replaced it, or it is gone."""
+
+
+def conclude(how: str, at: str | None = None) -> str:
+    """Conclude the proposal (§4.9b: Accept or Discard concludes it) — the one proposed at `at`, where the press named
+    it, and never a newer one that replaced it meanwhile (`Moved`, which leaves the newer standing): its file goes,
+    and `concluded` is now. Where the director seat made it, that ends a groom pass: `groomed` is now, which starts
+    the interval again, and `read_before` is when it proposed, which releases the remembered answers that came before
+    it — the ones the pass could have read (`kept_remembered`). An interview's proposal ends no groom pass and
+    releases nothing. Returns the stamp."""
     with _LOCK:
         doc = read()
+        was = doc.get("proposal")
+        if at is not None and (not isinstance(was, dict) or str(was.get("at") or "") != str(at)):
+            raise Moved("a newer proposal replaced the one you pressed on: read it, then Accept or Discard it")
         proposed_file().unlink(missing_ok=True)
-        was = doc.pop("proposal", None)
+        doc.pop("proposal", None)
+        stamp = _now()
         if isinstance(was, dict) and was.get("why"):
             doc["last_why"] = was["why"]  # the gaps it named, which the interview asks about (§4.9b *The interview*)
-        doc["concluded"] = _now()
+        if isinstance(was, dict) and was.get("director"):
+            doc["groomed"] = stamp
+            if was.get("at"):
+                doc["read_before"] = str(was["at"])
+        doc["concluded"] = stamp
         doc["concluded_how"] = how
         _write(doc)
-    return doc["concluded"]
+    return stamp
+
+
+def concluded_only(how: str, at: str) -> str | None:
+    """`conclude` for the proposal proposed at `at` alone, None (concluding nothing) where a newer one replaced it —
+    Accept's end, after a commit that took a while: the newer stays for the person's press (§4.9b)."""
+    try:
+        return conclude(how, at)
+    except Moved:
+        return None
 
 
 def groom_now() -> str:
@@ -149,36 +179,38 @@ def every(text: str) -> timedelta | None:
 def groom_cause(groom: str, now: datetime, doc: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """The director's `groom` cause (§6 rule 3), `{by: groom, groom: <since>}` keyed by when it came due, so a fill is
     once per due and a press of **Groom now** is a new cause; None while a proposal stands (a pass that proposed is not
-    filled again until Accept or Discard concludes it). Due: at a press made after the last conclusion; with none ever
-    concluded, at once (`first`, the seed); else once `groom` has passed since the last conclusion — never with
-    `groom: off` but on a press."""
+    filled again until Accept or Discard concludes it). Read from the director's own passes (`groomed`), never an
+    interview's: due at a press made after the last pass concluded; with none ever concluded, at once (`first`, the
+    seed); else once `groom` has passed since the last pass concluded — never with `groom: off` but on a press."""
     doc = read() if doc is None else doc
     if isinstance(doc.get("proposal"), dict):
         return None
-    concluded = _parse(doc.get("concluded"))
+    groomed = _parse(doc.get("groomed"))
     pressed = _parse(doc.get("groom_now"))
-    if pressed is not None and (concluded is None or pressed > concluded):
+    if pressed is not None and (groomed is None or pressed > groomed):
         return {"by": "groom", "groom": str(doc["groom_now"])}
     span = every(groom)
     if span is None:
         return None
-    if concluded is None:
+    if groomed is None:
         return {"by": "groom", "groom": "first"}
-    if now - concluded >= span:
-        return {"by": "groom", "groom": str(doc["concluded"])}
+    if now - groomed >= span:
+        return {"by": "groom", "groom": str(doc["groomed"])}
     return None
 
 
-def concluded_at(doc: dict[str, Any] | None = None) -> datetime | None:
-    """When the last groom pass concluded, None before the first."""
-    return _parse((read() if doc is None else doc).get("concluded"))
+def read_before(doc: dict[str, Any] | None = None) -> datetime | None:
+    """When the director's last concluded pass proposed, None before the first: a remembered copy that came before it
+    is one that pass could have read."""
+    return _parse((read() if doc is None else doc).get("read_before"))
 
 
-def kept_remembered(at: str, concluded: datetime | None) -> bool:
-    """A remembered copy at `at` is kept in the director's inbox until a pass concludes after it (§4.9b
-    *Remember this*): one that came after the last conclusion, or with none yet."""
+def kept_remembered(at: str, before: datetime | None) -> bool:
+    """A remembered copy at `at` is kept in the director's inbox until a groom pass that could have read it concludes
+    (§4.9b *Remember this*): kept unless it came before the proposal of the director's last concluded pass. Compared
+    to the second, as mail is stamped, so one that came in the proposal's own second is kept for the next pass."""
     when = _parse(at)
-    return concluded is None or when is None or when > concluded
+    return before is None or when is None or when >= before.replace(microsecond=0)
 
 
 # -- the layer clone: the home commits, the person pushes (§4.9b, TD-1009 Q2b) -------------------------------------
@@ -249,17 +281,50 @@ def commit_to_layer(target: Path, text: str, why: str) -> str:
         raise Refused(f"could not read {name}'s status")
     if dirty:
         raise Refused(f"preferences.md has edits not committed in {name}: commit or discard them first")
+    try:
+        before: bytes | None = target.read_bytes()
+    except FileNotFoundError:
+        before = None
+    except OSError as e:
+        raise Refused(f"could not read {_tilde(target)}: {e}") from None
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
     message = f"preferences: {why}" if why else "preferences: groomed"
-    for args in (("add", "--", rel), ("commit", "-q", "-m", message, "--only", "--", rel)):
+    try:
+        target.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+        _step(root, name, "add", "--", rel)
         try:
-            cp = _git(root, *args)
+            same = _git(root, "diff", "--cached", "--quiet", "--", rel).returncode == 0
         except (OSError, subprocess.TimeoutExpired) as e:
             raise Refused(f"could not commit in {name}: {e}") from None
-        if cp.returncode != 0:
-            words = (cp.stderr.strip() or cp.stdout.strip()).splitlines()
-            if args[0] == "commit" and "nothing to commit" in cp.stdout + cp.stderr:
-                return _ok(root, "rev-parse", "HEAD") or ""  # the proposal was the file as it stood
-            raise Refused(f"could not commit in {name}: {(words or ['git ' + args[0] + ' failed'])[-1]}")
+        if not same:  # else the proposal was the file as it stood: nothing to commit, HEAD is the answer
+            _step(root, name, "commit", "-q", "-m", message, "--only", "--", rel)
+    except BaseException:
+        _put_back(root, rel, target, before)  # a failed Accept leaves the person's file and index as they were
+        raise
     return _ok(root, "rev-parse", "HEAD") or ""
+
+
+def _step(root: Path, name: str, *args: str) -> None:
+    """One git write of Accept's, refused naming git's last line where it fails."""
+    try:
+        cp = _git(root, *args)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Refused(f"could not commit in {name}: {e}") from None
+    if cp.returncode != 0:
+        words = (cp.stderr.strip() or cp.stdout.strip()).splitlines()
+        raise Refused(f"could not commit in {name}: {(words or ['git ' + args[0] + ' failed'])[-1]}")
+
+
+def _put_back(root: Path, rel: str, target: Path, before: bytes | None) -> None:
+    """Undo Accept's write after a failure (a hook, a missing identity, a signing that failed): the index entry back
+    to HEAD's — the file was clean before the write, so HEAD's is what it held — and the file to its bytes, or gone
+    where Accept created it."""
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        _git(root, "reset", "-q", "--", rel)
+    try:
+        if before is None:
+            target.unlink(missing_ok=True)
+        else:
+            target.write_bytes(before)
+    except OSError:
+        pass

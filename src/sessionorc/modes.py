@@ -55,9 +55,9 @@ from sessionorc.mail import as_person, self_decide_refusal
 # sent from the home.
 # **`ci_rerun`** (§4.5a *Inbox row: CI not starting*, TD-687): the spells and readings it names are the home's,
 # and the spell it writes is on the home's `host` record.
-# **`prefs_propose`**, **`prefs_accept`**, **`prefs_discard`**, **`prefs_groom`** (§4.9b *Grown and groomed*,
-# TD-663): the proposal and the groom state are the home's files, and Accept commits in the home's reading of the
-# person's layer clone.
+# **`prefs_propose`**, **`prefs_accept`**, **`prefs_discard`**, **`prefs_groom`**, **`prefs_interview`** (§4.9b
+# *Grown and groomed*, TD-663): the proposal and the groom state are the home's files, Accept commits in the home's
+# reading of the person's layer clone, and the interview runs in the home directory.
 # **`keep`** (§4.9 *A team's size*, TD-1164): clears `run_only`, which the home owns, on the record and in
 # the launch record the home holds.
 HOME_EDITS = frozenset(
@@ -101,6 +101,7 @@ HOME_EDITS = frozenset(
         "prefs_accept",
         "prefs_discard",
         "prefs_groom",
+        "prefs_interview",
     }
 )
 # The mailbox lives at the home (§4.4a: mail goes to one place). Reading it is refused with the

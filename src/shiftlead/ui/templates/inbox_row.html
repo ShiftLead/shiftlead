@@ -1541,8 +1541,8 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="st">nothing changes in your file until you accept it · the home commits, you push</span>
   <span class="grow"></span>
   {%- if e.path %}{% set ed = editor_file_link(e.path, folder=False) %}{% if ed %}{% from "file_link.html" import file_link %}{{ file_link(ed, "Open file", "open the proposal in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}
-  <button class="btn sm" data-act="prefs_discard" data-id="person" title="{{ help_title('prefs-discard') }}">Discard</button>
-  <button class="btn sm primary" data-act="prefs_accept" data-id="person" title="{{ help_title('prefs-accept') }}">Accept</button>
+  <button class="btn sm" data-act="prefs_discard" data-id="person" data-at="{{ e.at }}" title="{{ help_title('prefs-discard') }}">Discard</button>
+  <button class="btn sm primary" data-act="prefs_accept" data-id="person" data-at="{{ e.at }}" title="{{ help_title('prefs-accept') }}">Accept</button>
 </div>
 {%- endmacro %}
 

@@ -2012,6 +2012,8 @@
       if (action === "promote") body = { repo: b.dataset.repo };
       // design §4.5a **Inbox row: CI not starting** (TD-687): **Re-run**, the person's own, with the account alone
       if (action === "ci_rerun") body = { owner: b.dataset.owner };
+      // §4.9b (review of #5163): Accept and Discard name the proposal they were pressed on, by when it came
+      if ((action === "prefs_accept" || action === "prefs_discard") && b.dataset.at) body = { at: b.dataset.at };
       // design §4.5a **Inbox row: team start** (§6 rule 8, TD-227): **Dismiss** is `clear_work` with the
       // team alone; **Start** is the team card's Start — the same route, its refusal in its own words
       if (action === "clear_work") body = { team: b.dataset.team };

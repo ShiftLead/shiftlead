@@ -278,6 +278,7 @@ PERSON_ONLY = frozenset(
         "prefs_accept",
         "prefs_discard",
         "prefs_groom",
+        "prefs_interview",
     }
 )
 

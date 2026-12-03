@@ -1576,6 +1576,13 @@ class MailMixin:
                     raise RpcError("that is not one of the suggested answers, word for word (design §4.10)")
                 if _lifting is not None or _dry or lift_first is not None:  # never the orphan road from a lift
                     raise RpcError(f"{reply_to}'s asker is gone (design §4.10)")
+                if remember:
+                    # its answer goes to the board and the reference's holders, never the director: said, not dropped
+                    # (§4.9b *Remember this*, review of #5163)
+                    raise RpcError(
+                        f"{reply_to}'s asker is gone, so its answer goes to the board and reaches no director: "
+                        "Remember this is not kept on it — answer without the tick (design §4.9b *Remember this*)"
+                    )
                 return await self._answer_orphan(replied, text, "replied", answer)
             if not named and replied.answered:
                 # A reply to an *answered for you* FYI (§4.9b) — the Overrule path — goes to the

@@ -3580,7 +3580,8 @@ def cmd_prefs(args: argparse.Namespace) -> int:
         if isinstance(got["proposal"], dict):
             prop = got["proposal"]
             print(f"proposed {prop.get('at') or ''}: {prop.get('why') or ''} — {prefs_groom.proposed_file()}")
-            print("  ao prefs accept · ao prefs discard")
+            at = prop.get("at") or ""
+            print(f"  ao prefs accept --at {at} · ao prefs discard --at {at}")
 
     return emit(args, got, prose)
 
@@ -3588,7 +3589,8 @@ def cmd_prefs(args: argparse.Namespace) -> int:
 def cmd_prefs_verb(args: argparse.Namespace) -> int:
     """`ao prefs groom|interview|accept|discard|propose` (design §4.7, §4.9b *Grown and groomed*, TD-663): the first
     four a person's own, refused to a session as `set_settings` is; `propose <file> --why "<line>"` the director
-    seat's and a session the person started by hand."""
+    seat's and a session the person started by hand. `accept` and `discard` take `--at <when>`, the proposal `ao
+    prefs` printed, refused where a newer replaced it; without it, the one standing."""
     verb = args.verb
     if verb == "propose":
         if not args.file or not args.why:
@@ -3601,33 +3603,27 @@ def cmd_prefs_verb(args: argparse.Namespace) -> int:
         return emit(args, got, lambda: print(f"proposed: {got['proposal']['why']} — the person's Inbox shows it"))
     if args.file or args.why:
         raise AgentError(f"ao prefs {verb} takes no file and no --why")
+    at = {"at": args.at} if getattr(args, "at", None) else {}
+    if at and verb not in ("accept", "discard"):
+        raise AgentError(f"ao prefs {verb} takes no --at: it names the proposal accepted or discarded")
     if verb == "groom":
         got = call_sync("prefs_groom")
         return emit(args, got, lambda: print(got.get("waits") or "the director is due to groom at its next tick"))
     if verb == "discard":
-        got = call_sync("prefs_discard")
+        got = call_sync("prefs_discard", **at)
         return emit(args, got, lambda: print("discarded: the groom pass is concluded"))
     if verb == "accept":
         mine, why = prefs_mod.own()
-        got = call_sync("prefs_accept", **({"target": str(mine)} if mine is not None else {}))
+        got = call_sync("prefs_accept", **at, **({"target": str(mine)} if mine is not None else {}))
         return emit(
             args,
             got,
             lambda: print(f"committed {str(got.get('committed') or '')[:12]} in {got['path']}: push it when you will"),
         )
-    # interview: the person's own interactive session in the home directory (§4.9b *The interview*)
-    new = build_parser().parse_args(
-        [
-            *(["--json"] if args.json else []),
-            "new",
-            "interview",
-            "-d",
-            str(paths.home()),
-            "--prompt",
-            prefs_mod.interview_prompt(),
-        ]
-    )
-    return cmd_new(new)
+    # interview: the person's own interactive session in the home directory (§4.9b *The interview*), refused to a
+    # session by the home (`prefs_interview` is person-only)
+    got = call_sync("prefs_interview", prompt=prefs_mod.interview_prompt())
+    return emit(args, got, lambda: print(f"{got['id']}  ({got.get('dir')})\nattach: tmux attach -t {got['id']}"))
 
 
 def cmd_control(args: argparse.Namespace) -> int:
@@ -7171,6 +7167,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("file", nargs="?", help="propose: the proposed preferences file")
     p.add_argument("--why", help='propose: one line, "<n added, m merged, k dropped; the gaps>"')
+    p.add_argument("--at", help="accept, discard: the proposal's time as ao prefs prints it; refused if a newer came")
     p.set_defaults(fn=cmd_prefs)
 
     p = add("settings", help="the home's settings.yml, each key with what it makes today (design §5)")

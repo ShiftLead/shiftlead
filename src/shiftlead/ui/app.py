@@ -582,6 +582,8 @@ def remember_ok(e: Mapping[str, Any]) -> bool:
     """Whether the person's reply to this entry may carry **Remember this** (§4.9b *Remember this*, §4.5a *Inbox row:
     passed up*, TD-663): a question whose `passes` name the director — a pass to a seat, which only the director takes
     — or an *answered for you* row the director answered (its `answered.level`); the home checks it again."""
+    if e.get("orphaned"):
+        return False  # its answer goes to the board and the holders, never the director: the home refuses the tick
     passes = e.get("passes") if isinstance(e.get("passes"), list) else []
     if any(isinstance(p, Mapping) and str(p.get("to") or "person") != "person" for p in passes):
         return True
@@ -7041,14 +7043,21 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     raise HTTPException(409, "no claude-code login was used here yet: start a session on one first")
                 more["login"] = str(login)
             prompt = await asyncio.to_thread(prefs_mod.interview_prompt)
-            s = await call(
-                "create", name="interview", dir=str(paths.home()), adapter="claude-code", prompt=prompt, **more
-            )
+            s = await call("prefs_interview", prompt=prompt, **more)  # the person's own (§4.9b, review of #5163)
             return JSONResponse({"ok": True, "id": s["id"], "name": s.get("name")})
         if action in ("prefs_accept", "prefs_discard", "prefs_groom"):
             # design §4.5a **Inbox row: preferences proposed** and the Director card's **Groom now** (§4.9b, TD-663):
-            # the person's own; Accept's refusal (an edit not committed, a clone behind) is the row's error line
-            got = await call(action)
+            # the person's own; Accept's refusal (an edit not committed, a clone behind) is the row's error line.
+            # Accept and Discard name the proposal pressed on (`at`), and Accept the person's layer file as `ao prefs
+            # accept` reads it, so it needs no director record (review of #5163)
+            from shiftlead import prefs as prefs_mod
+
+            more = {"at": str(body["at"])} if action != "prefs_groom" and body.get("at") else {}
+            if action == "prefs_accept":
+                mine, _why = await asyncio.to_thread(prefs_mod.own)
+                if mine is not None:
+                    more["target"] = str(mine)
+            got = await call(action, **more)
             return JSONResponse({"ok": True, **got})
         if action == "clear_work":
             # design §4.5a **Inbox row: team start** (§6 rule 8, TD-227): **Dismiss** — `clear_work`,

@@ -1931,14 +1931,15 @@ class InboxMixin:
         if len(kept) != len(self.person_inbox):
             self.person_inbox = kept
             self.person_store.save(kept)
-        concluded = prefs_groom.concluded_at()  # a remembered answer waits for the next groom pass (§4.9b, TD-663)
+        # a remembered answer waits for a groom pass that could have read it (§4.9b *Remember this*, TD-663)
+        before = prefs_groom.read_before()
         for r in self._graph().values():
             dead_since = r.since if r.state in ("exited", "closed") else None
             director = (r.seat or {}).get("trigger") == "prompt" and not r.builtin
             inbox = [
                 e
                 for e in r.inbox
-                if (director and e.remember and prefs_groom.kept_remembered(e.at, concluded))
+                if (director and e.remember and prefs_groom.kept_remembered(e.at, before))
                 or self._keep(e, now, inbox=True, dead_since=dead_since)
             ]
             outbox = [e for e in r.outbox if self._keep(e, now, inbox=False)]
