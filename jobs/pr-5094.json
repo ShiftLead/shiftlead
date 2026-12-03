@@ -1,0 +1,21 @@
+{
+ "id": "pr-5094",
+ "kind": "sweep",
+ "seat": "unheld-pull-requests",
+ "object": "5094",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-shiftlead-job-pr-5094",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-11-30T17:58:17.890133+00:00",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "person_line": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
+}
