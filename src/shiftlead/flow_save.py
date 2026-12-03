@@ -289,8 +289,9 @@ def _row(name: str, place: str, d: Path, root: Path | None = None) -> dict[str, 
 
 def listing(roots: Iterable[str | Path]) -> dict[str, Any]:
     """What the Flows page draws (§4.9c): the format-3 built-ins, then the person's flows, then each repo's, with the
-    models and briefs its picks offer. A first-shape flow has no `doc` and is shown read-only; a shadowed one is left
-    out, since no team can run it."""
+    models and briefs its picks offer, and `in_use`, whether the cut-over has made the format-3 flows the ones teams
+    run (TD-2467): until it has, the page tags a built-in and the person's own *not yet in use*. A first-shape flow
+    has no `doc` and is shown read-only; a shadowed one is left out, since no team can run it."""
     where = [Path(r).expanduser() for r in roots]
     rows = [_row(name, "builtin", flow3.PACKAGE_DIR / name) for name in flow3.BUILTIN]
     org = (paths.home() / "flows").resolve()
@@ -305,6 +306,7 @@ def listing(roots: Iterable[str | Path]) -> dict[str, Any]:
         rows.append(row)
     return {
         "flows": rows,
+        "in_use": flow3.in_use(),
         "models": list(flow3.model_families()),
         "briefs": {kind: flow3.offered(kind) for kind in briefs.KINDS},
         "max_moves": flow3.MAX_MOVES,

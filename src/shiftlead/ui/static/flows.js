@@ -297,7 +297,8 @@
     const f = cur(), main = document.getElementById("flmain");
     if (!f) { main.innerHTML = '<p class="note">No flow to show.</p>'; return; }
     const ro = !editable(f), c = S.check || { problems: [] }, n = c.problems.length;
-    const tag = f.place === "builtin" ? "built in · not yet in use" : f.place === "repo" ? `${f.repo}'s · read-only` : f.doc ? "yours · not yet in use" : "first shape · read-only";
+    const later = data.in_use ? "" : " · not yet in use";  // the cut-over's marker, read by `flow_save.listing` (TD-2467)
+    const tag = f.place === "builtin" ? `built in${later}` : f.place === "repo" ? `${f.repo}'s · read-only` : f.doc ? `yours${later}` : "first shape · read-only";
     let h = '<div class="flhead">';
     h += ro || f.version ? `<span class="flname mono">${esc(f.name)}</span>` : `<input class="input flname mono" id="fname" data-fl="fname" value="${esc(f.name)}" aria-label="Flow name">`;
     h += `<span class="fltag">${esc(tag)}</span><span class="act">`;

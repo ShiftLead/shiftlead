@@ -220,3 +220,38 @@ def test_the_page_across_presses_saves_what_it_shows_and_keeps_a_flows_wiring(tm
     assert got["dot"] and got["save_off_failing"] and got["dot_gone"]
     assert got["renamed"] and "another stage or audit has this name" in got["said"]
     assert got["walk_fresh"]
+
+
+# `flows.js` drawn under node from a read whose `in_use` the test sets: the head's tag, as the person sees it.
+FLOWS_TAG = r"""
+const fs = require("fs");
+const els = {};
+const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", hidden: false, dataset: {}, on: {},
+  addEventListener(t, f) { this.on[t] = f; } });
+const doc = { format: 3, name: "one", stages: [{ name: "Build", does: "build", model: "opus", takes: "any", "work-pushed": "merge" }] };
+el("flowsdata").textContent = JSON.stringify({ in_use: process.argv[3] === "1", flows: [{ name: "one", place: "own", version: "v1", text: "t", problems: [], info: [], doc }], models: ["opus"], briefs: {} });
+global.document = { getElementById: el };
+global.fetch = async () => ({ ok: true, json: async () => ({ problems: [], info: [], text: "t" }) });
+eval(fs.readFileSync(process.argv[2], "utf8"));
+setTimeout(() => console.log((el("flmain").innerHTML.match(/class="fltag">([^<]*)</) || [])[1]), 260);
+"""  # noqa: E501
+
+
+def test_the_pages_read_says_whether_the_format3_flows_are_in_use(home, tmp_path):
+    """TD-2467: the Flows page tags a built-in and the person's own *not yet in use* only before the cut-over (§4.9c
+    *The Flows page*): its read carries the marker's reading, and the head's tag follows it."""
+    assert flow_save.listing([])["in_use"] is False
+    (home / "settings.yml").write_text("cut_over: '2026-11-29'\n")
+    assert flow_save.listing([])["in_use"] is True
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the tag is drawn in JavaScript, and nothing else runs it")
+    probe = tmp_path / "tag.js"
+    probe.write_text(FLOWS_TAG, encoding="utf-8")
+    js = app_mod.Path(app_mod.__file__).parent / "static" / "flows.js"
+    tags = {}
+    for used in ("0", "1"):
+        run = subprocess.run([node, str(probe), str(js), used], capture_output=True, text=True, timeout=30)
+        assert run.returncode == 0, run.stderr
+        tags[used] = run.stdout.strip()
+    assert tags == {"0": "yours · not yet in use", "1": "yours"}

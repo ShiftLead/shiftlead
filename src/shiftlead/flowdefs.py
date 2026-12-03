@@ -323,10 +323,11 @@ def load(
     return check(flow, cfg, overlay, read=read) if flow is not None else None
 
 
-def _format3_row(text: str, place: str, d: Path, root: Path | None = None) -> dict[str, Any]:
-    """A format-3 flow's `visible` fields: judged by its own check (§4.9c), and in use by no team until the cut-over."""
+def _format3_row(text: str, place: str, d: Path, used: bool, root: Path | None = None) -> dict[str, Any]:
+    """A format-3 flow's `visible` fields: judged by its own check (§4.9c), and in use by no team until the cut-over
+    (`used`, `flow3.in_use`)."""
     got = flow3.check_text(text, place=place, flow_dir=d, repo_root=root)
-    return {"usable": got.usable, "problems": list(got.problems), "format": flow3.FORMAT, "in_use": False}
+    return {"usable": got.usable, "problems": list(got.problems), "format": flow3.FORMAT, "in_use": used}
 
 
 def visible(roots: Collection[Path | str], overlay: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
@@ -335,8 +336,16 @@ def visible(roots: Collection[Path | str], overlay: dict[str, dict[str, Any]] | 
     `.shiftlead/flows/<name>/`, each `{name, source, usable, problems}` — `source` `package` or the
     flow's directory. A directory that takes a built-in's name, and a repo's that takes an org flow's,
     is listed with `shadowed` set, as `find` never reads it; a checkout whose `.shiftlead.yml` cannot
-    be read is skipped (`with_repos` names it). An org flow is judged against the package's roles."""
+    be read is skipped (`with_repos` names it). An org flow is judged against the package's roles. A format-3 flow
+    carries `format` and `in_use`, the cut-over's marker read once, at the first such flow."""
     out: list[dict[str, Any]] = []
+    marker: list[bool] = []
+
+    def used() -> bool:
+        if not marker:
+            marker.append(flow3.in_use())
+        return marker[0]
+
     package_cfg = repoconfig.load_text(None, PACKAGE_DIR)
     for name in BUILTIN:
         flow = find(name)
@@ -357,7 +366,7 @@ def visible(roots: Collection[Path | str], overlay: dict[str, dict[str, Any]] | 
         if name in BUILTIN:
             row["shadowed"] = f"not read: {name} is a built-in's name, and the built-in is the flow"
         elif flow3.is_format3(text := _read_here(org / name / FILE)):
-            row.update(_format3_row(text, "org", org / name))
+            row.update(_format3_row(text, "org", org / name, used()))
         elif (flow := load(name, package_cfg, overlay)) is not None:
             row.update(usable=flow.usable, problems=list(flow.problems))
         out.append(row)
@@ -381,7 +390,7 @@ def visible(roots: Collection[Path | str], overlay: dict[str, dict[str, Any]] | 
             elif d.name in org_names:
                 row["shadowed"] = f"not read: the org's flow {d.name} ({org / d.name}) is the flow"
             elif flow3.is_format3(text := _read_here(d / FILE)):
-                row.update(_format3_row(text, "repo", d, where))
+                row.update(_format3_row(text, "repo", d, used(), where))
             elif (flow := load(d.name, cfg, overlay)) is None:  # `_read_here` reads an unreadable file as none
                 row["problems"] = [f"flow {d.name}: its {FILE} could not be read ({d / FILE})"]
             else:

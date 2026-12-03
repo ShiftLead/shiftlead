@@ -1119,20 +1119,23 @@ def cmd_stage_show(args: argparse.Namespace) -> int:
 
 def cmd_flow_list(args: argparse.Namespace) -> int:
     """`ao flow list` (design §4.7, TD-2047): every flow the org can see with whether it is usable, the format-3
-    built-ins marked as not yet in use. A team's flow name still resolves to the first shape until the cut-over."""
+    built-ins marked as not yet in use until the cut-over (TD-2467): a switched home marks none of them."""
     try:
         org, _notes = _org_notes("ao flow list", {})
     except ValueError as e:
         return fail(args, str(e), 1)
     roots = hosts.local_host().repos()
-    rows = [*flowdefs.visible(roots, org.roles), *flow3.builtins()]
+    used = flow3.in_use()
+    rows = [*flowdefs.visible(roots, org.roles), *flow3.builtins(used)]
     if getattr(args, "json", False):
         print(json.dumps(rows, indent=1))
         return 0
     w = max((len(r["name"]) for r in rows), default=0)
     for r in rows:
         state = r.get("shadowed") or ("usable" if r["usable"] else "not usable — " + "; ".join(r["problems"]))
-        word = "  format 3, not yet in use" if r.get("format") == flow3.FORMAT else ""
+        word = ""
+        if r.get("format") == flow3.FORMAT:
+            word = "  format 3" if r.get("in_use") else "  format 3, not yet in use"
         print(f"flow {r['name']:<{w}}  {state}{word}  [{r['source']}]")
     return 0
 

@@ -17,7 +17,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import adapters, briefs, cadence, paths
+from sessionorc import adapters, briefs, cadence, paths, teamstore
 from shiftlead import repoconfig
 
 FORMAT = 3
@@ -533,9 +533,16 @@ def check_file(path: Path | str, *, repo: Path | str | None = None) -> Checked:
     return check_text(text, place=place, flow_dir=p.resolve().parent, repo_root=repo or root, saving=True)
 
 
-def builtins() -> list[dict[str, Any]]:
+def in_use() -> bool:
+    """Whether the format-3 flows are the ones teams run (§4.7 `ao flow list`, §4.9c *The Flows page*, TD-2467): once
+    the cut-over's marker is written (§4.9e), read as `teamstore.first_shape_off` reads it."""
+    return teamstore.first_shape_off()
+
+
+def builtins(used: bool | None = None) -> list[dict[str, Any]]:
     """The format-3 built-ins, each `{name, source, usable, problems, format, in_use}`: none is in use until the
-    cut-over (§4.9e), when they take the names."""
+    cut-over (§4.9e), when they take the names. `used` is the caller's reading of `in_use`, read here without one."""
+    used = in_use() if used is None else used
     out: list[dict[str, Any]] = []
     for name in BUILTIN:
         d = PACKAGE_DIR / name
@@ -547,7 +554,7 @@ def builtins() -> list[dict[str, Any]]:
                 "usable": got.usable,
                 "problems": list(got.problems),
                 "format": FORMAT,
-                "in_use": False,
+                "in_use": used,
             }
         )
     return out
