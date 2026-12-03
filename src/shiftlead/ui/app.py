@@ -6041,7 +6041,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): drawn where org.yml defines it; the
                 # layers' listing may run agent-cadence, so off the loop
                 "director": await asyncio.to_thread(
-                    setmod.director_card, org.director is not None, got.get("director"), local_files["repos"]
+                    setmod.director_card,
+                    org.director is not None,
+                    got.get("director"),
+                    local_files["repos"],
+                    repo_roots(readings),
                 ),
                 "you": term,
                 # **Telegram** (§4.5a **You**, §4.10; TD-319 slice 3): the last send is the home's alone

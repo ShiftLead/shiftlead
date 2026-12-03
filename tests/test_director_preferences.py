@@ -401,12 +401,12 @@ async def test_a_director_s_fill_and_its_sourced_answer_carry_the_level_in_force
             await tc.call("pass_up", id=q["id"], recommend="squash")
             rd = agent.sessions[d]
             due = agent._seat_due(rd, datetime.now(UTC), [rd])
-            said = agent._director_reads(rd, due)
+            said = await agent._director_reads(rd, due)
             assert said.startswith("[shiftlead] at liberal for alpha"), said
             assert f"its preferences: {alpha / '.shiftlead' / 'preferences.md'}" in said
             assert said.endswith("\n[shiftlead] levels: the org at extrapolate; alpha at liberal"), said
             # a question with no repo reads the org's level
-            assert agent._director_reads(rd, {"by": "asks", "ask": "m-none"}).splitlines() == [
+            assert (await agent._director_reads(rd, {"by": "asks", "ask": "m-none"})).splitlines() == [
                 "[shiftlead] at extrapolate",
                 "[shiftlead] levels: the org at extrapolate; alpha at liberal",
             ]
@@ -429,10 +429,13 @@ async def test_a_prompt_fill_carries_the_member_s_level_and_the_levels_line(agen
     the member's repo's, and the levels line under it every override's, so another repo's prompt the run reads is
     judged at its own level."""
     await park_ticks(agent)
-    alpha, beta = tmp_path / "alpha", tmp_path / "beta"
+    # beta's checkout is registered under another name than its directory's (TD-1509), and the member's record
+    # names no repo: its directory alone places it, by the registry's name, as its mail's stamp does
+    alpha, beta = tmp_path / "alpha", tmp_path / "beta-src"
     for root in (alpha, beta):
         (root / ".shiftlead").mkdir(parents=True)
     agent._repos = {str(alpha): {"name": "alpha"}, str(beta): {"name": "beta"}}
+    (tmp_path / "home" / "repos.txt").write_text(f"{alpha}\n{beta}\n")
     seen: list[dict] = []
 
     async def replay(s, why, **kw):
@@ -447,9 +450,9 @@ async def test_a_prompt_fill_carries_the_member_s_level_and_the_levels_line(agen
             director={"level": "conservative"},
             repos={"alpha": {"director": {"level": "liberal"}}, "beta": {"director": {"level": "extrapolate"}}},
         )
-        w = await _make(person, tmp_path, "w", team="ao-grind")
+        w = await _make(person, tmp_path, "w", team="ao-grind", dir=str(beta))
         d = await _make(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
-        agent.sessions[w].repo = str(beta)
+        agent.sessions[w].repo = None
         rd = agent.sessions[d]
         rd.seat_due = {"by": "prompt", "member": w, "at": "2026-12-03T00:00:00+00:00"}
         await agent._fill(rd, datetime.now(UTC), [rd])
@@ -476,10 +479,14 @@ async def test_the_director_s_answer_to_a_prompt_carries_the_member_s_repo_level
     tmp_path,
 ):
     """`answered.level` on a prompt the director decided by `permit`: the member's repo's override, else the org's;
-    none for a session that is no director."""
-    alpha = tmp_path / "alpha"
-    for name in ("alpha", "d", "o"):
+    none for a session that is no director. The member's record names no repo and its checkout is registered under
+    another name than its directory's (TD-1509): its directory places it, by the registry's name."""
+    await park_ticks(agent)  # the readings stand as set: a tick would re-read the registry under its own names
+    alpha = tmp_path / "alpha-src"
+    for name in ("alpha-src", "d", "o"):
         (tmp_path / name).mkdir()
+    agent._repos = {str(alpha): {"name": "alpha"}}
+    (tmp_path / "home" / "repos.txt").write_text(f"{alpha}\n")
     async with LocalClient() as c:
         await c.call(
             "set_settings", director={"level": "extrapolate"}, repos={"alpha": {"director": {"level": "liberal"}}}
@@ -492,7 +499,7 @@ async def test_the_director_s_answer_to_a_prompt_carries_the_member_s_repo_level
                 capabilities=["permit"], seat={"trigger": "prompt"}, prompt="brief",
             )
         )["id"]  # fmt: skip
-        agent.sessions[w].repo = str(alpha)
+        agent.sessions[w].repo = None
         async with LocalClient(caller=d) as dc:
             for sid, tu in ((w, "t1"), (o, "t2")):
                 task = asyncio.create_task(_hook(sid, "Bash", "pdm run test", tu))
@@ -580,6 +587,9 @@ def test_the_director_card_is_drawn_only_where_the_org_defines_one(tmp_path, mon
     assert got["repos"] == [{"name": "alpha", "level": "liberal"}, {"name": "beta", "level": ""}]
     assert [lv["name"] for lv in got["levels"]] == list(settings_mod.LEVELS)
     assert got["layers"][0]["who"] == "package"
+    # a checkout registered under another name is drawn, and so saved, under the registry's name (TD-1509)
+    got = settings_page.director_card(True, reading, ["/x/alpha-src", "/x/beta"], {"alpha": "/x/alpha-src"})
+    assert got["repos"] == [{"name": "alpha", "level": "liberal"}, {"name": "beta", "level": ""}]
 
 
 @pytest.fixture
@@ -599,14 +609,23 @@ def test_the_director_card_is_drawn_and_its_save_writes_both_keys(client, subpro
 
     two = [prefs.Layer("package", prefs.PACKAGE, True), prefs.Layer("yours", None, False, "no layer")]
     monkeypatch.setattr(prefs, "listing", lambda roots=None: two)
+    from sessionorc import hosts
+
     path = orgmod.org_file()
     before = path.read_text() if path.exists() else None
+    roster = hosts.default_repos_registry()
+    roster_before = roster.read_text() if roster.exists() else None
+    alpha = roster.parent / "director-card" / "alpha"
+    alpha.mkdir(parents=True, exist_ok=True)
     try:
         assert 'id="setdirector"' not in client.get("/settings").text, "drawn only where org.yml defines director:"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text((before or "") + "\ndirector: {profile: grind}\n")
+        roster.write_text((roster_before or "") + f"{alpha}\n")
         page = client.get("/settings").text
         assert 'id="setdirector"' in page and "package defaults" in page and "no layer" in page
+        # a repo's pick is a named field, so the card's Save row (which reads named fields) sees a change to it
+        assert 'class="input setin setdirlevel" name="director_repo_alpha"' in page
         body = {"level": "liberal", "groom": "3d", "repos": {"alpha": "conservative"}}
         assert client.post("/api/settings/director", json=body).json()["ok"]
         got = call_sync("settings")["director"]
@@ -623,6 +642,10 @@ def test_the_director_card_is_drawn_and_its_save_writes_both_keys(client, subpro
             path.unlink(missing_ok=True)
         else:
             path.write_text(before)
+        if roster_before is None:
+            roster.unlink(missing_ok=True)
+        else:
+            roster.write_text(roster_before)
         call_sync("set_settings", director={"level": None, "groom": None})
 
 

@@ -230,7 +230,7 @@
         <span class="note">the org's; a repo's pick below wins for its questions</span></label>
       {% for r in director.repos %}
       <label class="setrow setdirrepo" data-repo="{{ r.name }}"><span class="setlabel mono">{{ r.name }}</span>
-        <select class="input setin setdirlevel" aria-label="level for {{ r.name }}">
+        <select class="input setin setdirlevel" name="director_repo_{{ r.name }}" aria-label="level for {{ r.name }}">
           <option value=""{% if not r.level %} selected{% endif %}>as the org</option>
           {% for l in director.levels %}<option value="{{ l.name }}"{% if l.name == r.level %} selected{% endif %}>{{ l.name }}</option>{% endfor %}
         </select></label>

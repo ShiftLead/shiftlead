@@ -5180,7 +5180,7 @@ class TickMixin:
         # act is the reading `seat_due` names, read back from the record, never `ao status` first
         said = filled_for(cause)
         if said and _director(s):
-            said = f"{said}\n{self._director_reads(s, cause or {})}"
+            said = f"{said}\n{await self._director_reads(s, cause or {})}"
         if cause and any(e.id == cause.get("ask") and e.handed_entry for e in s.inbox):
             cause = None  # an entry the person handed it fills the seat while it owes, as any seat's (TD-218)
         await self._replay(
@@ -5192,7 +5192,7 @@ class TickMixin:
             new.seat_filled = [*s.seat_filled, {**{k: v for k, v in cause.items() if k != "at"}, "at": now_iso()}]
             self._save(new)
 
-    def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:
+    async def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:
         """The director's second closing line (§4.9b *Its first read*, *A level the person sets*, TD-662): the level in
         force for the cause's repo — the asker's of a question passed up, the member's of a prompt — and, where it has
         one, the absolute paths of that repo's `.shiftlead/preferences.md` and the asking team's primer in the home's
@@ -5207,12 +5207,13 @@ class TickMixin:
             asked = next((e for e in s.inbox if e.id == cause.get("ask")), None)
             if asked is not None:
                 repo, team = asked.repo, asked.team
-                if not repo and (who := graph.get(str(asked.from_))) is not None and who.repo:
-                    repo = Path(str(who.repo)).name
+                if not repo:
+                    repo = await self._record_repo(graph.get(str(asked.from_)))
         elif (member := graph.get(str(cause.get("member") or ""))) is not None:
+            # the member's repo as its mail is stamped — the registry's name for its repo, else its directory's
+            # (`_record_repo`, TD-1467, TD-1509) — the name the card keeps its override under
             team = member.team
-            repo = next((n for n, root in names.items() if member.repo and root == str(member.repo)), None)
-            repo = repo or (Path(str(member.repo)).name if member.repo else None)
+            repo = await self._record_repo(member)
         doc = settings_mod.load()
         level = settings_mod.level(doc, repo)
         held = settings_mod.director(doc)

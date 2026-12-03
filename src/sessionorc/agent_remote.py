@@ -593,7 +593,7 @@ class RemoteMixin:
             self._attention_ended(f"{rid}@{host}", self._answered_by(str(params.get("behavior")), caller))
             if params.get("permit") and (asked := self.remote.get(host, {}).get(rid)) is not None:
                 # the director's answer is told by the home, mail's one writer (§9 invariant 15, TD-642)
-                self._answered_by_director(
+                await self._answered_by_director(
                     asked, permit_prompt, str(params.get("behavior")), str(params.get("reason") or ""), caller
                 )
         elif method == "identity_ack" and rid:

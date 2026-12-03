@@ -1078,26 +1078,31 @@ def sweep_card(
     }
 
 
-def director_card(defined: bool, reading: Any, checkouts: list[str]) -> dict[str, Any]:
+def director_card(
+    defined: bool, reading: Any, checkouts: list[str], names: Mapping[str, str] | None = None
+) -> dict[str, Any]:
     """The **Director** card (§4.5a *Settings page*, §4.9b *A level the person sets*, *Preferences, in layers*;
     TD-662), drawn only where `org.yml` defines `director:` (`defined`): the org's **level** (each of the three with
     its one-line meaning), each registered repo's pick (*as the org* or a level), **groom every** (`7d` when empty),
     and under them, display only, the layers in the order the director reads them (`prefs.listing`), each with its
-    file. `read` is false where the director is not defined or the host agent gave no `director` (an older build)."""
+    file. Each repo is named as the repo readings name it (`names`, `{name: root}`, `queue.repo_roots`'), else by its
+    directory's last component — the name its override is kept under and the director's reads look it up by (TD-1509).
+    `read` is false where the director is not defined or the host agent gave no `director` (an older build)."""
     from shiftlead import prefs
 
     d = reading if isinstance(reading, Mapping) else {}
     if not defined or not d:
         return {"read": False}
     over = d.get("repos") if isinstance(d.get("repos"), Mapping) else {}
-    names = [Path(p).name for p in checkouts]
+    by_root = {str(Path(root)): n for n, root in (names or {}).items()}
+    named = [by_root.get(str(Path(p))) or Path(p).name for p in checkouts]
     return {
         "read": True,
         "level": str(d.get("level") or settings_mod.LEVELS[0]),
         "levels": [{"name": n, "means": settings_mod.LEVEL_MEANS[n]} for n in settings_mod.LEVELS],
         "groom": "" if d.get("groom") in (None, settings_mod.GROOM_EVERY) else str(d["groom"]),
         "groom_default": settings_mod.GROOM_EVERY,
-        "repos": [{"name": n, "level": str(over.get(n) or "")} for n in names],
+        "repos": [{"name": n, "level": str(over.get(n) or "")} for n in named],
         "layers": [layer.as_dict() for layer in prefs.listing(checkouts)],
     }
 

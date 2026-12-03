@@ -294,7 +294,7 @@ class HookMixin:
         prompt = next((p.text for p in s.pendings if p.tool_use_id == tool_use_id), "") or "a permission prompt"
         fut.set_result({"behavior": behavior, "reason": reason})
         if permit and self.mode == "home":
-            self._answered_by_director(s, prompt, behavior, str(reason), caller)
+            await self._answered_by_director(s, prompt, behavior, str(reason), caller)
         # the row ends here and the home knows how (design §4.10 *The Inbox is a queue*): the trail
         # says who answered — *you* for a person, the controller's name for a session — and a
         # person's answer is never too quick to record
@@ -323,7 +323,7 @@ class HookMixin:
         touched = permits.all_strings(tool_input) if strings is None else strings
         return permits.always_the_person(touched, s.dir, s.repo)
 
-    def _answered_by_director(self, s: Any, prompt: str, behavior: str, reason: str, caller: Any) -> None:
+    async def _answered_by_director(self, s: Any, prompt: str, behavior: str, reason: str, caller: Any) -> None:
         """The *Answered for you* FYI for a prompt the director seat answered by `permit` (§4.9b, TD-642): the
         shape a rule's has, the director as the answerer and its reason as the source. Written by the home, mail's
         one writer (§9 invariant 15), for a node's record too (`_route_act`)."""
@@ -348,8 +348,10 @@ class HookMixin:
         }
         if who is not None and (who.seat or {}).get("trigger") == "prompt" and not who.builtin:
             # the director's judgement of a prompt is at the level in force for the member's repo (§4.9b *A level
-            # the person sets*, TD-662), kept on the row as a sourced reply's is; a repo's prompts seat has none
-            repo = Path(str(s.repo)).name if getattr(s, "repo", None) else None
+            # the person sets*, TD-662), kept on the row as a sourced reply's is; a repo's prompts seat has none. The
+            # repo is the registry's name for the record's repo, else its directory's — the name its mail is stamped
+            # with and the override is kept under (`_record_repo`, TD-1467, TD-1509)
+            repo = await self._record_repo(s)
             note.answered["level"] = settings_mod.level(settings_mod.load(), repo)
         self.person_inbox.append(note)
         self.person_store.save(self.person_inbox)
