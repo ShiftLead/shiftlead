@@ -2,18 +2,19 @@
  "id": "TD-2544",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2544",
+ "stage": "design",
+ "holder": null,
  "branch": "td2544-design",
  "pr": 5131,
- "entered_at": "2026-12-03T15:39:42Z",
+ "entered_at": "2026-12-03T15:45:00Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "c4aca51bae3a8e51fc3646a018ca91fd8ff5f5c4",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "c4aca51bae3a8e51fc3646a018ca91fd8ff5f5c4",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -320,6 +326,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T15:39:42Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at c4aca51b. The design itself is ready: I found nothing that changes what TD-2624 builds. What is not ready is the record the person decides from, so the PR should not merge as it stands. 2 findings, 1 blocking. Checked against the code and holding: every reader of a team's reserve is named in TD-2624 or deliberately kept (the gate, the _profile_gated/_profile_over calls in agent_tick.py, _unanswered_at, _restart_check, _login_moves, create's _pick_here; kept: _work_held, agent_scale.py, the extras guard, _team_rows, rpc_team_show); no other team_extra or login_rows reader exists. Seats are written held and filled only through _builtin_login and _node_seat_list, and a job launches only through stage_start.on_login and on_set_node, so the writers list is complete. F36 holds: _restart_check refuses a seat, or returns at its fill ceiling, before the usage line. F37 holds: _work_held is reached only through _work_start, whose two callers return once _first_shape_off. 1. BLOCKING. The end-of-rounds record is false at this head. The board item 2026-12-02-06f0e0fa tells Paul two rounds ended, every build-changing fix was read by a later review, none is left unread, and the counted verdict is Go confirmed by the judge. The Verdict line of docs/reviews/TD-2544.md says the same (Go, R10). But the record holds three rounds, and review_stats.py --verdict TD-2544 on the head's files prints: unread build-changing F36, F37; closing read since the last design review: no; verdict: Closing read. The judge never saw round 3. TD-2544's and TD-2624's Context, and two tags in TD-2624's Fix, still say fixed, not reviewed. Only Fact-check is left before merge, and a ship there merges this item to the board. The first read and this one both read F36 and F37 against the code and found them right, but nothing in the record says so. To cure: record the first read (Sonnet, ship, 0 build-changing, 2 minor) and this read (Fable, F36 and F37 read and holding, 0 build-changing, 1 minor), end the rounds as cadence 4.8 has it (the counted verdict, and the judge where it asks for one), replace the item and the Verdict line with what is then true, drop the two fixed, not reviewed tags and the Context sentences that carry them, and update the PR body. 2. Minor (the first read's, confirmed). Section 4.9d says login_set is kept on every replay, a move's and a resume's among them, and TD-2624's record-field bullet says a lost-brief's and a resume's. No resume replays the launch record: resume_create in ui/app.py builds a fresh create that sends no login, seat_model, login_list or builtin, and _carried_launch takes only the brief. Drop the resume from both sentences. The consequence is small: a person's Resume starts an attended session, which the gate never reaches, and 4.9d already says a seat resumed on a picked login with no login_list keeps its team's reserve. Not run: no code or tests (design-only PR); cadence/precheck on the head reads success.",
+   "by": "ao-shiftlead-second-read-td-2544",
+   "to": "design",
+   "head": "c4aca51bae3a8e51fc3646a018ca91fd8ff5f5c4",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2544",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T15:40:50Z",
+    "ended": "2026-12-03T15:45:00Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3451819,
+      "cache_write": 132394,
+      "input": 56,
+      "output": 16001,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3114
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T15:45:00Z"
   }
  ],
  "intent": null,
