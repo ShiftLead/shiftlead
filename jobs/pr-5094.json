@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5094",
+ "holder": null,
  "branch": "sweep/2026-11-30",
  "pr": 5094,
- "entered_at": "2026-12-03T05:07:53Z",
+ "entered_at": "2026-12-03T05:11:18Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "4c6e3a714dababd586294c135441df3bc38cbe70",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4c6e3a714dababd586294c135441df3bc38cbe70",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "4c6e3a714dababd586294c135441df3bc38cbe70",
    "at": "2026-12-03T05:07:53Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 4c6e3a714dababd586294c135441df3bc38cbe70. Three board items moved to archive/2026-11, each gaining only its Closed line; no other path; merges clean onto main 7ca2b50b4, where all three are still open and unchanged. Each close checked: TD-2431 and TD-2421 are archived Resolved (#5028, #5027 merged), so their decide items ask nothing; TD-1237's event check, run with the home's host file, now answers 'not yet' (0 counted), not error, so 'Event check broken' no longer holds. Body's three close ids match the files.",
+   "by": "ao-shiftlead-protected-read-job-pr-5094",
+   "to": "merge",
+   "head": "4c6e3a714dababd586294c135441df3bc38cbe70",
+   "at": "2026-12-03T05:11:18Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "4c6e3a714dababd586294c135441df3bc38cbe70",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
