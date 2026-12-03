@@ -62,18 +62,23 @@ def test_a_tools_own_messaging_has_one_rule():
 
 
 def test_settings_writers_name_every_key_of_the_block():
-    """§5 `settings.yml` (TD-2469): no key count and no sole writer; every top-level key of its block, and the two
-    the text adds (`builtins`, `cut_over`), is named in the writers list, and `set_settings` is named with the
-    keys the RPC takes."""
+    """§5 `settings.yml` (TD-2469): no key count and no sole writer anywhere in the bullet; every top-level key of its
+    block, and the two the text adds (`builtins`, `cut_over`), is named whole in the writers list, and `set_settings`
+    is named with the keys the RPC takes."""
     text = section("5")
     start = text.index("- **The settings a person moves**")
-    writers = text[text.index("Its writers, and the keys each writes:", start) : text.index("```yaml", start)]
+    lead = text[start : text.index("```yaml", start)]
+    writers = lead[lead.index("Its writers, and the keys each writes:") :]
     block = text[text.index("```yaml", start) + 7 :]
     block = block[: block.index("```")]
-    assert not re.search(r"\b(only by|under (one|two|three|four|five|six|seven|eight|nine|ten|\d+) keys)\b", writers)
+    assert not re.search(r"\b(only by|under (one|two|three|four|five|six|seven|eight|nine|ten|\d+) keys)\b", lead)
+
+    def named(k: str, where: str) -> bool:
+        return re.search(rf"`{k}[`.]", where) is not None
+
     keys = set(re.findall(r"^([a-z_]+):", block, re.M)) | {"builtins", "cut_over"}
     assert len(keys) > 6
-    assert not [k for k in sorted(keys) if f"`{k}" not in writers]
+    assert not [k for k in sorted(keys) if not named(k, writers)]
     rpc = writers[writers.index("**`set_settings`**") : writers.index("**`set_reach`**")]
-    for k in ("usage_gate", "usage", "settle", "spend", "sweep", "person", "notify", "repos", "teams"):
-        assert f"`{k}" in rpc, k
+    for k in ("usage_gate", "usage", "settle", "spend", "sweep", "person", "notify", "director", "repos", "teams"):
+        assert named(k, rpc), k
