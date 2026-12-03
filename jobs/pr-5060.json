@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-shiftlead-job-pr-5060",
+ "holder": null,
  "branch": "build-td-2447",
  "pr": 5060,
  "entered_at": "2026-12-03T05:07:38Z",
@@ -114,8 +114,18 @@
    "to": "build",
    "head": "12908b47a2aaab8b68c46af27497470e17d44fac",
    "at": "2026-12-03T05:07:38Z"
+  },
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "Work done elsewhere: #5061 (TD-2446) on main gives every pytest process a temp HOME with the test git identity; checked at 7ca2b50b4 with an empty HOME. TD-2447 and TD-2496 are still open and look met; evidence in #5060's closing comment.",
+   "by": "ao-shiftlead-job-pr-5060",
+   "to": "closed",
+   "head": "12908b47a2aaab8b68c46af27497470e17d44fac",
+   "at": "2026-12-03T05:41:26Z"
   }
  ],
- "closed_at": null,
- "merging": null
+ "closed_at": "2026-12-03T05:41:26Z",
+ "merging": null,
+ "closed_holder": "ao-shiftlead-job-pr-5060"
 }
