@@ -3428,3 +3428,17 @@ def test_a_switched_team_a_file_still_defines_is_read_as_switched(subprocess_age
     assert cli.main(["team", "balance", "ao-old", "--prs", "8", "--review", "on"]) == 0
     out = capsys.readouterr().out
     assert "no live member" in out and "open PRs: could not look" in out and "reader's queue" in out
+
+
+def test_every_command_the_cli_sections_opening_names_parses():
+    """TD-2466 (design §4.7): each `ao …` the opening lists as the alias's commands is one the parser takes."""
+    root = pathlib.Path(__file__).parents[1]
+    opening = (root / "docs/design/4.7-cli.md").read_text().split("a separate console-script", 1)[0]
+    listed = re.findall(r"`ao ([^`]+)`", opening)
+    assert len(listed) >= 5, listed
+    subparsers = next(a for a in cli.build_parser()._actions if isinstance(a, argparse._SubParsersAction))
+    for command in listed:
+        verb, *rest = command.split()
+        assert verb in subparsers.choices, command
+        options = subparsers.choices[verb]._option_string_actions
+        assert all(w in options for w in rest if w.startswith("-")), command
