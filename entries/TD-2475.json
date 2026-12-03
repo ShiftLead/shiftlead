@@ -2,17 +2,17 @@
  "id": "TD-2475",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2475",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2475",
  "pr": 5179,
- "entered_at": "2026-12-03T22:28:54Z",
+ "entered_at": "2026-12-03T22:31:40Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3f393e58366c4720176a7f2f8ffa1159d2ec5d8e",
+   "head": "2aadd1863be521a57788f711de005c6de174d6b5",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T22:28:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2aadd1863be521a57788f711de005c6de174d6b5. The block's methods match the code (tests/test_adapter_contract_doc.py: 51 passed) and the Gemini/Grok screen-rule finding is fixed. 1 (blocking) docs/design/4.3-adapter-contract.md, First-run screens and the Grok line: they say a sign-in screen is caught before it by credentials_ok ('a screen a new tool shows ... its adapter ... catches its cause before the screen as credentials_ok does'; Grok: 'the sign-in screen is caught before it by credentials_ok (auth.json missing)'). No launch calls credentials_ok. GrokAdapter.launch refuses a missing config_dir, binary, mode file, hook file or launch home, never a missing auth.json; GeminiAdapter.launch checks only the machine layer; the callers are tools.py, logins.state and doctor_profiles; design 6-policies.md has 'credentials_ok() false \u2192 don't start' as Not built (phase 3). So a profile launch on a signed-out Grok home starts and sits at the device-code screen with nothing reading it, and an adapter author is told that writing credentials_ok covers the screen. The one gate is the login-list pick (teamstore.unusable skips a login that is not signed in). Fix: say credentials_ok is read by ao doctor, the Tools page and a login list's pick, that a profile launch is not refused on it and no rule reads the screen; correct the Grok line, the older 'which credentials_ok catches before a launch' under Trust before anything, and the history line. 2 (non-blocking) same paragraph: 'a screen that asks for a sign-in or an acceptance is the person's, never answered by launch (accepting writes the tool's own settings)' follows two launches that answer the trust acceptance, Claude Code's pretrust by writing hasTrustDialogAccepted into the tool's own file. Except folder trust in the sentence. 3 (non-blocking) the entry's Fix and the history line say the block now matches adapters.py, but members its Adapter comment lists are declared nowhere in the block: explain, model_in_use, spend, billing_for, implements are only in prose or comments, and external_sessions, short_model, rule_matches, rule_problem, prompt_strings, cadence_hook_line(_past) appear nowhere in \u00a74.3. The test checks doc to code only, which meets Done when; add them, or file the remainder and narrow the claim.",
+   "by": "ao-shiftlead-review-td-2475",
+   "to": "build",
+   "head": "2aadd1863be521a57788f711de005c6de174d6b5",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2475",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T22:29:31Z",
+    "ended": "2026-12-03T22:31:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1368559,
+      "cache_write": 111444,
+      "input": 28,
+      "output": 11286,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8324
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 50,
+      "output": 20995,
+      "cache_read": 2238419,
+      "cache_write": 211264,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5028
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T22:31:40Z"
   }
  ],
  "intent": null,
