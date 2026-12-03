@@ -6,31 +6,18 @@
  "holder": null,
  "branch": "design-td-2435",
  "pr": 5046,
- "entered_at": "2026-11-29T17:00:36Z",
+ "entered_at": "2026-12-03T13:41:18Z",
  "counts": {
   "design:work-pushed": 1,
   "first-read:changes-wanted": 1
  },
  "moves": 2,
- "offers": 2,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Back to Design": "design",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "6503709c29ad",
-  "ask": "Two sessions in a row were lost on this entry, what next?",
-  "context": "The sessions holding it in the stage design ended or went silent twice.",
-  "answers": {
-   "Back to Design \u2014 a session starts this stage again": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-11-30T04:58:06Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Back to Design",
  "verdicts": {
   "first-read": {
    "head": "d3a244bedff752ea0a434dce5d2215680a3ff39a",
@@ -330,6 +317,15 @@
    "by": "home",
    "reason": "to-person",
    "at": "2026-11-30T04:58:06Z"
+  },
+  {
+   "from": "design",
+   "outcome": "answer",
+   "reason": "Back to Design",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-03T13:41:18Z"
   }
  ],
  "intent": null,
@@ -374,5 +370,6 @@
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
- "gate_after_merge": false
+ "gate_after_merge": false,
+ "merging": null
 }
