@@ -383,7 +383,9 @@ class MailMixin:
                     raise RpcError(LIFT_TO_PERSON)
                 to = [self._address(await self._question_seat(team=team, repo=repo))]
             self._no_pr_to_a_fact_check_seat(kind, pr, to)
-            about, extra = await self._director_checks(sender, to, kind, about, shows, reply_to, answers, outcome)
+            about, extra = await self._director_checks(
+                sender, self._reply_addressee(sender, to, reply_to), kind, about, shows, reply_to, answers, outcome
+            )
             if str(extra.get("joins") or "").startswith("m-") or extra.get("ends"):
                 reply_to = None  # a recommend's join or a done note's wait, never a reply in the sender's inbox (§4.9b)
             said = await self._checks_at_ask(sender, kind, pr)
@@ -578,6 +580,17 @@ class MailMixin:
             joins = self._recommend_joins(refs[0], reply_to)
         await self._refs_live(refs, [p for p in parsed if p is not None])
         return refs[0], {"abouts": refs, "shows": shows, "joins": joins}
+
+    def _reply_addressee(self, sender: str, to: Any, reply_to: str | None) -> Any:
+        """The addressee a director send is checked against (§4.9b, review of #5164): `to` as given, else, on a
+        reply with no addressee, the one `_msg` defaults it to — the replied entry's sender, the person included —
+        so a reply that reaches the person meets the checks a send naming `person` does."""
+        if to or not reply_to or (me := self._is_director_seat(sender)) is None:
+            return to
+        held = next((e for e in me.inbox if e.id == reply_to), None)
+        if held is None or held.answered:
+            return to  # `_msg` refuses it, or sends it to the asker of an *answered for you* FYI
+        return [held.from_]
 
     def _recommend_joins(self, first: str, reply_to: str | None) -> str:
         """A `recommend`'s question (§4.9b *a recommendation*): `--reply-to` a seat's open `ask` or `steer` in the

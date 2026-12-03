@@ -678,3 +678,27 @@ async def test_the_watch_is_due_at_once_on_a_persons_sessions_note(agent, tmp_pa
         assert agent._watch_cause(rec, records, now + timedelta(minutes=2))["by"] == "watch", "the person's session"
         for x in (mine, seat, d):
             await person.call("kill", id=x)
+
+
+async def test_a_director_reply_with_no_addressee_meets_the_person_checks(agent, tmp_path, live):
+    """Review of #5164, finding 4: `ao msg --reply-to <a person's message> "…"` with no addressee reaches the person,
+    so it meets the checks a send naming `person` does: --about needed, read live, a second --about allowed."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        rec = agent.sessions[d]
+        _work(True)
+        await agent._director_work_pass(rec)
+        said = await agent.rpc_msg(caller="person", to=[d], kind="note", text="What is going on with TD-1?")
+        mid = said["entry"]["id"]
+        with pytest.raises(RpcError, match="name what they are about"):
+            await agent.rpc_msg(caller=d, reply_to=mid, kind="reply", text="It waits on its review.")
+        live["shiftlead#4081"] = ("closed", "merged")
+        with pytest.raises(RpcError, match="stale about: shiftlead#4081"):
+            await agent.rpc_msg(caller=d, reply_to=mid, kind="reply", text="x", about="shiftlead#4081")
+        got = await agent.rpc_msg(
+            caller=d, reply_to=mid, kind="reply", text="It waits.", about=["shiftlead#TD-1", "shiftlead#TD-2"]
+        )
+        held = next(e for e in agent.person_inbox if e.id == got["entry"]["id"])
+        assert held.abouts == ["shiftlead#TD-1", "shiftlead#TD-2"] and held.to == [PERSON]
+        await person.call("kill", id=d)
