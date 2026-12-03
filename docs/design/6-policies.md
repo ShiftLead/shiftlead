@@ -217,7 +217,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      suspended one (§4.8a), a `scheduled` one (`ao at`), a seat (rule 3 fills it) — save one whose `restart_ceiling` says `why: fill`, where — after the suspended, superseded and scheduled refusals, and before any other, since it creates nothing — the press clears the mark and leaves the fill to rule 3 (*The ceiling is a rate, not a stop*, TD-1422), a record whose
      name is held by another live record, one whose launch record's stop time has passed (*its
      stop time has passed — Resume with changes…*), and one whose profile is over its usage line
-     (the gate would pause what the press started). Every refusal is made before anything is
+     (the gate would pause what the press started), read with the reserve the gate reads for that launch record —
+     none of a team's for one on a built-in set's list, which only a job's record reaches, a seat being refused
+     before it (*Usage gate*, TD-2544). Every refusal is made before anything is
      touched. A create that fails after the close is told to the person as the press's answer:
      the record stays `closed` with its marks, so the row stands and the press can be made again —
      a run-only record too, since the close a restart makes writes no `run_ended` (§4.9, TD-1149).
@@ -3131,7 +3133,8 @@ teams:
   that asks whether a profile is over its line asks that reader, so a profile paused on a
   projection is not restarted or filled the next tick. A window with no age at all (never
   confirmed, on a reading with none) and a metered profile's spend are read as they are. **When the
-  projection reaches the line** — the account's, less a team's reserve priority as ever — **the gate
+  projection reaches the line** — the account's, less a team's reserve priority where the session is under one
+  (*A team's reserve priority*, below) — **the gate
   pauses as it pauses on a reading**, the mark saying which it was — *paused · usage (projected
   week 96% ≥ 95%, last read 6h ago)* — and one `system` note tells the person, FYI, *pausing on a
   projection: no reading of Claude · paul for 6h*, once per account while a pause on a projection
@@ -3190,7 +3193,7 @@ teams:
     labels from the node calls made under its key; with none and no profile, a set is refused naming
     the account as one this home has not seen.
   - **A team's reserve priority stays the team's** (below): the one way to make some sessions on an
-    account stop sooner.
+    account stop sooner — the team's own, never a session on a built-in set's list.
   - **The migration** — the host agent's second write of `settings.yml` outside `set_settings` (§5),
     beside the td-max one (§4.9 *On by default*), which it leaves as it is. Once per tick, first in the
     home's part of the tick, before any pass that reads a reserve (the detached usage refresh may read
@@ -3253,7 +3256,11 @@ teams:
   window with no reserve has no line and pauses nothing; the tool's own 100% shows `limited`. **A
   team's reserve priority** (§5 `teams.<team>.reserve`, the Settings page, `ao team reserve`) is a
   flat percent added to the account's reserve for the sessions carrying that team's badge on every
-  window that has one (it lowers a line and never makes one), the mark carrying `team_extra: {team,
+  window that has one (it lowers a line and never makes one), **except a session launched on a built-in set's list**
+  — a built-in seat's on a login, the tech lead's among them, or a job's, each read by its record's `login_set`, or
+  its `builtin` with a `login_list` (before the cut-over a seat on a profile keeps its team's reserve) —
+  which is under its account's reserve alone, at the gate as at its fill, its move and every policy's reading of
+  whether it is over its line (§4.9d *The login a seat starts on*, TD-2544), so its mark never carries `team_extra`; for the rest, the mark carries `team_extra: {team,
   n}`: with claude-code:paul at 30 on the session window and ao-grind at 10, ao-grind's sessions pause at 60%
   and the account's others at 70%, so two teams on one account pause at different lines; the chip
   still shows the account's line, and a session paused under its team's line says *paused · usage
