@@ -2,17 +2,17 @@
  "id": "TD-663",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-663",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-663",
  "pr": 5163,
- "entered_at": "2026-12-03T19:22:10Z",
+ "entered_at": "2026-12-03T19:29:02Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "03b877dbecf4b9312157f4b247724e643d750ffa",
+   "head": "08fb2b9d7263890201ee29c7b35d334d63674053",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T19:22:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 08fb2b9d. 4 findings, 1 blocking. test_prefs_groom, test_director_prompt_trigger, test_person_only and test_director_preferences pass (86); precheck is green. The probes ran in a scratch clone. BLOCKING 1. A remembered answer is kept without the question it answers. `_keep_in` (agent_inbox.py) keeps only the entry carrying `remember`. The director's copy of the question was closed by that reply, so it is pruned 12 h later, and `groom` is 7d by default. Reproduced with the asker in a real git repo: worker asks, techlead passes up, director passes up, the person replies \"no, not yet\" with remember=True, entries aged 2 days, sweep. The director's inbox then holds one entry: kind reply, text \"no, not yet\", reply_to and root naming an id it no longer holds, and no subject, about, repo or question text. The pass cannot tell what was refused, or put it under \"## <repo>\" as director.md step 3 and \u00a74.9b \"Remember this\" require. An Overrule copy keeps at most the question's one-line subject, not the director's answer it overruled. So the Done-when \"a remembered answer reaches the next pass\" holds only for text that explains itself. Fix: carry the question, the asking repo and (on an Overrule) the overruled answer on the remembered copy, or keep the question's copy as long as its remembered reply. Test that after the sweep and a refill the director can still read them; the current test checks only the reply's id. NOT BLOCKING 2. An answer that arrives during the groom turn can be released unread. `kept_remembered` compares the copy's `at` with the proposal's `at`. The director reads its inbox at the start of the pass and proposes minutes later (the seed reads every repo), so a reply ticked in between counts as one the pass \"could have read\" and is released on Accept or Discard. Comparing `read_at` with the proposal's time (unread, or read after it, is kept) would close this. 3. One groom fill that ends without proposing stops grooming for good. The cause is keyed \"first\" or by the unchanged `groomed`, so its `seat_filled` entry keeps matching and `_seat_due` never raises it again: neither the seed nor the interval comes back until the person presses Groom now. Nothing says this happened beyond \"last pass none yet\" or an old date on the Director card (by reading; the once-per-due test asserts the no-refill half). 4. `rpc_prefs_interview` starts the session in `paths.home()`, that is `~/.shiftlead`: the home's own state and work tree, which interview.md tells that session never to write. \u00a74.9b says \"in the home directory\", which reads as the person's home directory. If `~/.shiftlead` is meant, the design should name it; no test asserts the dir.",
+   "by": "ao-shiftlead-review-td-663",
+   "to": "build",
+   "head": "08fb2b9d7263890201ee29c7b35d334d63674053",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-663",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T19:24:07Z",
+    "ended": "2026-12-03T19:29:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 4927611,
+      "cache_write": 205877,
+      "input": 58,
+      "output": 23776,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0469
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 104,
+      "output": 47970,
+      "cache_read": 8408363,
+      "cache_write": 382107,
+      "turns": 52,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.69
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T19:29:02Z"
   }
  ],
  "intent": null,
