@@ -4,6 +4,7 @@ file once — so `section()` and `whole()` in `tests/design_doc.py` read the who
 
 from __future__ import annotations
 
+import pathlib
 import re
 
 import pytest
@@ -84,3 +85,13 @@ def test_settings_writers_name_every_key_of_the_block():
         assert named(k, rpc), k
     hand = writers[writers.index("**The person's hand**") :]
     assert named("reach", hand) and "`reach` aside" in " ".join(hand.split())
+
+
+def test_the_private_functions_section_4_4a_names_exist():
+    """§4.4a names each private function it likens a rule to (`_reconcile`, `_apply_event`, …); each is defined
+    under `src/` (TD-2478: it named `_reconcile_external`, gone)."""
+    src = pathlib.Path(__file__).resolve().parent.parent / "src"
+    defined = {m for f in src.rglob("*.py") for m in re.findall(r"^\s*(?:async )?def (_\w+)", f.read_text(), re.M)}
+    named = set(re.findall(r"`(_[a-z]\w*)`", section("4.4a")))
+    assert named, "§4.4a names no private function"
+    assert named <= defined, f"§4.4a names functions that do not exist: {sorted(named - defined)}"
