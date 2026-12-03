@@ -11,7 +11,7 @@ from conftest import park_ticks
 from sessionorc import agent_settings, defs, logins, paths
 from sessionorc import settings as settings_mod
 from sessionorc.client import LocalClient
-from shiftlead import cli, teamrun
+from shiftlead import cli, team_show, teamrun
 from shiftlead import org as orgmod
 
 
@@ -113,7 +113,8 @@ def test_logins_change_lines_name_each_login_and_account_by_label():
     assert (
         logins.join(data, "claude-paul", "claude-code:paul") == f'{lk} joined claude-code:paul (shown as "Paul\'s Max")'
     )
-    assert logins.join(data, "other", "claude-code:claude-paul") == f"claude-code:other joined {lk}"
+    # claude-paul has left the account claude-code:claude-paul, so its label goes with it, not to the account (§4.2b)
+    assert logins.join(data, "other", "claude-code:claude-paul") == "claude-code:other joined claude-code:claude-paul"
     assert logins.forget(data, "claude-paul") == f"{lk} forgotten"
     assert logins.note_login(data, "other", "") == "claude-code:other's note cleared"  # no label: the bare key
 
@@ -345,3 +346,98 @@ async def test_the_gate_and_settings_replies_carry_the_labels(agent, hookstub, t
     assert gate["hookstub:paul"]["label"] == "Paul's Max"
     assert read["usage_accounts"]["hookstub:paul"]["label"] == "Paul's Max"
     assert read["teams"]["night"]["label"] == "Night" and read["team_labels"] == {"night": "Night"}
+
+
+def test_ao_team_show_tells_its_schedules_login_by_its_label(capsys):
+    # review of 3f776e7c, finding 1: the running settings' schedule names its login by its label (§4.2b)
+    rule = {"start": "reset", "login": "claude-code:claude-paul", "window": "5h"}
+    rows = {"claude-code:claude-paul": {"label": "work laptop"}, "claude-code:bare": {}}
+    assert team_show._schedule_label(rule, rows) == "work laptop"
+    assert team_show._schedule_label({**rule, "login": "claude-code:bare"}, rows) is None
+    assert team_show._schedule_label(None, rows) is None
+    got = {
+        "team": "ao-new",
+        "head": {"sessions": 0, "word": "stopped"},
+        "settings": {"schedule": rule, "until": "18:00"},
+        "login_label": "work laptop",
+        "logins": [],
+    }
+    cli._team_show_prose(got)
+    out = capsys.readouterr().out
+    assert "'login': 'claude-code:claude-paul (shown as \"work laptop\")'" in out
+    assert "until: 18:00" in out
+    cli._team_show_prose({**got, "login_label": None})
+    assert "'login': 'claude-code:claude-paul'" in capsys.readouterr().out
+
+
+def test_team_show_view_carries_the_schedules_login_label():
+    doc = {"teams": {"ao-new": {"schedule": {"start": "reset", "login": "claude-code:claude-paul", "window": "5h"}}}}
+    got = team_show.view("ao-new", doc, {"claude-code:claude-paul": {"label": "work laptop"}}, {}, "kmaster", None, [])
+    assert got["login_label"] == "work laptop"
+
+
+def test_ao_team_list_tells_an_unread_switched_team_and_a_refused_name_by_label(monkeypatch, capsys):
+    # finding 2: a switched team the read refuses keeps its label, and so does a name two repos define (§4.7)
+    doc = {"teams": {"ao-new": {"repo": "shiftlead", "label": "Builders"}, "twice": {"label": "Twice over"}}}
+    org = orgmod.Org(refused={"twice": "twice is defined by a and b"})
+    monkeypatch.setattr(cli, "_org_here", lambda: org)
+
+    def call(m, **kw):
+        if m == "team_show":
+            raise cli.AgentError("the home is not in reach")
+        return [] if m == "list" else {}
+
+    monkeypatch.setattr(cli, "call_sync", call)
+    monkeypatch.setattr(teamrun, "waiting_of_home", lambda call: {})
+    monkeypatch.setattr(cli.settings_mod, "read", lambda: doc)
+    assert cli.main(["team", "list"]) == 0
+    out = capsys.readouterr().out
+    lines = {x.split("  ")[0]: " ".join(x.split()) for x in out.splitlines()}  # each by its padded name
+    assert lines['ao-new (shown as "Builders")'].endswith(
+        "not read: the home is not in reach repo: shiftlead [settings.yml]"
+    )
+    assert lines['twice (shown as "Twice over")'].endswith("refused: twice is defined by a and b")
+    assert cli.main(["--json", "team", "list"]) == 0
+    rows = {r["name"]: r for r in yaml.safe_load(capsys.readouterr().out)["teams"]}
+    assert rows["ao-new"]["label"] == "Builders" and rows["ao-new"]["unread"]
+
+
+def test_a_joins_pin_cleared_clause_names_the_account_by_its_label():
+    # finding 3: every clause of the `<change>` names the account by its label
+    data = logins.empty()
+    data["logins"]["claude-code:claude-paul"] = {"folder": "/f", "pin": "sonnet"}
+    data["logins"]["claude-code:paul-k"] = {"folder": "/g", "label": "Paul"}
+    told = 'claude-code:paul-k (shown as "Paul")'
+    got = logins.join(data, "claude-paul", "claude-code:paul-k", families=lambda a: ["opus"])
+    assert got == f"claude-code:claude-paul joined {told}; its pin sonnet cleared, as {told} offers no sonnet"
+    data["logins"]["claude-code:claude-paul"] = {"folder": "/f", "pin": "sonnet"}
+    got = logins.join(data, "claude-paul", "claude-code:paul-k", families=lambda a: None)
+    assert got.endswith(f"as {told}'s families are not read yet: Check again, then pin")
+
+
+def test_a_moved_reserves_sentences_name_each_account_as_told():
+    doc = {"usage_gate": {"claude-code:a": {"week": 30}, "claude-code:b": {"5h": 10}}}
+    names = {"claude-code:a": 'claude-code:a (shown as "A")', "claude-code:b": 'claude-code:b (shown as "B")'}
+    said = settings_mod.move_reserve(doc, "claude-code:a", "claude-code:b", False, lambda k: names.get(k, k))
+    assert said == ['claude-code:b (shown as "B") takes claude-code:a (shown as "A")\'s week reserve 30']
+    doc = {"usage_gate": {"claude-code:a": {"week": 30}}}
+    assert settings_mod.move_reserve(doc, "claude-code:a", "claude-code:b", False) == [
+        "claude-code:b takes claude-code:a's week reserve 30"
+    ]
+
+
+def test_a_logins_label_never_goes_to_an_account_it_has_left(tmp_path):
+    # finding 4: b joins claude-code:a, then a (labelled) joins claude-code:c; claude-code:a, b's alone, has no label
+    data = logins.empty()
+    for n in ("a", "b", "c"):
+        data["logins"][f"claude-code:{n}"] = {"folder": f"/{n}"}
+    data["logins"]["claude-code:a"]["label"] = "A's laptop"
+    logins.join(data, "b", "claude-code:a")
+    assert logins.label_of(data, "claude-code:a", account=True) == "A's laptop"  # still a's own account
+    logins.join(data, "a", "claude-code:c")
+    assert logins.label_of(data, "claude-code:a", account=True) is None
+    assert logins.label_of(data, "claude-code:a") == "A's laptop"  # the login keeps its own label
+    assert logins.shown(data, "claude-code:a", account=True) == "claude-code:a"
+    (tmp_path / logins.LOGINS_FILE).write_text(yaml.safe_dump(data))
+    assert "claude-code:a" not in agent_settings.key_labels(tmp_path)
+    assert agent_settings.key_labels(tmp_path, accounts=False)["claude-code:a"] == "A's laptop"

@@ -407,15 +407,25 @@ def _one_line(text: object, what: str, most: int) -> str | None:
     return text or None
 
 
+def label_of(data: Mapping[str, Any], k: str, account: bool = False) -> str | None:
+    """A login's label, or with `account` an account's (§4.2b *Where it lives*): its own where one is set; an account
+    with none of its own that is still a login's own account (that login's `account_of` is its key) takes that
+    login's, and an account a login has left never does. None where no label is set."""
+    e = (data.get("accounts") or {}).get(k) if account else None
+    if isinstance(e, Mapping) and isinstance(e.get("label"), str) and e["label"]:
+        return e["label"]
+    e = (data.get("logins") or {}).get(k)
+    if not isinstance(e, Mapping) or (account and account_of(k, e) != k):
+        return None
+    return e["label"] if isinstance(e.get("label"), str) and e["label"] else None
+
+
 def shown(data: Mapping[str, Any], k: str, account: bool = False) -> str:
     """A login's key, or with `account` an account's, as a `logins: <change>` line tells it (§4.2b *Where it lives*): by
-    its label where one is set, the key beside it (`claude-code:claude-paul (shown as "work laptop")`); an account with
-    no label of its own that is a login's own account takes that login's. The bare key where none is."""
-    for part in ("accounts", "logins") if account else ("logins",):
-        e = (data.get(part) or {}).get(k)
-        if isinstance(e, Mapping) and isinstance(e.get("label"), str) and e["label"]:
-            return f'{k} (shown as "{e["label"]}")'
-    return k
+    its label where one is set (`label_of`), the key beside it (`claude-code:claude-paul (shown as "work laptop")`).
+    The bare key where none is."""
+    label = label_of(data, k, account)
+    return f'{k} (shown as "{label}")' if label else k
 
 
 def _put(entry: dict[str, Any], k: str, v: Any) -> None:
@@ -602,7 +612,8 @@ def join(
     _put(e, "account", None if acct == lk else acct)
     if left not in live_keys(data):  # its last login gone, the account's entry leaves `accounts:`, as forget's does
         data["accounts"].pop(left, None)
-    pin, said = e.get("pin"), f"{shown(data, lk)} joined {shown(data, acct, account=True)}"
+    told = shown(data, acct, account=True)  # by its label in every clause that names it (§4.2b *Where it lives*)
+    pin, said = e.get("pin"), f"{shown(data, lk)} joined {told}"
     if not pin:
         return said
     offered = families(acct)
@@ -610,11 +621,11 @@ def join(
         return said
     del e["pin"]
     if offered is not None:
-        why = f"{acct} offers no {pin}"
+        why = f"{told} offers no {pin}"
     elif new:
-        why = f"{acct} is a new account no read has yet: pin it once it is signed in"
+        why = f"{told} is a new account no read has yet: pin it once it is signed in"
     else:
-        why = f"{acct}'s families are not read yet: Check again, then pin"
+        why = f"{told}'s families are not read yet: Check again, then pin"
     return f"{said}; its pin {pin} cleared, as {why}"
 
 

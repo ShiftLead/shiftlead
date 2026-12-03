@@ -94,6 +94,14 @@ def _login_row(
     }
 
 
+def _schedule_label(rule: Any, rows: Mapping[str, Mapping[str, Any]]) -> str | None:
+    """The label of the login a switched team's schedule names (§4.9d), from this host's login rows; None where it
+    names none or the login has no label."""
+    lk = rule.get("login") if isinstance(rule, Mapping) else None
+    label = (rows.get(str(lk)) or {}).get("label") if lk else None
+    return label if isinstance(label, str) and label else None
+
+
 def view(
     team: str,
     doc: Mapping[str, Any],
@@ -126,6 +134,8 @@ def view(
         "host": entry.get("host") if switched else None,
         "head": {**head, "most": most},
         "settings": {k: entry[k] for k in RUNNING_KEYS if entry.get(k) is not None},
+        # the login its schedule names, by its label where one is set, as the `settings` read carries it (§4.2b)
+        "login_label": _schedule_label(entry.get("schedule"), rows),
         "flow": None,
         "audits": [],
         "builtins": None,

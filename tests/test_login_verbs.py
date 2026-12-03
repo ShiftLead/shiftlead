@@ -442,7 +442,7 @@ async def test_forget_and_naming_an_account_read_what_runs_and_what_is_retired(a
         got = await c.call("login_account", login="api", account="paul-k")
         assert got["change"] == (
             'claude-code:api joined claude-code:paul-k (shown as "Paul"); its pin sonnet cleared, '
-            "as claude-code:paul-k offers no sonnet"
+            'as claude-code:paul-k (shown as "Paul") offers no sonnet'
         )
         with pytest.raises(AgentError, match="claude-code:paul reads the same account as claude-code:api"):
             await c.call("login_account", login="api", account="claude-code:old")
@@ -541,8 +541,8 @@ async def test_a_join_that_empties_an_account_moves_its_reserve(agent, tmp_path)
         got = await c.call("login_account", login="api", account="paul-k")
         assert got["change"] == (
             'claude-code:api joined claude-code:paul-k (shown as "Paul"); '
-            "claude-code:api's day reserve $5 is dropped: claude-code:paul-k takes it nowhere, "
-            "as it does not fit its billing; claude-code:paul-k takes "
+            'claude-code:api\'s day reserve $5 is dropped: claude-code:paul-k (shown as "Paul") takes it nowhere, '
+            'as it does not fit its billing; claude-code:paul-k (shown as "Paul") takes '
             "claude-code:api's week reserve 20 over its own 10"
         )
         assert settings_mod.read()["usage_gate"] == {"claude-code:paul-k": {"week": 20}}

@@ -59,16 +59,16 @@ NODE_FLOWS_WAIT = 20.0  # how long the pick waits for a node to say which repo f
 
 def key_labels(home: Path | None = None, accounts: bool = True) -> dict[str, str]:
     """This host's `logins.yml` labels by key (§4.2b *Where it lives*): with `accounts` each account's, an account with
-    none of its own that is a login's own account taking that login's (as `usage_gate` is keyed by account); without,
-    each login's alone. A `logins.yml` that is absent or does not read gives none; nothing that tells a key by its
-    label is refused for it."""
+    none of its own that is still a login's own account taking that login's, one a login has left never
+    (`logins.label_of`, as `usage_gate` is keyed by account); without, each login's alone. A `logins.yml` that is
+    absent or does not read gives none; nothing that tells a key by its label is refused for it."""
     out: dict[str, str] = {}
     with contextlib.suppress(logins.LoginError, OSError):
         data = logins.load(home) or {}
-        for part in ("logins", "accounts") if accounts else ("logins",):
-            for k, e in (data.get(part) or {}).items():
-                if isinstance(e, dict) and isinstance(e.get("label"), str) and e["label"]:
-                    out[str(k)] = e["label"]
+        keys = {*(data.get("logins") or {}), *((data.get("accounts") or {}) if accounts else ())}
+        for k in keys:
+            if label := logins.label_of(data, str(k), account=accounts):
+                out[str(k)] = label
     return out
 
 

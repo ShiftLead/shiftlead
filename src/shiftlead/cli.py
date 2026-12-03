@@ -1567,6 +1567,8 @@ def _team_show_prose(got: dict[str, Any]) -> None:
         idle = "  its models are in no stage, so nothing runs on it yet" if lg.get("runs_nothing") else ""
         print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg['state']}{why}{idle}")
     for key, value in (got.get("settings") or {}).items():
+        if key == "schedule" and isinstance(value, dict) and value.get("login"):  # its login by its label (§4.2b)
+            value = {**value, "login": _shown_as(str(value["login"]), got.get("login_label"))}
         print(f"{key}: {value}")
 
 
@@ -1642,7 +1644,8 @@ def _switched_rows(org: orgmod.Org, marks: dict[str, dict[str, Any]]) -> list[di
         row["balance"] = marks.get(name) if (held[name] or {}).get("balance") else None
         try:
             got = call_sync("team_show", team=name, entries=False)
-        except AgentError as e:
+        except AgentError as e:  # its label from the file all the same (§4.7: each team by its label)
+            row["label"] = _team_label(held, name)
             out.append(row | {"repo": str(held[name].get("repo")), "unread": str(e)})
             continue
         head = got.get("head") or {}
@@ -1665,19 +1668,24 @@ def _switched_rows(org: orgmod.Org, marks: dict[str, dict[str, Any]]) -> list[di
 def _switched_line(r: dict[str, Any], w: int) -> str:
     """A switched team's `ao team list` line: *ao-new (shown as "Builders")  running · 2 sessions  repo: shiftlead
     host: kmaster  [settings.yml]*, by its label where it has one (§4.7)."""
+    name = _shown_as(r["name"], r.get("label"))
     if r.get("unread"):
-        return f"{r['name']:<{w}}  not read: {r['unread']}  repo: {r['repo']}  [{pathlib.Path(r['source']).name}]"
+        src = pathlib.Path(r["source"]).name
+        return f"{name:<{w}}  not read: {r['unread']}  repo: {r['repo']}  [{src}]"
     n = r.get("sessions") or 0
     word = f"running · {n} session{'' if n == 1 else 's'}" if r.get("word") == "running" else str(r.get("word"))
     if r.get("finishing"):  # a stopped team's sessions still ending, as `ao team show` says it (§4.9d)
         word += f" · {r['finishing']} finishing"
     if r.get("balance"):  # the team card's note, as a defined row says it (§4.5a, §4.7)
         word += f", {teamrun.balance_note(r['balance'])}"
-    label = f' (shown as "{r["label"]}")' if r.get("label") else ""
-    return (
-        f"{r['name']:<{w}}{label}  {word}  repo: {r['repo']}  host: {r.get('host') or '-'}"
-        f"  [{pathlib.Path(r['source']).name}]"
-    )
+    return f"{name:<{w}}  {word}  repo: {r['repo']}  host: {r.get('host') or '-'}  [{pathlib.Path(r['source']).name}]"
+
+
+def _team_label(held: Any, name: str) -> str | None:
+    """`settings.yml`'s `teams.<name>.label` from its `teams` mapping `held`; None where none is set."""
+    entry = held.get(name) if isinstance(held, dict) else None
+    label = entry.get("label") if isinstance(entry, dict) else None
+    return label if isinstance(label, str) and label else None
 
 
 def cmd_team_list(args: argparse.Namespace) -> int:
@@ -1706,9 +1714,7 @@ def cmd_team_list(args: argparse.Namespace) -> int:
     held = (settings_mod.read() or {}).get("teams")
     for r in rows:
         # its label where it has one, the name beside it (§4.7, §4.9d; TD-2465): `settings.yml` `teams.<team>.label`
-        entry = held.get(r["name"]) if isinstance(held, dict) else None
-        label = entry.get("label") if isinstance(entry, dict) else None
-        r["label"] = label if isinstance(label, str) and label else None
+        r["label"] = _team_label(held, r["name"])
         # beside *wound down*, or a stopped team's *stopped* (§6 rule 8 *A team that stopped*, TD-781)
         r["work_waiting"] = waiting.get(r["name"], 0) if not r["live"] else 0
         # a team with no record: what its lanes hold, each id once (*A team with no record*, TD-781); None unread
@@ -1738,7 +1744,9 @@ def cmd_team_list(args: argparse.Namespace) -> int:
         if not rows and not switched:
             print(f"no team defined in {org.path} or any registered checkout's {repoconfig.FILE}")
         shown = {r["name"]: _shown_as(r["name"], r.get("label")) for r in rows}
-        names = [*shown.values(), *(r["name"] for r in switched), *org.shadowed, *org.refused]
+        # a shadowed or refused name by its label too, where `settings.yml` holds one (§4.7)
+        other = {n: _shown_as(n, _team_label(held, n)) for n in [*org.shadowed, *org.refused]}
+        names = [*shown.values(), *(_shown_as(r["name"], r.get("label")) for r in switched), *other.values()]
         w = max((len(n) for n in names), default=0)
         for r in rows:
             # *stopped* and *wound down* are different facts about a team (§4.9a, TD-053 step 6),
@@ -1794,9 +1802,9 @@ def cmd_team_list(args: argparse.Namespace) -> int:
         # a repo's definition the org file's wins over, and a name two repos define (§4.9)
         for name, files in org.shadowed.items():
             for f in files:
-                print(f"{name:<{w}}  shadowed by {org.path.name if org.path else 'org.yml'}  [{f}]")
+                print(f"{other[name]:<{w}}  shadowed by {org.path.name if org.path else 'org.yml'}  [{f}]")
         for name, why in org.refused.items():
-            print(f"{name:<{w}}  refused: {why}")
+            print(f"{other[name]:<{w}}  refused: {why}")
         for r in switched:
             print(_switched_line(r, w))
             if r.get("cannot_run"):
