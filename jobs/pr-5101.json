@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5101",
+ "holder": null,
  "branch": "lift/TD-2510/until-2026-12-01",
  "pr": 5101,
- "entered_at": "2026-12-03T13:30:25Z",
+ "entered_at": "2026-12-03T13:32:57Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d",
    "at": "2026-12-03T13:30:25Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d. The lift is right: the diff against main is one file, dropping TD-2510's only blocker (until 2026-12-01, passed; UTC today 2026-12-03) and adding the lift's Log line; main's two Log lines are kept, it merges cleanly, cadence/precheck is green. 1 finding, non-blocking and not caused by this PR: TD-2510 is already pickable on main (ledger.py --pickable lists it at main d728ce98e, the reached date no longer holds), beside TD-2588, whose Why says TD-2578 replaces TD-2510's Fix and which has no gate now TD-2602 has its go (#5134); both touch _push_changes in agent_serve.py. Follow-up, outside this PR: close TD-2510 as overtaken, as its own Log says, or block it on TD-2588, before a grinder claims it.",
+   "by": "ao-shiftlead-protected-read-job-pr-5101",
+   "to": "merge",
+   "head": "75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d",
+   "at": "2026-12-03T13:32:57Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
