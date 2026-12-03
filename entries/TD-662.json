@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-662",
+ "holder": null,
  "branch": "build-td-662",
  "pr": 5138,
  "entered_at": "2026-12-03T17:40:13Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "eabac9f4e3d3b187e909d2f000379e0d28b950c2",
+   "head": "c8e5c7b7f62ebcbd2d7c3f029fc4bb48ced483e8",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -457,6 +457,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T17:40:13Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "SHIP at c8e5c7b7f, read by refs against TD-662's Done when and design 4.9b / 4.5a / 4.7 / 5: the fill carries the package's and the person's preferences and names the repo's, the level is set per org and per repo and written on a sourced reply and a permit answer, the Director card and ao prefs list the layers; its precheck status on this head is green (I ran no suite). 4 findings of my own, none blocking. 1. agent_hook.rpc_decide now awaits _answered_by_director (for _record_repo, a thread hop) between fut.set_result and ending the prompt's entry. Before, nothing yielded there. The hook's waiter returns the decision at once and ends no entry itself, so for that window the member is already answered while its record still holds the prompt; if a later hook event ends the entry first (the home's default executor is shared with listings and stage passes, so the hop can wait), the resumed decide finds no entry and runs s.set_state(\"working\") over whatever that event wrote. Only on a director's permit answer. Cure: read the repo before set_result, or file the FYI after the state is written. 2. A repo's prompts seat shares director.md, which now tells it to judge each prompt \"at the level for the session's repo\", read \"on the line under filled for\" and \"from the last line of this prompt (levels: ...)\". _fill adds those lines only where _director(s) (no builtin), so a prompts seat's prompt ends at the filled-for line: it is told to use a level nothing gives it, and the brief names none to fall back on. The design is silent on a prompts seat's level. No test reads a prompts seat's fill for it. 3. The brief gives the director two names for one repo with nothing joining them: The org block (brief.org_block) lists each checkout by its directory's name, and the brief cites \"<repo>/.shiftlead/preferences.md\" and \"that repo's checkout as The org lists it\"; the levels line and the at-level line name repos by the registry's name (settings.director's keys). With a checkout alpha-src registered as alpha, the levels line says \"alpha at liberal\" and The org says \"alpha-src: <path>\", so for any item but the one it was filled for the director cannot tell which level is that checkout's. Same root as the first review's finding 1 (prefs.listing / source_file by directory name), here in what the director itself reads. 4. The Inbox row's Open file has no test of the code that decides it: ui/app.py sets pref_file only where answered.level is set and the source holds \"preferences\", through prefs.source_file; the row test hands the template a ready pref_file, so dropping those lines passes. I also checked the first review's findings 1, 2 and 4 against the code and they hold as written (own_file returns none written on any Unreadable; no test mentions \"its primer\", though _team_primer does read the {context} slot repoconfig writes).",
+   "by": "ao-shiftlead-protected-read-td-662",
+   "to": "merge",
+   "head": "c8e5c7b7f62ebcbd2d7c3f029fc4bb48ced483e8",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:41:42Z",
+    "ended": "2026-12-03T17:47:11Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 5632319,
+      "cache_write": 207034,
+      "input": 66,
+      "output": 24856,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.7922
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 50,
+      "output": 20824,
+      "cache_read": 3280584,
+      "cache_write": 153288,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.9276
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:47:11Z"
   }
  ],
  "intent": null,
@@ -503,5 +556,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c8e5c7b7f62ebcbd2d7c3f029fc4bb48ced483e8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
