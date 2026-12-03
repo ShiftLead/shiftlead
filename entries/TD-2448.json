@@ -2,17 +2,18 @@
  "id": "TD-2448",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2448",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2448",
  "pr": 5063,
- "entered_at": "2026-12-03T16:00:40Z",
+ "entered_at": "2026-12-03T16:32:31Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f6f56dbc66397114d997de9fbec5a703127f02fc",
+   "head": "4527649551c9360e409d84bb95d88632e85d5b1b",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -265,6 +266,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T16:00:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 452764955. The four points of the f6f56dbc6 review are answered: the PR is mergeable, and the archived entry keeps main's gate lines. Done when checked here: a full pdm run test with recording stand-ins first on PATH, under an execve trace, recorded 0 calls and ran no gh/glab/claude/gemini/grok/codex/doppler outside the temp dirs; 11161 passed, 4 failed, and all 4 pass alone. The 11 new tests pass, and removing the child's refuse call, the Grok set or the Gemini set each fails at least one. 1 finding, not blocking: the PR description still says test_look_home gets a home of its own, but 452764955 removed that change; fix the sentence before it becomes the squash message.",
+   "by": "ao-shiftlead-review-td-2448",
+   "to": "protected-read",
+   "head": "4527649551c9360e409d84bb95d88632e85d5b1b",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2448",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T16:03:20Z",
+    "ended": "2026-12-03T16:32:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1307398,
+      "cache_write": 73869,
+      "input": 34,
+      "output": 8349,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6405
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 184,
+      "output": 69383,
+      "cache_read": 11163726,
+      "cache_write": 740720,
+      "turns": 86,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.8898
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T16:32:31Z"
   }
  ],
  "intent": null,
