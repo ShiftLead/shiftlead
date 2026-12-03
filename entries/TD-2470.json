@@ -2,17 +2,17 @@
  "id": "TD-2470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2470",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2470",
  "pr": 5166,
- "entered_at": "2026-12-03T19:36:17Z",
+ "entered_at": "2026-12-03T19:39:47Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c4312e4d60801e09068a900aff2b1589be3c755b",
+   "head": "c516c11ea869f6583c4fad198e666dad861020b6",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T19:36:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c516c11ea869f6583c4fad198e666dad861020b6. The entry's Done when is met (no remaining text found saying the host agent never reads .shiftlead.yml; held: is in \u00a75's list); the 5 named test files pass (80). 1 (blocking) The new \"switched or not ... the team calls\" claim is not what the code does (docs/design/5-configuration.md Who reads them; docs/design/4.9-org-team-project.md Where definitions live; docs/history/TD-2470.md \u00a74.9; TD-2689's Why repeats it). Before the switch-over team_new, team_switch and team_delete are refused by teamstore.new/switch/delete (BEFORE) before any home_call, and team_show returns early from team_show.call for a team that is not switched, loading neither org.yml nor a repo file (probed: no repoconfig.load or org.load). Separately team_delete loads neither file on any home: its body is open_records and drop_copy, StageStore only, yet \u00a75 lists it among the calls that load the file whole, and \u00a74.9 says the team calls resolve/check against both. Only the Flows page's calls (flows, flow_save) run ungated. Cure: keep \"switched or not\" to the Flows page's calls, name the team calls that do load (team_show of a switched team, team_new, team_switch) and drop team_delete, in \u00a75, \u00a74.9 and the history file (and TD-2689's Why, and the repoconfig/org.py module text if reworded to match). 2 (non-blocking) ui/settings_page.py repo line and cli.py WHERE still name promote: as the only key the host agent reads by itself; ledger:, board:, worktree_setup:, settle: and held: are read by it too (\u00a75 Who reads them). No longer says \"alone\", so incomplete rather than false. 3 (non-blocking) TD-2689's list of unqualified \"reads no org.yml\" places misses several: 4.9-org-team-project.md ~114, 4.10-messages.md ~2229, 6-policies.md ~3052, 4.8a-identity.md ~313, sessionorc agent_inbox.py ~161/~542, agent_remote.py ~215, models.py ~1311, work.py module text. Its Done when covers them; add them to Location.",
+   "by": "ao-shiftlead-review-td-2470",
+   "to": "build",
+   "head": "c516c11ea869f6583c4fad198e666dad861020b6",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T19:37:14Z",
+    "ended": "2026-12-03T19:39:47Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1411194,
+      "cache_write": 131368,
+      "input": 28,
+      "output": 14078,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9486
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 11343,
+      "cache_read": 1224869,
+      "cache_write": 134317,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8957
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T19:39:47Z"
   }
  ],
  "intent": null,
