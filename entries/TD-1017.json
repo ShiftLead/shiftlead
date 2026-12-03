@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1017",
+ "holder": null,
  "branch": "build-td-1017",
  "pr": 5137,
  "entered_at": "2026-12-03T14:45:33Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "01774f1ebaa78e8c08226fcf0c14146557fcf6fb",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "01774f1ebaa78e8c08226fcf0c14146557fcf6fb",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T14:45:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 01774f1eb: meets TD-1017's Done when (two-part context with both heads, one-part with the no-layer line, joined-only record drawn as before, shots on the PR and viewed) and follows \u00a74.3/\u00a74.5a; the joined text is the same text addition gave; test_layers, test_start_context and test_ui_entry pass (81) in a clone at the head; cadence/precheck green. 3 non-blocking findings. (1) layers.told marks the package part alone whenever listing() is empty, but listing() drops a row carrying an error (and a followed row with no ref), so a person whose only named layer cannot be read is told 'no agent-cadence layer ... name one' though one is named; reproduced with one errored row. \u00a74.5a gives that line to 'no layer set' alone. (2) repoconfig.entry_text's docstring still says 'added' is Add entry's layers.addition; Add entry now goes through layers.told and no production caller passes 'added'. (3) agent_common._start_parts checks each part's shape but never that the parts' texts are the start context's: a create handing parts that differ from start_context has the told-at-start row draw the parts, text the session was not given (\u00a74.5a: 'as the session was given it'); Add entry, the one caller, builds both from one read, so nothing does this today.",
+   "by": "ao-shiftlead-protected-read-td-1017",
+   "to": "merge",
+   "head": "01774f1ebaa78e8c08226fcf0c14146557fcf6fb",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1017",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T14:45:52Z",
+    "ended": "2026-12-03T14:48:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1034031,
+      "cache_write": 88444,
+      "input": 24,
+      "output": 7660,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4106
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T14:48:43Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-1017": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "01774f1ebaa78e8c08226fcf0c14146557fcf6fb",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
