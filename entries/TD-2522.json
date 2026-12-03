@@ -13,10 +13,23 @@
  },
  "moves": 6,
  "offers": 2,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Design": "design",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "cb9c207bc1d2",
+  "ask": "Two sessions in a row were lost on this entry, what next?",
+  "context": "The sessions holding it in the stage design ended or went silent twice.",
+  "answers": {
+   "Back to Design \u2014 a session starts this stage again": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-03T05:31:35Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -413,18 +426,7 @@
    "at": "2026-12-03T05:31:35Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Two sessions in a row were lost on this entry, what next?",
-  "context": "The sessions holding it in the stage design ended or went silent twice.",
-  "answers": {
-   "Back to Design \u2014 a session starts this stage again": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T05:31:35Z",
-  "nonce": "cb9c207bc1d2",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2522": {
