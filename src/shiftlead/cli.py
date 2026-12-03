@@ -1567,19 +1567,21 @@ def cmd_builtins_show(args: argparse.Namespace) -> int:
     return emit(args, got, lambda: _builtins_show_prose(got))
 
 
-def _switched_rows(org: orgmod.Org) -> list[dict[str, Any]]:
-    """`ao team list`'s rows for the switched teams no file defines (design §4.7, §4.9d *Before and after the
-    cut-over*, TD-2462): one made by **+ New team**, or one whose repo block is gone, is held in `settings.yml`
-    alone. Each is the `team_show` read's head, as `ao org`'s dots read it (`entries=False`): its label, its
-    repo and host, *running* with its session count or *stopped*, and why it cannot run. A team the read
-    refuses keeps its row, saying so."""
+def _switched_rows(org: orgmod.Org, marks: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """`ao team list`'s rows for the switched teams no definition gives the org (design §4.7, §4.9d *Before and after
+    the cut-over*, TD-2462): one made by **+ New team**, one whose repo block is gone, or one two repos' files both
+    name (`org.refused`) is held in `settings.yml`. Each is the `team_show` read's head, as `ao org`'s dots read it
+    (`entries=False`): its label, its repo and host, *running* with its session count or *stopped* (with its
+    sessions still *finishing*), why it cannot run, and its `balance` mark from `marks` while it has a balance
+    line, as `ao team balance` says it. A team the read refuses keeps its row, saying so."""
     doc = settings_mod.read() or {}
     held = doc.get("teams") if isinstance(doc.get("teams"), dict) else {}
     out: list[dict[str, Any]] = []
     for name in sorted(str(n) for n in held):
-        if name in org.teams or name in org.refused or not teamstore.switched(doc, name):
+        if name in org.teams or not teamstore.switched(doc, name):
             continue
         row: dict[str, Any] = {"name": name, "switched": True, "source": str(settings_mod.settings_file())}
+        row["balance"] = marks.get(name) if (held[name] or {}).get("balance") else None
         try:
             got = call_sync("team_show", team=name, entries=False)
         except AgentError as e:
@@ -1594,7 +1596,8 @@ def _switched_rows(org: orgmod.Org) -> list[dict[str, Any]]:
                 "host": got.get("host"),
                 "word": head.get("word"),
                 "sessions": head.get("sessions", 0),
-                "live": head.get("sessions", 0) if head.get("word") == "running" else 0,
+                "finishing": head.get("finishing", 0),
+                "live": head.get("sessions", 0),  # its live sessions, running or finishing, as a defined row's
                 "cannot_run": got.get("cannot_run"),
             }
         )
@@ -1608,6 +1611,10 @@ def _switched_line(r: dict[str, Any], w: int) -> str:
         return f"{r['name']:<{w}}  not read: {r['unread']}  repo: {r['repo']}  [{pathlib.Path(r['source']).name}]"
     n = r.get("sessions") or 0
     word = f"running · {n} session{'' if n == 1 else 's'}" if r.get("word") == "running" else str(r.get("word"))
+    if r.get("finishing"):  # a stopped team's sessions still ending, as `ao team show` says it (§4.9d)
+        word += f" · {r['finishing']} finishing"
+    if r.get("balance"):  # the team card's note, as a defined row says it (§4.5a, §4.7)
+        word += f", {teamrun.balance_note(r['balance'])}"
     label = f' (shown as "{r["label"]}")' if r.get("label") else ""
     return (
         f"{r['name']:<{w}}{label}  {word}  repo: {r['repo']}  host: {r.get('host') or '-'}"
@@ -1662,7 +1669,7 @@ def cmd_team_list(args: argparse.Namespace) -> int:
         with contextlib.suppress(teams.TeamError, ValueError, OSError):
             r["entries"]["feature"] = teams.entry_role(org, t, "feature", t.host or here, here)
 
-    switched = _switched_rows(org)
+    switched = _switched_rows(org, marks)
 
     def prose() -> None:
         if not rows and not switched:
@@ -2851,15 +2858,15 @@ def _defined_team(args: argparse.Namespace, org: orgmod.Org | None = None) -> st
 
 
 def _setting_team(args: argparse.Namespace, org: orgmod.Org) -> tuple[str, str | None]:
-    """The team `args.name` names for a running-settings verb (`ao team until|reserve|balance`, design §4.7): one the
-    org defines, else a switched team `settings.yml` holds (§4.9d *Before and after the cut-over*), which may be in
-    no definition, as `ao schedule` reads it. The second is a switched team's repo, None for a defined team; the
-    settings are asked only for a name the org does not define, so a defined team's verb reads as it did."""
-    if args.name in org.teams or args.name in org.refused:
-        return _defined_team(args, org), None
+    """The team `args.name` names for a running-settings verb (`ao team until|reserve|balance`, design §4.7): a
+    switched team `settings.yml` holds (§4.9d *Before and after the cut-over*), which may be in no
+    definition or in one, asked first as `ao schedule` asks it; else one the org defines. The second is a switched
+    team's repo, None for a team that is not switched."""
     held = call_sync("settings").get("switched_teams") or {}
     if args.name in held:
         return args.name, str(held[args.name])
+    if args.name in org.teams or args.name in org.refused:
+        return _defined_team(args, org), None
     defined = sorted({*org.teams, *held})
     raise AgentError(f"no team {args.name!r}: the org defines {', '.join(defined) or 'none'} (design §4.9)")
 
