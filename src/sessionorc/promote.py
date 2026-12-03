@@ -45,6 +45,7 @@ PROMOTE_MAX_WAIT = 1800.0  # or main has been ahead of live this long, still or 
 PROMOTE_BOUND = 1200.0  # a run past this is killed and failed (§6)
 PROMOTE_STALE = 7200.0  # a wait under `auto` past this is told (§6 *A wait that stands is told*, TD-2314)
 PRECHECK_BOUND = 1200.0  # a precheck on main's head past this is killed (§6 *The precheck on main*)
+SLOT_WAIT_BOUND = 3600.0  # a run waiting this long for a suite slot is ended as no failure (§6 *Suites at once*)
 PRECHECK_GRACE = 5.0  # seconds between the TERM to a precheck's group and the KILL
 SMOKE_BOUND = 600.0  # a smoke past this is killed and failed; from its start, the only clock (§6 *The smoke*)
 CHECK_TIMEOUT = 60.0
@@ -768,11 +769,14 @@ def _spawn_precheck(
     if script is None:
         return None, why
     argv, env = script
+    # the run's own name in the suite slots (§6 *Suites at once*): its bound counts from the slot it holds
+    sid = f"home:{repo}:{name}:{str(f.get('sha') or '')[:7]}"
+    env = {**(env if env is not None else os.environ), "CADENCE_SUITE_SID": sid}
     argv, env = ownscope.command([*argv, *args], env)
     d = repo_dir(repo)
     d.mkdir(parents=True, exist_ok=True)
     log_path = d / log_name
-    f = {**f, "at": datetime.now(UTC).isoformat(), "pid": None, "started": None, "log": str(log_path)}
+    f = {**f, "at": datetime.now(UTC).isoformat(), "pid": None, "started": None, "log": str(log_path), "sid": sid}
     _write(d / f"{name}.json", f)
     with open(log_path, "ab") as out:
         p = subprocess.Popen(
@@ -805,15 +809,68 @@ def kill_precheck(root: str | Path, f: dict[str, Any]) -> None:
     drop_precheck_tree(root, str(f.get("sha") or ""), f"precheck-{pr}-" if isinstance(pr, int) else None)
 
 
-def precheck_pr_bound(root: str | Path, repo: str, now: datetime) -> None:
-    """The readings' pass judges the sync pass's run's bound as it does main's (§6 *Sync* step 4 *Who
-    ends it*), so a run outlives no bound when the sync pass skips the repo: one going past
-    `PRECHECK_BOUND` is killed and its file kept, saying why, for the sync pass to count."""
-    f = precheck_pr_run(repo)
-    if f and f.get("pid") is not None and _going(f) and (_age(f.get("at"), now) or 0) >= PRECHECK_BOUND:
+def suite_slot_dir() -> Path:
+    """agent-cadence's suite slots (§6 *Suites at once*): `CADENCE_SUITE_DIR`, else its own default."""
+    d = os.environ.get("CADENCE_SUITE_DIR")
+    return Path(d).expanduser() if d else Path.home() / ".cache" / "agent-cadence" / "suites"
+
+
+def _slot_records(pattern: str) -> list[dict[str, Any]]:
+    """The live records of the slot directory's files matching `pattern` (`slot-*` or `wait-*`): a file
+    whose pid and start time are no live process's, or that cannot be read, is none."""
+    out = []
+    for p in suite_slot_dir().glob(pattern):
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(rec, dict) and isinstance(rec.get("pid"), int) and proc_start(rec["pid"]) == rec.get("start"):
+            out.append(rec)
+    return out
+
+
+def _named(rec: dict[str, Any], f: dict[str, Any]) -> bool:
+    return (bool(f.get("sid")) and rec.get("sid") == f.get("sid")) or rec.get("pid") == f.get("pid")
+
+
+def bound_state(f: dict[str, Any], now: datetime) -> tuple[str, float]:
+    """How a going run stands against its bounds (§6 *Suites at once*): `("held", s)`, holding a slot for
+    `s` seconds; `("waiting", s)`, waiting for one, `s` since the run's `at`; else `("plain", s)`, `s` since
+    its `at` (a run whose precheck takes no slot, or a pin without slots)."""
+    since_at = _age(f.get("at"), now) or 0.0
+    for rec in _slot_records("slot-*"):
+        if _named(rec, f) and isinstance(rec.get("since"), (int, float)):
+            return "held", max(0.0, now.timestamp() - rec["since"])
+    if any(_named(rec, f) for rec in _slot_records("wait-*")):
+        return "waiting", since_at
+    return "plain", since_at
+
+
+def _past_bound(root: str | Path, repo: str, name: str, f: dict[str, Any] | None, now: datetime) -> dict | None:
+    """Judge a going run's bounds; returns the file as it now stands (None: dropped, so it runs again).
+    Past `PRECHECK_BOUND` holding a slot (or with none to hold) it is killed and its file kept, saying why;
+    waiting `SLOT_WAIT_BOUND` for a slot it is killed as no failure and its file dropped."""
+    if not (f and f.get("pid") is not None and _going(f)):
+        return f
+    kind, age = bound_state(f, now)
+    if kind == "waiting":
+        if age >= SLOT_WAIT_BOUND:
+            kill_precheck(root, f)
+            log.warning("%s %s: waited %d minutes for a suite slot; ended, to start again", repo, name, age // 60)
+            clear(repo, name)
+            return None
+        return f
+    if age >= PRECHECK_BOUND:
         kill_precheck(root, f)
         f["why"] = f"killed at the {int(PRECHECK_BOUND // 60)}-minute bound"
-        _write(repo_dir(repo) / "precheck-pr.json", f)
+        _write(repo_dir(repo) / f"{name}.json", f)
+    return f
+
+
+def precheck_pr_bound(root: str | Path, repo: str, now: datetime) -> None:
+    """The readings' pass judges the sync pass's run's bound as it does main's (§6 *Sync* step 4 *Who
+    ends it*), so a run outlives no bound when the sync pass skips the repo: see `_past_bound`."""
+    _past_bound(root, repo, "precheck-pr", precheck_pr_run(repo), now)
 
 
 def drop_precheck_tree(root: str | Path, sha: str, prefix: str | None = None) -> None:
@@ -865,10 +922,7 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     if pre is None or not sha:
         return
     d = repo_dir(repo)
-    f = precheck_run(repo)
-    if f and f.get("pid") is not None and _going(f) and (_age(f.get("at"), now) or 0) >= PRECHECK_BOUND:
-        kill_precheck(root, f)
-        f["why"] = f"killed at the {int(PRECHECK_BOUND // 60)}-minute bound"
+    f = _past_bound(root, repo, "precheck", precheck_run(repo), now)
     if f and f.get("pid") is not None and not _going(f) and "exit" not in f:
         f["exit"] = _exits.pop(f.get("pid"), None)  # None: not this home's child, or not seen ending
         f["last"] = (tail(f.get("log"), 1) or [""])[0]

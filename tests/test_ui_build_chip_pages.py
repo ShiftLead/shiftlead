@@ -54,7 +54,18 @@ def test_the_list_names_every_template_that_extends_base():
     extends = {
         p.name for p in (UI / "templates").glob("*.html") if re.search(r'{%\s*extends "base.html"', p.read_text())
     }
-    assert extends == set(PAGES)
+    # a refusal's page has no address of its own: the test below draws it
+    assert extends == {*PAGES, "undrawn.html"}
+
+
+@pytest.mark.integration
+def test_a_page_not_drawn_while_the_banner_stands_draws_the_chip(client, monkeypatch):  # noqa: F811
+    """design §4.8a *The UI must not run under a pane* (TD-2456)."""
+    _chip(monkeypatch)
+    monkeypatch.setattr(uiapp, "who_note", lambda who: "not yours")
+    got = client.get("/focus/nosuch")
+    assert got.status_code >= 400 and 'id="undrawnwhy"' in got.text
+    assert DRAWN in got.text
 
 
 @pytest.mark.integration

@@ -635,65 +635,29 @@ def test_entries_names_the_role_a_persons_entry_session_takes_per_type(tmp_path,
     assert row["entries"] == {"debt": "techlead", "feature": "designer"}
 
 
-def test_this_repos_own_file_defines_ao_grind_as_the_org_file_did(tmp_path, monkeypatch):
-    """TD-229 slice 2: this repo's `.shiftlead.yml` carries ao-grind, so removing the team from the
-    org file starts the same team from the repo; while the org file still defines it, the repo's
-    reads *shadowed* and nothing that runs changes. TD-310 (design §4.9c): the team is on flows —
-    `[td, build-review]` with the top-level `held:` — and writes nothing its flow fills: no member
-    lane, no `entries.feature`, no role `review:`, so `ao org check` warns of nothing redundant."""
-    from sessionorc import hosts
-    from shiftlead import repoconfig, teams
+def test_this_repos_own_file_defines_no_team_after_the_cut_over(tmp_path, monkeypatch):
+    """Design §4.9e: after the cut-over a repo file's `teams:` block is not read, and ao-grind is a switched
+    team kept in `settings.yml`; this repo's `.shiftlead.yml` carried the first-shape ao-grind (TD-229 slice
+    2, TD-310) and dropped it (TD-2604), so the aggregate gains no team from it. The rest of the file still
+    reads: the held paths are its top-level `held:`, and the designer's repo brief is the `roles:` overlay's."""
+    from shiftlead import repoconfig
 
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     here = Path(__file__).resolve().parents[1]
-    repo = tmp_path / "shiftlead"  # the checkout's directory name is the team's repo
+    repo = tmp_path / "shiftlead"  # the checkout's directory name is the repo's
     repo.mkdir()
     (repo / ".shiftlead.yml").write_text((here / ".shiftlead.yml").read_text())
     overlay = {"roles": {"grinder": {"profile": "grind"}, "designer": {"profile": "grind-fable"}}}
 
     aggregate, notes = org.with_repos(org.load(write(tmp_path, overlay)), [repo])
-    assert notes == []
-    team = aggregate.teams["ao-grind"]
-    assert team.source == repo.resolve() / ".shiftlead.yml" and team.repo == "shiftlead" and not team.host
-    assert (team.manager.name, team.manager.brief) == ("manager-ao-1", "docs/briefs/manager-ao-1.md")
-    assert (team.techlead.name, team.techlead.context) == ("techlead-ao-1", "docs/briefs/techlead-context.md")
-    got = [(m.role, m.names(), m.lane, m.brief, m.unattended) for m in team.members]
-    assert got == [
-        ("grinder", ["grinder-ao-1"], [], "docs/briefs/grinder-ao-1.md", True),
-        ("grinder", ["grinder-ao-2"], [], "docs/briefs/grinder-ao-2.md", True),
-        ("designer", ["designer-ao-1"], [], None, True),
-    ]
-    assert team.flows == ["td", "build-review"] and team.entries == {}
-    briefs = [team.manager.brief, team.techlead.context, *(m.brief for m in team.members if m.brief)]
-    assert all((here / b).is_file() for b in briefs)
+    assert notes == [] and aggregate.teams == {}
 
-    # the held paths are the repo's top-level `held:`; no role writes a `review:` (the flow gives the
-    # reader); the profile is still the org overlay's
     cfg = repoconfig.load(repo)
     assert cfg.held == ["src/sessionorc/**", "docs/briefs/**", "docs/ledger/log-sources.toml"]
     for name, profile in (("grinder", "grind"), ("designer", "grind-fable")):
         role = repoconfig.resolve_role(cfg, name, aggregate.roles)
         assert (role.review, role.profile) == (None, profile)
     assert (here / repoconfig.resolve_role(cfg, "designer", aggregate.roles).brief).is_file()
-
-    # both listed flows are followable, and the current one (`td`, the first) compiles to what the
-    # file no longer writes: the stage lanes, `entries.feature: designer`, the techlead on `held:`;
-    # `ao org check` (teams.flow_redundant) names no key the flow would fill the same
-    host = hosts.local_host().name
-    teams._check_flows(aggregate, team, host, host, None)
-    under = teams.compiled(aggregate, team, host, host, None)
-    assert under is not None and under.flow.name == "td"
-    assert under.flow.stage_of("grinder").lane == ["free-pick", "owner:grinder"]
-    assert under.flow.stage_of("designer").lane == ["design-first", "owner:designer"]
-    assert (under.reader["reader"], under.reader["bound"]) == ("techlead", "2h")
-    assert set(under.reader["held"]) == {"src/sessionorc/**", "docs/briefs/**", "docs/ledger/log-sources.toml"}
-    assert teams.entry_role(aggregate, team, "feature", host, host) == "designer"
-    assert teams.flow_redundant(aggregate, team, host, host) == []
-
-    # while the org file defines ao-grind it wins, and the repo's is recorded as shadowed
-    shadowing, _ = org.with_repos(org.load(write(tmp_path, ORG)), [repo])
-    assert shadowing.teams["ao-grind"].source == tmp_path / "org.yml"
-    assert shadowing.shadowed == {"ao-grind": [repo.resolve() / ".shiftlead.yml"]}
 
 
 # ── `place:` and where a repo's team lands (design §4.9 *Where a repo's team lands*, TD-229 slice 3) ──

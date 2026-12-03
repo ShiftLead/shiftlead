@@ -16,6 +16,11 @@ before, so a test may lean on no other test's leftovers, and a wait bounds an ev
    (`/tmp/ao-test-owners-<uid>/<socket>`, written by `private_socket_name`). It used to kill them
    all, which is how a review running the suite beside a worker's run destroyed that run's tmux
    server mid-test — a harness bug that looked like a timing flake for two weeks.
+   **Nor the runner's own home** (TD-2446): every test runs with a temp `HOME` (holding a `.gitconfig` with a
+   test identity) beside its temp `SHIFTLEAD_HOME` and `CLAUDE_CONFIG_DIR`, so a `~` path, a profile's
+   `~/.claude` among them, names a scratch directory. An audit hook in `conftest.py` refuses every write under
+   the real home in the pytest processes (the checkout, the interpreter and the temp directory excepted) and
+   fails the test it came from; a profile a test writes names a `config_dir` under its `tmp_path`.
 2. **Every wait is bounded.** Use `wait_for`, `wait_for_sync`, `wait_state`, or `wait_screen`
    from `conftest.py`. A bare `sleep` is never synchronisation.
    **Never assert on a pane you read once** (TD-025, TD-033): a screen that has not arrived yet is
@@ -48,7 +53,7 @@ before, so a test may lean on no other test's leftovers, and a wait bounds an ev
 - The anchor rule (design §9 invariant 2) reads the default Claude Code profile's session
   registry under `~/.claude` to see sessions started outside shiftlead. Tests create sessions in
   temp directories, which no real session occupies, so this is harmless but not isolated.
-- `test_gitinfo` sets its own git identity per repo; no global git config is needed.
+- `test_gitinfo` sets its own git identity per repo; every other test has the temp `HOME`'s `.gitconfig`.
 - `TestClient` keeps a portal thread alive, so `ptyprocess`'s `forkpty()` in the `/term` tests
   runs in a multi-threaded process and Python warns it may deadlock the child. The child only
   execs `tmux attach`, so the exposure is accepted and the warning is filtered in

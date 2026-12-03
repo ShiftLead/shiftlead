@@ -26,6 +26,7 @@ from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from markupsafe import Markup
@@ -183,6 +184,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _usage_hover,  # noqa: F401
     _usage_line,  # noqa: F401
     _usage_profiles,  # noqa: F401
+    _who_ctx,
     asked_once_words,  # noqa: F401
     bare_id,  # noqa: F401
     build_chip,  # noqa: F401
@@ -242,6 +244,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     usage_clock,  # noqa: F401
     usage_read,  # noqa: F401
     vscode_url,  # noqa: F401
+    who_note,
     with_lines,  # noqa: F401
 )
 from .counts import CountsKeeper
@@ -2112,6 +2115,45 @@ def create_app() -> FastAPI:
             except Exception:  # noqa: BLE001 — a read that failed keeps the last answer; it never costs the page
                 log.debug("the settings read failed; the last person: stands", exc_info=True)
         return await call_next(request)
+
+    # this UI's own standing with the host agent (§4.8a *The UI must not run under a pane*, TD-2456)
+    who_last = {"note": ""}
+
+    @app.middleware("http")
+    async def who_am_i(request: Request, call_next: Any) -> Any:
+        """The `whoami` read before each page is drawn, never from a cache: the page the stream's return reloads
+        after a quick host agent restart has the new answer. A read that failed keeps the last note."""
+        path = request.url.path
+        if request.method == "GET" and not path.startswith(("/static", "/api/", "/sw.js")):
+            try:
+                who_last["note"] = who_note(await call("whoami"))
+            except Exception:  # noqa: BLE001 — the host agent down or too old to answer: it never costs the page
+                log.debug("the whoami read failed; the last note stands", exc_info=True)
+            request.state.who_note = who_last["note"]
+        return await call_next(request)
+
+    @app.exception_handler(HTTPException)
+    async def undrawn_page(request: Request, exc: HTTPException) -> Any:
+        """A page's refusal, while the banner stands, is a page that draws it (§4.8a, TD-2456): a read the host
+        agent refuses this UI (the person's Inbox) must not cost the line that says why. The status stays, and
+        a page's part, an endpoint's answer and every refusal with no banner are FastAPI's own JSON."""
+        page = getattr(request.scope.get("route"), "response_class", None) is HTMLResponse
+        if request.method == "GET" and page and _who_ctx(request)["who_note"] and not request.query_params.get("part"):
+            return templates.TemplateResponse(
+                request,
+                "undrawn.html",
+                {
+                    "why": str(exc.detail),
+                    "host": host_name(),
+                    "active": "",
+                    "usage": await chip_usage(call),
+                    "build_chip": await chip_build(call),
+                    "volatile": hosts.local_host().volatile,
+                },
+                status_code=exc.status_code,
+                headers=exc.headers,
+            )
+        return await http_exception_handler(request, exc)
 
     @app.middleware("http")
     async def server_timing(request: Request, call_next: Any) -> Any:
