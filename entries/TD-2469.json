@@ -2,17 +2,17 @@
  "id": "TD-2469",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2469",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2469",
  "pr": 5161,
- "entered_at": "2026-12-03T18:28:04Z",
+ "entered_at": "2026-12-03T18:30:36Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3954d3d4f3908af9dff18dadb04051b85a653349",
+   "head": "e9aecfc880e8e0d56ec3a43967ec01dd03cf537d",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T18:28:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read e9aecfc88. Writers checked against the settings.yml save sites; tests/test_design_doc.py passes (7), and the new test fails against main's \u00a75. 1 (blocking) docs/design/5-configuration.md, writers list, 'The person's hand': it ends 'A key a call writes is changed through that call while the agent runs', and the hand's keys omit reach. The same section's yaml block says reach is written by ao connect (set_reach) 'or by hand in this file'; \u00a74.5b *The setting* and \u00a74.7 say the person may write it by hand; ui/listener.py's cure says to; and 'ao connect cloudflare' is unbuilt (cli.py ~4254, TD-656), so no call walks a person to a cloudflare route. This is a sole-writer rule the block contradicts, which Done when rules out. Name reach among the hand's writes and except it from that sentence (or narrow the sentence). 2 (nit) src/shiftlead/cli.py:3479: 'ao settings --where' still prints settings.yml as 'written only by set_settings', and sessionorc/agent.py:1280's docstring still quotes '*written only by set_settings*' as \u00a75's rule, which this change removes.",
+   "by": "ao-shiftlead-review-td-2469",
+   "to": "build",
+   "head": "e9aecfc880e8e0d56ec3a43967ec01dd03cf537d",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2469",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T18:28:29Z",
+    "ended": "2026-12-03T18:30:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1039796,
+      "cache_write": 138952,
+      "input": 20,
+      "output": 9861,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8624
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 44,
+      "output": 19067,
+      "cache_read": 2037883,
+      "cache_write": 214706,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4572
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T18:30:36Z"
   }
  ],
  "intent": null,
