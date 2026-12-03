@@ -1,18 +1,20 @@
 """The host agent's settings a person moves (design §5 `settings.yml`, §6 *Usage gate*, TD-100).
 
 `settings.yml` sits beside `hosts.yml` in the shiftlead home of each session host. The host agent
-reads it on every tick and writes it only through its `set_settings` RPC — a person's own — so a
-change takes effect on the next tick with no restart; a hand edit is read the same way. Its first
+reads it on every tick, so a change takes effect on the next tick with no restart, a hand edit's too. Its
+writers, and the keys each writes, are §5's list: `set_settings` (a person's own) most of them, `set_reach`
+`reach`, the team and Built-in seats pages' calls the team store and `builtins`, the switch-over window, the
+host agent's migrations, and the person's hand the rest. Its first
 key is the usage gate's reserves, per account — `<adapter>:<account>`, the usage key (§6 *A reserve is the
 account's*, TD-1581) — per window label as the adapter names them (§4.3):
 
     usage_gate:
       claude-code:paul: {"5h": 30, wk: {per_day: 10}}
 
-Nine keys (§5 *The settings a person moves*, TD-146, TD-233, TD-319, TD-641, TD-647, TD-830): `usage_gate`, `usage`
-(`max_age`), `teams`, `repos`, `person`, `notify` (`telegram`), `spend` (`weights`), `permissions` (hand-edited: the
-host reads it at the hook, and `set_settings` writes none of it) and `reach` (the UI's route port reads
-it from the file; `set_settings` writes none of it). Each has a reader here that drops whatever is not
+Among its keys (§5 *The settings a person moves*, TD-146, TD-233, TD-319, TD-641, TD-647, TD-830, TD-2469):
+`usage_gate`, `usage` (`max_age`), `teams`, `repos`, `person`, `notify`, `spend` (`weights`), `permissions`
+(hand-edited: the host reads it at the hook, and `set_settings` writes none of it) and `reach` (the UI's route
+port reads it from the file; `set_settings` writes none of it). Each has a reader here that drops whatever is not
 valid — a hand edit can put anything in the file, and a malformed entry must act on nothing — and a
 `parse_*` that raises, which is what `set_settings` validates a write with. `person:` is the person's
 own and reaches no policy: the gate and the tick read the file by key and never that one.

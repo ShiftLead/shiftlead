@@ -24,14 +24,32 @@
   it is `home: kmaster`.
 - **The settings a person moves** (the ADR [settings
   audit](../decisions/2026-09-25-settings-audit.md)): **`settings.yml`**, beside `hosts.yml` in the shiftlead home **of the home** — home-
-  owned, one file for the org — read by the home's agent on every tick (`sessionorc.settings`),
-  written **only by its `set_settings` RPC**, a person's own (save the host agent's two migrations: its one-time td-max write of `max: off` and `scale.migrated`, §4.9 *On by default*, and its move of a per-profile `usage_gate:` key to its account, §6 *A reserve is the account's*, TD-1581), refused to a session as `inbox_pause`
-  is; `ao gate`, `ao schedule`, `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all
-  write through it. Nobody edits it by hand while the agent runs, though a hand edit is read on the
-  next tick; it carries no comments, and a write rewrites it whole. **The line it draws**: a
-  *definition* — what a team, a repo, a host or a profile *is* — stays in its own file above and
-  below this bullet; a *setting* is a value the person turns without redefining anything, and every
-  such value lives here, under six keys:
+  owned, one file for the org — read by the home's agent on every tick (`sessionorc.settings`). It
+  carries no comments, and every write below rewrites it whole. Its writers, and the keys each writes:
+  - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
+    `settle`, `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `repos.<repo>`'s `promote`, `pull`,
+    `sync` and `sweep`, and a team's running settings under `teams.<team>` (`schedule`, `until`, `reserve`,
+    `balance`, and before the cut-over `on_work`, `flow`, `size` and `max`). `ao gate`, `ao schedule`,
+    `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it.
+  - **`set_reach`**, through `ao connect` (§4.7): `reach`, which `set_settings` refuses.
+  - **The team page's and the Built-in seats page's own calls** (`team_new`, `team_set`, `team_delete`,
+    `team_switch`, the `builtins_*` calls and `repo_builtins`, §4.9d): the rest of `teams.<team>` after the
+    cut-over, `builtins` and `repos.<repo>.builtins`, and each one's `node_cannot_run`, below.
+  - **The switch-over window's move** (§4.9e): the switched `teams`, `builtins.default` and `cut_over`, once.
+  - **The host agent's two migrations**: its one-time td-max write of `max: off` under `teams` and of
+    `scale.migrated` (§4.9 *On by default*), and its move of a per-profile `usage_gate:` key to its account
+    (§6 *A reserve is the account's*, TD-1581).
+  - **`login_account`**, when a login's last sign-in leaves an account (§4.2b *A login changes account*): that
+    account's `usage_gate` reserve, moved to the account the login joined.
+  - **The person's hand**: `permissions`, `scale.live`, `scale.suites`, `director` and `repos.<repo>.director`,
+    which no call writes. A hand edit of any key is read on the next tick, and a call's write keeps it,
+    reading the file before it rewrites it; a key a call writes is changed through that call while the
+    agent runs, so the two never cross.
+
+  A node holds a replica the home sends it (*Nodes*, below), never a writer of its own. **The line it
+  draws**: a *definition* — what a team, a repo, a host or a profile *is* — stays in its own file above
+  and below this bullet; a *setting* is a value the person turns without redefining anything, and every
+  such value lives here:
 
 ```yaml
 usage_gate:                                   # §6 *Usage gate* — per account (its usage key, §4.2a; TD-1581), per window label as the adapter names it
