@@ -5644,8 +5644,12 @@ def cmd_switch_over_check(args: argparse.Namespace) -> int:
     try:
         profs, default = profiles_mod.load(with_logins=False)
     except (OSError, ValueError, TypeError, AttributeError, KeyError, yaml.YAMLError) as e:
-        print(f"ao switch-over check: profiles.yml cannot be read: {e}", file=sys.stderr)
-        return 1
+        return fail(
+            args,
+            f"profiles.yml cannot be read: {e}",
+            1,
+            prose=f"ao switch-over check: profiles.yml cannot be read: {e}",
+        )
     host = hosts.local_host().name
     if args.host:
         return _switch_over_check_host(args, host, profs)
@@ -5683,8 +5687,9 @@ def cmd_switch_over_check(args: argparse.Namespace) -> int:
             try:
                 wrote = switchover.write_answers(doc, lacks=lacks)
             except OSError as e:
-                print(f"ao switch-over check: {at} cannot be written: {e}", file=sys.stderr)
-                return 1
+                return fail(
+                    args, f"{at} cannot be written: {e}", 1, prose=f"ao switch-over check: {at} cannot be written: {e}"
+                )
             print(f"{'wrote' if wrote else 'left as it is'} {at}", file=sys.stderr)
     got = switchover.reading(
         org,
@@ -5695,8 +5700,20 @@ def cmd_switch_over_check(args: argparse.Namespace) -> int:
         org_error=org_error,
         repo_readings=_repo_readings(),
     )
-    print("\n".join(got.lines()))
-    return 1 if any(not b.day for b in got.blockers) else 0
+    return _switch_over_checked(args, host, got.lines(), got.blockers)
+
+
+def _switch_over_checked(args: argparse.Namespace, host: str, lines: list[str], blockers: list[Any]) -> int:
+    """The check's print (§4.7 *`ao switch-over check|move|undo`*, TD-2464): its lines, or under `--json` `{host, lines,
+    blockers, ready}`, each blocker `{where, what, cure, day}` and `ready` false while one to cure beforehand stands;
+    exit 1 then either way."""
+    ready = not any(not b.day for b in blockers)
+    if args.json:
+        rows = [{"where": b.where, "what": b.what, "cure": b.cure, "day": b.day} for b in blockers]
+        print(json.dumps({"host": host, "lines": lines, "blockers": rows, "ready": ready}, indent=1))
+    else:
+        print("\n".join(lines))
+    return 0 if ready else 1
 
 
 def _switch_over_check_host(args: argparse.Namespace, host: str, profs: Any) -> int:
@@ -5705,11 +5722,8 @@ def _switch_over_check_host(args: argparse.Namespace, host: str, profs: Any) -> 
     from shiftlead import switchover
 
     if args.answers and not hosts.is_node():  # the home's file is the whole one (§4.9e *The answers file*)
-        print(
-            "ao switch-over check: --host --answers is an ssh node's, written on it; on the home, --answers alone",
-            file=sys.stderr,
-        )
-        return 1
+        why = "--host --answers is an ssh node's, written on it; on the home, --answers alone"
+        return fail(args, why, 1, prose=f"ao switch-over check: {why}")
     if args.answers:
         path = switchover.answers_file()
         at = switchover.shown(path)
@@ -5718,14 +5732,14 @@ def _switch_over_check_host(args: argparse.Namespace, host: str, profs: Any) -> 
         try:
             wrote = switchover.write_answers(doc)
         except OSError as e:
-            print(f"ao switch-over check: {at} cannot be written: {e}", file=sys.stderr)
-            return 1
+            return fail(
+                args, f"{at} cannot be written: {e}", 1, prose=f"ao switch-over check: {at} cannot be written: {e}"
+            )
         print(f"{'wrote' if wrote else 'left as it is'} {at}", file=sys.stderr)
     answers, _ = switchover.read_answers()
     made, _ = switchover.host_logins(host, profs, names=switchover.names_of(answers, host))
     blockers = switchover.host_blockers(host, profs)
-    print("\n".join(switchover.report(host, made, blockers)))
-    return 1 if any(not b.day for b in blockers) else 0
+    return _switch_over_checked(args, host, switchover.report(host, made, blockers), blockers)
 
 
 def _ssh_reports() -> dict[str, bool | None]:
@@ -5842,22 +5856,23 @@ def cmd_switch_over_move(args: argparse.Namespace) -> int:
         return _switch_over_move_host(args)
     answers = switchover.answers_file()
     if args.rehearse:
-        return _switch_over_rehearse(answers)
+        return _switch_over_rehearse(args, answers)
     try:
         steps, fresh = _switch_over_window(answers)
         journal = sm.run(steps, answers, fresh=fresh)
     except sm.MoveError as e:
-        print(f"ao switch-over move: {e}", file=sys.stderr)
-        return 1
+        return fail(args, str(e), 1, prose=f"ao switch-over move: {e}")
     except Exception as e:  # noqa: BLE001 — outside a step (the journal's write): the journal says where it stopped
-        print(
-            f"ao switch-over move failed ({e}): run ao switch-over move again, or ao switch-over undo; if the host "
-            "agents were stopped, either starts them",
-            file=sys.stderr,
+        why = (
+            f"failed ({e}): run ao switch-over move again, or ao switch-over undo; if the host agents were stopped, "
+            "either starts them"
         )
-        return 1
-    print(f"switched over at {journal.at}: {', '.join(journal.done)}")
+        return fail(args, why, 1, prose=f"ao switch-over move {why}")
     at = switchover.shown(sm.backup_dir())
+    if args.json:
+        print(json.dumps({"switched": journal.at, "done": list(journal.done), "backup": at}, indent=1))
+        return 0
+    print(f"switched over at {journal.at}: {', '.join(journal.done)}")
     print(f"the backup is {at}; until a team is started, ao switch-over undo puts it back")
     return 0
 
@@ -5892,12 +5907,10 @@ def _switch_over_move_host(args: argparse.Namespace) -> int:
     from shiftlead import switchover_move as sm
 
     if why := _host_refusal("move", args):
-        print(f"ao switch-over move: {why}", file=sys.stderr)
-        return 1
+        return fail(args, why, 1, prose=f"ao switch-over move: {why}")
     if args.rehearse:
-        print("ao switch-over move: --rehearse is the home's; an ssh node's check is ao switch-over check --host",
-              file=sys.stderr)  # fmt: skip
-        return 1
+        why = "--rehearse is the home's; an ssh node's check is ao switch-over check --host"
+        return fail(args, why, 1, prose=f"ao switch-over move: {why}")
     host = hosts.local_host().name
     answers = switchover.answers_file()
 
@@ -5919,22 +5932,24 @@ def _switch_over_move_host(args: argparse.Namespace) -> int:
     try:
         journal = sm.run(steps, answers)
     except sm.MoveError as e:
-        print(f"ao switch-over move --host: {e}", file=sys.stderr)
-        return 1
+        return fail(args, str(e), 1, prose=f"ao switch-over move --host: {e}")
     except Exception as e:  # noqa: BLE001 — outside a step (the journal's write): the journal says where it stopped
-        print(
-            f"ao switch-over move --host failed ({e}): run it again, or ao switch-over undo --host; if this host's "
-            "agent was stopped, either starts it",
-            file=sys.stderr,
+        why = (
+            f"failed ({e}): run it again, or ao switch-over undo --host; if this host's agent was stopped, either "
+            "starts it"
         )
-        return 1
+        return fail(args, why, 1, prose=f"ao switch-over move --host {why}")
+    at = switchover.shown(sm.backup_dir())
+    if args.json:
+        print(json.dumps({"host": host, "switched": journal.at, "done": list(journal.done), "backup": at}, indent=1))
+        return 0
     print(f"{host} switched over at {journal.at}: {', '.join(journal.done)}")
-    print(f"the backup is {switchover.shown(sm.backup_dir())}; ao switch-over undo --host puts this host back")
+    print(f"the backup is {at}; ao switch-over undo --host puts this host back")
     print("its host agent reports switched to the home once it links; then run ao switch-over move on the home")
     return 0
 
 
-def _switch_over_rehearse(answers: pathlib.Path) -> int:
+def _switch_over_rehearse(args: argparse.Namespace, answers: pathlib.Path) -> int:
     """`ao switch-over move --rehearse` (§4.9e *The three commands*): the window on a copy of the home's files in a
     scratch directory, removed after; it stops and starts nothing and runs past a blocker of the day."""
     import tempfile
@@ -5949,12 +5964,14 @@ def _switch_over_rehearse(answers: pathlib.Path) -> int:
                 answers, into, host=hosts.local_host().name, repos=roots, aggregate=_switch_over_aggregate(roots)
             )
         except sm.MoveError as e:
-            print(f"ao switch-over move --rehearse: {e}", file=sys.stderr)
-            return 1
+            return fail(args, str(e), 1, prose=f"ao switch-over move --rehearse: {e}")
         except Exception as e:  # noqa: BLE001 — the copy is a scratch one: nothing of the home's changed
-            print(f"ao switch-over move --rehearse failed ({e}); nothing of the home's changed", file=sys.stderr)
-            return 1
+            why = f"failed ({e}); nothing of the home's changed"
+            return fail(args, why, 1, prose=f"ao switch-over move --rehearse {why}")
         lines = sm.rehearsal_lines(into)
+    if args.json:
+        print(json.dumps({"rehearsed": True, "lines": lines}, indent=1))
+        return 0
     print("rehearsed on a copy; the home would hold:")
     print("\n".join(lines) if lines else "  nothing changed")
     print("nothing of the home's changed: ao switch-over move runs the window")
@@ -5976,8 +5993,7 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     from shiftlead import switchover_move as sm
 
     if why := _host_refusal("undo", args):
-        print(f"ao switch-over undo: {why}", file=sys.stderr)
-        return 1
+        return fail(args, why, 1, prose=f"ao switch-over undo: {why}")
     root = paths.home()
     scope: dict[str, Any] | None = {} if args.host else None  # an ssh node has no container node of its own to stop
 
@@ -5991,19 +6007,20 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     except Exception as e:  # noqa: BLE001 — a journal or record that does not read refuses, nothing changed
         why = str(e)
     if why:
-        print(f"ao switch-over undo: {why}", file=sys.stderr)
-        return 1
+        return fail(args, why, 1, prose=f"ao switch-over undo: {why}")
     lost = sm.undo_lost(root)
-    print("undo loses what changed since the window began:" if lost else "undo loses nothing changed since the window")
+    tell = sys.stderr if args.json else sys.stdout  # under --json stdout is the one JSON reply (TD-2464)
+    print("undo loses what changed since the window began:" if lost else "undo loses nothing changed since the window",
+          file=tell)  # fmt: skip
     for line in lost:
-        print(f"  {line}")
+        print(f"  {line}", file=tell)
     try:
-        said = input("put the home back from its backup? [y/N] ")
+        print("put the home back from its backup? [y/N] ", end="", file=tell, flush=True)
+        said = input()
     except EOFError:
         said = ""
     if said.strip().lower() not in ("y", "yes"):
-        print("ao switch-over undo: not undone, nothing changed", file=sys.stderr)
-        return 1
+        return fail(args, "not undone, nothing changed", 1, prose="ao switch-over undo: not undone, nothing changed")
 
     def say(line: str) -> None:
         print(line, file=sys.stderr)
@@ -6018,33 +6035,32 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     try:
         sm.agents_stop(nodes=scope, home=root, say=say)
     except sm.SystemdNotAsked as e:  # asked before any agent is stopped: nothing to start again (TD-2420)
-        print(f"ao switch-over undo: {e}; nothing changed", file=sys.stderr)
-        return 1
+        return fail(args, f"{e}; nothing changed", 1, prose=f"ao switch-over undo: {e}; nothing changed")
     except Exception as e:  # noqa: BLE001 — some agents may be stopped already: start them again, change nothing
-        print(f"ao switch-over undo: stopping the host agents failed ({e}); nothing changed; {started_again()}",
-              file=sys.stderr)  # fmt: skip
-        return 1
+        why = f"stopping the host agents failed ({e}); nothing changed; {started_again()}"
+        return fail(args, why, 1, prose=f"ao switch-over undo: {why}")
     try:
         why = refusal()
     except Exception as e:  # noqa: BLE001 — read as a refusal, nothing changed
         why = str(e)
     if why:
-        print(f"ao switch-over undo: {why}; {started_again()}", file=sys.stderr)
-        return 1
+        why = f"{why}; {started_again()}"
+        return fail(args, why, 1, prose=f"ao switch-over undo: {why}")
     try:
         aside = sm.undo(root)
     except Exception as e:  # noqa: BLE001 — the files may be half put back: running it again mends them
-        print(
-            f"ao switch-over undo failed ({e}): the host agents are left stopped; run ao switch-over undo again",
-            file=sys.stderr,
-        )
-        return 1
+        why = f"failed ({e}): the host agents are left stopped; run ao switch-over undo again"
+        return fail(args, why, 1, prose=f"ao switch-over undo {why}")
     try:
         sm.agents_start(nodes=scope, home=root, say=say)
     except Exception as e:  # noqa: BLE001 — the home is put back; only the start is left
-        print(f"the home is put back, but starting the host agents failed ({e}): start them yourself", file=sys.stderr)
-        return 1
-    print(f"the home is put back from its backup; the journal and the backup are in {switchover.shown(aside)}")
+        why = f"the home is put back, but starting the host agents failed ({e}): start them yourself"
+        return fail(args, why, 1, prose=why)
+    at = switchover.shown(aside)
+    if args.json:
+        print(json.dumps({"undone": True, "lost": lost, "aside": at}, indent=1))
+        return 0
+    print(f"the home is put back from its backup; the journal and the backup are in {at}")
     return 0
 
 
@@ -6582,6 +6598,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("builtins", help="the built-in sets: each seat's model and login, the logins and the repos (§4.9d)")
     bisub = p.add_subparsers(dest="action", required=True)
     q = bisub.add_parser("show", help="what the Built-in seats page shows")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
     q.add_argument("set", nargs="?", help="the set (default: default)")
     q.set_defaults(fn=cmd_builtins_show)
 
@@ -7369,18 +7386,21 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("switch-over", help="the one-time move from profiles and members to logins and flows (§4.9e)")
     so_sub = p.add_subparsers(dest="switch_action", required=True)
     q = so_sub.add_parser("check", help="print what the move would make and what stands in its way; changes nothing")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
     q.add_argument(
         "--answers", action="store_true", help="first write the answers file where there is none, with what it suggests"
     )
     q.add_argument("--host", action="store_true", help="this host's own part alone, as on an ssh node")
     q.set_defaults(fn=cmd_switch_over_check)
     q = so_sub.add_parser("move", help="run the window: every team stopped, the home moved to logins and flows")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
     q.add_argument(
         "--rehearse", action="store_true", help="run it on a copy in a scratch directory and print what it would hold"
     )
     q.add_argument("--host", action="store_true", help="this host's own move, on an ssh node, before the home's")
     q.set_defaults(fn=cmd_switch_over_move)
     q = so_sub.add_parser("undo", help="put the home back from the move's backup, until a team is started")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
     q.add_argument("--host", action="store_true", help="put this ssh node back from its own backup, after the home's")
     q.set_defaults(fn=cmd_switch_over_undo)
 
