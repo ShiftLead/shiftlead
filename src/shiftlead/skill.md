@@ -25,7 +25,7 @@ Print this text again with `ao --skill`.
 | `idle` | at the composer, waiting for a prompt | send the next prompt |
 | `needs-you` | `pending.kind` is `permission` or `question`, `pending.text` says what | permission: `ao allow <id> [reason]` / `ao deny <id> reason` — only for a session you were asked to supervise. question or menu: a human answers in the terminal; never type a choice |
 | `limited` | usage cap; the record carries the reset time | wait for the reset; never retry into it |
-| `stalled?` | working with no output past the adapter's stall window | `ao tail` / `ao explain`; report, do not send to it |
+| `stalled?` | working with nothing new on its screen past `STALL_AFTER` (20 minutes, every tool) | `ao tail` / `ao explain`; report, do not send to it |
 | `exited` / `closed` | the process ended / the person closed it | `ao new … --resume <adapter_id>` if it is yours to resume |
 | `unreachable` | the host is not answering | wait |
 
