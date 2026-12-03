@@ -91,10 +91,13 @@ def test_a_change_to_the_person_s_file_is_a_source_change(tmp_path):
 @pytest.mark.unit
 def test_a_director_record_written_before_the_slots_fills_them_still(tmp_path):
     """A record whose `prompt_from` names `{org}` alone (written before TD-662) is filled with the package's file and
-    the person's as not written, never the brace words."""
+    the person's as not read — the record names no reading of their layers — never as none written, nor the brace
+    words (a repo's prompts seat on `director.md` fills the same way)."""
     text, sources = brief.fill({"base": str(PACKAGE_DIRECTOR), "slots": {"{org}": {"text": "the org"}}}, merged=False)
     assert "{preferences}" not in text and "{my_preferences}" not in text
-    assert prefs.PACKAGE.read_text().strip() in text and brief.NONE_WRITTEN in text
+    assert prefs.PACKAGE.read_text().strip() in text
+    assert f"### The person's own\n\nnot read — {brief.NO_READING}." in text
+    assert f"### The person's own\n\n{brief.NONE_WRITTEN}" not in text
     assert [s["path"] for s in sources] == [str(PACKAGE_DIRECTOR), str(prefs.PACKAGE)]
 
 
@@ -181,7 +184,10 @@ def _director(state: str = "closed", prefs_spec=None, **kw) -> dict:
         ({"own": None}, {"own": "/l/shiftlead/preferences.md"}, True),  # a layer set since
         ({"own": None, "why": "timed out"}, {"own": "/l/shiftlead/preferences.md"}, True),  # the listing answers
         ({"own": None, "why": "timed out"}, {"own": None}, True),
-        ({"own": "/l/shiftlead/preferences.md"}, {"own": None, "why": "timed out"}, True),
+        # a reading that failed never replaces a record that carries one: its fill still reads the file at its path
+        ({"own": "/l/shiftlead/preferences.md"}, {"own": None, "why": "timed out"}, False),
+        ({"own": None}, {"own": None, "why": "timed out"}, False),
+        (None, {"own": None, "why": "timed out"}, True),  # one with no reading at all takes the failure's words
         ({"own": None, "why": "timed out"}, {"own": None, "why": "exited 2"}, False),  # failing again: no churn
         ({"own": "/l/shiftlead/preferences.md"}, {"own": "/l/shiftlead/preferences.md"}, False),
     ],
@@ -210,6 +216,48 @@ def test_an_ended_director_record_on_stale_preferences_is_written_again_its_mail
     # a live director waits until its session ends
     live = _Home(_director("working", prefs_spec=had))
     assert stage_seats.write_director(live, org) == [] and not any(m == "create" for m, _ in live.calls)
+
+
+_HELD = {
+    "suspended": {"suspended": {"at": "2026-12-01T00:00:00Z", "by": "person", "why": "identity alarm"}},
+    "ceiling held": {"restart_ceiling": {"at": "2026-12-01T00:00:00Z", "count": 3, "why": "fill", "held": True}},
+    "ceiling": {"restart_ceiling": {"at": "2026-12-01T00:00:00Z", "count": 3}},
+    "causes": {"seat_filled": [{"by": "prompt", "member": "ao-x", "at": "2026-12-01T00:00:00Z"}]},
+}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("held", sorted(_HELD))
+@pytest.mark.parametrize("why", ["preferences", "model"])
+def test_an_ended_director_a_person_holds_is_never_written_again(tmp_path, monkeypatch, held, why):
+    """§4.8a, §6 rule 3: a suspended director record, one past its restart ceiling (a held fill ceiling among them),
+    or one remembering the causes it was filled for, is never written again by the stage pass — on stale preferences
+    or on another model — from the home's list or from the pass's snapshot; the pass's `create` has no caller and would
+    lift a suspension as a person's. Its suspension, ceiling and causes stay as they are."""
+    from test_director_on_login import ORDER, _org
+
+    from sessionorc import teamstore
+    from sessionorc.models import Session
+    from shiftlead import stage_seats
+
+    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
+    monkeypatch.setattr(prefs, "own_spec", lambda roots=None: {"own": "/l/shiftlead/preferences.md"})
+    org = _org(tmp_path, monkeypatch, {"model": "opus", "logins": ORDER})
+    model = "sonnet" if why == "model" else "opus"
+    rec = _director(prefs_spec=None if why == "preferences" else {"own": "/l/shiftlead/preferences.md"}, **_HELD[held])
+    rec["seat_model"] = model
+    home = _Home(rec)
+    assert stage_seats.write_director(home, org) == []
+    assert not any(m == "create" for m, _ in home.calls)
+    base = {"id": "ao-director", "name": "director", "kind": "interactive", "adapter": "hookstub", "dir": "/d"}
+    snap = Session(**base, state="closed", seat=rec["seat"], seat_model=model, login_list=ORDER, **_HELD[held])
+    quiet = _Home(rec)
+    assert stage_seats.write_director(quiet, org, {snap.id: snap}) == [] and quiet.calls == []
+    # once a person has lifted it (its marks gone), the next pass writes it again
+    home = _Home(_director(prefs_spec=None))
+    assert stage_seats.write_director(home, org) == [
+        "director: written again with the person's preferences as they read now"
+    ]
 
 
 @pytest.mark.unit

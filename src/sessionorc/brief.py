@@ -173,7 +173,8 @@ def _read_source(src: dict[str, Any]) -> tuple[str, str]:
 # names it: None with no layer set, and `why` beside it where the layers were not read (a listing that failed, or no
 # agent-cadence to list them, §4.8 *A listing that fails*), which the fill names in the preferences' place
 # (`NOT_READ`), never as none written. A director record written before the slots existed, and a repo's prompts seat,
-# fill `{preferences}` from the file beside the brief and `{my_preferences}` as `NONE_WRITTEN` (`fill`).
+# fill `{preferences}` from the file beside the brief and `{my_preferences}` as not read (`NO_READING`, `fill`): their
+# record names no reading of the person's layers, so the fill never claims the person wrote none.
 PREFS_SLOT = "{preferences}"
 MY_PREFS_SLOT = "{my_preferences}"
 PREFS_FILE = "preferences.md"  # beside the package's director.md
@@ -182,6 +183,7 @@ NOT_READ = (
     "not read — {why}. The person's own preferences are unknown at this fill, not empty: what only they would "
     "decide goes to them."
 )
+NO_READING = "this seat's record names no reading of the person's layers"
 
 
 def own_file(path: Any, why: Any = None) -> tuple[str, list[dict[str, str]]]:
@@ -270,8 +272,9 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
             text = text.replace(name, value)
     if "{org}" in slots and MY_PREFS_SLOT not in slots:
         # a director record written before its preferences slots (TD-662), or a repo's prompts seat on `director.md`:
-        # the package's file beside its brief, and the person's as not written — an ended director record is written
-        # again with both slots by the stage pass (`stage_seats.write_director`, §4.9b *Its first read*)
+        # the package's file beside its brief, and the person's as not read (`NO_READING`), never as none written —
+        # an ended director record is written again with both slots by the stage pass (`stage_seats.write_director`,
+        # §4.9b *Its first read*), where the pass runs (a switched team) and no person holds the record
         beside = Path(base).with_name(PREFS_FILE)
         try:
             got, sha = read(str(beside), merged)
@@ -279,7 +282,7 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
             got = ""
         else:
             sources.append({"path": str(beside), "sha": sha})
-        text = text.replace(PREFS_SLOT, got.strip() or "none").replace(MY_PREFS_SLOT, NONE_WRITTEN)
+        text = text.replace(PREFS_SLOT, got.strip() or "none").replace(MY_PREFS_SLOT, NOT_READ.format(why=NO_READING))
     for slot, spec in slots.items():
         if isinstance(spec, dict) and isinstance(spec.get("file"), str):
             got, sha = read(spec["file"], merged)

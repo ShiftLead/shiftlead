@@ -308,7 +308,7 @@ def _director_in(graph: Mapping[str, Session], want: tuple[str, list[str]] | Non
     return any(
         (s.seat or {}).get("trigger") == orgmod.DIRECTOR_TRIGGER
         and not (s.team or s.builtin or s.superseded_by)
-        and not _stale(s.seat_model, s.login_list, want)
+        and (_persons(s.suspended, s.restart_ceiling, s.seat_filled) or not _stale(s.seat_model, s.login_list, want))
         for s in graph.values()
     )
 
@@ -333,14 +333,28 @@ def _prefs_stale(seat: Any, spec: Mapping[str, Any] | None) -> bool:
     """Whether a director record's `seat` carries another `{my_preferences}` spec than the person's preferences read
     as now (`prefs.own_spec`, §4.9b *Its first read*, TD-662): a record written before the slot (none on its seat), one
     written with no layer set or with the layers not read, once that has changed. Compared by the path and whether the
-    layers were read, never by a failure's words, so a listing failing again in other words writes nothing. None (not
-    read this pass) is never stale."""
+    layers were read, never by a failure's words, so a listing failing again in other words writes nothing; a reading
+    that failed never replaces a record that carries one (its path, or none set), whose fill still reads the file at
+    its path, so one failed listing never turns a good record into a not-read one. None (not read this pass) is never
+    stale."""
     if spec is None:
         return False
     had = seat.get("prefs") if isinstance(seat, Mapping) else None
     if not isinstance(had, Mapping):
         return True
+    if spec.get("why"):  # a reading that failed knows nothing new: the record's own path, or none set, stands
+        return False
     return (had.get("own"), bool(had.get("why"))) != (spec.get("own"), bool(spec.get("why")))
+
+
+def _persons(suspended: Any, ceiling: Any, filled: Any) -> bool:
+    """Whether an ended director record is a person's to bring back, so the stage pass never writes it again (on the
+    org's model and logins or on the person's preferences): suspended by a person (§4.8a: only a person lifts a
+    suspension, and the pass's `create` has no caller, which `_refuse_suspended` lets through as a person's), past its
+    restart ceiling (§6 rule 3: the tick stops and the seat is a person's, a held fill ceiling among them), or holding
+    causes it was filled for (`seat_filled`, which a new record would forget, so a cause still standing would fill it
+    again). The last waits only until those causes have gone; the first two until a person acts (TD-662)."""
+    return bool(suspended) or bool(ceiling) or bool(filled)
 
 
 def _ended_director(s: Session) -> bool:
@@ -348,6 +362,7 @@ def _ended_director(s: Session) -> bool:
         (s.seat or {}).get("trigger") == orgmod.DIRECTOR_TRIGGER
         and not (s.team or s.builtin or s.superseded_by)
         and str(s.state) in ("exited", "closed")
+        and not _persons(s.suspended, s.restart_ceiling, s.seat_filled)
     )
 
 
@@ -385,7 +400,8 @@ def write_director(
     read) is written again too, so a layer set later, or a listing that failed and answers since, reaches its next
     fill (§4.9b *Its first read*, TD-662); that reading is taken only while an ended director record stands. Where the
     pass's `graph` already reads as the key wants (a director record while the key is there, none once it is gone,
-    and no ended one on stale preferences), nothing is asked of the home."""
+    and no ended one on stale preferences), nothing is asked of the home. A record a person holds (`_persons`:
+    suspended, past its ceiling, or with causes remembered) is never written again, on either count."""
     if org is None:
         return []
     wanted = getattr(org, "director", None) is not None
@@ -398,6 +414,8 @@ def write_director(
         if wanted:
             for r in (call("list") or ()) if want is not None or spec is not None else ():
                 if not teamrun.is_director(r) or r.get("state") not in ("exited", "closed"):
+                    continue
+                if _persons(r.get("suspended"), r.get("restart_ceiling"), r.get("seat_filled")):
                     continue
                 if _stale(r.get("seat_model"), r.get("login_list"), want):
                     return _rewrite_director(call, org, r)
