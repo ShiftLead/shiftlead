@@ -2,17 +2,18 @@
  "id": "TD-2544",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2544",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td2544-design",
  "pr": 5131,
- "entered_at": "2026-12-03T15:33:08Z",
+ "entered_at": "2026-12-03T15:39:42Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4fdb81c4dfba950d59c0eecb92885e19324311cb",
+   "head": "c4aca51bae3a8e51fc3646a018ca91fd8ff5f5c4",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -266,6 +267,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T15:33:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at c4aca51b. SHIP: nothing found that changes what TD-2624 builds. Round 3's two build-changing fixes hold against the code. F36: _restart_check refuses a seat, or returns at its fill ceiling, before the usage line. F37: _work_held is reached only through _work_start, and both of its callers return once _first_shape_off. 2 findings, neither blocking. 1. To cure before merge. The end-of-rounds item 2026-12-02-06f0e0fa and the Verdict line of docs/reviews/TD-2544.md still say two rounds, every build-changing fix read, counted Go (R10). At this head there are three rounds, and review_stats --verdict reads F36 and F37 unread, verdict Closing read. TD-2624 still says 'fixed, not reviewed'. This read covers F36 and F37 but is not recorded. design-wise returns to Design only on changes-wanted or a refusal, so if the later reads all ship, nothing replaces the item. After the last read: record the reads, end the rounds, replace the item and header, and drop the two 'not reviewed' tags. The fact-check stage should not pass the PR to merge without this. 2. Minor. Section 4.9d (login_set is kept on every replay, 'a move's and a resume's among them') and TD-2624 Record field ('a lost-brief's and a resume's') are wrong about a resume. No resume replays the launch record: it is a fresh create (resume_create in ui/app.py; ao new --resume) that sends no login_list or login_set, and LAUNCH_KEYS only filters what the caller sent. So a person's Resume of a job session or built-in seat is under its team's reserve until a fill writes the list again. The text names only a seat on a picked login, and TD-2624 Done when says a job's session is by its account alone. Drop 'a resume's' in both places and say a resumed session, a job's too, carries neither field. Not run: no code or tests (design-only PR); cadence/precheck on the head reads success.",
+   "by": "ao-shiftlead-first-read-td-2544",
+   "to": "second-read",
+   "head": "c4aca51bae3a8e51fc3646a018ca91fd8ff5f5c4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2544",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T15:33:48Z",
+    "ended": "2026-12-03T15:39:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 4337939,
+      "cache_write": 206207,
+      "input": 54,
+      "output": 33644,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0289
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 40,
+      "output": 24937,
+      "cache_read": 2901543,
+      "cache_write": 195653,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6124
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T15:39:42Z"
   }
  ],
  "intent": null,
