@@ -23,6 +23,7 @@ from sessionorc import (
     ledgerboard,
     mail,
     naming,
+    prefs_groom,
     workorders,
 )
 from sessionorc import board as board_mod
@@ -1930,9 +1931,11 @@ class InboxMixin:
         if len(kept) != len(self.person_inbox):
             self.person_inbox = kept
             self.person_store.save(kept)
+        # a remembered answer waits for a groom pass that could have read it (§4.9b *Remember this*, TD-663)
+        before = prefs_groom.read_before()
         for r in self._graph().values():
             dead_since = r.since if r.state in ("exited", "closed") else None
-            inbox = [e for e in r.inbox if self._keep(e, now, inbox=True, dead_since=dead_since)]
+            inbox = [e for e in r.inbox if self._keep_in(r, e, now, before, dead_since=dead_since)]
             outbox = [e for e in r.outbox if self._keep(e, now, inbox=False)]
             if len(inbox) != len(r.inbox) or len(outbox) != len(r.outbox):
                 r.inbox, r.outbox = inbox, outbox
@@ -1962,6 +1965,17 @@ class InboxMixin:
                 self._question_end(e, "lapsed")
         else:
             self._close_entry(e.id, "expired", stamp)
+
+    def _keep_in(
+        self, r: Session, e: MailEntry, now: datetime, before: datetime | None, *, dead_since: str | None = None
+    ) -> bool:
+        """`_keep` for an entry of `r`'s inbox, by the sweep and by a move alike (`_move_mail`: a fill, a resume, a
+        rename): a **remembered** copy in the director's inbox is kept until a groom pass that could have read it
+        concludes (§4.9b *Remember this*, TD-663), whatever its age. `before` is `prefs_groom.read_before()`."""
+        director = (r.seat or {}).get("trigger") == "prompt" and not r.builtin
+        if director and e.remember and prefs_groom.kept_remembered(e.read_at, before):
+            return True
+        return self._keep(e, now, inbox=True, dead_since=dead_since)
 
     @staticmethod
     def _keep(e: MailEntry, now: datetime, *, inbox: bool, person: bool = False, dead_since: str | None = None) -> bool:

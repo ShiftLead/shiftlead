@@ -379,6 +379,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     origin_case,  # noqa: F401
     origin_firsts,  # noqa: F401
     origin_note,  # noqa: F401
+    prefs_rows,
     promote_rows,  # noqa: F401
     pull_tail,  # noqa: F401
     rail_counts,  # noqa: F401
@@ -575,6 +576,19 @@ from .spend import SPEND_TTL, shape_view, spend_picks, spend_view, titles_of
 from .transcript import TRANSCRIPT_TURNS, transcript_editor, transcript_paths, transcript_view
 
 # -- the Inbox's board reading, kept here: the suite patches both names on the app (TD-196) --------
+
+
+def remember_ok(e: Mapping[str, Any]) -> bool:
+    """Whether the person's reply to this entry may carry **Remember this** (§4.9b *Remember this*, §4.5a *Inbox row:
+    passed up*, TD-663): a question whose `passes` name the director — a pass to a seat, which only the director takes
+    — or an *answered for you* row the director answered (its `answered.level`); the home checks it again."""
+    if e.get("orphaned"):
+        return False  # its answer goes to the board and the holders, never the director: the home refuses the tick
+    passes = e.get("passes") if isinstance(e.get("passes"), list) else []
+    if any(isinstance(p, Mapping) and str(p.get("to") or "person") != "person" for p in passes):
+        return True
+    answered = e.get("answered") if isinstance(e.get("answered"), Mapping) else {}
+    return bool(answered.get("level"))
 
 
 def _passer_names(e: Mapping[str, Any], names: Mapping[Any, Any]) -> dict[str, str]:
@@ -1796,6 +1810,8 @@ class Readings:
             + await asyncio.to_thread(ci_not_run_kinds, ci_not_run_rows(home.get("ci_spells")))
             # §4.5a *Inbox row: temporary space low* (TD-2083): the home's spells, a row per host and pool
             + disk_low_rows(home.get("disk_low"))
+            # §4.5a *Inbox row: preferences proposed* (§4.9b, TD-663): the home's groom state
+            + prefs_rows(home.get("prefs"))
             # §4.5a *Inbox row: memory low* (TD-2136): the home's spells, a row per host and half
             + memory_low_rows(home.get("memory_low"))
             # §4.5a *Inbox row: processes left behind* (TD-2137): the home's spells, a row per host
@@ -1975,6 +1991,9 @@ class Readings:
                 # Overrule writes to the asker, so its dialog's line is the asker's (TD-168)
                 e["asker_when"] = str(((records.get(asker) or {}).get("read_when") or {}).get("note") or "")
                 e["asker_open"] = asker if asker in names else ""
+            # §4.9b *Remember this* (TD-663): the compose of a reply to a question the director passed, or of an
+            # Overrule of a director's answer (its `answered` carries the level it answered at), draws the tick
+            e["remember_ok"] = remember_ok(e)
             # §4.5a *Inbox row: answered for you* (TD-662): a director's answer cited from a preferences file draws
             # **Open file** on that file — the person's layer's, the package's, or a repo's in the home's checkout
             source = str(_answered_of(e).get("source") or "")
@@ -2466,6 +2485,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += ci_not_run_rows(None if agent_down else (info or {}).get("ci_spells"))
         # …and a host's temporary space low (§4.5a *Inbox row: temporary space low*, TD-2083)
         promos += disk_low_rows(None if agent_down else (info or {}).get("disk_low"))
+        # …and the director's proposal of the person's preferences (§4.5a *Inbox row: preferences proposed*, TD-663)
+        promos += prefs_rows(None if agent_down else (info or {}).get("prefs"))
         # …and a host's memory or swap low (§4.5a *Inbox row: memory low*, TD-2136)
         promos += memory_low_rows(None if agent_down else (info or {}).get("memory_low"))
         # …and a host's processes left behind by finished sessions (§4.5a *Inbox row: processes left behind*, TD-2137)
@@ -6046,6 +6067,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     got.get("director"),
                     local_files["repos"],
                     repo_roots(readings),
+                    None if node else (info or {}).get("prefs"),
                 ),
                 "you": term,
                 # **Telegram** (§4.5a **You**, §4.10; TD-319 slice 3): the last send is the home's alone
@@ -7008,6 +7030,35 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if not got.get("started"):
                 raise HTTPException(409, f"{team}: no work is waiting for its members")
             return JSONResponse({"ok": True, **got})
+        if action == "prefs_interview":
+            # design §4.5a Settings page **Director** card → **Interview** (§4.9b *The interview*, TD-663): the person's
+            # own interactive session in the home directory with `interview.md` filled, its Focus opened by the page
+            from shiftlead import prefs as prefs_mod
+
+            more: dict[str, Any] = {}
+            if await asyncio.to_thread(teamstore.first_shape_off):
+                last = await call("last_login") or {}
+                login = last.get("claude-code") if isinstance(last, dict) else None
+                if not login:
+                    raise HTTPException(409, "no claude-code login was used here yet: start a session on one first")
+                more["login"] = str(login)
+            prompt = await asyncio.to_thread(prefs_mod.interview_prompt)
+            s = await call("prefs_interview", prompt=prompt, **more)  # the person's own (§4.9b, review of #5163)
+            return JSONResponse({"ok": True, "id": s["id"], "name": s.get("name")})
+        if action in ("prefs_accept", "prefs_discard", "prefs_groom"):
+            # design §4.5a **Inbox row: preferences proposed** and the Director card's **Groom now** (§4.9b, TD-663):
+            # the person's own; Accept's refusal (an edit not committed, a clone behind) is the row's error line.
+            # Accept and Discard name the proposal pressed on (`at`), and Accept the person's layer file as `ao prefs
+            # accept` reads it, so it needs no director record (review of #5163)
+            from shiftlead import prefs as prefs_mod
+
+            more = {"at": str(body["at"])} if action != "prefs_groom" and body.get("at") else {}
+            if action == "prefs_accept":
+                mine, _why = await asyncio.to_thread(prefs_mod.own)
+                if mine is not None:
+                    more["target"] = str(mine)
+            got = await call(action, **more)
+            return JSONResponse({"ok": True, **got})
         if action == "clear_work":
             # design §4.5a **Inbox row: team start** (§6 rule 8, TD-227): **Dismiss** — `clear_work`,
             # the person's own: the ids go to the members' `lane_seen` and the mark is removed
@@ -7080,6 +7131,8 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             more = {"form": form} if (form := _form_index(body)) is not None else {}
             if "builds" in body:  # a lifting answer's **Go now** (§4.4 *Go now lifts the design*, TD-2027)
                 more["builds"] = _lift_builds(body)
+            if body.get("remember") is True:  # **Remember this** (§4.9b, TD-663): the person's tick on the compose
+                more["remember"] = True
             got = await call("msg", text=text, kind="reply", reply_to=ref, answer=answer, **more)
             if "entry" not in got:
                 # an orphaned question's answer (§4.10, TD-216): no reply entry — it went on the board

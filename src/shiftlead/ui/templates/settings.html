@@ -244,6 +244,11 @@
         <span class="note mono">{% if l.path %}{{ l.path }}{% if not l.exists %} · none{% endif %}{% if l.note %} · {{ l.note }}{% endif %}{% else %}{{ l.note }}{% endif %}</span>
         {%- if l.path %}{% set ed = editor_file_link(l.path, folder=(l.who != "yours")) %}{% if ed %} {{ file_link(ed, "Open file" if l.exists else ("create it" if l.who == "yours" else "Open file"), "open " ~ l.path ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}</div>
       {% endfor %}
+      {#- §4.9b *Grown and groomed*, *Remember this*, *The interview* (TD-663): the groom pass's state, Groom now, Interview -#}
+      <div class="setrow setdirgroom"><span class="setlabel">groom</span>
+        <span class="note">last pass {{ director.concluded[:16] | replace("T", " ") if director.concluded else "none yet" }}{% if director.proposed %} · a proposal waits on your Inbox{% elif director.unproposed %} · filled {{ director.unproposed[:16] | replace("T", " ") }}, nothing proposed yet{% endif %}{% if director.remembered %} · {{ director.remembered }} remembered{% endif %}</span>
+        <button type="button" class="btn sm ghost" data-act="prefs_groom" data-id="person" title="the director grooms your preferences at its next tick and proposes them on your Inbox; nothing changes until you accept">Groom now</button>
+        <button type="button" class="btn sm ghost" data-act="prefs_interview" data-id="person" title="your own session that asks you a few questions about what your preferences do not say yet, and proposes them">Interview</button></div>
       {{ saverow("level and groom every write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
     </form>
     {% endif %}

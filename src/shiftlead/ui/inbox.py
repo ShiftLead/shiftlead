@@ -997,6 +997,48 @@ def billing_url(owner: str) -> str:
     return ORG_BILLING.format(owner=owner) if kind == "Organization" else USER_BILLING
 
 
+def prefs_rows(prefs: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
+    """design §4.5a **Inbox row: preferences proposed** (§4.9b *Grown and groomed*, TD-663): one row, under *Needs
+    you*, while the home's `prefs` reading holds a proposal — *the director proposes your preferences — <counts>*, the
+    `--why` drawn as text with the gaps it named under *details*, and its age — with **Accept**, **Discard** and **Open
+    file** on the proposal. A newer proposal replaces the row; keyed `prefs:proposal`. Read by the stored `director`
+    flag: a proposal the director seat did not make — the interview's, a session the person started — is drawn as
+    that session's, *<session> proposes your preferences*, and names no gaps (review of #5163, finding 4)."""
+    prop = (prefs or {}).get("proposal") if isinstance(prefs, Mapping) else None
+    if not isinstance(prop, Mapping):
+        return []
+    at = now or datetime.now(UTC)
+    why = str(prop.get("why") or "")
+    counts, _sep, gaps = why.partition(";")
+    director = bool(prop.get("director"))
+    gaps = gaps.strip() if director else ""  # a pass names gaps; an interview's `--why` tail is not one (§4.9b)
+    if gaps.lower().startswith("gaps:"):
+        gaps = gaps[5:].strip()
+    since = str(prop.get("at") or "")
+    by = str(prop.get("by") or "")
+    name = "director" if director else ("you" if by in ("", "person") else by)
+    who = "the director" if director else name
+    head = "preferences proposed" if name == "you" else f"{who} proposes your preferences"
+    text = f"{head} — {counts.strip()}" if counts.strip() else head
+    return [
+        {
+            "row": "prefs",
+            "sid": "prefs:proposal",
+            "id": "prefs:proposal",
+            "name": name,
+            "subject": kind_subject("Preferences"),
+            "team": "",
+            "at": since,
+            "age": _age(since, at),
+            "text": text,
+            "why": why,
+            "gaps": gaps,
+            "path": str(prop.get("path") or ""),
+            "find": f"Preferences {why}",
+        }
+    ]
+
+
 def disk_low_rows(spells: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
     """design §4.5a **Inbox row: temporary space low** (§4.6 *Told before the pool is full*, TD-2083): one row per
     spell the home keeps (`disk_low` on `host`), under *Needs you*, counted, keyed `disk_low:<host>:<pool>`, which is

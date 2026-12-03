@@ -275,6 +275,10 @@ PERSON_ONLY = frozenset(
         "login_forget",
         "login_shell",
         "login_add",
+        "prefs_accept",
+        "prefs_discard",
+        "prefs_groom",
+        "prefs_interview",
     }
 )
 

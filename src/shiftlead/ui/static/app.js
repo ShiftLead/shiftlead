@@ -1180,6 +1180,9 @@
     // the box's foot (§4.5 screen 6 *A board line's Reply*, TD-1699): which words decide the line, where a Reply can
     const foot = $("#mailfoot");
     if (foot) { foot.textContent = o.foot || ""; foot.hidden = !o.foot; }
+    // §4.9b *Remember this* (TD-663): the tick, off until ticked, on a reply the director passed or an Overrule of it
+    const rem = $("#mailremember"), remRow = $("#mailrememberrow");
+    if (rem && remRow) { rem.checked = false; remRow.hidden = !(o.reply && o.remember); }
     // §4.10 *When it is read* (TD-168): the addressee's pair, from its record's view, never a
     // request; a reply reads as a note does, and switching the kind swaps the sentence
     const when = $("#mailwhen");
@@ -1198,7 +1201,8 @@
         if (watch) watch.disconnect();
         const text = $("#mailtext").value;
         // `empty`: a send with no words is still a send (Done…'s and Back to design…'s line is optional)
-        resolve(dlg.returnValue === "send" && (text.trim() || o.empty) ? { text, kind: $("#mailkind").value, about: $("#mailabout").value.trim() } : null);
+        const remembered = !!(o.reply && o.remember && rem && rem.checked);
+        resolve(dlg.returnValue === "send" && (text.trim() || o.empty) ? { text, kind: $("#mailkind").value, about: $("#mailabout").value.trim(), ...(remembered ? { remember: true } : {}) } : null);
       }, { once: true });
       dlg.returnValue = ""; dlg.showModal(); $("#mailtext").focus();
     });
@@ -1265,7 +1269,7 @@
     dismiss: "dismissing…", identity_ack: "dismissing…", clear_work: "dismissing…",
     clear_mark: "dismissing…", unmail: "deleting…", allow: "sending…", deny: "sending…",
     reply: "sending…", answer: "sending…", gowithit: "sending…", notclear: "sending back…", "not-clear": "sending back…", hand_look: "sending…", identity_log: "logging…",
-    suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", work_start: "starting…", restart: "restarting…",
+    suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", prefs_accept: "committing…", prefs_discard: "discarding…", prefs_groom: "asking…", prefs_interview: "starting…", work_start: "starting…", restart: "restarting…",
     resume: "resuming…", "reopen-push": "resuming…", "resume-form": "resuming…", pause: "pausing…",
     mode: "switching…",  // the held row's Hand back (§4.5a *Inbox row: held · mail waiting*, TD-1440)
     // a press with no row (§4.5 screen 6 rule 2, TD-1997): Start now, Kill, Close, Forget, Wrap up, Message
@@ -1971,10 +1975,10 @@
           // the addressee's session for Attach (TD-531): a Message's own card, a Reply's sender — none on a seat
           id: action === "reply" ? at.from || "" : at.seat ? "" : id,
           when: { ask: at.whenAsk || "", note: at.whenNote || "" }, text: at.begun || "",
-          ...(action === "reply" ? { item: atItem, row: AO.answerRow(b) } : {}),
+          ...(action === "reply" ? { item: atItem, row: AO.answerRow(b), remember: !!(b.closest(".mailrow") || b).dataset.remember } : {}),
         });
         if (!m) return;
-        body = action === "reply" ? { reply_to: at.msg, text: m.text } : m;
+        body = action === "reply" ? { reply_to: at.msg, text: m.text, ...(m.remember ? { remember: true } : {}) } : m;
         // §4.5a **<head>…** (TD-1699): a form's box sends its index; the home puts the head back where it was
         // retyped away, so the page matches nothing — the look's **Not right…** is this case
         if (action === "reply" && at.form) { AO.formFilled(m.text, at.begun); body.form = Number(at.form); }
@@ -2008,6 +2012,8 @@
       if (action === "promote") body = { repo: b.dataset.repo };
       // design §4.5a **Inbox row: CI not starting** (TD-687): **Re-run**, the person's own, with the account alone
       if (action === "ci_rerun") body = { owner: b.dataset.owner };
+      // §4.9b (review of #5163): Accept and Discard name the proposal they were pressed on, by when it came
+      if ((action === "prefs_accept" || action === "prefs_discard") && b.dataset.at) body = { at: b.dataset.at };
       // design §4.5a **Inbox row: team start** (§6 rule 8, TD-227): **Dismiss** is `clear_work` with the
       // team alone; **Start** is the team card's Start — the same route, its refusal in its own words
       if (action === "clear_work") body = { team: b.dataset.team };
@@ -2385,6 +2391,12 @@
       if (action === "promote") say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}${res.checks && res.checks !== "green" ? ` — checks read ${res.checks}, pressed through` : ""}: a note says when it is live`, true);
       if (action === "ci_rerun") say(`re-run asked of ${res.asked} run${res.asked === 1 ? "" : "s"} in ${res.owner || b.dataset.owner}${res.refused ? ` — GitHub refused ${res.refused}${res.why ? `: ${res.why}` : ""}` : ""}; the row stays while they run`, !res.refused);
       if (action === "ci_rerun" && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
+      // §4.5a *Inbox row: preferences proposed* and the Director card's **Groom now** (§4.9b, TD-663)
+      if (action === "prefs_accept") say(`committed in your layer${res.committed ? ` (${String(res.committed).slice(0, 7)})` : ""} — push it when you will`, true);
+      if (action === "prefs_discard") say("discarded — the groom pass is concluded", true);
+      if (action === "prefs_interview" && res.id) { moving = true; location.href = `/focus/${encodeURIComponent(res.id)}`; return; }
+      if (action === "prefs_groom") say(res.waits || "the director grooms your preferences at its next tick", !res.waits);
+      if (["prefs_accept", "prefs_discard"].includes(action) && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
       if (action === "clear_work") say(res.cleared ? `dismissed — ${(res.ids || []).join(", ") || "those entries"} will not ask again; a later entry does` : "nothing was waiting any more", true);
       if (action === "clear_mark") say(!(res.cleared || []).length ? "nothing was standing any more" : res.kind === "held" ? "dismissed — the crossings stay on the record; the next one is a note again" : "dismissed — the read stays on the record; a later failing read is a row again", true);
       if (action === "suspend") say(`${b.dataset.name || "it"} is suspended — only you lift it, by resuming it or forgetting it`, true);

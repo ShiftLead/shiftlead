@@ -608,6 +608,15 @@ class MailEntry:
     # already gone (`lifted_before`). Written only by the reply's lift road — never taken from a caller.
     lifted: str | None = None
     lifted_before: str | None = None
+    # **Remember this** (design §4.9b *Remember this*, TD-663): on the person's reply to a question whose `passes` name
+    # the director, or an Overrule of a director's sourced answer — the person's tick, on every copy. The director's
+    # copy is kept in its inbox until a groom pass concludes rather than aging out; never taken from a session.
+    remember: bool = False
+    # What a remembered answer answers (§4.9b *Remember this*, review of #5163): `{question, repo, about, asked_by,
+    # restated, overruled, source}` — the question's words and its asking repo, and on an Overrule the director's
+    # answer it overruled and that answer's source — so the groom pass reads what was refused after the question's own
+    # copies have aged out. Written by the send beside `remember`, on every copy; never taken from a caller.
+    remembered: dict[str, str] | None = None
 
     def __post_init__(self) -> None:
         self.root = self.root or self.id  # a message replying to nothing is its own thread's root

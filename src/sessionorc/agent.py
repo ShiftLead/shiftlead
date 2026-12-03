@@ -53,6 +53,7 @@ from sessionorc import (
     naming,
     ownscope,
     paths,
+    prefs_groom,
     reports,
     stall,
     start_hooks,
@@ -1637,6 +1638,8 @@ class HostAgent(
             out["waiting"] = work.waiting_of(self.person_inbox)
             out["notify"] = self._notify_view()
             out["push"] = self._push_view()  # the Push card's devices and key (§4.10, TD-1302); absent on a node
+            # the director's groom pass: the proposal standing, the last conclusion, the remembered (§4.9b, TD-663)
+            out["prefs"] = self.prefs_view()
             out["ci_spells"] = self._ci_spells_view()  # the *CI not starting* rows' spells (§4.4, TD-687)
             # the *temporary space low* rows' spells (§4.6 *Told before the pool is full*, TD-2083)
             out["disk_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("disk_low") or {}).items())}
@@ -2882,7 +2885,11 @@ class HostAgent(
         if a != b:
             self._attention_ended(a, "resumed", "*")
         now = datetime.now(UTC)
-        new.inbox = self._rename([self._copy(e) for e in old.inbox if self._keep(e, now, inbox=True)], a, b)
+        # a remembered answer outlives a fill as it outlives the sweep (§4.9b *Remember this*, TD-663): the director's
+        # seat is read on either record, since a fill's new record may not carry it yet
+        before = prefs_groom.read_before()
+        held = old if (old.seat or {}).get("trigger") == "prompt" else new
+        new.inbox = self._rename([self._copy(e) for e in old.inbox if self._keep_in(held, e, now, before)], a, b)
         new.outbox = self._rename([self._copy(e) for e in old.outbox if self._keep(e, now, inbox=False)], a, b)
         new.threads = {k.replace(f"pair:{a}", f"pair:{b}"): t for k, t in old.threads.items()}
         new.sends = list(old.sends)

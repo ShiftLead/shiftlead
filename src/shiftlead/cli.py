@@ -25,7 +25,7 @@ import yaml
 from sessionorc import agent_ids as ids_mod
 from sessionorc import board as board_mod
 from sessionorc import client as clientmod
-from sessionorc import hosts, ledgerboard, logins, naming, paths, promote, reports, teamstore, workorders
+from sessionorc import hosts, ledgerboard, logins, naming, paths, prefs_groom, promote, reports, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
 from sessionorc import notify as notify_mod
@@ -3549,10 +3549,21 @@ def cmd_prefs(args: argparse.Namespace) -> int:
     """`ao prefs` (design §4.7, §4.9b *The director answers what is passed up to it*, TD-662): the director's
     preference layers in the order it reads them — the package's, yours (your agent-cadence layer's
     `shiftlead/preferences.md`), each registered repo's `.shiftlead/preferences.md` — each with its path or why
-    there is none, and the level in force, the org's and each repo's override, read from the home's `settings.yml`."""
+    there is none, and the level in force, the org's and each repo's override, read from the home's `settings.yml`;
+    then the last groom pass and any proposal standing (TD-663). Its verbs are `cmd_prefs_verb`'s."""
+    if getattr(args, "verb", None):
+        return cmd_prefs_verb(args)
     director = settings_mod.director(settings_mod.read() or {})
     rows = [layer.as_dict() for layer in prefs_mod.listing()]
-    got = {"layers": rows, "level": director["level"], "groom": director["groom"], "repos": director["repos"]}
+    groom = prefs_groom.read()
+    got = {
+        "layers": rows,
+        "level": director["level"],
+        "groom": director["groom"],
+        "repos": director["repos"],
+        "concluded": groom.get("concluded"),
+        "proposal": groom.get("proposal"),
+    }
 
     def prose() -> None:
         print("preferences, in the order the director reads them (the most specific last):")
@@ -3565,8 +3576,54 @@ def cmd_prefs(args: argparse.Namespace) -> int:
         for repo, lvl in sorted(director["repos"].items()):
             print(f"  {repo}: {lvl}")
         print(f"groom every: {director['groom']}")
+        print(f"last groom pass: {got['concluded'] or 'none yet'}")
+        if isinstance(got["proposal"], dict):
+            prop = got["proposal"]
+            print(f"proposed {prop.get('at') or ''}: {prop.get('why') or ''} — {prefs_groom.proposed_file()}")
+            at = prop.get("at") or ""
+            print(f"  ao prefs accept --at {at} · ao prefs discard --at {at}")
 
     return emit(args, got, prose)
+
+
+def cmd_prefs_verb(args: argparse.Namespace) -> int:
+    """`ao prefs groom|interview|accept|discard|propose` (design §4.7, §4.9b *Grown and groomed*, TD-663): the first
+    four a person's own, refused to a session as `set_settings` is; `propose <file> --why "<line>"` the director
+    seat's and a session the person started by hand. `accept` and `discard` take `--at <when>`, the proposal `ao
+    prefs` printed, refused where a newer replaced it; without it, the one standing."""
+    verb = args.verb
+    if verb == "propose":
+        if not args.file or not args.why:
+            raise AgentError('ao prefs propose <file> --why "<n added, m merged, k dropped; the gaps>"')
+        try:
+            text = pathlib.Path(args.file).expanduser().read_text(encoding="utf-8")
+        except OSError as e:
+            raise AgentError(f"cannot read {args.file}: {e}") from None
+        got = call_sync("prefs_propose", text=text, why=args.why)
+        return emit(args, got, lambda: print(f"proposed: {got['proposal']['why']} — the person's Inbox shows it"))
+    if args.file or args.why:
+        raise AgentError(f"ao prefs {verb} takes no file and no --why")
+    at = {"at": args.at} if getattr(args, "at", None) else {}
+    if at and verb not in ("accept", "discard"):
+        raise AgentError(f"ao prefs {verb} takes no --at: it names the proposal accepted or discarded")
+    if verb == "groom":
+        got = call_sync("prefs_groom")
+        return emit(args, got, lambda: print(got.get("waits") or "the director is due to groom at its next tick"))
+    if verb == "discard":
+        got = call_sync("prefs_discard", **at)
+        return emit(args, got, lambda: print("discarded: the groom pass is concluded"))
+    if verb == "accept":
+        mine, why = prefs_mod.own()
+        got = call_sync("prefs_accept", **at, **({"target": str(mine)} if mine is not None else {}))
+        return emit(
+            args,
+            got,
+            lambda: print(f"committed {str(got.get('committed') or '')[:12]} in {got['path']}: push it when you will"),
+        )
+    # interview: the person's own interactive session in the home directory (§4.9b *The interview*), refused to a
+    # session by the home (`prefs_interview` is person-only)
+    got = call_sync("prefs_interview", prompt=prefs_mod.interview_prompt())
+    return emit(args, got, lambda: print(f"{got['id']}  ({got.get('dir')})\nattach: tmux attach -t {got['id']}"))
 
 
 def cmd_control(args: argparse.Namespace) -> int:
@@ -7102,6 +7159,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_promote)
 
     p = add("prefs", help="the director's preference layers, in the order it reads them, and its level (§4.9b)")
+    p.add_argument(
+        "verb",
+        nargs="?",
+        choices=("groom", "interview", "accept", "discard", "propose"),
+        help="groom now, start the interview, accept or discard the proposal, or propose a file (§4.9b)",
+    )
+    p.add_argument("file", nargs="?", help="propose: the proposed preferences file")
+    p.add_argument("--why", help='propose: one line, "<n added, m merged, k dropped; the gaps>"')
+    p.add_argument("--at", help="accept, discard: the proposal's time as ao prefs prints it; refused if a newer came")
     p.set_defaults(fn=cmd_prefs)
 
     p = add("settings", help="the home's settings.yml, each key with what it makes today (design §5)")
