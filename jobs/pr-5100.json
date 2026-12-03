@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5100",
+ "holder": null,
  "branch": "lift/TD-2509/until-2026-12-01",
  "pr": 5100,
- "entered_at": "2026-12-03T13:24:23Z",
+ "entered_at": "2026-12-03T13:26:14Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "a5ebc27da4ee0a9987abb64efdb1c0a771586317",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a5ebc27da4ee0a9987abb64efdb1c0a771586317",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "a5ebc27da4ee0a9987abb64efdb1c0a771586317",
    "at": "2026-12-03T13:24:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at a5ebc27da4ee0a9987abb64efdb1c0a771586317. The diff is one file, docs/ledger/TD-2509.md: the 'Blocked by: until 2026-12-01' line goes and the Log gains the lift line in the helper's own form (same wording as main's other date lifts); the date is reached on any clock (today 2026-12-03), main's copy still carries the gate, no other PR touches the entry, ledger check 0 errors. One finding, not blocking: the entry's Why says it was held 'for a profile after TD-2507 is live', and TD-2507 is still open and now gated until 2026-12-09, so this lift makes TD-2509 pickable before that profile exists. The gate was a date alone, so the lift is correct as written; if the build should wait for the profile, that is a new blocker on TD-2509 (Blocked by: TD-2507) in a separate change.",
+   "by": "ao-shiftlead-protected-read-job-pr-5100",
+   "to": "merge",
+   "head": "a5ebc27da4ee0a9987abb64efdb1c0a771586317",
+   "at": "2026-12-03T13:26:14Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "a5ebc27da4ee0a9987abb64efdb1c0a771586317",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
