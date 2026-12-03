@@ -5145,7 +5145,8 @@ def cmd_msg(args: argparse.Namespace) -> int:
         "repo": args.repo,
         "text": text,
         "kind": args.kind or ("reply" if args.reply_to else "ask" if args.team or args.repo else "note"),
-        "about": args.about,
+        # repeatable on the director's sends to the person alone (§4.9b, TD-1934): one ref travels as it always has
+        "about": (args.about[0] if len(args.about) == 1 else list(args.about)) if args.about else None,
         "reply_to": args.reply_to,
         "bound": args.bound,
         "cites": _refs(args.cites) if args.cites else None,
@@ -5156,6 +5157,7 @@ def cmd_msg(args: argparse.Namespace) -> int:
         "answer": answer,
         # design §4.10 *An `ask` that lifts the person's gate* (TD-1833): the answers whose press lifts --about's hold
         "lift": args.lift or None,
+        "shows": args.shows,
         # design §4.10 *Outcomes* (TD-079): what became of an answer the person gave, and a
         # follow-up on the same thread when more direction is needed. The home verifies both ids.
         "outcome": args.outcome,
@@ -5408,6 +5410,7 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
 _WITHDRAW_ALONE = (
     ("--kind", "kind"),
     ("--about", "about"),
+    ("--shows", "shows"),
     ("--reply-to", "reply_to"),
     ("--team", "team"),
     ("--repo", "repo"),
@@ -5481,6 +5484,15 @@ def cmd_inbox(args: argparse.Namespace) -> int:
         return _sent(args)
     if args.counts:
         return _counts(args)
+    if getattr(args, "person_questions", False):
+        # the director seat's read of the person's open questions, marking nothing (§4.9b, TD-1934)
+        pq = call_sync("inbox", person_questions=True)
+
+        def lines() -> None:
+            for q in pq.get("questions") or []:
+                print(f"{q['id']}  {q['kind']}  from {q['from']}  about {q.get('about') or '-'}  {q.get('subject') or ''}")
+
+        return emit(args, pq, lines)
     got = call_sync("inbox", unread=args.unread)
     # design §4.5a *Inbox row: orphaned question* (TD-216 slice 2): a person's read prints, beside an
     # orphaned entry, where an answer goes — the standing, from the leases the fleet carries
@@ -7361,7 +7373,15 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["note", "ask", "steer", "reply"],
         help="default: note (reply with --reply-to, ask with --team or --repo)",
     )
-    p.add_argument("--about", help="the reference it concerns: a session id, a TD-NNN, a PR")
+    p.add_argument(
+        "--about", action="append",
+        help="the reference it concerns: a session id, a TD-NNN, a PR; the director's sends to the person name "
+        "board:<key>, <repo>#TD-n, <repo>#<n> or <repo>#gap:<slug>, repeatable (§4.9b)",
+    )  # fmt: skip
+    p.add_argument(
+        "--shows", choices=["fyi", "watch", "recommend", "done"],
+        help="the director's note to the person: a report, a wait, a recommendation on an open question, a wait ended",
+    )  # fmt: skip
     p.add_argument("--reply-to", dest="reply_to", help="the entry this answers (the addressee defaults to its sender)")
     # design §4.10 *A team or a repo as the address* (TD-1000): another team's or repo's question seat
     p.add_argument("--team", metavar="TEAM", help="address the team's question seat, in place of addressees (an ask)")
@@ -7473,6 +7493,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("inbox", help="read your inbox; with no session, the person inbox (design §4.10)")
     p.add_argument("--unread", action="store_true", help="only entries not yet read")
     p.add_argument("--sent", action="store_true", help="your own sent mail instead (design §4.9b)")
+    p.add_argument(
+        "--person-questions", dest="person_questions", action="store_true",
+        help="the director seat's alone: the person's open questions from seats, by id; marks nothing (§4.9b)",
+    )  # fmt: skip
     p.add_argument("--thread", metavar="ID", help="a person's read of one entry's whole thread (design §4.7)")
     p.add_argument(
         "--counts", action="store_true", help="the top bar's numbers, as the UI counts them; marks nothing (TD-616)"
