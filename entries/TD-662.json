@@ -2,19 +2,19 @@
  "id": "TD-662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-662",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-662",
  "pr": 5138,
- "entered_at": "2026-12-03T17:35:24Z",
+ "entered_at": "2026-12-03T17:40:13Z",
  "counts": {
   "build:work-pushed": 4,
   "review:changes-wanted": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "eabac9f4e3d3b187e909d2f000379e0d28b950c2",
+   "head": "c8e5c7b7f62ebcbd2d7c3f029fc4bb48ced483e8",
    "stage": "review",
    "outcome": "ship"
   },
@@ -404,6 +404,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T17:35:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "SHIP at c8e5c7b7f: the entry's Done when is met; 204 tests pass in the director, kill-guard and stage files (not the whole suite). 5 findings, none blocking. 1. prefs.source_file (and prefs.listing) match a repo by its directory name, but the director's line and the level overrides use the registry's name (TD-1509). With a checkout alpha-src registered as alpha, source_file(\"alpha/.shiftlead/preferences.md \u00a7 Scope\") returns None (run), so that row draws no Open file; `ao prefs` and the card's layer rows also name it alpha-src while its level pick says alpha. 2. brief.own_file turns any Unreadable into \"none written\": a preferences.md that exists but cannot be read (run with mode 000) fills \"none written\", silently dropping its Always ask me bullets; \u00a74.9b says layers not read are never \"none written\". Likewise an own layer the listing reports with `error` is dropped by layers.listing and reads as no layer set. 3. `ao settings` prose (cli.cmd_settings) prints nothing of the new director: key or repos.<repo>.director.level; a repo with only a level override prints just \"promote by hand\". \u00a74.7 says it prints each key. 4. The primer half of the director's second line (_director_reads / _team_primer) has no test: no test mentions \"its primer\", so dropping it passes. It also joins a `context:` written with ~ onto the repo root, though teams._primer_missing expands ~. 5. A director moved to another login mid-reading is replayed with the handoff as its only closing text (agent_tick._replay strips from the filled-for line on, level lines included), and director.md names no level to take when none is given (e.g. conservative), while answered.level still records the configured one.",
+   "by": "ao-shiftlead-review-td-662",
+   "to": "protected-read",
+   "head": "c8e5c7b7f62ebcbd2d7c3f029fc4bb48ced483e8",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:36:31Z",
+    "ended": "2026-12-03T17:40:13Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2388223,
+      "cache_write": 175755,
+      "input": 34,
+      "output": 17935,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3601
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 122,
+      "output": 57606,
+      "cache_read": 8180463,
+      "cache_write": 512035,
+      "turns": 61,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2605
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:40:13Z"
   }
  ],
  "intent": null,
