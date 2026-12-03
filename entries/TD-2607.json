@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2607",
+ "holder": null,
  "branch": "td-2607-mark-unbuilt",
  "pr": 5169,
  "entered_at": "2026-12-03T20:51:14Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "e9385c0860b45b27283a38c5df1869700c7a35a7",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e9385c0860b45b27283a38c5df1869700c7a35a7",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -161,6 +166,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T20:51:14Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at e9385c086; merges cleanly with origin/main at 16b5c4a9d. Done-when is met: both \u00a74.4 passages are marked designed, not built and cite TD-2602 with builds TD-2588, TD-2603 and TD-2589; the 'today' statements match _push_records, _queue_pass and the three queue broadcasts, and the UI drops the carried reading. Three minor findings, none blocking: (1) 4.4:3163-3164, the span marked unbuilt takes in the press deriving the reading in its own call, which is built (_applying_push calls _queue_pass), and 'today every tick derives the reading' leaves it out; (2) 4.4:33-34, 'today every push with a subscriber builds every record' is narrower than true for TD-2603's half: _report_home (linked node) and _push_intent (home with a linked node) run before the subscriber check and serialise records with none subscribed; (3) docs/ledger/archive/TD-2607.md Log, the first line repeats its date ('2026-12-03: 2026-12-03:').",
+   "by": "ao-shiftlead-fact-check-td-2607",
+   "to": "merge",
+   "head": "e9385c0860b45b27283a38c5df1869700c7a35a7",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2607",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T20:52:40Z",
+    "ended": "2026-12-03T20:53:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 21235,
+      "cache_write": 36656,
+      "input": 2,
+      "output": 243,
+      "turns": 1,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1533
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:53:42Z"
   }
  ],
  "intent": null,
@@ -172,5 +218,10 @@
   "ao-shiftlead-fact-check-td-2607": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e9385c0860b45b27283a38c5df1869700c7a35a7",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
