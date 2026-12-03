@@ -23,8 +23,8 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    Tailscale first, TD-647 and TD-648); the code for a machine node (TD-057, whose live check ran on a
    scratch home and node over a link socket, so a machine node's ssh link has not run live). **Not built,
    and untracked:** the terminal over the link, so no terminal reaches a machine node's session (§4.4a
-   *What is not built is refused by name*); an attachment copied to any node's session (drag and drop, picker, paste), which the host
-   agent refuses (*runs on <host>: this call does not cross the link*). **Not done, and untracked:** a
+   *What is not built is refused by name*); an attachment copied to any node's session (drag and drop,
+   picker, paste), which the host agent refuses (*runs on <host>: this call does not cross the link*). **Not done, and untracked:** a
    machine node in use — a VPS or laptop added as a node and a session started there from the UI, mail
    from a laptop worker to its kmaster manager through a laptop sleep, the laptop closed for an hour with
    the session still there. It is the person's to start, by adding a machine node (§4.4a), and no entry
