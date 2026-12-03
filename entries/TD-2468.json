@@ -2,22 +2,29 @@
  "id": "TD-2468",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2468",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2468",
  "pr": 5160,
- "entered_at": "2026-12-03T17:38:56Z",
+ "entered_at": "2026-12-03T17:42:23Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "24436977686201d3a928838a58dc4d2a43852c11",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T17:38:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Reviewed PR #5160 at 24436977686201d3a928838a58dc4d2a43852c11. 1 (blocking) docs/design/5-configuration.md, 'A repo without the file gets defaults': the new sentence 'Every time setting the code reads is settings.yml's' is false. The code reads a time setting from the repo file: .shiftlead.yml's settle: (sessionorc/settle.py repo_settle/spans, called from agent_tick.py), which wins over settings.yml's settle: key by key. \u00a75's own example shows it ('settle: {design-first: 10m} ... wins over settings.yml's settle:'), and this repo's .shiftlead.yml sets it. The list after the colon also reads as complete but leaves out settings.yml's own settle, usage.max_age, sweep.every and director groom/watch/digest_at. Fix: narrow the sentence to what the entry is about (stop times and the schedule are settings.yml's or ao until's; no window or stop time is read from .shiftlead.yml), or name settle: as read from both files with the repo's winning; drop the universal. 2 (non-blocking) same sentence: 'a session's own is ao until' sits inside the claim that every time setting is settings.yml's, but a session's stop time is not in settings.yml; it is run_until on the session record (sessionorc/models.py). Word it as outside that file. The rest checks out: nothing reads the unattended: block's keys, the run window is marked not built, and ao team until writes teams.<team>.until.",
+   "by": "ao-shiftlead-review-td-2468",
+   "to": "build",
+   "head": "24436977686201d3a928838a58dc4d2a43852c11",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2468",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:41:26Z",
+    "ended": "2026-12-03T17:42:23Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:42:23Z"
   }
  ],
  "intent": null,
