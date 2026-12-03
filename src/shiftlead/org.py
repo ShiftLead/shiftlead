@@ -34,7 +34,8 @@ in the teams of every checkout in the host's registry, the org file winning a na
 repo's reads *shadowed*) and a name two repos define refused in both, and says where each of a
 repo's teams lands (`landing`: the org file's `place:`, else this host). The file is read by the
 clients (`ao team`, `ao new`, the UI) on every use and cached nowhere, and by the code the host agent runs
-through the `shiftlead.home_calls` entry points (the stage pass, the Flows page's calls, the team calls);
+through the `shiftlead.home_calls` entry points (the stage pass, the Flows page's calls and, on a switched home,
+the team calls `team_new`, `team_switch` and a switched team's `team_show`);
 `sessionorc`'s own code never reads it — it stores `team` and `project` as two plain strings on the record;
 nothing that acts keys on them but a team's own settings and the mail gate (§4.10, §9 invariant 9). With no
 file the org is empty.

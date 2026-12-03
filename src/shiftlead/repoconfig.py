@@ -19,7 +19,8 @@ it (§5); `commands:`' `test` and `lint` fill the built-in briefs' layout slots 
 
 Missing file: the defaults §5 lists. A malformed file: a `ValueError` naming the key. Read on every
 use and cached nowhere (the profiles rule), by the clients and by the code the host agent runs through the
-`shiftlead.home_calls` entry points (the stage pass, the Flows page's calls and the team calls);
+`shiftlead.home_calls` entry points (the stage pass, the Flows page's calls and, on a switched home, the team calls
+`team_new`, `team_switch` and a switched team's `team_show`);
 `sessionorc`'s own code never imports this module, and reads only the keys its
 own readers name (`promote:`, the seams, `held:`; design §5 *Who reads them*). Roles resolve lowest-first: the
 package's built-ins (`PRESETS`), an org-level overlay (`roles_overlay`, which the callers fill from `org.yml` —
