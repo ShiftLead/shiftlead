@@ -2,17 +2,17 @@
  "id": "TD-2128",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2128",
+ "stage": "review",
+ "holder": null,
  "branch": "td-2128-close",
  "pr": 5146,
- "entered_at": "2026-12-03T14:47:42Z",
+ "entered_at": "2026-12-03T15:00:55Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -216,6 +216,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T14:47:42Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Both review findings dealt with: contractmatch TD-104 (#272) recorded as the Flutter result, never-runs inference dropped, TD-298/TD-487 fixed and TD-104 filed/open in Log, archive line and PR body; board item 09d708b4 closed citing TD-104. Precheck green on 1abcd0661.",
+   "by": "ao-shiftlead-build-td-2128",
+   "to": "review",
+   "head": "1abcd066f85291fbc6f20b600562e88aacf4759b",
+   "run": {
+    "session": "ao-shiftlead-build-td-2128",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T14:52:38Z",
+    "ended": "2026-12-03T15:00:55Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 899378,
+      "cache_write": 50855,
+      "input": 30,
+      "output": 4291,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6727
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 90,
+      "output": 19217,
+      "cache_read": 3385995,
+      "cache_write": 231963,
+      "turns": 43,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9176
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T15:00:55Z"
   }
  ],
  "intent": null,
