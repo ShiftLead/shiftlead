@@ -2,22 +2,29 @@
  "id": "TD-2474",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2474",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2474",
  "pr": 5177,
- "entered_at": "2026-12-03T21:13:05Z",
+ "entered_at": "2026-12-03T21:15:44Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "dc27be44e0ebdb5386b8f2cc284ef095c0f4a225",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T21:13:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at dc27be44e (PR #5177). Read by refs, no code run. 8 findings, 3 blocking. BLOCKING 1. docs/design/4.5-ui.md:4284-4285 (*VS Code links*) still says, in the present tense, that the `hosts.yml` `ssh` target must be an alias in the person's ssh config and that \"shiftlead's multiplexing config is separate and never edited by hand\". No ControlMaster/multiplexing config exists (the entry's own Why), the history line says it is dropped as no longer meant, and \u00a75 says there are no per-host `ssh` target entries. This fails Done when, and the PR body's grep of this file would show it. Rewrite it around `vscode_host` and what \u00a75 says. 2. docs/design/4.5b-reachability.md:216 still says \"in phase 2 it reaches a session's host over the UI's own ssh (\u00a74.4a), and it moves onto the node\u2192home link\". \u00a74.4a and \u00a74.6 now say the opposite (\"No ssh is run by the UI\"), and the \u00a74.4a text it cites is the text this PR removed. The section was not touched. Say the machine node's terminal is not built and goes over the link, with a \u00a74.5b history line. 3. docs/design/4.6-transport.md:17-20, new text: a node link's *ssh failed* / *agent down* words are said to be what the New session form's host pick shows. It does not. The pick (ui/app.py ~3081-3092) shows the home's `links[host].why`, and the home's values are Mux.run's end reasons (\"closed by the other end\", \"no frame for 45 s\", \"connection lost: \u2026\", \"a frame longer than \u2026\"), \"refused: \u2026\" or \"never linked\" (agent_remote.py 701, 775). *ssh failed* and *agent down on the home* are produced only by the node's dialer (link.py 381-401) and shown by the node's own `host` RPC. Say which end shows which. (\u00a74.4a line ~134 says the same of the home's overlay, older text, worth fixing in the same pass.) NOT BLOCKING 4. 4.6-transport.md:20-21, new text: \"every page draws its host agent unreachable banner, and its Retry reloads the page\". Focus, Queue, Repo and Spend have no #agentdown banner; the Builtins and Team banners have no Retry. \u00a74.5 (*The host agent's down banner*) lists the pages. 5. 4.4a-home-and-nodes.md:20-22: \"neither [the terminal] nor an attachment copy reaches a machine node's session\" implies an attachment reaches a container node's. It does not: the `attach` RPC's `_get` refuses every node's session, as the new \u00a74.4 parenthesis rightly says. Say no node's session takes an attachment. 6. 4.5-ui.md:3818-3819 (Security): the UI \"holds no credential beyond the host ssh keys\", though the UI runs no ssh. 7. 4.5-ui.md opening, new text: \"A node is added by its own hosts.yml naming the home\" leaves out the home's side, without which the link is refused: the name under the home's `nodes:` and, for a machine node, the key's forced command in authorized_keys (README, _link_refusal). 8. 3-prior-art.md:13 (ttyd row): \"superseded by a bridge inside the UI process, since the pty wraps `ssh` anyway (\u00a710)\". The pty wraps `tmux attach` or `docker exec`. \u00a710's dated decision can stay.",
+   "by": "ao-shiftlead-review-td-2474",
+   "to": "build",
+   "head": "dc27be44e0ebdb5386b8f2cc284ef095c0f4a225",
+   "findings": {
+    "all": 8,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2474",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T21:13:53Z",
+    "ended": "2026-12-03T21:15:44Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 932702,
+      "cache_write": 116435,
+      "input": 20,
+      "output": 8061,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7329
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T21:15:44Z"
   }
  ],
  "intent": null,
