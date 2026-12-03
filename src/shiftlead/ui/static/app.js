@@ -2392,7 +2392,7 @@
       // §4.5a *Inbox row: preferences proposed* and the Director card's **Groom now** (§4.9b, TD-663)
       if (action === "prefs_accept") say(`committed in your layer${res.committed ? ` (${String(res.committed).slice(0, 7)})` : ""} — push it when you will`, true);
       if (action === "prefs_discard") say("discarded — the groom pass is concluded", true);
-      if (action === "prefs_interview" && res.id) { location.href = `/focus/${encodeURIComponent(res.id)}`; return; }
+      if (action === "prefs_interview" && res.id) { moving = true; location.href = `/focus/${encodeURIComponent(res.id)}`; return; }
       if (action === "prefs_groom") say(res.waits || "the director grooms your preferences at its next tick", !res.waits);
       if (["prefs_accept", "prefs_discard"].includes(action) && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
       if (action === "clear_work") say(res.cleared ? `dismissed — ${(res.ids || []).join(", ") || "those entries"} will not ask again; a later entry does` : "nothing was waiting any more", true);

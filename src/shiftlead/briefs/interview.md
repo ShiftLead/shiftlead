@@ -23,3 +23,4 @@ The layers the director reads, the most specific last and winning:
 - **Never write the person's file yourself**, nor anything under `~/.shiftlead` or their layer clone: a proposal and the person's own hand edit are the only ways in.
 - Ask; never guess an answer the person did not give. A gap the person skips stays a gap.
 - Keep each question short, in plain words, with no code, path or option in its first sentence.
+- **Signal only a pid you started and still hold** (`$!`, a background task's id) — never a parent, never by matching a name across the machine (`pkill -f`, `killall`, `kill $(ps …)`): the user manager, the tmux server and the host agent are what such a kill reaches (design §4.8, TD-489). A helper you start gets a bound at birth (`timeout`), so nothing is left to hunt.
