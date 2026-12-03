@@ -263,8 +263,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   written ahead of its feature does not break `ao new`, and nothing acts on them until that feature
   is built. **Not keys**: `adapter:` and
   `worktrees:` are refused, the error naming where each is decided — the adapter per session and per
-  profile, and a session's worktree always `<repo>/.claude/worktrees/<name>` (the host agent never
-  reads this file, so it could not move it). **`anchor:`** is retired (§4.9b *No anchor seat*): `anchor: false` is read and passed over, any other value refused as retired, since no seat runs in a main checkout (§9 invariant 2).
+  profile, and a session's worktree always `<repo>/.claude/worktrees/<name>` (the host agent creates it
+  there, and no key of this file moves it). **`anchor:`** is retired (§4.9b *No anchor seat*): `anchor: false` is read and passed over, any other value refused as retired, since no seat runs in a main checkout (§9 invariant 2).
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
@@ -289,7 +289,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   `git show origin/main:.shiftlead.yml`, never the checkout's file, TD-2314 — `smoke:` from the
   run's tree when a run starts, §6 *The smoke* — the agent
   resolves no role and no brief), because a policy that acts needs its declaration where the policy
-  runs; the seams below are read there for the same reason, and the rest of the file is the clients'.
+  runs; the seams below and `held:` are read there for the same reason, and the rest of the file through `repoconfig`
+  alone, by the clients and by the stage pass the host agent runs (*Who reads them*, below).
   `ledger:` travels on the record as well, because it is a session's.
 
   **The seams** ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), *Decision* 2–6, superseding [ADR 2026-10-12](../decisions/2026-10-12-ledgerboard-dev-cadence-shiftlead.md)'s *What ShiftLead requires of a repo, and what it only uses*; TD-584, TD-1009).
@@ -452,11 +453,16 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   them, and the clients (`shiftlead.doctor`, the Repo page) compare them with each adapter's own
   vintages — its `cadence_hook_line` and `cadence_hook_lines_past` (a tuple, `()` where an adapter has none), so
   core names no tool — which the host agent never imports. **Who reads them**: the host
-  agent, at the home, reads `ledger:`, `board:`, `worktree_setup:` and `settle:` and the three
-  requirements as it reads `promote:` — for the repo facts (§4.4: the seam state and the lacks the
-  Repo page and `ao doctor` draw), the gate run (§6 rule 10 runs at the home), the write-back (§4.4:
-  the board's path) and a worktree's creation — and the clients (`repoconfig.py`) read every key for
-  the briefs and `ao board edit`; `commands:` and the rest of the file are the clients' alone.
+  agent, at the home, reads `ledger:`, `board:`, `worktree_setup:`, `settle:` and `held:` and the three
+  requirements as it reads `promote:` (`sessionorc`'s own readers, each its key alone) — for the repo facts (§4.4: the
+  seam state and the lacks the Repo page and `ao doctor` draw), the gate run (§6 rule 10 runs at the home), the
+  write-back (§4.4: the board's path), a worktree's creation and the repo's held key (`sessionorc.held.repo_key`, §4.4
+  *A held PR nobody asked is marked, never ordered*). The stage pass the host agent runs on a switched home
+  (`sessionorc.agent_stage` and the tick, through the `shiftlead.home_calls` entry points, §4.9c *The home acts only
+  where no session will*) loads the whole file through `repoconfig` in the host agent's own process, and resolves the
+  roles and their supplements that compose a stage's, an audit's and a built-in seat's launch. The clients
+  (`repoconfig.py`) read every key for the briefs and `ao board edit`; `commands:` and the rest of the file are read
+  only through `repoconfig`, by the clients and that stage pass.
 
   **How the readers find agent-cadence** (*Decision* 3, TD-1014). While the copy stands, each reader
   reads its path in the checkout (`scripts/check_cadence.py`, `docs/cadence.md`, the lock). Under
@@ -500,7 +506,9 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   left at the home has a history*).
   The org file: `~/.shiftlead/org.yml` on the UI host — projects, teams, and an org-wide `roles:`
   roster that sits between the package's built-ins and a repo's own, each preset checked key by key
-  exactly as a repo's `roles:` is. Read by the clients on every use, never by the host agent (after the cut-over the host agent reads its `director:` and `projects:` alone, and `director:` holds `model` and `logins` in place of `profile`, §4.9d *How each one runs*, §4.9e):
+  exactly as a repo's `roles:` is. Read by the clients on every use, and by the stage pass the host agent runs, which
+  loads it whole for the teams and the `roles:` overlay its launches resolve (*Who reads them*, above); `sessionorc`'s
+  own code never reads it (after the cut-over it reads the file's `director:` and `projects:` alone, and `director:` holds `model` and `logins` in place of `profile`, §4.9d *How each one runs*, §4.9e):
 
 ```yaml
 projects:                                    # §4.9: headings on repos (TD-722); a repo in at most one, a repo in none its own heading

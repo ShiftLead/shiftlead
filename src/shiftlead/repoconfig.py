@@ -18,11 +18,11 @@ it (§5); `commands:`' `test` and `lint` fill the built-in briefs' layout slots 
 `anchor: false`, which says what is now true, is passed over (§5, TD-757).
 
 Missing file: the defaults §5 lists. A malformed file: a `ValueError` naming the key. Read on every
-use and cached nowhere (the profiles rule), by the clients only — the host agent never reads it, so
-`sessionorc` stays free of it. Roles resolve lowest-first: the package's built-ins (`PRESETS`), an
-org-level overlay (`roles_overlay`, which the callers fill from `org.yml` — this module never
-reads that file itself), then the
-repo's own `roles:`, each overriding per key.
+use and cached nowhere (the profiles rule), by the clients and by the stage pass the host agent runs through the
+`shiftlead.home_calls` entry points; `sessionorc`'s own code never imports this module, and reads only the keys its
+own readers name (`promote:`, the seams, `held:`; design §5 *Who reads them*). Roles resolve lowest-first: the
+package's built-ins (`PRESETS`), an org-level overlay (`roles_overlay`, which the callers fill from `org.yml` —
+this module never reads that file itself), then the repo's own `roles:`, each overriding per key.
 """
 
 from __future__ import annotations
