@@ -1374,8 +1374,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      cleared by this rule's read at that head, as it was. The script's `ci` row reads an open PR as
      the declaration does: where its base branch requires checks, it judges those and `cadence/precheck`
      alone, and a run nothing requires that failed is a note, not a *fail*. A merged PR, and an open one
-     whose base requires no check, is judged on every run on its head, so there this rule may *fail* a
-     PR whose only failure the declaration named as not required. For a supervised member, not a seat, each `progress` entry `done` carrying `pr` —
+     whose base requires no check, is judged on every run on its head. With nothing required the
+     declaration takes every run too and names no failure as not required, so only a merged PR can
+     *fail* here on a failure its declaration named as not required: one declared while open against
+     a required set and read by this rule after the merge. For a supervised member, not a seat, each `progress` entry `done` carrying `pr` —
      declared or derived, so a PR merged from the member's branch is one too (§4.4 *Repo facts*,
      `reports.derive`) — that the record's **`checks: [{pr, at, sha, verdict, failed, told, row,
      merged, read_by}]`** (home-owned) does not hold at that head is checked **at the home** on
