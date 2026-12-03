@@ -1968,10 +1968,14 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      live*), which the team card's *td-max* line reads (§4.9).
 - **Promote**: a repo's live copy — the host agent and every session's `ao` for this repo, a cluster
   for samscrape — is made from `main` by **a person's press or this policy, never by a session**
-  (CLAUDE.md: a worker never promotes; the `promote` RPC is refused to a session as `set_settings`
-  is, §4.7). It runs **at the home** (§4.4a), for each checkout in the home's registry (`hosts.yml`
+  — the anchor session included (the one agent in a main checkout, §9 invariant 2: the person's own session,
+  but an agent), and the hand-run pair as much as the press (*Who runs the pair by hand*, below). The
+  `promote` RPC is refused to every caller naming a session but the person's own shell, as `set_settings` is (§4.7); an agent the person starts
+  by hand in their own shell, or in a terminal outside ShiftLead, passes that gate as the shell's process
+  (§4.8a *A process under the person's shell is the shell*), so for it, as for the pair, the rule is the
+  guide's and not a refusal. It runs **at the home** (§4.4a), for each checkout in the home's registry (`hosts.yml`
   `repos_registry`) whose `.shiftlead.yml` carries `promote:` (§5); a repo whose checkout is on a
-  node only has no promote. On the reports' cadence (five minutes, one read per repo, each detached
+  node only has no promote: its `run` is the person's, by hand (*Who runs the pair by hand*). On the reports' cadence (five minutes, one read per repo, each detached
   from the tick as the `gh` reads are) the home takes **three readings** and keeps them on `host`
   under `promotes`: **live**, `check`'s commit, a failed read keeping the last good one with its
   reason; **main**, `origin/main` of the checkout after the home's own `git fetch origin main`;
@@ -2146,7 +2150,39 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   install's build commit (§4.4 *What is running says which commit it is*), or exits 1 with *build
   unknown*. The home reads the block from main's head (*The block is main's too*), so it stands as
   soon as `main` holds it; with `auto` off, the row or `ao promote` is the person's press, and CLAUDE.md's
-  pair by hand stays the fallback while the agent is down.
+  pair by hand stays the fallback where no press can run (*Who runs the pair by hand*).
+  **Who runs the pair by hand** (TD-2435). **No agent makes a live copy as its own step** — not a seat, a
+  lead or a worker, and not the anchor session, whoever asked it to: it presses no `ao promote` (which an agent
+  started by hand in the person's shell would pass, above), runs no pair, and starts no repo's `promote.run` by
+  hand. The pair, the going back by hand beside it (*A rollback* → *What it does not reach*), and any repo's
+  `run` started by hand are **the person's, typed by the person**, in a terminal outside ShiftLead or in
+  a shell pane of theirs (**Open shell here** makes a new one only while a host agent answers).
+  They are for three cases, the ones **no press can reach**:
+  - **a first install**, before any host agent runs to answer a press;
+  - **a press that cannot run**: the host agent does not start or answer, or it answers and neither the row nor
+    `ao promote` runs — for a going back `ao` alone, since a rollback is never the page's. An `ao` gone, or a
+    host agent not answering, while a promote's run replaces them is no such case until `PROMOTE_BOUND` has
+    passed since that run started: it ends and they answer again. A press that is refused ran, so
+    it is none either: where it was refused on a precondition (*main cannot be read*, a run in flight) it names
+    it, and is pressed again once that is cured;
+  - **a repo whose checkout is on a node only**, which has no promote (above), so no press whatever answers: the
+    person starts its `run` in that checkout, on that node, each time, and the home reads, tags and holds
+    nothing for it.
+
+  Everywhere else the press is the road, since only a run writes `last.json` and tags what is live (*A copy
+  installed by hand*). An agent asked to promote answers with the press (the row, or the `ao promote` line for
+  the person to type) and, in those three cases, with the pair, the going back or the `run` for the person to type.
+  A line the person types into a ShiftLead-run session's prompt (Claude Code's `!`) runs as that session
+  (§4.8a): `ao promote` from it is refused, while the pair runs there, the `ao service install` of main's head
+  finding the user's manager itself (§4.1, TD-2420). **A going back sets the manager's directory itself**: the commit it
+  installs may be older than TD-2420 (`79f5b5905`), and in a shell pane or a `!` line, whose environment may carry
+  no `XDG_RUNTIME_DIR` (§4.1: none under the tmux system unit), its `ao service install` fails after `pip` has replaced the package, leaving the units
+  unrestarted; so `AGENTS.md`'s going back runs it as `XDG_RUNTIME_DIR=/run/user/$(id -u) … ao service install`,
+  which changes nothing in a login's terminal.
+  Neither the pair nor the press of an agent started by hand (in the person's shell, or a terminal outside
+  ShiftLead) meets a refusal, so the rule is held by `AGENTS.md` (which CLAUDE.md includes) and the briefs; an
+  agent in another repo's checkout, a node's among them, reads neither — accepted, since that repo's own
+  `promote.run` is the person's there by this paragraph, and its own guide says so or not.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
   never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
@@ -2452,9 +2488,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     back from is what the row goes on naming. The row (§4.5a) is drawn while it stands and says
     *rolled back*, never *behind*: live is older than main because a person put it there.
   - **What it does not reach.** The press is an RPC, so it needs a host agent that answers and an
-    `ao` that runs. A live copy that does not start is below it: the person makes the worktree and
-    starts the repo's `run` in it by hand, and this repo's CLAUDE.md says so beside the promote's
-    own pair.
+    `ao` that runs. Below it are a live copy that does not start and one whose host agent answers but
+    whose `ao` does not run: the person makes the worktree and starts the repo's `run` in it by hand (*Who
+    runs the pair by hand*), and this repo's CLAUDE.md says so beside the promote's own pair.
   **The smoke** (TD-804). CI judges a commit on fixtures, so a build that breaks only on the person's
   real state passes it. A repo's block may carry **`smoke:`** (§5), a command the home runs **after
   `check` reads the new commit**, to say whether what is now live works.
