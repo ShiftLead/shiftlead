@@ -2,22 +2,29 @@
  "id": "TD-2483",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2483",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2483",
  "pr": 5189,
- "entered_at": "2026-12-03T22:51:00Z",
+ "entered_at": "2026-12-03T22:53:13Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7329e249f5dfc78b7d3565a5ca7bc0301c2266cd",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T22:51:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 7329e249. (1, blocking) docs/design/6-policies.md, rule 10: 'A merged PR, and an open one whose base requires no check, is judged on every run on its head, so there this rule may fail a PR whose only failure the declaration named as not required' is false for the open case. With nothing required the declaration also takes every run and refuses on any failure, so it never names one as not required (reports.at_done: an empty required set leaves wanted empty, even with precheck set; checked by calling it with [] and a failed run: refused, other=[]; \u00a74.8 says the same: every check run on the head where nothing is required). This repo's main requires no check, so that is the common case here. Keep the 'judged on every run' statement but limit the consequence to the merged PR: one declared while open against a required set, named a non-required failure, then read by this rule after the merge. (2, not blocking) docs/design/4.4-host-agent.md: 'its ci row reads it as unknown ... never not green' holds only where the never-started run is among those judged. On an open PR whose base requires checks, a never-started run that nothing requires (and is not cadence/precheck) is left out by check_cadence._judge_runs: not_run is in OK_CONCLUSIONS, so it is not even noted, and the row can read pass. Say so, or say 'where the row judges that run'. The rest matches the pinned 3f8179b (required set plus cadence/precheck for an open PR, forge.py maps a never-started job to not_run), and neither section still waits on TD-640 or dev-cadence#TD-115.",
+   "by": "ao-shiftlead-review-td-2483",
+   "to": "build",
+   "head": "7329e249f5dfc78b7d3565a5ca7bc0301c2266cd",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2483",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T22:51:56Z",
+    "ended": "2026-12-03T22:53:13Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 728081,
+      "cache_write": 78299,
+      "input": 20,
+      "output": 6558,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5244
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T22:53:13Z"
   }
  ],
  "intent": null,
