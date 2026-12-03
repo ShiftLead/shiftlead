@@ -2,17 +2,18 @@
  "id": "TD-2128",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2128",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2128-close",
  "pr": 5146,
- "entered_at": "2026-12-03T15:00:55Z",
+ "entered_at": "2026-12-03T15:05:09Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e2b285426c1501088735b35f4c9a599311083e67",
+   "head": "1abcd066f85291fbc6f20b600562e88aacf4759b",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -265,6 +266,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T15:00:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-td-2128",
+   "to": "protected-read",
+   "head": "1abcd066f85291fbc6f20b600562e88aacf4759b",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2128",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T15:04:03Z",
+    "ended": "2026-12-03T15:05:09Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 81456,
+      "cache_write": 39895,
+      "input": 4,
+      "output": 929,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1852
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 5754,
+      "cache_read": 645452,
+      "cache_write": 71161,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4713
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T15:05:09Z"
   }
  ],
  "intent": null,
