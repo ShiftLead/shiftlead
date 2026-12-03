@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2529",
+ "holder": null,
  "branch": "design-td-2529",
  "pr": 5084,
  "entered_at": "2026-12-03T13:33:47Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "3a690347c0113c5b0c56ccabab05968c1c8d211b",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "3a690347c0113c5b0c56ccabab05968c1c8d211b",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -367,6 +372,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T13:33:47Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 3a690347c. Ready. \u00a74.10's new claims hold in the code (_msg, _check_bounds, _check_one_open_copy, _lift_send, _keep, message_edge). A probe at a thread bound of 2, with a person's answer and a same-team seat's, had the reply on the answer land under the ask's root with the stuck tally unchanged. Merged with today's main: no conflict, ledger.py --check 0 errors, and the design-doc, history, ledger, ledger-derived, ledger-layout, primer, help and board tests pass (168); not the full suite or test-docs. Nothing new found. The 3 counted are the earlier reads' minor ones, each confirmed at this head, none blocking, for build TD-2535: (1) the fixed thread-refusal words give no 'ask the person to write there' fallback for an end the gate refuses (the 'asked' edge needs the replied entry to be an ask); (2) \u00a74.10 says the thread refusal's own words give this road, but agent_mail.py still says 'as a reply on the thread' until TD-2535 builds, and the sentence carries no built-by mark; (3) tests/test_mail.py _asks_the_person_never_the_board passes on the old and the new words alike, so TD-2535 should assert 'on the answer' and the --reply-to line for the thread refusal.",
+   "by": "ao-shiftlead-fact-check-td-2529",
+   "to": "merge",
+   "head": "3a690347c0113c5b0c56ccabab05968c1c8d211b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2529",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T13:34:33Z",
+    "ended": "2026-12-03T13:41:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2600781,
+      "cache_write": 159744,
+      "input": 40,
+      "output": 21724,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3765
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T13:41:49Z"
   }
  ],
  "intent": null,
@@ -424,5 +470,10 @@
   "ao-shiftlead-fact-check-td-2529": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3a690347c0113c5b0c56ccabab05968c1c8d211b",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
