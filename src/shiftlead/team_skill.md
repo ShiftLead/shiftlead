@@ -484,7 +484,8 @@ flow reads. The siblings have no gate there but the review the brief asks for.
 
 ## B4. Say what the roles are
 
-A role is a preset: a brief, a lane, grants, a profile, an icon. Among the built-in ones (design §4.8's table of presets names every one) are —
+A role is a preset: a brief, a lane, grants, a profile, an icon. Some of the built-in ones (`ao roles`, below, lists
+every role the repo resolves) are —
 
 | role | brief | grants |
 |---|---|---|
