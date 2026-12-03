@@ -1637,6 +1637,8 @@ class HostAgent(
             out["waiting"] = work.waiting_of(self.person_inbox)
             out["notify"] = self._notify_view()
             out["push"] = self._push_view()  # the Push card's devices and key (§4.10, TD-1302); absent on a node
+            # the director's groom pass: the proposal standing, the last conclusion, the remembered (§4.9b, TD-663)
+            out["prefs"] = self.prefs_view()
             out["ci_spells"] = self._ci_spells_view()  # the *CI not starting* rows' spells (§4.4, TD-687)
             # the *temporary space low* rows' spells (§4.6 *Told before the pool is full*, TD-2083)
             out["disk_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("disk_low") or {}).items())}

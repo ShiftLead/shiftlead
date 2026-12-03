@@ -23,6 +23,7 @@ from sessionorc import (
     ledgerboard,
     mail,
     naming,
+    prefs_groom,
     workorders,
 )
 from sessionorc import board as board_mod
@@ -1930,9 +1931,16 @@ class InboxMixin:
         if len(kept) != len(self.person_inbox):
             self.person_inbox = kept
             self.person_store.save(kept)
+        concluded = prefs_groom.concluded_at()  # a remembered answer waits for the next groom pass (§4.9b, TD-663)
         for r in self._graph().values():
             dead_since = r.since if r.state in ("exited", "closed") else None
-            inbox = [e for e in r.inbox if self._keep(e, now, inbox=True, dead_since=dead_since)]
+            director = (r.seat or {}).get("trigger") == "prompt" and not r.builtin
+            inbox = [
+                e
+                for e in r.inbox
+                if (director and e.remember and prefs_groom.kept_remembered(e.at, concluded))
+                or self._keep(e, now, inbox=True, dead_since=dead_since)
+            ]
             outbox = [e for e in r.outbox if self._keep(e, now, inbox=False)]
             if len(inbox) != len(r.inbox) or len(outbox) != len(r.outbox):
                 r.inbox, r.outbox = inbox, outbox

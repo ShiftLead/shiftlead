@@ -29,6 +29,7 @@ from sessionorc import (
     logins,
     mail,
     naming,
+    prefs_groom,
     teamstore,
 )
 from sessionorc import cadence as cadence_mod
@@ -1846,3 +1847,122 @@ class SettingsMixin:
             return settings_mod.parse_person(out)  # as parsed: `07d` is written `7d`
         except ValueError as e:
             raise RpcError(f"person: {e}") from None
+
+    # -- the director's groom pass: a proposal, the person's Accept or Discard, Groom now (§4.9b, TD-663) ----------
+
+    def _director_record(self) -> Session | None:
+        """The org's director record at the home (§4.9b *The director seat*): the seat on `prompt` with no `builtin`,
+        the newest that is not superseded; None where the org has no director."""
+        got = [
+            r
+            for r in self._graph().values()
+            if (r.seat or {}).get("trigger") == "prompt" and not r.builtin and not r.superseded_by
+        ]
+        return max(got, key=lambda r: str(r.created or ""), default=None)
+
+    def prefs_view(self) -> dict[str, Any]:
+        """The groom state for the Inbox row and the Director card (`host`'s `prefs`, §4.5a): the proposal standing
+        (`{why, at, by, path}`, its text left in its file), when the last pass concluded, the last **Groom now**, and
+        how many remembered answers wait for a pass (*3 remembered*)."""
+        doc = prefs_groom.read()
+        concluded = prefs_groom.concluded_at(doc)
+        director = self._director_record()
+        remembered = (
+            sum(1 for e in director.inbox if e.remember and prefs_groom.kept_remembered(e.at, concluded))
+            if director is not None
+            else 0
+        )
+        prop = doc.get("proposal")
+        return {
+            "proposal": {**prop, "path": str(prefs_groom.proposed_file())} if isinstance(prop, dict) else None,
+            "concluded": doc.get("concluded"),
+            "groom_now": doc.get("groom_now"),
+            "remembered": remembered,
+        }
+
+    async def rpc_prefs_propose(self, text: str = "", why: str = "", caller: Any = None) -> dict[str, Any]:
+        """`ao prefs propose <file> --why "<line>"` (§4.7, §4.9b *Grown and groomed*, TD-663): keep `text` as the
+        proposed person's file, `~/.shiftlead/preferences.proposed.md`, a newer replacing a standing one, and the
+        Inbox's *preferences proposed* row draws it. The director seat's and an interactive session's the person
+        started (the interview's) — and the person's own — and refused to any other session: a member, a seat, a
+        lead. `{proposal}`."""
+        records = self._graph()
+        me = records.get(caller) if isinstance(caller, str) else None
+        if not mail.as_person(caller, records):
+            director = me is not None and (me.seat or {}).get("trigger") == "prompt" and not me.builtin
+            if not director and not mail.person_session(me):
+                raise RpcError(
+                    f"{caller} cannot propose the person's preferences: the director seat's and a session the "
+                    "person started by hand alone (design §4.9b *Grown and groomed*)"
+                )
+        if self.mode != "home":
+            raise RpcError("prefs_propose runs at the home (design §4.9b): this host is a node")
+        try:
+            got = prefs_groom.propose(str(text or ""), str(why or ""), str(caller or PERSON))
+        except ValueError as e:
+            raise RpcError(f"{e} (design §4.9b *Grown and groomed*)") from None
+        await self._push_changes()
+        return {"proposal": {**got, "path": str(prefs_groom.proposed_file())}}
+
+    async def rpc_prefs_accept(self, target: str | None = None, caller: Any = None) -> dict[str, Any]:
+        """**Accept** on the *preferences proposed* row (`ao prefs accept`, §4.5a, §4.9b, TD-663): the home moves the
+        proposal over the person's layer's `shiftlead/preferences.md` — `target`, the client's reading of the layer
+        (`shiftlead.prefs.own`), else the director record's `seat.prefs.own` — and commits *preferences: <why>* in
+        that clone, never pushing; or refuses naming why (`prefs_groom.commit_to_layer`). Concludes the groom pass.
+        A person's own. `{committed: <sha>, path, concluded}`."""
+        agent_common.person_only(caller, "accept the proposed preferences", "§4.9b", self._graph())
+        if self.mode != "home":
+            raise RpcError("prefs_accept runs at the home (design §4.9b): this host is a node")
+        standing = prefs_groom.standing()
+        if standing is None:
+            raise RpcError("no preferences are proposed: nothing to accept (design §4.9b)")
+        where = str(target or "").strip()
+        if not where:
+            director = self._director_record()
+            own = ((director.seat or {}).get("prefs") or {}).get("own") if director is not None else None
+            where = str(own or "")
+        if not where:
+            raise RpcError(
+                "no agent-cadence layer: name one in ~/.config/agent-cadence/cadence.toml's [[layers]] "
+                "(design §4.8 *The person's own additions*)"
+            )
+        path = Path(where).expanduser()
+        if path.name != "preferences.md" or path.parent.name != "shiftlead":
+            raise RpcError(f"{path} is not a layer's shiftlead/preferences.md (design §4.9b)")
+        try:
+            sha = await asyncio.to_thread(
+                prefs_groom.commit_to_layer, path, str(standing["text"]), str(standing.get("why") or "")
+            )
+        except prefs_groom.Refused as e:
+            raise RpcError(str(e)) from None
+        at = prefs_groom.conclude("accepted")
+        await self._push_changes()
+        return {"committed": sha, "path": str(path), "concluded": at}
+
+    async def rpc_prefs_discard(self, caller: Any = None) -> dict[str, Any]:
+        """**Discard** on the *preferences proposed* row (`ao prefs discard`, §4.5a, TD-663): the proposal is deleted
+        and the groom pass concludes. A person's own. `{concluded}`."""
+        agent_common.person_only(caller, "discard the proposed preferences", "§4.9b", self._graph())
+        if self.mode != "home":
+            raise RpcError("prefs_discard runs at the home (design §4.9b): this host is a node")
+        if prefs_groom.standing() is None:
+            raise RpcError("no preferences are proposed: nothing to discard (design §4.9b)")
+        at = prefs_groom.conclude("discarded")
+        await self._push_changes()
+        return {"concluded": at}
+
+    async def rpc_prefs_groom(self, caller: Any = None) -> dict[str, Any]:
+        """**Groom now** (`ao prefs groom`, §4.5a, §6 rule 3, TD-663): the director is due for `groom` at its next
+        tick, unless a proposal stands — a pass is never filled while one does, and its Accept or Discard concludes
+        after the press, which it then outlives. A person's own. `{groom_now, waits}`: `waits` says so where a
+        proposal stands."""
+        agent_common.person_only(caller, "groom the preferences now", "§4.9b", self._graph())
+        if self.mode != "home":
+            raise RpcError("prefs_groom runs at the home (design §4.9b): this host is a node")
+        at = prefs_groom.groom_now()
+        waits = (
+            "a proposal stands: Accept or Discard it, then press Groom now again"
+            if prefs_groom.standing() is not None
+            else None
+        )
+        return {"groom_now": at, "waits": waits}

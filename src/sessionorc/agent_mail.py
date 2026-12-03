@@ -328,6 +328,7 @@ class MailMixin:
         lift: Any = None,
         lift_first: Any = None,
         builds: Any = None,
+        remember: Any = None,
     ) -> dict[str, Any]:
         """`ao msg <to>… "…" [--kind] [--about] [--reply-to]` (design §4.10): put an attributed
         entry in each addressee's inbox. Nothing is typed anywhere. Gated by §4.10's graph, never
@@ -352,7 +353,9 @@ class MailMixin:
         lifts the person's gate*, TD-1833): such an ask is put to the person directly, never to a team or a repo.
         `builds` is the held builds a page drew on a lifting answer's **Go now** (§4.4 *Go now lifts the design and its
         builds*, TD-2027): honoured only on a reply that lifts, dropped on an orphaned ask's answer, refused on any
-        other; a reply that lifts with none (`ao msg`'s) lifts the set as read at the answer."""
+        other; a reply that lifts with none (`ao msg`'s) lifts the set as read at the answer. `remember` is the
+        person's **Remember this** tick (§4.9b *Remember this*, TD-663): on their reply to a question the director
+        passed, or an Overrule of a director's sourced answer, and refused on any other send."""
         if lift_first is not None:
             # §4.4 *The outcome's lift and reply* (TD-1879): the home's own input, which `ledger_lift_reply` alone
             # passes — named here so the dispatcher's skew rule never drops it into a plain reply
@@ -412,6 +415,7 @@ class MailMixin:
                 form=form,
                 lift=lift,
                 builds=builds,
+                remember=bool(remember),
             )
         except RpcError as e:
             if key:
@@ -425,6 +429,28 @@ class MailMixin:
         if key:
             self._remember_nonce(key, (result, None))
         return result
+
+    @staticmethod
+    def _may_remember(
+        sender: str, kind: str, replied: MailEntry | None, overrule: str, records: dict[str, Session]
+    ) -> None:
+        """**Remember this** (design §4.9b *Remember this*, TD-663) rides on the person's reply alone, to a question
+        whose `passes` name the director — a pass to it, or its own pass on to the person — or on an Overrule of a
+        director's sourced answer; refused on any other send, naming why."""
+        if sender != PERSON or kind != "reply" or replied is None:
+            raise RpcError("Remember this is on the person's reply alone (design §4.9b *Remember this*)")
+
+        def director(addr: str) -> bool:
+            r = records.get(addr)
+            return r is not None and (r.seat or {}).get("trigger") == "prompt" and not r.builtin
+
+        named = [str(p.get("to") or "") for p in replied.passes] + [str(p.get("by") or "") for p in replied.passes]
+        if any(director(a) for a in named if a and a != PERSON) or (overrule and director(overrule)):
+            return
+        raise RpcError(
+            "Remember this is on a reply to a question the director passed, or an Overrule of its answer "
+            "(design §4.9b *Remember this*)"
+        )
 
     def _no_pr_to_a_fact_check_seat(self, kind: str, pr: Any, to: Any) -> None:
         """An `ask` carrying `pr` to a fact-check seat is refused at send, whoever sends it, the person
@@ -1374,6 +1400,7 @@ class MailMixin:
         lift: Any = None,
         lift_first: dict[str, Any] | None = None,
         builds: Any = None,
+        remember: bool = False,
         _dry: bool = False,
         _lifting: dict[str, str] | None = None,
     ) -> dict[str, Any]:
@@ -1567,6 +1594,8 @@ class MailMixin:
             if overrule:
                 same_set = {overrule: None}
             copies = [x for x in same_set if x not in (sender, PERSON, *named)]
+        if remember:
+            self._may_remember(sender, kind, replied, overrule, records)
         # -- a reply may *pick* one of the answers the entry it answers carries (§4.10, TD-070) ----
         # **The home checks it**: `answer` must index the `answers` of the entry `reply_to` names
         # and `text` must equal that answer exactly — or be that answer, a blank line, and the
@@ -1915,6 +1944,7 @@ class MailMixin:
             entry.entry = carried
         if lifts:
             entry.lift = lifts
+        entry.remember = bool(remember)  # the person's tick, on every copy (§4.9b *Remember this*, TD-663)
         if _dry:
             return {}  # every check held; nothing lands (`_lifting_reply`'s first run)
         if lift_first is not None:
