@@ -3316,8 +3316,8 @@ teams:
   reserve has no line and pauses nothing, as a subscription window without one does; the chip
   still shows its spend. Every profile on one account pauses at the same spend of the same bill, the amount
   being the account's as its reserve is (*A reserve is the account's*, TD-1581).
-  **Credential lapse** (Not built — phase 3): adapter `credentials_ok()` false → don't start;
-  running workers get a send when fresh credentials land (tdgrind's `.nudged` marker). **Stall**
+  **Credential lapse** (Not built — phase 3): adapter `credentials_ok()` false → don't start, and
+  the refusal reads the login's state again (§4.2b *A login's state*); running workers get a send when fresh credentials land (tdgrind's `.nudged` marker). **Stall**
   (Not built — phase 3): `working` with no output past `stall_after` → flag `stalled?`, send one
   prompt, then wrap up. **Exit reap** (Not built — phase 3): a worker whose tool exited sits on a
   sleep; reap it and keep the run log. **Worktree reap**: a closed record's own worktree
