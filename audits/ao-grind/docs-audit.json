@@ -1,7 +1,11 @@
 {
- "base": "a1ca17c20948b527726248feabe6e9fde4ef7d28",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "base": "ef4e4f47c9b38aa966f8c8930218bae40b246ca5",
+ "ended": {
+  "at": "2026-12-03T05:35:22Z",
+  "outcome": "lost",
+  "reason": "lost twice; the audit waits for its next clock"
+ },
+ "holder": null,
  "offers": 2,
- "started_at": "2026-12-03T04:49:14Z"
+ "started_at": "2026-12-03T05:35:22Z"
 }
