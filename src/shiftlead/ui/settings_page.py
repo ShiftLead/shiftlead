@@ -46,9 +46,9 @@ FILES = {
     "hosts": ("name, home: and identity at the host agent's start — restart the host agent to apply; the rest on use",
               "by hand"),
     "profiles": ("on every use", "by hand"),
-    "org": ("by the clients on every use; never the host agent", "by hand"),
-    "repo": ("by the clients on every use; promote: alone by the home's host agent, at main's head, "
-             "every five minutes",
+    "org": ("by the clients on every use, and by the host agent's stage pass, Flows and team calls", "by hand"),
+    "repo": ("by the clients on every use, and by the host agent's stage pass, Flows and team calls; "
+             "promote: by the home's host agent at main's head, every five minutes",
              "by PR"),
 }  # fmt: skip
 
