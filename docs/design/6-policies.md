@@ -3320,9 +3320,10 @@ teams:
   running workers get a send when fresh credentials land (tdgrind's `.nudged` marker). **Stall**
   (Not built — phase 3): `working` with no output past `stall_after` → flag `stalled?`, send one
   prompt, then wrap up. **Exit reap** (Not built — phase 3): a worker whose tool exited sits on a
-  sleep; reap it and keep the run log. **Worktree reap** (Not built — phase 3): run
-  `reap_worktrees.sh` (or its generalized form) between lifecycles; a closed record's own worktree
-  is reaped by its close (§4.1 *A close reaps the worktree*, TD-978), so this is for the rest. **Stranded-work flag** (Not
+  sleep; reap it and keep the run log. **Worktree reap**: a closed record's own worktree
+  is reaped by its close (§4.1 *A close reaps the worktree*, TD-978), and the rest by the host agent's
+  hourly sweep, which removes each registered repo's landed, clean, idle, old worktrees under
+  `reap_worktrees.sh`'s five tests (§4.6 *The disk sweep*, its *worktrees* rule, TD-1945). **Stranded-work flag** (Not
   built — phase 3): any session going `idle`/`exited` with a dirty tree or unpushed commits is
   flagged in the team — the stranded-work audit, continuous. **PAUSE** flag and `on`/`off`/`off
   --now` semantics (Not built — phase 3): kept as agent RPCs.
