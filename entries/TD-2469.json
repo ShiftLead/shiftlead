@@ -2,22 +2,29 @@
  "id": "TD-2469",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2469",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2469",
  "pr": 5161,
- "entered_at": "2026-12-03T17:52:28Z",
+ "entered_at": "2026-12-03T17:55:11Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ad64ac1a78bc746a388a39fee674df46fe94e307",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T17:52:28Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ad64ac1a78bc746a388a39fee674df46fe94e307 (against code there and on origin/main 42083bfbc). \u00a75's new writers list is wrong in three places; the entry's point is that this list is true. 1. BLOCKING. \u00a75 \"The person's hand: ... `director` and `repos.<repo>.director`, which no call writes\" is false on main. TD-662 (#5138, 77ff10963) merged after this branch's base d953ee156: rpc_set_settings (src/sessionorc/agent_settings.py) now takes `director: {level, groom}` and REPO_KEYS includes `director`, so set_settings writes both. The merge is textually clean, so the false sentence would land. Fix: rebase; put `director` (level, groom) and `repos.<repo>.director` under set_settings, leave only the director fields no call takes (work, watch, delegate, merge_paths, review, digest_at) with the hand; update the test's set_settings key list and the history line. 2. BLOCKING. The team/Built-in seats bullet says those calls write \"each one's `node_cannot_run`, below\". `node_cannot_run` is not in settings.yml: rpc_team_node_cannot and rpc_builtins_node_cannot (agent_settings.py) write self._host_rec and host_store.save, the home's host record (see also store.py's HostStore text). The text the bullet points \"below\" to says the same (\"Whether a team is started is not here: it is a mark on the home's `host` record ... beside the teams, under `builtins`, each set's `node_cannot_run`\"). Fix: drop the clause, and don't count the *_node_cannot calls among the settings.yml writers (`the builtins_* calls` also takes in builtins_node_cannot and builtins_show). 3. BLOCKING. A writer is missing: the Flows page's Save (rpc_flow_save, agent.py) calls _rekey_teams -> teamstore.rekey -> _team_store_saved, rewriting settings.yml's teams.<team>.at_once for each switched team on a flow whose stages were renamed. The list presents itself as the writers and their keys (PR body: \"\u00a75 now lists each writer\"). 4. Non-blocking. The switch-over window's move also removes `sweep.profile` (switchover_move.py:764-766); its bullet names only teams, builtins.default and cut_over. 5. Non-blocking. tests/test_design_doc.py::test_settings_writers_name_every_key_of_the_block checks \"only by\"/\"under N keys\" only in the slice from \"Its writers...\" to the yaml fence, so restoring the original sole-writer clause in the lead sentence before it (where it stood) would still pass, against the PR body's claim; and the key check is a prefix match (\"`usage\" is satisfied by \"`usage_gate\", so dropping `usage` from the list passes).",
+   "by": "ao-shiftlead-review-td-2469",
+   "to": "build",
+   "head": "ad64ac1a78bc746a388a39fee674df46fe94e307",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2469",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:53:39Z",
+    "ended": "2026-12-03T17:55:11Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 650265,
+      "cache_write": 104424,
+      "input": 16,
+      "output": 5311,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6009
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:55:11Z"
   }
  ],
  "intent": null,
