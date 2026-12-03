@@ -22,6 +22,7 @@ from shiftlead.stage_read import (
     forge_on,
     held_on,
     holder_on,
+    index_ledger,
     ledger_on,
     nothing_to_read_on,
     pickable_on,
@@ -190,6 +191,25 @@ def test_a_stop_spends_no_offer():
 
 def test_a_clock_ahead_of_the_home_reads_as_no_idle_time():
     assert holder_on(session(turn_at=ago(minutes=-5), created=ago(minutes=-5)), "TD-7", NOW).idle_for == timedelta(0)
+
+
+def test_an_index_answers_as_the_texts_do_for_every_entry():
+    """TD-2576: one parse for a pass's entries, the same reading for each."""
+    text = (
+        led("TD-7", "**Kind:** design-first")
+        + led("TD-8", "**Part of:** TD-7")
+        + led("TD-9", "**Part of:** TD-007 the first")
+        + led("TD-10", "**Kind:** live-check #4553")
+        + led("TD-11", "**Part of:** TD-11")  # itself
+        + led("TD-12", "**Part of:** TD-1, TD-2")  # two: no parent
+        + led("TD-13", "**Part of:** other#TD-7")
+    )
+    archive = led("TD-5", "**Part of:** TD-7") + led("TD-6") + led("TD-4", "**Part of:** TD-10")
+    index = index_ledger(text, archive)
+    for n in range(1, 15):
+        assert ledger_on(f"TD-{n}", "", None, index) == ledger_on(f"TD-{n}", text, archive), n
+    assert ledger_on("TD-7", "", None, index) == EntryLedger("open", True, 2, True)
+    assert ledger_on("TD-11", "", None, index) == EntryLedger("open")
 
 
 def test_a_bare_holder_defaults_are_the_dataclass_ones():

@@ -9801,6 +9801,10 @@
     // the soft-key row's height is one variable (`--softh` on the wrap, 0 while it is hidden), which `fill()`
     // adds to the bar's and the composer and a popped-out terminal read; registered folded or not
     if (softEl && wrap) new ResizeObserver(() => { wrap.style.setProperty("--softh", `${softEl.offsetHeight}px`); fill(); }).observe(softEl);
+    // the standing banner above it (§4.8a *The UI must not run under a pane*, TD-2456) is `--whoh`, its gap included,
+    // which a popped-out terminal's height reads; the tab's `fill()` measures it, the phone's column gives it room
+    const whoEl = $("#whonote");
+    if (whoEl && wrap) new ResizeObserver(() => wrap.style.setProperty("--whoh", `${whoEl.offsetHeight + 10}px`)).observe(whoEl);
     // a draft (§4.5a **Open a session**, TD-219; **the bar**, TD-500): kept in this browser as the person
     // writes it and dropped once it is sent. The Add entry form's is opened on load, filled, focused and
     // not sent; one the person folded waits on the bar, named there

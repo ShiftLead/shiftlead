@@ -114,6 +114,7 @@ SETTLED = ("idle", "needs-you", "exited", "closed", "limited", "stalled?")  # wh
 # `ACTING_RPCS` lives in `sessionorc.mail` beside the gates, and is re-exported here for the
 # callers that always read it from the agent.
 REMOVED_GUARD_SECONDS = 60.0  # how long a removed session's name is checked against re-adoption
+START_QUIET = 600.0  # seconds after the service starts before the hourly sweep and the gate sweep run (§4.6, TD-2507)
 PRUNE_EVERY = timedelta(hours=1)  # run-log retention sweep (design §4.6, `runs_keep_days`)
 ID_RECHECK = 30.0  # seconds between re-reads of the tmux server's pid (design §4.8a, TD-077)
 TRAIL_KEEP = 100  # attention-trail entries kept, newest first (design §4.10, TD-079)
@@ -200,6 +201,8 @@ RELAUNCH_KEPT = ("profile", "name")
 # A round-log line (design §4.8 *A session's round log*, TD-191): one line, a manager's round says
 # who did what, so it is allowed more than `doing`'s 200 characters.
 ROUND_LINE_CAP = 500
+SEND_WRITE = 30.0  # seconds a subscriber may take to accept one event before its stream is ended (§4.4, TD-2575)
+PUSH_WRITE = 60.0  # and one whole push: its every changed record and what went (§4.4, TD-2575)
 REPORT_WRITE = 5.0  # seconds a node's report may take to write before the link is given up
 # An act routed to a node (§4.4a, step 4a) is answered within this, on top of any wait the act
 # itself carries (`send --wait --timeout N`): a `create` runs a worktree add and a tmux start.

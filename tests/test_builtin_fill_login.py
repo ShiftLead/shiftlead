@@ -6,6 +6,7 @@ cut-over a fill is as it was."""
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
@@ -288,6 +289,29 @@ async def test_a_fill_reads_the_real_logins_and_passes_over_one_at_its_reserve(a
     new = agent.sessions[sid]
     assert (new.login, new.account) == ("hookstub:second", "acct-2"), "the login at its reserve is passed over"
     assert launched[-1] == {"profile": "second", "model": "opus"} and sid not in agent.unfillable
+
+
+async def test_a_pass_reads_the_tools_and_the_gate_once_for_its_undue_seats_and_a_fill_reads_them_afresh(
+    agent, tmp_path, launched, rows
+):
+    """TD-2507: a pass asks every ended built-in seat's login, each one reading of the tools and the gate."""
+    rows["hookstub:first"] = _row("acct-1", ["opus"])
+    sid = await _held_seat(agent, tmp_path)
+    s = agent.sessions[sid]
+    s.seat_due = None
+    agent.sessions["ao-x-second"] = dataclasses.replace(s, id="ao-x-second", name="second")
+    agent._builtin_hold = lambda *_a: None  # its team is started
+    agent.rpc_tools.reset_mock()
+    agent.rpc_gate.reset_mock()
+    try:
+        await agent._keep_running(datetime.now(UTC))
+        assert (agent.rpc_tools.await_count, agent.rpc_gate.await_count) == (1, 1), "one reading for the two seats"
+        await agent._keep_running(datetime.now(UTC))
+        assert agent.rpc_tools.await_count == 2, "each pass reads for itself"
+        await agent._builtin_login(s)
+        assert agent.rpc_tools.await_count == 3, "a fill's own reading is never the pass's"
+    finally:
+        agent.sessions.pop("ao-x-second", None)
 
 
 async def test_a_directors_record_with_no_model_or_list_is_not_filled_after_the_cut_over(

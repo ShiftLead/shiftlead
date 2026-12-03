@@ -7224,7 +7224,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--answer",
         action="append",
         metavar="LINE",
-        help="a question: one likely answer, repeatable (up to four, 80 characters each)",
+        help="a question: one likely answer, `<label> — <consequence>`, repeatable (up to four; each line is cut at "
+        "200 characters and its label read at 80)",
     )
     # design §4.10 *An `ask` that lifts the person's gate* (TD-1829, built by TD-1833)
     p.add_argument(

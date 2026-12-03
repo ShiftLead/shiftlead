@@ -23,6 +23,7 @@ import contextlib
 import glob
 import json
 import os
+import pwd
 import re
 import shutil
 import signal
@@ -404,16 +405,77 @@ def _mark_run(config: pytest.Config, base: Path) -> None:
         return
 
 
+SUITE_WORKERS = 4  # a run of this many workers or more is a suite (design §6 *Suites at once*, TD-2590)
+
+
+def _workers(config: pytest.Config) -> int:
+    n = getattr(config.option, "numprocesses", None)
+    if isinstance(n, int):
+        return n
+    return (os.cpu_count() or 1) if n in ("auto", "logical") else 0
+
+
+def _suite_slot_module():
+    """agent-cadence's `suite_slot.py` from this checkout's pinned tree in the launcher's cache, or None: read from
+    the files the launcher already made, never a fetch, so a run with no tree (CI, a fresh machine) goes uncounted."""
+    import importlib.util
+    import tomllib
+
+    try:
+        toml = (Path(__file__).parent.parent / "docs" / "cadence.toml").read_text()
+        ref = tomllib.loads(toml)["agent-cadence"]["ref"]
+    except (OSError, KeyError, ValueError):
+        return None
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    path = Path(cache) / "agent-cadence" / "trees" / ref / "files" / "scripts" / "suite_slot.py"
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("_cadence_suite_slot", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _take_suite_slot(config: pytest.Config) -> None:
+    """A run by hand of four workers or more takes one of the machine's suite slots before its workers start (design
+    §6 *Suites at once*, TD-2590), waiting while all are held, and holds it until the run's process ends. A run inside
+    a precheck takes none (its `CADENCE_SUITE_SLOT`). What the run starts gets a slot directory of its own, so a test
+    that starts `precheck.py` never waits in the real line."""
+    if _workers(config) < SUITE_WORKERS:
+        return
+    mod = _suite_slot_module()
+    rep = config.pluginmanager.get_plugin("terminalreporter")
+
+    def say(line: str) -> None:
+        if rep is not None:
+            rep.write_line(line)
+        else:
+            print(line, file=sys.stderr, flush=True)
+
+    if mod is None:
+        say("suite slot: agent-cadence's suite_slot.py is not in the pinned tree here — this run is uncounted")
+    else:
+        slot = mod.take("by hand", repo="shiftlead", say=say)
+        if slot is not None:
+            config._suite_slot = slot  # held, by its open file, until this process ends
+            if slot.waited >= 1:
+                say(f"suite slot: took slot {slot.n} after waiting {slot.waited:.0f}s")
+
+
 @pytest.hookimpl(tryfirst=True)  # before xdist starts its workers, which inherit the template's variable
 def pytest_sessionstart(session: pytest.Session) -> None:
     """The dead runs' sweep (TD-2028), in the xdist controller alone (a worker's base temp is inside the
     controller's run), from the controller's own base temp,
     over every seat's scratch where it lies in one (TD-2032). The run's small `git init` template too (TD-2098), set in
-    `os.environ` so subprocess agents, clones and the adopt scripts get it."""
-    if os.environ.get("PYTEST_XDIST_WORKER"):
-        return
+    `os.environ` so subprocess agents, clones and the adopt scripts get it. And in every process, the temp `HOME`
+    (TD-2446), here rather than in a fixture because collection imports modules that read `~` once."""
     factory = getattr(session.config, "_tmp_path_factory", None)
-    if factory is None:
+    if not os.environ.get("PYTEST_XDIST_WORKER") and factory is not None:
+        _take_suite_slot(session.config)  # with the real HOME, before the temp one hides the real slots
+        os.environ["CADENCE_SUITE_DIR"] = str(factory.getbasetemp() / "suites")
+    if factory is not None:
+        _temp_os_home(factory)
+    if os.environ.get("PYTEST_XDIST_WORKER") or factory is None:
         return
     with contextlib.suppress(OSError, ValueError, OverflowError):  # a sweep never stops the run
         sweep_dead_pytest_runs(factory.getbasetemp())
@@ -568,6 +630,114 @@ def scratch_dir(name: str = "scratch") -> Path:
     inode table). `tests/test_no_temp_leaks.py` refuses a bare `mkdtemp` in the tests."""
     assert _SCRATCH is not None, "scratch_dir() is for test time, after the session fixtures are set up"
     return _SCRATCH.mktemp(name)
+
+
+# -- the runner's own home is never written (TD-2446) ---------------------------------------------
+#
+# `_never_this_machines_home` below gives every test a temp `HOME`, so `~` is a scratch directory; a path a test
+# or the code under it built before that, or from the account's entry (`pwd`), still names the real one. This
+# audit hook refuses, in each pytest process, every open for writing, rename, removal or mkdir under the
+# runner's real home, and `_no_write_under_the_real_home` fails the test it happened in. The checkout under test,
+# the interpreter's prefix, the temp directory, bytecode caches and agent-cadence's own cache of its pinned trees
+# (`~/.cache/agent-cadence`, the tool's, which the temp `HOME` keeps pointing at) are not the person's settings:
+# they stay writable. The hook sees this process alone, not the processes it starts; those get the temp `HOME`.
+
+# an xdist worker starts under the controller's temp HOME, so the real one rides in a variable of its own
+os.environ.setdefault("SHIFTLEAD_TEST_REAL_HOME", os.path.expanduser("~"))
+_REAL_HOMES = tuple(
+    {
+        os.path.normpath(f(h))
+        for h in (os.environ["SHIFTLEAD_TEST_REAL_HOME"], pwd.getpwuid(os.getuid()).pw_dir)
+        for f in (str, os.path.realpath)
+    }
+    - {"/"}
+)
+_REAL_CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+_WRITABLE_ROOTS = (
+    str(Path(__file__).parent.parent),
+    sys.prefix,
+    sys.base_prefix,
+    tempfile.gettempdir(),
+    os.path.join(_REAL_CACHE, "agent-cadence"),
+)
+_WRITABLE_UNDER_HOME = tuple(
+    {os.path.normpath(p) for p in _WRITABLE_ROOTS} | {os.path.normpath(os.path.realpath(p)) for p in _WRITABLE_ROOTS}
+)
+HOME_WRITES: list[str] = []  # what the hook refused since the last test's teardown, a fixture's setup among it
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
+
+
+def _under(path: str, roots: tuple[str, ...]) -> bool:
+    return any(path == r or path.startswith(r + os.sep) for r in roots)
+
+
+def _home_path(p) -> str | None:
+    """`p` as an absolute path when it lies under the real home and outside what may be written there."""
+    if isinstance(p, bytes):
+        p = os.fsdecode(p)
+    elif isinstance(p, os.PathLike):
+        p = os.fspath(p)
+    if not isinstance(p, str):  # a file descriptor
+        return None
+    try:  # an absolute path needs no working directory, which a test may have removed
+        path = os.path.normpath(p if os.path.isabs(p) else os.path.join(os.getcwd(), p))
+    except OSError:
+        return None
+    if not _under(path, _REAL_HOMES) or _under(path, _WRITABLE_UNDER_HOME) or "__pycache__" in path.split(os.sep):
+        return None
+    return path
+
+
+def _home_write_hook(event: str, args: tuple) -> None:
+    if event == "open":
+        path, mode, flags = args
+        if not ((isinstance(mode, str) and any(c in mode for c in "wax+")) or (flags or 0) & _WRITE_FLAGS):
+            return
+        paths = (path,)
+    elif event == "os.rename":
+        paths = args[:2]
+    elif event in ("os.link", "os.symlink"):  # what a link names is not written
+        paths = args[1:2]
+    elif event in ("os.remove", "os.rmdir", "os.mkdir", "shutil.rmtree", "os.truncate"):
+        paths = args[:1]
+    else:
+        return
+    for p in paths:
+        hit = _home_path(p)
+        if hit is not None:
+            HOME_WRITES.append(f"{event} {hit}")
+            raise PermissionError(f"a test wrote under the runner's own home: {event} {hit} (TD-2446)")
+
+
+sys.addaudithook(_home_write_hook)
+
+
+@pytest.fixture(autouse=True)
+def _no_write_under_the_real_home():
+    """Fails the test that wrote, or tried to write, under the runner's own home (TD-2446): in its body, or in a
+    fixture set up for it."""
+    yield
+    if HOME_WRITES:
+        hits = sorted(set(HOME_WRITES))
+        HOME_WRITES.clear()
+        pytest.fail(f"wrote under the runner's own home (refused): {'; '.join(hits)} — give the test a tmp_path")
+
+
+def _temp_os_home(factory: pytest.TempPathFactory) -> None:
+    """No test sees the runner's `~` (TD-2446): a profile's `~/.claude` is the person's own Claude Code settings,
+    which a launch pretrusts a folder in. Set in `os.environ` for the whole process and the ones it starts, and
+    never put back: the process ends with the run. The temp HOME carries a git identity, which a test's `git commit`
+    took from the runner's own `~/.gitconfig` (TD-2447); agent-cadence keeps reading its trees from the runner's
+    cache, the tool's own."""
+    if os.environ.get("HOME", "").startswith(str(factory.getbasetemp())):
+        return
+    os_home = factory.mktemp("os-home")
+    (os_home / ".gitconfig").write_text("[user]\n\tname = shiftlead tests\n\temail = tests@shiftlead.invalid\n")
+    os.environ["XDG_CACHE_HOME"] = _REAL_CACHE
+    # the tests of the machine's agent-cadence checkout look for it under `~` and would skip without a word
+    os.environ.setdefault("AGENT_CADENCE_SOURCE", os.path.join(os.environ["SHIFTLEAD_TEST_REAL_HOME"], "agent-cadence"))
+    os.environ.pop("XDG_CONFIG_HOME", None)
+    os.environ["HOME"] = str(os_home)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -755,6 +925,12 @@ async def park_ticks(agent) -> None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
+
+
+@pytest.fixture(autouse=True)
+def _no_scope_of_the_machines(monkeypatch):
+    """No test asks this machine's systemd for a scope (TD-2577), whatever an earlier one's `agent.main` left set."""
+    monkeypatch.setattr("sessionorc.ownscope._used", False)
 
 
 @pytest.fixture
