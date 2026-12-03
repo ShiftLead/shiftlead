@@ -5,19 +5,20 @@
  "object": "5060",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5060",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2447",
  "pr": 5060,
- "entered_at": "2026-12-03T05:04:06Z",
+ "entered_at": "2026-12-03T05:07:38Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
   "review:ship": 2,
-  "protected-read:refused": 1
+  "protected-read:refused": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
+   "head": "12908b47a2aaab8b68c46af27497470e17d44fac",
    "stage": "protected-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -104,6 +105,15 @@
    "to": "protected-read",
    "head": "12908b47a2aaab8b68c46af27497470e17d44fac",
    "at": "2026-12-03T05:04:06Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 12908b47a against origin/main 0408ae2da. (1, blocking) The head no longer merges: git merge-tree gives content conflicts in tests/conftest.py and tests/README.md, since #5061 (TD-2446, d906e7970) landed on main and rewrote pytest_sessionstart and the same README line. (2, blocking) #5061 already gives every pytest process a temp HOME holding a .gitconfig with the same test identity (conftest _temp_os_home, 'TD-2447's need'), so this PR's GIT_CONFIG_GLOBAL file is now a second mechanism for the same thing: the rebase must choose one and say why (GIT_CONFIG_GLOBAL still adds something only for a child given a different HOME), and the README bullet, make_git_config/git_env docstrings and the sessionstart comment ('in place of the runner's ~/.gitconfig', 'or git reads the runner's file again') are no longer true on main, where HOME is the temp one and git_env() would pass it on anyway. (3) The PR body's evidence and the TD-2447/TD-2496 Log notes were measured before #5061; after the rebase re-run the empty-HOME check and re-state whether TD-2496's test is still the one failure (main's test_worktree_sweep.py:248 now reads Path.home()/.gitconfig from the temp HOME). The diff itself read sound at its own base: the new test in test_run_release fails without the conftest change, and tryfirst puts the variable in place before xdist starts workers. Ran no code.",
+   "by": "ao-shiftlead-protected-read-job-pr-5060",
+   "to": "build",
+   "head": "12908b47a2aaab8b68c46af27497470e17d44fac",
+   "at": "2026-12-03T05:07:38Z"
   }
  ],
  "closed_at": null,
