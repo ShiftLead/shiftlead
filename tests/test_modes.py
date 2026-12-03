@@ -3,6 +3,8 @@ reach its home, and the replica's merge by field owner."""
 
 import asyncio
 import contextlib
+import re
+from pathlib import Path
 
 import pytest
 from conftest import FAST_TICK, kill_private_server, private_socket_name, wait_for
@@ -238,3 +240,15 @@ def test_a_node_with_no_link_refuses_the_built_in_seats_read():
     """Its replica of the settings, its own logins and its own repos would draw a false reading (§4.9d, TD-2066)."""
     assert "kmaster (home) is unreachable" in refusal("builtins_show")
     assert "kmaster (home) is unreachable" in refusal("builtins_show", caller="ao-w", set="default")
+
+
+@pytest.mark.unit
+def test_the_designs_call_by_call_table_names_every_call_a_node_refuses():
+    """§4.4a's table is the offline answer *call by call*: every call in a set `offline_refusal` refuses is in one
+    of its rows (TD-2477), so a call added to a set without a row fails here."""
+    text = (Path(__file__).parent.parent / "docs/design/4.4a-home-and-nodes.md").read_text()
+    head = text.index("**What a node answers while it cannot reach home, call by call**")
+    rows = re.search(r"\n((?:\|.*\n)+)", text[head:]).group(1)
+    named = set(re.findall(r"`([a-z_]+)`", rows))
+    sets = modes.HOME_READS | modes.MAILBOX | modes.HOME_EDITS | modes.STAGES | modes.REPORTS | modes.IDS | modes.RANKS
+    assert not sorted(sets - named), "calls a node refuses offline that §4.4a's table does not name"
