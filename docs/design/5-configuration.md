@@ -540,7 +540,7 @@ director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The di
 
 A repo without the file gets defaults: `adapter: claude-code`, worktrees under
 `.claude/worktrees`, `ready_when: [tree_clean, branch_pushed, no_subagents]`, no commands, no
-unattended mode, the three built-in presets with the package's brief templates, and
+unattended mode, the built-in presets (§4.8's table of presets, `PRESETS` in `repoconfig.py`) with the package's brief templates, and
 the ledger by the default rule (§4.4 *Either layout*). No window or stop time is read from `.shiftlead.yml`: a
 team's stop time is `settings.yml`'s `teams.<team>.until` (or `ao team until`), a session's is `ao until`, kept on
 its own record outside both files (§6 *Team stop time*), and the schedule and the usage gate's reserves are the
