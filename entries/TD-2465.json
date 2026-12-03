@@ -2,22 +2,29 @@
  "id": "TD-2465",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2465",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2465",
  "pr": 5150,
- "entered_at": "2026-12-03T15:10:09Z",
+ "entered_at": "2026-12-03T15:13:16Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "15f736f0e814d97366f6f7c0390a1728261877d8",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T15:10:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 15f736f0. tests/test_labels_shown.py passes (6). 5 findings, 2 blocking. 1. BLOCKING: team labels are applied to any key with a team's name, anywhere in settings.yml. `settings_labels` returns one flat map and `defs.changes` matches it against every path segment. Run at this head with teams `shiftlead` (label Builders) and `build` (label Night), the line read: `repos.shiftlead (shown as \"Builders\").x 1 \u2192 2; teams.ao.at_once.build (shown as \"Night\") 1 \u2192 2`. A repo or a stage key named like a team is told as that team. Fix: label by position (`teams.<t>`; `usage_gate.<account>` and any other login or account key positions), with a test that a same-named repo or stage key stays bare. 2. BLOCKING: `ao` output still names accounts, logins and teams bare where a label is set, though the entry's Fix says \"wherever `ao` prints a login or account by name\" and \u00a74.2b/\u00a74.9d say \"wherever a label is set ... `ao` output\". `ao gate` (listing and set reply, `_account_name`/`_gate_line`) and `ao settings`' usage_gate lines print the account key only (the `gate` reply carries no account label). `ao schedule` and `ao settings`' teams lines print the team name only and, for a switched team's rule, the login key only (`_schedule_words`). The entry is archived as Resolved with these open. Print the labels there with tests, or file what is left. 3. The new \u00a74.2b table line says `ao tools`' text \"draws each card's login tree as the page does\", but `_login_line` leaves out the teams and built-in sets whose list names each login, which the page draws under it by label (tools.html:18; the read's `lists` carries the labels). It also draws no gauge or model families. Print them (at least the lists, which carry labels) or narrow the sentence. 4. Settings commit lines tell no built-in set by its label: `settings_labels` reads logins.yml and `teams`, not `builtins.<set>.label` (\u00a74.9d: a set carries a label; `ao builtins show` now prints it). The new \u00a74.2b sentence lists only logins, accounts and teams. 5. The other commit lines of \u00a74.2b, `logins: <change>` from logins.yml writes, still name a login or account by key alone where it has a label (e.g. `<login>'s note set`, `<login> forgotten`, `<login> joined <account>`).",
+   "by": "ao-shiftlead-review-td-2465",
+   "to": "build",
+   "head": "15f736f0e814d97366f6f7c0390a1728261877d8",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2465",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T15:11:47Z",
+    "ended": "2026-12-03T15:13:16Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 312387,
+      "cache_write": 82863,
+      "input": 10,
+      "output": 4313,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4371
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T15:13:16Z"
   }
  ],
  "intent": null,
