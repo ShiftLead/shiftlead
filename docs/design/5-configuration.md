@@ -19,7 +19,7 @@
   under the node banner — *hosts.yml changed: name kmaster → box — restart pending* — naming each
   value that moved, the agent's (from its `host` and `identity` answers) against the file's.
   A node's `link:`
-  key is the node→home link of §4.4a (built for a container node; a machine node is built and not yet in use, §7 phase 2). **`home:`** names the host whose agent holds the org's graph
+  key is the node→home link of §4.4a (built for a container node; a machine node's code is built, its ssh link has not run live and none is in use, §7 phase 2). **`home:`** names the host whose agent holds the org's graph
   and mail; an agent whose file names no `home:`, or names itself, is the home. On Paul's machines
   it is `home: kmaster`.
 - **The settings a person moves** (the ADR [settings
