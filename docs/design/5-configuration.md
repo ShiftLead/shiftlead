@@ -489,10 +489,12 @@ director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The di
 A repo without the file gets defaults: `adapter: claude-code`, worktrees under
 `.claude/worktrees`, `ready_when: [tree_clean, branch_pushed, no_subagents]`, no commands, no
 unattended mode, the three built-in presets with the package's brief templates, and
-the ledger by the default rule (§4.4 *Either layout*). Every time setting the code reads is
-`settings.yml`'s: a team's stop time (`teams.<team>.until`, or `ao team until`; a session's own is `ao until`, §6
-*Team stop time*), its schedule, and the usage gate's reserves, which are the person's. The run window is not built
-(§6, §7), and the `unattended:` block, time keys and all, is accepted and read by nothing (*Read by nothing yet*, above). A `roles:` preset never carries a schedule, and a
+the ledger by the default rule (§4.4 *Either layout*). No window or stop time is read from `.shiftlead.yml`: a
+team's stop time is `settings.yml`'s `teams.<team>.until` (or `ao team until`), a session's is `ao until`, kept on
+its own record outside both files (§6 *Team stop time*), and the schedule and the usage gate's reserves are the
+person's, in `settings.yml`. The run window is not built (§6, §7), and the `unattended:` block, time keys and all, is
+accepted and read by nothing (*Read by nothing yet*, above). The one time-shaped key read from the repo file is `settle:`,
+which wins over `settings.yml`'s key by key (above). A `roles:` preset never carries a schedule, and a
 grant never carries one either. A directory session (no repo) reduces to `ready_when:
 [no_subagents]`.
 
