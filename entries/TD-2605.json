@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Design": "design",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "1236dc25dd6f",
+  "ask": "Design ended as other, what next?",
+  "context": "Design PR #5165 merged after 3 review rounds (build-changing 9, 3, 0), a clean closing fact-check and the judge's routine CONFIRM (Go by judge, no item): \u00a74.10 'A move outside a send saves the side the mail lands on first'; builds TD-2686, TD-2687, TD-2688 filed unblocked, Part of TD-2605. Fact-check trial asks to both seats are out (bound 20:11Z); their comments fall to the name's next run.",
+  "answers": {
+   "Back to Design \u2014 a session takes it back to this stage": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-03T20:04:23Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -77,18 +90,7 @@
    "at": "2026-12-03T20:04:23Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Design ended as other, what next?",
-  "context": "Design PR #5165 merged after 3 review rounds (build-changing 9, 3, 0), a clean closing fact-check and the judge's routine CONFIRM (Go by judge, no item): \u00a74.10 'A move outside a send saves the side the mail lands on first'; builds TD-2686, TD-2687, TD-2688 filed unblocked, Part of TD-2605. Fact-check trial asks to both seats are out (bound 20:11Z); their comments fall to the name's next run.",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T20:04:23Z",
-  "nonce": "1236dc25dd6f",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2605": {}
