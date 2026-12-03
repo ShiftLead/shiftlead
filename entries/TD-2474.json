@@ -2,17 +2,18 @@
  "id": "TD-2474",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2474",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2474",
  "pr": 5177,
- "entered_at": "2026-12-03T21:34:23Z",
+ "entered_at": "2026-12-03T21:37:01Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "dc27be44e0ebdb5386b8f2cc284ef095c0f4a225",
+   "head": "dcf7c6b60e28678be53453e7c18ed01019ce1037",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T21:34:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship, read at dcf7c6b60 (PR #5177), by refs, no code run; cadence/precheck green on it. The 8 findings of the review at dc27be44e are addressed, and the new claims on VS Code links, the link's reasons at each end, the container terminal and the attach refusal match the code. Done when is met. 2 findings, neither blocking. 1. docs/design/4.5-ui.md Security, new text: the UI 'runs no ssh, and talks only to the home host agent's socket'. The first half holds; the second does not: the UI process itself runs tmux attach / docker exec (ui/app.py term, as \u00a74.5's opening says), git (ui/repo.py entry_branch_exists) and gh api users/<owner> with the person's gh login (ui/inbox.py billing_url). Say it holds no credential of its own and runs no ssh, and drop 'talks only to'. 2. docs/design/5-configuration.md first bullet still says 'The UI process may run on a laptop; only the session hosts need to stay awake', and \u00a74.5b's transport table, ssh row, 'who runs the UI: you, on a host you choose'. Both are left from the UI-over-ssh shape and read against the new \u00a74.5 'It runs on the home and talks to the home host agent over its Unix socket'; a UI on a node falls back to that node's sessions only and shows no org (\u00a74.4a). Older text, neither describes an ssh terminal, upload or restart; worth fixing here or in a later docs pass.",
+   "by": "ao-shiftlead-review-td-2474",
+   "to": "protected-read",
+   "head": "dcf7c6b60e28678be53453e7c18ed01019ce1037",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2474",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T21:35:29Z",
+    "ended": "2026-12-03T21:37:01Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 894843,
+      "cache_write": 107750,
+      "input": 20,
+      "output": 8490,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6949
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 11672,
+      "cache_read": 1348950,
+      "cache_write": 121011,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8706
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T21:37:01Z"
   }
  ],
  "intent": null,
