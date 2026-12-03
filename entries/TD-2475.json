@@ -2,17 +2,18 @@
  "id": "TD-2475",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2475",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2475",
  "pr": 5179,
- "entered_at": "2026-12-03T22:57:33Z",
+ "entered_at": "2026-12-03T23:01:21Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "2aadd1863be521a57788f711de005c6de174d6b5",
+   "head": "56bdad8b0ccc92327c1ad0b5853b1c0e89dbed96",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T22:57:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 56bdad8b0. The block meets Done when; contract-doc, adapter, ledger, help and design-doc tests pass in a clone, precheck green. 3 findings, none blocking. (1) docs/design/4.3-adapter-contract.md, First-run screens (repeated in the Gemini and Grok items): 'no launch is refused on it' is too wide. A create given a login list and a model is refused 'no login usable' when every login offering the model is not signed in (agent.py _pick_here), and that state comes partly from credentials_ok; say 'no profile launch'. Also a Gemini home with a recorded identity and credentials_ok None still reads signed in (4.2b A login's state; logins.state), so the pick does not skip it. (2) docs/history/TD-2475.md: the second review line (First-run screens, credentials_ok, the block declaring every protocol member) sits under '## \u00a73', so scripts/history.py 4.3 does not show it; move it under '## \u00a74.3'. (3) The block omits busy_rows, a Claude Code adapter attribute core reads (agent_tick.py ~8178-8193) and 4.3 describes further down; it is also missing from the comment list in adapters.py, so the new protocol-to-block test cannot catch it.",
+   "by": "ao-shiftlead-review-td-2475",
+   "to": "protected-read",
+   "head": "56bdad8b0ccc92327c1ad0b5853b1c0e89dbed96",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2475",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T22:58:19Z",
+    "ended": "2026-12-03T23:01:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1121211,
+      "cache_write": 115663,
+      "input": 24,
+      "output": 10061,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7875
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 82,
+      "output": 34415,
+      "cache_read": 3883362,
+      "cache_write": 326474,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4269
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T23:01:21Z"
   }
  ],
  "intent": null,
