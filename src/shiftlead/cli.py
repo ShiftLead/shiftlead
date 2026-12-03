@@ -5490,7 +5490,8 @@ def cmd_inbox(args: argparse.Namespace) -> int:
 
         def lines() -> None:
             for q in pq.get("questions") or []:
-                print(f"{q['id']}  {q['kind']}  from {q['from']}  about {q.get('about') or '-'}  {q.get('subject') or ''}")
+                about, subject = q.get("about") or "-", q.get("subject") or ""
+                print(f"{q['id']}  {q['kind']}  from {q['from']}  about {about}  {subject}")
 
         return emit(args, pq, lines)
     got = call_sync("inbox", unread=args.unread)
