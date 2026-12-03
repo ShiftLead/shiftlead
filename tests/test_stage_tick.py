@@ -510,7 +510,7 @@ def test_the_pass_writes_the_orgs_director_record_through_the_homes_call(
     from sessionorc.models import Session
 
     held = Session(id="ao-director", name="director", dir="/d", kind="agent", adapter="claude-code", state="closed")
-    held.seat = {"trigger": "prompt"}
+    held.seat = {"trigger": "prompt", "prefs": {"own": None}}  # as written with no layer set
     calls.clear()
     a_pass(root, Kept(), call=call, graph={held.id: held})
     assert calls == [], "the pass's own snapshot holds the director, so nothing is asked of the home"

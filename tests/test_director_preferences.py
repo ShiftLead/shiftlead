@@ -8,12 +8,15 @@ both keys."""
 
 from __future__ import annotations
 
+import asyncio
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
-from conftest import park_ticks
+from conftest import park_ticks, wait_state
+from test_permission_rules import _hook, rulestub  # noqa: F401 — the fixture
 
 from sessionorc import brief, reports
 from sessionorc import settings as settings_mod
@@ -93,6 +96,142 @@ def test_a_director_record_written_before_the_slots_fills_them_still(tmp_path):
     assert "{preferences}" not in text and "{my_preferences}" not in text
     assert prefs.PACKAGE.read_text().strip() in text and brief.NONE_WRITTEN in text
     assert [s["path"] for s in sources] == [str(PACKAGE_DIRECTOR), str(prefs.PACKAGE)]
+
+
+@pytest.mark.unit
+def test_the_layers_not_read_are_named_in_the_preferences_place_never_none_written():
+    """§4.8 *A listing that fails*: the slot's `why` fills *not read — <words>*, and nothing reads as no layer set."""
+    made = _made(None)
+    made["slots"][brief.MY_PREFS_SLOT] = {"own": None, "why": "agent-cadence's layer listing did not run: boom"}
+    text, sources = brief.fill(made, merged=False)
+    assert "### The person's own\n\nnot read — agent-cadence's layer listing did not run: boom." in text
+    assert f"### The person's own\n\n{brief.NONE_WRITTEN}" not in text
+    assert [s["path"] for s in sources] == [str(PACKAGE_DIRECTOR), str(prefs.PACKAGE)]
+
+
+@pytest.mark.unit
+def test_own_spec_keeps_the_listing_s_words_and_no_source_and_drops_no_layer(tmp_path, monkeypatch):
+    from shiftlead import layers
+
+    def failing(roots):
+        raise layers.ListingError("the listing exited 2: no such file")
+
+    def nosource(roots):
+        raise layers.NoSource(layers.NO_SOURCE)
+
+    monkeypatch.setattr(layers, "preferences", failing)
+    assert prefs.own_spec([]) == {"own": None, "why": "the listing exited 2: no such file"}
+    monkeypatch.setattr(layers, "preferences", nosource)
+    assert prefs.own_spec([]) == {"own": None, "why": layers.NO_SOURCE}
+    monkeypatch.setattr(layers, "preferences", lambda roots: None)
+    monkeypatch.setattr(layers, "listing", lambda *a, **kw: [])
+    assert prefs.own_spec([]) == {"own": None}
+    mine = tmp_path / "layer" / "shiftlead" / "preferences.md"
+    monkeypatch.setattr(layers, "preferences", lambda roots: mine)
+    assert prefs.own_spec([]) == {"own": str(mine)}
+
+
+@pytest.mark.unit
+def test_a_failed_listing_at_the_director_s_start_is_named_in_its_slot_and_on_its_seat(tmp_path, monkeypatch):
+    """The finding of #5138's review: the director's start kept `{own: None}` on a failed listing, so its brief read
+    *none written*; the slot and the seat now carry the listing's words."""
+    from test_director_on_login import ORDER, _org
+
+    from sessionorc import teamstore
+    from shiftlead import layers, teams
+
+    def failing(roots):
+        raise layers.ListingError("agent-cadence's layer listing did not run: timed out")
+
+    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
+    monkeypatch.setattr(layers, "preferences", failing)
+    p = teams.director_create(_org(tmp_path, monkeypatch, {"model": "opus", "logins": ORDER}))
+    spec = {"own": None, "why": "agent-cadence's layer listing did not run: timed out"}
+    assert p["prompt_from"]["slots"][brief.MY_PREFS_SLOT] == spec and p["seat"]["prefs"] == spec
+    assert "not read — agent-cadence's layer listing did not run: timed out" in p["prompt"]
+    assert f"### The person's own\n\n{brief.NONE_WRITTEN}" not in p["prompt"]
+
+
+class _Home:
+    def __init__(self, *records):
+        self.records, self.calls = list(records), []
+
+    def __call__(self, method, **params):
+        self.calls.append((method, params))
+        if method == "list":
+            return list(self.records)
+        if method == "create":
+            return {"id": "ao-director"}
+        raise AssertionError(method)
+
+
+def _director(state: str = "closed", prefs_spec=None, **kw) -> dict:
+    seat = {"trigger": "prompt", **({"prefs": prefs_spec} if prefs_spec is not None else {})}
+    return {
+        "id": "ao-director", "name": "director", "state": state, "seat": seat, "seat_model": "opus",
+        "login_list": ["hookstub:first", "hookstub:second"], **kw,
+    }  # fmt: skip
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("had", "now", "rewritten"),
+    [
+        (None, {"own": None}, True),  # written by TD-642, before the slot: its fill never read the person's file
+        ({"own": None}, {"own": "/l/shiftlead/preferences.md"}, True),  # a layer set since
+        ({"own": None, "why": "timed out"}, {"own": "/l/shiftlead/preferences.md"}, True),  # the listing answers
+        ({"own": None, "why": "timed out"}, {"own": None}, True),
+        ({"own": "/l/shiftlead/preferences.md"}, {"own": None, "why": "timed out"}, True),
+        ({"own": None, "why": "timed out"}, {"own": None, "why": "exited 2"}, False),  # failing again: no churn
+        ({"own": "/l/shiftlead/preferences.md"}, {"own": "/l/shiftlead/preferences.md"}, False),
+    ],
+)
+def test_an_ended_director_record_on_stale_preferences_is_written_again_its_mail_kept(
+    tmp_path, monkeypatch, had, now, rewritten
+):
+    from test_director_on_login import ORDER, _org
+
+    from sessionorc import teamstore
+    from shiftlead import stage_seats
+
+    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
+    monkeypatch.setattr(prefs, "own_spec", lambda roots=None: dict(now))
+    org = _org(tmp_path, monkeypatch, {"model": "opus", "logins": ORDER})
+    home = _Home(_director(prefs_spec=had))
+    got = stage_seats.write_director(home, org)
+    creates = [params for m, params in home.calls if m == "create"]
+    if rewritten:
+        assert got == ["director: written again with the person's preferences as they read now"]
+        assert len(creates) == 1 and creates[0]["keep_mail"] is True
+        assert creates[0]["seat"]["prefs"] == now
+        assert creates[0]["prompt_from"]["slots"][brief.MY_PREFS_SLOT] == now
+    else:
+        assert got == [] and creates == []
+    # a live director waits until its session ends
+    live = _Home(_director("working", prefs_spec=had))
+    assert stage_seats.write_director(live, org) == [] and not any(m == "create" for m, _ in live.calls)
+
+
+@pytest.mark.unit
+def test_the_pass_graph_with_an_ended_director_on_stale_preferences_asks_the_home(tmp_path, monkeypatch):
+    from test_director_on_login import ORDER, _org
+
+    from sessionorc import teamstore
+    from sessionorc.models import Session
+    from shiftlead import stage_seats
+
+    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
+    org = _org(tmp_path, monkeypatch, {"model": "opus", "logins": ORDER})
+    base = {"id": "ao-director", "name": "director", "kind": "interactive", "adapter": "hookstub", "dir": "/d"}
+    old = Session(**base, state="closed", seat={"trigger": "prompt"}, seat_model="opus", login_list=ORDER)
+    home = _Home(_director())
+    got = stage_seats.write_director(home, org, {old.id: old})
+    assert got == ["director: written again with the person's preferences as they read now"]
+    # a live one reads no preferences at all: nothing is asked of the home, and no listing is run
+    monkeypatch.setattr(prefs, "own_spec", lambda roots=None: pytest.fail("listed with no ended director"))
+    live = Session(**base, state="working", seat={"trigger": "prompt"}, seat_model="opus", login_list=ORDER)
+    quiet = _Home(_director("working"))
+    assert stage_seats.write_director(quiet, org, {live.id: live}) == [] and quiet.calls == []
 
 
 @pytest.mark.unit
@@ -217,8 +356,12 @@ async def test_a_director_s_fill_and_its_sourced_answer_carry_the_level_in_force
             said = agent._director_reads(rd, due)
             assert said.startswith("[shiftlead] at liberal for alpha"), said
             assert f"its preferences: {alpha / '.shiftlead' / 'preferences.md'}" in said
+            assert said.endswith("\n[shiftlead] levels: the org at extrapolate; alpha at liberal"), said
             # a question with no repo reads the org's level
-            assert agent._director_reads(rd, {"by": "asks", "ask": "m-none"}) == "[shiftlead] at extrapolate"
+            assert agent._director_reads(rd, {"by": "asks", "ask": "m-none"}).splitlines() == [
+                "[shiftlead] at extrapolate",
+                "[shiftlead] levels: the org at extrapolate; alpha at liberal",
+            ]
             await dc.call("msg", reply_to=q["id"], kind="reply", text="squash", source="preferences (person) § Style")
             fyi = [e for e in agent.person_inbox if e.answered]
             assert len(fyi) == 1 and fyi[0].answered["level"] == "liberal", "the repo's override wins"
@@ -230,6 +373,89 @@ async def test_a_director_s_fill_and_its_sourced_answer_carry_the_level_in_force
             assert len(other) == 1 and "level" not in other[0].answered
         for sid in (w, tl, d):
             await person.call("kill", id=sid)
+
+
+@pytest.mark.integration
+async def test_a_prompt_fill_carries_the_member_s_level_and_the_levels_line(agent, tmp_path, monkeypatch):
+    """Step 6 of the entry: *a prompt fill carries the level*, through `_fill` itself — the line under *filled for* is
+    the member's repo's, and the levels line under it every override's, so another repo's prompt the run reads is
+    judged at its own level."""
+    await park_ticks(agent)
+    alpha, beta = tmp_path / "alpha", tmp_path / "beta"
+    for root in (alpha, beta):
+        (root / ".shiftlead").mkdir(parents=True)
+    agent._repos = {str(alpha): {"name": "alpha"}, str(beta): {"name": "beta"}}
+    seen: list[dict] = []
+
+    async def replay(s, why, **kw):
+        seen.append(kw)
+
+    monkeypatch.setattr(agent, "_replay", replay)
+    monkeypatch.setattr(agent, "_unfillable_word", lambda *a: None)
+    monkeypatch.setattr(agent, "_builtin_login", AsyncMock(return_value={}))
+    async with LocalClient() as person:
+        await person.call(
+            "set_settings",
+            director={"level": "conservative"},
+            repos={"alpha": {"director": {"level": "liberal"}}, "beta": {"director": {"level": "extrapolate"}}},
+        )
+        w = await _make(person, tmp_path, "w", team="ao-grind")
+        d = await _make(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
+        agent.sessions[w].repo = str(beta)
+        rd = agent.sessions[d]
+        rd.seat_due = {"by": "prompt", "member": w, "at": "2026-12-03T00:00:00+00:00"}
+        await agent._fill(rd, datetime.now(UTC), [rd])
+        assert len(seen) == 1
+        lines = seen[0]["closing"].splitlines()
+        assert lines[0] == f"[shiftlead] you are filled for: prompt — {w}"
+        assert (
+            lines[1]
+            == f"[shiftlead] at extrapolate for beta; its preferences: {beta / '.shiftlead' / 'preferences.md'}"
+        )
+        assert lines[2] == "[shiftlead] levels: the org at conservative; alpha at liberal; beta at extrapolate"
+        # a seat on another trigger is told no level
+        rd.seat = {"trigger": "team"}
+        await agent._fill(rd, datetime.now(UTC), [rd])
+        assert "levels" not in seen[-1]["closing"]
+        for sid in (w, d):
+            await person.call("kill", id=sid)
+
+
+@pytest.mark.integration
+async def test_the_director_s_answer_to_a_prompt_carries_the_member_s_repo_level(
+    agent,
+    rulestub,  # noqa: F811 — the fixture, imported above
+    tmp_path,
+):
+    """`answered.level` on a prompt the director decided by `permit`: the member's repo's override, else the org's;
+    none for a session that is no director."""
+    alpha = tmp_path / "alpha"
+    for name in ("alpha", "d", "o"):
+        (tmp_path / name).mkdir()
+    async with LocalClient() as c:
+        await c.call(
+            "set_settings", director={"level": "extrapolate"}, repos={"alpha": {"director": {"level": "liberal"}}}
+        )
+        w = (await c.call("create", name="w", dir=str(alpha), adapter="rulestub", unattended=True))["id"]
+        o = (await c.call("create", name="o", dir=str(tmp_path / "o"), adapter="rulestub", unattended=True))["id"]
+        d = (
+            await c.call(
+                "create", name="director", dir=str(tmp_path / "d"), adapter="rulestub", unattended=True,
+                capabilities=["permit"], seat={"trigger": "prompt"}, prompt="brief",
+            )
+        )["id"]  # fmt: skip
+        agent.sessions[w].repo = str(alpha)
+        async with LocalClient(caller=d) as dc:
+            for sid, tu in ((w, "t1"), (o, "t2")):
+                task = asyncio.create_task(_hook(sid, "Bash", "pdm run test", tu))
+                await wait_state(c, sid, "needs-you")
+                await dc.call("decide", id=sid, tool_use_id=tu, behavior="allow", reason="its own test run")
+                await task
+        fyi = {e.answered["asker"]: e.answered for e in agent.person_inbox if e.answered}
+        assert fyi[w]["level"] == "liberal", "the member's repo's override"
+        assert fyi[o]["level"] == "extrapolate", "a session of no repo: the org's"
+        for sid in (w, o, d):
+            await c.call("kill", id=sid)
 
 
 # -- the listing, `ao prefs`, and Open file ---------------------------------------------------------------------------

@@ -43,7 +43,7 @@ from sessionorc import brief as brief_mod
 from sessionorc import teamstore
 from sessionorc.models import Session
 from shiftlead import org as orgmod
-from shiftlead import repoconfig, stage_start, teamrun, teams
+from shiftlead import prefs, repoconfig, stage_start, teamrun, teams
 
 log = logging.getLogger(__name__)
 
@@ -329,9 +329,34 @@ def _stale(seat_model: Any, login_list: Any, want: tuple[str, list[str]] | None)
     return want is not None and (str(seat_model or ""), list(login_list or ())) != want
 
 
-def _rewrite_director(call: Callable[..., Any], org: orgmod.Org, record: Mapping[str, Any]) -> list[str]:
-    """Write the ended director record again in place, on the key's model and logins, its mail kept (a held
-    `create` over an ended record of the name supersedes it, §6 rule 3)."""
+def _prefs_stale(seat: Any, spec: Mapping[str, Any] | None) -> bool:
+    """Whether a director record's `seat` carries another `{my_preferences}` spec than the person's preferences read
+    as now (`prefs.own_spec`, §4.9b *Its first read*, TD-662): a record written before the slot (none on its seat), one
+    written with no layer set or with the layers not read, once that has changed. Compared by the path and whether the
+    layers were read, never by a failure's words, so a listing failing again in other words writes nothing. None (not
+    read this pass) is never stale."""
+    if spec is None:
+        return False
+    had = seat.get("prefs") if isinstance(seat, Mapping) else None
+    if not isinstance(had, Mapping):
+        return True
+    return (had.get("own"), bool(had.get("why"))) != (spec.get("own"), bool(spec.get("why")))
+
+
+def _ended_director(s: Session) -> bool:
+    return (
+        (s.seat or {}).get("trigger") == orgmod.DIRECTOR_TRIGGER
+        and not (s.team or s.builtin or s.superseded_by)
+        and str(s.state) in ("exited", "closed")
+    )
+
+
+def _rewrite_director(
+    call: Callable[..., Any], org: orgmod.Org, record: Mapping[str, Any], why: str = "on the org's model and logins"
+) -> list[str]:
+    """Write the ended director record again in place, on the key's model and logins and with the person's preferences
+    as they read now (`why` says which brought it), its mail kept (a held `create` over an ended record of the name
+    supersedes it, §6 rule 3)."""
     name = record.get("name") or record["id"]
     try:
         params = teams.director_create(org)
@@ -345,7 +370,7 @@ def _rewrite_director(call: Callable[..., Any], org: orgmod.Org, record: Mapping
     except Exception as e:  # noqa: BLE001 — one not written is a log line and the next pass's to try again
         log.warning("the director record %s could not be written again: %s", record.get("id"), e)
         return []
-    return [f"{name}: written again on the org's model and logins"]
+    return [f"{name}: written again {why}"]
 
 
 def write_director(
@@ -355,20 +380,29 @@ def write_director(
     record holds the seat, written as a first-shape Start writes it (`teamrun.write_director`); where the key is gone,
     each director record removed as Forget removes one, a live one kept until its session ends. Reads the home's
     records afresh (`list`), never the pass's snapshot, so two repos' passes write one record. Returns what was done,
-    for the log; an org not read changes nothing. Where the pass's `graph` already reads as the key wants (a director
-    record while the key is there, none once it is gone), nothing is asked of the home."""
+    for the log; an org not read changes nothing. An ended director record whose `{my_preferences}` no longer reads as
+    the person's preferences do now (`_prefs_stale`: written before the slot, with no layer set, or with the layers not
+    read) is written again too, so a layer set later, or a listing that failed and answers since, reaches its next
+    fill (§4.9b *Its first read*, TD-662); that reading is taken only while an ended director record stands. Where the
+    pass's `graph` already reads as the key wants (a director record while the key is there, none once it is gone,
+    and no ended one on stale preferences), nothing is asked of the home."""
     if org is None:
         return []
     wanted = getattr(org, "director", None) is not None
     want = _launch_of(org) if wanted else None
-    if graph is not None and _director_in(graph, want) == wanted:
+    ended = [s for s in (graph or {}).values() if _ended_director(s)]
+    spec = prefs.own_spec() if wanted and (graph is None or ended) else None
+    if graph is not None and _director_in(graph, want) == wanted and not any(_prefs_stale(s.seat, spec) for s in ended):
         return []
     with _DIRECTOR:
         if wanted:
-            for r in (call("list") or ()) if want is not None else ():
-                ended = r.get("state") in ("exited", "closed")
-                if teamrun.is_director(r) and ended and _stale(r.get("seat_model"), r.get("login_list"), want):
+            for r in (call("list") or ()) if want is not None or spec is not None else ():
+                if not teamrun.is_director(r) or r.get("state") not in ("exited", "closed"):
+                    continue
+                if _stale(r.get("seat_model"), r.get("login_list"), want):
                     return _rewrite_director(call, org, r)
+                if _prefs_stale(r.get("seat"), spec):
+                    return _rewrite_director(call, org, r, "with the person's preferences as they read now")
             return teamrun.write_director(call, org)
         gone = []
         for r in call("list") or ():

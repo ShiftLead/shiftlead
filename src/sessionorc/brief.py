@@ -170,18 +170,28 @@ def _read_source(src: dict[str, Any]) -> tuple[str, str]:
 # The director's preferences (design §4.9b *Preferences, in layers*, *Its first read*, TD-662): `{preferences}` is the
 # package's file, `{my_preferences}` the person's own layer's `shiftlead/preferences.md`, read from the clone's working
 # tree — the one slot that may be missing, filled `NONE_WRITTEN` rather than failing the fill. A slot spec `{own: path}`
-# (None with no layer) names it; a director record written before the slots existed fills them by `PREFS_SLOTS`.
+# names it: None with no layer set, and `why` beside it where the layers were not read (a listing that failed, or no
+# agent-cadence to list them, §4.8 *A listing that fails*), which the fill names in the preferences' place
+# (`NOT_READ`), never as none written. A director record written before the slots existed, and a repo's prompts seat,
+# fill `{preferences}` from the file beside the brief and `{my_preferences}` as `NONE_WRITTEN` (`fill`).
 PREFS_SLOT = "{preferences}"
 MY_PREFS_SLOT = "{my_preferences}"
 PREFS_FILE = "preferences.md"  # beside the package's director.md
 NONE_WRITTEN = "none written"
+NOT_READ = (
+    "not read — {why}. The person's own preferences are unknown at this fill, not empty: what only they would "
+    "decide goes to them."
+)
 
 
-def own_file(path: Any) -> tuple[str, list[dict[str, str]]]:
+def own_file(path: Any, why: Any = None) -> tuple[str, list[dict[str, str]]]:
     """The `{my_preferences}` slot's text and its sources: the file at `path` from the working tree (a layer's own,
-    `read_layer(path, None)`), its source marked `layer: own` so rule 7 reads it the same way; `NONE_WRITTEN` with no
-    sources when `path` is None, the file is not there or is empty."""
+    `read_layer(path, None)`), its source marked `layer: own` so rule 7 reads it the same way; with no `path`, the
+    layers not read named in `NOT_READ`'s words where `why` gives them, else `NONE_WRITTEN`; `NONE_WRITTEN` too when
+    the file is not there or is empty. No sources but the file's."""
     if not isinstance(path, str) or not path:
+        if isinstance(why, str) and why.strip():
+            return NOT_READ.format(why=why.strip().rstrip(".")), []
         return NONE_WRITTEN, []
     try:
         got, sha = read_layer(path, None)
@@ -226,8 +236,8 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
     one a client hands. A slot `{layers: [{path, ref, head}]}` is the person's layer additions, read by
     `layered` (§4.8 *The person's own additions*, TD-1016); a slot `{checkouts: {headings}}` is the director's
     Org block, read from the repo registry as it stands (`org_block`, §4.9b *The director seat*, TD-642); a slot
-    `{own: path}` is the person's preferences (`own_file`, §4.9b *Its first read*, TD-662), `none written` when the
-    path is None or the file is not there.
+    `{own: path, why}` is the person's preferences (`own_file`, §4.9b *Its first read*, TD-662), `none written` when
+    the path is None or the file is not there, and the layers not read named by `why` where it is given.
 
     A record built on a template (its slots name `{repo}`) whose template has since gained a slot
     its `slots` do not name — every record written before `{flow}` and `{stage}` existed — is told
@@ -259,8 +269,9 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
                 value = got.strip() or "none"
             text = text.replace(name, value)
     if "{org}" in slots and MY_PREFS_SLOT not in slots:
-        # a director record written before its preferences slots (TD-662): the package's file beside its brief, and
-        # the person's as not written — the next start of the seat names the layer (§4.9b *Its first read*)
+        # a director record written before its preferences slots (TD-662), or a repo's prompts seat on `director.md`:
+        # the package's file beside its brief, and the person's as not written — an ended director record is written
+        # again with both slots by the stage pass (`stage_seats.write_director`, §4.9b *Its first read*)
         beside = Path(base).with_name(PREFS_FILE)
         try:
             got, sha = read(str(beside), merged)
@@ -282,7 +293,7 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
         elif isinstance(spec, dict) and isinstance(spec.get("checkouts"), dict):
             value = org_block(spec["checkouts"].get("headings"))
         elif isinstance(spec, dict) and "own" in spec:
-            value, read_ = own_file(spec["own"])
+            value, read_ = own_file(spec["own"], spec.get("why"))
             sources.extend(read_)
         else:
             raise Unreadable(f"slot {slot} is neither a file, a text, a layer's, one's own nor the org's checkouts")

@@ -93,7 +93,8 @@ def test_the_director_is_a_held_seat_of_no_team_holding_permit(tmp_path, monkeyp
     p = teams.director_create(org)
     assert p is not None
     assert (p["name"], p["role"], p["profile"], p["adapter"]) == ("director", "director", "grind", "claude-code")
-    assert p["seat"] == {"trigger": "prompt"} and p["capabilities"] == ["permit"] and p["controllers"] == []
+    assert p["seat"] == {"trigger": "prompt", "prefs": {"own": None}}  # no layer set on the tests' machine
+    assert p["capabilities"] == ["permit"] and p["controllers"] == []
     assert p["held"] and p["unattended"] and p["supervised"] and p["lane"] == []
     assert "team" not in p and "project" not in p and "repo" not in p and "worktree" not in p
     assert p["dir"] == str(tmp_path / "director")
@@ -184,7 +185,8 @@ async def test_the_home_writes_the_director_held(agent, tmp_path, monkeypatch):
     async with LocalClient() as person:
         rec = await person.call("create", **p)
     s = agent.sessions[rec["id"]]
-    assert s.state == "closed" and s.seat == {"trigger": "prompt"} and "permit" in s.capabilities
+    assert s.state == "closed" and s.seat == {"trigger": "prompt", "prefs": {"own": None}}
+    assert "permit" in s.capabilities
     assert s.unattended and s.supervised and not s.team and not s.project and s.dir == p["dir"]
 
 

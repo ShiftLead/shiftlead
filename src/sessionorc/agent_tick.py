@@ -5197,7 +5197,8 @@ class TickMixin:
         force for the cause's repo — the asker's of a question passed up, the member's of a prompt — and, where it has
         one, the absolute paths of that repo's `.shiftlead/preferences.md` and the asking team's primer in the home's
         checkout of it: *[shiftlead] at <level> for <repo>; its preferences: <path>; its primer: <path>*. With no repo,
-        *at <level>* alone (the org's)."""
+        *at <level>* alone (the org's). Under it, the levels line for every other item the same run reads, from any
+        repo: *[shiftlead] levels: the org at <level>; <repo> at <level>; …*, each repo with an override named."""
         graph = self._graph()
         names = queue_mod.repo_roots(self._repos)
         repo: str | None = None
@@ -5212,9 +5213,14 @@ class TickMixin:
             team = member.team
             repo = next((n for n, root in names.items() if member.repo and root == str(member.repo)), None)
             repo = repo or (Path(str(member.repo)).name if member.repo else None)
-        level = settings_mod.level(settings_mod.load(), repo)
+        doc = settings_mod.load()
+        level = settings_mod.level(doc, repo)
+        held = settings_mod.director(doc)
+        levels = "; ".join(
+            [f"the org at {held['level']}", *(f"{r} at {lv}" for r, lv in sorted(held["repos"].items()))]
+        )
         if not repo:
-            return f"[shiftlead] at {level}"
+            return f"[shiftlead] at {level}\n[shiftlead] levels: {levels}"
         root = names.get(repo)
         line = f"[shiftlead] at {level} for {repo}"
         if root:
@@ -5222,7 +5228,7 @@ class TickMixin:
             primer = self._team_primer(team) if team else None
             if primer:
                 line += f"; its primer: {Path(root) / primer}"
-        return line
+        return f"{line}\n[shiftlead] levels: {levels}"
 
     def _team_primer(self, team: str) -> str | None:
         """The asking team's primer (§4.9b `context:`), as its members' launch records were filled with it: the

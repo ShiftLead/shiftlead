@@ -74,6 +74,19 @@ def own(roots: Iterable[Path | str] | None = None) -> tuple[Path | None, str]:
     return layers.path_of(mine[-1], brief_mod.PREFS_FILE), ""
 
 
+def own_spec(roots: Iterable[Path | str] | None = None) -> dict[str, Any]:
+    """The director's `{my_preferences}` slot (`brief.own_file`, §4.9b *Its first read*, TD-662): `{own: path}` where
+    the person's layer is set, `{own: None}` with none set, and `{own: None, why: <words>}` where the layers were not
+    read — no agent-cadence to list them, or a listing that failed, in its words — which the fill names in the
+    preferences' place, never as none written (§4.8 *A listing that fails*). The director's record carries it on its
+    `seat` as `prefs`, so the stage pass writes an ended record again when it no longer reads so
+    (`stage_seats.write_director`)."""
+    mine, why = own(roots)
+    if mine is not None:
+        return {"own": str(mine)}
+    return {"own": None} if why == layers.NO_LAYER else {"own": None, "why": why}
+
+
 def _git(root: Path, *args: str) -> str | None:
     try:
         cp = subprocess.run(

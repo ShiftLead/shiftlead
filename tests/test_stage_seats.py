@@ -329,7 +329,9 @@ class Records:
 
 
 def _director_params(tmp_path):
-    return {"name": "director", "dir": str(tmp_path / "director"), "seat": {"trigger": "prompt"}, "held": True}
+    # its preferences as the tests' machine reads them, with no layer set (`prefs.own_spec`)
+    seat = {"trigger": "prompt", "prefs": {"own": None}}
+    return {"name": "director", "dir": str(tmp_path / "director"), "seat": seat, "held": True}
 
 
 def test_the_director_record_is_written_once_where_the_org_has_a_director(world, monkeypatch):
