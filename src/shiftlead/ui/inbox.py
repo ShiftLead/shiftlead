@@ -997,6 +997,42 @@ def billing_url(owner: str) -> str:
     return ORG_BILLING.format(owner=owner) if kind == "Organization" else USER_BILLING
 
 
+def prefs_rows(prefs: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
+    """design §4.5a **Inbox row: preferences proposed** (§4.9b *Grown and groomed*, TD-663): one row, under *Needs
+    you*, while the home's `prefs` reading holds a proposal — *the director proposes your preferences — <counts>*, the
+    `--why` drawn as text with the gaps it named under *details*, and its age — with **Accept**, **Discard** and **Open
+    file** on the proposal. A newer proposal replaces the row; keyed `prefs:proposal`."""
+    prop = (prefs or {}).get("proposal") if isinstance(prefs, Mapping) else None
+    if not isinstance(prop, Mapping):
+        return []
+    at = now or datetime.now(UTC)
+    why = str(prop.get("why") or "")
+    counts, _sep, gaps = why.partition(";")
+    gaps = gaps.strip()
+    if gaps.lower().startswith("gaps:"):
+        gaps = gaps[5:].strip()
+    since = str(prop.get("at") or "")
+    head = "the director proposes your preferences" if str(prop.get("by") or "") != "person" else "preferences proposed"
+    text = f"{head} — {counts.strip()}" if counts.strip() else head
+    return [
+        {
+            "row": "prefs",
+            "sid": "prefs:proposal",
+            "id": "prefs:proposal",
+            "name": "director",
+            "subject": kind_subject("Preferences"),
+            "team": "",
+            "at": since,
+            "age": _age(since, at),
+            "text": text,
+            "why": why,
+            "gaps": gaps,
+            "path": str(prop.get("path") or ""),
+            "find": f"Preferences {why}",
+        }
+    ]
+
+
 def disk_low_rows(spells: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
     """design §4.5a **Inbox row: temporary space low** (§4.6 *Told before the pool is full*, TD-2083): one row per
     spell the home keeps (`disk_low` on `host`), under *Needs you*, counted, keyed `disk_low:<host>:<pool>`, which is

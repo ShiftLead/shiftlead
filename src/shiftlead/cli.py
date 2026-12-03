@@ -3585,30 +3585,6 @@ def cmd_prefs(args: argparse.Namespace) -> int:
     return emit(args, got, prose)
 
 
-def _interview_prompt() -> str:
-    """`interview.md` filled (§4.9b *The interview*): `{layers}` each layer's path and text as it stands, and
-    `{gaps}` the gaps the last groom pass named — the `--why` of the proposal standing, else of the last one
-    concluded."""
-    text = (pathlib.Path(prefs_mod.__file__).parent / "briefs" / "interview.md").read_text(encoding="utf-8")
-    parts = []
-    for layer in prefs_mod.listing():
-        head = f"### {layer.who}: {layer.path or layer.note}"
-        if layer.path is not None and layer.exists:
-            try:
-                body = layer.path.read_text(encoding="utf-8").strip() or "(empty)"
-            except OSError as e:
-                body = f"(not read: {e})"
-        else:
-            body = "(none written)" if layer.path is not None else "(none)"
-        parts.append(f"{head}\n\n{body}")
-    state = prefs_groom.read()
-    why = ((state.get("proposal") or {}).get("why") if isinstance(state.get("proposal"), dict) else None) or state.get(
-        "last_why"
-    )
-    gaps = why or "none named yet: the director has not groomed your preferences — take the package's headings"
-    return text.replace("{layers}", "\n\n".join(parts)).replace("{gaps}", gaps)
-
-
 def cmd_prefs_verb(args: argparse.Namespace) -> int:
     """`ao prefs groom|interview|accept|discard|propose` (design §4.7, §4.9b *Grown and groomed*, TD-663): the first
     four a person's own, refused to a session as `set_settings` is; `propose <file> --why "<line>"` the director
@@ -3648,7 +3624,7 @@ def cmd_prefs_verb(args: argparse.Namespace) -> int:
             "-d",
             str(paths.home()),
             "--prompt",
-            _interview_prompt(),
+            prefs_mod.interview_prompt(),
         ]
     )
     return cmd_new(new)

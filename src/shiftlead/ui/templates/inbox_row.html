@@ -1521,6 +1521,31 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 {%- endmacro %}
 
+{# ── design §4.5a **Inbox row: preferences proposed** (§4.9b *Grown and groomed*, TD-663) ──
+   One row while a proposal stands: its `--why` as text, the gaps under *details*. **Accept** has the home move it
+   over the person's layer file and commit it there, never pushing; **Discard** deletes it; either concludes the
+   groom pass. **Open file** opens the proposal. #}
+{% macro prefs_row(e, section) -%}
+<div class="row gap wrap mhead">
+  <span class="ref" title="who proposed it">{{ e.name }}</span>
+  <span class="badge kindmark k-promote">{% call cap() %}preferences proposed{% endcall %}</span>
+  <span class="grow"></span>
+  {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="proposed">{{ e.age or '' }}</span>{% endif %}
+</div>
+{{ subj(e) }}
+<div class="body">{{ e.text }}</div>
+{%- if e.gaps %}
+<details class="fold"><summary class="st">details</summary><div class="st">gaps it named: {{ e.gaps }}</div></details>
+{%- endif %}
+<div class="row gap wrap mfoot">
+  <span class="st">nothing changes in your file until you accept it · the home commits, you push</span>
+  <span class="grow"></span>
+  {%- if e.path %}{% set ed = editor_file_link(e.path, folder=False) %}{% if ed %}{% from "file_link.html" import file_link %}{{ file_link(ed, "Open file", "open the proposal in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}
+  <button class="btn sm" data-act="prefs_discard" data-id="person" title="{{ help_title('prefs-discard') }}">Discard</button>
+  <button class="btn sm primary" data-act="prefs_accept" data-id="person" title="{{ help_title('prefs-accept') }}">Accept</button>
+</div>
+{%- endmacro %}
+
 {# ── design §4.5a **Inbox row: temporary space low** (§4.6 *Told before the pool is full*, TD-2083) ──
    One row per host and pool that is low, for the home's spell's life. **Snooze ▾** by time alone, keyed
    `disk_low:<host>:<pool>`; the full reading is `ao disk`'s. #}
@@ -1954,6 +1979,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- elif e.row == 'fork_pr' %}{{ fork_pr_row(e, section) }}
 {%- elif e.row == 'ci_not_run' %}{{ ci_not_run_row(e, section) }}
 {%- elif e.row == 'disk_low' %}{{ disk_low_row(e, section) }}
+{%- elif e.row == 'prefs' %}{{ prefs_row(e, section) }}
 {%- elif e.row == 'memory_low' %}{{ memory_low_row(e, section) }}
 {%- elif e.row == 'left_behind' %}{{ left_behind_row(e, section) }}
 {%- elif e.row == 'stuck' %}{{ stuck_row(e, section) }}
@@ -1961,7 +1987,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="st rowerr" role="alert" hidden></div>
 </div>
 {%- else %}
-<div class="mailrow" tabindex="0" data-page="/inbox/{{ e.id }}"{{ paths_attr(e) }} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="{{ e.kind }}" data-rkind="{{ rail_kind(e) }}" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
+<div class="mailrow" tabindex="0" data-page="/inbox/{{ e.id }}"{{ paths_attr(e) }}{% if e.remember_ok %} data-remember="1"{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="{{ e.kind }}" data-rkind="{{ rail_kind(e) }}" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
 {#- the section decides the controls, not the kind alone: a closed `steer` is an FYI row and must
     not offer Pause or Go with it, which the agent would refuse anyway (§4.10). -#}
 {%- call read_line(e, section) %}

@@ -117,6 +117,9 @@
     <textarea class="input tall" id="mailtext" placeholder="First what you want, then why."></textarea>
     {#- the box's foot (§4.5 screen 6 *A board line's Reply*, TD-1699): on a line whose Reply can decide, which words do -#}
     <div class="note" id="mailfoot" hidden></div>
+    {#- §4.9b *Remember this* (TD-663): on a reply to a question the director passed, or an Overrule of its answer — off
+        until ticked; the director keeps a remembered answer for its next groom pass -#}
+    <label class="note" id="mailrememberrow" hidden title="the director keeps this answer for its next groom pass, which turns it into a general line in your preferences"><input type="checkbox" id="mailremember"> Remember this</label>
     <div class="row gap">
       <span class="note" id="mailnote">Mail lands in the inbox and is read when the session next looks. It types nothing into the pane — that is <b>Send</b>.</span>
       <span class="grow"></span>
