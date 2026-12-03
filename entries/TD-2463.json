@@ -2,22 +2,29 @@
  "id": "TD-2463",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2463",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2463",
  "pr": 5148,
- "entered_at": "2026-12-03T14:30:41Z",
+ "entered_at": "2026-12-03T14:55:33Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4643eb44e8459d0bb5837b8081cdc1403dc2bc02",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T14:30:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of PR #5148 at 4643eb44. Part A's step order and Start path hold up (the new tests and the recipe test pass), but the recipe promises two refusals a switched home does not make. 1. BLOCKING. A3 (team_skill.md): a repo's second team is \"undeclared ... and its Start is refused\" until the ledger PR merges. After the cut-over `ao team start` (cli._team_mark) and the page's Start (/api/teams/{name}/start -> _team_mark) call rpc_team_mark, which checks only the person, cut_over and switched; teamrun.undeclared runs only inside the first shape's teamrun.start, and team.html draws Start beside the warning. Probe on the test's scratch home: team_new r-build, team_new r-two on the same repo, no ledger declaration, team_mark r-two started=True -> \"r-two started\", head running. A person who trusts the sentence may start before the Fields: line lands. Fix: say what happens (the page warns; nothing refuses, so merge the ledger PR before pressing Start) and file the code gap against design 4.9d \"New team\", or build the refusal. 2. BLOCKING. Step 0b, now headed \"Steps 0 and 0b hold on either home\": \"An unserved repo gets no team (`ao team start` refuses it ...)\". On a switched home rpc_team_new/team_show.new_refusal check only a registered checkout and a known flow, and rpc_team_mark reads no repo facts; teamrun.unserved is first-shape only. So an unserved repo gets a team and `ao team start` marks it started. Fix: scope the refusal to the first shape and say what a switched home actually does for an unserved repo; file the gap if the design wants a refusal. 3. Minor. Intro and Part A: on a switched home a `teams:` block in org.yml \"is not read\" / \"nothing of a team goes in org.yml\". Design 4.9d \"A switched team is its setting\" and org.with_switched: an org.yml team of the same name keeps its member lines, and stage_start.launch takes line.brief as the supplement (over A6's roles.<role>.brief) and line.profile. Only a repo's .shiftlead.yml teams: is unread. The window removes org.yml's block, so this bites a leftover or hand-written one. 4. Minor. A6 and agent step 3 (\"each merged before the Start\"): the supplement is read from the registered checkout's files on disk (stage_start.launch -> teams._checkout, reader None on the home), so a merged .shiftlead.yml or brief reaches no session until that checkout holds it. Say so.",
+   "by": "ao-shiftlead-review-td-2463",
+   "to": "build",
+   "head": "4643eb44e8459d0bb5837b8081cdc1403dc2bc02",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2463",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T14:52:48Z",
+    "ended": "2026-12-03T14:55:33Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1313169,
+      "cache_write": 141193,
+      "input": 26,
+      "output": 9499,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9224
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T14:55:33Z"
   }
  ],
  "intent": null,
