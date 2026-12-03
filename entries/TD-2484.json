@@ -2,17 +2,18 @@
  "id": "TD-2484",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2484",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2484",
  "pr": 5190,
- "entered_at": "2026-12-03T23:21:38Z",
+ "entered_at": "2026-12-03T23:24:48Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "7ed2cfc02bb0d03fe00633d554beb391e50f3a0b",
+   "head": "66367567dcf08c57fa94c2be0ee47dd7fba3ce3f",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T23:21:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 66367567dcf08c57fa94c2be0ee47dd7fba3ce3f; ready. Each passage TD-2484's Why names is reworded; none still words an archived build as to come; \u00a74.5b's refusal-page steps and connect's refusal match listener.py and connect.py; cadence/precheck is green on the head. 3 minor findings, none blocking: (1) \u00a74.4 'The Waits line is retired' still opens 'ledgerboard v2.4 reads it with an \u2139', but the vendored ledgerboard (v3.5, _retired_records) reports a standing Waits line as an error on a v2 ledger, which this one is; the new text says only 'flagged'. (2) \u00a74.9a 'A member comes back by ... Members\u2026 \u2192 Add of the same role, which creates it fresh' (now unconditional): org.edit_members refuses the exited member's name ('already has designer-x') and an unnamed add of its role appends a second, differently named member; the exited one stays exited with its mail unless it was removed first. team_skill.md words it the same way, so the claim predates this PR. (3) \u00a74.4 Either layout, in the rewritten sentence: 'TD-1130 vendors ledgerboard v2.1 (...over the vendored v1.3)' still words a resolved build in the present tense; the vendored copy is v3.5.",
+   "by": "ao-shiftlead-review-td-2484",
+   "to": "protected-read",
+   "head": "66367567dcf08c57fa94c2be0ee47dd7fba3ce3f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2484",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T23:22:52Z",
+    "ended": "2026-12-03T23:24:48Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 597570,
+      "cache_write": 94101,
+      "input": 16,
+      "output": 7655,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5725
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 12418,
+      "cache_read": 1497285,
+      "cache_write": 114501,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8817
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T23:24:48Z"
   }
  ],
  "intent": null,
