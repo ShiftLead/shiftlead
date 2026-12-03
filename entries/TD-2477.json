@@ -2,17 +2,18 @@
  "id": "TD-2477",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2477",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2477",
  "pr": 5183,
- "entered_at": "2026-12-03T22:18:51Z",
+ "entered_at": "2026-12-03T22:21:45Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "47b792e1d59b8172a13c1c4ead52d52e2a57e1a6",
+   "head": "3ca1d45a2fff3bb3bb260db5c75735209aa58a56",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T22:18:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 3ca1d45a2. Done when is met; tests/test_modes.py 19 passed, the new test fails on main's table, cadence/precheck is green. One non-blocking finding: tests/test_modes.py's new test leaves modes.NODE_ACTS out of its union, though offline_refusal refuses those to a session (create, acts on others), so a call added to NODE_ACTS with no table row would pass, against the docstring's 'every call in a set offline_refusal refuses'. The table names all of NODE_ACTS today; adding '| modes.NODE_ACTS' closes it.",
+   "by": "ao-shiftlead-review-td-2477",
+   "to": "protected-read",
+   "head": "3ca1d45a2fff3bb3bb260db5c75735209aa58a56",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2477",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T22:20:15Z",
+    "ended": "2026-12-03T22:21:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 307138,
+      "cache_write": 66226,
+      "input": 10,
+      "output": 5129,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3776
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 16,
+      "output": 7094,
+      "cache_read": 582448,
+      "cache_write": 76724,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4944
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T22:21:45Z"
   }
  ],
  "intent": null,
