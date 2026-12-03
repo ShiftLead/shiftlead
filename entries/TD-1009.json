@@ -2,17 +2,18 @@
  "id": "TD-1009",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-1009",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td1009-archive",
  "pr": 5153,
- "entered_at": "2026-12-03T16:09:29Z",
+ "entered_at": "2026-12-03T16:12:50Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "b65e6201bbc0f07d6c956802bb6ffc00d6d094f7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "b65e6201bbc0f07d6c956802bb6ffc00d6d094f7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +120,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T16:09:29Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at b65e6201bbc0f07d6c956802bb6ffc00d6d094f7. Ready: TD-1010 to TD-1017 are all archived on origin/main, each naming TD-1009 in Part of, and no open entry names it; the entry has no Blocked by, so the fallback archive of design 4.9c (A design entry archives with its last build) applies. #2346 is the merged design PR; design 5 The seams, 4.8 The person's own additions and the ADR exist at the head; the Log's ADR link resolves from archive/; nothing links to the old path; no board item names the entry; cadence/precheck is green and the PR merges clean. One finding, not blocking: the Resolved line reads '(PR #5137) \u2014 design \u00a75 The seams, \u00a74.8 The person's own additions', but #5137 is TD-1017's build PR and touched only 4.3 and 4.5a; #2346 wrote those sections. Design 4.9c asks for a Resolved line naming each build and the PR that merged it, as other archived designs do ('designed in #2492; its one build TD-1127 merged in #2564'). The new Log line does say which PR did what, so the record is recoverable.",
+   "by": "ao-shiftlead-second-read-td-1009",
+   "to": "fact-check",
+   "head": "b65e6201bbc0f07d6c956802bb6ffc00d6d094f7",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-1009",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T16:11:13Z",
+    "ended": "2026-12-03T16:12:50Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 151946,
+      "cache_write": 52456,
+      "input": 6,
+      "output": 2408,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2076
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T16:12:50Z"
   }
  ],
  "intent": null,
