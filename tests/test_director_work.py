@@ -47,6 +47,7 @@ def _reading(prs=(), entries=(), lines=(), at="2026-12-03T10:00:00Z") -> dict:
             },
             "boards": {
                 "today": at[:10],
+                "at": at,
                 "boards": [{"root": "/r/shiftlead", "items": [{"key": k, "kind": kind, **x} for k, kind, x in lines]}],
             },
         }
@@ -117,6 +118,13 @@ def test_refs_close_from_the_readings_and_a_gap_only_note_by_its_days_alone():
     assert director_work.refs_closed(["shiftlead#6", "shiftlead#TD-2", "board:00000009"], r)
     assert not director_work.refs_closed(["shiftlead#gap:x"], r)
     assert not director_work.refs_closed(["other#6"], r), "no reading answers: unknown, never closed"
+    # review of #5164, finding 2: a ref filed or opened after the reading was taken is not read closed from it
+    sent = datetime(2026, 12, 3, 10, 30, tzinfo=UTC)
+    assert not director_work.refs_closed(["shiftlead#TD-5"], r, sent)
+    assert not director_work.refs_closed(["shiftlead#9"], r, sent)
+    assert not director_work.refs_closed(["board:00000009"], r, sent)
+    assert director_work.refs_closed(["shiftlead#TD-5", "shiftlead#9", "board:00000009"], r, sent - timedelta(hours=1))
+    assert not director_work.refs_closed(["shiftlead#TD-1"], r, sent), "one listed is open whatever its age"
 
 
 def test_a_director_note_draws_on_its_first_abouts_card_else_the_inbox():
@@ -298,12 +306,16 @@ async def test_recommend_joins_a_question_and_notes_close_as_designed(agent, tmp
         joins = {e.id: e.joins for e in agent.person_inbox}
         assert (joins[by_reply["id"]], joins[by_line["id"]]) == ("m-q", "board:0000000b")
         q.closed_reason = "replied"
-        agent._repos = _reading(entries=["TD-1"])
+        fresh = (datetime.now(UTC) + timedelta(seconds=1)).isoformat()  # a reading taken after the sends
+        agent._repos = _reading(entries=["TD-1"], at=fresh)
         await agent._director_notes(datetime.now(UTC))
         left = {e.id for e in agent.person_inbox}
         assert by_reply["id"] not in left and by_line["id"] not in left, "a recommend closes with its question"
         assert {fyi["id"], watch["id"]} <= left
-        agent._repos = _reading(entries=[])
+        agent._repos = _reading(entries=[])  # taken before the sends: it never reads them closed (review of #5164)
+        await agent._director_notes(datetime.now(UTC))
+        assert {fyi["id"], watch["id"]} <= {e.id for e in agent.person_inbox}, "a reading older than the send"
+        agent._repos = _reading(entries=[], at=fresh)
         await agent._director_notes(datetime.now(UTC))
         assert not {fyi["id"], watch["id"]} & {e.id for e in agent.person_inbox}, "every ref closed"
         # an fyi seven days old closes; a watch closes when director.work turns off
@@ -576,3 +588,93 @@ def test_a_recommend_draws_under_its_question_and_a_board_key_note_on_its_lines_
     assert (rec_gone["home"], on_line["home"], on_line["on_card"]) == ("inbox", "queue", "card-7")
     assert on_line["tied"] == {"by": "about", "ref": "board:0000000b"}
     assert (on_inbox_line["home"], on_inbox_line["on_card"]) == ("inbox", ""), "its line is in the Inbox"
+
+
+def test_a_director_ask_draws_by_its_first_about_never_its_words():
+    """Review of #5164, finding 1 (§4.5 screen 6 *The director's mail to the person*): an `ask` is drawn as the
+    director's notes are, by its first `--about` — a PR on its entry's card, a board key on its line's card, a gap
+    key on none, whatever entry its words name."""
+    index = {
+        "shiftlead#TD-7": ("card-7", "shiftlead#TD-7"),
+        "shiftlead#TD-9": ("card-9", "shiftlead#TD-9"),
+        "pr:shiftlead#4081": ("card-7", "shiftlead#TD-7"),
+    }
+    base = {"id": "m-a", "kind": "ask", "from": "director", "to": [PERSON], "answers": ["Go — I go", "Not now — no"]}
+    on_pr = ui_queue.item_home({**base, "about": "shiftlead#4081", "abouts": ["shiftlead#4081"]}, index, needs=True)
+    assert (on_pr["home"], on_pr["on_card"], on_pr["tied"]) == (
+        "queue", "card-7", {"by": "about", "ref": "shiftlead#TD-7"}
+    )  # fmt: skip
+    loose = ui_queue.item_home({**base, "about": "shiftlead#77", "abouts": ["shiftlead#77"]}, index, needs=True)
+    assert (loose["home"], loose["on_card"]) == ("queue", "loose:shiftlead#77"), "a PR naming no entry: its loose card"
+    gap = {**base, "about": "shiftlead#gap:x", "abouts": ["shiftlead#gap:x"], "text": "File this? See TD-9."}
+    assert ui_queue.item_home(gap, index, needs=True)["home"] == "inbox", "a gap key: no card, never by its words"
+    on_key = {**base, "about": "board:0000000b", "abouts": ["board:0000000b"], "text": "Which? TD-9"}
+    homed = {**on_key, **ui_queue.item_home(on_key, index, needs=True)}
+    assert homed["home"] == "inbox"
+    line = {"id": "board:/r:1", "row": "board", "key": "board:0000000b", "kind": "decide", "home": "queue",
+            "on_card": "card-7", "on_row": "shiftlead#TD-7", "mentions": [], "tied": None}  # fmt: skip
+    out = {"needs": [line, homed], "snoozed": []}
+    ui_queue.director_joins(out)
+    assert (homed["home"], homed["on_card"], homed["tied"]) == (
+        "queue",
+        "card-7",
+        {"by": "about", "ref": "board:0000000b"},
+    )
+    assert ui_queue.want_of(homed, "needs") != "read", "an ask is counted as a question is"
+
+
+async def test_a_watch_fill_stamps_what_it_watches_at_the_fill_and_a_replay_carries_it(agent, tmp_path):
+    """Review of #5164, findings 3 and 5: the fill stamps the digest read at the fill, not the one its due was first
+    set on (a due that waited would be due again with nothing changed since the fill); a later replay carries it."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        _work(True)
+        await person.call("kill", id=d)
+        rec = agent.sessions[d]
+        agent._repos = _reading(prs=[(5, "a")])
+        waited = agent._watch_cause(rec, list(agent._graph().values()), datetime.now(UTC))
+        agent._repos = _reading(prs=[(5, "b")])  # the reading moved while the due waited
+        now_seen = agent._watch_digest(rec)
+        assert now_seen != waited["seen"]
+        rec.seat_due = {"at": now_iso(), **waited}
+        await agent._fill(rec, datetime.now(UTC), list(agent._graph().values()))
+        new = agent.sessions[d]
+        assert new is not rec, "the fill was made"
+        assert new.watch_seen["digest"] == now_seen, "the digest at the fill"
+        assert agent._watch_cause(new, list(agent._graph().values()), datetime.now(UTC) + timedelta(hours=2)) is None
+        stamped = dict(new.watch_seen)
+        await person.call("kill", id=d)
+        new.seat_due = {"at": now_iso(), "by": "prompt", "member": "x", "prompt": "p-1"}
+        await agent._fill(new, datetime.now(UTC), list(agent._graph().values()))
+        again = agent.sessions[d]
+        assert again is not new and again.watch_seen == stamped, "a replay carries the last watch"
+        await person.call("kill", id=d)
+
+
+async def test_the_watch_is_due_at_once_on_a_persons_sessions_note(agent, tmp_path):
+    """Review of #5164, finding 5: a note from a session the person started, after the last watch fill, is due at
+    once; one from any other session waits for the interval and a change."""
+    await park_ticks(agent)
+    now = datetime.now(UTC)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        rec = agent.sessions[d]
+        _work(True)
+        agent._repos = _reading(prs=[(5, "a")])
+        rec.watch_seen = {"at": (now - timedelta(minutes=1)).isoformat(), "digest": agent._watch_digest(rec)}
+        (tmp_path / "mine").mkdir()
+        mine = (await person.call("create", **SHELL, name="mine", dir=str(tmp_path / "mine")))["id"]
+        agent.sessions[mine].by_person = True
+        (tmp_path / "seat").mkdir()
+        seat = (await person.call("create", **SHELL, name="seat", dir=str(tmp_path / "seat")))["id"]
+        agent.sessions[seat].by_person = False
+        records = list(agent._graph().values())
+        rec.inbox.append(MailEntry(id="m-s1", from_=seat, to=[d], at=now_iso(), kind="note", text="fyi"))
+        digest = agent._watch_digest(rec)
+        rec.watch_seen["digest"] = digest  # the seat's note alone changes nothing the interval would read
+        assert agent._watch_cause(rec, records, now + timedelta(minutes=2)) is None, "another session's note waits"
+        rec.inbox.append(MailEntry(id="m-p1", from_=mine, to=[d], at=now_iso(), kind="note", text="brief me"))
+        assert agent._watch_cause(rec, records, now + timedelta(minutes=2))["by"] == "watch", "the person's session"
+        for x in (mine, seat, d):
+            await person.call("kill", id=x)

@@ -12,7 +12,7 @@ import re
 import subprocess
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -125,41 +125,62 @@ def _open_prs(reading: Mapping[str, Any]) -> dict[int, dict[str, Any]] | None:
     return {int(p["number"]): p for p in prs["open"] if isinstance(p, dict) and isinstance(p.get("number"), int)}
 
 
-def ref_open(ref: Ref, readings: Mapping[str, Any]) -> bool | None:
+def _after(part: Any, since: datetime | None) -> bool:
+    """A reading part (`prs`, `ledger`, `boards`) taken after `since`; any where `since` is None. One with no readable
+    `at` is never newer (review of #5164): a send it predates cannot be read closed from it."""
+    if since is None:
+        return True
+    at = part.get("at") if isinstance(part, Mapping) else None
+    try:
+        t = datetime.fromisoformat(str(at)) if at else None
+    except ValueError:
+        return False
+    if t is None:
+        return False
+    return (t if t.tzinfo else t.replace(tzinfo=UTC)) > since
+
+
+def ref_open(ref: Ref, readings: Mapping[str, Any], since: datetime | None = None) -> bool | None:
     """Whether `ref` is still open in the host agent's readings (§4.9b *What closes them*): a board line while it is
     on an open board undecided, an entry while its repo's ledger lists it, a PR while its repo's reading lists it
     open. None where no reading answers (a repo not registered, a reading in error): unknown, which closes nothing.
-    A gap key is never closed by a reading (True)."""
+    A gap key is never closed by a reading (True). With `since` (the note's send), a reading taken before it never
+    reads the ref closed (None): the send was checked live, so a ref filed or opened since that reading is not yet
+    in it (review of #5164)."""
     if ref.kind == "gap":
         return True
     named = by_name(readings)
     if ref.kind == "board":
         # a board key names its line on whichever board holds it, so it is closed only when every registered repo's
-        # board was read and none lists it open; one board unread leaves it unknown (review of #5164)
+        # board was read after the send and none lists it open; one board unread leaves it unknown (review of #5164)
         unread = False
         for r in named.values():
             keys = _board_open_keys(r)
-            if keys is None:
-                unread = True
-            elif ref.key in keys:
+            if keys is not None and ref.key in keys:
                 return True
+            if keys is None or not _after(r.get("boards"), since):
+                unread = True
         return None if unread or not named else False
     r = named.get(str(ref.repo))
     if r is None:
         return None
     if ref.kind == "entry":
         ids = _entry_ids(r)
-        return None if ids is None else ref.key in ids
+        if ids is None:
+            return None
+        return True if ref.key in ids else (False if _after(r.get("ledger"), since) else None)
     prs = _open_prs(r)
-    return None if prs is None else int(ref.key) in prs
+    if prs is None:
+        return None
+    return True if int(ref.key) in prs else (False if _after(r.get("prs"), since) else None)
 
 
-def refs_closed(refs: Iterable[str], readings: Mapping[str, Any]) -> bool:
+def refs_closed(refs: Iterable[str], readings: Mapping[str, Any], since: datetime | None = None) -> bool:
     """Every ref a `watch` or `fyi` note names has closed in the readings (§4.9b *What closes them*): each that is not
     a gap key read closed, and at least one such — a note of gap keys alone is closed only by its days. A ref no
-    reading answers keeps it open."""
+    reading answers, or one only a reading older than `since` (the note's send) misses, keeps it open."""
     parsed = [p for p in (parse(r) for r in refs) if p is not None and p.kind != "gap"]
-    return bool(parsed) and all(ref_open(p, readings) is False for p in parsed)
+    return bool(parsed) and all(ref_open(p, readings, since) is False for p in parsed)
 
 
 # -- the watch's digest (§4.9b *Woken by the home*, §6 rule 3 `watch`) --------------------------------------------

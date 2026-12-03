@@ -4894,7 +4894,7 @@ class TickMixin:
         if held["work"] != "on":
             filing = self._filing_answers(s)
             return {"by": "watch", "filing": filing} if filing else None
-        digest = director_work.watch_digest(self._repos, [e.id for e in s.inbox if not e.closed_reason])
+        digest = self._watch_digest(s)
         seen = s.watch_seen if isinstance(s.watch_seen, dict) else {}
         # `since` is the watch fill the cause is read after, so a cause raised after a fill never matches the entry
         # `seat_filled` keeps for that fill, which would block it until the next (review of #5164)
@@ -4916,6 +4916,11 @@ class TickMixin:
         if every is not None and now - last >= every and digest != seen.get("digest"):
             return cause
         return None
+
+    def _watch_digest(self, s: Session) -> str:
+        """The digest of what the director's watch reads now (`director_work.watch_digest`): the readings and the
+        seat's open mail."""
+        return director_work.watch_digest(self._repos, [e.id for e in s.inbox if not e.closed_reason])
 
     async def _director_work_pass(self, s: Session) -> bool:
         """`director.work` on the director seat's record (§4.8, §4.9b *On by the person's choice*, TD-1934): the `work`
@@ -4957,15 +4962,17 @@ class TickMixin:
             if e.kind != "note" or e.closed_reason or str(e.from_) not in directors:
                 continue
             refs = e.abouts or ([e.about] if e.about else [])
+            # closed only from a reading taken after the send, which was checked live (review of #5164)
+            sent = _parse(e.at) if e.at else None
             if e.shows == "watch":
                 if not work:
                     closing.append((e.id, "work_off"))
-                elif director_work.refs_closed(refs, self._repos):
+                elif director_work.refs_closed(refs, self._repos, sent):
                     closing.append((e.id, "refs_closed"))
             elif e.shows == "fyi":
                 if e.at and now - _parse(e.at) >= timedelta(days=director_work.FYI_DAYS):
                     closing.append((e.id, "aged"))
-                elif director_work.refs_closed(refs, self._repos):
+                elif director_work.refs_closed(refs, self._repos, sent):
                     closing.append((e.id, "refs_closed"))
             elif e.shows == "recommend" and e.joins:
                 if e.joins.startswith("m-"):
@@ -4973,7 +4980,7 @@ class TickMixin:
                     gone = q is None or not q.open
                 else:
                     gone = (p := director_work.parse(e.joins)) is not None and director_work.ref_open(
-                        p, self._repos
+                        p, self._repos, sent
                     ) is False
                 if gone:
                     closing.append((e.id, "question_closed"))
@@ -5350,6 +5357,10 @@ class TickMixin:
             said = f"{said}\n{await self._director_reads(s, cause or {})}"
         if cause and any(e.id == cause.get("ask") and e.handed_entry for e in s.inbox):
             cause = None  # an entry the person handed it fills the seat while it owes, as any seat's (TD-218)
+        # the watch fill stamps what it watches at the fill, never the digest its due was first set on: a due that
+        # waited (the seat running, held, paused) would leave the next interval due with nothing changed since this
+        # fill (§4.9b *Woken by the home*, review of #5164)
+        seen_now = self._watch_digest(s) if cause and cause.get("by") == "watch" and "seen" in cause else None
         await self._replay(
             s, "fill", mark={"for": "seat_due"} if said else None, closing=said, keep_mail=True, **on_login
         )
@@ -5360,7 +5371,7 @@ class TickMixin:
             if cause.get("by") == "watch" and "seen" in cause:
                 # the watch fill's digest, and the one before it, which a depth-refused send puts back (TD-1934)
                 was = (s.watch_seen or {}).get("digest") if isinstance(s.watch_seen, dict) else None
-                new.watch_seen = {"at": now_iso(), "digest": cause["seen"], "was": was}
+                new.watch_seen = {"at": now_iso(), "digest": seen_now, "was": was}
             self._save(new)
 
     async def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:
