@@ -2,17 +2,18 @@
  "id": "TD-2607",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2607",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-2607-mark-unbuilt",
  "pr": 5169,
- "entered_at": "2026-12-03T20:46:12Z",
+ "entered_at": "2026-12-03T20:51:14Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "e9385c0860b45b27283a38c5df1869700c7a35a7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e9385c0860b45b27283a38c5df1869700c7a35a7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +120,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T20:46:12Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at e9385c086. Done-when is met: both \u00a74.4 passages are marked designed, not built and cite TD-2602 with the build that makes each true (TD-2588, TD-2603, TD-2589). Checked against the code at that head: _push_records builds, serialises and compares every view when a subscriber is there; _queue_pass runs on every home tick and its queue event, and agent_rank.py's two sends, carry the reading whole; the UI drops it and asks (app.py's queue handler). No other design passage states either behaviour as built; the history line and the archive are accurate. I confirm the first read's two wording findings and raise no new one, neither blocking: (1) 4.4:3163-3164, the span marked unbuilt takes in the press deriving the reading in its own call, which is built (agent_inbox.py _applying_push calls _queue_pass), so 'today every tick derives the reading' leaves the press out; (2) 4.4:33-34, 'today every push with a subscriber builds every record' is narrower than true for TD-2603's half: _report_home and _push_intent run before the subscriber check and serialise every record with none subscribed.",
+   "by": "ao-shiftlead-second-read-td-2607",
+   "to": "fact-check",
+   "head": "e9385c0860b45b27283a38c5df1869700c7a35a7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2607",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T20:47:29Z",
+    "ended": "2026-12-03T20:51:14Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 612567,
+      "cache_write": 69205,
+      "input": 18,
+      "output": 4707,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7728
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:51:14Z"
   }
  ],
  "intent": null,
