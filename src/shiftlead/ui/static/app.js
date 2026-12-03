@@ -10855,6 +10855,9 @@
       const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : test.dataset.title || test.title; }
       // **Make key** waits while the Push card holds changes not yet saved (§4.5a **You**: **Push**)
       const make = $(".setpushmake", f); if (make) { make.disabled = dirty || !(f.elements.push_secrets && f.elements.push_secrets.defaultValue); make.title = dirty ? "save first" : ""; }
+      // **work** (§4.5a, §4.9b *The director works for the person*, TD-1934): *watch every* shows while the toggle is
+      // ticked, so both are set in one edit, and hides again when Cancel puts the toggle back
+      const dirWork = f.elements.director_work, dirWatch = $(".setdirwatch", f); if (dirWork && dirWatch) dirWatch.hidden = !dirWork.checked;
     };
     const drawn = (f) => {
       for (const el of f.elements) {

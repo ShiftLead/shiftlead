@@ -12,6 +12,7 @@ import re
 import subprocess
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,9 @@ SHOWS = ("fyi", "watch", "recommend", "done")
 SHOWS_HOME = ("act", "digest")
 # an `fyi` note closes this long after it was sent, its refs open or not (§4.9b *What closes them*)
 FYI_DAYS = 7
+# a gap the director asked about is not asked again for this long, its ask kept in the seat's outbox as long (§4.9b
+# *A gap*, §4.7 *already asked*)
+ASKED_FOR = timedelta(days=30)
 # a director `ask`'s last answer, the one that does nothing, known by its label (§4.9b *a decision*)
 NOT_NOW = "Not now"
 
@@ -64,6 +68,11 @@ def abouts(about: Any) -> list[str]:
     """`--about` as the RPC takes it, one ref or a list, each stripped, empty ones dropped, each once in order."""
     raw = [about] if isinstance(about, str) else list(about or [])
     return list(dict.fromkeys(str(a).strip() for a in raw if str(a or "").strip()))
+
+
+def gap_ask(e: Any) -> bool:
+    """A mail entry about a gap key: one of its `--about`s (its `abouts`, else its `about`) is `<repo>#gap:<slug>`."""
+    return any((p := parse(a)) is not None and p.kind == "gap" for a in (getattr(e, "abouts", None) or [e.about]))
 
 
 def not_now_last(answers: Iterable[str]) -> bool:
@@ -125,15 +134,16 @@ def ref_open(ref: Ref, readings: Mapping[str, Any]) -> bool | None:
         return True
     named = by_name(readings)
     if ref.kind == "board":
-        seen = False
+        # a board key names its line on whichever board holds it, so it is closed only when every registered repo's
+        # board was read and none lists it open; one board unread leaves it unknown (review of #5164)
+        unread = False
         for r in named.values():
             keys = _board_open_keys(r)
             if keys is None:
-                continue
-            seen = True
-            if ref.key in keys:
+                unread = True
+            elif ref.key in keys:
                 return True
-        return False if seen else None
+        return None if unread or not named else False
     r = named.get(str(ref.repo))
     if r is None:
         return None

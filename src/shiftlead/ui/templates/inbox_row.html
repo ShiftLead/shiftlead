@@ -588,7 +588,14 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {% macro director_says(e) -%}
 {%- if e.shows == "recommend" %}<div class="st dflt recommends director">The director recommends: {{ e.text }}</div>{% endif -%}
 {%- endmacro %}
+{#- a director recommendation joined to this question (`director_joins`, TD-1934): drawn under it, never counted -#}
+{% macro director_recommends(e) -%}
+{%- for r in e.director_recommends or () %}
+<div class="st dflt recommends director" data-msg="{{ r.id }}">The director recommends: {{ r.text }}</div>
+{%- endfor %}
+{%- endmacro %}
 {% macro recommends(e) -%}
+{{- director_recommends(e) }}
 {%- if e.passed_up and e.recommend and e.recommend.text and not passed_question(e) %}
 <div class="st dflt recommends" title="passed up to you by {{ e.recommend.by }}: its recommendation, not the asker's">{{ e.passer_name or e.recommend.by }} recommends: {{ e.recommend.text }}</div>
 {%- endif %}
@@ -1213,6 +1220,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- for r in e.replies %}
 <div class="st boardreply">{{ r.by }}, {{ r.date }}: {{ md(r.text, origin, inline=True) }}</div>
 {%- endfor %}
+{{- director_recommends(e) }}
 {%- elif e.lead is defined %}
 {%- if not card_whole(mode, e) %}{{ subj(e) }}{% endif %}
 <div class="body md{% if card_whole(mode, e) %} sentence{% endif %}">{{ md(e.lead, origin) }}</div>
@@ -1229,6 +1237,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- for r in e.replies %}
 <div class="st boardreply">{{ r.by }}, {{ r.date }}: {{ md(r.text, origin, inline=True) }}</div>
 {%- endfor %}
+{{- director_recommends(e) }}
 {%- else %}
 <div class="body">{{ e.body or e.text }}</div>
 {%- endif %}

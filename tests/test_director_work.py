@@ -4,13 +4,16 @@
 
 from __future__ import annotations
 
+import subprocess
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
+from _v3board import ref_of, write_board
 from conftest import park_ticks
 from design_doc import section
 
-from sessionorc import director_work, reports, workorders
+from sessionorc import director_work, ledger, reports, workorders
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import FILL_CEILING, RpcError
 from sessionorc.client import AgentError, LocalClient
@@ -37,7 +40,11 @@ def _reading(prs=(), entries=(), lines=(), at="2026-12-03T10:00:00Z") -> dict:
                 "at": at,
                 "open": [{"number": n, "head": h, "checks": "green", "prechecked": True} for n, h in prs],
             },
-            "ledger": {"at": at, "entries": [{"id": i} for i in entries], "path": "docs/ledger"},
+            "ledger": {
+                "at": at,
+                "entries": [{"id": i, "status": "open"} if isinstance(i, str) else i for i in entries],
+                "path": "docs/ledger",
+            },
             "boards": {
                 "today": at[:10],
                 "boards": [{"root": "/r/shiftlead", "items": [{"key": k, "kind": kind, **x} for k, kind, x in lines]}],
@@ -359,3 +366,213 @@ async def test_person_questions_are_the_director_seats_read_alone(agent, tmp_pat
             await agent.rpc_inbox(caller=d, person_questions=True)
         for sid in (d, w):
             await person.call("kill", id=sid)
+
+
+# -- the review of #5164: each finding's test -------------------------------------------------------------------
+
+
+def test_a_board_key_closes_only_once_every_repos_board_was_read():
+    """Finding 2: a board key names its line on whichever board holds it, so one repo's board unread leaves it
+    unknown — never closed because another repo's board was read."""
+    r = _reading(lines=[("board:00000001", "act", {})])
+    other = {"/r/other": {"name": "other", "root": "/r/other", "boards": {"error": "unreadable"}}}
+    assert director_work.ref_open(director_work.parse("board:00000009"), r) is False, "every board read"
+    assert director_work.ref_open(director_work.parse("board:00000009"), {**r, **other}) is None
+    assert director_work.ref_open(director_work.parse("board:00000001"), {**r, **other}) is True
+    assert not director_work.refs_closed(["board:00000009"], {**r, **other})
+    absent = {"/r/other": {"name": "other", "root": "/r/other"}}
+    assert director_work.ref_open(director_work.parse("board:00000009"), {**r, **absent}) is None
+
+
+def test_the_digest_sees_an_entrys_status_and_the_ledger_reading_carries_it():
+    """Finding 5: the ledger reading's entries carry `status`, and a Status change is a change to the watch."""
+    one = _reading(entries=[{"id": "TD-1", "status": "open"}])
+    two = _reading(entries=[{"id": "TD-1", "status": "resolved"}])
+    assert director_work.watch_digest(one, []) != director_work.watch_digest(two, [])
+    text = (
+        "## TD-1: A thing\n\n**Priority:** Low\n**Type:** debt\n**Added:** 2026-12-01\n**Owner:** grinder\n"
+        "**Kind:** build\n**Status:** Open\n\n**Why:** x\n"
+    )
+    assert [(e["id"], e["status"]) for e in ledger.entries(text)] == [("TD-1", "open")]
+
+
+def _git(*args: str, cwd: Path) -> None:
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
+OPEN_LINE = "- [ ] act 2026-10-01 (session n/a) — **Rotate the token.** Context: TD-1. Due: 2026-10-02."
+DECIDED_LINE = (
+    "- [ ] decide 2026-10-01 (session n/a) — **Keep the backup?** Context: TD-1. Due: 2026-10-02. "
+    "Answers: keep | drop. Decided: keep (2026-10-03)."
+)
+
+
+@pytest.fixture
+def origin_repo(tmp_path):
+    """A repo checked out from a real origin: TD-1 open and TD-2 archived in a split ledger, a board with one open
+    line and one decided — what `director_work.live` reads at the send, fetched now."""
+    origin, seed, clone = tmp_path / "origin.git", tmp_path / "seed", tmp_path / "shiftlead"
+    _git("init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp_path)
+    _git("clone", "-q", str(origin), str(seed), cwd=tmp_path)
+    _git("config", "user.email", "t@t", cwd=seed)
+    _git("config", "user.name", "t", cwd=seed)
+    led = seed / "docs" / "ledger"
+    (led / "archive").mkdir(parents=True)
+    (led / "TD-1.md").write_text("## TD-1: Open\n\n**Status:** Open\n")
+    (led / "archive" / "TD-2.md").write_text("## TD-2: Closed\n\n**Status:** Resolved\n")
+    write_board(seed, "\n".join(["# User Attention Board", "", "## Needs the user", "", OPEN_LINE, DECIDED_LINE, ""]))
+    _git("add", "-A", cwd=seed)
+    _git("commit", "-qm", "first", cwd=seed)
+    _git("push", "-q", "origin", "main", cwd=seed)
+    _git("clone", "-q", str(origin), str(clone), cwd=tmp_path)
+    named = {"shiftlead": {"name": "shiftlead", "root": str(clone), "ledger": {"path": "docs/ledger"}}}
+    return clone, named
+
+
+def test_the_live_read_at_the_send_reads_origin_and_the_forge(origin_repo, monkeypatch):
+    """Finding 7: `director_work.live` itself, with no fixture in its place — an entry and a board line from origin
+    fetched now, a PR from the forge, and a gap key only where its repo is registered and checked out here."""
+    clone, named = origin_repo
+    here = [str(clone)]
+
+    def state(ref: str, where=here, repos=named) -> tuple[str, str]:
+        return director_work.live(director_work.parse(ref), repos, where)
+
+    assert state("shiftlead#TD-1") == ("open", "")
+    assert state("shiftlead#TD-2") == ("closed", "archived")
+    assert state("shiftlead#TD-3") == ("unknown", "")
+    assert state(ref_of(OPEN_LINE)) == ("open", "")
+    assert state(ref_of(DECIDED_LINE)) == ("closed", "done or decided")
+    assert state("board:0badf00d") == ("unknown", "")
+    monkeypatch.setattr(reports, "pr_state_row", lambda root, n: {"state": "merged"} if n == 7 else None)
+    assert state("shiftlead#7") == ("closed", "merged")
+    assert state("shiftlead#8") == ("unknown", "")
+    # a gap key: its repo registered and checked out on the home's host, else unknown
+    assert state("shiftlead#gap:no-check") == ("open", "")
+    assert state("shiftlead#gap:no-check", where=[]) == ("unknown", ""), "registered, checked out elsewhere"
+    assert state("far#gap:no-check") == ("unknown", ""), "not registered"
+    assert state("shiftlead#TD-1", where=[]) == ("unknown", ""), "an entry of a repo not checked out here"
+
+
+async def test_a_gap_key_in_a_repo_not_checked_out_here_is_refused_by_the_real_read(agent, tmp_path):
+    """Finding 7: the refusal through `ao msg` with the live read as built — the home's host checks out no repo."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        _work(True)
+        await agent._director_work_pass(agent.sessions[d])
+        agent._repos = _reading()
+        with pytest.raises(RpcError, match="unknown about: shiftlead#gap:x"):
+            await _send(agent, d, text="Nobody filed this.", shows="fyi", about="shiftlead#gap:x")
+        with pytest.raises(RpcError, match="unknown about: far#gap:x"):
+            await _send(agent, d, text="Nobody filed this.", shows="fyi", about="far#gap:x")
+        await person.call("kill", id=d)
+
+
+async def test_a_done_note_closes_its_wait_on_the_thread(agent, tmp_path, live):
+    """Finding 1: `--shows done --reply-to <the wait>` closes the wait and itself, on the wait's thread; one naming
+    no open wait of the seat's is refused."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        _work(True)
+        await agent._director_work_pass(agent.sessions[d])
+        agent._repos = _reading(entries=["TD-1"])
+        wait = await _send(agent, d, text="It waits on the review.", shows="watch", about="shiftlead#TD-1")
+        with pytest.raises(RpcError, match="ends one of your open waits"):
+            await _send(agent, d, text="Done.", shows="done", about="shiftlead#TD-1")
+        with pytest.raises(RpcError, match="ends one of your open waits"):
+            await _send(agent, d, text="Done.", shows="done", reply_to="m-none")
+        done = await _send(agent, d, text="The review passed: nothing waits.", shows="done", reply_to=wait["id"])
+        assert done["root"] == wait["id"] and done["abouts"] == ["shiftlead#TD-1"]
+        left = {e.id for e in agent.person_inbox}
+        assert wait["id"] not in left and done["id"] not in left, "both closed, drawn nowhere"
+        sent = {e.id: e for e in agent.sessions[d].outbox}
+        assert sent[wait["id"]].closed_reason == "done"
+        with pytest.raises(RpcError, match="ends one of your open waits"):
+            await _send(agent, d, text="Again.", shows="done", reply_to=wait["id"])
+        await person.call("kill", id=d)
+
+
+async def test_a_watch_cause_after_a_fill_is_never_that_fills(agent, tmp_path):
+    """Finding 3: an at-once cause that comes after a watch fill stamped `watch_seen` is due at once, whatever entry
+    `seat_filled` keeps for that fill."""
+    await park_ticks(agent)
+    now = datetime.now(UTC)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        rec = agent.sessions[d]
+        records = list(agent._graph().values())
+        _work(True)
+        agent._repos = _reading(prs=[(5, "a")])
+        first = agent._watch_cause(rec, records, now)
+        assert first["since"] is None
+        # the fill made for it: the cause kept on the record, the digest stamped
+        filled = now - timedelta(minutes=5)
+        rec.seat_filled = [{**first, "at": filled.isoformat()}]
+        rec.watch_seen = {"at": filled.isoformat(), "digest": first["seen"], "was": None}
+        assert agent._seat_due(rec, now, records) is None, "nothing new"
+        ask = MailEntry(id="m-a1", from_=d, to=[PERSON], at=filled.isoformat(), kind="ask", text="q")
+        rec.outbox.append(ask)
+        at = (now - timedelta(minutes=1)).isoformat()
+        rec.inbox.append(MailEntry(id="m-r1", from_=PERSON, to=[d], at=at, kind="reply", text="", reply_to="m-a1"))
+        for later in (now, now + timedelta(hours=2), now + timedelta(hours=24)):
+            due = agent._seat_due(rec, later, records)
+            assert due is not None and due["by"] == "watch" and due["since"] == filled.isoformat()
+        await person.call("kill", id=d)
+
+
+async def test_already_asked_holds_thirty_days_past_the_mails_twelve_hours(agent, tmp_path, live):
+    """Finding 4: the director's ask about a gap is kept in its outbox thirty days — dismissed or answered, its
+    outcome reported — so *already asked* refuses the same gap, and `ao inbox --sent` lists it, all month."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        rec = agent.sessions[d]
+        _work(True)
+        await agent._director_work_pass(rec)
+        at = datetime.now(UTC) - timedelta(hours=13)
+        ask = MailEntry(id="m-g", from_=d, to=[PERSON], at=at.isoformat(), kind="ask", text="File this?",
+                        about="shiftlead#gap:x")  # fmt: skip
+        ask.abouts = ["shiftlead#gap:x"]
+        ask.closed_reason, ask.closed_at = "replied", at.isoformat()
+        ask.outcome = {"state": "dropped", "text": "Not now", "at": at.isoformat()}  # its outcome reported
+        now = datetime.now(UTC)
+        assert agent._keep(ask, now, inbox=False), "13 h after it closed: kept"
+        assert not agent._keep(ask, now + timedelta(days=30), inbox=False), "past thirty days: pruned"
+        plain = MailEntry(id="m-p", from_=d, to=[PERSON], at=at.isoformat(), kind="ask", text="Go?",
+                          about="shiftlead#TD-1")  # fmt: skip
+        plain.closed_reason, plain.closed_at = "replied", at.isoformat()
+        plain.outcome = dict(ask.outcome)
+        assert not agent._keep(plain, now, inbox=False), "an ask about no gap keeps the mail's window"
+        rec.outbox.append(ask)
+        with pytest.raises(RpcError, match="already asked: m-g"):
+            await _send(
+                agent, d, kind="ask", text="File this?", about="shiftlead#gap:x",
+                answers=["File it (default) — I file it", "Not now — nothing is filed"],
+            )  # fmt: skip
+        await person.call("kill", id=d)
+
+
+def test_a_recommend_draws_under_its_question_and_a_board_key_note_on_its_lines_card():
+    """Finding 6: a `recommend` leaves its own place and is drawn under the question it joins
+    — a seat's ask by its id, a `decide` line by its key — wherever that row is; a note about a board line takes
+    that line's home; either, where its question or line is drawn nowhere, keeps its own (the Inbox)."""
+    card = {"home": "queue", "on_card": "card-7", "on_row": "shiftlead#TD-7", "mentions": [], "tied": None}
+    inbox = {"home": "inbox", "on_card": "", "on_row": "", "mentions": [], "tied": None}
+    ask = {"id": "m-q", "kind": "ask", "text": "Which?", **card}
+    line = {"id": "board:/r:1", "row": "board", "key": "board:0000000b", "kind": "decide", **card}
+    fyi_line = {"id": "board:/r:2", "row": "board", "key": "board:0000000c", "kind": "act", **inbox}
+    rec_q = {"id": "m-1", "kind": "note", "shows": "recommend", "joins": "m-q", "text": "Take A.", **inbox}
+    rec_l = {"id": "m-2", "kind": "note", "shows": "recommend", "joins": "board:0000000b", "text": "Take B.", **inbox}
+    rec_gone = {"id": "m-3", "kind": "note", "shows": "recommend", "joins": "m-gone", "text": "Take C.", **inbox}
+    on_line = {"id": "m-4", "kind": "note", "shows": "fyi", "abouts": ["board:0000000b"], "text": "Seen.", **inbox}
+    on_inbox_line = {"id": "m-5", "kind": "note", "shows": "watch", "abouts": ["board:0000000c"], **card}
+    out = {"needs": [ask, line, fyi_line], "fyi": [rec_q, rec_l, rec_gone, on_line, on_inbox_line], "snoozed": []}
+    ui_queue.director_joins(out)
+    assert ask["director_recommends"] == [{"id": "m-1", "text": "Take A."}]
+    assert line["director_recommends"] == [{"id": "m-2", "text": "Take B."}]
+    assert [e["id"] for e in out["fyi"]] == ["m-3", "m-4", "m-5"], "a joined recommend is drawn only under it"
+    assert (rec_gone["home"], on_line["home"], on_line["on_card"]) == ("inbox", "queue", "card-7")
+    assert on_line["tied"] == {"by": "about", "ref": "board:0000000b"}
+    assert (on_inbox_line["home"], on_inbox_line["on_card"]) == ("inbox", ""), "its line is in the Inbox"

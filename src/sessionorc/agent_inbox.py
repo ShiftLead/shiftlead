@@ -19,6 +19,7 @@ from typing import Any
 from sessionorc import (
     adapters,
     agent_common,
+    director_work,
     hosts,
     ledgerboard,
     mail,
@@ -1990,6 +1991,10 @@ class InboxMixin:
             return True
         if not inbox and e.source and _parse(e.at) + mail.SOURCED_RETENTION > now:
             return True  # a sourced reply, in its sender's outbox (§4.9b): what `inbox --sent` reads
+        if not inbox and e.kind == "ask" and director_work.gap_ask(e) and _parse(e.at) + director_work.ASKED_FOR > now:
+            # the director's ask about a gap, in its outbox for thirty days: what *already asked* and `inbox --sent`
+            # read (§4.9b *A gap*, §4.7; review of #5164)
+            return True
         since = e.expired_at or e.closed_at or (e.read_at if inbox else e.at)
         replied = (e.outcome or {}).get("replied")
         if isinstance(replied, dict) and replied.get("at"):

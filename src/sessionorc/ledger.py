@@ -687,6 +687,8 @@ def entries(
             "id": m.group(1),
             "title": read["title"],
             "priority": _word(fields.get("priority", "")),
+            # its Status line's first word, which the director's watch digests (§4.9b *Woken by the home*, TD-1934)
+            "status": _word(fields.get("status", "")),
             "owner": _word(fields.get("owner", "")),
             "kind": _word(fields.get("kind", "")),
             "type": entry_type(fields.get("type")),

@@ -384,8 +384,8 @@ class MailMixin:
                 to = [self._address(await self._question_seat(team=team, repo=repo))]
             self._no_pr_to_a_fact_check_seat(kind, pr, to)
             about, extra = await self._director_checks(sender, to, kind, about, shows, reply_to, answers, outcome)
-            if str(extra.get("joins") or "").startswith("m-"):
-                reply_to = None  # a recommend's join, never a reply in the sender's inbox (§4.9b)
+            if str(extra.get("joins") or "").startswith("m-") or extra.get("ends"):
+                reply_to = None  # a recommend's join or a done note's wait, never a reply in the sender's inbox (§4.9b)
             said = await self._checks_at_ask(sender, kind, pr)
             to, routed = self._route_around(sender, to, kind, pr, reply_to, thread)
             if routed and pr is not None:
@@ -429,6 +429,11 @@ class MailMixin:
                 if extra and str(e).startswith(mail.PERSON_FULL_LEAD):
                     self._watch_refused(sender)
                 raise
+            if extra.get("ends") and result.get("entry", {}).get("id"):
+                # a done note ends its wait on the thread (§4.9b *a wait*): the wait and the note close, drawn nowhere
+                at = now_iso()
+                for mid in (str(extra["ends"]), str(result["entry"]["id"])):
+                    self._close_director_note(mid, "done", at)
         except RpcError as e:
             if key:
                 self._remember_nonce(key, (None, e))
@@ -514,6 +519,29 @@ class MailMixin:
             return first, {}  # an outcome report closes a debt: it is no item (§4.10 *Outcomes*)
         if shows is not None and (kind != "note" or shows not in director_work.SHOWS):
             raise RpcError(f"--shows is {', '.join(director_work.SHOWS)} on a note (design §4.9b, §4.7)")
+        if shows == "done":
+            # a done note ends one of the seat's open waits, named by --reply-to, on its thread, its refs unread
+            # (§4.9b *a wait*): its --about is the wait's where it names none
+            wait = next(
+                (
+                    e
+                    for e in self.person_inbox
+                    if e.id == reply_to and e.from_ == self._address(me) and e.shows == "watch" and not e.closed_reason
+                ),
+                None,
+            )
+            if wait is None:
+                raise RpcError(
+                    "a done note ends one of your open waits: --reply-to <the watch note's id>, from "
+                    "`ao inbox --sent` (design §4.9b *a wait*)"
+                )
+            return (refs or wait.abouts or [wait.about])[0], {
+                "abouts": refs or list(wait.abouts or [wait.about]),
+                "shows": "done",
+                "joins": None,
+                "ends": wait.id,
+                "root": wait.root or wait.id,
+            }
         if not refs:
             raise RpcError(
                 "the director's sends to the person name what they are about: --about board:<key>, <repo>#TD-n, "
@@ -534,7 +562,7 @@ class MailMixin:
         mine = [e for e in self.person_inbox if e.from_ == self._address(me) and not e.closed_reason]
         mine = [e for e in mine if e.kind in ASK_KINDS and e.open or e.kind == "note"]
         same = [e for e in mine if e.kind == kind and e.shows == shows and (e.abouts or [e.about])[:1] == refs[:1]]
-        if same and shows != "done":
+        if same:
             raise RpcError(f"already open: {same[0].id} (design §4.9b *One open copy*)", open=same[0].id)
         if kind == "ask" and parsed[0] is not None and parsed[0].kind == "gap":
             month = datetime.now(UTC) - timedelta(days=30)
@@ -548,8 +576,7 @@ class MailMixin:
         joins = None
         if shows == "recommend":
             joins = self._recommend_joins(refs[0], reply_to)
-        if shows != "done":
-            await self._refs_live(refs, [p for p in parsed if p is not None])
+        await self._refs_live(refs, [p for p in parsed if p is not None])
         return refs[0], {"abouts": refs, "shows": shows, "joins": joins}
 
     def _recommend_joins(self, first: str, reply_to: str | None) -> str:
@@ -2001,7 +2028,7 @@ class MailMixin:
             about = _claim_about(me)
         # -- land it ----------------------------------------------------------------------------------
         mid = "m-" + secrets.token_hex(6)
-        root = root or mid
+        root = root or (director or {}).get("root") or mid  # a done note joins its wait's thread (§4.9b)
         at = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
         entry = MailEntry(
             id=mid, from_=sender, to=list(named), at=at, kind=kind, text=text, about=about, reply_to=reply_to, root=root

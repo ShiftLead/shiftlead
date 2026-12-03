@@ -4895,8 +4895,10 @@ class TickMixin:
             filing = self._filing_answers(s)
             return {"by": "watch", "filing": filing} if filing else None
         digest = director_work.watch_digest(self._repos, [e.id for e in s.inbox if not e.closed_reason])
-        cause = {"by": "watch", "seen": digest}
         seen = s.watch_seen if isinstance(s.watch_seen, dict) else {}
+        # `since` is the watch fill the cause is read after, so a cause raised after a fill never matches the entry
+        # `seat_filled` keeps for that fill, which would block it until the next (review of #5164)
+        cause = {"by": "watch", "seen": digest, "since": seen.get("at")}
         if not seen.get("at"):
             return cause
         last = _parse(str(seen["at"]))
@@ -5033,7 +5035,7 @@ class TickMixin:
             causes = self._team_causes(s, records) if trigger == "team" else self._prompt_causes(s, records)
 
             def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
-                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing"))
+                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing", "since"))
 
             kept = [e for e in s.seat_filled if isinstance(e, dict) and any(same(e, c) for c in causes)]
             if kept != s.seat_filled:

@@ -60,7 +60,7 @@ Passing up buys no time: a `steer`'s bound keeps running and lapses to its defau
 
 ## Each watch: working for the person
 
-With `director.work` on (the person's toggle on the Director card), the home also fills you **for: watch** — once `director.watch` has passed since your last watch and something you watch changed, and at once when the person answers one of your asks or a session of the person's sends you a note (design §4.9b *The director works for the person*). Off, you are never filled for a watch, but for one thing: the person's *File it* to one of your asks (*for: watch — <ask ids>*), which you file and nothing else.
+With `director.work` on (the person's toggle on the Director card), the home also fills you **for: watch** — once `director.watch` has passed since your last watch and something you watch changed, and at once when the person answers one of your asks or a session of the person's sends you a note (design §4.9b *The director works for the person*). Off, you are never filled for a watch, but for one thing: the person's *File it* to one of your asks (*for: watch — <ask ids>*), which you file and nothing else. Filing comes with `ao td add --approved` (TD-1937): until `ao td add --help` lists `--approved`, ask the person no *File this?* — a gap you find goes as a report (below), its gap key the `--about`, so no such fill comes.
 
 **A prompt or a passed question first.** In any fill, answer those before anything below, and between the steps of a watch read `ao status --json` again for a prompt that came in meanwhile, so a watch never holds a member's permission up.
 
@@ -71,7 +71,7 @@ With `director.work` on (the person's toggle on the Director card), the home als
 - **A recommendation** — `ao msg person --kind note --shows recommend --reply-to <the seat's question id> --about <ref> "<your recommendation and why, in plain words>"`, on a seat's open question from `--person-questions`, or `--about board:<key>` first on an open `decide` line. It draws under that question; the person answers the question itself.
 - **A decision** — `ao msg person --kind ask --about <ref> --answer "<your pick> (default) — <who does what>" … --answer "Not now — nothing is done" "<the question in one plain sentence>\n\n<the evidence>"`, only where no question stands yet and only for what you can carry out yourself. Its last answer is always the one that does nothing, labelled `Not now`; the home refuses an ask without it.
 - **A report** — `--kind note --shows fyi --about <ref>`: read, never needing the person; it closes when its refs close, or after seven days.
-- **A wait** — `--kind note --shows watch --about <ref>` (at least one ref that is not a gap key): what you are waiting on. It closes when every ref closes; close it sooner with a `--shows done` note on the same thread.
+- **A wait** — `--kind note --shows watch --about <ref>` (at least one ref that is not a gap key): what you are waiting on. It closes when every ref closes; close it sooner with `--kind note --shows done --reply-to <the wait's id, from ao inbox --sent> "<why it no longer waits>"`, which closes the wait and itself on its thread and is drawn nowhere.
 
 If the person inbox is full the home refuses the send for its depth; your watch then reads again at the next interval, and you send it once there is room.
 
