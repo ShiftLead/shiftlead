@@ -290,7 +290,9 @@ def _login_tree(
             offer = _ask(ad, "models", None, Path(str(e.get("folder", ""))).expanduser(), plan)
             acct = accounts[key] = {
                 "key": key,
-                "label": (data["accounts"].get(key) or {}).get("label"),
+                "label": (data["accounts"].get(key) or {}).get("label"),  # its own, the one ✎ edits
+                # as `ao` names it (§4.2b): its own, else its login's while it is that login's own account
+                "label_shown": logins.label_of(data, key, account=True),
                 "plan": plan,
                 "billing": e.get("billing") or (ident.get("billing") if ident else None),
                 "models": offer if isinstance(offer, dict) else {"families": [], "default": None, "unconfirmed": True},
@@ -313,7 +315,7 @@ def _write_moves(moves: Mapping[str, str], read: Mapping[str, str | None], home:
             e = data["logins"].get(n)
             if e is not None and e.get("account") == read.get(n):
                 e["account"] = key
-                done.append(f"{n} joined {key}")
+                done.append(f"{logins.shown(data, n)} joined {logins.shown(data, key, account=True)}")
         return ", ".join(done) or None
 
     try:

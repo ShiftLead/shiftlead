@@ -94,6 +94,14 @@ def _login_row(
     }
 
 
+def _schedule_label(rule: Any, rows: Mapping[str, Mapping[str, Any]]) -> str | None:
+    """The label of the login a switched team's schedule names (§4.9d), from this host's login rows; None where it
+    names none or the login has no label."""
+    lk = rule.get("login") if isinstance(rule, Mapping) else None
+    label = (rows.get(str(lk)) or {}).get("label") if lk else None
+    return label if isinstance(label, str) and label else None
+
+
 def view(
     team: str,
     doc: Mapping[str, Any],
@@ -126,9 +134,12 @@ def view(
         "host": entry.get("host") if switched else None,
         "head": {**head, "most": most},
         "settings": {k: entry[k] for k in RUNNING_KEYS if entry.get(k) is not None},
+        # the login its schedule names, by its label where one is set, as the `settings` read carries it (§4.2b)
+        "login_label": _schedule_label(entry.get("schedule"), rows),
         "flow": None,
         "audits": [],
         "builtins": None,
+        "builtins_label": None,  # its built-in set's label, the `builtins_show` read's (§4.2b)
         "builtins_cannot_run": [],
         "logins": [],
         "cannot_run": None,
@@ -141,6 +152,7 @@ def view(
         repo = str(entry["repo"])
         out["no_precheck"] = f"{NO_PRECHECK.format(repo=repo)}: {NO_PRECHECK_CURE.format(repo=repo)}"
     out["builtins"] = builtinstore.repo_set(doc, str(entry["repo"]))
+    out["builtins_label"] = builtinstore.sets(doc)[out["builtins"]]["label"]
     order = [str(lk) for lk in entry.get("logins") or ()]
     on_node = str(entry.get("host") or here) != here
     if not on_node:  # a team on a node says *not checked* instead (§4.9d *The login a seat starts on*)
@@ -323,7 +335,9 @@ def builtins_view(
         "seats": seats,
         "logins": [_login_row(lk, rows, models, False, whys[lk]) if lk in rows else _unread_login(lk) for lk in order],
         "order": order,
-        "repos": [{"repo": r, "set": builtinstore.repo_set(doc, r)} for r in repos],
+        "repos": [
+            {"repo": r, "set": (s := builtinstore.repo_set(doc, r)), "set_label": every[s]["label"]} for r in repos
+        ],
         "cannot_run": cannot,
     }
 

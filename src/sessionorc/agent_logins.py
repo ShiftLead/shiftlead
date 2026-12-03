@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from sessionorc import adapters, agent_common, builtinstore, defs, logins
+from sessionorc import adapters, agent_common, agent_settings, builtinstore, logins
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError, log
 
@@ -174,6 +174,7 @@ class LoginsMixin:
         def edit(d: dict[str, Any]) -> str:
             lk, e = logins.resolve(d, str(login or ""))
             left = logins.account_of(lk, e)
+            was = logins.shown(d, left, account=True)  # its label read before the join drops its entry
             words = logins.join(
                 d,
                 lk,
@@ -190,7 +191,8 @@ class LoginsMixin:
                     for o, oe in d["logins"].items()
                     if logins.account_of(o, oe) == acct
                 }
-                emptied.update(src=left, dst=acct, metered=None if len(under) > 1 else under == {"metered"})
+                told = {left: was, acct: logins.shown(d, acct, account=True)}  # each by its label (§4.2b)
+                emptied.update(src=left, dst=acct, metered=None if len(under) > 1 else under == {"metered"}, told=told)
             return words
 
         out = await self._login_write(edit)
@@ -200,17 +202,22 @@ class LoginsMixin:
                 out["change"] += "; " + "; ".join(moved)
         return out
 
-    def _move_reserve(self, src: str, dst: str, metered: bool | None) -> list[str] | None:
+    def _move_reserve(
+        self, src: str, dst: str, metered: bool | None, told: dict[str, str] | None = None
+    ) -> list[str] | None:
         """`settings.move_reserve` on the home's `settings.yml`: one read, edit and save with no wait between, as
         the migration's is, so a `set_settings` is either read by it or lands after it; then pushed to the nodes and
-        committed as a `set_settings` write is. None where the file is absent or broken, or `src` holds none."""
+        committed as a `set_settings` write is. None where the file is absent or broken, or `src` holds none.
+        `told` names each account as its sentences tell it, by its label (§4.2b *Where it lives*); a key it lacks
+        stays bare."""
         if not settings_mod.settings_file().exists():
             return None
         doc = settings_mod.read()
         if doc is None:
             return None
         before = copy.deepcopy(doc)
-        said = settings_mod.move_reserve(doc, src, dst, metered)
+        named = told or {}
+        said = settings_mod.move_reserve(doc, src, dst, metered, lambda k: named.get(k, k))
         if said is None:
             return None
         settings_mod.save(doc)
@@ -222,7 +229,7 @@ class LoginsMixin:
 
     async def _after_reserve_move(self, before: dict[str, Any], doc: dict[str, Any]) -> None:
         await self._push_settings()
-        await self._commit_defs(defs.settings_message(before, doc), ("settings.yml",))
+        await self._commit_defs(agent_settings.settings_message(before, doc), ("settings.yml",))
 
     async def _login_pinned(self, ref: str) -> bool:
         """Whether the login `ref` names has a model pin as the file stands (False where it cannot be read)."""

@@ -143,7 +143,7 @@ def test_naming_an_account_is_refused_where_the_matches_would_disagree():
     m["claude-code:api"] = a
     with pytest.raises(logins.LoginError, match="reads the same account as claude-code:api"):
         logins.join(d, "api", "work", matches=m)
-    assert logins.join(d, "api", "paul-k", matches=m) == "claude-code:api joined claude-code:paul-k"
+    assert logins.join(d, "api", "paul-k", matches=m) == 'claude-code:api joined claude-code:paul-k (shown as "Paul")'
 
 
 def test_a_join_keeps_a_metered_logins_folder_its_accounts_alone():
@@ -165,7 +165,10 @@ def test_a_join_keeps_a_pin_its_new_account_offers_and_clears_any_other():
     fam = {"claude-code:paul-k": ["opus", "sonnet"], "claude-code:other": ["haiku"]}.get
     d = _data()
     d["logins"]["claude-code:api"]["pin"] = "sonnet"
-    assert logins.join(d, "api", "claude-code:paul-k", families=fam) == "claude-code:api joined claude-code:paul-k"
+    assert (
+        logins.join(d, "api", "claude-code:paul-k", families=fam)
+        == 'claude-code:api joined claude-code:paul-k (shown as "Paul")'
+    )
     assert d["logins"]["claude-code:api"]["pin"] == "sonnet"
     got = logins.join(d, "api", "other", families=fam)
     assert (
@@ -219,7 +222,7 @@ def test_add_names_a_folder_a_login_and_a_forgotten_folder_takes_back_its_name()
     with pytest.raises(logins.LoginError, match="takes back its name, grind"):
         logins.add(d, "claude-code", Path("/h/.claude-grind"), "work", **kw)
     assert logins.add(d, "claude-code", Path("/h/.claude-grind"), None, **kw)[1] == (
-        "claude-code:grind added back under claude-code:paul-k"
+        'claude-code:grind added back under claude-code:paul-k (shown as "Paul")'
     )
     assert d["logins"]["claude-code:grind"]["account"] == "claude-code:paul-k" and not d["forgotten"]
     with pytest.raises(logins.LoginError, match="grind is claude-code:grind's name on this host"):
@@ -238,7 +241,7 @@ def test_add_names_its_account_up_front_and_suggests_a_free_name():
     kw = {"tools": ["claude-code"], "same": _same}
     assert (
         logins.add(d, "claude-code", Path("/a"), "a", "paul-k", **kw)[1]
-        == "claude-code:a added under claude-code:paul-k"
+        == 'claude-code:a added under claude-code:paul-k (shown as "Paul")'
     )
     with pytest.raises(logins.LoginError, match="an account of gemini"):
         logins.add(d, "claude-code", Path("/b"), "b", "gemini:x", **kw)
@@ -338,7 +341,9 @@ async def test_the_verbs_are_the_persons_and_refused_before_the_switch(agent, tm
             for m, k in calls.items():
                 with pytest.raises(AgentError, match="ao-repo-worker cannot"):
                     await w.call(m, **k)
-        assert (await c.call("login_forget", login="grind"))["change"] == "claude-code:grind forgotten"
+        assert (await c.call("login_forget", login="grind"))[
+            "change"
+        ] == 'claude-code:grind (shown as "work laptop") forgotten'
         assert "claude-code:grind" in yaml.safe_load(logins.path(paths.home()).read_text())["forgotten"]
 
 
@@ -436,7 +441,8 @@ async def test_forget_and_naming_an_account_read_what_runs_and_what_is_retired(a
         agent._tools_memory.last["claude-code:paul"] = "a@x"
         got = await c.call("login_account", login="api", account="paul-k")
         assert got["change"] == (
-            "claude-code:api joined claude-code:paul-k; its pin sonnet cleared, as claude-code:paul-k offers no sonnet"
+            'claude-code:api joined claude-code:paul-k (shown as "Paul"); its pin sonnet cleared, '
+            'as claude-code:paul-k (shown as "Paul") offers no sonnet'
         )
         with pytest.raises(AgentError, match="claude-code:paul reads the same account as claude-code:api"):
             await c.call("login_account", login="api", account="claude-code:old")
@@ -534,8 +540,9 @@ async def test_a_join_that_empties_an_account_moves_its_reserve(agent, tmp_path)
     async with LocalClient() as c:
         got = await c.call("login_account", login="api", account="paul-k")
         assert got["change"] == (
-            "claude-code:api joined claude-code:paul-k; claude-code:api's day reserve $5 is dropped: "
-            "claude-code:paul-k takes it nowhere, as it does not fit its billing; claude-code:paul-k takes "
+            'claude-code:api joined claude-code:paul-k (shown as "Paul"); '
+            'claude-code:api\'s day reserve $5 is dropped: claude-code:paul-k (shown as "Paul") takes it nowhere, '
+            'as it does not fit its billing; claude-code:paul-k (shown as "Paul") takes '
             "claude-code:api's week reserve 20 over its own 10"
         )
         assert settings_mod.read()["usage_gate"] == {"claude-code:paul-k": {"week": 20}}

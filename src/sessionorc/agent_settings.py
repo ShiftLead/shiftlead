@@ -57,6 +57,63 @@ SWITCH_SECTION = "§4.9d *The flow pick and a switch*"
 NODE_FLOWS_WAIT = 20.0  # how long the pick waits for a node to say which repo flows its checkout holds
 
 
+def key_labels(home: Path | None = None, accounts: bool = True) -> dict[str, str]:
+    """This host's `logins.yml` labels by key (§4.2b *Where it lives*): with `accounts` each account's, an account with
+    none of its own that is still a login's own account taking that login's, one a login has left never
+    (`logins.label_of`, as `usage_gate` is keyed by account); without, each login's alone. A `logins.yml` that is
+    absent or does not read gives none; nothing that tells a key by its label is refused for it."""
+    out: dict[str, str] = {}
+    with contextlib.suppress(logins.LoginError, OSError):
+        data = logins.load(home) or {}
+        keys = {*(data.get("logins") or {}), *((data.get("accounts") or {}) if accounts else ())}
+        for k in keys:
+            if label := logins.label_of(data, str(k), account=accounts):
+                out[str(k)] = label
+    return out
+
+
+def _doc_labels(before: object, after: object, section: str) -> dict[str, str]:
+    """Each `<section>.<name>.label` of the two sides of a write, the written side's over the side it left."""
+    out: dict[str, str] = {}
+    for doc in (before, after):
+        held = doc.get(section) if isinstance(doc, dict) else None
+        for name, e in (held if isinstance(held, dict) else {}).items():
+            if isinstance(e, dict) and isinstance(e.get("label"), str) and e["label"]:
+                out[str(name)] = e["label"]
+    return out
+
+
+def settings_labels(before: object, after: object, home: Path | None = None) -> dict[str, dict[str, str]]:
+    """The labels a settings commit line tells keys by (§4.2b *Where it lives*: *composed by `agent_settings` with
+    labels*), by position: under `usage_gate` each account's key (`key_labels`), under `teams` each team's and under
+    `builtins` each built-in set's, from the document. A key elsewhere is never told by a label, so a repo or a stage
+    named as a team is left bare."""
+    return {
+        "usage_gate": key_labels(home),
+        "teams": _doc_labels(before, after, "teams"),
+        "builtins": _doc_labels(before, after, "builtins"),
+    }
+
+
+def settings_message(before: object, after: object, home: Path | None = None) -> str:
+    """A settings write's commit line, `defs.settings_message` with the keys told by their labels."""
+    return defs.settings_message(before, after, labels=settings_labels(before, after, home))
+
+
+def team_labels(teams: dict[str, Any], doc: dict[str, Any], keys: dict[str, str]) -> dict[str, Any]:
+    """The `settings` read's and `set_settings`' `teams` with each team's `label` where `settings.yml` holds one, and a
+    switched team's schedule's login's `login_label` from `keys` (`key_labels(accounts=False)`), so `ao` tells each by
+    its label (§4.2b, §4.7)."""
+    held = _doc_labels(doc, None, "teams")
+    for name, t in teams.items():
+        if held.get(name):
+            t["label"] = held[name]
+        lk = (t.get("schedule") or {}).get("login") if isinstance(t.get("schedule"), dict) else None
+        if lk and keys.get(lk):
+            t["login_label"] = keys[lk]
+    return teams
+
+
 class SettingsMixin:
     async def rpc_usage_report(self, windows: Any = None, fresh: bool = False, caller: Any = None) -> dict[str, Any]:
         """What a session of the tool was told about its account's limits (§4.4 *Usage, reported
@@ -124,8 +181,13 @@ class SettingsMixin:
             if s.unattended and s.state not in ("exited", "closed", "scheduled")
         }
         max_age = settings_mod.usage(whole).get("max_age", settings_mod.MAX_AGE_DEFAULT)
+        accounts = self._gate_accounts(whole, raw, watched, now)
+        keys = key_labels()
+        for key, entry in accounts.items():  # an account told by its label where one is set (§4.2b, TD-2465)
+            if keys.get(key):
+                entry["label"] = keys[key]
         return {
-            "accounts": self._gate_accounts(whole, raw, watched, now),
+            "accounts": accounts,
             "file": str(settings_mod.settings_file()),
             "max_age": max_age,
         }
@@ -286,10 +348,13 @@ class SettingsMixin:
             }
             for name, t in settings_mod.teams(doc).items()
         }
+        team_labels(teams, doc, key_labels(accounts=False))
         out = {
             "file": str(settings_mod.settings_file()),
             "usage_accounts": reply["accounts"],  # `ao settings` prints by account (TD-1610)
             "teams": teams,
+            # every team's label `settings.yml` holds, one with no other setting too: `ao schedule` lists by it (§4.2b)
+            "team_labels": _doc_labels(doc, None, "teams"),
             # the team page's tabs (§4.9d *The page*): a switched team is in this file and in no `org.yml`
             "switched_teams": {
                 str(n): str(t["repo"])
@@ -611,6 +676,7 @@ class SettingsMixin:
                 for name, t in out[key].items():
                     if "schedule" in t:
                         t["starts"] = self._schedule_starts(name, t["schedule"], now)
+                team_labels(out[key], doc, key_labels(accounts=False))
         if person is not None:
             doc["person"] = self._person_change(doc.get("person"), person)
             out["person"] = settings_mod.person(doc)
@@ -671,7 +737,7 @@ class SettingsMixin:
         await self._push_settings()
         # detached, as the tick's hand-edit commit is: a wedged git must not hold Save up to its
         # timeouts, and the write it follows has already happened (the techlead's read of #800)
-        task = asyncio.create_task(self._commit_defs(defs.settings_message(before, doc), ("settings.yml",)))
+        task = asyncio.create_task(self._commit_defs(settings_message(before, doc), ("settings.yml",)))
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
         return out
@@ -680,7 +746,7 @@ class SettingsMixin:
         """A team-store write's tail, as `set_settings`': the file, the nodes' replica, and a detached commit."""
         settings_mod.save(doc)
         await self._push_settings()
-        task = asyncio.create_task(self._commit_defs(defs.settings_message(before, doc), ("settings.yml",)))
+        task = asyncio.create_task(self._commit_defs(settings_message(before, doc), ("settings.yml",)))
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
 
@@ -1368,7 +1434,7 @@ class SettingsMixin:
         settings_mod.save(doc)
         log.info("settings.yml: reach %s", "removed" if reach is None else f"set to {doc['reach']['route']}")
         await self._push_settings()
-        task = asyncio.create_task(self._commit_defs(defs.settings_message(before_doc, doc), ("settings.yml",)))
+        task = asyncio.create_task(self._commit_defs(settings_message(before_doc, doc), ("settings.yml",)))
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
         return {"reach": doc.get("reach"), "before": before}
@@ -1548,6 +1614,7 @@ class SettingsMixin:
         return {
             "profile": prof,
             "account": key,
+            **({"account_label": label} if (label := key_labels().get(key)) else {}),
             "profiles": names,
             "reserves": mine,
             "windows": settings_mod.lines(mine, windows, datetime.now(UTC)),
@@ -1632,6 +1699,7 @@ class SettingsMixin:
         return {
             "profile": prof,
             "account": key,
+            **({"account_label": label} if (label := key_labels().get(key)) else {}),
             "reserves": mine,
             "windows": self._amount_rows(prof, mine),
             "metered": True,
@@ -1719,7 +1787,7 @@ class SettingsMixin:
         settings_mod.save(doc)
         log.info("usage reserves moved to their accounts: %s", "; ".join(said))
         await self._push_settings()
-        await self._commit_defs(defs.settings_message(before, doc), ("settings.yml",))
+        await self._commit_defs(settings_message(before, doc), ("settings.yml",))
         text = "Usage reserves are now per account: " + "; ".join(said) + "."
         self._system_note(PERSON, text + (f" To go back, {restore}." if restore else ""))
 

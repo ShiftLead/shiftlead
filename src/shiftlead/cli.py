@@ -962,12 +962,68 @@ def _login_said(r: dict[str, Any]) -> None:
         print(f"{n} ended sessions ran on this login: they read nothing until its folder is added again")
 
 
+def _shown_as(name: str, label: object) -> str:
+    """A name as `ao` prints it where a label is set, the name beside it (§4.2b: `claude-paul (shown as "work
+    laptop")`); the bare name where none is."""
+    return f'{name} (shown as "{label}")' if isinstance(label, str) and label else name
+
+
+def _login_line(lg: dict[str, Any]) -> str:
+    """One login of `ao tools`' tree: its name by its label, its folder, a pin and a note, the teams and built-in sets
+    whose list names it (each by its label), its state's words."""
+    bits = [_shown_as(str(lg.get("name")), lg.get("label")), str(lg.get("folder") or "")]
+    if lg.get("pin"):
+        bits.append(f"pinned: {lg['pin']}")
+    if lg.get("note"):
+        bits.append(str(lg["note"]))
+    if isinstance(lg.get("lists"), dict):  # the teams and built-in sets listing it, by label, as the page (§4.2b)
+        held = [_shown_as(str(x["name"]), x.get("label")) for x in lg["lists"].get("teams") or ()]
+        held += [f"built-in set {_shown_as(str(x['name']), x.get('label'))}" for x in lg["lists"].get("sets") or ()]
+        bits.append(f"in {', '.join(held)}" if held else "in no team's list")
+    state = str(lg.get("state") or "")
+    said = logins.STATE_WORDS.get(state, state)
+    with contextlib.suppress(ValueError, TypeError):
+        if state == "limited" and lg.get("till"):  # *limited till 17:50*, the weekday in front past today
+            till = datetime.fromisoformat(str(lg["till"])).astimezone()
+            shape = "%H:%M" if till.date() == datetime.now().astimezone().date() else "%a %H:%M"
+            said += f" till {till:{shape}}"
+    bits.append(said + (" — these logins read different accounts" if lg.get("mismatch") else ""))
+    return "    " + "  ".join(b for b in bits if b)
+
+
+def _login_tree_prose(t: dict[str, Any]) -> None:
+    """A tool card's login tree on a switched host, as the Tools page draws it (§4.2b *The page*, §4.5a *Tools page*):
+    each account by its label (its key beside it), its logins under it, then *Not signed in* and *Signed in, account
+    not named* (TD-2465: every account and login told by its label where one is set)."""
+    logs = t.get("logins") or []
+    placed: set[int] = set()
+    for a in t.get("accounts") or []:
+        key = str(a.get("key") or "")
+        plan = a.get("plan") or "plan not recorded by the tool"
+        billing = f", {a['billing']}" if a.get("billing") else ""
+        print(f"  account {_shown_as(key, a.get('label_shown', a.get('label')))}  {plan}{billing}")
+        for lg in logs:
+            if lg.get("account") == key and lg.get("state") != "not_signed_in":
+                placed.add(id(lg))
+                print(_login_line(lg))
+    rest = [lg for lg in logs if id(lg) not in placed]
+    for head, group in (
+        ("Not signed in", [lg for lg in rest if lg.get("state") != "name_account"]),
+        ("Signed in, account not named", [lg for lg in rest if lg.get("state") == "name_account"]),
+    ):
+        if group:
+            print(f"  {head}:")
+            for lg in group:
+                print(_login_line(lg))
+
+
 def _tools_prose(r: dict[str, Any]) -> None:
     """The Tools page as lines (design §4.2b, TD-1973): each tool found, its version and found rows, then *Not ready
     to run here*."""
     print(f"Tools on {r.get('host')}  (read {_age(str(r.get('read_at') or ''))} ago)")
     for t in r.get("tools") or []:
         print(f"{t['label']}  {t.get('version') or 'version not read'}  ({t.get('binary')})")
+        _login_tree_prose(t)
         for f in t.get("found") or []:
             if f.get("own_home"):
                 print(f"  {f['folder']}  the tool's own home: ShiftLead launches {t['label']} into a folder of its own")
@@ -1477,6 +1533,9 @@ def cmd_team_status(args: argparse.Namespace) -> int:
 _WAITS = {"person": " (waits on you)", "parts": " (waits on its parts)", "merging": " (merging)"}
 
 
+_NOW_WORDS = {"waits": "waits for a usable login", "none": "no login offers it"}
+
+
 def _team_show_prose(got: dict[str, Any]) -> None:
     """`ao team show`'s text: the same read as `--json`, in the page's order (§4.9d *Controls and verbs*)."""
     head = got["head"]
@@ -1485,10 +1544,11 @@ def _team_show_prose(got: dict[str, Any]) -> None:
     word = f"running · {count} session{'' if count == '1' else 's'}" if head["word"] == "running" else head["word"] + by
     if head.get("finishing"):  # a wound-down team's sessions still ending (§4.9d *Start and Wind down*)
         word += f" · {head['finishing']} finishing"
-    title = f"{got['team']} ({got['label']})" if got.get("label") else got["team"]
-    print(f"{title}: {word}")
+    print(f"{_shown_as(got['team'], got.get('label'))}: {word}")
+    labels = {lg["login"]: lg.get("label") for lg in got.get("logins") or ()}  # a login told by its label (§4.2b)
     if got.get("repo"):
-        print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {got.get('builtins')}")
+        held = _shown_as(str(got.get("builtins")), got.get("builtins_label"))  # its set by its label (§4.2b)
+        print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {held}")
     for line in (got.get("cannot_run"), got.get("no_precheck"), got.get("note"), got.get("unread")):
         if line:
             print(line)
@@ -1496,22 +1556,23 @@ def _team_show_prose(got: dict[str, Any]) -> None:
     if flow:
         print(f"flow: {flow['name']}" + ("" if flow["read"] else " (not read)"))
         for s in flow["stages"]:
-            now = s["now"]["login"] or {"waits": "waits for a usable login", "none": "no login offers it"}.get(
-                s["now"]["state"], "not read"
-            )
+            lk = s["now"]["login"]
+            now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS.get(s["now"]["state"], "not read")
             number = f"  at most {s['at_once']}" if s.get("at_once") else ""
             held = ", ".join(str(e["id"]) + _WAITS.get(str(e["waits"]), "") for e in s["entries"])
             print(f"  {s['name']} [{s['does']}]  {s['model']} on {now}{number}" + (f"  {held}" if held else ""))
         for key, n in flow["no_such_stage"].items():
             print(f"  {key}: at most {n}, no such stage")
     for a in got.get("audits") or ():
-        now = a["now"]["login"] or a["now"]["why"]
+        now = _shown_as(a["now"]["login"], labels.get(a["now"]["login"])) if a["now"]["login"] else a["now"]["why"]
         print(f"audit {a['name']}  every {a['every']}  {a['model']} on {now}")
     for lg in got.get("logins") or ():
         why = f" ({lg['why']})" if lg.get("why") else ""
         idle = "  its models are in no stage, so nothing runs on it yet" if lg.get("runs_nothing") else ""
-        print(f"login {lg['login']}  {lg['state']}{why}{idle}")
+        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg['state']}{why}{idle}")
     for key, value in (got.get("settings") or {}).items():
+        if key == "schedule" and isinstance(value, dict) and value.get("login"):  # its login by its label (§4.2b)
+            value = {**value, "login": _shown_as(str(value["login"]), got.get("login_label"))}
         print(f"{key}: {value}")
 
 
@@ -1531,12 +1592,13 @@ def cmd_team_show(args: argparse.Namespace) -> int:
 
 def _builtins_show_prose(got: dict[str, Any]) -> None:
     """`ao builtins show`'s text: the same read as `--json`, in the page's order (§4.9d *The page*)."""
-    title = f"{got['set']} ({got['label']})" if got.get("label") else got["set"]
-    print(f"{title}: used by {', '.join(got['used_by']) or 'no repo'}")
+    labels = {lg["login"]: lg.get("label") for lg in got.get("logins") or ()}  # a login told by its label (§4.2b)
+    print(f"{_shown_as(got['set'], got.get('label'))}: used by {', '.join(got['used_by']) or 'no repo'}")
     print(
         "sets: "
         + ", ".join(
-            x["name"] + (" (cannot run a seat)" if x["cannot_run"] or x.get("node_cannot_run") else "")
+            _shown_as(x["name"], x.get("label"))
+            + (" (cannot run a seat)" if x["cannot_run"] or x.get("node_cannot_run") else "")
             for x in got["sets"]
         )
     )
@@ -1549,17 +1611,17 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
         if s["director"]:
             print(f"  {s['name']}: the director answers these")
             continue
-        now = (
-            s["now"]["login"] or {"waits": "waits for a usable login", "none": "no login offers it"}[s["now"]["state"]]
-        )
+        lk = s["now"]["login"]
+        now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS[s["now"]["state"]]
         print(f"  {s['name']}  {s['model']} on {now}  acts for {s['for']}")
         for line in (s.get("node_cannot_run") or {}).values():
             print(f"    {line}")
     for lg in got.get("logins") or ():
         why = f" ({lg['why']})" if lg.get("why") else ""
-        print(f"login {lg['login']}  {'not read here' if lg['state'] == 'not_read' else lg['state']}{why}")
+        state = "not read here" if lg["state"] == "not_read" else lg["state"]
+        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {state}{why}")
     for r in got.get("repos") or ():
-        print(f"repo {r['repo']}: {r['set']}")
+        print(f"repo {r['repo']}: {_shown_as(r['set'], r.get('set_label'))}")
 
 
 def cmd_builtins_show(args: argparse.Namespace) -> int:
@@ -1587,7 +1649,8 @@ def _switched_rows(org: orgmod.Org, marks: dict[str, dict[str, Any]]) -> list[di
         row["balance"] = marks.get(name) if (held[name] or {}).get("balance") else None
         try:
             got = call_sync("team_show", team=name, entries=False)
-        except AgentError as e:
+        except AgentError as e:  # its label from the file all the same (§4.7: each team by its label)
+            row["label"] = _team_label(held, name)
             out.append(row | {"repo": str(held[name].get("repo")), "unread": str(e)})
             continue
         head = got.get("head") or {}
@@ -1610,19 +1673,24 @@ def _switched_rows(org: orgmod.Org, marks: dict[str, dict[str, Any]]) -> list[di
 def _switched_line(r: dict[str, Any], w: int) -> str:
     """A switched team's `ao team list` line: *ao-new (shown as "Builders")  running · 2 sessions  repo: shiftlead
     host: kmaster  [settings.yml]*, by its label where it has one (§4.7)."""
+    name = _shown_as(r["name"], r.get("label"))
     if r.get("unread"):
-        return f"{r['name']:<{w}}  not read: {r['unread']}  repo: {r['repo']}  [{pathlib.Path(r['source']).name}]"
+        src = pathlib.Path(r["source"]).name
+        return f"{name:<{w}}  not read: {r['unread']}  repo: {r['repo']}  [{src}]"
     n = r.get("sessions") or 0
     word = f"running · {n} session{'' if n == 1 else 's'}" if r.get("word") == "running" else str(r.get("word"))
     if r.get("finishing"):  # a stopped team's sessions still ending, as `ao team show` says it (§4.9d)
         word += f" · {r['finishing']} finishing"
     if r.get("balance"):  # the team card's note, as a defined row says it (§4.5a, §4.7)
         word += f", {teamrun.balance_note(r['balance'])}"
-    label = f' (shown as "{r["label"]}")' if r.get("label") else ""
-    return (
-        f"{r['name']:<{w}}{label}  {word}  repo: {r['repo']}  host: {r.get('host') or '-'}"
-        f"  [{pathlib.Path(r['source']).name}]"
-    )
+    return f"{name:<{w}}  {word}  repo: {r['repo']}  host: {r.get('host') or '-'}  [{pathlib.Path(r['source']).name}]"
+
+
+def _team_label(held: Any, name: str) -> str | None:
+    """`settings.yml`'s `teams.<name>.label` from its `teams` mapping `held`; None where none is set."""
+    entry = held.get(name) if isinstance(held, dict) else None
+    label = entry.get("label") if isinstance(entry, dict) else None
+    return label if isinstance(label, str) and label else None
 
 
 def cmd_team_list(args: argparse.Namespace) -> int:
@@ -1648,7 +1716,10 @@ def cmd_team_list(args: argparse.Namespace) -> int:
             members = mark.get("members") if isinstance(mark, dict) and isinstance(mark.get("members"), dict) else {}
             waiting[team] = len({str(i) for ids in members.values() if isinstance(ids, list) for i in ids})
     here = hosts.local_host().name
+    held = (settings_mod.read() or {}).get("teams")
     for r in rows:
+        # its label where it has one, the name beside it (§4.7, §4.9d; TD-2465): `settings.yml` `teams.<team>.label`
+        r["label"] = _team_label(held, r["name"])
         # beside *wound down*, or a stopped team's *stopped* (§6 rule 8 *A team that stopped*, TD-781)
         r["work_waiting"] = waiting.get(r["name"], 0) if not r["live"] else 0
         # a team with no record: what its lanes hold, each id once (*A team with no record*, TD-781); None unread
@@ -1677,7 +1748,10 @@ def cmd_team_list(args: argparse.Namespace) -> int:
     def prose() -> None:
         if not rows and not switched:
             print(f"no team defined in {org.path} or any registered checkout's {repoconfig.FILE}")
-        names = [*(r["name"] for r in [*rows, *switched]), *org.shadowed, *org.refused]
+        shown = {r["name"]: _shown_as(r["name"], r.get("label")) for r in rows}
+        # a shadowed or refused name by its label too, where `settings.yml` holds one (§4.7)
+        other = {n: _shown_as(n, _team_label(held, n)) for n in [*org.shadowed, *org.refused]}
+        names = [*shown.values(), *(_shown_as(r["name"], r.get("label")) for r in switched), *other.values()]
         w = max((len(n) for n in names), default=0)
         for r in rows:
             # *stopped* and *wound down* are different facts about a team (§4.9a, TD-053 step 6),
@@ -1699,8 +1773,9 @@ def cmd_team_list(args: argparse.Namespace) -> int:
                 live += f", {teamrun.balance_note(r['balance'])}"
             if not r["live"] and r["wound_down"]:  # who, how soon and why, the card's words (§4.5a, TD-265)
                 live += teamrun.wound_down_words(r)
+            name = shown[r["name"]]
             print(
-                f"{r['name']:<{w}}  {live:<10}  manager: {r['manager']}{' (on call)' if r.get('on_call') else ''}  "
+                f"{name:<{w}}  {live:<10}  manager: {r['manager']}{' (on call)' if r.get('on_call') else ''}  "
                 + (f"techlead: {r['techlead']}  " if r.get("techlead") else "")
                 + (f"seats: {', '.join(s['name'] for s in r['seats'])}  " if r.get("seats") else "")
                 + f"members: {r['members']}  "
@@ -1732,9 +1807,9 @@ def cmd_team_list(args: argparse.Namespace) -> int:
         # a repo's definition the org file's wins over, and a name two repos define (§4.9)
         for name, files in org.shadowed.items():
             for f in files:
-                print(f"{name:<{w}}  shadowed by {org.path.name if org.path else 'org.yml'}  [{f}]")
+                print(f"{other[name]:<{w}}  shadowed by {org.path.name if org.path else 'org.yml'}  [{f}]")
         for name, why in org.refused.items():
-            print(f"{name:<{w}}  refused: {why}")
+            print(f"{other[name]:<{w}}  refused: {why}")
         for r in switched:
             print(_switched_line(r, w))
             if r.get("cannot_run"):
@@ -2084,10 +2159,12 @@ def _gate_read(reading: Any) -> str:
     return f" · read {age} ago ({GATE_SOURCE.get(source, source)})"
 
 
-def _account_name(key: str, profiles: Any) -> str:
-    """*claude-code:paul (grind, grind-ask)*: an account's usage key and the profiles on it (§4.7 `ao gate`)."""
+def _account_name(key: str, profiles: Any, label: object = None) -> str:
+    """*claude-code:paul (grind, grind-ask)*: an account's usage key, by its label where one is set (§4.2b), and the
+    profiles on it (§4.7 `ao gate`)."""
     names = [p or "(default)" for p in profiles or []]
-    return f"{key} ({', '.join(names)})" if names else key
+    shown = _shown_as(key, label)
+    return f"{shown} ({', '.join(names)})" if names else shown
 
 
 def _gate_account_line(key: str, v: dict[str, Any]) -> str:
@@ -2096,7 +2173,9 @@ def _gate_account_line(key: str, v: dict[str, Any]) -> str:
     written = {**(v.get("reserves") or {}), **(v.get("amounts") or {})}
     rows = v.get("windows") or [{"label": k, "reserve": r, "unread": True} for k, r in written.items()]
     line = _gate_line(
-        _account_name(key, v.get("profiles")), rows, "" if v.get("billing") == "metered" else _gate_read(v)
+        _account_name(key, v.get("profiles"), v.get("label")),
+        rows,
+        "" if v.get("billing") == "metered" else _gate_read(v),
     )
     if not written:
         line += " · no reserves"
@@ -2834,7 +2913,11 @@ def cmd_gate(args: argparse.Namespace) -> int:
     def said() -> None:
         if "usage" in got:
             print(_max_age_said(got["usage"]["max_age"]))
-        name = _account_name(got["account"], got.get("profiles")) if got.get("account") else prof or "(default)"
+        name = (
+            _account_name(got["account"], got.get("profiles"), got.get("account_label"))
+            if got.get("account")
+            else prof or "(default)"
+        )
         if not got["reserves"]:
             print(f"{name}: no reserves — the gate pauses nothing on this account")
         else:
@@ -2897,7 +2980,7 @@ def _team_setting_line(
     if words := teamrun.size_words(t.get("size"), team):  # §4.9 *A team's size*: a line its size differs on
         parts.append("size " + ", ".join(words))
     parts += [f"max.{key} set aside: {why}" for key, why in _max_set_aside(t, team, org)]
-    return f"{name}: " + " · ".join(parts)
+    return f"{_shown_as(name, t.get('label'))}: " + " · ".join(parts)
 
 
 def _max_set_aside(t: dict[str, Any], team: orgmod.TeamDef | None, org: orgmod.Org | None) -> list[tuple[str, str]]:
@@ -2923,7 +3006,9 @@ def _schedule_words(t: dict[str, Any]) -> str:
     rule = t.get("schedule")
     if not isinstance(rule, dict):
         return "no schedule"
-    whose = rule.get("profile") or rule.get("login") or "the first login"  # a switched team's rule (§4.9d)
+    # a switched team's rule names a login (§4.9d), told by its label where one is set (§4.2b)
+    whose = rule.get("profile") or (rule.get("login") and _shown_as(rule["login"], t.get("login_label")))
+    whose = whose or "the first login"
     head = f"starts at the reset of {whose}'s {rule.get('window')}"
     starts = t.get("starts") if isinstance(t.get("starts"), dict) else {}
     if not starts.get("at"):
@@ -2951,16 +3036,15 @@ def cmd_schedule(args: argparse.Namespace) -> int:
         with contextlib.suppress(ValueError, OSError, AgentError, AgentUnavailable):  # the org adds *no schedule* rows
             names = sorted(_org_here().teams)
         names += sorted(n for n in teams if n not in names)
-        rows = [
-            {"team": n, "schedule": (teams.get(n) or {}).get("schedule"), "starts": (teams.get(n) or {}).get("starts")}
-            for n in names
-        ]
+        keep = ("schedule", "starts", "login_label")
+        labels = got.get("team_labels") or {}  # each team by its label where one is set (§4.2b)
+        rows = [{"team": n, "label": labels.get(n), **{k: (teams.get(n) or {}).get(k) for k in keep}} for n in names]
 
         def prose() -> None:
             if not rows:
                 print("no teams")
             for r in rows:
-                print(f"{r['team']} · {_schedule_words(r)}")
+                print(f"{_shown_as(r['team'], r.get('label'))} · {_schedule_words(r)}")
 
         return emit(args, rows, prose)
     if args.what is None:
@@ -2992,7 +3076,7 @@ def cmd_schedule(args: argparse.Namespace) -> int:
 
     def said() -> None:
         print(
-            f"{name} · {_schedule_words(t)}"
+            f"{_shown_as(name, t.get('label'))} · {_schedule_words(t)}"
             + (" (the profile has no reading yet, so the window was not checked)" if got.get("unchecked") else "")
         )
 

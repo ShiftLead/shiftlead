@@ -38,10 +38,10 @@ from typing import Any
 from sessionorc import (
     adapters,
     agent_common,
+    agent_settings,
     brief,
     build,
     containers,
-    defs,
     diskbook,
     gil,
     hosts,
@@ -1312,7 +1312,7 @@ class HostAgent(
             return None
         settings_mod.save(doc)
         log.info("td-max: max: off written for %d team(s), stamped scale.migrated %s", len(written), today)
-        return written, defs.settings_message(before, doc)
+        return written, agent_settings.settings_message(before, doc)
 
     async def _bind_links(self) -> list[tuple[Path, asyncio.AbstractServer]]:
         """The home's per-node link sockets (design §4.4a "A container node", TD-057 step 3c): one

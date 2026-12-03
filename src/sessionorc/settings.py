@@ -30,7 +30,7 @@ from __future__ import annotations
 import math
 import os
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -552,17 +552,21 @@ def migrate_reserves(
     return said
 
 
-def move_reserve(doc: dict[str, Any], src: str, dst: str, metered: bool | None) -> list[str] | None:
+def move_reserve(
+    doc: dict[str, Any], src: str, dst: str, metered: bool | None, told: Callable[[str], str] = str
+) -> list[str] | None:
     """The reserve of the account `src`, whose last login has joined `dst`, given to `dst` in place (§4.2b *A login
     changes account*, TD-1581's rule): per window label, where its unit fits `dst`'s billing (`metered`; None where
     `dst`'s logins disagree on it, so nothing fits), the one `_rank` puts first kept where both have one (as the
     migration keeps it: the larger percent, a per-day one on a tie; the smaller amount, money before tokens), `dst`'s
-    own on a tie; one that does not fit is dropped. One sentence a label, the change's words. None where `src` holds
-    no reserve: nothing to do."""
+    own on a tie; one that does not fit is dropped. One sentence a label, the change's words, each account named as
+    `told` tells it (its label, where the caller has one: §4.2b *Where it lives*). None where `src` holds no reserve:
+    nothing to do."""
     gate = doc.get("usage_gate")
     if not isinstance(gate, dict) or not isinstance(gate.get(src), dict):
         return None
     theirs = gate.pop(src)
+    a, b = told(src), told(dst)
     own = gate.get(dst) if isinstance(gate.get(dst), dict) else {}
     kept = dict(own)
     said: list[str] = []
@@ -570,15 +574,15 @@ def move_reserve(doc: dict[str, Any], src: str, dst: str, metered: bool | None) 
         got = None if metered is None else _fit(value, metered)
         if got is None:
             why = "its logins disagree on billing" if metered is None else "it does not fit its billing"
-            said.append(f"{src}'s {label} reserve {_word(value)} is dropped: {dst} takes it nowhere, as {why}")
+            said.append(f"{a}'s {label} reserve {_word(value)} is dropped: {b} takes it nowhere, as {why}")
             continue
         mine = _fit(kept[label], bool(metered)) if label in kept else None
         if mine is not None and _rank(mine, bool(metered)) <= _rank(got, bool(metered)):
-            said.append(f"{dst} keeps its {label} reserve {_word(mine)} over {src}'s {_word(got)}")
+            said.append(f"{b} keeps its {label} reserve {_word(mine)} over {a}'s {_word(got)}")
             continue
         kept[label] = got
         had = f" over its own {_word(mine)}" if mine is not None else ""
-        said.append(f"{dst} takes {src}'s {label} reserve {_word(got)}{had}")
+        said.append(f"{b} takes {a}'s {label} reserve {_word(got)}{had}")
     if kept:
         gate[dst] = kept
     else:

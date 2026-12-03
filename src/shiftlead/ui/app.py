@@ -1153,13 +1153,7 @@ def _shown_folder(folder: str, home: str) -> str:
     return "~" + folder[len(home) :] if folder.startswith(home + "/") else folder
 
 
-LOGIN_STATES = {
-    "signed_in": "signed in",
-    "limited": "limited",
-    "sign_in_again": "sign in again",
-    "not_signed_in": "not signed in",
-    "name_account": "signed in — name its account",
-}
+LOGIN_STATES = logins.STATE_WORDS  # the page's words, and `ao tools`'
 LOGIN_WARNINGS = {
     "billing_mismatch": "its billing is not what the tool records",
     "env_key": "one key from the environment signs in every Gemini login here: their reserves bind nothing in common",

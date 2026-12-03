@@ -186,16 +186,17 @@ def test_a_leftover_org_teams_profile_reaches_no_switched_session(leftover, monk
         stage_start.launch(org, team, doc, "build", stage_start.Work("TD-7"), host="h", here="h")
 
 
-def test_ao_tools_prints_no_login_so_the_recipe_reads_them_from_the_json(monkeypatch, capsys):
-    """Review of #5148: plain `ao tools` prints each tool's version, binary and folders, never a login; the logins are
-    `tools[].logins` of `ao --json tools`, which is what A1 and the agent rules give."""
+def test_the_recipe_reads_the_logins_from_the_json(monkeypatch, capsys):
+    """Review of #5148: the recipe reads the logins from `tools[].logins` of `ao --json tools`, which is what A1 and the
+    agent rules give. Plain `ao tools` draws them as the page's login tree since TD-2465 (§4.2b), text for a person,
+    so the recipe still parses the JSON."""
     login = {"name": "spare-login", "account": "claude-code:acct", "state": "signed_in"}
     tool = {"adapter": "claude-code", "label": "Claude", "binary": "/bin/claude", "version": "2.0", "found": []}
     tool |= {"logins": [login], "accounts": [{"key": "claude-code:acct", "models": {"families": ["opus"]}}]}
     r = {"host": "home", "read_at": "", "tools": [tool], "not_ready": []}
     monkeypatch.setattr(cli, "call_sync", lambda *_a, **_k: r)
     cli.cmd_tools(argparse.Namespace(json=False, action=None))
-    assert "spare-login" not in capsys.readouterr().out
+    assert "spare-login" in capsys.readouterr().out  # the login tree (TD-2465), for a person to read
     cli.cmd_tools(argparse.Namespace(json=True, action=None))
     assert json.loads(capsys.readouterr().out)["tools"][0]["logins"][0]["name"] == "spare-login"
     text = " ".join(team_skill_text().split())
