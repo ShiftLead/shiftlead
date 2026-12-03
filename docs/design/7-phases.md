@@ -20,11 +20,13 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    ([ADR](../decisions/2026-09-10-herdr-spike.md)).
    **Built:** home and node modes, the link, a container node on the home's machine
    (§4.4a *A container node*), and the phone's route in (§4.5b: the route port and `ao connect`,
-   Tailscale first, TD-647 and TD-648). **Not built:** a machine node in use — the VPS or laptop added
-   as a node and a session started there from the UI, mail from a laptop worker to its kmaster
-   manager through a laptop sleep, the laptop closed for an hour with the session still there
-   (TD-057); the terminal over the link; attachment upload over ssh (drag and drop, picker, paste —
-   the copy path is the same plumbing).
+   Tailscale first, TD-647 and TD-648); the code for a machine node (TD-057, pressed on a scratch home
+   and node). **Not built:** the terminal over the link, which TD-2665 decides; an attachment copied to
+   any node's session (drag and drop, picker, paste), which the host agent refuses (*runs on <host>:
+   this call does not cross the link*) and no entry tracks. **Not done, and untracked:** a machine node
+   in use — a VPS or laptop added as a node and a session started there from the UI, mail from a laptop
+   worker to its kmaster manager through a laptop sleep, the laptop closed for an hour with the session
+   still there. It is the person's to start, by adding a machine node (§4.4a), and no entry waits on it.
 3. **tdgrind migration.** Port tdgrind's supervisor into policies (§6) driven by samscrape's
    `.shiftlead.yml`; run both side by side for one window with tdgrind's cron disabled and the
    host agent's policies enabled; compare `tdgrind runs` reports against shiftlead run logs;
@@ -71,6 +73,10 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    adapter-author guide.
    **Built:** the conformance suite (`tests/conformance/`), the Gemini CLI adapter and the Grok Build
    adapter (`src/shiftlead/adapters/gemini/`, `src/shiftlead/adapters/grok/`), and `ao --skill` and
-   `ao team --skill`. **Not built:** publishing to PyPI, the adapter-author guide, and what remains of
-   TD-019 here, offering to install the skill from the New session flow.
+   `ao team --skill`. **Not built, and untracked:** publishing to PyPI and the adapter-author guide; both
+   wait on the person's choice to share shiftlead (§2 goal 9), and no entry waits on it. **Dropped:** the
+   New session flow's offer to install the `ao` skill in a repo, the rest of TD-019. Every role's brief
+   tells its session to run `ao --skill`, which prints the installed release's rules, where a copy in a
+   repo is a snapshot that goes stale at the next promote; a person who wants the copy runs the one line
+   §4.7 gives.
 
