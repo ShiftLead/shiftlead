@@ -26,9 +26,12 @@ ENDED = ("exited", "closed")
 
 class LoginsMixin:
     async def _login_write(self, edit: Callable[[dict[str, Any]], str]) -> dict[str, Any]:
-        """One write of the host's logins: `edit` makes it on the file as it stands, its words the change."""
+        """One write of the host's logins: `edit` makes it on the file as it stands, its words the change. Its
+        `logins:` commit is made under the home's one committer's lock (`_commit_defs`), so a reserve's `settings:`
+        commit, detached by an earlier join, never meets it on git's index lock and is lost (TD-2471)."""
         try:
-            words = await asyncio.to_thread(logins.update, edit)
+            async with self._defs_lock:
+                words = await asyncio.to_thread(logins.update, edit)
         except logins.LoginError as e:
             raise RpcError(str(e)) from None
         except OSError as e:
