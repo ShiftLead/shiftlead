@@ -2,17 +2,18 @@
  "id": "TD-662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-662",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-662",
  "pr": 5138,
- "entered_at": "2026-12-03T16:55:47Z",
+ "entered_at": "2026-12-03T17:01:24Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e4702e165122ffddf6f7e485dcb3130c5dd81d57",
+   "head": "eabac9f4e3d3b187e909d2f000379e0d28b950c2",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T16:55:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at eabac9f4. Ship: the four findings of the second review are fixed, and the seven touched test files pass (224). 4 findings, none blocking. 1. A repo's prompts seat is told no level. It shares director.md, which says its level is on the line under 'filled for' and on the last line of the prompt, but _director() excludes builtin seats, so neither line is there, and director.md gives no default. Add: where no line gives a level, answer at conservative. 2. The rewrite for another model or logins (_stale -> _rewrite_director -> director_create) takes a fresh prefs.own_spec() without looking at the old record. If the listing fails then, a record carrying a path is replaced by a not-read one, against 4.9b's 'A reading that failed never replaces a record that carries one'. It heals on a later pass once the listing answers and the record is ended. Cure: on that path keep the old record's prefs when the new reading has 'why'. 3. _persons does not look at 'unattended': an ended director record a person took over (unattended false) is written again as an unattended one when the preferences read differently (probed with a stubbed home call). Rule 3 skips such a record until then. Narrow, and the older model rewrite shares it. 4. Nothing tests the primer half of the second closing line: no test in tests/ names _team_primer or 'its primer', so removing that branch of _director_reads fails nothing in the new file, though the entry's step 2 asks for the path.",
+   "by": "ao-shiftlead-review-td-662",
+   "to": "protected-read",
+   "head": "eabac9f4e3d3b187e909d2f000379e0d28b950c2",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T16:57:28Z",
+    "ended": "2026-12-03T17:01:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2348790,
+      "cache_write": 164610,
+      "input": 36,
+      "output": 15897,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2873
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 76,
+      "output": 34745,
+      "cache_read": 4872264,
+      "cache_write": 333596,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6564
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:01:24Z"
   }
  ],
  "intent": null,
