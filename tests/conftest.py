@@ -405,6 +405,63 @@ def _mark_run(config: pytest.Config, base: Path) -> None:
         return
 
 
+SUITE_WORKERS = 4  # a run of this many workers or more is a suite (design §6 *Suites at once*, TD-2590)
+
+
+def _workers(config: pytest.Config) -> int:
+    n = getattr(config.option, "numprocesses", None)
+    if isinstance(n, int):
+        return n
+    return (os.cpu_count() or 1) if n in ("auto", "logical") else 0
+
+
+def _suite_slot_module():
+    """agent-cadence's `suite_slot.py` from this checkout's pinned tree in the launcher's cache, or None: read from
+    the files the launcher already made, never a fetch, so a run with no tree (CI, a fresh machine) goes uncounted."""
+    import importlib.util
+    import tomllib
+
+    try:
+        toml = (Path(__file__).parent.parent / "docs" / "cadence.toml").read_text()
+        ref = tomllib.loads(toml)["agent-cadence"]["ref"]
+    except (OSError, KeyError, ValueError):
+        return None
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    path = Path(cache) / "agent-cadence" / "trees" / ref / "files" / "scripts" / "suite_slot.py"
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("_cadence_suite_slot", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _take_suite_slot(config: pytest.Config) -> None:
+    """A run by hand of four workers or more takes one of the machine's suite slots before its workers start (design
+    §6 *Suites at once*, TD-2590), waiting while all are held, and holds it until the run's process ends. A run inside
+    a precheck takes none (its `CADENCE_SUITE_SLOT`). What the run starts gets a slot directory of its own, so a test
+    that starts `precheck.py` never waits in the real line."""
+    if _workers(config) < SUITE_WORKERS:
+        return
+    mod = _suite_slot_module()
+    rep = config.pluginmanager.get_plugin("terminalreporter")
+
+    def say(line: str) -> None:
+        if rep is not None:
+            rep.write_line(line)
+        else:
+            print(line, file=sys.stderr, flush=True)
+
+    if mod is None:
+        say("suite slot: agent-cadence's suite_slot.py is not in the pinned tree here — this run is uncounted")
+    else:
+        slot = mod.take("by hand", repo="shiftlead", say=say)
+        if slot is not None:
+            config._suite_slot = slot  # held, by its open file, until this process ends
+            if slot.waited >= 1:
+                say(f"suite slot: took slot {slot.n} after waiting {slot.waited:.0f}s")
+
+
 @pytest.hookimpl(tryfirst=True)  # before xdist starts its workers, which inherit the template's variable
 def pytest_sessionstart(session: pytest.Session) -> None:
     """The dead runs' sweep (TD-2028), in the xdist controller alone (a worker's base temp is inside the
@@ -413,6 +470,9 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     `os.environ` so subprocess agents, clones and the adopt scripts get it. And in every process, the temp `HOME`
     (TD-2446), here rather than in a fixture because collection imports modules that read `~` once."""
     factory = getattr(session.config, "_tmp_path_factory", None)
+    if not os.environ.get("PYTEST_XDIST_WORKER") and factory is not None:
+        _take_suite_slot(session.config)  # with the real HOME, before the temp one hides the real slots
+        os.environ["CADENCE_SUITE_DIR"] = str(factory.getbasetemp() / "suites")
     if factory is not None:
         _temp_os_home(factory)
     if os.environ.get("PYTEST_XDIST_WORKER") or factory is None:
