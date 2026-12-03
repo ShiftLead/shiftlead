@@ -373,6 +373,7 @@ async def test_a_poll_runs_only_while_a_login_s_tools_shell_is_open(monkeypatch)
     ag = agent_mod.HostAgent.__new__(agent_mod.HostAgent)
     ag._tools_poll_task, ag._tools_polled_at = None, -1e9
     ag._tools_lock, ag._tools_salt, ag._tools_memory = asyncio.Lock(), b"s" * 32, logins.Memory()
+    ag._defs_lock = asyncio.Lock()
     ag._tools_was_switched = True
     ag._tools_kept, ag._tools_gen, ag._tools_poll_failing = {"switched": True, "tools": []}, 0, False
     calls = []
@@ -408,6 +409,7 @@ async def test_a_read_begun_before_a_logins_write_is_never_kept_and_its_memory_i
     ag = agent_mod.HostAgent.__new__(agent_mod.HostAgent)
     ag._tools_poll_task, ag._tools_polled_at = None, -1e9
     ag._tools_lock, ag._tools_salt, ag._tools_memory = asyncio.Lock(), b"s" * 32, logins.Memory()
+    ag._defs_lock = asyncio.Lock()
     ag._tools_was_switched = True
     ag._tools_kept, ag._tools_gen, ag._tools_poll_failing = {"switched": True, "tools": [], "label": "old"}, 0, False
     loop_memory = ag._tools_memory
@@ -446,6 +448,7 @@ async def test_a_logins_write_never_stops_the_poll_its_next_pass_reads_in_full(m
     ag = agent_mod.HostAgent.__new__(agent_mod.HostAgent)
     ag._tools_poll_task, ag._tools_polled_at = None, -1e9
     ag._tools_lock, ag._tools_salt, ag._tools_memory = asyncio.Lock(), b"s" * 32, logins.Memory()
+    ag._defs_lock = asyncio.Lock()
     ag._tools_kept, ag._tools_gen, ag._tools_poll_failing, ag._tools_was_switched = None, 0, False, False
     reads, polls = [], []
     monkeypatch.setattr(
@@ -476,6 +479,7 @@ async def test_a_poll_s_failing_full_read_is_logged_once_and_waits_longer(monkey
     ag = agent_mod.HostAgent.__new__(agent_mod.HostAgent)
     ag._tools_poll_task, ag._tools_polled_at = None, -1e9
     ag._tools_lock, ag._tools_salt, ag._tools_memory = asyncio.Lock(), b"s" * 32, logins.Memory()
+    ag._defs_lock = asyncio.Lock()
     ag._tools_kept, ag._tools_gen, ag._tools_poll_failing, ag._tools_was_switched = None, 0, False, True
     reads = []
 
@@ -508,6 +512,7 @@ async def test_a_failing_poll_is_logged_once_until_one_succeeds(monkeypatch, cap
     ag = agent_mod.HostAgent.__new__(agent_mod.HostAgent)
     ag._tools_poll_task, ag._tools_polled_at = None, -1e9
     ag._tools_lock, ag._tools_salt, ag._tools_memory = asyncio.Lock(), b"s" * 32, logins.Memory()
+    ag._defs_lock = asyncio.Lock()
     ag._tools_was_switched = True
     ag._tools_kept, ag._tools_gen, ag._tools_poll_failing = {"switched": True, "tools": []}, 0, False
     ok = []

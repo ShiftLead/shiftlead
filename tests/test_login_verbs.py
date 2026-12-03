@@ -531,6 +531,9 @@ async def test_a_join_that_empties_an_account_moves_its_reserve(agent, tmp_path)
     (paths.home() / "settings.yml").write_text(
         'usage_gate: {"claude-code:api": {week: 20, day: "$5"}, "claude-code:paul-k": {week: 10}}\n'
     )
+    from sessionorc import defs
+
+    assert defs.init(paths.home())  # a tracked home, so the join's commits can be read
     async with LocalClient() as c:
         got = await c.call("login_account", login="api", account="paul-k")
         assert got["change"] == (
@@ -545,6 +548,14 @@ async def test_a_join_that_empties_an_account_moves_its_reserve(agent, tmp_path)
     import asyncio
 
     await asyncio.gather(*list(agent._bg))  # the move's push and commit, detached: done before the home is torn down
+
+    # a join that moves a reserve is two commits: `logins.yml` as `logins: …`, then `settings.yml` on its own (§4.2b)
+    joined = defs._git(paths.home(), "log", "--format=%s", "-2", "--", "logins.yml").stdout.splitlines()
+    moved = defs._git(paths.home(), "log", "--format=%H %s", "--", "settings.yml").stdout.splitlines()
+    assert [m.split(":")[0] for m in joined] == ["logins", "logins"]
+    assert len(moved) == 2 and moved[0].split(" ", 1)[1].startswith("settings: ")  # init's first entry, the move
+    files = defs._git(paths.home(), "show", "--format=", "--name-only", moved[0].split()[0]).stdout.split()
+    assert files == ["settings.yml"]
 
 
 def test_a_records_login_key_and_its_forgotten_login():
