@@ -2,22 +2,29 @@
  "id": "TD-2608",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2608",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2608",
  "pr": 5175,
- "entered_at": "2026-12-03T21:22:03Z",
+ "entered_at": "2026-12-03T21:26:00Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "8edebc1c42b5d048c6c3111e3c7ba0688a363531",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -77,6 +84,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T21:22:03Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5175 at 8edebc1c4. Changes wanted: the new help paragraphs and the \u00a74.5a sentence describing them are wrong about which sessions the started mark lets the home start. 1. (blocking) Start leaves out sessions the mark starts. \u00a74.5a *The help text* (new text) says \"the home starts a session only for an entry waiting on a stage or an audit coming round\"; TD-2717's Start paragraph and the synopsis say the same. \u00a74.9d *When they run* has the first Start also run the team's tech lead (a seat filled on a question), the repo's seats (sweeper, prompts) and its jobs (board answers, pull requests nobody holds), plus tagging calls. The code agrees: agent_tick._builtin_runs/_builtin_hold key on the started marks, and stage_job_tick offers a job only while a team of the repo is started. This is the same class as F4 (audits), which the record rated build-changing. Fix: drop \"only\" and have the Start paragraph (and the synopsis) name the built-in seats and jobs. 2. (blocking) Wind down's \"the home starts no new session for the team\" is false for the team's tech lead. \u00a74.9d *When they run*: it runs \"on while a wound-down team's sessions finish ... it starts nothing once the team's last session has ended\", and _builtin_hold returns None (fill allowed) for it in that window, so a question from a finishing session starts a fresh techlead-<team> session after the press. The prompts seat does the same for the repo. Fix the paragraph (e.g. no new session for an entry or audit; the tech lead may still start to answer a finishing session) and the matching intro/synopsis wording. 3. (minor) TD-2717 step 6, its third Done-when bullet's \"no not concluded line\" half, and the history line treat that line as drawn today. It is not: a switched team exists only after the cut-over, where teamrun.rows computes no reading (`f = ... if n_live and not first_shape_off`), so not_concluded is already []. A test over real rows passes without the change; only injected rows would fail. Say step 6 is a guard, or drop it. 4. (minor) \u00a74.5a rows *i mark* (team-mark group), *team groups* (each button titled by its own paragraph) and *Team page: the head* state in the present tense what is not built; none says \"not built: TD-2717\" (compare TD-2606/TD-2607, merged today, which add such marks). Only the help-text paragraph hints at it.",
+   "by": "ao-shiftlead-first-read-td-2608",
+   "to": "design",
+   "head": "8edebc1c42b5d048c6c3111e3c7ba0688a363531",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T21:23:36Z",
+    "ended": "2026-12-03T21:26:00Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1011680,
+      "cache_write": 154147,
+      "input": 20,
+      "output": 10752,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9265
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T21:26:00Z"
   }
  ],
  "intent": null,
