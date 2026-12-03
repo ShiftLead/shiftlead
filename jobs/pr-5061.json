@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5061",
+ "holder": null,
  "branch": "build-td-2446",
  "pr": 5061,
- "entered_at": "2026-12-03T04:53:37Z",
+ "entered_at": "2026-12-03T05:02:01Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "5d8a11b2757e30eed724e03220ed292d8d0c5f01",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5d8a11b2757e30eed724e03220ed292d8d0c5f01",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "5d8a11b2757e30eed724e03220ed292d8d0c5f01",
    "at": "2026-12-03T04:53:37Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at 5d8a11b27. Read the whole diff against TD-2446's Done when; a scratch probe under the head's conftest showed a swallowed write under the real home fails its test and nothing lands, and that the Grok adapter's, service.py's and fixture_tools_tree's import-time homes are the temp one; 126 passed, 1 known skip, over the five touched or related modules in a scratch clone (serially: the main venv has no xdist; the green precheck covers -n 8); the runner's real .claude.json gained no entry from the run. AGENT_CADENCE_SOURCE is read by tests only. 3 non-blocking findings of mine, beside the review stage's 4, which stand (1 and 3 confirmed by reading; 2 and 4 not re-run). (1) The PR body's 'the guard catches the old code: both tests error' does not hold at the head: with the temp HOME the old tests' ~/.claude lands in the temp home and they pass unrefused, as the PR's own test_a_launch_on_the_builtin_profile_pretrusts_under_the_temp_home asserts; it was true only of the hook before HOME moved. (2) No test exercises _no_write_under_the_real_home's failing branch: every guard test clears HOME_WRITES through 'recorded' before that fixture looks, so the suite stays green with the fixture deleted; 'a test that does fails' rests on a hand probe. (3) The hook watches open, rename, link, remove, mkdir, rmtree and truncate only: os.chmod and os.utime under the real home record nothing, and a relative path given with dir_fd is judged against the working directory (probed: nothing recorded), while tests/README.md says it refuses every write; the Done when asks only for opens for writing.",
+   "by": "ao-shiftlead-protected-read-job-pr-5061",
+   "to": "merge",
+   "head": "5d8a11b2757e30eed724e03220ed292d8d0c5f01",
+   "at": "2026-12-03T05:02:01Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "5d8a11b2757e30eed724e03220ed292d8d0c5f01",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
