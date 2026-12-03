@@ -1782,7 +1782,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        real change of state, or its `subagent_at` or `shells_at` where later — `agent_common.idle_from`,
        as rule 4 clocks), except an **`idle`** actor, whose own state changes say nothing of this work, since a
        turn that woke for other mail and ended with it open moved nothing: for a question it gives the
-       later of the `read_at` of the copy in the walk's last record's mailbox (stamped when `ao inbox`
+       later of the `read_at` of the copy in the walk's last record's mailbox (stamped when `ao inbox`'s ack says it
        printed it, and carried onto a fill's copy, so bounded below by that record's `created`) and that
        record's `created`, or, unread there, that record's `since`; for an order, the
        `stuck_open` entry's `at` (the claim, the release or the answer, which moves the clock for an
