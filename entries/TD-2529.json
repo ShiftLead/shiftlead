@@ -2,18 +2,19 @@
  "id": "TD-2529",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2529",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2529",
  "pr": 5084,
- "entered_at": "2026-12-03T13:28:09Z",
+ "entered_at": "2026-12-03T13:33:47Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "3a690347c0113c5b0c56ccabab05968c1c8d211b",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "3a690347c0113c5b0c56ccabab05968c1c8d211b",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -320,6 +326,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T13:28:09Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read 3a690347c. Ready (second read). I read \u00a74.10's new text against agent_mail.py (_msg, _check_bounds, _check_one_open_copy), mail.py (message_edge, message_gate) and the retention rule at this head: a reply on the answer takes the ask's root, so it is counted there and never on the stuck thread or the pair; its copies go to the answer's set; a read answer is kept 12 hours; a reply on a person's answer has no edge to a cross-team end; the only one-open refusals are the person's same-matter check and the question-seat edge. No other sentence in the design, the briefs or the skill sends a ruling down the refused road past the bound. The branch merges cleanly into main's head as fetched today, and the structural cadence rows pass. No tests run by me; cadence/precheck is green on this head. Three minor findings, none blocking, all for the build TD-2535. (1) TD-2535's fixed refusal words give no fallback for an end the gate refuses; \u00a74.10 says the caller asks the person to write there, the words and Done when do not (I confirm the first read's finding in message_edge: the asked edge needs the replied entry to be an ask). (2) \u00a74.10 says the ruling goes this way 'as the refusal's own words say, at a thread's bound and a pair's alike', but the thread refusal still says 'as a reply on the thread' until TD-2535 builds, which is held on Paul's decision; a '(built by TD-2535)' mark, the design's usual one, would keep the sentence true. (3) The one test that pins the thread refusal's words, tests/test_mail.py _asks_the_person_never_the_board, asserts only 'the ruling as a `reply`', which the old words and the new both hold, so it passes without the change; TD-2535's Done when asks for the new words but names no test of them, so the builder should assert 'on the answer' and the --reply-to line for the thread's refusal.",
+   "by": "ao-shiftlead-second-read-td-2529",
+   "to": "fact-check",
+   "head": "3a690347c0113c5b0c56ccabab05968c1c8d211b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2529",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T13:28:32Z",
+    "ended": "2026-12-03T13:33:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2202967,
+      "cache_write": 152062,
+      "input": 34,
+      "output": 17828,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.4837
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T13:33:47Z"
   }
  ],
  "intent": null,
