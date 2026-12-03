@@ -2,19 +2,19 @@
  "id": "TD-2544",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2544",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td2544-design",
  "pr": 5131,
- "entered_at": "2026-12-03T18:37:08Z",
+ "entered_at": "2026-12-03T18:43:31Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "61d3b81ec88143efa3f62767576eb30f444dce71",
+   "head": "efb3fdfba61b1ddd879a115d708a60f48b68f148",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "c4aca51bae3a8e51fc3646a018ca91fd8ff5f5c4",
@@ -606,6 +606,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T18:37:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "SHIP at efb3fdfb. Read against the code: the fill, gate, move, node pick, restart and rule 8 claims, the launch-key/ownership wiring and the writers of the set's list hold; nothing build-changing. Two minor findings, neither blocking. (1) TD-2624 Tests cover the gate, the move, the restart, the node pick and `_profile_over` itself, which takes a team string: no test goes through the other record readers the Fix switches to reserve_team, so a build that leaves rule 1's or the fill's `_profile_gated(..., s.team)` calls in agent_tick.py, or `_unanswered_at`'s r.team in agent_mail.py, passes every listed test; add e.g. a set-list job crash-restarted and a question to a set-list tech lead not read as over its line. (2) docs/reviews/TD-2544.md has no row for the read at 61d3b81e whose three findings efb3fdfb applied after R14/R15 (the history and TD-2624's Log mention it), unlike the earlier flow reads R11-R13.",
+   "by": "ao-shiftlead-first-read-td-2544",
+   "to": "second-read",
+   "head": "efb3fdfba61b1ddd879a115d708a60f48b68f148",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2544",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T18:37:28Z",
+    "ended": "2026-12-03T18:43:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2067896,
+      "cache_write": 163305,
+      "input": 34,
+      "output": 19715,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.264
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 142,
+      "output": 84386,
+      "cache_read": 10871236,
+      "cache_write": 577853,
+      "turns": 71,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.3298
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T18:43:31Z"
   }
  ],
  "intent": null,
