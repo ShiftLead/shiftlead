@@ -37,8 +37,10 @@ PROGRESS_STATUSES = ("claimed", "done", "dropped")
 GRANTS = ("control",)
 # Every grant a record can hold in `capabilities`: the person's, and `permit`, the director seat's —
 # `decide` alone, on any unattended record of the org, without being among its controllers (TD-642) —
-# written with the seat at its start, never offered on a form or by `ao grant`.
-ALL_GRANTS = (*GRANTS, "permit")
+# written with the seat at its start, never offered on a form or by `ao grant`; and `work`, the director seat's
+# while `director.work` is on, set and taken back by the home's tick and never by `set_grants` (§4.8, §4.9b *The
+# director works for the person*, TD-1934): it gates the director's working options and verbs.
+ALL_GRANTS = (*GRANTS, "permit", "work")
 
 
 def has_control(capabilities: list[str] | None) -> bool:
@@ -49,6 +51,11 @@ def has_control(capabilities: list[str] | None) -> bool:
 def has_permit(capabilities: list[str] | None) -> bool:
     """Whether a record's grants include `permit` (design §4.8, TD-642)."""
     return "permit" in (capabilities or [])
+
+
+def has_work(capabilities: list[str] | None) -> bool:
+    """Whether a record's grants include `work` (design §4.8, §4.9b *On by the person's choice*, TD-1934)."""
+    return "work" in (capabilities or [])
 
 
 # Message kinds (design §4.10): a small closed set, so a message's purpose is read off its envelope.
@@ -82,6 +89,13 @@ CLOSED_REASONS = (
     "merged",  # its PR merged in its repo (§4.10 *A question the work settled closes itself*, TD-1469)
     "settled",  # the entry its `about` names was archived after it was asked (same section, TD-1469)
     "not_clear",  # the person marked it Not clear: back to its writer (§4.10 *Text a person reads…*, TD-1853)
+    # a director note the tick closed (§4.9b *What closes them*, TD-1934): every ref it names closed, an `fyi` seven
+    # days old, a `recommend` whose question closed, a `watch` at `director.work`'s turn-off, a `--shows done` note
+    "refs_closed",
+    "aged",
+    "question_closed",
+    "work_off",
+    "done",
 )
 
 # the closes whose `system` note is an answer waiting in a seat's mailbox (§4.9b, TD-1051; `not_clear` TD-1853)
@@ -195,6 +209,7 @@ HOME_OWNED = frozenset(
         "seat_due",
         "seat_count",
         "seat_filled",
+        "watch_seen",
         "idle_open",
         "builtin",
         "seat_model",
@@ -608,6 +623,14 @@ class MailEntry:
     # already gone (`lifted_before`). Written only by the reply's lift road — never taken from a caller.
     lifted: str | None = None
     lifted_before: str | None = None
+    # The director working for the person (design §4.9b *What it tells the person is a Queue item*, TD-1934): `shows`
+    # on a director `note` (`fyi`, `watch`, `recommend`, `done`; `act` and `digest` the host agent's), what it is drawn
+    # as; `abouts` every `--about` of a director send to the person, in order, `about` the first; and `joins` a
+    # `recommend`'s question — the person-inbox id of the seat's ask or steer it sits under, or the `board:<key>` of
+    # the `decide` line — written by the send's check, never taken from a caller as given.
+    shows: str | None = None
+    abouts: list[str] = field(default_factory=list)
+    joins: str | None = None
 
     def __post_init__(self) -> None:
         self.root = self.root or self.id  # a message replying to nothing is its own thread's root
@@ -1552,6 +1575,10 @@ class Session:
     # made for, carried across the fill and dropped when the cause has gone, so a cause still
     # standing fills once. The home's.
     seat_filled: list[dict[str, Any]] = field(default_factory=list)
+    # The director's watch (§6 rule 3 `watch`, §4.9b *Woken by the home*, TD-1934): `{at, digest, was}` — the last
+    # watch fill's time, the digest of what it watched then (`director_work.watch_digest`) and the one before it,
+    # which a fill whose send to the person was refused for its depth puts back. The home's.
+    watch_seen: dict[str, Any] | None = None
     # `{at, ref}` on a supervised member, not a seat, still hook-confirmed idle `IDLE_NUDGE` after
     # rule 4's nudge with work open (§6 rule 3, TD-259): *idle · open work*, the one reading the
     # card's slot, a manager on call's `open` trigger and the person-led team's Inbox row draw.

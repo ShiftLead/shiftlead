@@ -4443,6 +4443,29 @@ def cmd_board_show(args: argparse.Namespace) -> int:
     return emit(args, got, prose)
 
 
+def cmd_board_list(args: argparse.Namespace) -> int:
+    """`ao board list [--repo <name>] [--json]` (design §4.7, §4.9b *Woken by the home*, TD-1934): every registered
+    repo's open board lines, or one repo's, from the host agent's `boards` reading — one a line, its key, kind, due and
+    bold head; `--json` each line's `{key, repo, kind, due, text, context}`. A decided or done line is not listed.
+    A read for any session; with the host agent down it exits 3, as every read of its readings does."""
+    repos = call_sync("repos")
+    if args.repo and not any(
+        isinstance(r, dict) and args.repo in (r.get("name"), r.get("root"), pathlib.Path(str(r.get("root"))).name)
+        for r in (repos or {}).values()
+    ):
+        return fail(args, f"no registered repo is named {args.repo!r}", 1)
+    got = workorders.open_lines(repos, args.repo)
+
+    def prose() -> None:
+        if not got:
+            print("no open board lines")
+        for it in got:
+            due = f" due {it['due']}" if it.get("due") else ""
+            print(f"{it['key']}  {it['repo']}  {it.get('kind') or 'line'}{due}  {workorders.head(it['text'])}")
+
+    return emit(args, got, prose)
+
+
 def cmd_board_edit(args: argparse.Namespace) -> int:
     """`ao board edit done|snooze --key board:<key> [--why … | --until …] [--board <path>]` (design §4.7, TD-587;
     ledgerboard v3.0 names an item by its id alone, TD-1881): a session's own edit of one board item on the branch it is
@@ -7238,6 +7261,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", action="store_true", default=argparse.SUPPRESS, help="{key, line, text, detail, open, source}"
     )
     q.set_defaults(fn=cmd_board_show)
+    q = bsub.add_parser("list", help="every registered repo's open board lines, from the host agent's reading")
+    q.add_argument("--repo", help="one registered repo's name (default: every repo)")
+    q.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS, help="[{key, repo, kind, due, text, context}]"
+    )
+    q.set_defaults(fn=cmd_board_list)
     q = bsub.add_parser(
         "edit", help="a session's own done or snooze of one line, committed on the branch it is on (not pushed)"
     )

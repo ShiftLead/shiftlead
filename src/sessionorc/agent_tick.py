@@ -29,10 +29,12 @@ from sessionorc import (
     builtinstore,
     cachesweep,
     containers,
+    director_work,
     diskbook,
     gitinfo,
     homesweep,
     hosts,
+    ledgerboard,
     link,
     logins,
     mail,
@@ -119,6 +121,7 @@ from sessionorc.agent_spend import SEAT_EVERY, _metered_of
 from sessionorc.gitinfo import UNKNOWN as GIT_UNKNOWN
 from sessionorc.gitinfo import changed_files, git_info, work_left
 from sessionorc.models import (
+    ALL_GRANTS,
     PERSON,
     PR_CLOSED,
     RECENT_FILES,
@@ -129,6 +132,7 @@ from sessionorc.models import (
     ProgressEntry,
     Session,
     context_over_text,
+    has_work,
     lane_refs,
     now_iso,
     winding,
@@ -214,6 +218,9 @@ def filled_for(cause: dict[str, Any] | None) -> str | None:
         what = cause.get("ask")
     elif cause["by"] == "tag":
         what = ", ".join(str(i) for i in cause.get("ids") or [])
+    elif cause["by"] == "watch":
+        # the director's watch (§4.9b *Woken by the home*, TD-1934): a filing fill names the asks it files
+        what = ", ".join(str(i) for i in cause.get("filing") or []) or None
     else:
         what = cause.get("member")
     return f"{FILLED_FOR}{cause['by']}" + (f" — {what}" if what else "")
@@ -1343,6 +1350,10 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — the join's surprise is a log line; the rules run on the stored orders
             log.exception("joining the work orders failed")
         self._login_read = None  # read again for this pass, at the first ended built-in seat that asks (TD-2507)
+        try:
+            await self._director_notes(now)  # the director's notes that closed (§4.9b *What closes them*, TD-1934)
+        except Exception:  # noqa: BLE001 — one pass's read never costs the seats theirs
+            log.exception("the director's notes pass failed")
         for s in records:
             try:
                 self._released_prune(s)  # every record of the repo, at work or not (TD-1706)
@@ -4597,6 +4608,7 @@ class TickMixin:
         if new is not None:
             new.restarts = history
             new.fill_lapsed = s.fill_lapsed  # a lapsed fill ceiling outlives every replay (§6 rule 3, TD-1422)
+            new.watch_seen = s.watch_seen  # the director's last watch outlives every replay (§6 rule 3, TD-1934)
             held = {e.ref: e for e in new.progress if e.source == "declared" and e.status == "claimed"}
             for e in carried:
                 e.at = entry["at"]  # a renewal of the lease (§4.8 *A claim is a lease*)
@@ -4665,6 +4677,8 @@ class TickMixin:
             self.unfillable[s.id] = "sat out"
             await self._stop_held(s, None)  # (b)
             return  # a seat the definition dropped (TD-706): `_sit_out_close` ends it, and nothing fills it
+        if _director(s) and await self._director_work_pass(s):
+            return  # its watch fill closed at director.work's turn-off (§4.9b, TD-1934)
         filled, seen, count = s.seat_filled, s.lane_seen, s.seat_count
         # an extra seat has no cause of its own (§6 rule 3 *An extra seat*, TD-1547): the send and the mover fill it
         due = None if s.scale else self._seat_due(s, now, records)
@@ -4816,7 +4830,163 @@ class TickMixin:
                 causes += [
                     {"by": "prompt", "member": self._address(r), "prompt": p.tool_use_id or p.text} for p in stack
                 ]
+        if not s.builtin:
+            # the director's own last cause: its watch, after every prompt and question (§4.9b, TD-1934)
+            watch = self._watch_cause(s, records, datetime.now(UTC))
+            if watch is not None:
+                causes.append(watch)
         return causes
+
+    def _fills_in_window(self, s: Session, records: list[Session], now: datetime) -> list[dict[str, Any]]:
+        """The fills `_fill` counts against `s`'s ceiling: its own and its fellows' (every seat sharing a controller
+        with it, a built-in seat's record alone, an extra seat in no group) inside `FILL_WINDOW` (§6 rule 3)."""
+        mine = set(self._ctl(s))
+        fellows = [
+            r
+            for r in records
+            if r.seat
+            and not r.superseded_by
+            and not r.scale  # a seat's extras are a group of their own (§6 rule 3 *An extra seat*, TD-1547)
+            and (r is s or (not s.builtin and not r.builtin and mine and mine & set(self._ctl(r))))
+        ]
+        return [
+            e
+            for r in fellows
+            for e in r.restarts
+            if isinstance(e, dict) and e.get("why") == "fill" and _recent(e.get("at"), now, FILL_WINDOW)
+        ]
+
+    def _filing_answers(self, s: Session) -> list[str]:
+        """The director's asks the person answered *File it* (§4.9b *A gap becomes a File this? question*): each of its
+        own `ask`s to the person about a gap key whose reply from the person in its inbox picked an answer labelled
+        `File it`, and which is not yet marked `filed`, by the ask's id, oldest first."""
+        asks = {
+            e.id: e
+            for e in s.outbox
+            if e.kind == "ask"
+            and PERSON in e.to
+            and any((p := director_work.parse(a)) is not None and p.kind == "gap" for a in (e.abouts or [e.about]))
+            and not getattr(e, "filed", None)
+        }
+        out: list[str] = []
+        for e in s.inbox:
+            if e.from_ != PERSON or e.kind != "reply" or e.reply_to not in asks or e.reply_to in out:
+                continue
+            ask = asks[e.reply_to]
+            if (
+                isinstance(e.answer, int)
+                and 0 <= e.answer < len(ask.answers)
+                and ledgerboard.split_answer(ask.answers[e.answer])[0].startswith("File it")
+            ):
+                out.append(e.reply_to)
+        return out
+
+    def _watch_cause(self, s: Session, records: list[Session], now: datetime) -> dict[str, Any] | None:
+        """The director seat's `watch` cause (§6 rule 3, §4.9b *Woken by the home*, TD-1934). Never while the seat has
+        used all but one of its `FILL_CEILING` fills in the hour, so the last stays for `prompt`. With `director.work`
+        off, `{by: watch, filing}` alone, for a *File it* the person gave one of its asks. On, `{by: watch, seen}`
+        (`seen` the digest of what it watches now): with no watch fill yet, at once; at once on the person's answer to
+        one of its asks or a note from a person's session that came since its last watch fill; else once
+        `director.watch` has passed since that fill and the digest differs from `watch_seen`'s."""
+        if len(self._fills_in_window(s, records, now)) >= FILL_CEILING - 1:
+            return None
+        held = settings_mod.director(settings_mod.load())
+        if held["work"] != "on":
+            filing = self._filing_answers(s)
+            return {"by": "watch", "filing": filing} if filing else None
+        digest = director_work.watch_digest(self._repos, [e.id for e in s.inbox if not e.closed_reason])
+        cause = {"by": "watch", "seen": digest}
+        seen = s.watch_seen if isinstance(s.watch_seen, dict) else {}
+        if not seen.get("at"):
+            return cause
+        last = _parse(str(seen["at"]))
+        graph = self._graph()
+        mine = {e.id for e in s.outbox if e.kind == "ask" and PERSON in e.to}
+        for e in s.inbox:
+            if not e.at or _parse(e.at) <= last:
+                continue
+            if e.from_ == PERSON and e.kind == "reply" and e.reply_to in mine:
+                return cause  # the person answered one of its asks
+            sender = graph.get(str(e.from_))
+            if e.kind == "note" and sender is not None and mail.by_person(sender):
+                return cause  # a note from a person's session: a Brief me hands it what it means
+        every = _duration(str(held["watch"])) or _duration(settings_mod.WATCH_EVERY)
+        if every is not None and now - last >= every and digest != seen.get("digest"):
+            return cause
+        return None
+
+    async def _director_work_pass(self, s: Session) -> bool:
+        """`director.work` on the director seat's record (§4.8, §4.9b *On by the person's choice*, TD-1934): the `work`
+        grant set or taken back to match it, never by `set_grants`; and, off, a watch fill still running closed, as
+        a fill whose cause has gone is — the run whose record its last watch fill made, not one a filing fill made.
+        True where the run was closed."""
+        on = settings_mod.director_works(settings_mod.load())
+        if has_work(s.capabilities) != on:
+            s.capabilities = [g for g in ALL_GRANTS if (g in s.capabilities and g != "work") or (g == "work" and on)]
+            log.info("%s: the director's work grant %s (director.work)", s.id, "set" if on else "taken back")
+            self._save(s)
+            await self._push_changes()
+        seen = s.watch_seen if isinstance(s.watch_seen, dict) else {}
+        if on or s.state in work_mod.DEAD or not seen.get("at") or not s.created:
+            return False
+        if _parse(str(seen["at"])) < _parse(s.created):
+            return False  # this run is a later fill's, a prompt's or a filing's
+        log.info("%s: director.work turned off — closing its running watch fill (§4.9b)", s.id)
+        closer = {"by": "tick", "why": "work-off"}
+        if s.host == self.host:
+            await self.rpc_close(s.id, closer=closer)
+        else:
+            await self._route_act("close", {"id": s.id, "closer": closer}, None, s.host)
+        return True
+
+    async def _director_notes(self, now: datetime) -> None:
+        """What closes the director's notes to the person (§4.9b *What closes them*, TD-1934), read each tick from
+        the readings: a `watch` or `fyi` when every ref it names has closed, an `fyi` also seven days after it was
+        sent (one of gap keys alone by the days alone), a `recommend` with its question, and every `watch` once
+        `director.work` is off. A closed note leaves Read and the Inbox and keeps its thread."""
+        work = settings_mod.director_works(settings_mod.load())
+        graph = self._graph()
+        directors = {a for a, r in graph.items() if _director(r)}
+        if not directors:
+            return
+        at = now_iso()
+        closing: list[tuple[str, str]] = []
+        for e in self.person_inbox:
+            if e.kind != "note" or e.closed_reason or str(e.from_) not in directors:
+                continue
+            refs = e.abouts or ([e.about] if e.about else [])
+            if e.shows == "watch":
+                if not work:
+                    closing.append((e.id, "work_off"))
+                elif director_work.refs_closed(refs, self._repos):
+                    closing.append((e.id, "refs_closed"))
+            elif e.shows == "fyi":
+                if e.at and now - _parse(e.at) >= timedelta(days=director_work.FYI_DAYS):
+                    closing.append((e.id, "aged"))
+                elif director_work.refs_closed(refs, self._repos):
+                    closing.append((e.id, "refs_closed"))
+            elif e.shows == "recommend" and e.joins:
+                if e.joins.startswith("m-"):
+                    q = next((x for x in self.person_inbox if x.id == e.joins), None)
+                    gone = q is None or not q.open
+                else:
+                    gone = (p := director_work.parse(e.joins)) is not None and director_work.ref_open(
+                        p, self._repos
+                    ) is False
+                if gone:
+                    closing.append((e.id, "question_closed"))
+        for mid, reason in closing:
+            self._close_director_note(mid, reason, at)
+
+    def _close_director_note(self, mid: str, reason: str, at: str) -> None:
+        """A director note closed (§4.9b *What closes them*): its reason on every copy, then out of the person inbox,
+        as a dismissed note leaves it — the sender's outbox copy keeps the thread."""
+        log.info("director note %s closed (%s)", mid, reason)
+        self._close_entry(mid, reason, at)
+        kept = [x for x in self.person_inbox if x.id != mid]
+        if len(kept) != len(self.person_inbox):
+            self.person_inbox = kept
+            self.person_store.save(self.person_inbox)
 
     def _team_causes(self, s: Session, records: list[Session]) -> list[dict[str, Any]]:
         """What a manager on call is filled for (§6 rule 3, TD-259), each a reading of the records
@@ -4863,7 +5033,7 @@ class TickMixin:
             causes = self._team_causes(s, records) if trigger == "team" else self._prompt_causes(s, records)
 
             def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
-                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt"))
+                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing"))
 
             kept = [e for e in s.seat_filled if isinstance(e, dict) and any(same(e, c) for c in causes)]
             if kept != s.seat_filled:
@@ -5125,12 +5295,7 @@ class TickMixin:
             and not r.scale  # a seat's extras are a group of their own (§6 rule 3 *An extra seat*, TD-1547)
             and (r is s or (not s.builtin and not r.builtin and mine and mine & set(self._ctl(r))))
         ]
-        fills = [
-            e
-            for r in fellows
-            for e in r.restarts
-            if isinstance(e, dict) and e.get("why") == "fill" and _recent(e.get("at"), now, FILL_WINDOW)
-        ]
+        fills = self._fills_in_window(s, records, now)
         if len(fills) >= ceiling and not _person_cleared(s.restarts):
             self.unfillable[s.id] = "fill ceiling"
             tripped = any(
@@ -5190,6 +5355,10 @@ class TickMixin:
         if cause and new is not None and new is not s:
             # the fill was made: the cause is remembered on the record that took the seat
             new.seat_filled = [*s.seat_filled, {**{k: v for k, v in cause.items() if k != "at"}, "at": now_iso()}]
+            if cause.get("by") == "watch" and "seen" in cause:
+                # the watch fill's digest, and the one before it, which a depth-refused send puts back (TD-1934)
+                was = (s.watch_seen or {}).get("digest") if isinstance(s.watch_seen, dict) else None
+                new.watch_seen = {"at": now_iso(), "digest": cause["seen"], "was": was}
             self._save(new)
 
     async def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:

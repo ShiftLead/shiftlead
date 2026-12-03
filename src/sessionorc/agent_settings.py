@@ -551,8 +551,10 @@ class SettingsMixin:
           holds; an unknown kind or a price that is not a number at or above zero is refused.
         - `sweep`: `{on?, every?, profile?}` (§5 `sweep:`, §4.9b *The sweep*, TD-1091), a field set to None
           cleared; and `repos.<repo>.sweep` turns one repo out of it.
-        - `director`: `{level?, groom?}` (§5 `director:`, §4.9b *A level the person sets*, TD-662), a field set to
-          None cleared; `repos.<repo>.director: {level}` overrides the level for one repo.
+        - `director`: `{level?, groom?, work?, watch?}` (§5 `director:`, §4.9b *A level the person sets*, TD-662;
+          *The director works for the person*, TD-1934), a field set to None cleared; `repos.<repo>.director:
+          {level}` overrides the level for one repo. `work` turned off is acted on at the next tick (§4.9b *On by
+          the person's choice*): the running watch fill closed and the open `watch` notes closed.
 
         `reach` is refused, naming `ao connect`: `set_reach` is the one RPC that writes it (§4.7, TD-648)."""
         agent_common.person_only(caller, "change the settings", "§5 settings.yml", self._graph())
@@ -1412,11 +1414,11 @@ class SettingsMixin:
 
     @staticmethod
     def _director_change(current: Any, director: Any) -> dict[str, Any]:
-        """`set_settings`' `director` half (§5 `director:`, TD-662): `{level?, groom?}` laid over what the file holds,
-        a field set to None cleared, each checked by `parse_director` before anything is written. A key the file
-        holds that this build does not set (another build's, §5) is kept as written."""
+        """`set_settings`' `director` half (§5 `director:`, TD-662, TD-1934): `{level?, groom?, work?, watch?}` laid
+        over what the file holds, a field set to None cleared, each checked by `parse_director` before anything is
+        written. A key the file holds that this build does not set (another build's, §5) is kept as written."""
         if not isinstance(director, dict) or not director:
-            raise RpcError("set_settings: director is {level, groom} (design §5 settings.yml)")
+            raise RpcError("set_settings: director is {level, groom, work, watch} (design §5 settings.yml)")
         if unknown := sorted(set(map(str, director)) - set(settings_mod.DIRECTOR_KEYS)):
             known = ", ".join(settings_mod.DIRECTOR_KEYS)
             raise RpcError(f"director: unknown key {', '.join(unknown)} (known: {known})")
