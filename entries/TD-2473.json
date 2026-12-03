@@ -2,22 +2,29 @@
  "id": "TD-2473",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2473",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2473",
  "pr": 5176,
- "entered_at": "2026-12-03T21:00:48Z",
+ "entered_at": "2026-12-03T21:03:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c5b1e389e36528ba4e17f776232255bfd15b039e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T21:00:48Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c5b1e389. All three fields are now defined, and the main launch claims match claude-code, gemini and grok. Must change: 1 (blocking) docs/design/4.2a-profiles.md, last new paragraph: \"a logins.yml edited by hand that breaks either reads as none and as the default\" is not what profiles.py does. _login_profile checks only that permission_wait is an int and not a bool, so -5 (which breaks the \"at least 0\" rule just stated) is used as -5, not 600, and the host agent then times the hold out at once. _args returns [str(a) for a in value] for any list, so [1, {a: 1}] (not a list of strings) is passed as [\"1\", \"{\\x27a\\x27: 1}\"], not read as none. Both run at this head. Say: a value that is not a list reads as none (a list's items are read as strings), a wait that is not a whole number reads as the default (a negative one is taken as written); or file the code gap and mark it. Non-blocking: 2 Same paragraph: \"a wait there [profiles.yml] that does not read as a whole number fails the file's load\" is loose: int() loads 3.7 as 3 and \"12\" as 12, and -5 loads as -5. TD-2718 covers only the lists. 3 permission_wait: 0 passes the stated \"at least 0\" check, but agent_hook._await_permission reads float(wait_seconds) or 600, so the record holds the prompt with a 600 s deadline while the hook gives up after 10 s. \"How long the hook holds a prompt\" does not hold at 0; say so or file it. 4 unattended_args: \"A list that lacks the skip arguments leaves the launch's prompts on\" is true only of how the switch-over and pick read it. On Gemini, [--yolo] or [--approval-mode=yolo] lacks skip_args yet launches yolo (\u00a74.3 says they are matched as written). Better: \"reads as leaving the prompts on\".",
+   "by": "ao-shiftlead-review-td-2473",
+   "to": "build",
+   "head": "c5b1e389e36528ba4e17f776232255bfd15b039e",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2473",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T21:01:59Z",
+    "ended": "2026-12-03T21:03:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 423522,
+      "cache_write": 100311,
+      "input": 12,
+      "output": 7698,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.563
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T21:03:58Z"
   }
  ],
  "intent": null,
