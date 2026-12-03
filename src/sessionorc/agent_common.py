@@ -789,7 +789,8 @@ def _prune_tallies(r: Session) -> None:
 LAUNCH_KEYS = (
     "name", "dir", "adapter", "profile", "repo", "worktree", "argv", "unattended", "prompt", "capabilities",
     "lane", "role", "ledger", "team", "project", "run_until", "wrapup_prompt", "pause_prompt", "resume_prompt",
-    "seat", "builtin", "review", "context_bound", "prompt_from", "start_context", "run_only", "scale",
+    "seat", "builtin", "review", "context_bound", "prompt_from", "start_context", "start_parts", "run_only",
+    "scale",
     "login", "seat_model", "login_list",
 )  # fmt: skip
 
@@ -1158,6 +1159,26 @@ def cap_window(usage: dict[str, Any] | None) -> tuple[str, datetime | None] | No
         label = _clean(str(w.get("label") or "usage"))[:24] or "usage"
         return f"{label} cap · resets {at.strftime('%H:%MZ') if at else 'unknown'}", at
     return None
+
+
+PART_KEYS = ("source", "text", "path", "commit", "root")  # a start part's string keys (TD-1017)
+
+
+def _start_parts(value: Any) -> list[dict[str, Any]] | None:
+    """A create's `start_parts` as the record keeps it (design §4.3 `start_parts`, TD-1017): each part a dict with
+    a `source` of `package` or `layer` and a `text`, its other keys strings or `alone`; anything else drops them
+    all, so the told-at-start row draws the joined text as before — a part is never guessed at."""
+    if not isinstance(value, list) or not value:
+        return None
+    out: list[dict[str, Any]] = []
+    for part in value:
+        if not isinstance(part, dict) or part.get("source") not in ("package", "layer"):
+            return None
+        if not isinstance(part.get("text"), str):
+            return None
+        keep = {k: v for k, v in part.items() if k in PART_KEYS and isinstance(v, str)}
+        out.append({**keep, **({"alone": True} if part.get("alone") is True else {})})
+    return out
 
 
 def _stop_time(value: str | None) -> str | None:

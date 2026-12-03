@@ -427,7 +427,7 @@
            control; its own fold, closed at every load and not remembered, the text the grid's next item at
            its full width, shown by the fold's `[open]` (`.kv dd.told`) #}
         {% if s.start_lines and s.agent %}<dt>told at start</dt><dd><details class="toldfold"><summary>{{ s.start_lines }} line{{ '' if s.start_lines == 1 else 's' }}</summary></details></dd>
-        <dd class="told" title="the session's start context (design §4.3, TD-283): display only">{{ md(s.start_context, links=False) }}</dd>{% endif %}
+        <dd class="told" title="the session's start context (design §4.3, TD-283): display only">{% if s.start_parts %}{# each part headed by its source, from the record's parts (TD-1017) #}{% for part in s.start_parts %}<div class="toldhead">{{ part.head }}</div>{{ md(part.text, links=False) }}{% endfor %}{% if s.start_alone %}<div class="toldhead toldalone">{{ md(s.start_alone, inline=True, links=False) }}</div>{% endif %}{% else %}{{ md(s.start_context, links=False) }}{% endif %}</dd>{% endif %}
         <dt>last output</dt><dd id="last_output">{{ s.last_output or '—' }}</dd>
         <dt>mode</dt><dd id="fmode" title="changed by Take over and Hand back">{{ s.mode_line or ('unattended' if s.unattended else 'interactive') }}</dd>
         {# the stops control, set or not (TD-156); the identity line repeats it as a note while one is set #}

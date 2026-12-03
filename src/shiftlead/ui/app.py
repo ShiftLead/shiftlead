@@ -4088,9 +4088,12 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         project, _block = await asyncio.to_thread(lambda: teams.reach_block(org_here()[0], root, host_name()))
         # the person's own `entry.md` additions follow the package's (§4.8 *The person's own additions*, TD-1016),
         # read at the home whatever host the session lands on; a listing that fails refuses the start by name
+        # — and the record keeps the parts beside the joined text, so the *told at start* row heads each by its
+        # source (§4.5a, TD-1017)
+        package = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
         try:
-            added = await asyncio.to_thread(
-                lambda: layers.addition("entry.md", root, layers.roots_of(org_here()[0], host_name()))
+            told, told_parts = await asyncio.to_thread(
+                lambda: layers.told(package, "entry.md", root, layers.roots_of(org_here()[0], host_name()))
             )
         except layers.ListingError as e:
             raise HTTPException(409, str(e)) from None
@@ -4114,9 +4117,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             controllers=[plan["manager"]] if plan["manager"] else [],
             project=project,
             team=team,  # the badge, as the New session form's Team pick sets it; none without a team
-            start_context=repoconfig.entry_text(
-                *(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS), added=added
-            ),
+            start_context=told,
+            **({"start_parts": told_parts} if told_parts else {}),
             **({"host": away} if away else {}),  # routed to the team's host, as New session's Host pick is
             **_draft_of(body),
         )

@@ -427,6 +427,59 @@ def test_the_session_card_draws_told_at_start_folded_escaped_and_only_on_a_recor
     assert "told at start</dt>" not in page(start_context=told, adapter="shell", agent=False)
 
 
+@pytest.mark.unit
+def test_told_at_start_heads_each_part_by_its_source_and_says_when_no_layer_was_set(tmp_path, monkeypatch):
+    """§4.5a *told at start* (TD-1017): open, each part of the start context is headed by its source in the muted
+    style — *package*, *layer ~/cadence-layer @ 3f2a1c9* — from the record's `start_parts`, never from the
+    text's own lines; a one-part context whose package part says no layer was set ends with §4.8's no-layer line;
+    a record holding only the joined text draws it as before."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    from shiftlead import layers
+    from shiftlead.ui.app import templates, view
+
+    base = {
+        "id": "ao-x-entry-2", "name": "entry-2", "kind": "interactive", "adapter": "claude-code",
+        "dir": str(tmp_path), "state": "idle", "since": "2026-12-03T07:00:00Z", "confidence": "hook",
+        "pane": True, "tail": [], "created": "2026-12-03T07:00:00Z",
+    }  # fmt: skip
+
+    def told(**rec):
+        v = view({**base, **rec})
+        html = templates.get_template("focus.html").render(
+            s={**v, "grants_all": [], "ready": []}, host="h", active="Sessions", popped=False
+        )
+        return re.search(r'<dd class="told"[^>]*>(.*?)</dd>', html, re.S)[1]
+
+    head = "— from your layer ~/cadence-layer @ 3f2a1c9 —"
+    joined = f"The package's **rules**.\n\n{head}\n\nmy own <b>rule</b>"
+    two = [
+        {"source": "package", "text": "The package's **rules**."},
+        {"source": "layer", "text": "my own <b>rule</b>", "path": "/home/p/cadence-layer/shiftlead/entry.md",
+         "commit": "3f2a1c9d0e", "root": "~/cadence-layer"},
+    ]  # fmt: skip
+    got = told(start_context=joined, start_parts=two)
+    heads = re.findall(r'<div class="toldhead">(.*?)</div>', got)
+    assert heads == ["package", "layer ~/cadence-layer @ 3f2a1c9"]
+    assert got.index("package</div>") < got.index("<strong>rules</strong>") < got.index("@ 3f2a1c9</div>")
+    assert got.index("@ 3f2a1c9</div>") < got.index("my own &lt;b&gt;rule&lt;/b&gt;")  # escaped, as before
+    assert head not in got and "toldalone" not in got  # the session's own head line is not drawn: the part's is
+    # one part, no layer set: the package's head, its text, and the no-layer line last
+    one = told(
+        start_context="The package's lines.",
+        start_parts=[{"source": "package", "text": "The package's lines.", "alone": True}],
+    )
+    assert re.findall(r'<div class="toldhead">(.*?)</div>', one) == ["package"]
+    alone = re.search(r'<div class="toldhead toldalone">(.*?)</div>', one, re.S)[1]
+    assert alone.startswith("no agent-cadence layer: the package&#x27;s texts alone — name one in <code>")
+    assert one.index("The package") < one.index("toldalone") and "<a " not in alone
+    assert layers.NO_LAYER.startswith("no agent-cadence layer: the package's texts alone")
+    # a record from before holds the joined text alone: drawn whole, with no head
+    old = told(start_context=joined)
+    assert "toldhead" not in old and "my own &lt;b&gt;rule&lt;/b&gt;" in old and head in old
+    # parts this build cannot read draw as before too
+    assert "toldhead" not in told(start_context=joined, start_parts=[{"source": "elsewhere", "text": "x"}])
+
+
 def test_under_a_flow_a_feature_opens_its_design_stage(tmp_path, monkeypatch):
     """§4.9c item 4 (TD-309 slice 3b): with no `entries:` written, a team running `td` opens a
     feature with the design stage's role — the line under the button says designer — and a debt
@@ -639,25 +692,33 @@ def test_the_form_draws_priority_beside_type_with_medium_selected_and_both_ways_
 def test_open_a_session_puts_the_persons_entry_md_after_the_packages_and_a_failed_listing_refuses(
     tmp_path, monkeypatch
 ):
-    """Add entry's start context is the package's `entry.md`, then the person's layer additions (§4.8, TD-1016);
-    a listing that fails refuses the press by name, and nothing starts."""
+    """Add entry's start context is the package's `entry.md`, then the person's layer additions (§4.8, TD-1016),
+    and the create carries its parts by source beside it (§4.3 `start_parts`, TD-1017); a listing that fails
+    refuses the press by name, and nothing starts."""
     from shiftlead import layers, repoconfig
 
     world(tmp_path, entries={"feature": "designer"})
     created: list[dict] = []
     manager = {"id": "ao-samscrape-manager-sam", "name": "manager-sam", "state": "idle", "team": "sam-grind"}
     c = client(monkeypatch, tmp_path, fake([manager], created=created))
-    monkeypatch.setattr(layers, "addition", lambda rel, repo, roots: f"— from your layer ~/l @ abc1234 —\n\nmine {rel}")
+    mine = layers.Layer(root=tmp_path / "l", kind="own", ref=None, commit="abc1234")
+    monkeypatch.setattr(layers, "listing", lambda where, src: [mine])
+    monkeypatch.setattr(layers, "read", lambda layer, rel: (f"mine {rel}\n", "sha"))
     r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "feature", "words": "x"})
     assert r.status_code == 200, r.text
     (kw,) = created
     package = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
-    assert kw["start_context"] == f"{package}\n\n— from your layer ~/l @ abc1234 —\n\nmine entry.md"
+    assert kw["start_context"] == f"{package}\n\n{mine.head()}\n\nmine entry.md"
+    assert kw["start_parts"] == [
+        {"source": "package", "text": package},
+        {"source": "layer", "path": f"{tmp_path}/l/shiftlead/entry.md", "commit": "abc1234", "root": f"{tmp_path}/l",
+         "text": "mine entry.md"},
+    ]  # fmt: skip
 
-    def failed(rel, repo, roots):
+    def failed(where, src):
         raise layers.ListingError("agent-cadence's layer listing exited 2")
 
-    monkeypatch.setattr(layers, "addition", failed)
+    monkeypatch.setattr(layers, "listing", failed)
     r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "feature", "words": "x"})
     assert r.status_code == 409 and r.json()["detail"] == "agent-cadence's layer listing exited 2"
     assert len(created) == 1
