@@ -1,0 +1,26 @@
+{
+ "id": "TD-2473",
+ "team": "ao-grind",
+ "flow": "design-wise",
+ "stage": "build",
+ "holder": "ao-shiftlead-build-td-2473",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-03T20:54:36Z",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": null,
+ "verdicts": {},
+ "history": [],
+ "intent": null,
+ "closed_at": null,
+ "spent_before": {
+  "ao-shiftlead-build-td-2473": {}
+ },
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+}
