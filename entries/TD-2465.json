@@ -2,17 +2,17 @@
  "id": "TD-2465",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2465",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2465",
  "pr": 5150,
- "entered_at": "2026-12-03T16:40:07Z",
+ "entered_at": "2026-12-03T16:44:37Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "15f736f0e814d97366f6f7c0390a1728261877d8",
+   "head": "3f776e7cf47f5be769fc7386babad5045841f2a3",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T16:40:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3f776e7c. The five findings from the read at 15f736f0 are addressed. tests/test_labels_shown.py, test_login_verbs.py and test_cli.py: 153 pass; the one failure (test_a_switched_team_no_file_defines_takes_its_running_settings) also fails on origin/main in my clone, and cadence/precheck is green. 4 findings, 1 blocking. 1. BLOCKING: `ao team show` still names a schedule's login by its bare key. `_team_show_prose` ends with `for key, value in got[\"settings\"]: print(f\"{key}: {value}\")`, and team_show.py RUNNING_KEYS includes `schedule`. Run at this head with login claude-code:claude-paul labelled \"work laptop\": `login claude-code:claude-paul (shown as \"work laptop\") usable`, then `schedule: {'start': 'reset', 'login': 'claude-code:claude-paul', 'window': '5h'}`. The new \u00a74.2b sentence says every login `ao team show` names is shown by its label, and the entry's Done when asks for that, held by tests. Fix: tell that login by its label (the reply's logins rows carry it, or add login_label as the settings read does), with a test. 2. `ao team list`'s switched row that reads \"not read: ...\" prints the bare name although settings.yml holds its label: `_switched_rows` sets `label` only after team_show answers, and `_switched_line`'s unread branch prints none (its --json row has no label either). The `refused:` line is bare too. \u00a74.7: each team by its label where it has one. 3. `logins: <change>` and `ao login account` still name accounts bare after the first labelled mention: join's pin-cleared clause (`... joined claude-code:paul-k (shown as \"Paul\"); its pin sonnet cleared, as claude-code:paul-k offers no sonnet`, also the two \"pin it once signed in\" / \"families are not read yet\" forms) and settings.move_reserve's sentences appended to the reply. \u00a74.2b now says `<change>` names each login and account by its label. 4. A login's label is given to an account that login has left. `key_labels(accounts=True)` and `logins.shown(..., account=True)` take any login's label for the same key without checking `account_of(k, e) == k`. Run: join b to claude-code:a, then join a (label \"A's laptop\") to claude-code:c; account claude-code:a, now only b's, is still labelled \"A's laptop\" in key_labels, so in `ao gate` and the usage_gate commit line. \u00a74.2b says only a login's own account takes its label.",
+   "by": "ao-shiftlead-review-td-2465",
+   "to": "build",
+   "head": "3f776e7cf47f5be769fc7386babad5045841f2a3",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2465",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T16:41:40Z",
+    "ended": "2026-12-03T16:44:37Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 661574,
+      "cache_write": 110090,
+      "input": 16,
+      "output": 5958,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6323
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 16,
+      "output": 8854,
+      "cache_read": 673230,
+      "cache_write": 112349,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6726
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T16:44:37Z"
   }
  ],
  "intent": null,
