@@ -5,11 +5,12 @@ grey section beside *with you*, uncounted, with no answers, Answer… or Start s
 
 from __future__ import annotations
 
-from datetime import UTC, timedelta
+from datetime import UTC, date, timedelta
 
 from markupsafe import Markup
 from test_queue import NOW
 
+from sessionorc.queue import REASK_DAYS
 from shiftlead.ui.queue import attach, branch, item_start, qid, queue_view
 
 ANSWERED = NOW - timedelta(minutes=30)
@@ -302,7 +303,9 @@ def test_ledger_for_you_links_a_question_about_the_origin_path(tmp_path):
 
 # ---- TD-1368 slice 3: a board answer on the Inbox's *Later*, *For you* and the Queue card's item ----
 
-DECIDED = "2026-10-15"  # the day before NOW
+# the day before NOW's local day, which the code reads: not a literal, so a zone past UTC+12 still reads 1d (TD-2492)
+DECIDED = (NOW.astimezone().date() - timedelta(days=1)).isoformat()
+UNTIL = (date.fromisoformat(DECIDED) + timedelta(days=REASK_DAYS)).isoformat()  # a kept wait's re-ask date
 
 
 def _line(*refs, parts=(), decided=True, kind="decide", line=3) -> dict:
@@ -391,9 +394,9 @@ def test_a_kept_waiting_member_reads_waits_until_its_date(tmp_path):
     (r,) = repos.values()
     r["ledger"]["entries"][0]["kept_waiting"] = {"decision (paul)": DECIDED}
     (row,) = _rows(repos, [])
-    assert row["answered"]["until"] == "2026-11-14"
+    assert row["answered"]["until"] == UNTIL
     html = _render(row)
-    assert '<span class="st qans">waits until 2026-11-14</span>' in html and "answered — waiting" not in html
+    assert f'<span class="st qans">waits until {UNTIL}</span>' in html and "answered — waiting" not in html
     assert "its answers" not in html
 
 
@@ -434,7 +437,7 @@ def test_a_kept_wait_keeps_its_age(tmp_path):
     (r,) = repos.values()
     r["ledger"]["entries"][0]["kept_waiting"] = {"decision (paul)": DECIDED}
     (row,) = _rows(repos, [])
-    assert row["answered"]["age"] == "1d" and "on the board, 1d ago — it waits until 2026-11-14" in _render(row)
+    assert row["answered"]["age"] == "1d" and f"on the board, 1d ago — it waits until {UNTIL}" in _render(row)
 
 
 def test_a_build_covered_only_by_its_designs_carried_line_offers_lift_the_hold(tmp_path):
