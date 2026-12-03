@@ -345,9 +345,7 @@ def _item_home(
 DIRECTOR_SHOWS = ("fyi", "watch", "recommend")
 
 
-def director_home(
-    e: Mapping[str, Any], index: Mapping[str, tuple[str, str]], inbox: dict[str, Any]
-) -> dict[str, Any]:
+def director_home(e: Mapping[str, Any], index: Mapping[str, tuple[str, str]], inbox: dict[str, Any]) -> dict[str, Any]:
     """Where a director note draws (§4.5 screen 6 *One place for each thing that needs the person*, TD-1934): on the
     card its first `--about` names — an entry's open card; a PR's, the open card of the entry it names — else, or
     where that card has gone (a merged PR's loose card), the Inbox; a gap key names no card."""
