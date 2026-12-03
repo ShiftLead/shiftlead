@@ -2,17 +2,17 @@
  "id": "TD-1934",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-1934",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-1934",
  "pr": 5164,
- "entered_at": "2026-12-03T20:01:58Z",
+ "entered_at": "2026-12-03T20:39:42Z",
  "counts": {
-  "build:work-pushed": 3,
+  "build:work-pushed": 4,
   "review:changes-wanted": 3
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -307,6 +307,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T20:01:58Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Review of #5164 at b0afdf5d4 dealt with at ce5da03a1: (1) Pass it up is a plain note --about <session>, read live, so it lands with director.work on (brief, 4.9b, test); (2) already asked counts only open/answered gap asks, not Not clear/withdrawn/expired (tests for both); (3) an open director note stays in its outbox while the person inbox holds it; (4) --pass-up refuses --shows. Precheck green (11268 passed).",
+   "by": "ao-shiftlead-build-td-1934",
+   "to": "review",
+   "head": "ce5da03a1081afdaab79d615d540748143552dcd",
+   "run": {
+    "session": "ao-shiftlead-build-td-1934",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T20:02:27Z",
+    "ended": "2026-12-03T20:39:42Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 4294165,
+      "cache_write": 105259,
+      "input": 86,
+      "output": 20228,
+      "turns": 42,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1058
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 662,
+      "output": 163899,
+      "cache_read": 58432167,
+      "cache_write": 604493,
+      "turns": 324,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 19.803
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:39:42Z"
   }
  ],
  "intent": null,
