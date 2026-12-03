@@ -2,18 +2,19 @@
  "id": "TD-2435",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2435",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2435",
  "pr": 5046,
- "entered_at": "2026-12-03T15:04:11Z",
+ "entered_at": "2026-12-03T15:11:08Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "00f3689a3f1e4faee8d87c6534f3d8157dd32023",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "00f3689a3f1e4faee8d87c6534f3d8157dd32023",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -473,6 +479,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T15:04:11Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at 00f3689a (second read). The design writes one rule in \u00a76 (Who runs the pair by hand), and \u00a74.7, \u00a74.8, \u00a74.8a and the glossary say the same; no other design passage states another (grep of docs/design for the anchor, the pair, hand installs). Checked against main at b697c49: person_only/as_person/person_shell bear out the gate claims; PROMOTE_BOUND is 1200 s (the 20 minutes); TD-2420 is 79f5b5905; every old text TD-2486 and TD-2487 quote is still on main with the wraps as named; the branch merges clean over #5149, which touched \u00a74.7 elsewhere. With the two builds the Done when is met. 5 minor findings, none blocking. 1 (new). docs/ledger/TD-2487.md, Fix, first sentence: it tells the builder to ask the PR's reader (ao msg --kind ask --pr) because docs/briefs/** is held; since the switch-over no reader chain runs (cli.cmd_pr, teamstore.NO_PR_HELD, design \u00a74.9e; ao pr held answers that no pull request is held), and a flow's review stages read it instead, so the step names a road that is gone. 2 (first read's 1, confirmed). \u00a76 Who runs the pair by hand: a press that runs and always fails because the live promoter is broken is in none of the three cases, and Everywhere else the press is the road leaves no way to install the cure. 3 (first read's 2, confirmed). \u00a74.8a: the promote is the one the guide holds even here overstates; the same paragraph lists restart, which ao --skill's Never list also holds every agent from. 4 (first read's 3, confirmed). README.md line 68 keeps promote a merge deliberately, and after TD-2486's bullet the block under it shows only the pair, marked for where no press runs, so the README never names the press. 5 (first read's 4, corrected). The date that is wrong is the review record's, not the history's: the first read's comment on #5046 is stamped 2026-11-29T17:00Z, which is 2026-11-29 in UTC and on kmaster (MST), so docs/history/TD-2435.md is right and R14's 2026-11-30 (set under F48) is not; R15's date may be off the same way.",
+   "by": "ao-shiftlead-second-read-td-2435",
+   "to": "fact-check",
+   "head": "00f3689a3f1e4faee8d87c6534f3d8157dd32023",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2435",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T15:05:55Z",
+    "ended": "2026-12-03T15:11:08Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2534519,
+      "cache_write": 168411,
+      "input": 36,
+      "output": 21872,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0958
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T15:11:08Z"
   }
  ],
  "intent": null,
