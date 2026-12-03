@@ -101,3 +101,34 @@ def test_the_first_shapes_road_is_refused_on_a_switched_home_as_the_recipe_says(
     text = team_skill_text()
     assert "answers *no switched team*" in text[: text.index("## 0. Before anything")]
     assert "**This part holds only while the home's `settings.yml` has no `cut_over:`.**" in text
+
+
+def test_the_recipe_says_what_a_switched_home_refuses_and_what_it_does_not(home):
+    """Review of #5148: a repo's second team, undeclared in its ledger, is started by `team_mark` (TD-2670 builds the
+    refusal), and nothing reads a repo's facts at Start (TD-2671), so the recipe calls the mark a warning and scopes
+    step 0b's refusal of an unserved repo to the first shape. When either refusal is built this test fails, and the
+    recipe's words change with it."""
+
+    async def go():
+        for name in ("r-build", "r-two"):  # one repo, two teams, and no `Fields:` line declares them
+            made = await home.rpc_team_new(name=name, repo="r", flow="build")
+            await home.rpc_team_set(team=name, logins=["claude-code:default"], version=made["version"])
+        got = await home.rpc_team_mark(team="r-two", started=True)
+        assert got["change"] == "r-two started"
+
+    asyncio.run(go())
+    part = " ".join(_part_a().split())
+    assert "**That mark is a warning, not a refusal**" in part and "TD-2670" in part
+    assert "before pressing **Start**" in part
+    text = " ".join(team_skill_text().split())
+    ready = text[text.index("## 0b. Is the repo ready?") : text.index("# Part A — a switched home")]
+    assert "**Before the switch-over** an unserved repo gets no team" in ready
+    assert "**On a switched home nothing refuses it**" in ready and "TD-2671" in ready
+
+
+def test_the_recipe_says_a_stage_reads_the_checkout_and_a_leftover_org_team():
+    """Review of #5148: a stage's supplement comes from the registered checkout's files on disk, and an `org.yml` team
+    of the same name lends its member lines' brief and profile (`stage_start.launch`, `org.with_switched`)."""
+    part = " ".join(_part_a().split())
+    assert "as they stand on its host's disk" in part and "until that checkout holds it" in part
+    assert "in place of `roles.<role>.brief`" in part

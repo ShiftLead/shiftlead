@@ -18,13 +18,14 @@ repo's own file) do that, and this points at them where it helps.
 `cut_over:` and the home is **switched**: a team is a repo, a flow and a list of logins, made on the
 **Teams** page and started with **Start** — **Part A**. Before the window a team is a definition of a
 manager and members in `org.yml` or a repo's `.shiftlead.yml`, started by `ao team start` — **Part B**.
-Neither recipe works on the other's home: on a switched home a `teams:` block in `org.yml` or a repo's
-file is not read, and `ao team start` on a name only such a block holds answers *no switched team*;
-on a home not yet switched the Teams page's **+ New team** is drawn disabled, *after the switch-over*,
+Neither recipe works on the other's home: on a switched home a repo's `.shiftlead.yml` `teams:` block is
+not read, an `org.yml` team defines no team (`ao team start` on a name only `org.yml` holds
+answers *no switched team*), and an `org.yml` team that shares a switched team's name lends it only
+its member lines' `brief` and `profile` (A6); on a home not yet switched the Teams page's **+ New team** is drawn disabled, *after the switch-over*,
 and `ao team show <team>` says the rest of the team comes *after the switch-over*. That is how to tell
 which you are on: the gear, then **Teams** — **+ New team** enabled means switched.
 
-Steps 0 and 0b hold on either home.
+Steps 0 and 0b hold on either home; what each home refuses differs, and each step says so.
 
 ---
 
@@ -48,9 +49,13 @@ ao doctor repos
 
 One line per registered repo: whether it is served — agent-cadence's tree, its gate and its ledger,
 each lack named with its cure — and the warnings (a missing board, no worktree setup, agent-cadence's
-per-clone setup not run). An unserved repo gets no team (`ao team start` refuses it, and a flow with a
-`merge` destination is not usable in a repo the gate does not serve); its ledger and gate come from
-agent-cadence's adoption, which is the person's to run, not yours (design §5 *The seams*).
+per-clone setup not run). **Before the switch-over** an unserved repo gets no team:
+`ao team start` refuses it, and a flow with a `merge` destination is not usable in a repo the gate
+does not serve. **On a switched home nothing refuses it**: **+ New team** asks only for a registered
+checkout and a known flow, and **Start** reads no repo facts, so a team on an unserved repo is made
+and marked started, and its stages then meet the missing gate and ledger one by one. Run `ao doctor
+repos` before **+ New team**, and leave the team unmade until the repo is served (whether a switched
+home should refuse it is TD-2671). Its ledger and gate come from agent-cadence's adoption, which is the person's to run, not yours (design §5 *The seams*).
 A repo the doctor does not list is not registered on this host; that is the person's to fix, not yours.
 
 **What the repo needs before a team can take anything.** A team takes an entry by its header lines,
@@ -85,7 +90,8 @@ own clocks; and the five built-in seats — the tech lead, the prompts seat, boa
 nobody holds and the sweeper — take their models and logins from the built-in set the team's repo uses
 (the gear, then **Built-in seats**; `ao builtins show`). All of a team is in the home's `settings.yml`
 under `teams.<team>`, written by the Teams page: **nothing of a team goes in `org.yml` or a repo's
-file.** Every step that writes is **the person's own act** — the page's controls, and `ao login` and
+file.** The switch-over window removes `org.yml`'s `teams:` block; a team of the same name left there, or
+written there by hand, still lends its member lines' `brief` and `profile` to its stages (A6). Every step that writes is **the person's own act** — the page's controls, and `ao login` and
 `ao team start|stop` from the person's own shell, each refused to every session. An agent session
 reads, readies the repo and says what is left (*For an agent session told to do this*, below).
 
@@ -129,7 +135,10 @@ The team is made **stopped, with an empty login list**, and its page says it can
 is added. **A repo's second team needs one pull request** to that repo's own ledger, declaring both
 teams on its `Fields:` line (`docs/ledger/README.md` in the repo the teams work; design §4.4 *The move
 from one team to two*); the form shows the line to write. Until it is merged the page marks the team
-*undeclared in `<repo>`'s ledger* and its Start is refused. A repo's first team needs no pull request.
+*undeclared in `<repo>`'s ledger*. **That mark is a warning, not a refusal**: the page draws **Start**
+beside it, and neither **Start** nor `ao team start` checks the ledger, so a team started before the
+`Fields:` line lands runs undeclared (design §4.9d *New team* asks for the refusal; TD-2670 builds it).
+Merge the ledger's pull request before pressing **Start**. A repo's first team needs no pull request.
 
 ## A4. Give it its logins, in order
 
@@ -163,7 +172,13 @@ roles:
 ```
 
 What goes in one is *A repo's brief* (step B4); it is a supplement, never the whole brief. Change it by
-the repo's own pull request. The tech lead of a switched home is given no primer (`{context}` reads
+the repo's own pull request. **A stage reads the files of the team's registered checkout as they stand on
+its host's disk** (a node's across the link), at each launch — never the default branch on the forge — so
+a merged `.shiftlead.yml` or brief reaches no session until that checkout holds it (pull it there).
+**An `org.yml` team of the same name overrides this**: where `org.yml` still defines a team by the
+switched team's name, a member line of the stage's role gives its `brief:` as the supplement in place
+of `roles.<role>.brief`, and its `profile:` in place of the role's. The switch-over window removes that
+block; a leftover or hand-written one is the only way this bites. The tech lead of a switched home is given no primer (`{context}` reads
 *none*; TD-2522).
 
 ## A7. Start it, and read it
@@ -611,7 +626,10 @@ they are about behaving inside a session; these are about setting one up.
    to a session. What is yours: the repo's readiness (step 0b, a ledger entry's header lines by its
    own pull request), the ledger's `Fields:` line for a repo's second team (A3), and the repo's
    supplement in its `.shiftlead.yml` (A6) — each by the repo's pull request, each merged before the
-   Start. Then tell the person, in one list, what is left for them to press (A1–A5, A7), and end your
+   Start, since nothing refuses a Start before then (A3), and each pulled into the team's registered
+   checkout, since a stage reads that checkout's files on disk, not the merge (A6). Before **+ New team**
+   check that the repo is served (step 0b): a switched home makes and starts a team on an unserved
+   repo. Then tell the person, in one list, what is left for them to press (A1–A5, A7), and end your
    turn. Once they say it is started, read `ao team show <team>`.
 4. **Before the switch-over: write the definition, then check it, then start it.** `ao org check
    --root <worktree>` before the PR, `ao team list` after the merge (*Check a definition on its branch*,
