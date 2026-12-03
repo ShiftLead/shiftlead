@@ -2,17 +2,17 @@
  "id": "TD-2608",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2608",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2608",
  "pr": 5175,
- "entered_at": "2026-12-03T22:39:38Z",
+ "entered_at": "2026-12-03T22:43:18Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8edebc1c42b5d048c6c3111e3c7ba0688a363531",
+   "head": "51d20e05ac01539035e73e8d49fee963ba15ed77",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -218,6 +218,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T22:39:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 51d20e05. Three findings, one blocking. 1 (blocking). TD-2717 Fix step 1, the Start paragraph (and docs/synopses/TD-2608.md \"a stage or an audit still waits for the team's schedule, its limits and the usage gate\"): nothing holds a start on the team's schedule once Start is pressed. After the cut-over a schedule only SETS the started mark at a reset (design \u00a76 Schedule \"After the cut-over\"; `_schedule_switched`, agent_tick.py:3039), a stop time clears it, and the stage, audit and job passes gate on the mark alone (`started=stage_start.team_started(...)`, stage_tick.py:224, :335, :391; `teamstore.started`); \u00a76 says schedule windows are neither designed nor to be built. \u00a74.9d: \"the person's Start starts any team\". So the verbatim help the build would ship (\"for a stage or an audit the team's schedule and its limits, allow\") tells a person whose team starts \"at each week's reset\" that pressing Start still waits for the schedule, which is false; the synopsis says it outright. \u00a74.9c's \"inside its schedule\" (line ~706) is the older phrase this came from. Fix: drop \"the team's schedule\" from the paragraph and the synopsis (limits and the usage gate stay), or name a real condition. 2 (minor). TD-2717 still carries \"Fixed, not reviewed; the builder checks it \u2026 F12\", while its own Log's last line says \"every fix in this Fix has been read by a review\" and board item 2026-12-03-670e92df's Caveats say \"no fix waits unread\". One of them is stale; the person decides on the caveat. 3 (minor). The board item's Context says \"Reach routine: help text, one help group and four templates' titles\". TD-2717 changes three templates (team_press.html, team.html, group_head.html), as the PR body and the review record's Reach line say. Otherwise checked and holding: Start/Wind down reach against \u00a74.9d When they run; rpc_team_mark starts and ends nothing; TD-2717 steps 2-7 against help.py, tests/test_help.py, the templates and repo.py not_concluded; precheck green; merges cleanly with main.",
+   "by": "ao-shiftlead-first-read-td-2608",
+   "to": "design",
+   "head": "51d20e05ac01539035e73e8d49fee963ba15ed77",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T22:40:03Z",
+    "ended": "2026-12-03T22:43:18Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2109260,
+      "cache_write": 158506,
+      "input": 34,
+      "output": 17448,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2304
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 13928,
+      "cache_read": 1364042,
+      "cache_write": 158666,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0468
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T22:43:18Z"
   }
  ],
  "intent": null,
