@@ -25,6 +25,7 @@ TICK_WHY = {
     "flow": "flow changed",
     "sit_out": "flow sat it out",
     "seat": "seat done",
+    "work-off": "director.work turned off",  # its watch fill closed at the turn-off (§4.9b, TD-1934)
     "cache": "cache lapsed",
     "login-move": "to move to another login",
     "lost-brief": "brief lost",
