@@ -43,7 +43,7 @@ from sessionorc import brief as brief_mod
 from sessionorc import teamstore
 from sessionorc.models import Session
 from shiftlead import org as orgmod
-from shiftlead import repoconfig, stage_start, teamrun, teams
+from shiftlead import prefs, repoconfig, stage_start, teamrun, teams
 
 log = logging.getLogger(__name__)
 
@@ -308,7 +308,7 @@ def _director_in(graph: Mapping[str, Session], want: tuple[str, list[str]] | Non
     return any(
         (s.seat or {}).get("trigger") == orgmod.DIRECTOR_TRIGGER
         and not (s.team or s.builtin or s.superseded_by)
-        and not _stale(s.seat_model, s.login_list, want)
+        and (_persons(s.suspended, s.restart_ceiling, s.seat_filled) or not _stale(s.seat_model, s.login_list, want))
         for s in graph.values()
     )
 
@@ -329,9 +329,49 @@ def _stale(seat_model: Any, login_list: Any, want: tuple[str, list[str]] | None)
     return want is not None and (str(seat_model or ""), list(login_list or ())) != want
 
 
-def _rewrite_director(call: Callable[..., Any], org: orgmod.Org, record: Mapping[str, Any]) -> list[str]:
-    """Write the ended director record again in place, on the key's model and logins, its mail kept (a held
-    `create` over an ended record of the name supersedes it, §6 rule 3)."""
+def _prefs_stale(seat: Any, spec: Mapping[str, Any] | None) -> bool:
+    """Whether a director record's `seat` carries another `{my_preferences}` spec than the person's preferences read
+    as now (`prefs.own_spec`, §4.9b *Its first read*, TD-662): a record written before the slot (none on its seat), one
+    written with no layer set or with the layers not read, once that has changed. Compared by the path and whether the
+    layers were read, never by a failure's words, so a listing failing again in other words writes nothing; a reading
+    that failed never replaces a record that carries one (its path, or none set), whose fill still reads the file at
+    its path, so one failed listing never turns a good record into a not-read one. None (not read this pass) is never
+    stale."""
+    if spec is None:
+        return False
+    had = seat.get("prefs") if isinstance(seat, Mapping) else None
+    if not isinstance(had, Mapping):
+        return True
+    if spec.get("why"):  # a reading that failed knows nothing new: the record's own path, or none set, stands
+        return False
+    return (had.get("own"), bool(had.get("why"))) != (spec.get("own"), bool(spec.get("why")))
+
+
+def _persons(suspended: Any, ceiling: Any, filled: Any) -> bool:
+    """Whether an ended director record is a person's to bring back, so the stage pass never writes it again (on the
+    org's model and logins or on the person's preferences): suspended by a person (§4.8a: only a person lifts a
+    suspension, and the pass's `create` has no caller, which `_refuse_suspended` lets through as a person's), past its
+    restart ceiling (§6 rule 3: the tick stops and the seat is a person's, a held fill ceiling among them), or holding
+    causes it was filled for (`seat_filled`, which a new record would forget, so a cause still standing would fill it
+    again). The last waits only until those causes have gone; the first two until a person acts (TD-662)."""
+    return bool(suspended) or bool(ceiling) or bool(filled)
+
+
+def _ended_director(s: Session) -> bool:
+    return (
+        (s.seat or {}).get("trigger") == orgmod.DIRECTOR_TRIGGER
+        and not (s.team or s.builtin or s.superseded_by)
+        and str(s.state) in ("exited", "closed")
+        and not _persons(s.suspended, s.restart_ceiling, s.seat_filled)
+    )
+
+
+def _rewrite_director(
+    call: Callable[..., Any], org: orgmod.Org, record: Mapping[str, Any], why: str = "on the org's model and logins"
+) -> list[str]:
+    """Write the ended director record again in place, on the key's model and logins and with the person's preferences
+    as they read now (`why` says which brought it), its mail kept (a held `create` over an ended record of the name
+    supersedes it, §6 rule 3)."""
     name = record.get("name") or record["id"]
     try:
         params = teams.director_create(org)
@@ -345,7 +385,7 @@ def _rewrite_director(call: Callable[..., Any], org: orgmod.Org, record: Mapping
     except Exception as e:  # noqa: BLE001 — one not written is a log line and the next pass's to try again
         log.warning("the director record %s could not be written again: %s", record.get("id"), e)
         return []
-    return [f"{name}: written again on the org's model and logins"]
+    return [f"{name}: written again {why}"]
 
 
 def write_director(
@@ -355,20 +395,32 @@ def write_director(
     record holds the seat, written as a first-shape Start writes it (`teamrun.write_director`); where the key is gone,
     each director record removed as Forget removes one, a live one kept until its session ends. Reads the home's
     records afresh (`list`), never the pass's snapshot, so two repos' passes write one record. Returns what was done,
-    for the log; an org not read changes nothing. Where the pass's `graph` already reads as the key wants (a director
-    record while the key is there, none once it is gone), nothing is asked of the home."""
+    for the log; an org not read changes nothing. An ended director record whose `{my_preferences}` no longer reads as
+    the person's preferences do now (`_prefs_stale`: written before the slot, with no layer set, or with the layers not
+    read) is written again too, so a layer set later, or a listing that failed and answers since, reaches its next
+    fill (§4.9b *Its first read*, TD-662); that reading is taken only while an ended director record stands. Where the
+    pass's `graph` already reads as the key wants (a director record while the key is there, none once it is gone,
+    and no ended one on stale preferences), nothing is asked of the home. A record a person holds (`_persons`:
+    suspended, past its ceiling, or with causes remembered) is never written again, on either count."""
     if org is None:
         return []
     wanted = getattr(org, "director", None) is not None
     want = _launch_of(org) if wanted else None
-    if graph is not None and _director_in(graph, want) == wanted:
+    ended = [s for s in (graph or {}).values() if _ended_director(s)]
+    spec = prefs.own_spec() if wanted and (graph is None or ended) else None
+    if graph is not None and _director_in(graph, want) == wanted and not any(_prefs_stale(s.seat, spec) for s in ended):
         return []
     with _DIRECTOR:
         if wanted:
-            for r in (call("list") or ()) if want is not None else ():
-                ended = r.get("state") in ("exited", "closed")
-                if teamrun.is_director(r) and ended and _stale(r.get("seat_model"), r.get("login_list"), want):
+            for r in (call("list") or ()) if want is not None or spec is not None else ():
+                if not teamrun.is_director(r) or r.get("state") not in ("exited", "closed"):
+                    continue
+                if _persons(r.get("suspended"), r.get("restart_ceiling"), r.get("seat_filled")):
+                    continue
+                if _stale(r.get("seat_model"), r.get("login_list"), want):
                     return _rewrite_director(call, org, r)
+                if _prefs_stale(r.get("seat"), spec):
+                    return _rewrite_director(call, org, r, "with the person's preferences as they read now")
             return teamrun.write_director(call, org)
         gone = []
         for r in call("list") or ():

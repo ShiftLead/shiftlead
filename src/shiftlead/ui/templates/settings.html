@@ -217,6 +217,36 @@
       {{ saverow("the switch writes settings.yml's sweep: · each repo's switch saves on its own press") }}
     </form>
     {% endif %}
+    {#- **Director** (§4.5a *Settings page*, §4.9b *A level the person sets*, *Preferences, in layers*; TD-662): drawn
+        where org.yml defines director:. The level and groom every write settings.yml's director:, each repo's pick its
+        repos.<repo>.director.level; under them, display only, the layers in the order the director reads them -#}
+    {% if director.read %}
+    <form class="card pad setcard" data-section="director" id="setdirector">
+      <div class="row gap wrap"><span class="h2">director</span><span class="note">answers what techleads pass up, from your preferences, at the level you set</span></div>
+      <label class="setrow"><span class="setlabel">level</span>
+        <select class="input setin" name="director_level">
+          {% for l in director.levels %}<option value="{{ l.name }}"{% if l.name == director.level %} selected{% endif %}>{{ l.name }} — {{ l.means }}</option>{% endfor %}
+        </select>
+        <span class="note">the org's; a repo's pick below wins for its questions</span></label>
+      {% for r in director.repos %}
+      <label class="setrow setdirrepo" data-repo="{{ r.name }}"><span class="setlabel mono">{{ r.name }}</span>
+        <select class="input setin setdirlevel" name="director_repo_{{ r.name }}" aria-label="level for {{ r.name }}">
+          <option value=""{% if not r.level %} selected{% endif %}>as the org</option>
+          {% for l in director.levels %}<option value="{{ l.name }}"{% if l.name == r.level %} selected{% endif %}>{{ l.name }}</option>{% endfor %}
+        </select></label>
+      {% endfor %}
+      <label class="setrow"><span class="setlabel">groom every</span>
+        <input class="input setin" name="director_groom" value="{{ director.groom }}" placeholder="{{ director.groom_default }}" autocomplete="off" spellcheck="false">
+        <span class="note">a duration, or off · {{ director.groom_default }} when empty</span></label>
+      <div class="setrow"><span class="setlabel">layers</span><span class="note">read in this order, the most specific last and winning; <em>Always ask me</em> in any layer always reaches you</span></div>
+      {% for l in director.layers %}
+      <div class="setrow setdirlayer" data-who="{{ l.who }}"><span class="setlabel mono">{{ 'package defaults' if l.who == 'package' else l.who }}</span>
+        <span class="note mono">{% if l.path %}{{ l.path }}{% if not l.exists %} · none{% endif %}{% if l.note %} · {{ l.note }}{% endif %}{% else %}{{ l.note }}{% endif %}</span>
+        {%- if l.path %}{% set ed = editor_file_link(l.path, folder=(l.who != "yours")) %}{% if ed %} {{ file_link(ed, "Open file" if l.exists else ("create it" if l.who == "yours" else "Open file"), "open " ~ l.path ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}</div>
+      {% endfor %}
+      {{ saverow("level and groom every write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
+    </form>
+    {% endif %}
   </section>
 
   {# **You** (§4.5a *Settings page: You*): two halves by write path #}

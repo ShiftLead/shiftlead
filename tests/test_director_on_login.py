@@ -164,7 +164,7 @@ def test_after_the_cut_over_the_director_is_written_on_its_model_and_list(tmp_pa
     p = teams.director_create(_org(tmp_path, monkeypatch, {"model": "opus", "logins": ORDER}))
     assert p is not None
     assert (p["adapter"], p["profile"], p["seat_model"], p["login_list"]) == ("hookstub", "", "opus", ORDER)
-    assert p["held"] and p["seat"] == {"trigger": "prompt"} and "login" not in p
+    assert p["held"] and p["seat"] == {"trigger": "prompt", "prefs": {"own": None}} and "login" not in p
 
 
 @pytest.mark.unit
@@ -203,8 +203,13 @@ class _Home:
         raise AssertionError(method)
 
 
+# as `teams.director_create` writes it with no layer set (the tests' machine names none), so only the model and the
+# list are stale
+SEAT = {"trigger": "prompt", "prefs": {"own": None}}
+
+
 def _stale(state: str = "closed", **kw) -> dict:
-    return {"id": "ao-director", "name": "director", "state": state, "seat": {"trigger": "prompt"}, **kw}
+    return {"id": "ao-director", "name": "director", "state": state, "seat": SEAT, **kw}
 
 
 @pytest.mark.unit
@@ -238,7 +243,7 @@ def test_a_director_record_on_the_keys_model_and_list_is_left_and_a_live_one_wai
 
 def _director_session(**kw):
     base = {"id": "ao-director", "name": "director", "kind": "interactive", "adapter": "hookstub", "dir": "/d"}
-    return Session(**{**base, "seat": {"trigger": "prompt"}, **kw})
+    return Session(**{**base, "seat": dict(SEAT), **kw})
 
 
 @pytest.mark.unit

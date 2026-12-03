@@ -36,7 +36,7 @@ from sessionorc.models import REVIEW_BOUND
 # the same words — one code path, not two.
 from sessionorc.models import WRAPUP_PROMPT as WRAPUP_PROMPT
 from sessionorc.shape import lane_stage
-from shiftlead import flowdefs, layers, profiles, repoconfig
+from shiftlead import flowdefs, layers, prefs, profiles, repoconfig
 from shiftlead import org as orgmod
 
 PAUSE_PROMPT = (
@@ -342,7 +342,19 @@ def director_create(org: orgmod.Org) -> dict[str, Any] | None:
     else:
         base = Path(orgmod.__file__).parent / "briefs" / "director.md"
     headings = {r: (h.title or h.name) for h in org.projects.values() for r in h.repos}
-    prompt_from = {"base": str(base), "slots": {"{org}": {"checkouts": {"headings": headings}}}}
+    # the preferences' first two layers, filled at each fill (§4.9b *Its first read*, TD-662): the package's file, and
+    # the person's own layer's `shiftlead/preferences.md`, *none written* where it is not there or no layer is set, and
+    # the listing's words where the layers were not read (§4.8 *A listing that fails*); the seat carries the spec, so
+    # an ended record that no longer reads so is written again (`stage_seats.write_director`)
+    mine = prefs.own_spec()
+    prompt_from = {
+        "base": str(base),
+        "slots": {
+            "{org}": {"checkouts": {"headings": headings}},
+            brief_mod.PREFS_SLOT: {"file": str(prefs.PACKAGE)},
+            brief_mod.MY_PREFS_SLOT: mine,
+        },
+    }
     try:
         prompt = brief_mod.fill(prompt_from, merged=False)[0]
     except brief_mod.Unreadable as e:
@@ -362,7 +374,7 @@ def director_create(org: orgmod.Org) -> dict[str, Any] | None:
         "role": DIRECTOR_ROLE,
         **gate_prompts(True),
         "supervised": True,
-        "seat": {"trigger": orgmod.DIRECTOR_TRIGGER},
+        "seat": {"trigger": orgmod.DIRECTOR_TRIGGER, "prefs": mine},
         "held": True,
         **on_login,
     }

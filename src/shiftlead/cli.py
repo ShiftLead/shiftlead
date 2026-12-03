@@ -57,6 +57,7 @@ from sessionorc.models import (
 from sessionorc.tmux import attach_argv
 from shiftlead import connect, doctor, feedback, flow3, flowdefs, layers, orgcheck, repoconfig, service, teamrun, teams
 from shiftlead import org as orgmod
+from shiftlead import prefs as prefs_mod
 from shiftlead.cardtext import (  # `ao card`'s names, kept where they were (TD-1903)
     CARD_NOT_MAIL,  # noqa: F401
     MAIL_WORDS_CUT,  # noqa: F401
@@ -3538,6 +3539,30 @@ def cmd_settings(args: argparse.Namespace) -> int:
         print(f"  terminal: {', '.join(f'{k} {v}' for k, v in term.items()) or 'defaults'}")
         for line in got.get("migrate") or []:
             print(f"migrate: {line}")
+
+    return emit(args, got, prose)
+
+
+def cmd_prefs(args: argparse.Namespace) -> int:
+    """`ao prefs` (design §4.7, §4.9b *The director answers what is passed up to it*, TD-662): the director's
+    preference layers in the order it reads them — the package's, yours (your agent-cadence layer's
+    `shiftlead/preferences.md`), each registered repo's `.shiftlead/preferences.md` — each with its path or why
+    there is none, and the level in force, the org's and each repo's override, read from the home's `settings.yml`."""
+    director = settings_mod.director(settings_mod.read() or {})
+    rows = [layer.as_dict() for layer in prefs_mod.listing()]
+    got = {"layers": rows, "level": director["level"], "groom": director["groom"], "repos": director["repos"]}
+
+    def prose() -> None:
+        print("preferences, in the order the director reads them (the most specific last):")
+        for r in rows:
+            where = r["path"] or r["note"]
+            state = "" if r["path"] is None else (" · " + r["note"] if r["note"] else "")
+            missing = "" if r["exists"] or r["path"] is None else " · none written"
+            print(f"  {r['who']}: {where}{missing}{state}")
+        print(f"level: {director['level']} — {settings_mod.LEVEL_MEANS[director['level']]}")
+        for repo, lvl in sorted(director["repos"].items()):
+            print(f"  {repo}: {lvl}")
+        print(f"groom every: {director['groom']}")
 
     return emit(args, got, prose)
 
@@ -7073,6 +7098,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sha", help="roll back to this commit of main: its hex, seven or more (design §6 A rollback)")
     p.add_argument("--back", action="store_true", help="roll back to what was live before the last promote")
     p.set_defaults(fn=cmd_promote)
+
+    p = add("prefs", help="the director's preference layers, in the order it reads them, and its level (§4.9b)")
+    p.set_defaults(fn=cmd_prefs)
 
     p = add("settings", help="the home's settings.yml, each key with what it makes today (design §5)")
     p.add_argument("--where", action="store_true", help="where every other configured value lives, and when it is read")

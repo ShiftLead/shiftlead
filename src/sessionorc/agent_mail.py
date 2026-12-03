@@ -29,6 +29,7 @@ from sessionorc import (
 from sessionorc import held as held_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import queue as queue_mod
+from sessionorc import settings as settings_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import (
     FILL_CEILING,
@@ -1987,6 +1988,10 @@ class MailMixin:
             note.team, note.repo = entry.team, entry.repo
             note.subject = entry.subject  # the question's (§4.10)
             note.answered = {"question": replied.text, "asker": replied.from_, "answerer": sender, "source": src}
+            if me is not None and (me.seat or {}).get("trigger") == "prompt" and not me.builtin:
+                # the director answers at the level in force for the question's repo (§4.9b *A level the person
+                # sets*, TD-662): the repo's override, else the org's, drawn on the row (*at extrapolate*)
+                note.answered["level"] = settings_mod.level(settings_mod.load(), replied.repo or entry.repo)
             self.person_inbox.append(note)
             self.person_store.save(self.person_inbox)
         if closes and replied is not None:

@@ -863,13 +863,14 @@ def parse_balance(value: Any, drop: bool = False) -> dict[str, Any]:
     return got
 
 
-REPO_KEYS = ("promote", "pull", "sync", "sweep")
+REPO_KEYS = ("promote", "pull", "sync", "sweep", "director")
 
 
 def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
     """One repo's settings: `promote: {auto: bool}` (§6 *Promote*; `run` and `check` stay in the
     repo's `.shiftlead.yml`), `pull: bool` (§6 *Pull*; absent is true) and `sync: {auto: bool}` (§6 *Sync*,
-    TD-685; absent is on) and `sweep: bool` (§4.9b *The sweep*, TD-1091; absent is on)."""
+    TD-685; absent is on), `sweep: bool` (§4.9b *The sweep*, TD-1091; absent is on) and `director: {level}` (§4.9b *A
+    level the person sets*, TD-662; absent is the org's level)."""
 
     def promote(v: Any) -> dict[str, bool]:
         _fields(v, ("auto",), "promote")
@@ -893,8 +894,63 @@ def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
             raise ValueError(f"sweep is on or off, not {v!r}")
         return v
 
+    def director(v: Any) -> dict[str, str]:
+        _fields(v, ("level",), "director")
+        return {"level": parse_level(v.get("level"))}
+
     value = _fields(value, REPO_KEYS, "a repo's settings", drop)
-    return _each(value, {"promote": promote, "pull": pull, "sync": sync, "sweep": sweep}, drop)
+    return _each(value, {"promote": promote, "pull": pull, "sync": sync, "sweep": sweep, "director": director}, drop)
+
+
+# -- director: the level the director seat answers at, and its groom pass (§5, §4.9b, TD-657, TD-662) ---------------
+DIRECTOR_KEYS = ("level", "groom")
+LEVELS = ("conservative", "extrapolate", "liberal")  # §4.9b *A level the person sets*: the first is the default
+LEVEL_MEANS = {
+    "conservative": "answers only what a preference or a written decision plainly covers",
+    "extrapolate": "also what one covers by a reasonable extension, naming the line it extends",
+    "liberal": "answers unless nothing written relates, citing the nearest line",
+}
+GROOM_EVERY = "7d"
+
+
+def parse_level(v: Any) -> str:
+    if v not in LEVELS:
+        raise ValueError(f"director.level is {', '.join(LEVELS)}, not {v!r}")
+    return str(v)
+
+
+def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:
+    """`director:` (design §5, §4.9b *A level the person sets*, *Grown and groomed*, TD-662): `level`, one of
+    `LEVELS`, and `groom`, a duration (`7d`, `36h`, `90m`) or `off`."""
+
+    def groom(d: Any) -> str:
+        if d is False or d == "off":
+            return "off"
+        if not isinstance(d, str) or not _SWEEP_EVERY.fullmatch(d.strip()):
+            raise ValueError(f"director.groom is a duration like 7d, 36h or 90m, or off, not {d!r}")
+        return d.strip()
+
+    return _each(_fields(value, DIRECTOR_KEYS, "director", drop), {"level": parse_level, "groom": groom}, drop)
+
+
+def director(doc: dict[str, Any]) -> dict[str, Any]:
+    """The director's settings as the Settings page and `ao prefs` read them: `{level, groom, repos: {<repo>:
+    level}}` — the org's level (`conservative` when absent), `groom` (`7d` when absent) and each repo's override,
+    every field that is not valid read as absent."""
+    try:
+        got = parse_director(doc.get("director"), drop=True) if isinstance(doc.get("director"), dict) else {}
+    except ValueError:
+        got = {}
+    over = {name: r["director"]["level"] for name, r in repos(doc).items() if "director" in r}
+    return {"level": got.get("level") or LEVELS[0], "groom": got.get("groom") or GROOM_EVERY, "repos": over}
+
+
+def level(doc: dict[str, Any], repo: str | None) -> str:
+    """The level in force for a question of `repo` (a registry name; None or empty for one with no repo): the repo's
+    override where it has one, else the org's (§4.9b *A level the person sets*: a repo's override wins for its
+    questions)."""
+    d = director(doc)
+    return str(d["repos"].get(repo or "") or d["level"])
 
 
 SWEEP_KEYS = ("on", "every", "profile")
