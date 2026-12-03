@@ -10,10 +10,29 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Archive the entry": {
+   "archive": true
+  },
+  "Build it anyway": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "0f779456bcd1",
+  "ask": "Build ended as not needed, what next?",
+  "context": "Already done by TD-2474 (#5177, merged 2026-12-03): \u00a74.4a's 'The UI and the CLI read the org from the home' now says the terminal runs on the home's machine, a container node's by docker exec, and no terminal reaches a machine node's session nor an attachment copy any node's session until the link carries them \u2014 matching Reach, 'What is not built is refused by name', ui/app.py's /term ('runs on <host>: no terminal reaches it from here'), cli.py _attach, and agent.py attach (_get refuses a remote id: 'this call does not cross the link'). Nothing left to change; the entry can be archived.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Build it anyway \u2014 a session builds it in this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-03T23:03:14Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -43,21 +62,7 @@
    "at": "2026-12-03T23:03:14Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as not needed, what next?",
-  "context": "Already done by TD-2474 (#5177, merged 2026-12-03): \u00a74.4a's 'The UI and the CLI read the org from the home' now says the terminal runs on the home's machine, a container node's by docker exec, and no terminal reaches a machine node's session nor an attachment copy any node's session until the link carries them \u2014 matching Reach, 'What is not built is refused by name', ui/app.py's /term ('runs on <host>: no terminal reaches it from here'), cli.py _attach, and agent.py attach (_get refuses a remote id: 'this call does not cross the link'). Nothing left to change; the entry can be archived.",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Build it anyway \u2014 a session builds it in this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T23:03:14Z",
-  "nonce": "0f779456bcd1",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2488": {}
