@@ -2,22 +2,29 @@
  "id": "TD-2490",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2490",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2490",
  "pr": 5192,
- "entered_at": "2026-12-03T23:30:33Z",
+ "entered_at": "2026-12-03T23:34:36Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "85a7655f911eddc91cdebbb93d9a7359b05b24f3",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T23:30:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Reviewed 85a7655f9. 4 findings, 1 blocking. The 87 tests of test_agent_gone_client, test_service, test_identity and test_agent_restart pass in a clone; findings 1 and 2 reproduced with probes there. 1. BLOCKING. A call whose client goes before DISPATCH_SLOW (60 s) is never logged with what it awaits. The slow line is written only inside _answer's loop (src/sessionorc/agent_serve.py), and _peer_gone returns from that loop through _let_call_go, which logs method, caller and age only and arms no later check; ended() fires only if the call finishes. Probe, DISPATCH_SLOW=0.5, client leaves at 0.1 s, wait 2 s: the only lines are \"rpc kill from None: its client went after 0s; it runs on, its reply dropped\" and \"rpc disk ... cancelled\", no \"pending ... awaiting\" line, while kill stays parked in _bg. This is the incident's own case (connections whose client had gone), and most callers leave well before 60 s (hooks: 1 s and 3 s timeouts). So the parked call is not named, a hung act now piles up unseen in _bg, and TD-2737, which reads that line and says \"If a day shows no pending line and the descriptors stay low ... close this\", would close with the hang still there. Design 4.4 (\"A call still pending at DISPATCH_SLOW is logged once with ... what it awaits\") and docs/history/TD-2490.md (\"The slow-call line is how the next one is named\") are not borne out. Wanted: a let-go act still pending at DISPATCH_SLOW from its start is logged once with _await_chain; a cancelled read logs its chain before it is cancelled (or equivalent); a test where the client leaves before the bound. 2. _id_conns leaks for an act let go during identification. _handle_conn's finally pops _id_conns[writer] while the task runs on; _identify then does self._id_conns[conn] = ch (agent_identity.py:242) and nothing ever removes it. Before this change the pop always came after dispatch ended. It needs classification to take past the 2 s look (the wait for a fresh pane list under load). Probe with identity observe and a delayed _id_channel: len(_id_conns) 0 after the connection was freed, 1 after the act ended, 0 connections. Store only while conn is still in _conns, or pop again in ended(). 3. The new log lines print req[\"method\"] and req[\"caller\"], the caller's own words, unbounded (the pending, answered-after and client-went lines). The module's rule bounds them to 60 characters (agent_identity.py, TD-1644, TD-1646). 4. _let_call_go's ended() calls t.exception() and logs nothing when it is not None, which also marks it retrieved: an act that raises after its client went (outside _dispatch_inner's catch, e.g. in _dispatch's identity or reply-line code) ends in silence, against \"its end logged\". Log it.",
+   "by": "ao-shiftlead-review-td-2490",
+   "to": "build",
+   "head": "85a7655f911eddc91cdebbb93d9a7359b05b24f3",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2490",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T23:31:07Z",
+    "ended": "2026-12-03T23:34:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1173817,
+      "cache_write": 119994,
+      "input": 24,
+      "output": 13474,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8495
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T23:34:36Z"
   }
  ],
  "intent": null,
