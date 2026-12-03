@@ -2,17 +2,18 @@
  "id": "TD-2529",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2529",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2529",
  "pr": 5084,
- "entered_at": "2026-11-30T12:32:20Z",
+ "entered_at": "2026-12-03T13:28:09Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 2,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "adf6d79aca31c6fc08f15090f2dd8c255bb9f3f9",
+   "head": "3a690347c0113c5b0c56ccabab05968c1c8d211b",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -266,6 +267,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T13:22:09Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read 3a690347c. Ready: the road (a reply on the answer, to the other end) matches _msg, the gate, the tallies, copies and retention as read in the code, no remaining \u00a74.10 sentence sends a ruling down the refused thread reply past the bound, and the branch merges cleanly into main (merge-tree). No tests run by me; cadence/precheck is green on this head. Two minor findings, neither blocking. (1) TD-2535's fixed thread-refusal words give no fallback for an end the gate refuses. A question seat that has piled replies on another team's ask (the 'asked' edge, mail.py message_edge) reaches the thread bound, is told to reply on the person's answer to that end, and is refused: the answer is not an ask, so no edge exists. The gate's refusal does not say to ask the person. \u00a74.10 states the fallback; the words and TD-2535's Done when leave it out. The builder can add one clause ('where you may not write to that end, ask the person to') and a test. (2) \u00a74.10 *A bounded exchange* now says the ruling goes this way 'as the refusal's own words say, at a thread's bound and a pair's alike (TD-2529)'. The thread refusal (agent_mail.py _check_bounds) still says 'write the ruling as a reply on the thread' until TD-2535 builds, which is held on decision (paul), and this PR removes the sentence that said so without naming TD-2535 there. A '(built by TD-2535)' mark would keep it true.",
+   "by": "ao-shiftlead-first-read-td-2529",
+   "to": "second-read",
+   "head": "3a690347c0113c5b0c56ccabab05968c1c8d211b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2529",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T13:24:33Z",
+    "ended": "2026-12-03T13:28:09Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1044977,
+      "cache_write": 136944,
+      "input": 22,
+      "output": 16341,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9202
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 50,
+      "output": 47536,
+      "cache_read": 2754185,
+      "cache_write": 281473,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1522
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T13:28:09Z"
   }
  ],
  "intent": null,
