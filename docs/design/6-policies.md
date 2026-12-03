@@ -3253,7 +3253,10 @@ teams:
   window with no reserve has no line and pauses nothing; the tool's own 100% shows `limited`. **A
   team's reserve priority** (§5 `teams.<team>.reserve`, the Settings page, `ao team reserve`) is a
   flat percent added to the account's reserve for the sessions carrying that team's badge on every
-  window that has one (it lowers a line and never makes one), the mark carrying `team_extra: {team,
+  window that has one (it lowers a line and never makes one), **except a session launched on a built-in set's list**
+  — a built-in seat's, the tech lead's among them, or a job's, each read by its record's `builtin` or `login_set` —
+  which is under its account's reserve alone, at the gate as at its fill, its move and every policy's reading of
+  whether it is over its line (§4.9d *The login a seat starts on*, TD-2544), so its mark never carries `team_extra`; for the rest, the mark carries `team_extra: {team,
   n}`: with claude-code:paul at 30 on the session window and ao-grind at 10, ao-grind's sessions pause at 60%
   and the account's others at 70%, so two teams on one account pause at different lines; the chip
   still shows the account's line, and a session paused under its team's line says *paused · usage
