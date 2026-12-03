@@ -2,19 +2,20 @@
  "id": "TD-2544",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2544",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td2544-design",
  "pr": 5131,
- "entered_at": "2026-12-03T18:43:31Z",
+ "entered_at": "2026-12-03T18:48:43Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "c4aca51bae3a8e51fc3646a018ca91fd8ff5f5c4",
+   "head": "efb3fdfba61b1ddd879a115d708a60f48b68f148",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -659,6 +660,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T18:43:31Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "SHIP at efb3fdfb (precheck green there). Read against the code at main 1bdd7d4b: every reader of a record's team reserve is either switched to reserve_team or kept with a reason that holds \u2014 the gate (_enforce_usage_gate), all _profile_gated/_profile_over call sites in agent_tick.py, _unanswered_at, _restart_check (a seat is refused or returns at its fill ceiling before the reading, so only a job's record reaches it), _login_moves' rows, and create's _pick_here; _work_held, the scale extras and the mail guard run only before the cut-over (_first_shape_off returns), and _team_rows/rpc_team_show are the team's own list. login_set rides LAUNCH_KEYS through _replay (move, node login_move, fill, lost brief), launch_params(locals()) in create, HOME_OWNED/INTENT_FIELDS, and a node's new session is taken whole by the home, as login_list is. The writers (stage_start.on_login's built-in branch, on_set_node, _builtin_login, _node_seat_list; the director's branch writes none) and review_launch (a stage's, team list) are as the text says. The 4.7 diff against main is the parenthetical alone. One minor finding, not blocking, the same as the first read's (1): TD-2624's Tests exercise _profile_over with a team string and the gate, move, restart and node pick, but no test goes through the other call sites the Fix switches (rule 1's crash and wanted-restart readings, the fill readings, _unanswered_at), so a build that leaves s.team there passes every listed test; one set-list job crash-restarted over its team's line only, and one question to a set-list tech lead not read as over, would pin them.",
+   "by": "ao-shiftlead-second-read-td-2544",
+   "to": "fact-check",
+   "head": "efb3fdfba61b1ddd879a115d708a60f48b68f148",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2544",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T18:44:26Z",
+    "ended": "2026-12-03T18:48:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2886252,
+      "cache_write": 146453,
+      "input": 48,
+      "output": 15492,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.4257
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 60,
+      "output": 18910,
+      "cache_read": 3762666,
+      "cache_write": 135600,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5988
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T18:48:43Z"
   }
  ],
  "intent": null,
