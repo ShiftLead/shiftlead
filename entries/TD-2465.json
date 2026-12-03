@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": "ao-shiftlead-review-td-2465",
+ "holder": null,
  "branch": "build-td-2465",
  "pr": 5150,
  "entered_at": "2026-12-03T17:45:11Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "build",
+  "count": "review:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d296bac13af71e920076aca1837de4fd530f93ec",
+   "head": "3cd4b9276e6e02f1718310695429f095468493f3",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -356,9 +359,79 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T17:45:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3cd4b927. The three findings of the read at d296bac1 are addressed. cadence/precheck is green. In my clone 237 tests of the six touched files pass; the one failure (test_cli.py test_a_switched_team_no_file_defines_takes_its_running_settings) is the one earlier reads saw fail on origin/main in a clone too. 2 findings, 1 blocking. 1. BLOCKING: a settings commit line still names a login or built-in set bare wherever it is a value, not a key. Run at this head through agent_settings.settings_message, login claude-code:claude-paul labelled \"work laptop\", team and set night labelled: `builtins.night (shown as \"Night seats\").logins [] \u2192 [\\x27claude-code:claude-paul\\x27]; repos.ao.builtins none \u2192 night; teams.night (shown as \"Night\").logins [] \u2192 [\\x27claude-code:claude-paul\\x27]; ...`. teams.<t>.schedule.login is a value too. Adding a login to a list is the ordinary settings write that names a login, and logins are never keys in settings.yml, so no settings line ever tells a login by a login`s place (the history line says it tells each login`s key). \u00a74.2b still says wherever a label is set commit lines show it, and Done when asks for each such place, held by tests; the entry is archived Resolved. Fix: tell those values by label by position (teams.<t>.logins, builtins.<s>.logins, teams.<t>.schedule.login, repos.<r>.builtins) with tests, or have \u00a74.2b say values stay bare and file the rest. 2. Not blocking: the settings commit line of a reserve move after `ao login account` names the account left bare: agent_logins reads its label before the join (`told`) for the reply`s sentences, but _after_reserve_move composes settings_message from logins.yml after the join, where that account`s entry is gone, so `usage_gate.<left account>...` loses the label the same write`s other lines carry.",
+   "by": "ao-shiftlead-review-td-2465",
+   "to": "person",
+   "head": "3cd4b9276e6e02f1718310695429f095468493f3",
+   "blocked": {
+    "to": "build",
+    "count": "review:changes-wanted"
+   },
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2465",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:45:27Z",
+    "ended": "2026-12-03T17:48:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 655733,
+      "cache_write": 116218,
+      "input": 16,
+      "output": 6578,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6619
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 76,
+      "output": 31893,
+      "cache_read": 3882435,
+      "cache_write": 363393,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5491
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:48:02Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Review ended as changes wanted, what next?",
+  "context": "Read at 3cd4b927. The three findings of the read at d296bac1 are addressed. cadence/precheck is green. In my clone 237 tests of the six touched files pass; the one failure (test_cli.py test_a_switched_team_no_file_defines_takes_its_running_settings) is the one earlier reads saw fail on origin/main in a clone too. 2 findings, 1 blocking. 1. BLOCKING: a settings commit line still names a login or built-in set bare wherever it is a value, not a key. Run at this head through agent_settings.settings_message, login claude-code:claude-paul labelled \"work laptop\", team and set night labelled: `builtins.night (shown as \"Night seats\").logins [] \u2192 [\\x27claude-code:claude-paul\\x27]; repos.ao.builtins none \u2192 night; teams.night (shown as \"Night\").logins [] \u2192 [\\x27claude-code:claude-paul\\x27]; ...`. teams.<t>.schedule.login is a value too. Adding a login to a list is the ordinary settings write that names a login, and logins are never keys in settings.yml, so no settings line ever tells a login by a login`s place (the history line says it tells each login`s key). \u00a74.2b still says wherever a label is set commit lines show it, and Done when asks for each such place, held by tests; the entry is archived Resolved. Fix: tell those values by label by position (teams.<t>.logins, builtins.<s>.logins, teams.<t>.schedule.login, repos.<r>.builtins) with tests, or have \u00a74.2b say values stay bare and file the rest. 2. Not blocking: the settings commit line of a reserve move after `ao login account` names the account left bare: agent_logins reads its label before the join (`told`) for the reply`s sentences, but _after_reserve_move composes settings_message from logins.yml after the join, where that account`s entry is gone, so `usage_gate.<left account>...` loses the label the same write`s other lines carry.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-03T17:48:02Z",
+  "nonce": "ab815ddf13f7",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2465": {
