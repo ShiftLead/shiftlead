@@ -4,8 +4,9 @@
 A proposal is this install's state, not the person's text: `~/.shiftlead/preferences.proposed.md`, one at a time, a
 newer replacing it, beside `~/.shiftlead/preferences.groom.json` — `{proposal: {why, at, by, director}, concluded,
 concluded_how, last_why, groomed, read_before, groom_now}`: the proposal's `--why`, when and by whom it came, and
-whether the director seat made it; when and how the last proposal concluded (the person's Accept or Discard) and the
-`--why` it concluded, whose gaps the interview asks about; when the last of the director's own passes concluded
+whether the director seat made it; when and how the last proposal concluded (the person's Accept or Discard), and
+the `--why` of the last of the director's own proposals concluded, whose gaps the interview asks about (an interview's
+proposal names none); when the last of the director's own passes concluded
 (`groomed`, which the interval and the seed are read from — an interview's proposal concludes no groom pass) and when
 that pass proposed (`read_before`: the remembered answers it could have read are the ones that came before it); and the
 last **Groom now** press. The director's `groom` cause is read from both (`groom_cause`), and **Accept** moves the
@@ -126,8 +127,8 @@ def conclude(how: str, at: str | None = None) -> str:
     it, and never a newer one that replaced it meanwhile (`Moved`, which leaves the newer standing): its file goes,
     and `concluded` is now. Where the director seat made it, that ends a groom pass: `groomed` is now, which starts
     the interval again, and `read_before` is when it proposed, which releases the remembered answers that came before
-    it — the ones the pass could have read (`kept_remembered`). An interview's proposal ends no groom pass and
-    releases nothing. Returns the stamp."""
+    it — the ones the pass could have read (`kept_remembered`), and `last_why` its `--why`, the gaps it named. An
+    interview's proposal ends no groom pass, releases nothing and leaves the gaps as they were. Returns the stamp."""
     with _LOCK:
         doc = read()
         was = doc.get("proposal")
@@ -136,9 +137,9 @@ def conclude(how: str, at: str | None = None) -> str:
         proposed_file().unlink(missing_ok=True)
         doc.pop("proposal", None)
         stamp = _now()
-        if isinstance(was, dict) and was.get("why"):
-            doc["last_why"] = was["why"]  # the gaps it named, which the interview asks about (§4.9b *The interview*)
         if isinstance(was, dict) and was.get("director"):
+            if was.get("why"):  # the gaps the pass named, which the interview asks about (§4.9b *The interview*)
+                doc["last_why"] = was["why"]
             doc["groomed"] = stamp
             if was.get("at"):
                 doc["read_before"] = str(was["at"])

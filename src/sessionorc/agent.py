@@ -53,6 +53,7 @@ from sessionorc import (
     naming,
     ownscope,
     paths,
+    prefs_groom,
     reports,
     stall,
     start_hooks,
@@ -2884,7 +2885,11 @@ class HostAgent(
         if a != b:
             self._attention_ended(a, "resumed", "*")
         now = datetime.now(UTC)
-        new.inbox = self._rename([self._copy(e) for e in old.inbox if self._keep(e, now, inbox=True)], a, b)
+        # a remembered answer outlives a fill as it outlives the sweep (§4.9b *Remember this*, TD-663): the director's
+        # seat is read on either record, since a fill's new record may not carry it yet
+        before = prefs_groom.read_before()
+        held = old if (old.seat or {}).get("trigger") == "prompt" else new
+        new.inbox = self._rename([self._copy(e) for e in old.inbox if self._keep_in(held, e, now, before)], a, b)
         new.outbox = self._rename([self._copy(e) for e in old.outbox if self._keep(e, now, inbox=False)], a, b)
         new.threads = {k.replace(f"pair:{a}", f"pair:{b}"): t for k, t in old.threads.items()}
         new.sends = list(old.sends)

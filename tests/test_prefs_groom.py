@@ -177,7 +177,7 @@ async def test_accept_commits_in_the_layer_clone_never_pushes_and_concludes_the_
     async with LocalClient() as person:
         with pytest.raises(AgentError, match="nothing to accept"):
             await person.call("prefs_accept", target=str(target))
-        prefs_groom.propose(PROPOSED, "1 added, 0 merged, 0 dropped", "person")
+        prefs_groom.propose(PROPOSED, "1 added, 0 merged, 0 dropped", "ao-director", director=True)
         got = await person.call("prefs_accept", target=str(target))
     assert target.read_text() == PROPOSED, "shiftlead/ created where it was missing"
     assert _git(clone, "log", "-1", "--format=%s") == "preferences: 1 added, 0 merged, 0 dropped"
@@ -271,6 +271,19 @@ async def test_a_remembered_answer_reaches_the_director_and_outlives_aging_until
         await agent._sweep_mail(datetime.now(UTC))
         ids = [e.id for e in agent.sessions[d].inbox]
         assert mid in ids and "m-plainold" not in ids
+        # a refill moves the mailbox to the new record: the remembered copy goes with it (review of #5163, finding 1)
+        await person.call("kill", id=d)
+        d2 = (
+            await person.call(
+                "create",
+                **{**SHELL, "name": "director", "dir": str(tmp_path / "director")},
+                prompt="brief",
+                seat={"trigger": "prompt"},
+                keep_mail=True,
+            )
+        )["id"]
+        assert mid in [e.id for e in agent.sessions[d2].inbox], "a fill drops no remembered answer"
+        d = d2
         # a pass concludes: the next sweep lets it age as any read entry does
         prefs_groom.propose(PROPOSED, "1 added", d, director=True)
         prefs_groom.conclude("discarded")
@@ -341,6 +354,23 @@ async def test_a_remembered_answer_that_comes_while_a_proposal_stands_waits_for_
             assert not any(e.remember for e in rd.inbox)
         for sid in (w, d, own, tl):
             await person.call("kill", id=sid)
+
+
+def test_an_interviews_proposal_leaves_the_gaps_the_directors_pass_named(tmp_path, monkeypatch):
+    """The interview asks about the gaps the last groom pass named; an interview's proposal is no pass, standing or
+    concluded (§4.9b *The interview*; review of #5163, finding 3)."""
+    from shiftlead import prefs as prefs_mod
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))  # a director pass concluded: no other test's state
+    prefs_groom.propose(PROPOSED, "2 added; gaps: spending, scope", "ao-director", director=True)
+    assert "gaps: spending, scope" in prefs_mod.interview_prompt(), "the director's standing proposal"
+    prefs_groom.conclude("discarded")
+    prefs_groom.propose(PROPOSED, "1 added; gaps: interviewed-only", "ao-interview")
+    prompt = prefs_mod.interview_prompt()
+    assert "gaps: spending, scope" in prompt and "interviewed-only" not in prompt, "an interview's standing one"
+    prefs_groom.conclude("accepted")
+    assert prefs_groom.read()["last_why"] == "2 added; gaps: spending, scope"
+    assert "gaps: spending, scope" in prefs_mod.interview_prompt(), "an interview's concluded one"
 
 
 def test_an_interview_accept_before_any_director_pass_leaves_the_seed_due(tmp_path):
@@ -449,3 +479,46 @@ async def test_the_interview_is_the_persons_own(agent, tmp_path):
                 await wc.call("prefs_interview", prompt="interview")
         assert "prefs_interview" in mail.PERSON_ONLY
         await person.call("kill", id=w)
+
+
+async def test_after_the_switch_over_the_interview_launches_on_the_last_used_login(agent, monkeypatch):
+    """Either road — the page's and `ao prefs interview`, which names none — launches on a login after the
+    switch-over, as `ao new` does (§4.9e *The launch on a login*; review of #5163, finding 2)."""
+    created: list[dict] = []
+
+    async def create(**kw):
+        created.append(kw)
+        return {"id": "ao-interview"}
+
+    monkeypatch.setattr(agent, "rpc_create", create)
+    await agent.rpc_prefs_interview(prompt="interview")
+    assert "login" not in created[-1], "before the switch-over: the profile, no login"
+    agent._first_shape_off = True
+    last: dict[str, str] = {}
+
+    async def last_login():
+        return last
+
+    monkeypatch.setattr(agent, "rpc_last_login", last_login)
+    with pytest.raises(Exception, match="no claude-code login was used here yet"):
+        await agent.rpc_prefs_interview(prompt="interview")
+    last["claude-code"] = "claude-code:work"
+    await agent.rpc_prefs_interview(prompt="interview")
+    assert created[-1]["login"] == "claude-code:work"
+    await agent.rpc_prefs_interview(prompt="interview", login="claude-code:other")
+    assert created[-1]["login"] == "claude-code:other", "a named login stands"
+
+
+def test_an_interviews_proposal_is_drawn_as_its_sessions_not_the_directors():
+    """The row reads the stored `director` flag, not `by` (§4.5a *Inbox row: preferences proposed*; review of #5163,
+    finding 4)."""
+    from shiftlead.ui.inbox import prefs_rows
+
+    at = "2026-12-03T10:00:00Z"
+    (d,) = prefs_rows({"proposal": {"why": "2 added; gaps: spending", "at": at, "by": "ao-director", "director": True}})
+    assert d["name"] == "director" and d["text"] == "the director proposes your preferences — 2 added"
+    assert d["gaps"] == "spending"
+    why = "1 added; from the interview"
+    (i,) = prefs_rows({"proposal": {"why": why, "at": at, "by": "ao-interview", "director": False}})
+    assert i["name"] == "ao-interview" and i["text"] == "ao-interview proposes your preferences — 1 added"
+    assert i["gaps"] == "", "an interview's proposal names no gaps"
