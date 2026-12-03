@@ -2,25 +2,66 @@
  "id": "TD-2606",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2606",
+ "stage": "build",
+ "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-03T20:06:03Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-03T20:07:35Z",
+ "counts": {
+  "design:no-design-needed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "design",
+   "outcome": "no-design-needed",
+   "reason": "A doc-only fix with nothing to decide; checked at 354f3525a: none of TD-2578's three behaviours is built (stagerecord.py still runs a git show per file and write() retries PUSH_TRIES=3; act 5's create still holds the lock). The builder, settling the entry's 'or' as both: (1) marks docs/design/4.9c-flows.md inline as \u00a76 'Suites at once' is marked \u2014 after '**The records are read once** (TD-2578' add '; designed 2026-12-03, not built: TD-2585 the shared store, TD-2586 the held tip', after '**A write is made only over the tip its act read.**' add '(Not built: TD-2586; today a write re-reads the tip and pushes up to three times.)', and after act 5's 'not held while the session is created** (TD-2578' add '; designed 2026-12-03, not built: TD-2587, and today the lock is held across the create; ao stage end's thread of its own origin is TD-2587's too'; (2) appends to the Done when of TD-2585, TD-2586 and TD-2587 (ledger.py edit --section 'Done when') that the build removes its own not-built mark from \u00a74.9c, the last of them the whole mark; (3) writes the dated fact to docs/history/TD-2606.md under '## \u00a74.9c'. \u00a74.4's TD-2578 lines (A push builds the records that changed; the Queue) are TD-2602's and out of this entry's scope. No new build entry is needed.",
+   "by": "ao-shiftlead-design-td-2606",
+   "to": "build",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-design-td-2606",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T20:06:03Z",
+    "ended": "2026-12-03T20:07:35Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1062907,
+      "cache_write": 66720,
+      "input": 28,
+      "output": 5269,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8518
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:07:35Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2606": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": null
 }
