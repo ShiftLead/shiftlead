@@ -2,19 +2,19 @@
  "id": "TD-2544",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2544",
+ "stage": "design",
+ "holder": null,
  "branch": "td2544-design",
  "pr": 5131,
- "entered_at": "2026-12-03T16:34:15Z",
+ "entered_at": "2026-12-03T16:38:51Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c4aca51bae3a8e51fc3646a018ca91fd8ff5f5c4",
+   "head": "61d3b81ec88143efa3f62767576eb30f444dce71",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "c4aca51bae3a8e51fc3646a018ca91fd8ff5f5c4",
@@ -460,6 +460,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T16:34:15Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 61d3b81e. The rule holds against the code where I checked it (the gate, _profile_over callers, the move, the node pick, _restart_check, _work_held and extras running only before the cut-over). 3 findings, 1 blocking. 1 (blocking). The PR conflicts with main (GitHub: CONFLICTING; main 3cdeb90d) in docs/design/4.7-cli.md, the `ao team until` / `ao team reserve` paragraph. Main's TD-2462 (#5127) rewrote it: a team neither the org defines nor settings.yml holds switched is refused, naming both, and a switched team is taken from the settings first. This branch's side still says \"a team the org does not define is refused, naming the defined ones\", so taking the branch's side would undo TD-2462 in the design. Rebase, keep main's text, and add only the parenthetical \"added for the team's own sessions, never a built-in seat's or a job's, TD-2544\". 2 (should fix). docs/ledger/TD-2624.md, Tests: nothing listed fails if a launch from a set's list never writes login_set. The job-record tests build the record with login_set, and the node create test is \"given login_set\". The only writer test is that the director's launch writes none. A job is covered by the rule through this field alone (no builtin), so a build that skips stage_start.on_login's builtins branch or on_set_node passes every listed test and still gates and moves jobs under the team's reserve. Add: after the cut-over, a job launched through stage_start (home and node) puts login_set in its create arguments, and the record and launch record keep it; likewise _builtin_login and _node_seat_list for a seat. 3 (minor). The design's field lists do not name the new field. docs/design/4.4a-home-and-nodes.md line 45, the list of home-owned fields, names seat_model and login_list but not login_set (the PR does not touch 4.4a). 4.9e *The launch on a login* (\"The record of a session so launched holds...\", \"The create that makes it names...\") omits it too; only *Who owns each field* and 4.9d were updated.",
+   "by": "ao-shiftlead-first-read-td-2544",
+   "to": "design",
+   "head": "61d3b81ec88143efa3f62767576eb30f444dce71",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2544",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T16:35:06Z",
+    "ended": "2026-12-03T16:38:51Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2738777,
+      "cache_write": 167745,
+      "input": 40,
+      "output": 22954,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4484
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 100,
+      "output": 61010,
+      "cache_read": 7937612,
+      "cache_write": 409131,
+      "turns": 50,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8343
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T16:38:51Z"
   }
  ],
  "intent": null,
