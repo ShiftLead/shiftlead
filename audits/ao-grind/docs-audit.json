@@ -1,12 +1,7 @@
 {
- "base": "ce34c52d2e5a5e1dcc80441260be1c0ab867ed6c",
- "ended": {
-  "at": "2026-12-03T17:38:11Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "findings-filed",
-  "reason": "TD-2681, TD-2682, TD-2683, TD-2684 filed in PR #5159 (merged): docs audit of the ten PRs since d382e2b84314, read at ce34c52d2e5a"
- },
- "holder": null,
+ "base": "354f3525a8142b3b89c3c2a6f54f550a0ac396ec",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
- "started_at": "2026-12-03T17:16:09Z"
+ "started_at": "2026-12-03T20:04:58Z"
 }
