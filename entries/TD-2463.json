@@ -2,17 +2,18 @@
  "id": "TD-2463",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2463",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2463",
  "pr": 5148,
- "entered_at": "2026-12-03T17:07:56Z",
+ "entered_at": "2026-12-03T17:11:54Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e5a7e288a736595d474bf0af707ebf762ce57c8d",
+   "head": "d63040bab3659d070c9063763a560dbd4ed59ec4",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T17:07:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d63040bab. The third review's findings are fixed: node setup, the .gitignore step and the repo-file keys now sit in steps 0b-0d, and rule 2 names ao team list. 232 tests pass in a clone of the head, and cadence/precheck is green. Two non-blocking findings. 1. Step 0d's order (pre-existing, moved from the old step 1): it shows ao host up first and the node's env file after it. The env file reaches the agent only when it is started (docker exec --env-file in containers.start_agent), and a second ao host up restarts a running agent only if the build or hosts.yml changed. So a person who follows 0d in order, including the rerun for logins, leaves the agent without GH_TOKEN. The text should say to write env before the first ao host up. 2. Step 0c says that on a switched home every key but teams is read, while its paragraph above says unattended and ready_when are read by nothing yet.",
+   "by": "ao-shiftlead-review-td-2463",
+   "to": "protected-read",
+   "head": "d63040bab3659d070c9063763a560dbd4ed59ec4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2463",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:09:45Z",
+    "ended": "2026-12-03T17:11:54Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1160687,
+      "cache_write": 108954,
+      "input": 24,
+      "output": 8340,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7514
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 106,
+      "output": 45639,
+      "cache_read": 6595527,
+      "cache_write": 470677,
+      "turns": 53,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6584
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:11:54Z"
   }
  ],
  "intent": null,
