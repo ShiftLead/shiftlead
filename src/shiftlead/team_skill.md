@@ -1,27 +1,31 @@
 ---
 name: ao-team
-description: How to stand up an shiftlead team — the project, the definition, the roles, and `ao team start` — for a person at a terminal and for an agent told to do it.
+description: How to stand up an shiftlead team — on a switched home a repo, a flow and its logins made on the Teams page and started with Start; on a home not yet switched the definition, the roles and `ao team start` — for a person at a terminal and for an agent told to do it.
 ---
 
 # Stand up a team
 
-One recipe, for a person at a terminal and for an agent session told *stand up a grind team for
+One recipe, for a person at a terminal and for an agent session told *stand up a build team for
 repo X*. It is the same text either way: `ao team --skill` prints this file, so a session serves
 itself from the tool rather than from a memory of the design.
 
-Every command below is one you can run. Nothing here explains why — design §4.9 (teams), §4.8
-(roles), §4.4a (nodes) and §5 (a repo's own file) do that, and this points at them where it helps.
+Every command below is one you can run. Nothing here explains why — design §4.9d (a team after the
+switch-over), §4.9e (the switch-over), §4.9 (a team before it), §4.8 (roles), §4.4a (nodes) and §5 (a
+repo's own file) do that, and this points at them where it helps.
 
-**What a team is.** A named definition of sessions to start together: a **manager** and its
-**members**, each under a **role**, all of them on **one repo** (a repo has any number of teams; a
-**project** is a heading over repos, design §4.9 *Projects*). `ao team start` reads the definition, checks
-everything first, then creates the manager and each member with the manager as its controller. Nothing
-about a team is stored on a session's record but two strings, `team` and `project`, and nothing
-keys on them (§9 invariant 9) — the definition is the whole of it. **One exception, for mail
-alone:** the mail gate keys on both badges — its *sideways* edge on `team`, so on a team with no
-manager session (the `manager: {role: person}` case below) the badge is the only edge between
-members there is, and its *across teams* edge on `project`, so two teams on one project may settle
-things by mail (§4.10). Everywhere else the badges are labels.
+**Which shape this home runs.** A home runs one shape of team at a time, chosen by one marker (design §4.9e
+*What decides which shape runs*). Once the switch-over window has run, the home's `settings.yml` holds
+`cut_over:` and the home is **switched**: a team is a repo, a flow and a list of logins, made on the
+**Teams** page and started with **Start** — **Part A**. Before the window a team is a definition of a
+manager and members in `org.yml` or a repo's `.shiftlead.yml`, started by `ao team start` — **Part B**.
+Neither recipe works on the other's home: on a switched home a repo's `.shiftlead.yml` `teams:` block is
+not read, an `org.yml` team defines no team (`ao team start` on a name only `org.yml` holds
+answers *no switched team*), and an `org.yml` team that shares a switched team's name lends it only
+its member lines' `brief` (A6); on a home not yet switched the Teams page's **+ New team** is drawn disabled, *after the switch-over*,
+and `ao team show <team>` says the rest of the team comes *after the switch-over*. That is how to tell
+which you are on: the gear, then **Teams** — **+ New team** enabled means switched.
+
+Steps 0 to 0d hold on either home; what each home refuses differs, and each step says so.
 
 ---
 
@@ -45,30 +49,62 @@ ao doctor repos
 
 One line per registered repo: whether it is served — agent-cadence's tree, its gate and its ledger,
 each lack named with its cure — and the warnings (a missing board, no worktree setup, agent-cadence's
-per-clone setup not run). An unserved repo gets no team (`ao team start` refuses it); its ledger and
-gate come from agent-cadence's adoption, which is the person's to run, not yours (design §5 *The seams*).
+per-clone setup not run). **Before the switch-over** an unserved repo gets no team:
+`ao team start` refuses it, and a flow with a `merge` destination is not usable in a repo the gate
+does not serve. **On a switched home nothing refuses it**: **+ New team** asks only for a registered
+checkout and a known flow, and **Start** reads no repo facts, so a team on an unserved repo is made
+and marked started, and its stages then meet the missing gate and ledger one by one. Run `ao doctor
+repos` before **+ New team**, and leave the team unmade until the repo is served (whether a switched
+home should refuse it is TD-2671). Its ledger and gate come from agent-cadence's adoption, which is the person's to run, not yours (design §5 *The seams*).
 A repo the doctor does not list is not registered on this host; that is the person's to fix, not yours.
 
-**What the repo needs before a team can pick anything.** A worker picks by an entry's header lines,
+**What the repo needs before a team can take anything.** A team takes an entry by its header lines,
 never its prose (design §6 rule 6), so the ledger's entries carry them first:
 
 - **`**Blocked by:**`** — *pickable* is derived from it and never written: an entry with none, or
   whose every blocker is archived, is pickable. `decision (paul)` there keeps the entry from every
-  lane until the person decides.
-- **`**Kind:**`** — `build`, or none, is a `free-pick` lane's (and a `live-check` once its `event (live…)`
-  gate lifts, its build live); `design-first` is a designer's.
-- **`**Owner:**`** — the word a lane's `owner:` matches (*What a lane takes*, step 3). `paul` is the
-  person's owner word (`PERSON_OWNER` in `sessionorc/ledger.py`, as agent-cadence's seeded ledger's
-  `Fields:` line declares it), and keeps an entry from every lane that carries an `owner:` word. **To keep an
-  entry from every worker, whatever its lanes**, block it: `**Blocked by:** decision (paul)`.
+  team until the person decides.
+- **`**Kind:**`** — `build`, or none, is taken as ready to build (a switched team's build stage, a
+  first-shape `free-pick` lane; a `live-check` once its `event (live…)` gate lifts, its build live);
+  `design-first` needs a design first (a flow's design stage, a first-shape designer).
+- **`**Owner:**`** — on a switched home `paul` (the person's owner word, `PERSON_OWNER` in
+  `sessionorc/ledger.py`, as agent-cadence's seeded ledger's `Fields:` line declares it), `person` and
+  `anchor` keep an entry from every team, and no other Owner word is read. Before the switch-over
+  it is the word a lane's `owner:` matches (*What a lane takes*, step B3). **To keep an entry from
+  every session, on either home**, block it: `**Blocked by:** decision (paul)`.
+- **`**Team:**`** — only in a repo with two or more teams, whose ledger declares them on its
+  `Fields:` line (`Team = a | b`); an entry then names its team there (design §4.4 *An entry names its
+  team*). A repo with one team declares nothing and its entries carry no `Team:` line.
 - **The rules a PR lands by**, written down — agent-cadence's review and merge rules (its §4) where the repo
-  uses them (branch → PR → independent review → the gate → merge), else in the briefs (step 4). A team
-  merges its own PRs by what is written, never by a person's habit.
+  uses them (branch → PR → independent review → the gate → merge), else in the repo's briefs (*A
+  repo's brief*, step B4). A team merges its own PRs by what is written, never by a person's habit.
+- **`.claude/worktrees/` ignored** in the repo's `.gitignore`, on either home, before the first start:
+  every team session works in `<repo>/.claude/worktrees/<name>` (a switched team's stage sessions too),
+  and a repo that does not ignore it leaves nested checkouts that a `git add -A` in the main checkout
+  stages as gitlinks. Land it by the repo's pull request: each session's worktree is cut from
+  `origin/HEAD` after a fetch, so a line only in the main checkout's working tree reaches none of them.
 
-## 1. Decide where the team runs
+## 0c. What the repo's own file takes
 
-A team runs on the machine you start it from, unless its definition carries `host:` — then every
-session lands on that **node** (§4.4a). Skip to step 2 if it runs here.
+A repo's `.shiftlead.yml` is read on either home, by one loader. `.shiftlead.yml` takes these keys and refuses any other: `ledger`, `roles`, `controllers`,
+`teams` and `promote` (read by the home's promote, design §6), `gate` (the merge gate's command,
+`{pr}` filled; unset, agent-cadence's `check_cadence.py` where the checkout holds it, design §5 *The seams*),
+`worktree_setup` (a command run in each new worktree; unset, agent-cadence's `hydrate_worktree.sh` where
+the checkout holds it, or the pinned tree's in a pinned repo, design §5 *The seams*), `board` (the person's board, from the repo's root; unset,
+agent-cadence's `user_attention.md` where the checkout holds it, design §5 *The seams*), `settle` (how long a new
+ledger entry of each Kind waits before a lane may take it, `{design-first: 10m}`, design §4.4), `held` (the paths a flow's review stage waits for, design §4.9c),
+`commands` (a mapping, `test: …` and `lint: …` filling the briefs' `{test}` and `{lint}`, design §5 *The seams*), and
+`unattended` and `ready_when`, which nothing reads yet — **never `projects`**, which is the org's (design §5).
+
+On a switched home its `teams` block is not read (*Which shape this home runs*); every other key is,
+`roles` for a stage's supplement (A6), `held` by a flow's review stage, and `gate`, `worktree_setup`,
+`board`, `ledger`, `settle` and `commands` as their seams say. Change it by the repo's own pull request.
+
+## 0d. A team on a node
+
+A team runs on the home unless it is placed on a **node** (§4.4a): on a switched home the **host** of
+**+ New team** (A3); before it a definition's `host:`, or `org.yml`'s `place:` (B1). A node is set up the
+same way on either home, by the person, before the team that runs there starts.
 
 For a container node, in `~/.shiftlead/hosts.yml`:
 
@@ -85,10 +121,9 @@ ao host status contractmatch
 ```
 
 `ao host` takes `up`, `rebuild`, `forget` and `status`, and the name must be a `nodes:` entry with
-a `container:` block. A node whose link is down is not a team you can start — `ao team start`
-refuses before it creates anything.
+a `container:` block. A node whose link is down runs nothing.
 
-**The one-time human steps are not `ao`'s**, and both come before the first start:
+**The one-time human steps are not `ao`'s**, and all come before the first start:
 
 - **The node's `env` file**, `~/.shiftlead/nodes/<name>/env`, mode `0600`, one `KEY=value` a line
   and **unquoted** (`docker --env-file` keeps quotes as part of the value): `GH_TOKEN`, a
@@ -98,9 +133,15 @@ refuses before it creates anything.
 - **The token is the fence.** It names the repos the team pushes to and nothing else: a repo the
   node can see but the team must not change (a sibling clone, a symlink's target) is left out of
   it, so a push there fails whatever a brief says.
-- **One `claude` login per profile** the team's roles name, inside the node:
-  `docker exec -u <the image's user> -it <container> env CLAUDE_CONFIG_DIR=/shiftlead/profiles/<profile> claude`,
-  the container's id from `ao host status <name>`.
+- **The node's logins, each signed in once inside it.** On a switched home the node has its own
+  `logins.yml`: `ao host up <name>` adds to it each login the node's teams' lists name (A4), and those
+  of the built-in set their repo uses, that it lacks — copied from the home's login of the same name,
+  its folder `/shiftlead/profiles/<login's name>`, not signed in — and passes over, with a line, one the
+  home does not hold. So make the team and give it its logins first, then run `ao host up <name>`
+  (again, on a node already up: it adds what is missing and removes nothing), then sign each new
+  `claude-code` login in: `docker exec -u <the image's user> -it <container> env
+  CLAUDE_CONFIG_DIR=/shiftlead/profiles/<login's name> claude`, the container's id from `ao host status
+  <name>`. Before the switch-over the node runs the home's profiles instead (step B1).
 
 **What a node does to the repo's devcontainer** (design §4.4a): the image, its `features`,
 `remoteUser` and the lifecycle commands are kept; `mounts`, `customizations` and `containerEnv` are
@@ -109,7 +150,180 @@ path**, never `/workspaces/<x>`. A lifecycle script written for `/workspaces/<x>
 there, or fails `ao host up`, which names the cause: point it at the checkout's path, and pin the image user's uid to the
 person's (`useradd --uid 1000`), before `ao host up`.
 
-## 2. Say where the repo is
+---
+
+# Part A — a switched home
+
+**What a team is here** (design §4.9d *What a team is*). **A team is a repo, a flow and a list of
+logins.** It has no members, no seat names and no brief of its own: the home starts a session for one
+entry in one stage of the flow, and the session ends with that stage; the flow's audits start on their
+own clocks; and the five built-in seats — the tech lead, the prompts seat, board answers, pull requests
+nobody holds and the sweeper — take their models and logins from the built-in set the team's repo uses
+(the gear, then **Built-in seats**; `ao builtins show`). All of a team is in the home's `settings.yml`
+under `teams.<team>`, written by the Teams page: **nothing of a team goes in `org.yml` or a repo's
+file.** The switch-over window removes `org.yml`'s `teams:` block; a team of the same name left there, or
+written there by hand, still lends its member lines' `brief` to its stages (A6). Every step that writes is **the person's own act** — the page's controls, and `ao login` and
+`ao team start|stop` from the person's own shell, each refused to every session. An agent session
+reads, readies the repo and says what is left (*For an agent session told to do this*, below).
+
+## A1. Have a login that offers the flow's models
+
+A team runs its sessions on **logins** of its host, each `<tool>:<name>` (design §4.2b). A login is made
+on the **Tools** page (the gear, then **Tools**): **+ Add login** for a tool, then **Sign in** — or, from
+the person's own shell, `ao login add <tool> [--name <name>]` and `ao login shell <login>`. The sign-in is
+the person's one-time step. Read what a host has with:
+
+```
+ao --json tools              # tools[].logins: each login's name, account and state;
+                             # tools[].accounts: each account's key and models (models.families)
+```
+
+**Read the logins from the JSON, or on the Tools page.** Plain `ao tools` prints each tool's version,
+binary and the folders found signed in, then *Not ready to run here*, and no login. A login's name in a
+team's list is `<adapter>:<name>` — `tools[].adapter`, then `tools[].logins[].name`, as in
+`claude-code:default` — and its `account` is the key of one of the tool's `accounts`, whose `models`
+say which models it offers.
+
+A stage's session starts on the first **usable** login of the team's list that offers the stage's
+model (signed in, not at its reserve, not `limited`); a team whose list offers no model a stage names
+cannot run that stage, and its page says so.
+
+## A2. Pick its flow
+
+A flow is the stages a team runs and each stage's model (design §4.9c). The Flows page (the gear, then
+**Flows**) shows the built-ins — **`build`** (one build stage; its builder runs the cadence's
+independent review), **`build-review`** (a build stage then a review stage) and **`design-wise`** (a
+design stage and its reviews, a build stage and its review) — and the org's own flows; a repo's own
+flow lives in the repo and changes by its pull request (§4.9c *A repo's flow changes by a pull
+request*). Each stage's brief is picked there too: a standard brief, or one of the person's own written
+on the **Briefs** page, with `also:` added to it.
+
+## A3. Make the team: **+ New team**
+
+On the Teams page (the gear, then **Teams**), **+ New team** asks for:
+
+- a **name** — fixed once made: at most 24 characters, letters, digits, `-` and `_`, the first a letter
+  or digit, unique in the org compared case-folded. It is the word an entry's `Team:` line carries;
+- an optional **label**, what the pages show (✎ changes it later);
+- the **repo**, a registered checkout (step 0b);
+- the **host**, the home or a node that has the repo (step 0d, §4.4a);
+- the **flow**, the built-in `build` chosen.
+
+The team is made **stopped, with an empty login list**, and its page says it cannot run until a login
+is added. **A repo's second team needs one pull request** to that repo's own ledger, declaring both
+teams on its `Fields:` line (`docs/ledger/README.md` in the repo the teams work; design §4.4 *The move
+from one team to two*); the form shows the line to write. Until it is merged the page marks the team
+*undeclared in `<repo>`'s ledger*. **That mark is a warning, not a refusal**: the page draws **Start**
+beside it, and neither **Start** nor `ao team start` checks the ledger, so a team started before the
+`Fields:` line lands runs undeclared (design §4.9d *New team* asks for the refusal; TD-2670 builds it).
+**The page's own words say otherwise today, and are wrong**: the team page's note reads *Undeclared in
+`<repo>`'s ledger, so its Start is refused*, and the **+ New team** form's *the team is marked undeclared
+and its Start is refused*; neither is true until TD-2670 lands.
+Merge the ledger's pull request before pressing **Start**. A repo's first team needs no pull request.
+
+## A4. Give it its logins, in order
+
+On the team's page, under **Logins, in the order they are tried**: **Add a login** picks one of the
+host's logins not yet in the list; ▲ and ▼ reorder, × removes. Every launch takes the first usable login
+of the list that offers its stage's model, and a session whose login stops being usable moves down
+the list (design §4.9d *The logins, in order*). A login marked *spends money* is metered. A change
+applies at each next launch and moves no running session. **For a team on a node** the home does not
+read the node's logins: **Add a login** takes a typed `<tool>:<name>`, and nothing is checked here; the
+node gets each one by `ao host up` and its sign-in inside it (step 0d).
+
+## A5. Say how much, and when (optional)
+
+On the same page: **sessions at once** for each stage (− and +), and a whole-team limit (**Set one**);
+and **When it runs** — **Starts** (a checkbox, **start at a reset**, unticked by default: unticked, the
+team starts when you press **Start**; ticked, it starts at a reset of the **login** picked beside it, on
+the **window** picked beside that; `ao schedule`), **Stops** (*never*, the default, or at a time), **Reserve
+priority** and **Holds new work** (design §4.9d *When it runs*, §6). A new team needs none of them: it
+runs once started and stops when it is wound down.
+
+## A6. The repo's own rules
+
+A stage's session is told ShiftLead's mechanics, the person's own rules, **the repo's rules**, and the
+stage's brief (design §4.9c *What a stage's session is told*). The repo's rules are the brief its
+`.shiftlead.yml` names for the role the stage runs as — `designer` for a design stage, `grinder` for a
+build stage (`builder` once the first shape is removed), `reviewer` for a review stage, and `techlead`
+for the built-in tech lead:
+
+```yaml
+roles:
+  grinder:  {brief: docs/briefs/builder.md}
+  reviewer: {brief: docs/briefs/reviewer.md}
+```
+
+What goes in one is *A repo's brief* (step B4); it is a supplement, never the whole brief. Change it by
+the repo's own pull request. **A stage reads the files of the team's registered checkout as they stand on
+its host's disk** (a node's across the link), at each launch — never the default branch on the forge — so
+a merged `.shiftlead.yml` or brief reaches no session until that checkout holds it (pull it there).
+**An `org.yml` team of the same name overrides this**: where `org.yml` still defines a team by the
+switched team's name, a member line of the stage's role gives its `brief:` as the supplement in place
+of `roles.<role>.brief`. Its `profile:` reaches no session — a switched team's session starts on the
+login its list picks, never on a profile — but it is still checked, so a `profile:` there that
+`~/.shiftlead/profiles.yml` does not declare, or one that runs a shell, stops the stage's start. The
+switch-over window removes that block; a leftover or hand-written one is the only way this bites. The tech lead of a switched home is given no primer (`{context}` reads
+*none*; TD-2522).
+
+## A7. Start it, and read it
+
+**Start** — on the team's page, or on the team's card on the Sessions page — or, from the person's own
+shell:
+
+```
+ao team start <team>         # sets the team's started mark; refused to a session
+ao team show <team>          # what the page shows: the head, each stage's model, login and entries
+```
+
+Start sets the team's **started mark** at the home and starts no session itself (design §4.9d *Started
+is a mark the home keeps*): while the mark is set the home starts a stage's session for each pickable
+entry the flow takes, up to the stage's number, on the first usable login. A started team with nothing
+pickable holds no session and takes an entry the moment one is. A Start on a started team writes
+nothing and says so. **The team is started when `ao team show <team>`'s head reads *running*.**
+
+Then, per session, `ao status -v`: its team, its stage's entry, its report line and its `doing` line.
+
+## A8. Wind it down
+
+**Wind down** on the page, or `ao team stop <team>` from the person's own shell, clears the mark: the
+home starts no new session, each running one ends its stage, and the entries wait where they are for
+the next Start. `ao team stop --now` is refused; a stop time (A5) is the harder stop. **Delete** on the
+page removes a team, refused while it is started, while any session of it is live and while it has
+entries in a stage.
+
+---
+
+# Part B — a home not yet switched: the first shape
+
+**This part holds only while the home's `settings.yml` has no `cut_over:`.** The switch-over window
+(design §4.9e) moves every team defined below to a switched team (Part A), and after it nothing here
+is read: no definition, member, lane or profile. The removal of the first shape (TD-2056) takes this
+part out with its code.
+
+**What a team is here.** A named definition of sessions to start together: a **manager** and its
+**members**, each under a **role**, all of them on **one repo** (a repo has any number of teams; a
+**project** is a heading over repos, design §4.9 *Projects*). `ao team start` reads the definition, checks
+everything first, then creates the manager and each member with the manager as its controller. Nothing
+about a team is stored on a session's record but two strings, `team` and `project`, and nothing
+keys on them (§9 invariant 9) — the definition is the whole of it. **One exception, for mail
+alone:** the mail gate keys on both badges — its *sideways* edge on `team`, so on a team with no
+manager session (the `manager: {role: person}` case below) the badge is the only edge between
+members there is, and its *across teams* edge on `project`, so two teams on one project may settle
+things by mail (§4.10). Everywhere else the badges are labels.
+
+## B1. Decide where the team runs
+
+A team runs on the machine you start it from, unless its definition carries `host:` — then every
+session lands on that **node** (§4.4a). Skip to step B2 if it runs here.
+
+Set the node up by step 0d — its `hosts.yml` entry, `ao host up`, its `env` file and token, and what it
+does to the repo's devcontainer hold on either home — with **one `claude` login per profile** the team's
+roles name, inside the node:
+`docker exec -u <the image's user> -it <container> env CLAUDE_CONFIG_DIR=/shiftlead/profiles/<profile> claude`.
+A node whose link is down is not a team you can start — `ao team start` refuses before it creates anything.
+
+## B2. Say where the repo is
 
 A repo is its checkout's directory name, and a checkout registered on this host (a line in
 `repos.txt` under the home, design §5 *Repos*) is all a team on this host needs. A **project** is optional: a heading over
@@ -131,7 +345,7 @@ sits in at most one project**; a repo in none is a heading of its own. A team's 
 in its repo's checkout, so a repo with no checkout on the host the team runs on is what `ao team
 start` refuses on.
 
-## 3. Say what the team is
+## B3. Say what the team is
 
 **A repo's own team goes in its `.shiftlead.yml`** (*Which file*, below), the same keys with no
 `repo:` and no `host:`:
@@ -187,7 +401,7 @@ teams:
   rather than free-picking past it. A member with a named lane is out of work when every item
   on it is `done` or `dropped`.
 - **A repo with little or no work** (`ao doctor repos` reads its ledger's count): a start whose every
-  member's lane holds nothing to pick is refused (step 5), so a `free-pick` team on an empty ledger
+  member's lane holds nothing to pick is refused (step B5), so a `free-pick` team on an empty ledger
   does not start. Run an on-call manager alone (leave `members:` out) or one member, and start it with
   `ao team start <name> --anyway` where a lane it starts is empty.
 
@@ -204,21 +418,9 @@ repo's name (a repo's file never names a host). **A public repo's team goes in `
 shape and wherever it runs: the repo's file is published with the repo, and with it the definition's
 profile and session names.
 
-`.shiftlead.yml` takes these keys and refuses any other: `ledger`, `roles`, `controllers`,
-`teams` and `promote` (read by the home's promote, design §6), `gate` (the merge gate's command,
-`{pr}` filled; unset, agent-cadence's `check_cadence.py` where the checkout holds it, design §5 *The seams*),
-`worktree_setup` (a command run in each new worktree; unset, agent-cadence's `hydrate_worktree.sh` where
-the checkout holds it, or the pinned tree's in a pinned repo, design §5 *The seams*), `board` (the person's board, from the repo's root; unset,
-agent-cadence's `user_attention.md` where the checkout holds it, design §5 *The seams*), `settle` (how long a new
-ledger entry of each Kind waits before a lane may take it, `{design-first: 10m}`, design §4.4), `held` (the paths a flow's review stage waits for, design §4.9c),
-`commands` (a mapping, `test: …` and `lint: …` filling the briefs' `{test}` and `{lint}`, design §5 *The seams*), and
-`unattended` and `ready_when`, which nothing reads yet — **never `projects`**, which is the org's (design §5).
+The keys `.shiftlead.yml` takes are step 0c's, and the `.gitignore` line step 0b's.
 
-**Ignore `.claude/worktrees/`** in the repo's `.gitignore` before the first start: every team
-session works in `<repo>/.claude/worktrees/<name>`, and a repo that does not ignore it leaves
-nested checkouts that a `git add -A` in the main checkout stages as gitlinks.
-
-**Commit and push both before the start.** The definition is read from the checkout as it is on
+**Commit and push the file and that line before the start.** The definition is read from the checkout as it is on
 disk, but each session's worktree is cut from `origin/HEAD` after a fetch, so a `.shiftlead.yml`,
 a `.gitignore` line or a brief that is only in the main checkout's working tree is missing from
 every member's worktree.
@@ -280,7 +482,7 @@ briefs: the sibling PR carries the change and its review, then an umbrella PR mo
 entry and links the sibling PR by its URL, and the umbrella PR is the one `--pr` names and the
 flow reads. The siblings have no gate there but the review the brief asks for.
 
-## 4. Say what the roles are
+## B4. Say what the roles are
 
 A role is a preset: a brief, a lane, grants, a profile, an icon. Seven are built in —
 
@@ -400,7 +602,7 @@ of any size cannot be read per fill. So the seat reads a primer first — this r
   heading in the design; every invariant it names is in the design's invariant list; every path
   it names exists in the repo; every ledger id it names is an entry in the ledger or its archive.
 
-## 5. Start it, and read it
+## B5. Start it, and read it
 
 ```
 ao team list                 # every definition, its source file, and whether it is live
@@ -425,7 +627,7 @@ ao status -v                 # grants, team, project, under (its controllers), m
 For what a **role** resolved to, read `ao roles` in the repo; `ao status -v` shows what a session
 *is*, not the preset it came from.
 
-## 6. Stop it
+## B6. Stop it
 
 ```
 ao team stop cm-grind                 # wrap up the members, then the manager — each finishes and exits
@@ -453,21 +655,38 @@ the same role, which edits `org.yml` and creates it fresh under the manager.
 You are reading this because someone ran `ao team --skill`. The rules of `ao --skill` still apply —
 they are about behaving inside a session; these are about setting one up.
 
-1. **Read before you write.** `ao team list` and `ao roles` say what already exists. A team that is
-   already defined is edited, not re-added under a second name.
-2. **Write the definition, then check it, then start it.** `ao org check --root <worktree>` before
-   the PR, `ao team list` after the merge (*Check a definition on its branch*, step 3): each fails
-   loudly on a malformed file and names the key; fix it there rather than at `start`.
-3. **Never invent a host, a repo path or a profile.** A repo with no checkout on the host the team runs
-   on — in its registry or under its `projects:` heading — is a refusal, not a guess — ask the person for the path.
-4. **Check the profile before you name it.** A `profile:` in a role or a member must be a key in
-   `~/.shiftlead/profiles.yml`; `ao team start` refuses one that is not, and the file is the only
-   place that says which exist.
-5. **The one-time human steps are not yours**: a profile's `claude` login, a node's `env` file,
-   anything that needs a credential. Say which are outstanding and stop.
-6. **Report what you did with the tool's own words**: paste `ao team status <name>`. Do not
-   summarise a state you did not read.
-7. **`ao --json` on every call** when you are parsing, never prose (`ao --skill`).
+1. **Tell the shape first** (*Which shape this home runs*, above), and follow that part alone. A
+   definition written for Part B on a switched home is read by nothing, and Part A's page is disabled
+   before the switch-over.
+2. **Read before you write.** `ao team list`, on either home, lists the teams there are; on a switched
+   home `ao team show <team>` reads one of them, `ao builtins show` the built-in seats and `ao --json
+   tools` (its `tools[].logins`, A1) the logins; before it, `ao roles` the roles. A team that already
+   exists is changed, not made again under a second name.
+3. **On a switched home every write is the person's.** **+ New team**, the login list, the numbers,
+   Start and Wind down are the page's controls, and `ao login …` and `ao team start|stop` are refused
+   to a session. What is yours: the repo's readiness (step 0b, a ledger entry's header lines by its
+   own pull request), the ledger's `Fields:` line for a repo's second team (A3), and the repo's
+   supplement in its `.shiftlead.yml` (A6) — each by the repo's pull request, each merged before the
+   Start, since nothing refuses a Start before then (A3), and each pulled into the team's registered
+   checkout, since a stage reads that checkout's files on disk, not the merge (A6). Before **+ New team**
+   check that the repo is served (step 0b): a switched home makes and starts a team on an unserved
+   repo. Then tell the person, in one list, what is left for them to press (A1–A5, A7), and end your
+   turn. Once they say it is started, read `ao team show <team>`.
+4. **Before the switch-over: write the definition, then check it, then start it.** `ao org check
+   --root <worktree>` before the PR, `ao team list` after the merge (*Check a definition on its branch*,
+   step B3): each fails loudly on a malformed file and names the key; fix it there rather than at
+   `start`.
+5. **Never invent a host, a repo path, a login or a profile.** A repo with no checkout on the host the
+   team runs on — in its registry or under its `projects:` heading — is a refusal, not a guess — ask
+   the person for the path. A login is one `ao --json tools` lists under `tools[].logins`, named
+   `<adapter>:<name>` (A1); before the switch-over a `profile:` in a
+   role or a member must be a key in `~/.shiftlead/profiles.yml`, and `ao team start` refuses one
+   that is not.
+6. **The one-time human steps are not yours**: a login's sign-in, a profile's `claude` login, a node's
+   `env` file, anything that needs a credential. Say which are outstanding and stop.
+7. **Report what you did with the tool's own words**: paste `ao team show <name>` (before the
+   switch-over, `ao team status <name>`). Do not summarise a state you did not read.
+8. **`ao --json` on every call** when you are parsing, never prose (`ao --skill`).
 
 ## Where this leaves the older documents
 
