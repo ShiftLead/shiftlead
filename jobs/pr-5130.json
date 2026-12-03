@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5130",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-03T05:43:38.185201+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "Main already closed and archived the sweep's only item, 2026-11-29-21d4f3d6, in #5140 (e1f451a30), so the PR conflicts and its edit cannot be re-done; closed with a comment naming the item.",
+   "by": "ao-shiftlead-job-pr-5130",
+   "to": "closed",
+   "head": "f3c73241efbf59fecfcc79f0d66bf4a6fc18dd67",
+   "at": "2026-12-03T14:09:15Z"
+  }
+ ],
+ "closed_at": "2026-12-03T14:09:15Z",
+ "closed_holder": "ao-shiftlead-job-pr-5130"
 }
