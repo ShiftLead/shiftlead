@@ -98,7 +98,12 @@ def test_the_director_is_a_held_seat_of_no_team_holding_permit(tmp_path, monkeyp
     assert "team" not in p and "project" not in p and "repo" not in p and "worktree" not in p
     assert p["dir"] == str(tmp_path / "director")
     assert p["prompt_from"]["base"].endswith("briefs/director.md")
-    assert p["prompt_from"]["slots"] == {"{org}": {"checkouts": {"headings": {"alpha": "Shift"}}}}
+    # the Org block, then the preferences' first two layers (TD-662): the package's, and the person's — none here
+    assert p["prompt_from"]["slots"] == {
+        "{org}": {"checkouts": {"headings": {"alpha": "Shift"}}},
+        "{preferences}": {"file": str(Path(teams.__file__).parent / "briefs" / "preferences.md")},
+        "{my_preferences}": {"own": None},
+    }
     assert "{org}" not in p["prompt"] and brief.ORG_HEAD in p["prompt"]
 
 
