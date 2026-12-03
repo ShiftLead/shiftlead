@@ -2,17 +2,17 @@
  "id": "TD-2463",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2463",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2463",
  "pr": 5148,
- "entered_at": "2026-12-03T15:59:24Z",
+ "entered_at": "2026-12-03T16:02:28Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4643eb44e8459d0bb5837b8081cdc1403dc2bc02",
+   "head": "6cb33b2404bd9217204eadf5428eb748f0134296",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T15:59:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5148 at 6cb33b2404bd. Changes wanted: 4 findings, 2 blocking. tests/test_team_skill_switched.py and tests/test_cli_teams.py pass (121). A probe on a clone of the head confirmed 1 and 2. 1. BLOCKING. Part A step A1 (src/shiftlead/team_skill.md) says `ao tools` shows \"each tool, its logins, each one's account, models and state\". Its text output shows none of these: cli._tools_prose prints each tool's version, binary and `found` rows plus \"Not ready to run here\", and never reads `logins` or `accounts`. On this host, which is switched, `ao tools` lists no login while `ao --json tools` holds several (two for claude-code). A person following A1 sees no logins, and an agent told \"a login is one `ao tools` lists\" (agent rule 5; rule 2 too) finds none. Fix: give `ao --json tools` and say where logins sit (tools[].logins, accounts), or make the prose print them; correct rules 2 and 5 to match; hold it with a test on what the command prints. 2. BLOCKING. The intro, A6, docs/history/TD-2463.md and test_the_recipe_says_a_stage_reads_the_checkout_and_a_leftover_org_team say a leftover org.yml team of the same name lends its member line's `brief` AND `profile`, the profile \"in place of the role's\". The profile never reaches a switched team's session: stage_start.launch sets Launch.profile from the line, but start() sends {**create_params, **on_login(...)}, and on_login, on_node and on_set_node each return profile \"\" with the picked login or the login list (adapter too is the login's on this host). Probe: member profile \"grind\" gives launch.profile \"grind\", create profile \"\", login claude-code:default. What the profile can still do is refuse the start, if it is undeclared or runs a shell. Fix: say only the brief is lent (and that a bad profile on that line stops the stage's start) in the intro, A3's neighbour sentence \"still lends ... `brief` and `profile`\" under *What a team is here*, A6 and the history line; make the test check the create call, not only the words. 3. Non-blocking. A3 says the *undeclared* mark is a warning and Start is not refused, which the code bears out, but the shipped page says the opposite in two places: team.html's #teamundeclared note (\"so its Start is refused\") and the New team form (\"marked undeclared and its Start is refused\"). The recipe should say the page's words are wrong today, and TD-2670 (Why/Fix: \"draw Start disabled beside the warning\") should name both texts. 4. Non-blocking. A5 gives the Starts choices as *when I press Start* (default) or *at each week's reset*, in italics as page words. These are design \u00a74.9d's words; the page draws a checkbox \"start at a reset\" with a login pick and a window (team.html), unticked by default. Name the control as drawn.",
+   "by": "ao-shiftlead-review-td-2463",
+   "to": "build",
+   "head": "6cb33b2404bd9217204eadf5428eb748f0134296",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2463",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T15:59:55Z",
+    "ended": "2026-12-03T16:02:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1744619,
+      "cache_write": 155018,
+      "input": 30,
+      "output": 10599,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0751
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 38,
+      "output": 16698,
+      "cache_read": 2364124,
+      "cache_write": 162740,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2908
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T16:02:28Z"
   }
  ],
  "intent": null,
