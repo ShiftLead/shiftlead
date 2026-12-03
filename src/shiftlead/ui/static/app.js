@@ -10840,7 +10840,7 @@
       // **Sweep** (§4.5a, §4.9b *The switch*, TD-1091): the three fields whole, an empty one cleared by the route
       sweep: (f) => ["sweep", { on: f.elements.sweep_on.checked, every: f.elements.sweep_every.value.trim(), profile: f.elements.sweep_profile.value }],
       // **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): the org's level, groom every, and each repo's pick
-      director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
+      director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), work: f.elements.director_work.checked ? "on" : "off", watch: f.elements.director_watch.value.trim(), repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
     };
     // **Save** and **Cancel** (§4.5a *Settings page*, TD-286): Save is pressable, and Cancel shown, only
     // while a field differs from what was drawn; Cancel puts the drawn values back, and a Save makes
@@ -10855,6 +10855,9 @@
       const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : test.dataset.title || test.title; }
       // **Make key** waits while the Push card holds changes not yet saved (§4.5a **You**: **Push**)
       const make = $(".setpushmake", f); if (make) { make.disabled = dirty || !(f.elements.push_secrets && f.elements.push_secrets.defaultValue); make.title = dirty ? "save first" : ""; }
+      // **work** (§4.5a, §4.9b *The director works for the person*, TD-1934): *watch every* shows while the toggle is
+      // ticked, so both are set in one edit, and hides again when Cancel puts the toggle back
+      const dirWork = f.elements.director_work, dirWatch = $(".setdirwatch", f); if (dirWork && dirWatch) dirWatch.hidden = !dirWork.checked;
     };
     const drawn = (f) => {
       for (const el of f.elements) {

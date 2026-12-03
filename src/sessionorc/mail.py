@@ -484,6 +484,11 @@ def as_person(caller: Any, records: Mapping[str, Session]) -> bool:
     return isinstance(caller, str) and person_shell(records.get(caller))
 
 
+# the person inbox's depth refusal opens with these words (§4.10 *The numbers*): a director send refused by it leaves
+# its watch's digest as it was (§4.9b *Woken by the home*, TD-1934)
+PERSON_FULL_LEAD = "the person inbox holds"
+
+
 def by_person(record: Session) -> bool:
     """Whether the person started this record by hand (design §4.10 *between the person's own
     sessions*, TD-1069): its `by_person`, written once by the create; a record written before the

@@ -1,0 +1,291 @@
+"""The director working for the person (design §4.9b *The director works for the person*, TD-1934): what its sends to
+the person are about, read live at the send; the watch's digest of what it watches; and when a note it sent has
+closed. Pure functions over the host agent's readings, and the one live read of a ref, which runs `git` and `gh`
+in a thread. The host agent's mail and tick call them; nothing here writes a record.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import subprocess
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from sessionorc import ledgerboard, reports, workorders
+
+# `--shows` on a note (§4.9b *What it tells the person is a Queue item*): the director's own words, then the host
+# agent's (`act` on an act record and `digest` on the daily digest, TD-1936), which no session sends
+SHOWS = ("fyi", "watch", "recommend", "done")
+SHOWS_HOME = ("act", "digest")
+# an `fyi` note closes this long after it was sent, its refs open or not (§4.9b *What closes them*)
+FYI_DAYS = 7
+# a gap the director asked about is not asked again for this long, its ask kept in the seat's outbox as long (§4.9b
+# *A gap*, §4.7 *already asked*)
+ASKED_FOR = timedelta(days=30)
+# a director ask that was never answered: sent back by Not clear, taken back by --withdraw, or run out — *already
+# asked* counts only one open or answered (§4.9b *A gap*; review of #5164)
+UNASKED = ("not_clear", "withdrawn", "expired")
+# a director `ask`'s last answer, the one that does nothing, known by its label (§4.9b *a decision*)
+NOT_NOW = "Not now"
+
+WORK_OFF = "director.work is off (design §4.9b *On by the person's choice*): the Director card's work toggle"
+
+_ENTRY = re.compile(r"^(?P<repo>[A-Za-z0-9._/-]+)#(?P<id>TD-\d+)$")
+_PR = re.compile(r"^(?P<repo>[A-Za-z0-9._/-]+)#(?P<n>[1-9]\d*)$")
+_GAP = re.compile(r"^(?P<repo>[A-Za-z0-9._/-]+)#gap:(?P<slug>[a-z0-9][a-z0-9-]{0,63})$")
+
+
+@dataclass(frozen=True)
+class Ref:
+    """One `--about` of a director send: `kind` `board`, `entry`, `pr` or `gap`, `ref` as written, `repo` (None for a
+    board key, which names its line on whichever board holds it), and `key` — the board key, the entry's id, the
+    PR's number as text, or the gap's slug."""
+
+    kind: str
+    ref: str
+    repo: str | None
+    key: str
+
+
+def parse(ref: str) -> Ref | None:
+    """A director `--about` (§4.9b *Checked against the live state at the write*): `board:<8 hex>`, `<repo>#TD-n`,
+    `<repo>#<n>` or `<repo>#gap:<slug>` (a slug of lower-case letters, digits and dashes); None for any other."""
+    ref = str(ref or "").strip()
+    if workorders.is_work_order(ref):
+        return Ref("board", ref, None, ref)
+    if m := _GAP.match(ref):
+        return Ref("gap", ref, m["repo"], m["slug"])
+    if m := _ENTRY.match(ref):
+        return Ref("entry", ref, m["repo"], m["id"])
+    if m := _PR.match(ref):
+        return Ref("pr", ref, m["repo"], m["n"])
+    return None
+
+
+def abouts(about: Any) -> list[str]:
+    """`--about` as the RPC takes it, one ref or a list, each stripped, empty ones dropped, each once in order."""
+    raw = [about] if isinstance(about, str) else list(about or [])
+    return list(dict.fromkeys(str(a).strip() for a in raw if str(a or "").strip()))
+
+
+def gap_ask(e: Any) -> bool:
+    """A mail entry about a gap key: one of its `--about`s (its `abouts`, else its `about`) is `<repo>#gap:<slug>`."""
+    return any((p := parse(a)) is not None and p.kind == "gap" for a in (getattr(e, "abouts", None) or [e.about]))
+
+
+def not_now_last(answers: Iterable[str]) -> bool:
+    """A director `ask`'s answers end on the one that does nothing (§4.9b *a decision*): the last `--answer`'s label
+    is `Not now` — the words before its dash, a ` (default)` mark read past; the words after it are the director's."""
+    got = [str(a) for a in answers]
+    if not got:
+        return False
+    return ledgerboard.split_answer(got[-1])[0] == NOT_NOW
+
+
+# -- the readings: the repos by name, and what each ref is in them ------------------------------------------------
+
+
+def by_name(readings: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The host agent's `repos` readings (keyed by root) by the registry's name."""
+    out: dict[str, dict[str, Any]] = {}
+    for root, r in (readings or {}).items():
+        if isinstance(r, dict):
+            out[str(r.get("name") or Path(str(root)).name)] = {**r, "root": str(r.get("root") or root)}
+    return out
+
+
+def _board_open_keys(reading: Mapping[str, Any]) -> set[str] | None:
+    """The open, undecided board lines' keys of one repo reading; None where its board reading is absent or an
+    error (unknown, never *closed*)."""
+    got = reading.get("boards")
+    if not isinstance(got, dict) or "error" in got:
+        return None
+    return {
+        str(it["key"])
+        for b in got.get("boards") or ()
+        if isinstance(b, dict)
+        for it in b.get("items") or ()
+        if isinstance(it, dict) and it.get("key") and not it.get("decided") and not it.get("closed")
+    }
+
+
+def _entry_ids(reading: Mapping[str, Any]) -> set[str] | None:
+    led = reading.get("ledger")
+    if not isinstance(led, dict) or "error" in led or not isinstance(led.get("entries"), list):
+        return None
+    return {str(e.get("id")) for e in led["entries"] if isinstance(e, dict) and e.get("id")}
+
+
+def _open_prs(reading: Mapping[str, Any]) -> dict[int, dict[str, Any]] | None:
+    prs = reading.get("prs")
+    if not isinstance(prs, dict) or "error" in prs or not isinstance(prs.get("open"), list):
+        return None
+    return {int(p["number"]): p for p in prs["open"] if isinstance(p, dict) and isinstance(p.get("number"), int)}
+
+
+def _after(part: Any, since: datetime | None) -> bool:
+    """A reading part (`prs`, `ledger`, `boards`) taken after `since`; any where `since` is None. One with no readable
+    `at` is never newer (review of #5164): a send it predates cannot be read closed from it."""
+    if since is None:
+        return True
+    at = part.get("at") if isinstance(part, Mapping) else None
+    try:
+        t = datetime.fromisoformat(str(at)) if at else None
+    except ValueError:
+        return False
+    if t is None:
+        return False
+    return (t if t.tzinfo else t.replace(tzinfo=UTC)) > since
+
+
+def ref_open(ref: Ref, readings: Mapping[str, Any], since: datetime | None = None) -> bool | None:
+    """Whether `ref` is still open in the host agent's readings (§4.9b *What closes them*): a board line while it is
+    on an open board undecided, an entry while its repo's ledger lists it, a PR while its repo's reading lists it
+    open. None where no reading answers (a repo not registered, a reading in error): unknown, which closes nothing.
+    A gap key is never closed by a reading (True). With `since` (the note's send), a reading taken before it never
+    reads the ref closed (None): the send was checked live, so a ref filed or opened since that reading is not yet
+    in it (review of #5164)."""
+    if ref.kind == "gap":
+        return True
+    named = by_name(readings)
+    if ref.kind == "board":
+        # a board key names its line on whichever board holds it, so it is closed only when every registered repo's
+        # board was read after the send and none lists it open; one board unread leaves it unknown (review of #5164)
+        unread = False
+        for r in named.values():
+            keys = _board_open_keys(r)
+            if keys is not None and ref.key in keys:
+                return True
+            if keys is None or not _after(r.get("boards"), since):
+                unread = True
+        return None if unread or not named else False
+    r = named.get(str(ref.repo))
+    if r is None:
+        return None
+    if ref.kind == "entry":
+        ids = _entry_ids(r)
+        if ids is None:
+            return None
+        return True if ref.key in ids else (False if _after(r.get("ledger"), since) else None)
+    prs = _open_prs(r)
+    if prs is None:
+        return None
+    return True if int(ref.key) in prs else (False if _after(r.get("prs"), since) else None)
+
+
+def refs_closed(refs: Iterable[str], readings: Mapping[str, Any], since: datetime | None = None) -> bool:
+    """Every ref a `watch` or `fyi` note names has closed in the readings (§4.9b *What closes them*): each that is not
+    a gap key read closed, and at least one such — a note of gap keys alone is closed only by its days. A ref no
+    reading answers, or one only a reading older than `since` (the note's send) misses, keeps it open."""
+    parsed = [p for p in (parse(r) for r in refs) if p is not None and p.kind != "gap"]
+    return bool(parsed) and all(ref_open(p, readings, since) is False for p in parsed)
+
+
+# -- the watch's digest (§4.9b *Woken by the home*, §6 rule 3 `watch`) --------------------------------------------
+
+
+def watch_digest(readings: Mapping[str, Any], inbox_ids: Iterable[str]) -> str:
+    """`watch_seen`'s digest: over named fields alone, never a reading's times — of each repo, its open PRs by number,
+    head and precheck state and its ledger entries by id and status; of each board, its open lines' keys; and the
+    seat's open mail's ids. A reading that is absent or in error is digested as such, so its return is a change."""
+    named = by_name(readings)
+    out: dict[str, Any] = {}
+    for name in sorted(named):
+        r = named[name]
+        prs = _open_prs(r)
+        led = r.get("ledger") if isinstance(r.get("ledger"), dict) else None
+        entries = (led or {}).get("entries") if isinstance((led or {}).get("entries"), list) else None
+        out[name] = {
+            "prs": None
+            if prs is None
+            else [
+                [n, str(p.get("head") or ""), str(p.get("checks") or ""), bool(p.get("prechecked"))]
+                for n, p in sorted(prs.items())
+            ],
+            "entries": None
+            if entries is None
+            else sorted(
+                [str(e.get("id")), str(e.get("status") or "")] for e in entries if isinstance(e, dict) and e.get("id")
+            ),
+            "boards": None if (keys := _board_open_keys(r)) is None else sorted(keys),
+        }
+    out["inbox"] = sorted(set(map(str, inbox_ids)))
+    return hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()[:16]
+
+
+# -- the live read at the send (§4.9b *Checked against the live state at the write*) -------------------------------
+
+
+def _git(root: str, *args: str, timeout: float = 15.0) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, timeout=timeout)
+
+
+def _entry_live(root: str, rel: str, tid: str) -> str:
+    """`open`, `closed` or `unknown` for entry `tid` on origin's default branch, fetched now: a split ledger's
+    `<rel>/TD-n.md` open, `<rel>/archive/TD-n.md` closed; a one-file ledger's heading in the file or its archive."""
+    fetched = workorders.fetch_origin(root)
+    if not fetched.ok:
+        return "unknown"
+    head = f"origin/{fetched.branch}"
+    if not Path(root, rel).suffix:
+        for path, state in ((f"{rel}/{tid}.md", "open"), (f"{rel}/archive/{tid}.md", "closed")):
+            if _git(root, "cat-file", "-e", f"{head}:{path}").returncode == 0:
+                return state
+        return "unknown"
+    heading = re.compile(rf"^## {re.escape(tid)}:", re.M)
+    for path, state in ((rel, "open"), (str(Path(rel).with_name(Path(rel).stem + "_archive.md")), "closed")):
+        got = _git(root, "show", f"{head}:{path}")
+        if got.returncode == 0 and heading.search(got.stdout):
+            return state
+    return "unknown"
+
+
+def _board_live(root: str, key: str) -> str:
+    """`open`, `closed` (done or decided) or `unknown` for board line `key` on origin's default branch, fetched now."""
+    board, source = workorders.shown_board(root, fetch=True)
+    if board is None or not source.startswith("origin/"):
+        return "unknown"
+    it = workorders.find(board, key)
+    if it is None:
+        return "unknown"
+    return "closed" if it.closed is not None or it.decided is not None or any(x is it for x in board.closed) else "open"
+
+
+def live(ref: Ref, named: Mapping[str, Mapping[str, Any]], here: Iterable[str]) -> tuple[str, str]:
+    """One ref read at the send from its source (§4.9b): `(state, words)`, `state` one of `open`, `closed` and
+    `unknown`, `words` what a refusal names (*merged*, *archived*, *done or decided*). A PR from the forge, a board line
+    or an entry from origin's default branch fetched now. A gap key is checked only for its repo registered and
+    checked out on the home's host (`here`, the roots checked out there). A board key is looked for in every
+    registered repo checked out here."""
+    roots = {str(Path(p).resolve()) for p in here}
+    if ref.kind == "board":
+        seen = "unknown"
+        for r in named.values():
+            root = str(r.get("root") or "")
+            if not root or str(Path(root).resolve()) not in roots:
+                continue
+            got = _board_live(root, ref.key)
+            if got == "open":
+                return "open", ""
+            if got == "closed":
+                seen = "closed"
+        return seen, "done or decided" if seen == "closed" else ""
+    r = named.get(str(ref.repo))
+    root = str((r or {}).get("root") or "")
+    if r is None or not root or str(Path(root).resolve()) not in roots:
+        return "unknown", ""
+    if ref.kind == "gap":
+        return "open", ""
+    if ref.kind == "entry":
+        rel = str(((r.get("ledger") or {}) if isinstance(r.get("ledger"), dict) else {}).get("path") or "docs/ledger")
+        got = _entry_live(root, rel, ref.key)
+        return got, "archived" if got == "closed" else ""
+    row = reports.pr_state_row(root, int(ref.key))
+    if row is None:
+        return "unknown", ""
+    return ("open", "") if row["state"] == "open" else ("closed", str(row["state"]))

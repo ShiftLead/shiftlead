@@ -6192,11 +6192,13 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         level, groom = str(body.get("level") or "").strip(), str(body.get("groom") or "").strip()
         picks = body.get("repos") if isinstance(body.get("repos"), dict) else {}
         if not level:
-            raise HTTPException(400, "director: send {level, groom, repos: {<repo>: <level> or empty}}")
+            raise HTTPException(400, "director: send {level, groom, work, watch, repos: {<repo>: <level> or empty}}")
         repos = {str(n): {"director": {"level": str(v)} if v else None} for n, v in picks.items()}
-        return answer(
-            await call("set_settings", director={"level": level, "groom": groom or None}, repos=repos or None)
-        )
+        held: dict[str, Any] = {"level": level, "groom": groom or None}
+        if "work" in body:  # the work toggle and watch every (§4.9b *The director works for the person*, TD-1934)
+            held["work"] = "on" if body.get("work") in (True, "on") else "off"
+            held["watch"] = str(body.get("watch") or "").strip() or None
+        return answer(await call("set_settings", director=held, repos=repos or None))
 
     @app.post("/api/settings/max_age")
     async def settings_max_age(request: Request):

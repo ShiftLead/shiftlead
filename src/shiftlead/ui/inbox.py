@@ -56,7 +56,7 @@ from . import render as rendermod
 from . import uiconf
 from .cards import MODE_VIA_WORDS, _clock, _first_line, alarm_note, alarm_to_view, fill_words, subagent_held
 from .common import _age, _countdown, _instant, _iso, _left, editor_file_link, host_name, templates
-from .queue import HOLDER, HOLDER_ROWS, asker_repos, beside_td, design_link, item_home, same_td
+from .queue import HOLDER, HOLDER_ROWS, asker_repos, beside_td, design_link, director_joins, item_home, same_td
 
 # -- the Inbox page (design §4.5 screen 6, §4.5a **Inbox page**, §4.10; TD-069 step 1) -------------
 
@@ -3055,6 +3055,8 @@ def inbox_sections(
             }
             for e in rows
         ]
+    # the director's recommendation under its question, and a note about a board line on that line's card (TD-1934)
+    director_joins(out)
     # a stuck row and its actor's own pending or stopped holder's row: one counted item for one cause (TD-1497)
     stuck_onto_holders(out, lambda r: board_waiting_on(r, fleet, at, starting))
     # several stuck rows with one actor and reason on one surface read once (§6 rule 13, TD-1497)

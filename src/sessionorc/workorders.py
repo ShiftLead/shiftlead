@@ -555,6 +555,35 @@ def read_boards(
     return {"boards": [b], "today": today.isoformat()}
 
 
+def open_lines(repos: Any, repo: str | None = None) -> list[dict[str, Any]]:
+    """`ao board list [--repo <name>]` (design §4.7, §4.9b *Woken by the home*, TD-1934): every registered repo's
+    open board lines, or the one repo's named, from the host agent's `boards` reading (the `repos` RPC's), each
+    `{key, repo, kind, due, text, context}` in the board's own order, repos by name. A decided line, a closed one
+    and one with no id are not listed; a repo whose reading is an error or absent lists nothing."""
+    out: list[dict[str, Any]] = []
+    rows = [r for r in (repos.values() if isinstance(repos, dict) else ()) if isinstance(r, dict)]
+    for r in sorted(rows, key=lambda r: str(r.get("name") or Path(str(r.get("root") or "")).name)):
+        name = str(r.get("name") or Path(str(r.get("root") or "")).name)
+        if repo and repo not in (name, str(r.get("root") or "")):
+            continue
+        got = r.get("boards") if isinstance(r.get("boards"), dict) else {}
+        for b in got.get("boards") or () if "error" not in got else ():
+            for it in (b.get("items") or []) if isinstance(b, dict) else []:
+                if not isinstance(it, dict) or not it.get("key") or it.get("decided") or it.get("closed"):
+                    continue
+                out.append(
+                    {
+                        "key": str(it["key"]),
+                        "repo": name,
+                        "kind": it.get("kind"),
+                        "due": it.get("due"),
+                        "text": str(it.get("text") or "").strip(),
+                        "context": it.get("context"),
+                    }
+                )
+    return out
+
+
 def orders(reading: dict[str, Any]) -> list[dict[str, Any]]:
     """The work orders of a `read_boards` reading — its open decided items that are not `fyi`, each
     `{id, title, text, context, decided: {text, date[, delegate, scope]}, refs, session, kind}` — `text` the item's

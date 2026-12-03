@@ -20,11 +20,13 @@ from typing import Any
 from sessionorc import (
     adapters,
     agent_common,
+    director_work,
     hosts,
     ledgerboard,
     mail,
     seat_send,
     unanswered,
+    workorders,
 )
 from sessionorc import held as held_mod
 from sessionorc import ledger as ledger_mod
@@ -53,6 +55,7 @@ from sessionorc.models import (
     MailEntry,
     Session,
     Tally,
+    has_work,
     now_iso,
 )
 
@@ -328,6 +331,7 @@ class MailMixin:
         lift: Any = None,
         lift_first: Any = None,
         builds: Any = None,
+        shows: str | None = None,
     ) -> dict[str, Any]:
         """`ao msg <to>… "…" [--kind] [--about] [--reply-to]` (design §4.10): put an attributed
         entry in each addressee's inbox. Nothing is typed anywhere. Gated by §4.10's graph, never
@@ -352,7 +356,10 @@ class MailMixin:
         lifts the person's gate*, TD-1833): such an ask is put to the person directly, never to a team or a repo.
         `builds` is the held builds a page drew on a lifting answer's **Go now** (§4.4 *Go now lifts the design and its
         builds*, TD-2027): honoured only on a reply that lifts, dropped on an orphaned ask's answer, refused on any
-        other; a reply that lifts with none (`ao msg`'s) lifts the set as read at the answer."""
+        other; a reply that lifts with none (`ao msg`'s) lifts the set as read at the answer.
+
+        `about` is one ref, or a list of them on the director seat's sends alone, and `shows` a director note's kind
+        (§4.9b *The director works for the person*, TD-1934): `_director_checks` reads each ref live at the send."""
         if lift_first is not None:
             # §4.4 *The outcome's lift and reply* (TD-1879): the home's own input, which `ledger_lift_reply` alone
             # passes — named here so the dispatcher's skew rule never drops it into a plain reply
@@ -376,6 +383,11 @@ class MailMixin:
                     raise RpcError(LIFT_TO_PERSON)
                 to = [self._address(await self._question_seat(team=team, repo=repo))]
             self._no_pr_to_a_fact_check_seat(kind, pr, to)
+            about, extra = await self._director_checks(
+                sender, self._reply_addressee(sender, to, reply_to), kind, about, shows, reply_to, answers, outcome
+            )
+            if str(extra.get("joins") or "").startswith("m-") or extra.get("ends"):
+                reply_to = None  # a recommend's join or a done note's wait, never a reply in the sender's inbox (§4.9b)
             said = await self._checks_at_ask(sender, kind, pr)
             to, routed = self._route_around(sender, to, kind, pr, reply_to, thread)
             if routed and pr is not None:
@@ -386,33 +398,44 @@ class MailMixin:
                 if error is not None:
                     raise error
                 return dict(result or {})
-            result = await self._msg(
-                sender,
-                text,
-                to,
-                kind,
-                about,
-                reply_to,
-                bound,
-                cites,
-                default,
-                answers,
-                answer,
-                outcome,
-                for_,
-                thread,
-                source,
-                pr,
-                shots,
-                verdict,
-                subject,
-                shots_at,
-                shots_ref,
-                routed,
-                form=form,
-                lift=lift,
-                builds=builds,
-            )
+            try:
+                result = await self._msg(
+                    sender,
+                    text,
+                    to,
+                    kind,
+                    about,
+                    reply_to,
+                    bound,
+                    cites,
+                    default,
+                    answers,
+                    answer,
+                    outcome,
+                    for_,
+                    thread,
+                    source,
+                    pr,
+                    shots,
+                    verdict,
+                    subject,
+                    shots_at,
+                    shots_ref,
+                    routed,
+                    form=form,
+                    lift=lift,
+                    builds=builds,
+                    director=extra or None,
+                )
+            except RpcError as e:
+                if extra and str(e).startswith(mail.PERSON_FULL_LEAD):
+                    self._watch_refused(sender)
+                raise
+            if extra.get("ends") and result.get("entry", {}).get("id"):
+                # a done note ends its wait on the thread (§4.9b *a wait*): the wait and the note close, drawn nowhere
+                at = now_iso()
+                for mid in (str(extra["ends"]), str(result["entry"]["id"])):
+                    self._close_director_note(mid, "done", at)
         except RpcError as e:
             if key:
                 self._remember_nonce(key, (None, e))
@@ -425,6 +448,191 @@ class MailMixin:
         if key:
             self._remember_nonce(key, (result, None))
         return result
+
+    def _is_director_seat(self, sender: str) -> Session | None:
+        """The director seat's record when `sender` is it (§4.9d *How each one runs*: the seat on `prompt` with no
+        `builtin`), else None."""
+        r = self._graph().get(sender) if sender not in (PERSON, SYSTEM) else None
+        return r if r is not None and (r.seat or {}).get("trigger") == "prompt" and not r.builtin else None
+
+    def _director_works(self, r: Session) -> bool:
+        """`director.work` is on and the seat holds its `work` grant (§4.8, §4.9b *On by the person's choice*)."""
+        return settings_mod.director_works(settings_mod.load()) and has_work(r.capabilities)
+
+    def _watch_refused(self, sender: str) -> None:
+        """A director send to the person refused for the person inbox's depth (§4.9b *Woken by the home*): the watch
+        fill's `watch_seen` digest put back to the one before it, so the next interval reads again."""
+        r = self._is_director_seat(sender)
+        seen = r.watch_seen if r is not None and isinstance(r.watch_seen, dict) else None
+        if r is None or seen is None or seen.get("digest") == seen.get("was"):
+            return
+        r.watch_seen = {**seen, "digest": seen.get("was")}
+        log.info("%s: a send to the person refused for its depth — its watch reads again", r.id)
+        self._save(r)
+
+    async def _director_checks(
+        self,
+        sender: str,
+        to: Any,
+        kind: str,
+        about: Any,
+        shows: str | None,
+        reply_to: str | None,
+        answers: Any,
+        outcome: str | None,
+    ) -> tuple[str | None, dict[str, Any]]:
+        """The director's sends to the person, checked against the live state at the write (§4.9b *Checked against
+        the live state at the write*, *What it tells the person is a Queue item*, §4.7, TD-1934). Returns the first
+        `--about` (the envelope's `about`) and, on a director send to the person under `work`, `{abouts, shows,
+        joins}` for the envelope; `{}` for every other send, whose `--about` stays one ref, unchecked.
+
+        A non-director's `--shows` or second `--about` is refused; with `director.work` off, the director's too
+        (*director.work is off*). On, a send to the person needs `--about`, each a board key, an entry, a PR or a gap
+        key, read live (a PR from the forge, a board line or an entry from origin fetched now; a gap key's repo
+        registered and checked out here): one closed is refused *stale about*, one unknown *unknown about*. A `--shows
+        done` note and an outcome report are not read. A plain note whose one `--about` is a session is a prompt
+        passed up: refused *stale about* unless that session's permission prompt still waits, and checked no further.
+        One whose kind and first `--about` match an open item of the
+        seat's is refused *already open*; a gap key on an ask, one the seat asked in the last thirty days *already
+        asked*. A director `ask` must end on `Not now`. A `recommend` joins its question: `--reply-to` a seat's open
+        ask or steer to the person, else a first `--about` that is an open `decide` line (*no open question*)."""
+        refs = director_work.abouts(about)
+        first = refs[0] if refs else None
+        if isinstance(about, str) or about is None:
+            first = str(about).strip() if about else None
+        named = [to] if isinstance(to, str) else list(to or [])
+        me = self._is_director_seat(sender)
+        if me is None:
+            if shows is not None:
+                raise RpcError("--shows is the director seat's alone (design §4.9b *What it tells the person*)")
+            if len(refs) > 1:
+                raise RpcError("a second --about is the director seat's alone (design §4.9b, §4.7)")
+            return first, {}
+        works = self._director_works(me)
+        if not works:
+            if shows is not None or len(refs) > 1:
+                raise RpcError(director_work.WORK_OFF)
+            return first, {}
+        if PERSON not in named:
+            if shows is not None:
+                raise RpcError("--shows is on the director's notes to the person (design §4.9b)")
+            if len(refs) > 1:
+                raise RpcError("a second --about is on the director's sends to the person (design §4.9b)")
+            return first, {}
+        if outcome:
+            return first, {}  # an outcome report closes a debt: it is no item (§4.10 *Outcomes*)
+        if kind == "note" and shows is None and len(refs) == 1 and (held := self._graph().get(self._addr(refs[0]))):
+            # a prompt passed up (§4.9b *Checked against the live state*): --about the session whose permission prompt
+            # waits, read live from its record; a pass, drawn as any note is, and no item of the seat's
+            if not self._permission_pending(held):
+                raise RpcError(f"stale about: {refs[0]} has no prompt pending (design §4.9b): its prompt was answered")
+            return held.id, {}
+        if shows is not None and (kind != "note" or shows not in director_work.SHOWS):
+            raise RpcError(f"--shows is {', '.join(director_work.SHOWS)} on a note (design §4.9b, §4.7)")
+        if shows == "done":
+            # a done note ends one of the seat's open waits, named by --reply-to, on its thread, its refs unread
+            # (§4.9b *a wait*): its --about is the wait's where it names none
+            wait = next(
+                (
+                    e
+                    for e in self.person_inbox
+                    if e.id == reply_to and e.from_ == self._address(me) and e.shows == "watch" and not e.closed_reason
+                ),
+                None,
+            )
+            if wait is None:
+                raise RpcError(
+                    "a done note ends one of your open waits: --reply-to <the watch note's id>, from "
+                    "`ao inbox --sent` (design §4.9b *a wait*)"
+                )
+            return (refs or wait.abouts or [wait.about])[0], {
+                "abouts": refs or list(wait.abouts or [wait.about]),
+                "shows": "done",
+                "joins": None,
+                "ends": wait.id,
+                "root": wait.root or wait.id,
+            }
+        if not refs:
+            raise RpcError(
+                "the director's sends to the person name what they are about: --about board:<key>, <repo>#TD-n, "
+                "<repo>#<n> or <repo>#gap:<slug>, repeatable (design §4.9b)"
+            )
+        parsed = [director_work.parse(r) for r in refs]
+        if bad := [r for r, p in zip(refs, parsed, strict=True) if p is None]:
+            raise RpcError(f"unknown about: {', '.join(bad)} (a board key, <repo>#TD-n, <repo>#<n>, <repo>#gap:<slug>)")
+        if shows == "watch" and all(p.kind == "gap" for p in parsed if p is not None):
+            raise RpcError("a watch names at least one ref that is not a gap key (design §4.9b *a wait*)")
+        if kind == "ask" and not director_work.not_now_last(
+            [answers] if isinstance(answers, str) else list(answers or [])
+        ):
+            raise RpcError(
+                "a director ask ends on the answer that does nothing: its last --answer labelled "
+                f"'{director_work.NOT_NOW} — …' (design §4.9b *a decision*)"
+            )
+        mine = [e for e in self.person_inbox if e.from_ == self._address(me) and not e.closed_reason]
+        mine = [e for e in mine if e.kind in ASK_KINDS and e.open or e.kind == "note"]
+        same = [e for e in mine if e.kind == kind and e.shows == shows and (e.abouts or [e.about])[:1] == refs[:1]]
+        if same:
+            raise RpcError(f"already open: {same[0].id} (design §4.9b *One open copy*)", open=same[0].id)
+        if kind == "ask" and parsed[0] is not None and parsed[0].kind == "gap":
+            month = datetime.now(UTC) - timedelta(days=30)
+            asked = [
+                e
+                for e in me.outbox
+                if e.kind == "ask"
+                and refs[0] in (e.abouts or [e.about])
+                and e.closed_reason not in director_work.UNASKED
+                and e.at
+                and _parse(e.at) >= month
+            ]
+            if asked:
+                raise RpcError(f"already asked: {asked[0].id} (design §4.9b *A gap*)", open=asked[0].id)
+        joins = None
+        if shows == "recommend":
+            joins = self._recommend_joins(refs[0], reply_to)
+        await self._refs_live(refs, [p for p in parsed if p is not None])
+        return refs[0], {"abouts": refs, "shows": shows, "joins": joins}
+
+    def _reply_addressee(self, sender: str, to: Any, reply_to: str | None) -> Any:
+        """The addressee a director send is checked against (§4.9b, review of #5164): `to` as given, else, on a
+        reply with no addressee, the one `_msg` defaults it to — the replied entry's sender, the person included —
+        so a reply that reaches the person meets the checks a send naming `person` does."""
+        if to or not reply_to or (me := self._is_director_seat(sender)) is None:
+            return to
+        held = next((e for e in me.inbox if e.id == reply_to), None)
+        if held is None or held.answered:
+            return to  # `_msg` refuses it, or sends it to the asker of an *answered for you* FYI
+        return [held.from_]
+
+    def _recommend_joins(self, first: str, reply_to: str | None) -> str:
+        """A `recommend`'s question (§4.9b *a recommendation*): `--reply-to` a seat's open `ask` or `steer` in the
+        person inbox, else its first `--about` an open `decide` line in the boards reading; refused otherwise."""
+        if reply_to:
+            q = next((e for e in self.person_inbox if e.id == reply_to), None)
+            if q is None or q.from_ == PERSON or q.kind not in ("ask", "steer") or not q.open:
+                raise RpcError(f"no open question: {reply_to} is no seat's open question to the person (design §4.9b)")
+            return q.id
+        p = director_work.parse(first)
+        if p is not None and p.kind == "board":
+            for line in workorders.open_lines(self._repos):
+                if line["key"] == first and line.get("kind") == "decide":
+                    return first
+        raise RpcError(
+            f"no open question: a recommend joins a seat's open question to the person (--reply-to <id>) or an "
+            f"open decide line (its first --about board:<key>), not {first} (design §4.9b)"
+        )
+
+    async def _refs_live(self, refs: list[str], parsed: list[director_work.Ref]) -> None:
+        """Each ref read at the send from its source (§4.9b): refused naming every one closed, else every unknown."""
+        named = director_work.by_name(self._repos)
+        here = [str(r) for r in hosts.local_host().repos()]
+        got = await asyncio.gather(*(asyncio.to_thread(director_work.live, p, named, here) for p in parsed))
+        stale = [f"{p.ref} {words}".strip() for p, (state, words) in zip(parsed, got, strict=True) if state == "closed"]
+        if stale:
+            raise RpcError(f"stale about: {', '.join(stale)} (design §4.9b): read again and send what still stands")
+        unknown = [p.ref for p, (state, _w) in zip(parsed, got, strict=True) if state == "unknown"]
+        if unknown:
+            raise RpcError(f"unknown about: {', '.join(unknown)} (design §4.9b)")
 
     def _no_pr_to_a_fact_check_seat(self, kind: str, pr: Any, to: Any) -> None:
         """An `ask` carrying `pr` to a fact-check seat is refused at send, whoever sends it, the person
@@ -1374,6 +1582,7 @@ class MailMixin:
         lift: Any = None,
         lift_first: dict[str, Any] | None = None,
         builds: Any = None,
+        director: dict[str, Any] | None = None,
         _dry: bool = False,
         _lifting: dict[str, str] | None = None,
     ) -> dict[str, Any]:
@@ -1844,7 +2053,7 @@ class MailMixin:
             about = _claim_about(me)
         # -- land it ----------------------------------------------------------------------------------
         mid = "m-" + secrets.token_hex(6)
-        root = root or mid
+        root = root or (director or {}).get("root") or mid  # a done note joins its wait's thread (§4.9b)
         at = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
         entry = MailEntry(
             id=mid, from_=sender, to=list(named), at=at, kind=kind, text=text, about=about, reply_to=reply_to, root=root
@@ -1861,6 +2070,11 @@ class MailMixin:
         # checked — the home does not hold the sender's checkout; `ref` is read only with `at`
         entry.shots_at = mail.shots_at(shots_at) if looks else None
         entry.shots_ref = mail.shots_ref(shots_ref) if entry.shots_at else None
+        if director:
+            # a director send to the person (§4.9b, TD-1934): its refs, its note's kind and a recommend's question
+            entry.abouts = list(director.get("abouts") or [])
+            entry.shows = director.get("shows")
+            entry.joins = director.get("joins")
         entry.team = (me.team or None) if me is not None else None  # the envelope carries its sender's team (§4.10)
         entry.repo = stamped_repo  # and its sender's repo, beside it (§4.10, TD-1467)
         if taken is not None and kind == "ask":
@@ -2470,9 +2684,9 @@ class MailMixin:
             depth, per, what = mail.PERSON_FYI_DEPTH, mail.PERSON_FYI_SENDER_DEPTH, "FYIs"
         full = None
         if depth is not None and len(counted) >= depth:
-            full = f"the person inbox holds {depth} {what}"
+            full = f"{mail.PERSON_FULL_LEAD} {depth} {what}"
         elif per is not None and sum(1 for e in counted if e.from_ == sender) >= per:
-            full = f"the person inbox holds {per} {what} from {sender}"
+            full = f"{mail.PERSON_FULL_LEAD} {per} {what} from {sender}"
         if full:
             raise RpcError(
                 f"{full}: the person is away — write the line on user_attention.md with a Due: date, "
@@ -2791,6 +3005,7 @@ class MailMixin:
         caller: Any = None,
         sent: bool = False,
         watching: bool = False,
+        person_questions: bool = False,
     ) -> dict[str, Any]:
         """`ao inbox [--unread]` (design §4.10): a session reads its own inbox and nobody else's;
         that read — and nothing else — sets `read_at` (lifecycle stage 2: delivered into a turn).
@@ -2808,6 +3023,8 @@ class MailMixin:
         not told. A session's read never says so."""
         if watching and mail.is_person(caller):
             self._notify_watching(datetime.now(UTC))
+        if person_questions:
+            return self._person_questions(caller)
         if sent:
             return self._sent(id, caller)
         if mail.is_person(caller):
@@ -2887,6 +3104,35 @@ class MailMixin:
             "threads": {k: t.to_dict() for k, t in s.threads.items()},
             "sends": [e.to_dict() for e in s.sends[-3:]],
             "unread": s.unread(),
+        }
+
+    def _person_questions(self, caller: Any) -> dict[str, Any]:
+        """`ao inbox --person-questions` (design §4.7, §4.8, §4.9b *Woken by the home*, TD-1934): the open `ask`s and
+        `steer`s in the person inbox, by id, sender, kind, `about` and subject, marking nothing — the one read of the
+        person inbox a session is given, the director seat's alone under its `work` grant; refused to every other
+        caller, the person included (who reads the Inbox)."""
+        me = self._is_director_seat(str(caller)) if not mail.is_person(caller) else None
+        if me is None:
+            raise RpcError(
+                "--person-questions is the director seat's read under its work grant (design §4.9b): a session reads "
+                "no inbox but its own"
+            )
+        if not self._director_works(me):
+            raise RpcError(director_work.WORK_OFF)
+        return {
+            "id": PERSON,
+            "questions": [
+                {
+                    "id": e.id,
+                    "from": e.from_,
+                    "kind": e.kind,
+                    "about": e.about,
+                    "subject": e.subject,
+                    "at": e.at,
+                }
+                for e in self.person_inbox
+                if e.kind in ("ask", "steer") and e.open and e.from_ != PERSON
+            ],
         }
 
     def _person_replied_at(

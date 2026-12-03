@@ -315,7 +315,13 @@ def test_the_level_is_the_org_s_and_a_repo_s_override_wins_for_its_questions():
     assert settings_mod.level(doc, "beta") == "extrapolate"
     assert settings_mod.level(doc, None) == "extrapolate"
     assert settings_mod.level({}, "alpha") == "conservative", "the default"
-    assert settings_mod.director({}) == {"level": "conservative", "groom": "7d", "repos": {}}
+    assert settings_mod.director({}) == {
+        "level": "conservative",
+        "groom": "7d",
+        "work": "off",
+        "watch": "1h",
+        "repos": {},
+    }
     # a hand edit that is no level is read as absent
     assert settings_mod.level({"director": {"level": "bold"}}, None) == "conservative"
 
@@ -324,7 +330,8 @@ def test_the_level_is_the_org_s_and_a_repo_s_override_wins_for_its_questions():
 @pytest.mark.parametrize(
     "value,ok",
     [({"level": "liberal"}, True), ({"groom": "off"}, True), ({"groom": "36h"}, True), ({"level": "bold"}, False),
-     ({"groom": "weekly"}, False), ({"watch": "1h"}, False)],
+     ({"groom": "weekly"}, False), ({"watch": "1h"}, True), ({"work": "on"}, True),
+     ({"delegate": []}, False)],
 )  # fmt: skip
 def test_parse_director_takes_a_level_and_a_duration_or_off(value, ok):
     if ok:
@@ -349,14 +356,20 @@ async def test_set_settings_writes_the_level_per_org_and_per_repo_and_refuses_a_
             director={"level": "extrapolate", "groom": "off"},
             repos={"alpha": {"director": {"level": "liberal"}}},
         )
-        assert got["director"] == {"level": "extrapolate", "groom": "off", "repos": {"alpha": "liberal"}}
+        assert got["director"] == {
+            "level": "extrapolate",
+            "groom": "off",
+            "work": "off",
+            "watch": "1h",
+            "repos": {"alpha": "liberal"},
+        }
         doc = settings_mod.load()
         assert doc["director"] == {"level": "extrapolate", "groom": "off"}
         assert doc["repos"]["alpha"] == {"director": {"level": "liberal"}}
         assert (await person.call("settings"))["director"]["repos"] == {"alpha": "liberal"}
         # *as the org*: the override cleared, and a groom cleared back to its default
         got = await person.call("set_settings", director={"groom": None}, repos={"alpha": {"director": None}})
-        assert got["director"] == {"level": "extrapolate", "groom": "7d", "repos": {}}
+        assert got["director"] == {"level": "extrapolate", "groom": "7d", "work": "off", "watch": "1h", "repos": {}}
         async with LocalClient(caller="ao-x") as session:
             with pytest.raises(AgentError):
                 await session.call("set_settings", director={"level": "liberal"})
@@ -629,14 +642,26 @@ def test_the_director_card_is_drawn_and_its_save_writes_both_keys(client, subpro
         body = {"level": "liberal", "groom": "3d", "repos": {"alpha": "conservative"}}
         assert client.post("/api/settings/director", json=body).json()["ok"]
         got = call_sync("settings")["director"]
-        assert got == {"level": "liberal", "groom": "3d", "repos": {"alpha": "conservative"}}
+        assert got == {
+            "level": "liberal",
+            "groom": "3d",
+            "work": "off",
+            "watch": "1h",
+            "repos": {"alpha": "conservative"},
+        }
         bad = client.post("/api/settings/director", json={"level": "bold", "groom": "", "repos": {}})
         assert bad.status_code == 400 and "director.level" in bad.json()["detail"]
         # *as the org* clears the repo's pick, an empty groom its default
         assert client.post(
             "/api/settings/director", json={"level": "liberal", "groom": "", "repos": {"alpha": ""}}
         ).json()["ok"]
-        assert call_sync("settings")["director"] == {"level": "liberal", "groom": "7d", "repos": {}}
+        assert call_sync("settings")["director"] == {
+            "level": "liberal",
+            "groom": "7d",
+            "work": "off",
+            "watch": "1h",
+            "repos": {},
+        }
     finally:
         if before is None:
             path.unlink(missing_ok=True)

@@ -4443,6 +4443,29 @@ def cmd_board_show(args: argparse.Namespace) -> int:
     return emit(args, got, prose)
 
 
+def cmd_board_list(args: argparse.Namespace) -> int:
+    """`ao board list [--repo <name>] [--json]` (design §4.7, §4.9b *Woken by the home*, TD-1934): every registered
+    repo's open board lines, or one repo's, from the host agent's `boards` reading — one a line, its key, kind, due and
+    bold head; `--json` each line's `{key, repo, kind, due, text, context}`. A decided or done line is not listed.
+    A read for any session; with the host agent down it exits 3, as every read of its readings does."""
+    repos = call_sync("repos")
+    if args.repo and not any(
+        isinstance(r, dict) and args.repo in (r.get("name"), r.get("root"), pathlib.Path(str(r.get("root"))).name)
+        for r in (repos or {}).values()
+    ):
+        return fail(args, f"no registered repo is named {args.repo!r}", 1)
+    got = workorders.open_lines(repos, args.repo)
+
+    def prose() -> None:
+        if not got:
+            print("no open board lines")
+        for it in got:
+            due = f" due {it['due']}" if it.get("due") else ""
+            print(f"{it['key']}  {it['repo']}  {it.get('kind') or 'line'}{due}  {workorders.head(it['text'])}")
+
+    return emit(args, got, prose)
+
+
 def cmd_board_edit(args: argparse.Namespace) -> int:
     """`ao board edit done|snooze --key board:<key> [--why … | --until …] [--board <path>]` (design §4.7, TD-587;
     ledgerboard v3.0 names an item by its id alone, TD-1881): a session's own edit of one board item on the branch it is
@@ -5122,7 +5145,8 @@ def cmd_msg(args: argparse.Namespace) -> int:
         "repo": args.repo,
         "text": text,
         "kind": args.kind or ("reply" if args.reply_to else "ask" if args.team or args.repo else "note"),
-        "about": args.about,
+        # repeatable on the director's sends to the person alone (§4.9b, TD-1934): one ref travels as it always has
+        "about": (args.about[0] if len(args.about) == 1 else list(args.about)) if args.about else None,
         "reply_to": args.reply_to,
         "bound": args.bound,
         "cites": _refs(args.cites) if args.cites else None,
@@ -5133,6 +5157,7 @@ def cmd_msg(args: argparse.Namespace) -> int:
         "answer": answer,
         # design §4.10 *An `ask` that lifts the person's gate* (TD-1833): the answers whose press lifts --about's hold
         "lift": args.lift or None,
+        "shows": args.shows,
         # design §4.10 *Outcomes* (TD-079): what became of an answer the person gave, and a
         # follow-up on the same thread when more direction is needed. The home verifies both ids.
         "outcome": args.outcome,
@@ -5363,7 +5388,16 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
     own: the asker's words stay under the question, folded."""
     if words:
         return fail(args, "--pass-up sends the asker's own question: leave the text out, say yours with --recommend", 2)
-    if extra := [f for f, v in (("--reply-to", args.reply_to), ("--kind", args.kind), ("--about", args.about)) if v]:
+    if extra := [
+        f
+        for f, v in (
+            ("--reply-to", args.reply_to),
+            ("--kind", args.kind),
+            ("--about", args.about),
+            ("--shows", getattr(args, "shows", None)),
+        )
+        if v
+    ]:
         return fail(args, f"--pass-up keeps the asker's question as it was: {', '.join(extra)} does not apply", 2)
     if not args.recommend:
         return fail(args, '--pass-up needs your recommendation: --recommend "<one line>"', 2)
@@ -5385,6 +5419,7 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
 _WITHDRAW_ALONE = (
     ("--kind", "kind"),
     ("--about", "about"),
+    ("--shows", "shows"),
     ("--reply-to", "reply_to"),
     ("--team", "team"),
     ("--repo", "repo"),
@@ -5458,6 +5493,16 @@ def cmd_inbox(args: argparse.Namespace) -> int:
         return _sent(args)
     if args.counts:
         return _counts(args)
+    if getattr(args, "person_questions", False):
+        # the director seat's read of the person's open questions, marking nothing (§4.9b, TD-1934)
+        pq = call_sync("inbox", person_questions=True)
+
+        def lines() -> None:
+            for q in pq.get("questions") or []:
+                about, subject = q.get("about") or "-", q.get("subject") or ""
+                print(f"{q['id']}  {q['kind']}  from {q['from']}  about {about}  {subject}")
+
+        return emit(args, pq, lines)
     got = call_sync("inbox", unread=args.unread)
     # design §4.5a *Inbox row: orphaned question* (TD-216 slice 2): a person's read prints, beside an
     # orphaned entry, where an answer goes — the standing, from the leases the fleet carries
@@ -7238,6 +7283,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", action="store_true", default=argparse.SUPPRESS, help="{key, line, text, detail, open, source}"
     )
     q.set_defaults(fn=cmd_board_show)
+    q = bsub.add_parser("list", help="every registered repo's open board lines, from the host agent's reading")
+    q.add_argument("--repo", help="one registered repo's name (default: every repo)")
+    q.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS, help="[{key, repo, kind, due, text, context}]"
+    )
+    q.set_defaults(fn=cmd_board_list)
     q = bsub.add_parser(
         "edit", help="a session's own done or snooze of one line, committed on the branch it is on (not pushed)"
     )
@@ -7332,7 +7383,15 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["note", "ask", "steer", "reply"],
         help="default: note (reply with --reply-to, ask with --team or --repo)",
     )
-    p.add_argument("--about", help="the reference it concerns: a session id, a TD-NNN, a PR")
+    p.add_argument(
+        "--about", action="append",
+        help="the reference it concerns: a session id, a TD-NNN, a PR; the director's sends to the person name "
+        "board:<key>, <repo>#TD-n, <repo>#<n> or <repo>#gap:<slug>, repeatable (§4.9b)",
+    )  # fmt: skip
+    p.add_argument(
+        "--shows", choices=["fyi", "watch", "recommend", "done"],
+        help="the director's note to the person: a report, a wait, a recommendation on an open question, a wait ended",
+    )  # fmt: skip
     p.add_argument("--reply-to", dest="reply_to", help="the entry this answers (the addressee defaults to its sender)")
     # design §4.10 *A team or a repo as the address* (TD-1000): another team's or repo's question seat
     p.add_argument("--team", metavar="TEAM", help="address the team's question seat, in place of addressees (an ask)")
@@ -7444,6 +7503,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("inbox", help="read your inbox; with no session, the person inbox (design §4.10)")
     p.add_argument("--unread", action="store_true", help="only entries not yet read")
     p.add_argument("--sent", action="store_true", help="your own sent mail instead (design §4.9b)")
+    p.add_argument(
+        "--person-questions", dest="person_questions", action="store_true",
+        help="the director seat's alone: the person's open questions from seats, by id; marks nothing (§4.9b)",
+    )  # fmt: skip
     p.add_argument("--thread", metavar="ID", help="a person's read of one entry's whole thread (design §4.7)")
     p.add_argument(
         "--counts", action="store_true", help="the top bar's numbers, as the UI counts them; marks nothing (TD-616)"
