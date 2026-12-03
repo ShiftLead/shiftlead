@@ -249,6 +249,7 @@ def test_a_switched_host_draws_its_logins_in_each_state(monkeypatch, tmp_path):
         data["logins"][f"t:{n}"]["account"] = "t:paul"
     data["logins"]["t:work"].update(billing="metered", pin="small", note="the main one", label="work laptop")
     data["accounts"]["t:paul"] = {"label": "Paul's"}
+    data["logins"]["t:key"]["label"] = "spare key"  # its own account, unlabelled: `ao` tells it by this (§4.2b)
     logins.save(data, "fixture", tmp_path)
     r = tools.read(b"s" * 32, env={}, home=tmp_path, memory=logins.Memory())
     assert r["switched"] is True
@@ -271,6 +272,8 @@ def test_a_switched_host_draws_its_logins_in_each_state(monkeypatch, tmp_path):
     accts = {a["key"]: a for a in card["accounts"]}
     assert set(accts) == {"t:paul", "t:key"}
     assert accts["t:paul"]["label"] == "Paul's" and accts["t:paul"]["plan"] == "Max"
+    assert accts["t:paul"]["label_shown"] == "Paul's"
+    assert accts["t:key"]["label"] is None and accts["t:key"]["label_shown"] == "spare key"  # ✎ edits its own
     assert accts["t:paul"]["billing"] == "metered" and accts["t:paul"]["models"]["families"] == ["big", "small"]
     # signed in, no login yet: identity's billing rides on the row, which Add offers
     assert card["found"] == [{"folder": f["default"], "own_home": False, "billing": "subscription"}]

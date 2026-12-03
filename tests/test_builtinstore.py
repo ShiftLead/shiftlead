@@ -162,7 +162,8 @@ def test_the_pages_read_says_what_each_band_draws():
     )
     rows = {"c:one": _row()}
     got = team_show.builtins_view(name="default", doc=doc, rows=rows, roots=["/x/r", "/x/s"], director=True)
-    assert got["used_by"] == ["r"] and got["named_by"] == [] and got["repos"][1] == {"repo": "s", "set": "cheap"}
+    assert got["used_by"] == ["r"] and got["named_by"] == []
+    assert got["repos"][1] == {"repo": "s", "set": "cheap", "set_label": None}
     prompts = next(s for s in got["seats"] if s["key"] == "prompts")
     assert prompts["director"] and prompts["model"] is None
     assert next(s for s in got["seats"] if s["key"] == "sweeper")["now"]["login"] == "c:one"

@@ -441,3 +441,52 @@ def test_a_logins_label_never_goes_to_an_account_it_has_left(tmp_path):
     (tmp_path / logins.LOGINS_FILE).write_text(yaml.safe_dump(data))
     assert "claude-code:a" not in agent_settings.key_labels(tmp_path)
     assert agent_settings.key_labels(tmp_path, accounts=False)["claude-code:a"] == "A's laptop"
+
+
+def test_ao_tools_tells_an_unlabelled_login_own_account_by_the_logins_label(monkeypatch, capsys):
+    # review of d296bac1, finding 3: `ao tools` reads an account's label as `ao gate` does (`logins.label_of`)
+    r = _tools_reply()
+    r["tools"][0]["accounts"][0].update(label=None, label_shown="work laptop")
+    monkeypatch.setattr(cli, "call_sync", lambda m, **k: r)
+    a = cli.build_parser().parse_args(["tools"])
+    assert a.fn(a) == 0
+    assert 'account claude-code:paul (shown as "work laptop")  max, subscription' in capsys.readouterr().out
+
+
+def _two_sets() -> dict:
+    return {
+        "cut_over": "2026-12-01",
+        "builtins": {"default": {"label": "Day seats"}, "night": {"label": "Night seats"}},
+        "repos": {"ao": {"builtins": "night"}},
+    }
+
+
+def test_ao_builtins_show_tells_every_set_it_names_by_its_label(capsys):
+    # review of d296bac1, finding 1: the `sets:` and `repo` rows, not the head alone (§4.2b)
+    got = team_show.builtins_view(name="night", doc=_two_sets(), rows={}, roots=["/x/ao", "/x/b"], director=False)
+    assert got["repos"] == [
+        {"repo": "ao", "set": "night", "set_label": "Night seats"},
+        {"repo": "b", "set": "default", "set_label": "Day seats"},
+    ]
+    cli._builtins_show_prose(got)
+    out = capsys.readouterr().out
+    assert out.startswith('night (shown as "Night seats"): used by ao')
+    assert (
+        'sets: default (shown as "Day seats") (cannot run a seat), night (shown as "Night seats") (cannot run a seat)'
+        in out
+    )
+    assert 'repo ao: night (shown as "Night seats")' in out
+    assert 'repo b: default (shown as "Day seats")' in out
+    # the *cannot run* lines are the page's words: the set by name alone (§4.2b)
+    assert "night cannot run the tech lead: its login list is empty" in out
+
+
+def test_ao_team_show_tells_its_built_in_set_by_its_label(capsys):
+    doc = {**_two_sets(), "teams": {"t": {"repo": "ao", "host": "home", "flow": "build", "logins": []}}}
+    got = team_show.view("t", doc, {}, {"word": "stopped", "sessions": 0, "by": None}, "home", None, ())
+    assert got["builtins"] == "night" and got["builtins_label"] == "Night seats"
+    cli._team_show_prose({**got, "team": "t"})
+    assert 'built-in set: night (shown as "Night seats")' in capsys.readouterr().out
+    unlabelled = {**got, "team": "t", "builtins_label": None}
+    cli._team_show_prose(unlabelled)
+    assert "built-in set: night\n" in capsys.readouterr().out

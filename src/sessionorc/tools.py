@@ -290,7 +290,9 @@ def _login_tree(
             offer = _ask(ad, "models", None, Path(str(e.get("folder", ""))).expanduser(), plan)
             acct = accounts[key] = {
                 "key": key,
-                "label": (data["accounts"].get(key) or {}).get("label"),
+                "label": (data["accounts"].get(key) or {}).get("label"),  # its own, the one ✎ edits
+                # as `ao` names it (§4.2b): its own, else its login's while it is that login's own account
+                "label_shown": logins.label_of(data, key, account=True),
                 "plan": plan,
                 "billing": e.get("billing") or (ident.get("billing") if ident else None),
                 "models": offer if isinstance(offer, dict) else {"families": [], "default": None, "unconfirmed": True},

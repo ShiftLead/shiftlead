@@ -1001,7 +1001,7 @@ def _login_tree_prose(t: dict[str, Any]) -> None:
         key = str(a.get("key") or "")
         plan = a.get("plan") or "plan not recorded by the tool"
         billing = f", {a['billing']}" if a.get("billing") else ""
-        print(f"  account {_shown_as(key, a.get('label'))}  {plan}{billing}")
+        print(f"  account {_shown_as(key, a.get('label_shown', a.get('label')))}  {plan}{billing}")
         for lg in logs:
             if lg.get("account") == key and lg.get("state") != "not_signed_in":
                 placed.add(id(lg))
@@ -1544,7 +1544,8 @@ def _team_show_prose(got: dict[str, Any]) -> None:
     print(f"{_shown_as(got['team'], got.get('label'))}: {word}")
     labels = {lg["login"]: lg.get("label") for lg in got.get("logins") or ()}  # a login told by its label (§4.2b)
     if got.get("repo"):
-        print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {got.get('builtins')}")
+        held = _shown_as(str(got.get("builtins")), got.get("builtins_label"))  # its set by its label (§4.2b)
+        print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {held}")
     for line in (got.get("cannot_run"), got.get("no_precheck"), got.get("note"), got.get("unread")):
         if line:
             print(line)
@@ -1593,7 +1594,8 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
     print(
         "sets: "
         + ", ".join(
-            x["name"] + (" (cannot run a seat)" if x["cannot_run"] or x.get("node_cannot_run") else "")
+            _shown_as(x["name"], x.get("label"))
+            + (" (cannot run a seat)" if x["cannot_run"] or x.get("node_cannot_run") else "")
             for x in got["sets"]
         )
     )
@@ -1616,7 +1618,7 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
         state = "not read here" if lg["state"] == "not_read" else lg["state"]
         print(f"login {_shown_as(lg['login'], lg.get('label'))}  {state}{why}")
     for r in got.get("repos") or ():
-        print(f"repo {r['repo']}: {r['set']}")
+        print(f"repo {r['repo']}: {_shown_as(r['set'], r.get('set_label'))}")
 
 
 def cmd_builtins_show(args: argparse.Namespace) -> int:
