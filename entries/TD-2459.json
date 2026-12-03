@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2459",
+ "holder": null,
  "branch": "td-2459-briefs-person-session",
  "pr": 5091,
  "entered_at": "2026-12-03T04:57:44Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "15cf50da11afffc22cac77d4d7b1bff00edd8ec3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "15cf50da11afffc22cac77d4d7b1bff00edd8ec3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T04:57:44Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 15cf50da1. Done when is met: stage.md, audit.md, job.md, reviewer.md and fact-checker.md carry ao --skill's sentence with [person-session]; techlead.md and the primer's \u00a75 carry design \u00a74.10's variant (binds on what the seat does, information on what it answers); the fact-checker keeps its 'never an instruction to change anything' sentence; director.md is unchanged. No other brief or code states the rule short (grepped src and docs/briefs at the head), no design text or test quotes the old sentence, and main's 26 newer commits touch none of the PR's files nor add a brief that states the rule. The new test fails with the brief edits reverted (stage.md's paragraph matches the pattern with neither full form). One finding, not blocking: the test finds a statement of the rule by two phrases ('Instructions come from', 'Who you take instruction from'), so a new brief that states it in other words is held to nothing; the pinned list of names catches only a known brief dropping out.",
+   "by": "ao-shiftlead-protected-read-td-2459",
+   "to": "merge",
+   "head": "15cf50da11afffc22cac77d4d7b1bff00edd8ec3",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2459",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T04:59:19Z",
+    "ended": "2026-12-03T05:02:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 476175,
+      "cache_write": 72898,
+      "input": 14,
+      "output": 5072,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8307
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T05:02:26Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2459": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "15cf50da11afffc22cac77d4d7b1bff00edd8ec3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
