@@ -2,22 +2,29 @@
  "id": "TD-2128",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2128",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2128-close",
  "pr": 5146,
- "entered_at": "2026-12-03T14:10:06Z",
+ "entered_at": "2026-12-03T14:47:42Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e2b285426c1501088735b35f4c9a599311083e67",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -168,6 +175,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T14:10:06Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e2b285426. (1) Blocking: the contractmatch result is wrong. The new 2026-12-03 Log lines, the archive and the PR body say the Flutter tests were never run, leave nothing, and that every leak is fixed. But contractmatch TD-104 (docs/ledger/TD-104.md, c962d4b, contractmatch #272), asked for by build-td-2128 for this entry, measured them on 2026-11-30 at 692535a in the contractmatch container node (a devcontainer on kmaster): pub get, analyze and flutter test left 0 entries in two runs each; flutter test --platform chrome left a Chromium directory (3 entries, 19 bytes) in 1 of 6 runs. TD-104 is still Open. Cure: record that measurement and TD-104 as contractmatch's Flutter result (this meets Done when), drop the never-runs/leaves-nothing inference and the static-read stand-in for it, and correct 'ledgerboard and contractmatch's workers-api need no fix; every leak is filed and fixed' (also in the archive Log line) and the PR body: TD-298 and TD-487 are fixed, TD-104 is filed and open. (2) Blocking: board item docs/user_attention/2026-11-23-09d708b4.md, 'Have contractmatch's Flutter tests measured for leftovers' (Due 2026-11-30), is still open at this head while the PR archives TD-2128; it asks the person for work TD-104 already did. Close it with board_edit.py done, citing TD-104. Checked and correct: agent-cadence TD-298 (resolved 2026-11-24) and samscrape TD-487 (resolved 2026-11-30, PR #1191, merged).",
+   "by": "ao-shiftlead-review-td-2128",
+   "to": "build",
+   "head": "e2b285426c1501088735b35f4c9a599311083e67",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2128",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T14:46:02Z",
+    "ended": "2026-12-03T14:47:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 461131,
+      "cache_write": 68715,
+      "input": 14,
+      "output": 4648,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4136
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T14:47:42Z"
   }
  ],
  "intent": null,
