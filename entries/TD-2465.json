@@ -2,17 +2,17 @@
  "id": "TD-2465",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2465",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2465",
  "pr": 5150,
- "entered_at": "2026-12-03T17:30:53Z",
+ "entered_at": "2026-12-03T17:35:09Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3f776e7cf47f5be769fc7386babad5045841f2a3",
+   "head": "d296bac13af71e920076aca1837de4fd530f93ec",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T17:30:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at d296bac13. The four findings of the read at 3f776e7c are addressed. cadence/precheck is green. In my clone 317 tests pass; the one failure (test_a_switched_team_no_file_defines_takes_its_running_settings, no shiftlead.home_calls entry point) also fails on origin/main there. 3 findings, 1 blocking. 1. BLOCKING: `ao builtins show` and `ao team show` still name built-in sets bare where a label is set. Run at this head through builtins_view and the prose printers, sets default labelled \"Day seats\" and night labelled \"Night seats\", repo ao using night: `ao builtins show night` heads `night (shown as \"Night seats\")`, then prints `sets: default (cannot run a seat), night (cannot run a seat)` and `repo ao: night`; `ao team show` prints `built-in set: night`. The new \u00a74.2b sentence says every built-in set those two commands name is shown by its label, and Done when asks for it, held by tests. Fix: tell the `sets:` and `repo` rows by the label the reply`s `sets` rows already carry, and carry the set`s label in the team_show reply for its `built-in set:` line, with tests. 2. The *cannot run* lines name the team or set bare: `night cannot run the tech lead: its login list is empty` (`ao builtins show`, also its node lines), `sw cannot run td: ...` (teamstore.cannot_run and node_cannot_run, printed by `ao team show` and under a labelled row of `ao team list`). Label the name there, or have \u00a74.2b except these lines, which are the page`s words. 3. `ao tools`` account line reads only the account`s own label (tools.py, the accounts row; cli._login_tree_prose), so an account with none that is a login`s own account is bare there while `ao gate`, `ao settings` and the commit line show it by that login`s label (logins.label_of). Use the same reading, or say `ao tools` follows the page.",
+   "by": "ao-shiftlead-review-td-2465",
+   "to": "build",
+   "head": "d296bac13af71e920076aca1837de4fd530f93ec",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2465",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:32:19Z",
+    "ended": "2026-12-03T17:35:09Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 598663,
+      "cache_write": 94125,
+      "input": 16,
+      "output": 3720,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5335
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 48,
+      "output": 22165,
+      "cache_read": 2509907,
+      "cache_write": 245205,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7045
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:35:09Z"
   }
  ],
  "intent": null,
