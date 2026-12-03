@@ -79,6 +79,7 @@ test-fast = "pytest -q -m unit"
 # docs-only PR. Found by an audit hook over the whole suite (every open, listdir and stat under docs/, 2026-11-07),
 # plus test_ledger*, test_design_doc* and test_help*. A test that reads docs/ joins this list.
 test-docs = { cmd = ["pytest", "-q", "-n", "8",
+    "tests/test_adapter_contract_doc.py",
     "tests/test_board.py",
     "tests/test_briefs_layout.py",
     "tests/test_builtin_role_count.py",
