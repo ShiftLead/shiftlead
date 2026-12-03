@@ -1,7 +1,12 @@
 {
  "base": "a1ca17c20948b527726248feabe6e9fde4ef7d28",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-tests-audit",
+ "ended": {
+  "at": "2026-12-03T06:04:01Z",
+  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-2627, TD-2628, TD-2629, TD-2630, TD-2631, TD-2632, TD-2633, TD-2634, TD-2635, TD-2636, TD-2637 filed in #5132 (merged); tests audit counted from a1ca17c20948"
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-03T04:49:14Z"
 }
