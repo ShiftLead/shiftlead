@@ -13,13 +13,30 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "build",
   "count": "review:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Carry on": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "bf7c4b40e555",
+  "ask": "Review ended as changes wanted, what next?",
+  "context": "Read at dc9364430. 3 findings, 1 blocking. tests/test_prefs_groom.py, test_director_prompt_trigger.py, test_person_only.py and test_director_preferences.py pass (91); precheck is green. BLOCKING 1. Accept overwrites a hand edit the person committed after the proposal was made. commit_to_layer refuses only uncommitted edits and a clone behind upstream; the proposal records nothing of the file it was written from. Reproduced with two layer clones: a proposal is written from the file; the person adds an 'Always ask me' bullet in the other clone and pushes; Accept is refused 'behind origin: pull first'; pull; Accept again succeeds and commits the old proposal over it, and the bullet is gone. A hand edit committed in the same clone while a proposal waits (days) goes the same way, and nothing on the row shows a diff. This breaks the claim the PR ships in the Accept help text ('so nothing you wrote elsewhere is overwritten') and \u00a74.9b's 'never writes over an edit made on another machine', and can silently drop a floor line that keeps questions with the person. Fix: keep the digest (or blob/commit) of the person's file the proposal was written from in the groom state, ideally as the director's fill or the interview read it, else as read at propose; refuse Accept, naming why, where the committed file differs now; test the pull-then-Accept road. NOT BLOCKING 2. director.md's groom half does not say what to do when 'The person's own' reads 'not read \u2014 \u2026' (a failed layer listing, or an older record with no reading): step 2 covers only an empty file, so the director can propose a whole file without the person's lines, and Accept (which reads the layer itself) would put it over theirs. It should propose nothing then, and say why. NOT BLOCKING 3. 'Last pass' is read from 'concluded', which an interview's Accept or Discard also sets: prefs_view and settings.html ('last pass <date>') and ao prefs ('last groom pass:') report a pass after an interview alone, with the seed still due, against \u00a74.9b's new line that a pass is the director's own proposal concluded. Show 'groomed' there. For the same reason 'unproposed' (fill time > concluded) hides 'nothing proposed yet' after an interview's conclusion.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-03T21:07:29Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -418,20 +435,7 @@
    "at": "2026-12-03T21:07:29Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Review ended as changes wanted, what next?",
-  "context": "Read at dc9364430. 3 findings, 1 blocking. tests/test_prefs_groom.py, test_director_prompt_trigger.py, test_person_only.py and test_director_preferences.py pass (91); precheck is green. BLOCKING 1. Accept overwrites a hand edit the person committed after the proposal was made. commit_to_layer refuses only uncommitted edits and a clone behind upstream; the proposal records nothing of the file it was written from. Reproduced with two layer clones: a proposal is written from the file; the person adds an 'Always ask me' bullet in the other clone and pushes; Accept is refused 'behind origin: pull first'; pull; Accept again succeeds and commits the old proposal over it, and the bullet is gone. A hand edit committed in the same clone while a proposal waits (days) goes the same way, and nothing on the row shows a diff. This breaks the claim the PR ships in the Accept help text ('so nothing you wrote elsewhere is overwritten') and \u00a74.9b's 'never writes over an edit made on another machine', and can silently drop a floor line that keeps questions with the person. Fix: keep the digest (or blob/commit) of the person's file the proposal was written from in the groom state, ideally as the director's fill or the interview read it, else as read at propose; refuse Accept, naming why, where the committed file differs now; test the pull-then-Accept road. NOT BLOCKING 2. director.md's groom half does not say what to do when 'The person's own' reads 'not read \u2014 \u2026' (a failed layer listing, or an older record with no reading): step 2 covers only an empty file, so the director can propose a whole file without the person's lines, and Accept (which reads the layer itself) would put it over theirs. It should propose nothing then, and say why. NOT BLOCKING 3. 'Last pass' is read from 'concluded', which an interview's Accept or Discard also sets: prefs_view and settings.html ('last pass <date>') and ao prefs ('last groom pass:') report a pass after an interview alone, with the seed still due, against \u00a74.9b's new line that a pass is the director's own proposal concluded. Show 'groomed' there. For the same reason 'unproposed' (fill time > concluded) hides 'nothing proposed yet' after an interview's conclusion.",
-  "answers": {
-   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T21:07:29Z",
-  "nonce": "bf7c4b40e555",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-663": {
