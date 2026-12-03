@@ -47,12 +47,6 @@ def test_the_live_home_and_a_long_path_are_refused(tmp_path):
 def test_it_serves_the_org_with_fixture_sessions_and_leaves_nothing(tmp_path):
     pinned_script("nudge_user_attention.py")  # its fixture repo is made from the pinned tree: skip where it is not
     env = {k: v for k, v in os.environ.items() if k != "SHIFTLEAD_SESSION"}
-    # a home with no Grok or Gemini of the person's, which their adapters look for past `PATH` (TD-2448), and the
-    # machine's cache, where the pinned tree lies
-    bare = tmp_path / "bare-home"
-    bare.mkdir()
-    (bare / ".cache").symlink_to(Path("~/.cache").expanduser())
-    env["HOME"] = str(bare)
     err = (tmp_path / "stderr").open("w")  # what the script said, shown when it printed no URL
     proc = subprocess.Popen(
         [sys.executable, str(SCRIPT), "--sessions", "2"],
