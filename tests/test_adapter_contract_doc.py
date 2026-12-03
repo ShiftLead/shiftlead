@@ -41,13 +41,19 @@ def _declared() -> tuple[dict[str, ast.FunctionDef], list[str]]:
     """The block's methods, parsed as Python stubs, and its attribute names."""
     code = _block()
     methods: dict[str, ast.FunctionDef] = {}
-    for m in re.finditer(r"^    def (\w+)\((.*?)\)\s*->\s*(.+?)\s*$", code, re.S | re.M):
+    # the return annotation is optional in the match, so a method written without one is parsed (and its
+    # missing annotation fails its case) rather than dropped
+    for m in re.finditer(r"^    def (\w+)\((.*?)\)(?:[ \t]*->[ \t]*([^\n]+?))?[ \t]*$", code, re.S | re.M):
         name, params, ret = m.groups()
-        stub = ast.parse(f"def {name}({' '.join(params.split())}) -> {ret}: ...").body[0]
+        arrow = f" -> {ret}" if ret else ""
+        stub = ast.parse(f"def {name}({' '.join(params.split())}){arrow}: ...").body[0]
         assert isinstance(stub, ast.FunctionDef)
         assert name not in methods, f"§4.3 declares {name} twice"
         methods[name] = stub
     attrs = re.findall(r"^    (\w+): ", code, re.M)
+    defs = re.findall(r"^    def (\w+)", code, re.M)
+    missed = sorted(set(defs) - set(methods))
+    assert sorted(defs) == sorted(methods), f"§4.3 declares methods the parse missed: {missed}"
     return methods, attrs
 
 
@@ -99,6 +105,7 @@ def test_the_retired_members_are_gone():
 @pytest.mark.parametrize("name", sorted(METHODS))
 def test_every_declared_method_exists_with_its_signature(name):
     fn = METHODS[name]
+    assert fn.returns is not None, f"§4.3 declares {name}() with no return annotation"
     want_params, want_ret = _doc_params(fn), ast.unparse(fn.returns)
     seen = []
     for cls in CLASSES:
