@@ -2,22 +2,29 @@
  "id": "TD-2480",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2480",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2480",
  "pr": 5186,
- "entered_at": "2026-12-03T22:33:40Z",
+ "entered_at": "2026-12-03T22:35:54Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "888240e988e6e84f618a5ca657765bfc3b5bd9c3",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T22:33:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 888240e98: both Done-when points met, the pointers resolve, and the sweep is built as described (worktreesweep.py, agent_tick._sweep_worktrees); cadence/precheck green. Two non-blocking wording nits. (1) docs/design/6-policies.md Worktree reap: 'the rest ... under reap_worktrees.sh's five tests' compresses \u00a74.6: only worktrees directly under a repo's worktree root are swept, and a detached one is weighed by its own tests; the \u00a74.6 pointer covers both. (2) docs/design/4.1-session-substrate.md ~l.329: placed after 'Once that record is at its ceiling or forgotten', the new clause can read as the sweep waiting for that, but _reap_idle already passes an exited or closed record, so only the 7-day age and the other tests hold it.",
+   "by": "ao-shiftlead-review-td-2480",
+   "to": "protected-read",
+   "head": "888240e988e6e84f618a5ca657765bfc3b5bd9c3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2480",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T22:34:50Z",
+    "ended": "2026-12-03T22:35:54Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 362110,
+      "cache_write": 71652,
+      "input": 12,
+      "output": 2781,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3869
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T22:35:54Z"
   }
  ],
  "intent": null,
