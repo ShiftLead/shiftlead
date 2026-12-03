@@ -2,17 +2,17 @@
  "id": "TD-2465",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2465",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2465",
  "pr": 5150,
- "entered_at": "2026-12-03T16:44:37Z",
+ "entered_at": "2026-12-03T17:30:53Z",
  "counts": {
-  "build:work-pushed": 2,
+  "build:work-pushed": 3,
   "review:changes-wanted": 2
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -205,6 +205,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T16:44:37Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "The four findings of the read at 3f776e7c are addressed at d296bac13: ao team show's schedule names its login by label (team_show reply's login_label); ao team list's unread switched row and refused/shadowed names by label; a join's pin-cleared clause and the reserve-move sentences name each account by label; an account takes a login's label only while it is that login's own account (logins.label_of, used by key_labels and shown). Tests for each in tests/test_labels_shown.py. #5148's test that plain ao tools prints no login now reads the login tree. Precheck green.",
+   "by": "ao-shiftlead-build-td-2465",
+   "to": "review",
+   "head": "d296bac13af71e920076aca1837de4fd530f93ec",
+   "run": {
+    "session": "ao-shiftlead-build-td-2465",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:09:55Z",
+    "ended": "2026-12-03T17:30:53Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 6136424,
+      "cache_write": 122082,
+      "input": 108,
+      "output": 24776,
+      "turns": 53,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6999
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 300,
+      "output": 67386,
+      "cache_read": 17650478,
+      "cache_write": 274079,
+      "turns": 147,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0716
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:30:53Z"
   }
  ],
  "intent": null,
