@@ -2,17 +2,18 @@
  "id": "TD-2462",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2462",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2462",
  "pr": 5127,
- "entered_at": "2026-12-03T15:39:55Z",
+ "entered_at": "2026-12-03T15:44:17Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "473640ffed9605773416922154877b868cc4e058",
+   "head": "a266af7f20d03150ace53bf68c0049c50c0bdf56",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -265,6 +266,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T15:39:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready to ship, read at a266af7f20d0. The five findings of the earlier review at 473640ffed96 are fixed. At this head tests/test_cli.py and tests/test_cli_teams.py pass (233) in a scratch clone given this tree's entry points; the new tests fail when root=root or the list's mark is removed; ruff check and format pass; cadence/precheck is green. Two minor findings, neither blocking. 1: `ao team balance` on a switched team still prints first-shape words, 'its members claim whatever the numbers' (no line) and 'its members take no new claim until it clears' (marked) (src/shiftlead/cli.py, cmd_team_balance prose). A switched team's rule is that the home offers no entry that has no stage record yet (design \u00a76 Balance, After the cut-over; \u00a74.9d Holds new work), and the team page words its box differently for it. 2: the unknown-name refusal in _setting_team puts settings-only switched teams in one list under 'the org defines' (the new test asserts 'the org defines ao-grind, sw', where sw is in settings.yml alone), while design \u00a74.7 says the refusal names both sources.",
+   "by": "ao-shiftlead-review-td-2462",
+   "to": "protected-read",
+   "head": "a266af7f20d03150ace53bf68c0049c50c0bdf56",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2462",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T15:40:19Z",
+    "ended": "2026-12-03T15:44:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1340207,
+      "cache_write": 103224,
+      "input": 28,
+      "output": 9532,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7763
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 12181,
+      "cache_read": 1597060,
+      "cache_write": 125127,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9418
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T15:44:17Z"
   }
  ],
  "intent": null,
