@@ -2,17 +2,18 @@
  "id": "TD-2471",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2471",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2471",
  "pr": 5167,
- "entered_at": "2026-12-03T20:13:04Z",
+ "entered_at": "2026-12-03T20:16:28Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e1b0959014ff3fd99b0e1fb684d8ab701ac07651",
+   "head": "7444573b2c507dc1ef56915ac0d192d86d1c5b79",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T20:13:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 7444573b2. Done when holds: \u00a74.2b and the code agree that a join which moves a reserve is two commits (logins: then settings: of settings.yml alone); the _defs_lock around the verbs' logins write introduces no deadlock I found; test_login_verbs + test_logins 53 passed. Two non-blocking findings. (1) The lock has no deterministic test: with the 'async with self._defs_lock' removed, test_a_join_that_empties_an_account_moves_its_reserve still passed 14 of 20 runs (6 failed, the logins: commit lost); with it, 40 of 40 passed. A test that holds agent._defs_lock and asserts a login write makes no commit until release would pin it. (2) \u00a74.2b still says a little more than the code does about the reserve's settings: commit. A tools read's logins write (outside _defs_lock) can collide with it and either one may lose, so the verb's settings: change can be the one later committed as 'edited by hand'; the new text speaks only of the read's change being lost (TD-2690's own text says either). Also _move_reserve saves settings.yml before _after_reserve_move awaits _push_settings and only then commits, so a hand-edit tick or another definitions commit in that window can take the move under its own message (as for set_settings; read from the code, not reproduced).",
+   "by": "ao-shiftlead-review-td-2471",
+   "to": "protected-read",
+   "head": "7444573b2c507dc1ef56915ac0d192d86d1c5b79",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2471",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T20:13:29Z",
+    "ended": "2026-12-03T20:16:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 577895,
+      "cache_write": 72041,
+      "input": 16,
+      "output": 6750,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4713
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 6940,
+      "cache_read": 696163,
+      "cache_write": 80682,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5314
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:16:28Z"
   }
  ],
  "intent": null,
