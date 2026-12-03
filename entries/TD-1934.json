@@ -2,22 +2,29 @@
  "id": "TD-1934",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-1934",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-1934",
  "pr": 5164,
- "entered_at": "2026-12-03T18:45:10Z",
+ "entered_at": "2026-12-03T18:49:21Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f3fa329a964ba47aecd922652594d7cb35936eaf",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T18:45:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at f3fa329a9. 9 findings, 6 blocking. 1-4 were reproduced with throwaway tests in a scratch clone; 5-9 come from reading the code. BLOCKING 1. `--shows done` closes nothing. `_director_checks` only exempts it from the live read and from `already open`; `_director_notes` handles watch, fyi and recommend alone, and closed_reason `done` is never written. Probe: after a `done` note on the same ref the watch note is still open and the done note sits beside it. Design \u00a74.9b *a wait* and the new brief both say it closes the wait (\"on the same thread\"). No test sends one. 2. A `watch`/`fyi`/board `recommend` closes permanently on an unreadable board. `director_work.ref_open` (board) skips a repo whose boards reading is an error or absent and returns False as soon as ANY other repo's board was read. Probe: line in shiftlead, shiftlead's boards = {error}, a second repo readable -> the watch note is closed refs_closed. The docstring says unknown closes nothing. Answer unknown unless every registered repo's board was read (or remember the line's repo). 3. The watch can stop for good. `same()` in `_seat_due` compares by/member/ask/prompt/filing, so every watch cause with work on equals the kept `{by: watch}` entry in seat_filled; the entry drops only on a tick with no watch cause. An at-once cause (the person's answer, a person-session note) that arrives after the fill stamps watch_seen.at and before the next pass stays true until the next watch fill, which the kept entry blocks. Probe: `_watch_cause` = watch and `_seat_due` = None at +0h, +2h, +24h. Compare something that differs per watch fill (e.g. the watch_seen.at the cause was computed from). 4. `already asked` does not hold thirty days. `_director_checks` reads `me.outbox`, which `_keep` prunes MAIL_RETENTION (12 h) after the ask closed (a dismissed one, or an answered one once its outcome is reported). Probe: Not now, outcome reported, outbox copy not kept at +13 h, so the same gap can be asked again the same day. `ao inbox --sent`, which the brief and design use for \"the asks of the last thirty days\", loses it too. No test covers `already asked`. 5. The digest never sees an entry's Status. `watch_digest` reads `e.get(\"status\")`, but the ledger reading's entries carry no `status` key (checked on a real `ledger.reading` of this repo), so it is always \"\". Design \u00a74.9b names \"ledger entries by id and Status\": a Status change wakes nobody. The test fixture's entries have ids only. 6. Done when is not met, yet TD-1934 is archived Resolved. It asks that recommend (by --reply-to and by board:<key>), fyi and watch notes draw where \u00a74.5 screen 6 says. `director_home` sends every board-key note to the Inbox and never reads `joins`, so no recommendation draws under its question (one on a decide line shows in the Inbox with no sign of which question). Filing TD-2685 does not narrow the Done when: build it here, or keep TD-1934 open / land this as a slice. NOT BLOCKING 7. Every refusal and recommend test replaces `director_work.live` with a fixture, so the real live read (`_entry_live`, `_board_live`, the PR row, the gap key's registered-and-checked-out check) has no test; the \"gap key in an unregistered or elsewhere-checked-out repo\" case would pass with that logic removed, though Done when asks for it. 8. A filing watch (File it, work off) fills the director to file, but `ao td add --approved` is not built (TD-1937 is open) and the brief names no command and no stop-gap. 9. Settings: `.setdirwatch` is drawn hidden while work is off and no script unhides it when the toggle is ticked (app.js only reads the two values), so \"watch every\" cannot be set in the same edit.",
+   "by": "ao-shiftlead-review-td-1934",
+   "to": "build",
+   "head": "f3fa329a964ba47aecd922652594d7cb35936eaf",
+   "findings": {
+    "all": 9,
+    "blocking": 6
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-1934",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T18:45:46Z",
+    "ended": "2026-12-03T18:49:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1578460,
+      "cache_write": 178787,
+      "input": 26,
+      "output": 20403,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2349
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T18:49:21Z"
   }
  ],
  "intent": null,
