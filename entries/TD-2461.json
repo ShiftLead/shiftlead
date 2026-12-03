@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -107,7 +107,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-03T13:28:21Z",
  "spent_before": {
   "ao-shiftlead-build-td-2461": {},
   "ao-shiftlead-review-td-2461": {}
