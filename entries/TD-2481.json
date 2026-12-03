@@ -2,22 +2,29 @@
  "id": "TD-2481",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2481",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2481-stall",
  "pr": 5187,
- "entered_at": "2026-12-03T22:45:39Z",
+ "entered_at": "2026-12-03T22:49:21Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "65cbf0c45a70c8ed04e9de93eec31dd95dd30af6",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T22:45:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 65cbf0c45: \u00a76, \u00a74.2 and ao --skill agree with the code (_stall_check, STALL_AFTER) and with \u00a77; tests/test_stall_docs.py passes. Two non-blocking findings. (1) The branch now conflicts with main in docs/design/6-policies.md (TD-2480 landed): resolve by taking this PR's Stall sentences AND main's Worktree reap sentences; taking this side whole would put Worktree reap back to 'Not built'. (2) docs/mockups/gen.py legend(), and the generated Legend.dc.html, still say the stalled limit is 'the adapter's stall_after' (outside the entry's three surfaces).",
+   "by": "ao-shiftlead-review-td-2481",
+   "to": "protected-read",
+   "head": "65cbf0c45a70c8ed04e9de93eec31dd95dd30af6",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2481",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T22:46:23Z",
+    "ended": "2026-12-03T22:49:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 642280,
+      "cache_write": 82000,
+      "input": 18,
+      "output": 5617,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5127
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T22:49:21Z"
   }
  ],
  "intent": null,
