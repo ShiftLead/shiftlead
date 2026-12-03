@@ -1277,7 +1277,7 @@ class HostAgent(
                     lsock.unlink()
 
     async def _migrate_scale(self) -> None:
-        """td-max's one-time write, one of the host agent's two exceptions to *written only by `set_settings`* (§4.9
+        """td-max's one-time write, one of the host agent's two migrations among §5's `settings.yml` writers (§4.9
         *On by default, with default ceilings*, §5, TD-1545): at the home's first start on this build, with
         no `scale.migrated` stamp, `max: off` for every team it knows — a key under `teams:`, or a record
         carrying `team` — and the stamp, in one write, committed to the definitions history as any settings

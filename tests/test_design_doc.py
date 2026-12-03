@@ -82,3 +82,5 @@ def test_settings_writers_name_every_key_of_the_block():
     rpc = writers[writers.index("**`set_settings`**") : writers.index("**`set_reach`**")]
     for k in ("usage_gate", "usage", "settle", "spend", "sweep", "person", "notify", "director", "repos", "teams"):
         assert named(k, rpc), k
+    hand = writers[writers.index("**The person's hand**") :]
+    assert named("reach", hand) and "`reach` aside" in " ".join(hand.split())

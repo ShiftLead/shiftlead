@@ -51,11 +51,13 @@
   - **`login_account`**, when an account's last login joins another account (§4.2b *A login changes account*):
     the account it left's `usage_gate` reserve, moved to the account joined, kept or dropped.
   - **The person's hand**: `permissions`, `scale.live`, `scale.suites`, and `director`'s fields but `level` and
-    `groom` (`work`, `watch`, `delegate`, `merge_paths`, `review`, `digest_at`), which no call writes. A hand
+    `groom` (`work`, `watch`, `delegate`, `merge_paths`, `review`, `digest_at`), which no call writes; and
+    `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
+    person to every route (`ao connect cloudflare` is not built, TD-656). A hand
     edit of any key is read on the next tick, and a call's write keeps a hand edit that parses, reading the file
     before it rewrites it; a file a hand left unparseable reads as empty to `set_settings` and `set_reach`, so
-    their next write replaces it and the hand's keys are lost. A key a call writes is changed through that call
-    while the agent runs, so the two never cross.
+    their next write replaces it and the hand's keys are lost. A key a call writes, `reach` aside, is changed
+    through that call while the agent runs, so the two never cross.
 
   A node holds a replica the home sends it (*Nodes*, below), never a writer of its own. **The line it
   draws**: a *definition* — what a team, a repo, a host or a profile *is* — stays in its own file above
