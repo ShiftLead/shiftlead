@@ -239,7 +239,8 @@ async def test_an_agentless_record_reaps_nothing(agent, repo):
 
 
 def test_the_tick_restarts_close_with_reap_false():
-    """The lost-brief, wanted, brief and cache restarts keep the worktree (§6 rules 1, 2 and 7)."""
+    """The lost-brief, wanted, brief, flow and cache restarts and the login move keep the worktree (§4.1
+    *Which closes reap*: §6 rules 1, 2 and 7, §4.9e)."""
     src = (Path(__file__).resolve().parent.parent / "src" / "sessionorc" / "agent_tick.py").read_text()
     for why in ('"lost-brief"', '"wanted"'):
         i = src.index(f'closer = {{"by": "tick", "why": {why}}}')
@@ -247,6 +248,10 @@ def test_the_tick_restarts_close_with_reap_false():
         assert near.count("reap=False") == 1 and near.count('"reap": False') == 1
     assert 'closer={"by": "tick", "why": why}, reap=False' in src
     assert 'closer={"by": "tick", "why": "cache"}, reap=False' in src
+    assert 'why = "brief" if s.brief_changed else "flow" if s.relaunch else "cache"' in src
+    # the login move, on the home's own host and through the link to a node
+    assert src.count('closer={"by": "tick", "why": "login-move"}, reap=False') == 1
+    assert src.count('{"id": rid, "closer": {"by": "tick", "why": "login-move"}, "reap": False}') == 1
 
 
 async def test_a_node_close_carries_reap_over_the_link_a_missing_one_reaping(agent, repo):
