@@ -7,7 +7,9 @@ from __future__ import annotations
 import ast
 import asyncio
 import inspect
+import re
 import textwrap
+from pathlib import Path
 
 import pytest
 
@@ -239,3 +241,14 @@ def test_a_nodes_shell_is_read_from_the_homes_copy_of_its_record():
     home.remote["laptop"]["ao-sh"].controllers = ["ao-lead"]
     with pytest.raises(RpcError, match="^ao-sh@laptop cannot run promote"):
         person_only("ao-sh@laptop", "run promote", "§6 *Promote*", home._graph())
+
+
+def test_the_designs_list_names_every_rpc_in_the_list_and_no_other():
+    """§4.8 *A person's own act is a named RPC, and the gate is one list* (TD-2461): the paragraph that lists
+    the person's acts names every RPC in `PERSON_ONLY`, and every RPC it names in backticks is in the list."""
+    text = (Path(__file__).resolve().parents[1] / "docs/design/4.8-capabilities-roles.md").read_text()
+    start = text.index("**A person's own act is a named RPC, and the gate is one list.**")
+    para = text[start : text.index("\n\n", start)]
+    named = set(re.findall(r"`([a-z_]+)`", para)) & set(_rpcs())
+    assert sorted(mail.PERSON_ONLY - named) == []
+    assert sorted(named - mail.PERSON_ONLY) == []
