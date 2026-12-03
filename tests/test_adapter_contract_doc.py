@@ -12,12 +12,12 @@ import inspect
 import re
 
 import pytest
+from design_doc import section
 
 from sessionorc import adapters
 from shiftlead.adapters.claude_code import ClaudeCodeAdapter
 from shiftlead.adapters.gemini import GeminiAdapter
 from shiftlead.adapters.grok import GrokAdapter
-from tests.design_doc import section
 
 CLASSES = (
     adapters.Adapter,
