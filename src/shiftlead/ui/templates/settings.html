@@ -238,13 +238,21 @@
       <label class="setrow"><span class="setlabel">groom every</span>
         <input class="input setin" name="director_groom" value="{{ director.groom }}" placeholder="{{ director.groom_default }}" autocomplete="off" spellcheck="false">
         <span class="note">a duration, or off · {{ director.groom_default }} when empty</span></label>
+      {#- working for you (§4.5a, §4.9b *The director works for the person*, TD-1934): work, off by default, and with it
+          watch every -#}
+      <label class="setrow"><span class="setlabel">work</span>
+        <input type="checkbox" class="setdirwork" name="director_work"{% if director.work %} checked{% endif %}>
+        <span class="note">works for you: watches every repo and tells you what needs you, with its recommendation</span></label>
+      <label class="setrow setdirwatch"{% if not director.work %} hidden{% endif %}><span class="setlabel">watch every</span>
+        <input class="input setin" name="director_watch" value="{{ director.watch }}" placeholder="{{ director.watch_default }}" autocomplete="off" spellcheck="false">
+        <span class="note">a duration · {{ director.watch_default }} when empty; read only when something it watches changed</span></label>
       <div class="setrow"><span class="setlabel">layers</span><span class="note">read in this order, the most specific last and winning; <em>Always ask me</em> in any layer always reaches you</span></div>
       {% for l in director.layers %}
       <div class="setrow setdirlayer" data-who="{{ l.who }}"><span class="setlabel mono">{{ 'package defaults' if l.who == 'package' else l.who }}</span>
         <span class="note mono">{% if l.path %}{{ l.path }}{% if not l.exists %} · none{% endif %}{% if l.note %} · {{ l.note }}{% endif %}{% else %}{{ l.note }}{% endif %}</span>
         {%- if l.path %}{% set ed = editor_file_link(l.path, folder=(l.who != "yours")) %}{% if ed %} {{ file_link(ed, "Open file" if l.exists else ("create it" if l.who == "yours" else "Open file"), "open " ~ l.path ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}</div>
       {% endfor %}
-      {{ saverow("level and groom every write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
+      {{ saverow("level, groom every, work and watch every write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
     </form>
     {% endif %}
   </section>
