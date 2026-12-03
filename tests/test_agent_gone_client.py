@@ -40,7 +40,7 @@ async def agent_with_a_parking_call(tmp_path, monkeypatch):
 
     async def dispatch_inner(req, *, link_host=None):
         name = req.get("method")
-        if name not in ("disk", "kill"):
+        if name not in ("disk", "kill", "close") and not str(name).startswith("x"):
             return await served(req, link_host=link_host)
         seen[name] = "started"
         try:
@@ -49,6 +49,8 @@ async def agent_with_a_parking_call(tmp_path, monkeypatch):
             seen[name] = "cancelled"
             raise
         seen[name] = "ended"
+        if name == "close":  # an act that raises past `_dispatch_inner`'s own catch
+            raise RuntimeError("raised on purpose")
         return {"id": req.get("id"), "result": "done"}
 
     a._dispatch_inner = dispatch_inner
@@ -64,10 +66,10 @@ async def agent_with_a_parking_call(tmp_path, monkeypatch):
         kill_private_server(tmux)
 
 
-async def call_and_go(method: str) -> None:
+async def call_and_go(method: str, caller: str | None = None) -> None:
     """A client that asks and closes its connection before the reply."""
     _, w = await asyncio.open_unix_connection(str(paths.socket_path()))
-    w.write((json.dumps({"id": 1, "method": method}) + "\n").encode())
+    w.write((json.dumps({"id": 1, "method": method, "caller": caller}) + "\n").encode())
     await w.drain()
     await asyncio.sleep(0.1)
     w.close()
@@ -135,3 +137,90 @@ async def test_a_quick_call_is_answered_as_before(tmp_path, monkeypatch):
             assert json.loads(await asyncio.wait_for(r.readline(), 5))["id"] == i
         w.close()
         assert await wait_for(lambda: not a._conns, timeout=5.0, step=0.05)
+
+
+async def test_an_act_whose_client_went_before_the_bound_is_still_logged_with_what_it_awaits(
+    tmp_path, monkeypatch, caplog
+):
+    """The incident's own case: a client gone at once (a hook's 1 s timeout), its act parked past the bound."""
+    monkeypatch.setattr("sessionorc.agent_common.DISPATCH_SLOW", 0.5)
+    caplog.set_level(logging.INFO, logger="shiftlead.agent")
+    async with agent_with_a_parking_call(tmp_path, monkeypatch) as (a, gate, seen):
+        await call_and_go("kill")
+        assert await wait_for(lambda: not a._conns, timeout=5.0, step=0.05)
+        assert await wait_for(lambda: "pending" in caplog.text, timeout=5.0, step=0.05)
+        await asyncio.sleep(0.6)  # past the bound again: still once
+        gate.set()
+        assert await wait_for(lambda: "ended after" in caplog.text, timeout=5.0, step=0.05)
+    pending = [r.getMessage() for r in caplog.records if "pending" in r.getMessage()]
+    assert len(pending) == 1
+    assert pending[0].startswith("rpc kill from None") and "parked_on_purpose" in pending[0]
+
+
+async def test_an_act_whose_client_went_and_that_ends_quickly_logs_no_pending_line(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr("sessionorc.agent_common.DISPATCH_SLOW", 0.5)
+    caplog.set_level(logging.INFO, logger="shiftlead.agent")
+    async with agent_with_a_parking_call(tmp_path, monkeypatch) as (a, gate, seen):
+        await call_and_go("kill")
+        assert await wait_for(lambda: not a._conns, timeout=5.0, step=0.05)
+        gate.set()
+        assert await wait_for(lambda: "ended after" in caplog.text, timeout=5.0, step=0.05)
+        await asyncio.sleep(0.6)  # past the bound: the timer was let go with the call
+    assert "pending" not in caplog.text
+
+
+async def test_a_cancelled_read_logs_what_it_awaited(tmp_path, monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="shiftlead.agent")
+    async with agent_with_a_parking_call(tmp_path, monkeypatch) as (_a, _gate, seen):
+        await call_and_go("disk")
+        assert await wait_for(lambda: seen.get("disk") == "cancelled", timeout=5.0, step=0.05)
+    line = next(r.getMessage() for r in caplog.records if "its client went" in r.getMessage())
+    assert "cancelled, awaiting:" in line and "parked_on_purpose" in line
+
+
+async def test_an_act_that_raises_after_its_client_went_is_logged(tmp_path, monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="shiftlead.agent")
+    async with agent_with_a_parking_call(tmp_path, monkeypatch) as (a, gate, seen):
+        await call_and_go("close")
+        assert await wait_for(lambda: not a._conns, timeout=5.0, step=0.05)
+        gate.set()
+        assert await wait_for(lambda: "raised after" in caplog.text, timeout=5.0, step=0.05)
+    rec = next(r for r in caplog.records if "raised after" in r.getMessage())
+    assert rec.getMessage().startswith("rpc close, its client gone") and rec.exc_info
+    assert "raised on purpose" in str(rec.exc_info[1])
+
+
+async def test_the_callers_words_are_bounded_in_the_lines(tmp_path, monkeypatch, caplog):
+    """The method and the caller are the caller's own words (TD-1644, TD-1646): each at most 60 characters."""
+    monkeypatch.setattr("sessionorc.agent_common.DISPATCH_SLOW", 0.2)
+    caplog.set_level(logging.INFO, logger="shiftlead.agent")
+    method, caller = "x" * 200, "c" * 200
+    async with agent_with_a_parking_call(tmp_path, monkeypatch) as (a, gate, seen):
+        await call_and_go(method, caller)
+        assert await wait_for(lambda: "pending" in caplog.text, timeout=5.0, step=0.05)
+        gate.set()
+        assert await wait_for(lambda: "ended after" in caplog.text, timeout=5.0, step=0.05)
+    lines = [r.getMessage() for r in caplog.records if "x" * 60 in r.getMessage()]
+    assert len(lines) >= 3  # the client-went, pending and ended lines
+    assert not any("x" * 61 in m or "c" * 61 in m for m in lines)
+
+
+async def test_a_connection_freed_while_it_is_classified_leaves_no_classification(tmp_path, monkeypatch):
+    """An act let go while its connection is still being classified (a wait for a fresh pane list under load) keeps
+    no entry in `_id_conns` once it ends."""
+    async with agent_with_a_parking_call(tmp_path, monkeypatch) as (a, gate, seen):
+        a.identity_mode = "observe"
+        classify = a._id_channel
+
+        async def slow_channel(*args, **kw):
+            await asyncio.sleep(0.5)
+            return await classify(*args, **kw)
+
+        monkeypatch.setattr(a, "_id_channel", slow_channel)
+        await call_and_go("kill")
+        assert await wait_for(lambda: not a._conns, timeout=5.0, step=0.05)
+        assert await wait_for(lambda: seen.get("kill") == "started", timeout=5.0, step=0.05)
+        gate.set()
+        assert await wait_for(lambda: seen.get("kill") == "ended", timeout=5.0, step=0.05)
+        await asyncio.sleep(0.1)
+        assert not a._id_conns

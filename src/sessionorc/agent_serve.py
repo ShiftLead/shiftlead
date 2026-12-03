@@ -90,6 +90,24 @@ def _await_chain(task: asyncio.Future[Any]) -> str:
     return " → ".join(out) or "nothing"
 
 
+def _said(word: Any) -> str:
+    """A caller's own word in a log line (the method, the name it claims), bounded as `agent_identity`'s lines bound
+    it (TD-1644, TD-1646)."""
+    return str(word)[:60]
+
+
+def _log_pending(task: asyncio.Future[Any], req: dict[str, Any], peer: Any, start: float) -> None:
+    """A call still pending at `DISPATCH_SLOW` (TD-2490), once: its method, caller, pid, age and what it awaits."""
+    log.warning(
+        "rpc %s from %s (pid %s) pending %.0fs, awaiting: %s",
+        _said(req.get("method")),
+        _said(req.get("caller")),
+        peer,
+        time.monotonic() - start,
+        _await_chain(task),
+    )
+
+
 class ServeMixin:
     # -- one org, to a client (design §4.4a "A node's records at the home") -----------------------
 
@@ -387,54 +405,76 @@ class ServeMixin:
         a client that has half-closed (`shiftlead-agent rpc`, which shuts its writing side once stdin ends) is still
         answered. A client that has gone has its call let go (`_let_call_go`) and its connection freed, so a call
         that never ends holds no descriptor. A call still pending at `DISPATCH_SLOW` is logged once with what it
-        awaits, and again with its age when it answers."""
+        awaits (`_log_pending`), and again with its age when it answers."""
         task = asyncio.ensure_future(self._dispatch(req, **_peer_args(writer), conn=writer))
         start = time.monotonic()
+        peer = _peer_args(writer)["peer"]
         slow = False
         try:
             while not (await asyncio.wait({task}, timeout=agent_common.DISPATCH_POLL))[0]:
-                age = time.monotonic() - start
-                if not slow and age >= agent_common.DISPATCH_SLOW:
+                if not slow and time.monotonic() - start >= agent_common.DISPATCH_SLOW:
                     slow = True
-                    log.warning(
-                        "rpc %s from %s (pid %s) pending %.0fs, awaiting: %s",
-                        req.get("method"),
-                        req.get("caller"),
-                        _peer_args(writer)["peer"],
-                        age,
-                        _await_chain(task),
-                    )
+                    _log_pending(task, req, peer, start)
                 if _peer_gone(writer):
-                    self._let_call_go(task, req, start)
+                    self._let_call_go(task, req, peer, start, logged=slow)
                     return False
         except asyncio.CancelledError:
             task.cancel()  # the handler's own cancel (the agent stopping) takes its call with it, as before
             raise
         if slow:
             age = time.monotonic() - start
-            log.info("rpc %s from %s answered after %.0fs", req.get("method"), req.get("caller"), age)
+            log.info("rpc %s from %s answered after %.0fs", _said(req.get("method")), _said(req.get("caller")), age)
         writer.write(_reply_line(req, task.result()))
         await writer.drain()
         return True
 
-    def _let_call_go(self, task: asyncio.Future[dict[str, Any]], req: dict[str, Any], start: float) -> None:
+    def _let_call_go(
+        self, task: asyncio.Future[dict[str, Any]], req: dict[str, Any], peer: Any, start: float, *, logged: bool
+    ) -> None:
         """A call whose client has gone (TD-2490): a read (`identity.READS`) is cancelled, as a `wait` is, since its
-        answer has nobody to go to; any other runs on to its end, so an act is never cut off part done, and is held
-        in `_bg` with its reply dropped, its end logged."""
+        answer has nobody to go to, and what it awaited is logged first; any other runs on to its end, so an act is
+        never cut off part done, and is held in `_bg` with its reply dropped: still pending at `DISPATCH_SLOW` from
+        its start it is logged with what it awaits, as an answered call is (`logged`: that line is written already),
+        and its end is logged, a raise with its traceback."""
         method = str(req.get("method") or "")
+        caller = _said(req.get("caller"))
         age = time.monotonic() - start
         if method in identity.READS:
-            log.info("rpc %s from %s: its client went after %.0fs; cancelled", method, req.get("caller"), age)
+            log.info(
+                "rpc %s from %s: its client went after %.0fs; cancelled, awaiting: %s",
+                _said(method),
+                caller,
+                age,
+                _await_chain(task),
+            )
             task.cancel()
             return
         log.warning(
-            "rpc %s from %s: its client went after %.0fs; it runs on, its reply dropped", method, req.get("caller"), age
+            "rpc %s from %s: its client went after %.0fs; it runs on, its reply dropped", _said(method), caller, age
         )
+        timer = None
+        if not logged:
+            due = max(0.0, start + agent_common.DISPATCH_SLOW - time.monotonic())
+            timer = asyncio.get_running_loop().call_later(
+                due, lambda: None if task.done() else _log_pending(task, req, peer, start)
+            )
 
         def ended(t: asyncio.Future[dict[str, Any]]) -> None:
             self._bg.discard(t)
-            if not t.cancelled() and t.exception() is None:
-                log.info("rpc %s, its client gone, ended after %.0fs", method, time.monotonic() - start)
+            if timer is not None:
+                timer.cancel()
+            took = time.monotonic() - start
+            if t.cancelled():
+                log.info("rpc %s, its client gone, cancelled after %.0fs", _said(method), took)
+            elif (exc := t.exception()) is not None:
+                log.error(
+                    "rpc %s, its client gone, raised after %.0fs",
+                    _said(method),
+                    took,
+                    exc_info=(type(exc), exc, exc.__traceback__),
+                )
+            else:
+                log.info("rpc %s, its client gone, ended after %.0fs", _said(method), took)
 
         self._bg.add(task)
         task.add_done_callback(ended)
