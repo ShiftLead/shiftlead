@@ -342,6 +342,15 @@ not mix:
   (design §4.10 *A question about a reference outlives its asker*, TD-213) and *built* 2026-09-28 (TD-215, TD-216).
 - **person inbox** — the host's inbox for the person; sessions reach it with `ao msg person`, a
   person reads it with `ao inbox` outside any session. — *built* 2026-09-16 (design §4.10, TD-052 step 2).
+- **fold** (of a `system` note) — a note the home writes to the person takes the place of the one before it about
+  the same matter (its **fold key**, a team, an entry, a repo or an account), carrying how many it stands for,
+  instead of adding a row; the older one goes to the archive. *Not:* a section's fold on a page (FYI's, the Snoozed
+  fold), its disclosure. — *proposed* 2026-12-03 (design §4.10 *The person
+  inbox sheds its own*, TD-2593).
+- **archive** (of the person inbox) — where an FYI nobody dismissed goes 7 days after it landed, and what a fold
+  or the `system` cap moves out: monthly files kept 90 days, read with `ao inbox --old`. *Not:* the ledger's or the
+  board's `archive/`, which hold closed entries and items. — *proposed* 2026-12-03 (design §4.10 *The person inbox
+  sheds its own*, TD-2593).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.
 - **wake** — a turn that mail caused: a doorbell starting one, or `ao wait` returning on mail.
   **Wake budget** — how many wakes a session may take in a rolling window. — *proposed*; the `wait`
