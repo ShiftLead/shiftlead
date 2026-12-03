@@ -3481,9 +3481,11 @@ WHERE = (
      "local.name, home: and local.identity at the host agent's start; the rest on use"),
     ("profiles.yml", "profiles: tool, account, model, config directory, billing", "on every use"),
     ("org.yml", "project headings, teams, the org-wide roles overlay",
-     "by the clients on every use; never the host agent"),
+     "by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls"),
     ("<repo>/.shiftlead.yml", "a repo's roles, controllers, ledger, teams, promote",
-     "by the clients on every use; promote: alone by the home's host agent, at main's head, every five minutes"),
+     "by the clients on every use, and by the host agent's stage pass, Flows and team calls; "
+     "promote:, ledger:, board:, worktree_setup:, settle: and held: by the home's host agent itself, "
+     "promote: at main's head every five minutes"),
     ("systemd units", "the UI's bind and port, PATH, the home", "at `ao service install`"),
 )  # fmt: skip
 
