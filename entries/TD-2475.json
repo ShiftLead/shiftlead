@@ -2,17 +2,17 @@
  "id": "TD-2475",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2475",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2475",
  "pr": 5179,
- "entered_at": "2026-12-03T22:10:02Z",
+ "entered_at": "2026-12-03T22:12:28Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "cbee83d9f7db678edfbcfd08e13fca64db6e6b1c",
+   "head": "3f393e58366c4720176a7f2f8ffa1159d2ec5d8e",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T22:10:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3f393e583. The block's 39 methods match the code (tests/test_adapter_contract_doc.py: 51 passed), and the earlier mail() and parse findings are fixed. One finding, blocking: the rewritten first-run text is true of Claude Code only. docs/design/4.3-adapter-contract.md *First-run screens* says a screen asking for a sign-in or an acceptance is read as needs-you by a rule in the adapter's explain, and that a new tool's screen is either pre-seeded by launch or read by such a rule. The Grok line now says each Grok first-run screen is pre-seeded by launch or read as needs-you by its explain. But GrokAdapter has no explain and no screen_rules.toml, and the same file says twice, under *The state feed* and *The title as the check*, that 'the adapter has no explain'. It also records a Grok sign-in screen (device code, empty GROK_HOME) that launch does not pre-seed and nothing reads from the pane. Gemini has no such rule either: its screen_rules.toml holds only quota-limit rules, and *Trust before anything* says the auth picker is caught by credentials_ok before a launch and the theme picker opens only on a bad theme. Fix: state the screen rule as what Claude Code does, say how Gemini and Grok meet a sign-in (credentials_ok, as the code and their sections have it, or say plainly that no rule reads the screen), reword the Grok line so it does not name an explain the adapter lacks, and correct the matching sentence in docs/history/TD-2475.md.",
+   "by": "ao-shiftlead-review-td-2475",
+   "to": "build",
+   "head": "3f393e58366c4720176a7f2f8ffa1159d2ec5d8e",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2475",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T22:10:52Z",
+    "ended": "2026-12-03T22:12:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 596745,
+      "cache_write": 87297,
+      "input": 16,
+      "output": 6035,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.529
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 10947,
+      "cache_read": 1289340,
+      "cache_write": 113937,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8231
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T22:12:28Z"
   }
  ],
  "intent": null,
