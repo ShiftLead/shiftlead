@@ -2,9 +2,8 @@
 
 `settings.yml` sits beside `hosts.yml` in the shiftlead home of each session host. The host agent
 reads it on every tick, so a change takes effect on the next tick with no restart, a hand edit's too. Its
-writers, and the keys each writes, are §5's list: `set_settings` (a person's own) most of them, `set_reach`
-`reach`, the team and Built-in seats pages' calls the team store and `builtins`, the Flows page's Save a renamed
-stage's `at_once` key, the switch-over window, the host agent's migrations, and the person's hand the rest. Its first
+writers, and the keys each writes, are §5's list (*The settings a person moves*), `set_settings` (a person's own)
+writing most of them. Its first
 key is the usage gate's reserves, per account — `<adapter>:<account>`, the usage key (§6 *A reserve is the
 account's*, TD-1581) — per window label as the adapter names them (§4.3):
 
