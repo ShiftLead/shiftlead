@@ -362,7 +362,7 @@ class GeminiAdapter:
             "GEMINI_CLI_SYSTEM_SETTINGS_PATH": str(MACHINE_LAYER),
             # the tool's per-process trust, read before its trust file: an untrusted folder runs no hook
             # at all and downgrades yolo to `default`, so trust is the state feed's precondition; nothing
-            # is written to the person's `trustedFolders.json` (design §4.3 `quirks`)
+            # is written to the person's `trustedFolders.json` (design §4.3 *Trust before anything*)
             "GEMINI_CLI_TRUST_WORKSPACE": "true",
             "GEMINI_FORCE_FILE_STORAGE": "true",  # two profiles never share an OS keychain entry
             # read only under Vertex auth or as the SDK's fallback: a profile's billing never hangs on it
