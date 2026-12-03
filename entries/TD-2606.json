@@ -2,23 +2,30 @@
  "id": "TD-2606",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2606",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2606",
  "pr": 5171,
- "entered_at": "2026-12-03T20:34:17Z",
+ "entered_at": "2026-12-03T20:35:53Z",
  "counts": {
   "design:no-design-needed": 1,
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "53b5e11206810efcbb1d005d2d6bf160cc0664f1",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -93,6 +100,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T20:34:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 53b5e1120. TD-2606's Done-when is met: \u00a74.9c marks all three behaviours not built, and the code bears it out (one git show per file; write retries PUSH_TRIES=3; stage_make.offer holds the lock across the create). Two minor findings, neither blocking. (1) TD-2586 now has two marks, in The records are read once and in A write is made only over the tip its act read, but its new Done-when sentence names only the first, so its builder can leave the second stale; 'the last removes the whole mark' is also loose, since there are three separate parentheticals. Name both passages in TD-2586. (2) Open entry TD-2654 asks for this same \u00a74.9c mark (its \u00a74.4 half is PR #5169's subject); this PR neither notes nor closes it, so it may be picked up and done again: add a note on TD-2654 or close it once both PRs land.",
+   "by": "ao-shiftlead-review-td-2606",
+   "to": "protected-read",
+   "head": "53b5e11206810efcbb1d005d2d6bf160cc0664f1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2606",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T20:34:41Z",
+    "ended": "2026-12-03T20:35:53Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 217726,
+      "cache_write": 65546,
+      "input": 8,
+      "output": 2479,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3305
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:35:53Z"
   }
  ],
  "intent": null,
