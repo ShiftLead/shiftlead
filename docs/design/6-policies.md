@@ -2620,7 +2620,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
       judges, and the log says *browser half skipped: run scripts/smoke.py --setup*.
-  **Suites at once** (TD-2511, designed 2026-12-01, not built). A host runs at most **N** full test suites at a time.
+  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 but for the setting, its page and a standing wait's note, TD-2591 and TD-2590). A host runs at most **N** full test suites at a time.
   A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
   repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
   however it was started (`pytest -n 8` on one file is one). Anything smaller is none. The host agent starts and stops
