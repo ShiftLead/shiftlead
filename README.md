@@ -146,7 +146,7 @@ key, and `ao connect` never runs `sudo` (design §4.5b, §4.7).
    name, a line for it in `C:\Windows\System32\drivers\etc\hosts` decides where it goes. The first connect asks you to accept the
    host key again, because ssh files it under the new address. Port 22 is already granted (step 6).
 
-**If 443 already serves the plain port** (the interim of design §4.5b, before the route port
+**If 443 already serves the plain port** (set up before the route port of design §4.5b
 existed), the UI refuses what that proxy sends, and the phone shows a page saying so. Run
 `tailscale serve --https=443 off`, then `ao connect tailscale`. From the phone, do it over an ssh
 to this machine's tailnet name, so keep an ssh app on the phone while that serve is in use.
