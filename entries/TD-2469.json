@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2469",
+ "holder": null,
  "branch": "build-td-2469",
  "pr": 5161,
  "entered_at": "2026-12-03T19:02:45Z",
@@ -14,7 +14,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "b69bd9dc408c7371266b7c3b952b16b72da79ac9",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b69bd9dc408c7371266b7c3b952b16b72da79ac9",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +415,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T19:02:45Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at b69bd9dc4 (precheck green). Read \u00a75's writer list against every save of settings.yml in src: set_settings (keys per TEAM_KEYS, REPO_KEYS, DIRECTOR_KEYS, NOTIFY_KEYS; first-shape team keys refused after the cut-over), set_reach, the team and Built-in seats calls through _team_store_saved, flow_save's _rekey_teams, the window's home_settings and marker, undo's copy-back and marker strip, _migrate_scale, _migrate_reserves, login_account's _move_reserve. No other writer exists; node_cannot_run goes to the host record as the PR says. The hand-only keys hold: no call takes permissions, scale.live or scale.suites, and _director_change keeps director's other fields. The broken-file sentence holds: load() gives {} to set_settings and set_reach, the team and built-in calls then refuse as before the cut-over, and the migrations and login_account write nothing. The new test fails on main's text ('only by') and its key set matches the block's thirteen plus builtins and cut_over. Done-when is met. Two non-blocking findings, both as the review stage found, confirmed here. (1) The old sole-writer rule still stands outside \u00a75: src/shiftlead/ui/settings_page.py:3 and :45, ui/templates/settings.html:7 and :421 ('nobody edits it by hand while the agent runs'), docs/glossary.md:401; cli.py's WHERE, changed here, calls itself those i marks in text, so the two now differ, and _migrate_reserves' docstring still counts 'the second write outside set_settings'. Worth a follow-up entry. (2) The test's docstring and the PR body say no count or 'only by' may return 'anywhere in the bullet', but the regex reads only the text before the yaml block; the bullet's text after the block is unchecked.",
+   "by": "ao-shiftlead-protected-read-td-2469",
+   "to": "merge",
+   "head": "b69bd9dc408c7371266b7c3b952b16b72da79ac9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2469",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T19:03:34Z",
+    "ended": "2026-12-03T19:05:53Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1174012,
+      "cache_write": 91552,
+      "input": 28,
+      "output": 7171,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4834
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T19:05:53Z"
   }
  ],
  "intent": null,
@@ -444,5 +490,10 @@
   "ao-shiftlead-protected-read-td-2469": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b69bd9dc408c7371266b7c3b952b16b72da79ac9",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
