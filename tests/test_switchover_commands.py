@@ -554,3 +554,33 @@ def test_undo_with_the_user_systemd_unreachable_names_it_and_starts_nothing(toda
     assert "the user's systemd could not be asked: Failed to connect to bus; nothing changed" in err
     assert "starting the host agents again" not in err and "stopping the host agents failed" not in err
     assert calls == ["stop", "start"] and _files(h) == moved
+
+
+def test_switch_over_check_move_and_undo_print_one_json_reply(today, monkeypatch, capsys):
+    """TD-2464, §4.7: under `--json` each verb prints one JSON reply on stdout, a refusal `{"error": …}`; undo's
+    question and what it loses go to stderr."""
+    h, calls = today
+    assert cli.main(["switch-over", "check", "--json"]) in (0, 1)
+    got = json.loads(capsys.readouterr().out)
+    assert got["host"] == "h" and isinstance(got["lines"], list) and got["lines"]
+    assert got["ready"] is not any(not b["day"] for b in got["blockers"])
+    assert all(set(b) == {"where", "what", "cure", "day"} for b in got["blockers"])
+
+    assert cli.main(["switch-over", "move", "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["switched"] and "marker" in got["done"] and got["backup"]
+
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    assert cli.main(["switch-over", "undo", "--json"]) == 1, "asked on stdin, answered at end of input"
+    out = capsys.readouterr()
+    assert json.loads(out.out) == {"error": "not undone, nothing changed"}
+    assert "put the home back from its backup?" in out.err, "the question goes to stderr under --json"
+
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    assert cli.main(["switch-over", "undo", "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["undone"] is True and isinstance(got["lost"], list) and got["aside"]
+    assert not sm.journal_file(h).exists()
+
+    assert cli.main(["switch-over", "undo", "--json"]) == 1
+    assert "no journal" in json.loads(capsys.readouterr().out)["error"]
