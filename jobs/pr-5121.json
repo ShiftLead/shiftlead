@@ -5,24 +5,25 @@
  "object": "5121",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5121",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "design-td-2592",
  "pr": 5121,
- "entered_at": "2026-12-03T15:31:44Z",
+ "entered_at": "2026-12-03T15:37:18Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "905e70efe1162e80af267f3c910c567fac8ee6f3",
+   "head": "1541e10dbf33aa053fa7f322b37530a96e570233",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -52,6 +53,15 @@
    "to": "review",
    "head": "1541e10dbf33aa053fa7f322b37530a96e570233",
    "at": "2026-12-03T15:31:44Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 1541e10dbf33aa053fa7f322b37530a96e570233. SHIP. The three findings of the 905e70efe review are addressed: an unreadable record is set aside before the first tick (TD-2597 tests a live pane and a create), the old doorbell wording is reworded, and a send naming the person saves the session copies first. 4 new findings, none blocking. 1. (minor) TD-2597's Done when asks for a test that an ack's save is synced, and its Fix lists `inbox_ack` among the synced saves, but `inbox_ack` is built by TD-2595, which is Blocked by TD-2597. The builder of TD-2597 cannot meet it. Move the ack's sync to TD-2595's Fix and Done when, or word it \"once both builds are in\", as the archive append is. 2. (minor) \u00a74.10 node-wait bullet and \u00a74.4a: \"A wait is safe to send twice by its cursor\", and the named window covers only the mail wake. `rpc_wait` writes the cursor in its `finally` as it returns (waits.wake_changes returns the new digests), so when the reply is lost the member changes it reported are also gone: the resent wait does not report them again until they change again or the manager reads at its timeout. Name that in the window. 3. (minor) Case left out: `ao td add --repo` is a session's send too (`_entry_request` lands an ask through `_msg`), and the ao skill says to run it again after a lost call. The send bullet and TD-2541 define the fold on the `msg` call's parameters only, so a rerun after a lost reply files a second ledger request on the question seat. Either say it folds (and what `fp` is for it) or name it as left out. 4. (minor) docs/reviews/TD-2592.md still reads `Decided: pending` and `Go by: pending` after Paul's Go (board item decided, gate lifted), and its tables are not in the template's form: the `review` cells hold prose rather than R<n> and the findings' `by` cells name a model, so `review_stats.py --verdict TD-2592` drops every review row and reports \"no round\".",
+   "by": "ao-shiftlead-review-job-pr-5121",
+   "to": "protected-read",
+   "head": "1541e10dbf33aa053fa7f322b37530a96e570233",
+   "at": "2026-12-03T15:37:18Z"
   }
  ],
  "closed_at": null
