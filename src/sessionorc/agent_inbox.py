@@ -1931,10 +1931,11 @@ class InboxMixin:
         if len(kept) != len(self.person_inbox):
             self.person_inbox = kept
             self.person_store.save(kept)
+        held = frozenset(e.id for e in self.person_inbox)
         for r in self._graph().values():
             dead_since = r.since if r.state in ("exited", "closed") else None
             inbox = [e for e in r.inbox if self._keep(e, now, inbox=True, dead_since=dead_since)]
-            outbox = [e for e in r.outbox if self._keep(e, now, inbox=False)]
+            outbox = [e for e in r.outbox if self._keep(e, now, inbox=False, held=held)]
             if len(inbox) != len(r.inbox) or len(outbox) != len(r.outbox):
                 r.inbox, r.outbox = inbox, outbox
                 _prune_tallies(r)
@@ -1965,7 +1966,15 @@ class InboxMixin:
             self._close_entry(e.id, "expired", stamp)
 
     @staticmethod
-    def _keep(e: MailEntry, now: datetime, *, inbox: bool, person: bool = False, dead_since: str | None = None) -> bool:
+    def _keep(
+        e: MailEntry,
+        now: datetime,
+        *,
+        inbox: bool,
+        person: bool = False,
+        dead_since: str | None = None,
+        held: frozenset[str] = frozenset(),
+    ) -> bool:
         """Lifecycle stage 3 (design §4.10): a read entry is kept for the retention window from
         `read_at` — or, for an `ask`, from when it closed or expired — and an open `ask` is never
         pruned. The sender's copy runs from `at`, and a sent reply carrying a `source` is kept
@@ -1979,7 +1988,8 @@ class InboxMixin:
         gets the note. One written **after** the record ended — a lapse's note or an orphan's answer
         left in a closed asker's mailbox (§4.10, TD-271) — runs from its own arrival instead, or a
         team wound down a day before the bound would lose it at the next sweep. An open `ask`
-        or `steer` is untouched (`e.open`, above)."""
+        or `steer` is untouched (`e.open`, above). `held`: the ids the person inbox still holds — a director
+        note's outbox copy stays while the person's does, so `inbox --sent` names it (§4.9b; review of #5164)."""
         if e.open or e.owes_for(session_inbox=inbox and not person) or mail.MAIL_RETENTION is None:
             # `owes`: a question that was answered and not reported back is kept until it is
             # (design §4.10 *Outcomes*) — the follow-up `--thread` names it, and the person's
@@ -1995,6 +2005,8 @@ class InboxMixin:
             # the director's ask about a gap, in its outbox for thirty days: what *already asked* and `inbox --sent`
             # read (§4.9b *A gap*, §4.7; review of #5164)
             return True
+        if not inbox and e.shows and not e.closed_reason and e.id in held:
+            return True  # the director's open note, still in the person inbox: what `inbox --sent` reads (§4.9b)
         since = e.expired_at or e.closed_at or (e.read_at if inbox else e.at)
         replied = (e.outcome or {}).get("replied")
         if isinstance(replied, dict) and replied.get("at"):

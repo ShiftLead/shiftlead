@@ -5388,7 +5388,16 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
     own: the asker's words stay under the question, folded."""
     if words:
         return fail(args, "--pass-up sends the asker's own question: leave the text out, say yours with --recommend", 2)
-    if extra := [f for f, v in (("--reply-to", args.reply_to), ("--kind", args.kind), ("--about", args.about)) if v]:
+    if extra := [
+        f
+        for f, v in (
+            ("--reply-to", args.reply_to),
+            ("--kind", args.kind),
+            ("--about", args.about),
+            ("--shows", getattr(args, "shows", None)),
+        )
+        if v
+    ]:
         return fail(args, f"--pass-up keeps the asker's question as it was: {', '.join(extra)} does not apply", 2)
     if not args.recommend:
         return fail(args, '--pass-up needs your recommendation: --recommend "<one line>"', 2)

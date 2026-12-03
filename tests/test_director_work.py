@@ -702,3 +702,86 @@ async def test_a_director_reply_with_no_addressee_meets_the_person_checks(agent,
         held = next(e for e in agent.person_inbox if e.id == got["entry"]["id"])
         assert held.abouts == ["shiftlead#TD-1", "shiftlead#TD-2"] and held.to == [PERSON]
         await person.call("kill", id=d)
+
+
+# -- the review of #5164 at b0afdf5d4 --------------------------------------------------------------------------------
+
+
+async def test_with_work_on_a_prompt_passed_up_names_its_session_and_lands(agent, tmp_path, live):
+    """Finding 1: *Pass it up* is a plain note whose one `--about` is the session whose permission prompt waits —
+    with `director.work` on it lands, read live from that record, and is refused once the prompt is answered."""
+    from sessionorc.models import Pending
+
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        w = (await person.call("create", **SHELL, name="w", dir=str(tmp_path)))["id"]
+        _work(True)
+        await agent._director_work_pass(agent.sessions[d])
+        rw = agent.sessions[w]
+        rw.state, rw.confidence, rw.pending = "needs-you", "hook", Pending("permission", "Bash(x)")
+        text = "The worker asks to run a tool I do not know; I left it for you because I cannot read its effect."
+        with pytest.raises(RpcError, match="name what they are about"):
+            await _send(agent, d, kind="note", text=text, subject=f"{w}'s prompt")
+        got = await _send(agent, d, kind="note", text=text, subject=f"{w}'s prompt", about=w)
+        held = next(e for e in agent.person_inbox if e.id == got["id"])
+        assert (held.about, held.shows) == (w, None)
+        rw.state, rw.pending = "working", None
+        with pytest.raises(RpcError, match=f"stale about: {w} has no prompt pending"):
+            await _send(agent, d, kind="note", text=text, subject=f"{w}'s prompt", about=w)
+        for sid in (d, w):
+            await person.call("kill", id=sid)
+
+
+@pytest.mark.parametrize("how", ["not_clear", "withdraw"])
+async def test_already_asked_lets_a_gap_ask_sent_back_or_withdrawn_be_asked_again(agent, tmp_path, live, how):
+    """Finding 2: *already asked* counts the seat's gap asks open or answered; one the person sent back as Not clear,
+    or the seat withdrew, holds nothing, so its rewrite reaches the person."""
+    await park_ticks(agent)
+    answers = ["File it (default) — I file it in shiftlead", "Not now — nothing is filed"]
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        _work(True)
+        await agent._director_work_pass(agent.sessions[d])
+        first = await _send(agent, d, kind="ask", text="File this gap?", about="shiftlead#gap:x", answers=answers)
+        with pytest.raises(RpcError, match=f"already (open|asked): {first['id']}"):
+            await _send(agent, d, kind="ask", text="File this gap?", about="shiftlead#gap:x", answers=answers)
+        if how == "not_clear":
+            await person.call("inbox_not_clear", msg=first["id"])
+        else:
+            await agent.rpc_msg_withdraw(id=first["id"], caller=d)
+        sent = {e.id: e for e in agent.sessions[d].outbox}
+        assert sent[first["id"]].closed_reason == ("not_clear" if how == "not_clear" else "withdrawn")
+        again = await _send(
+            agent, d, kind="ask", text="Should the director file this gap?", about="shiftlead#gap:x", answers=answers
+        )
+        assert again["id"] != first["id"]
+        with pytest.raises(RpcError, match=f"already (open|asked): {again['id']}"):
+            await _send(agent, d, kind="ask", text="File this gap?", about="shiftlead#gap:x", answers=answers)
+        await person.call("kill", id=d)
+
+
+async def test_an_open_director_note_stays_in_its_outbox_while_the_person_inbox_holds_it(agent, tmp_path, live):
+    """Finding 3: a director wait (or report, or recommendation) stays in the seat's outbox — what `ao inbox --sent`
+    reads — while the person inbox still holds it, past the mail's twelve hours; once it leaves there, the window."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        _work(True)
+        await agent._director_work_pass(agent.sessions[d])
+        wait = await _send(agent, d, text="It waits on the review.", shows="watch", about="shiftlead#TD-1")
+        mine = next(e for e in agent.sessions[d].outbox if e.id == wait["id"])
+        later = datetime.now(UTC) + timedelta(hours=13)
+        held = frozenset(e.id for e in agent.person_inbox)
+        assert wait["id"] in held
+        assert agent._keep(mine, later, inbox=False, held=held), "open in the person inbox: kept"
+        assert not agent._keep(mine, later, inbox=False), "gone from the person inbox: the mail's window"
+        await person.call("kill", id=d)
+
+
+def test_pass_up_refuses_shows(capsys):
+    """Finding 4: `--shows` is no option of `--pass-up`, which keeps the asker's question as it was."""
+    from shiftlead import cli
+
+    assert cli.main(["msg", "--pass-up", "m-9", "--recommend", "go", "--shows", "fyi"]) == 2
+    assert "--shows does not apply" in capsys.readouterr().err

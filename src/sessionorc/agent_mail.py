@@ -490,7 +490,9 @@ class MailMixin:
         (*director.work is off*). On, a send to the person needs `--about`, each a board key, an entry, a PR or a gap
         key, read live (a PR from the forge, a board line or an entry from origin fetched now; a gap key's repo
         registered and checked out here): one closed is refused *stale about*, one unknown *unknown about*. A `--shows
-        done` note and an outcome report are not read. One whose kind and first `--about` match an open item of the
+        done` note and an outcome report are not read. A plain note whose one `--about` is a session is a prompt
+        passed up: refused *stale about* unless that session's permission prompt still waits, and checked no further.
+        One whose kind and first `--about` match an open item of the
         seat's is refused *already open*; a gap key on an ask, one the seat asked in the last thirty days *already
         asked*. A director `ask` must end on `Not now`. A `recommend` joins its question: `--reply-to` a seat's open
         ask or steer to the person, else a first `--about` that is an open `decide` line (*no open question*)."""
@@ -519,6 +521,12 @@ class MailMixin:
             return first, {}
         if outcome:
             return first, {}  # an outcome report closes a debt: it is no item (§4.10 *Outcomes*)
+        if kind == "note" and shows is None and len(refs) == 1 and (held := self._graph().get(self._addr(refs[0]))):
+            # a prompt passed up (§4.9b *Checked against the live state*): --about the session whose permission prompt
+            # waits, read live from its record; a pass, drawn as any note is, and no item of the seat's
+            if not self._permission_pending(held):
+                raise RpcError(f"stale about: {refs[0]} has no prompt pending (design §4.9b): its prompt was answered")
+            return held.id, {}
         if shows is not None and (kind != "note" or shows not in director_work.SHOWS):
             raise RpcError(f"--shows is {', '.join(director_work.SHOWS)} on a note (design §4.9b, §4.7)")
         if shows == "done":
@@ -571,7 +579,11 @@ class MailMixin:
             asked = [
                 e
                 for e in me.outbox
-                if e.kind == "ask" and refs[0] in (e.abouts or [e.about]) and e.at and _parse(e.at) >= month
+                if e.kind == "ask"
+                and refs[0] in (e.abouts or [e.about])
+                and e.closed_reason not in director_work.UNASKED
+                and e.at
+                and _parse(e.at) >= month
             ]
             if asked:
                 raise RpcError(f"already asked: {asked[0].id} (design §4.9b *A gap*)", open=asked[0].id)

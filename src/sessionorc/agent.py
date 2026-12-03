@@ -2883,7 +2883,10 @@ class HostAgent(
             self._attention_ended(a, "resumed", "*")
         now = datetime.now(UTC)
         new.inbox = self._rename([self._copy(e) for e in old.inbox if self._keep(e, now, inbox=True)], a, b)
-        new.outbox = self._rename([self._copy(e) for e in old.outbox if self._keep(e, now, inbox=False)], a, b)
+        held = frozenset(e.id for e in self.person_inbox)
+        new.outbox = self._rename(
+            [self._copy(e) for e in old.outbox if self._keep(e, now, inbox=False, held=held)], a, b
+        )
         new.threads = {k.replace(f"pair:{a}", f"pair:{b}"): t for k, t in old.threads.items()}
         new.sends = list(old.sends)
         # the wake decisions follow the conversation too, so moved mail a wake already covered is

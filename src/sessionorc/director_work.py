@@ -27,6 +27,9 @@ FYI_DAYS = 7
 # a gap the director asked about is not asked again for this long, its ask kept in the seat's outbox as long (§4.9b
 # *A gap*, §4.7 *already asked*)
 ASKED_FOR = timedelta(days=30)
+# a director ask that was never answered: sent back by Not clear, taken back by --withdraw, or run out — *already
+# asked* counts only one open or answered (§4.9b *A gap*; review of #5164)
+UNASKED = ("not_clear", "withdrawn", "expired")
 # a director `ask`'s last answer, the one that does nothing, known by its label (§4.9b *a decision*)
 NOT_NOW = "Not now"
 
