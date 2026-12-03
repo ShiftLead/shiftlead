@@ -3317,9 +3317,9 @@ teams:
   still shows its spend. Every profile on one account pauses at the same spend of the same bill, the amount
   being the account's as its reserve is (*A reserve is the account's*, TD-1581).
   **Credential lapse** (Not built — phase 3): adapter `credentials_ok()` false → don't start;
-  running workers get a send when fresh credentials land (tdgrind's `.nudged` marker). **Stall**
-  (Not built — phase 3): `working` with no output past `stall_after` → flag `stalled?`, send one
-  prompt, then wrap up. **Exit reap** (Not built — phase 3): a worker whose tool exited sits on a
+  running workers get a send when fresh credentials land (tdgrind's `.nudged` marker). **Stall**: `working` with
+  nothing new on the screen past `STALL_AFTER` (twenty minutes, one bound for every tool) is flagged `stalled?`
+  — built, §4.2 *Liveness cross-check*; sending it one prompt, then wrapping it up, is not built (phase 3). **Exit reap** (Not built — phase 3): a worker whose tool exited sits on a
   sleep; reap it and keep the run log. **Worktree reap** (Not built — phase 3): run
   `reap_worktrees.sh` (or its generalized form) between lifecycles; a closed record's own worktree
   is reaped by its close (§4.1 *A close reaps the worktree*, TD-978), so this is for the rest. **Stranded-work flag** (Not
