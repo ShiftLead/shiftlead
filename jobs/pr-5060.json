@@ -5,24 +5,24 @@
  "object": "5060",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5060",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2447",
  "pr": 5060,
- "entered_at": "2026-12-03T04:54:08Z",
+ "entered_at": "2026-12-03T05:04:06Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "48609bc62e5c84cbfc55e4bc96910ec69a9854b3",
+   "head": "12908b47a2aaab8b68c46af27497470e17d44fac",
    "stage": "review",
    "outcome": "ship"
   },
@@ -95,6 +95,15 @@
    "to": "review",
    "head": "12908b47a2aaab8b68c46af27497470e17d44fac",
    "at": "2026-12-03T04:54:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 12908b47a: same tree as 48609bc, so the ours merge changes no file; it merges cleanly with origin/main e255ff4cf. In a clone at head with env -i and an empty HOME (no /etc/gitconfig), the three identity modules, test_run_release, test_pull, test_repo_facts, test_promote, test_start_hooks and test_td_next gave 371 passed, 2 failed: both the xdist cases of test_run_release, because the venv used has no pytest-xdist. Not run: the full suite. The entry correctly stays open, blocked by TD-2496 and decision (paul), since Done when is not yet met.",
+   "by": "ao-shiftlead-review-job-pr-5060",
+   "to": "protected-read",
+   "head": "12908b47a2aaab8b68c46af27497470e17d44fac",
+   "at": "2026-12-03T05:04:06Z"
   }
  ],
  "closed_at": null,
