@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2544",
+ "holder": null,
  "branch": "td2544-design",
  "pr": 5131,
  "entered_at": "2026-12-03T18:48:43Z",
@@ -16,7 +16,7 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "efb3fdfba61b1ddd879a115d708a60f48b68f148",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "efb3fdfba61b1ddd879a115d708a60f48b68f148",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -713,6 +718,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T18:48:43Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "SHIP at efb3fdfb. Checked against the code at main 1bdd7d4b: the readers of a record's team reserve TD-2624 switches or keeps, the writers of the set-list launches, login_set's path through launch records and replays, and the claims about a person's restart and resume and about rule 8 running only before the cut-over; nothing build-changing. Two minor, neither blocking. (1) TD-2624's Tests exercise _profile_over with a team, the gate, the move, the job's restart and the node pick, but nothing goes through the other call sites the Fix switches (rule 1's crash and wanted-restart readings, the fill readings, agent_mail.py _unanswered_at), so a build that leaves s.team or r.team there passes every listed test; one set-list job crash-restarted over its team's line only, and one question to a set-list tech lead not read as over, would pin them (the earlier reads raised this too). (2) The glossary's *reserve* and \u00a74.9d *Reserve priority* say the priority is added for the team's sessions on its own list of logins; by \u00a76 *Usage gate* and reserve_team it is added for every team-badged session not on a set's list, so also one on no list, such as a member the person starts with the team's badge on a picked login after the cut-over (cli.py _new_login and ui/app.py form_login send no login_list); \u00a76 and TD-2624 say it rightly, so the build is not misled.",
+   "by": "ao-shiftlead-fact-check-td-2544",
+   "to": "merge",
+   "head": "efb3fdfba61b1ddd879a115d708a60f48b68f148",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2544",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T18:49:55Z",
+    "ended": "2026-12-03T18:53:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1767225,
+      "cache_write": 167486,
+      "input": 28,
+      "output": 17219,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1956
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T18:53:31Z"
   }
  ],
  "intent": null,
@@ -782,5 +828,10 @@
   "ao-shiftlead-fact-check-td-2544": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "efb3fdfba61b1ddd879a115d708a60f48b68f148",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
