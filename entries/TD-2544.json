@@ -2,22 +2,29 @@
  "id": "TD-2544",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2544",
+ "stage": "design",
+ "holder": null,
  "branch": "td2544-design",
  "pr": 5131,
- "entered_at": "2026-12-03T06:25:52Z",
+ "entered_at": "2026-12-03T13:32:36Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "4fdb81c4dfba950d59c0eecb92885e19324311cb",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -125,6 +132,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T06:25:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4fdb81c4. The rule itself holds against the code: the fill on a node, the gate, the move and _profile_over are the readers that add a team's reserve, and TD-2624 names them. Changes wanted in the build contract and the design text. 1 (blocking). TD-2624 Tests asks that a tech lead record (and a job record) 'neither is gated, neither moves, _profile_over reads neither over, the Resume press is not refused'. For a tech lead that press cannot be reached: _restart_check (src/sessionorc/agent.py:3758-3766) refuses every record with a seat as '<name> is a seat: rule 3 fills it' before the usage line at :3807. The only seat that passes is one at its fill ceiling, which returns {} without reading a line, today too. So the assertion either fails or passes without the change. Only a job's record reaches that line: say so in the test and in Done when ('a built-in seat's ... session ... resumed'). The press is also rpc_restart (a person's restart); 'Resume with changes\u2026' is the other road its refusals name. 2 (blocking). The rule 8 half (F12/F27) is about a state that cannot occur. _work_held is reached only through _work_start, from the rule 8 pass (agent_tick.py:3186, which returns at :3150 once _first_shape_off) and from rpc_work_start (agent_inbox.py:2072 returns first). So it runs only before the cut-over, when no record is on a set's list (a launch on a login is a switched host's; this PR's own 4.9d says a seat then runs on a profile and keeps its team's reserve). reserve_team(r) equals the team for every record it can read. Yet 6-policies rule 8 now says 'a record on a built-in set's list by its account's alone', TD-2624 asks for a new (profile, reserve team) key, and its test (a lead and a stage on one profile, only t's reserve crossing, holds why: usage) passes on today's code, which reads every profile with t. 'Lead records among _work_replays' are first-shape leads, not the built-in tech lead. Drop the rule 8 sentence, build item and test, or say _work_held is left as it is and why; correct F12/F27 in the record and history. 3 (minor). docs/design/5-configuration.md:57, the definition of teams.<team>.reserve ('added to grind's reserve for this team's sessions'), is not changed and carries no exception. 4 (minor). TD-2624 Writers names _builtin_login's create arguments and _node_seat_list as writing login_set. Both also build the director's launch, whose list is org.yml's and no set's (the director branches of both). Say the director's launch writes none. 5 (minor). TD-2624: 'Being home-owned it is among INTENT_FIELDS too, so a node's pushed record carries it and the home's overlay keeps it'. INTENT_FIELDS is what the home pushes to a node (agent_common.py, agent_link._take_intent), and apply_node takes only NODE_OWNED and identity from a node's report (models.py:2023). HOME_OWNED means the home's copy stands whatever the node pushes; the stated cause is backwards.",
+   "by": "ao-shiftlead-first-read-td-2544",
+   "to": "design",
+   "head": "4fdb81c4dfba950d59c0eecb92885e19324311cb",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2544",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T13:28:43Z",
+    "ended": "2026-12-03T13:32:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2470807,
+      "cache_write": 191256,
+      "input": 36,
+      "output": 23011,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4894
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T13:32:36Z"
   }
  ],
  "intent": null,
