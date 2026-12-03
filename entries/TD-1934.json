@@ -2,17 +2,17 @@
  "id": "TD-1934",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-1934",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-1934",
  "pr": 5164,
- "entered_at": "2026-12-03T19:54:59Z",
+ "entered_at": "2026-12-03T20:01:58Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e4b884ed8856f1f62a1ab237672e56f60337c8c8",
+   "head": "b0afdf5d4caf1b59cea167634e146af991d0d981",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T19:54:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b0afdf5d4. The three director/repo-facts test files pass (124 tests) and cadence/precheck is green. Findings 1-3 were reproduced with throwaway tests in a scratch clone; 4 is from reading the code. 1. BLOCKING. With director.work on, the director can no longer pass a permission prompt to the person. src/shiftlead/briefs/director.md \"Pass it up\" still sends `ao msg person --kind note --subject \"<session>'s prompt\" \"...\"` with no --about. `_director_checks` (src/sessionorc/agent_mail.py) exempts only outcome reports and --shows done; pass_up is a different RPC, for questions. Reproduced: work off, the note lands; work on, it is refused \"the director's sends to the person name what they are about\"; with --about <session id> it is refused \"unknown about\". So turning the toggle on breaks an existing director duty, and the same brief now contradicts itself (\"Each send to the person carries --about\"). Fix: let the prompt-pass note through (it is a pass to the person, which the design leaves unchecked), or give it a ref it can name; update the brief and 4.9b to say which, and test it with work on. 2. BLOCKING. *already asked* also refuses a gap ask the person sent back or the director withdrew. The check reads every `ask` in me.outbox for the gap key within 30 days, whatever its closed_reason, and `_keep` retains them all. Design 4.9b *A gap*: the refusal is for asks \"open or answered\". Reproduced: person presses Not clear on a gap ask, the director is told \"rewrite it for them and ask again\", and the rewrite is refused \"already asked: m-\u2026\". The same after `ao msg --withdraw`. The question cannot reach the person for 30 days. Fix: count only open and answered asks (not not_clear, withdrawn), with a test for each. 3. Not blocking. An open wait (and an open fyi or recommend) leaves the director's `ao inbox --sent` 12 hours after sending, while the person inbox still holds it: `_keep` extends outbox retention for gap asks only. The brief and the done-note refusal both say to take the wait's id from `ao inbox --sent`, and 4.9b says the watch reads its own open sends to know what it told the person. Past 12 hours the id is recoverable only by provoking *already open*. Reproduced with `_keep` at +13h. Fix: keep a director note in its outbox while it is open in the person inbox. 4. Not blocking. `ao msg --pass-up <id> ... --shows fyi` silently drops --shows: `_pass_up`'s does-not-apply list (src/shiftlead/cli.py) has --reply-to, --kind and --about, but not the new --shows (--withdraw's list got it).",
+   "by": "ao-shiftlead-review-td-1934",
+   "to": "build",
+   "head": "b0afdf5d4caf1b59cea167634e146af991d0d981",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-1934",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T19:56:07Z",
+    "ended": "2026-12-03T20:01:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2768867,
+      "cache_write": 182582,
+      "input": 38,
+      "output": 26163,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5458
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 86,
+      "output": 54464,
+      "cache_read": 6796064,
+      "cache_write": 392411,
+      "turns": 43,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4737
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T20:01:58Z"
   }
  ],
  "intent": null,
