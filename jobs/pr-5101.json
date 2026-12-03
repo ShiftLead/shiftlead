@@ -5,19 +5,26 @@
  "object": "5101",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5101",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-2510/until-2026-12-01",
  "pr": 5101,
- "entered_at": "2026-12-03T13:27:24Z",
+ "entered_at": "2026-12-03T13:30:25Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d",
    "at": "2026-12-03T13:27:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Head 75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d. The lift is right: until 2026-12-01 has passed (UTC today 2026-12-03), it was TD-2510's only blocker, the net diff drops that line and adds one Log line, main's Log lines are kept, it merges cleanly with main, and cadence/precheck is green. 1 finding, non-blocking: once merged, TD-2510 is pickable although its Log says TD-2578's design replaces its Fix and to close it as overtaken when that design is agreed; the push half moved to TD-2602 (go given 2026-12-03, #5134) and its build TD-2588 has no gate, so two builds could work the same push code. Follow-up: close TD-2510 as overtaken or block it on TD-2588 before a grinder claims it. The ao-grind tech lead's status shows it is already passing this up.",
+   "by": "ao-shiftlead-review-job-pr-5101",
+   "to": "protected-read",
+   "head": "75ce4bd6ee4ade0c5e41d0f79e6a5e622b73971d",
+   "at": "2026-12-03T13:30:25Z"
   }
  ],
  "closed_at": null
