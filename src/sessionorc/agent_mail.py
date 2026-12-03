@@ -384,7 +384,7 @@ class MailMixin:
                 to = [self._address(await self._question_seat(team=team, repo=repo))]
             self._no_pr_to_a_fact_check_seat(kind, pr, to)
             about, extra = await self._director_checks(sender, to, kind, about, shows, reply_to, answers, outcome)
-            if extra.get("joins", "").startswith("m-"):
+            if str(extra.get("joins") or "").startswith("m-"):
                 reply_to = None  # a recommend's join, never a reply in the sender's inbox (§4.9b)
             said = await self._checks_at_ask(sender, kind, pr)
             to, routed = self._route_around(sender, to, kind, pr, reply_to, thread)
