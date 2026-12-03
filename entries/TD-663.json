@@ -2,17 +2,17 @@
  "id": "TD-663",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-663",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-663",
  "pr": 5163,
- "entered_at": "2026-12-03T18:54:48Z",
+ "entered_at": "2026-12-03T18:59:31Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "330765fdad7b1eafc33e8af181abab59f1968588",
+   "head": "03b877dbecf4b9312157f4b247724e643d750ffa",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T18:54:48Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on PR #5163, read at 03b877db: 4 findings, 1 blocking. tests/test_prefs_groom.py passes (17), but misses finding 1. 1. BLOCKING: a remembered answer is lost at the director's next refill. `_sweep_mail` (agent_inbox.py) keeps `remember` copies, but a fill is `create` with `keep_mail`, which goes through `_move_mail` (agent.py ~2887). That filters the inbox with plain `_keep`, which ignores `remember`. Any remembered reply the director read more than 12 h earlier is dropped by the next fill of any cause, the groom fill included, so with `groom: 7d` the pass normally never sees it. The director record rewrite, rename/succeed and `seat_moved` use the same function. Reproduced: a director holding a 3-day-old read `remember` entry survives `_sweep_mail`; after kill + `create keep_mail=True` its inbox is empty. This fails the Done-when \"a remembered answer reaches the next pass\", Fix 5 and \u00a74.9b Remember this. Apply the same keep rule in `_move_mail`, and add a test that goes through a refill (the current one only sweeps). 2. `ao prefs interview` passes no login (cli.py, cmd_prefs_verb), unlike the page route, which passes the last-used claude-code login after the switch-over or answers 409 (ui/app.py, prefs_interview). `rpc_prefs_interview` adds none, and by reading `_on_login` a create without one is not resolved to any login (not run). So after the switch-over the CLI road does not launch on a login as \u00a74.9e asks of a session the person starts, and as `ao new` does. 3. An interview's proposal, once concluded, overwrites the director's gaps. `conclude` writes `last_why` for any proposal, and `interview_prompt` fills \"The gaps the last groom pass named\" from it. Reproduced: after a director pass \"2 added; gaps: spending, scope\" and then a concluded interview proposal, `last_why` is \"1 added; from the interview\", so the next Interview asks about no real gap. \u00a74.9b says the interview gets the gaps the last pass named, and that a pass is the director's own proposal. A standing interview proposal's why is read as gaps the same way. Keep `last_why` for director proposals only and read the standing one only if `director`. 4. An interview's proposal is drawn as the director's. `prefs_rows` (ui/inbox.py) says \"the director proposes your preferences\" whenever `by != \"person\"`, but an interview's `by` is its session id; the row's name is hard-coded \"director\" under the title \"who proposed it\". Reproduced: the row reads \"the director proposes your preferences \u2014 1 added\", gaps \"from the interview\". Use the stored `director` flag.",
+   "by": "ao-shiftlead-review-td-663",
+   "to": "build",
+   "head": "03b877dbecf4b9312157f4b247724e643d750ffa",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-663",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T18:55:55Z",
+    "ended": "2026-12-03T18:59:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 4611530,
+      "cache_write": 197609,
+      "input": 54,
+      "output": 18592,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8988
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 44,
+      "output": 24456,
+      "cache_read": 3108134,
+      "cache_write": 173837,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5616
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T18:59:31Z"
   }
  ],
  "intent": null,
