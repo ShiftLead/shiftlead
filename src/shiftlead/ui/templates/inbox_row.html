@@ -129,6 +129,7 @@
 {%- endmacro %}
 
 {% macro body(e) -%}
+{%- if e.shows == "recommend" %}{{ director_says(e) }}{% else %}
 {%- if card_whole(mode, e) %}
 {#- on a card (§4.5 screen 12 *An item's shape*, TD-1847): its one sentence and the rest under *context* — what
     each answer leads to is its answers' own, drawn beside them; a question passed up with the passer's question
@@ -155,6 +156,7 @@
 {%- endif %}
 {%- endif %}
 {{ shots(e) }}
+{%- endif %}
 {%- endmacro %}
 
 {# §4.5a **Inbox row: a look** (§4.10 *A look*, TD-292 slice 3): the envelope's screenshots under the
@@ -581,6 +583,11 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
    its own heading, with one addition — *`<passer>` recommends: `<line>`*, **labelled and drawn as
    text**, from the entry's structured `recommend`. Never a control: the recommendation is also the
    first suggested answer, which is the one press the passing up is for. #}
+{#- the director's notes to the person (§4.9b *What it tells the person is a Queue item*, TD-1934): a recommendation is
+    labelled as the director's, under the question it sits on -#}
+{% macro director_says(e) -%}
+{%- if e.shows == "recommend" %}<div class="st dflt recommends director">The director recommends: {{ e.text }}</div>{% endif -%}
+{%- endmacro %}
 {% macro recommends(e) -%}
 {%- if e.passed_up and e.recommend and e.recommend.text and not passed_question(e) %}
 <div class="st dflt recommends" title="passed up to you by {{ e.recommend.by }}: its recommendation, not the asker's">{{ e.passer_name or e.recommend.by }} recommends: {{ e.recommend.text }}</div>

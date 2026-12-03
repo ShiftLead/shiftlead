@@ -293,6 +293,8 @@ def _item_home(
         }
     elif kind and not e.get("handed_row"):
         return inbox  # a state row, an alarm, a promote, a team start, the trail: no entry's
+    elif e.get("shows") in DIRECTOR_SHOWS:
+        return director_home(e, index, inbox)
     else:
         # a bare `TD-n` is its sender's repo's (`askers`: the entry's stamped `repo`, else its orphan stamp's, else
         # its sender's live record's, TD-1467), and its home the first of its refs an open card holds, `about`'s
@@ -336,6 +338,32 @@ def _item_home(
     if kind == "board":
         home |= {"covers": inbox["covers"], **line_holds(e, inbox["covers"], row, entries, index)}
     return home
+
+
+# the director's notes to the person that draw on a card under **Read** (§4.9b *What it tells the person is a Queue
+# item*, §4.5 screen 6, TD-1934); `act` and `digest` are the host agent's (TD-1936)
+DIRECTOR_SHOWS = ("fyi", "watch", "recommend")
+
+
+def director_home(
+    e: Mapping[str, Any], index: Mapping[str, tuple[str, str]], inbox: dict[str, Any]
+) -> dict[str, Any]:
+    """Where a director note draws (§4.5 screen 6 *One place for each thing that needs the person*, TD-1934): on the
+    card its first `--about` names — an entry's open card; a PR's, the open card of the entry it names — else, or
+    where that card has gone (a merged PR's loose card), the Inbox; a gap key names no card."""
+    from sessionorc import director_work
+
+    abouts = [str(a) for a in e.get("abouts") or ([e.get("about")] if e.get("about") else [])]
+    p = director_work.parse(abouts[0]) if abouts else None
+    ref = None
+    if p is not None and p.kind == "entry":
+        ref = f"{p.repo}#{p.key}"
+    elif p is not None and p.kind == "pr":
+        ref = pr_entry(index, str(p.repo), int(p.key))
+    if not ref or ref not in index:
+        return inbox
+    card, row = index[ref][:2]
+    return {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "about", "ref": ref}}
 
 
 def holds_of(
@@ -758,8 +786,8 @@ def want_of(e: Mapping[str, Any], sec: str) -> str:
     its answer), a gated `Owner: paul` entry, a red PR nobody holds, and what else needs the person (a blocked
     outcome); `read` — what is answered, waits on others or is for reading. A fourth, `with_you` — the person's
     entry their own session holds, no want (TD-1281) — is `attach`'s, read from the card, never from the row."""
-    if sec in READ_LINES:
-        return "read"
+    if sec in READ_LINES or e.get("shows") in DIRECTOR_SHOWS:
+        return "read"  # a director's report, wait or recommendation is never counted (§4.9b, TD-1934)
     out = e.get("outcome")
     if isinstance(out, Mapping) and out.get("state") == "blocked":
         # a blocked outcome rides on the ask or steer it settles, yet is never a decision (§4.10 *Outcomes*, TD-1695)
