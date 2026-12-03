@@ -2,22 +2,29 @@
  "id": "TD-2470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2470",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2470",
  "pr": 5166,
- "entered_at": "2026-12-03T19:06:46Z",
+ "entered_at": "2026-12-03T19:09:34Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c4312e4d60801e09068a900aff2b1589be3c755b",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T19:06:46Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c4312e4d6. 1 (blocking) docs/design/5-configuration.md, the org file's line (~478-481): 'sessionorc's own code never reads it (after the cut-over it reads the file's director: and projects: alone ...)' contradicts itself: the old parenthetical's subject was the host agent, and now 'it reads' is sessionorc's own code, said just before never to read the file. No sessionorc code reads org.yml (grep; agent_tick.py:5333 'this host reads no org.yml'). Say which code reads director:/projects: after the cut-over, and square 'alone' with the stage pass loading the file whole. 2 (blocking) The new text names the stage pass as the only reader besides the clients and sessionorc's keyed readers ('the rest of the file through repoconfig alone, by the clients and by the stage pass'; 'read only through repoconfig, by the clients and that stage pass'; repoconfig.py module text; the org.yml line; \u00a74.9). False: the host agent also loads both files through the flow and team home calls. rpc_flows (agent.py ~4593, no switched or cut-over gate) -> flow_save.listing -> flowdefs.visible runs repoconfig.load(checkout) for each registered checkout with .shiftlead/flows; rpc_flow_save delete -> flow_save.running -> orgmod.with_repos(orgmod.load(), roots) reads org.yml and every repo's .shiftlead.yml; team_show reads them too (listing, _has_director and node_checkout call orgmod.load()). Name the host agent's shiftlead.home_calls code as a whole (stage pass, Flows page and team calls), in \u00a75, \u00a74.9, repoconfig.py and docs/history/TD-2470.md. 3 (non-blocking) The same false claim stays in shown and module text TD-2689 does not name (it lists settings.html alone): ui/settings_page.py:49-50 and cli.py:3484-3486 ('never the host agent'; 'promote: alone by the home's host agent'), and org.py:36 module text ('the host agent never reads it'), the sibling of the repoconfig text fixed here. Fix them or widen TD-2689. 4 (non-blocking) docs/design/4.4-host-agent.md ~816 still says 'the host agent reads no definition (\u00a74.9 *Where definitions live*)', citing the section this PR changes to say its stage pass reads them.",
+   "by": "ao-shiftlead-review-td-2470",
+   "to": "build",
+   "head": "c4312e4d60801e09068a900aff2b1589be3c755b",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T19:07:41Z",
+    "ended": "2026-12-03T19:09:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 918612,
+      "cache_write": 129191,
+      "input": 20,
+      "output": 8679,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7873
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T19:09:34Z"
   }
  ],
  "intent": null,
