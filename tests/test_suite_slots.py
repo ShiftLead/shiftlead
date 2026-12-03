@@ -111,4 +111,6 @@ def test_a_run_of_four_workers_or_more_is_a_suite(n, suite, monkeypatch):
 
 
 def test_what_a_run_starts_gets_a_slot_directory_of_its_own():
-    assert os.environ["CADENCE_SUITE_DIR"].endswith("suites") and "pytest" in os.environ["CADENCE_SUITE_DIR"]
+    real = os.path.join(os.environ["SHIFTLEAD_TEST_REAL_HOME"], ".cache", "agent-cadence", "suites")
+    d = os.environ["CADENCE_SUITE_DIR"]
+    assert d.endswith("suites") and os.path.normpath(d) != os.path.normpath(real)
