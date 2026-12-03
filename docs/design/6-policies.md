@@ -217,7 +217,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      suspended one (§4.8a), a `scheduled` one (`ao at`), a seat (rule 3 fills it) — save one whose `restart_ceiling` says `why: fill`, where — after the suspended, superseded and scheduled refusals, and before any other, since it creates nothing — the press clears the mark and leaves the fill to rule 3 (*The ceiling is a rate, not a stop*, TD-1422), a record whose
      name is held by another live record, one whose launch record's stop time has passed (*its
      stop time has passed — Resume with changes…*), and one whose profile is over its usage line
-     (the gate would pause what the press started). Every refusal is made before anything is
+     (the gate would pause what the press started), read with the reserve the gate reads for that launch record —
+     none of a team's for one on a built-in set's list (*Usage gate*, TD-2544). Every refusal is made before anything is
      touched. A create that fails after the close is told to the person as the press's answer:
      the record stays `closed` with its marks, so the row stands and the press can be made again —
      a run-only record too, since the close a restart makes writes no `run_ended` (§4.9, TD-1149).
@@ -942,7 +943,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        from its own lane, nobody hands it an entry, and a member with nothing to pick declares `none`
        again at the cost of one short run. Five bounds, each
        read before the first replay and each leaving the row of `ask` in its place, saying which: a
-       profile of any member **over its usage line** (§6 *Usage gate*); the team's **stop time**
+       profile of any member **over its usage line** (§6 *Usage gate*), each read with its own reserve, so a
+       record on a built-in set's list by its account's alone (TD-2544); the team's **stop time**
        passed and not cleared; **`WORK_STARTS_DAY`** (three) **idle starts** of that team by this rule
        in the last twenty-four hours, a start being one instant however many records it replayed (the
        home keeps `work_started: [at]` beside `work_waiting`) — **a start the team worked counts for
