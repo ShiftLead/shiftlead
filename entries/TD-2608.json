@@ -2,17 +2,18 @@
  "id": "TD-2608",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2608",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2608",
  "pr": 5175,
- "entered_at": "2026-12-03T23:38:47Z",
+ "entered_at": "2026-12-03T23:42:46Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "51d20e05ac01539035e73e8d49fee963ba15ed77",
+   "head": "188781dea5171c294233a647f431bcccd2b85262",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -364,6 +365,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T23:38:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 188781dea: ready. test_help, test_synopses, test_design_doc, test_ledger pass (142); precheck green. Three minor findings. 1: TD-2717 step 1's Start paragraph (and the synopsis) lists what holds a stage start as the usage gate and sessions-at-once limits, but Holds new work (balance) also stops the home offering an entry with no stage record (\u00a74.9d; stage_acts._first_offer holds_new); audits are not held by it. 2: TD-2717 step 7 titles 'stopped \u00b7 n finishing' as 'each running one ends its stage', which an audit session has none of; F31 changed the paragraph to 'finishes what it is doing' but not this title. 3: the PR body says 38 findings, 35 applied, 3 rejected; docs/reviews/TD-2608.md has 4 rejected (F2, F8, F18, F38), so 34 applied.",
+   "by": "ao-shiftlead-first-read-td-2608",
+   "to": "second-read",
+   "head": "188781dea5171c294233a647f431bcccd2b85262",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T23:40:31Z",
+    "ended": "2026-12-03T23:42:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1067365,
+      "cache_write": 140629,
+      "input": 20,
+      "output": 10929,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8853
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 64,
+      "output": 34501,
+      "cache_read": 4020213,
+      "cache_write": 320876,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4327
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T23:42:46Z"
   }
  ],
  "intent": null,
