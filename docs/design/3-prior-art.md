@@ -10,7 +10,7 @@ membership, §10).
 
 | Tool | Shape | Borrow | Gap vs. goals |
 |---|---|---|---|
-| ttyd (MIT) | websocket + xterm.js around any command | the terminal-transport shape (xterm.js over a websocket around a pty); superseded by a bridge inside the UI process, since the pty wraps `ssh` anyway (§10) | terminal only; a second daemon per host |
+| ttyd (MIT) | websocket + xterm.js around any command | the terminal-transport shape (xterm.js over a websocket around a pty); superseded by a bridge inside the UI process, since the pty wraps `tmux attach` (or `docker exec`) anyway (§10) | terminal only; a second daemon per host |
 | ccmanager, claude-squad | TUI session managers, tmux + worktrees, many agent CLIs | ccmanager's launch specs as adapter reference | terminal-only, scraped state, single host |
 | Vibe Kanban (Apache-2.0) | web kanban, per-task terminal, 10+ agents | UI ideas for diff review | task-board model, single machine, own execution tracking |
 | agent-dashboard (bjornjee) | tmux orchestrator + PWA for approvals | same idea at PoC scale | maintenance unverified |
