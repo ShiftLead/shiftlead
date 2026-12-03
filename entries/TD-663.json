@@ -2,22 +2,29 @@
  "id": "TD-663",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-663",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-663",
  "pr": 5163,
- "entered_at": "2026-12-03T18:20:38Z",
+ "entered_at": "2026-12-03T18:25:05Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "330765fdad7b1eafc33e8af181abab59f1968588",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T18:20:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 330765fda. 7 findings, 2 blocking. tests/test_prefs_groom.py, test_director_prompt_trigger.py and test_person_only.py pass (29). BLOCKING 1. A remembered answer can be released without any pass reading it. conclude() stamps concluded=now, and prefs_groom.kept_remembered(), used by _sweep_mail and prefs_view, releases every remembered copy older than that stamp. (a) The director proposes, the person ticks Remember this while the proposal waits (it can wait days), then presses Accept or Discard: the answer the pass never saw is released, the card drops to 0 and it ages out as ordinary mail. (b) An interview proposal does the same to all remembered answers, though interview.md is filled with layers and gaps only and never reads them. Done-when says a remembered answer reaches the next pass. Release only what the concluding pass could have read: copies older than its proposal's `at`, and only for the director's own proposal; add a test for an answer that arrives while a proposal stands. Related to (b): an interview Accept before any director pass sets `concluded`, so the `first` seed cause is never raised. 2. A failed commit in Accept leaves the person's file rewritten. commit_to_layer writes the target, runs git add, and when the commit fails raises Refused without restoring. Reproduced with a failing pre-commit hook (a missing identity or failed signing takes the same path): Accept is refused, preferences.md holds the proposed text, staged; the director reads it although the Accept failed; the next Accept refuses with 'preferences.md has edits not committed ... commit or discard them first', for edits the person never made. Restore the file and index (or remove a newly created file) on any failure after the write, with a test. NOT BLOCKING 3. An unchanged proposal is refused in an ordinary clone. The no-op branch matches only 'nothing to commit'. With an untracked file in the layer git says 'nothing added to commit but untracked files present', with another modified file 'no changes added to commit': both reproduced as 'could not commit in ...'. Test `git diff --cached --quiet -- <rel>` instead of matching words. 4. Remember this is silently dropped on an orphaned question. _msg returns through _answer_orphan before `if remember: self._may_remember(...)`, while remember_ok still draws the tick for an orphaned question the director passed. The answer reaches no director inbox and nothing says so. 5. `ao prefs interview` is not refused to a session. Design 4.7 says groom, interview, accept and discard are a person's own; cmd_prefs_verb runs a plain `create` for interview, so a session holding `control` starts one (which then cannot propose, not being a person's session). 6. Accept from the page sends no target (app.py calls `prefs_accept` bare), so it depends on the director record's seat.prefs.own. With no director record yet (an interview from the card before the seat exists) or a record written without that slot, the Inbox Accept says 'no agent-cadence layer' while `ao prefs accept`, which reads prefs.own(), works. 7. Accept and Discard name no proposal. A newer proposal that lands before the press is accepted unseen, and one that lands during Accept's fetch (up to 30 s) is deleted by conclude() without ever being applied. Send the proposal's `at` with the press, and conclude only that one.",
+   "by": "ao-shiftlead-review-td-663",
+   "to": "build",
+   "head": "330765fdad7b1eafc33e8af181abab59f1968588",
+   "findings": {
+    "all": 7,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-663",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T18:21:23Z",
+    "ended": "2026-12-03T18:25:05Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2351483,
+      "cache_write": 162927,
+      "input": 36,
+      "output": 18654,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3086
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T18:25:05Z"
   }
  ],
  "intent": null,
