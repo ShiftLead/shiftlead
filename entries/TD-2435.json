@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2435",
+ "holder": null,
  "branch": "design-td-2435",
  "pr": 5046,
  "entered_at": "2026-12-03T15:11:08Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "00f3689a3f1e4faee8d87c6534f3d8157dd32023",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "00f3689a3f1e4faee8d87c6534f3d8157dd32023",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -520,6 +525,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T15:11:08Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready at 00f3689a (fact-check). Checked: the gate claims match person_only/as_person/person_shell (promote is not in PERSON_SESSION); PROMOTE_BOUND is 1200 s; the TD-2420 XDG claim matches service.user_systemd_env; a rollback has no button on the page; the old text TD-2486 and TD-2487 quote is on main, which AGENTS.md, README and the briefs have not changed since; the branch merges clean over d382e2b84; cadence/precheck passed on the head; synopsis, ledger and doc tests pass on a clone (271). 6 minor findings, none blocking. 1 (new). 6-policies.md, Who runs the pair by hand: the 'three cases' leave out a machine (ssh) node's own shiftlead install. \u00a74.4a says it is provisioned by hand and 'the home installs nothing there', so after the first install no press ever updates it, while a press runs at the home and shiftlead's checkout is there: none of the three, and 'Everywhere else the press is the road' is false for it. No ssh node is listed in this host's hosts.yml; the no-agent rule still holds. 2 (earlier, confirmed). Same paragraph: a press that runs and always fails because the live promoter is broken is in none of the three cases, so no road installs the cure. 3 (earlier, confirmed). 4.8a: 'of these acts, the promote is the one the guide holds even here' overstates; the paragraph also lists acting on interactive sessions, which ao --skill's Never list holds an agent from. 4 (earlier, confirmed). TD-2486's README step: README keeps 'promote a merge deliberately' and then shows only the pair, marked for where no press runs; the press is never named. 5 (earlier, confirmed). TD-2487 Fix, first sentence: 'ask its reader (ao msg --kind ask --pr)' is a dead step; 'ao pr held 5046' answers 'no pull request is held after the switch-over'. 6 (earlier, confirmed). docs/reviews/TD-2435.md dates R14 2026-11-30 (set under F48), but the first read's comment on #5046 is 2026-11-29T17:00Z, before #5032 merged (11-30 07:50Z); the history's 11-29 is right.",
+   "by": "ao-shiftlead-fact-check-td-2435",
+   "to": "merge",
+   "head": "00f3689a3f1e4faee8d87c6534f3d8157dd32023",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2435",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T15:11:23Z",
+    "ended": "2026-12-03T15:14:54Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1833741,
+      "cache_write": 157383,
+      "input": 30,
+      "output": 18161,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.178
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T15:14:54Z"
   }
  ],
  "intent": null,
@@ -579,5 +625,9 @@
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
  "gate_after_merge": false,
- "merging": null
+ "merging": {
+  "head": "00f3689a3f1e4faee8d87c6534f3d8157dd32023",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
