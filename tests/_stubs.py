@@ -103,3 +103,15 @@ class ComposerStub(HookFedStub):
             if text == ">>" or text.startswith(">> "):
                 return text[2:].strip()
         return None
+
+
+def refuse_home_binaries(bin_dir, set_to=setattr) -> None:
+    """Point the two adapters that look for their tool in the person's home, past `PATH`, at the stand-ins in
+    `bin_dir` (TD-2448): Grok's install link and Gemini's npm prefix. Grok's takes its path when it is made, so this
+    comes before the adapters are registered (each test's `_agentshell`, the child's `_run`)."""
+    from pathlib import Path
+
+    from shiftlead.adapters import gemini, grok
+
+    set_to(grok, "BINARY", Path(bin_dir) / "grok")
+    set_to(gemini, "NPM_BINARY", Path(bin_dir) / "gemini")

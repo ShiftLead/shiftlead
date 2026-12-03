@@ -45,7 +45,12 @@ before, so a test may lean on no other test's leftovers, and a wait bounds an ev
    `monkeypatch.setitem(adapters._REGISTRY, ...)` after `adapters.load_all()` (the `hookstub`
    fixture does this), or, for a registry test, `monkeypatch.setattr(adapters, "_REGISTRY", {})`
    so the real one comes back at teardown.
-7. **Markers.** `unit`: no tmux, sockets, or subprocesses. `integration`: everything else. Mark
+7. **Never the machine's own `gh`, `glab`, `claude`, `gemini`, `grok`, `codex` or `doppler`** (TD-2448).
+   `_never_the_machines_programs` puts a stand-in for each first on `PATH` that exits non-zero and names the
+   rule, and points the Grok and Gemini adapters' paths in the person's home at them too; a test that needs an answer puts its own fake before it (`monkeypatch.setenv("PATH", …)`, or the
+   `forge` fixture for `gh`). A test that writes a `PATH` of its own, such as `/usr/bin:/bin`, leaves the
+   stand-ins out, so it names a fake for whatever it starts.
+8. **Markers.** `unit`: no tmux, sockets, or subprocesses. `integration`: everything else. Mark
    at module level with `pytestmark`; split a file rather than leave it unmarked.
 
 ## Real-environment dependencies

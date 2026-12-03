@@ -23,7 +23,7 @@ import threading
 import time
 from datetime import timedelta
 
-from _stubs import AgentShellStub, HookFedStub
+from _stubs import AgentShellStub, HookFedStub, refuse_home_binaries
 
 from sessionorc import adapters, gatesweep, hosts, mail, tools
 from sessionorc import agent_common as agent_mod
@@ -43,6 +43,9 @@ async def _run(socket_name: str) -> None:
     mail.PERSON_TEXT_CHECK = False
     # never this machine's real tools at start (TD-2002): conftest's `_no_start_tools_read`
     tools.READ_AT_START = os.environ.get("AO_TEST_TOOLS_AT_START") == "1"
+    # never the person's own Grok or Gemini (TD-2448): conftest's `_never_the_machines_programs`
+    if refusing := os.environ.get("AO_TEST_REFUSING_BIN"):
+        refuse_home_binaries(refusing)
     adapters.load_all()
     adapters.register(HookFedStub())  # test-only, hook-fed: see _stubs.py
     adapters.register(AgentShellStub())  # test-only, a shell that counts as an agent
