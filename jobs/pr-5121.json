@@ -5,19 +5,26 @@
  "object": "5121",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5121",
+ "stage": "build",
+ "holder": null,
  "branch": "design-td-2592",
  "pr": 5121,
- "entered_at": "2026-12-03T14:07:56Z",
+ "entered_at": "2026-12-03T14:12:49Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "905e70efe1162e80af267f3c910c567fac8ee6f3",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "905e70efe1162e80af267f3c910c567fac8ee6f3",
    "at": "2026-12-03T14:07:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of 905e70efe (docs only). 3 findings, 2 blocking. 1 (blocking) The save bullet's claim is false, and mail can be lost. docs/design/4.10-messages.md ~2739: \"A session record that cannot be read is skipped and left where it is, as today, since nothing saves over a record it did not load.\" SessionStore.load_all skips it (src/sessionorc/store.py:73), so it is not in self.sessions. If its tmux pane is still alive (sessions survive a host-agent restart), the first tick adopts the pane as a \"shell\" record under the same id (agent_tick.py:7958: name not in self.sessions) and _observe ends in self.store.save(s) (agent_tick.py:8062). That overwrites the unreadable file, mail included. A create under that name sees no record either. TD-2597 Fix 2 and its Done when (\"an unreadable record is left in place and named in the note once, not again at the next start\") would pass in a test with no live pane. Round 2 (R2-9) closed the point on this claim. Wanted: say what keeps the file (for example, rename it aside like the person inbox, or have adoption and create leave an unread id's file alone or aside first), and have TD-2597 test it with a live pane. 2 (blocking) \u00a74.10 still states the old doorbell rules beside the new ones. The built-state paragraph after *The host agent looks on every tick* (~lines 330-362) says \"The retry is not a second decision or a second charge\", against the new bullet and TD-2594 Fix 2 (\"Each try weighs again, a same-stretch retry too\"). It says a ring is _decide_wake and, on a node, \"a failed ring is not rung again until the state changes\", against DOORBELL_RETRY every 5 minutes. It says a node's failed ring \"unlike one host's, is not charged\", when one host's no longer is either. The read_when table's idle row (~line 171: failed doorbell, \"read on its next look or its next ao reply, never rung\") says nothing of the timed retry. TD-2594 Fix names other paragraphs to reword, not these. Wanted: reword them here, or name them in TD-2594. 3 (minor) \"A question to the person is the exception, and as safe ... nothing lands twice\" (~line 2621) misses what else that send carries. In _msg the person inbox is saved first, and session records only at the end. A kill between loses the copies to the other controllers of an about session, and leaves a --thread ask's taken question never closed asked_person. The retry is then refused by *One open copy*, so neither is repaired. Say so, or order the session saves and closes so a retry can finish them.",
+   "by": "ao-shiftlead-review-job-pr-5121",
+   "to": "build",
+   "head": "905e70efe1162e80af267f3c910c567fac8ee6f3",
+   "at": "2026-12-03T14:12:49Z"
   }
  ],
  "closed_at": null
