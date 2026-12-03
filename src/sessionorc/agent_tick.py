@@ -217,7 +217,7 @@ def filled_for(cause: dict[str, Any] | None) -> str | None:
         what = ", ".join(str(i) for i in cause.get("ids") or [])
     elif cause["by"] == "groom":
         # the director's groom pass (§4.9b *Grown and groomed*, TD-663): `first` is the seed's
-        what = "the first pass: seed it" if cause.get("groom") == "first" else None
+        what = "the first pass: seed it" if (cause.get("due") or cause.get("groom")) == "first" else None
     else:
         what = cause.get("member")
     return f"{FILLED_FOR}{cause['by']}" + (f" — {what}" if what else "")
@@ -5204,6 +5204,9 @@ class TickMixin:
             # the fill was made: the cause is remembered on the record that took the seat
             new.seat_filled = [*s.seat_filled, {**{k: v for k, v in cause.items() if k != "at"}, "at": now_iso()}]
             self._save(new)
+            if cause.get("by") == "groom":
+                # kept at the home, so a fill that proposed nothing comes again (§6 rule 3 `groom`, review of #5163)
+                prefs_groom.filled(cause)
 
     async def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:
         """The director's second closing line (§4.9b *Its first read*, *A level the person sets*, TD-662): the level in

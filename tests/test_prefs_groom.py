@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks
 
-from sessionorc import mail, prefs_groom, reports
+from sessionorc import mail, paths, prefs_groom, reports
 from sessionorc import settings as settings_mod
 from sessionorc.agent_tick import filled_for
 from sessionorc.client import AgentError, LocalClient
@@ -58,7 +58,7 @@ def _layer(tmp_path: Path) -> tuple[Path, Path, Path]:
 
 def test_groom_is_due_first_then_on_its_interval_and_on_a_press_never_while_a_proposal_stands(tmp_path):
     now = datetime(2026, 12, 3, 12, tzinfo=UTC)
-    assert prefs_groom.groom_cause("7d", now, {}) == {"by": "groom", "groom": "first"}, "the seed, at once"
+    assert prefs_groom.groom_cause("7d", now, {}) == {"by": "groom", "groom": "first", "due": "first"}, "the seed"
     assert prefs_groom.groom_cause("off", now, {}) is None, "off is never, the first pass too"
     # read from the director's own passes (`groomed`): an interview's conclusion is no groom pass, so the seed stands
     assert prefs_groom.groom_cause("7d", now, {"concluded": "2026-12-02T12:00:00Z"})["groom"] == "first"
@@ -67,10 +67,11 @@ def test_groom_is_due_first_then_on_its_interval_and_on_a_press_never_while_a_pr
     assert prefs_groom.groom_cause("7d", now + timedelta(days=5), done) == {
         "by": "groom",
         "groom": "2026-12-01T12:00:00Z",
+        "due": "2026-12-01T12:00:00Z",
     }
     assert prefs_groom.groom_cause("2d", now, done)["by"] == "groom"
     pressed = {**done, "groom_now": "2026-12-02T09:00:00Z"}
-    assert prefs_groom.groom_cause("off", now, pressed) == {"by": "groom", "groom": "2026-12-02T09:00:00Z"}
+    assert prefs_groom.groom_cause("off", now, pressed)["groom"] == "2026-12-02T09:00:00Z"
     # a press the pass's conclusion came after is spent
     assert prefs_groom.groom_cause("off", now, {**pressed, "groomed": "2026-12-02T10:00:00Z"}) is None
     standing = {**pressed, "proposal": {"why": "x"}}
@@ -79,6 +80,8 @@ def test_groom_is_due_first_then_on_its_interval_and_on_a_press_never_while_a_pr
 
 def test_a_groom_fill_says_why_it_came():
     assert filled_for({"by": "groom", "groom": "first"}).endswith("groom — the first pass: seed it")
+    again = {"by": "groom", "groom": "first, again after 2026-12-02T09:00:00Z", "due": "first"}
+    assert filled_for(again).endswith("groom — the first pass: seed it"), "a seed filled again is still the seed"
     assert filled_for({"by": "groom", "groom": "2026-12-01T12:00:00Z"}).endswith("filled for: groom")
 
 
@@ -90,7 +93,7 @@ async def test_the_director_is_filled_to_groom_once_per_due_and_not_again_while_
         now = datetime.now(UTC)
         # the first tick the seat exists: the seed
         assert agent._seat_due(rd, now, [rd]) == {"at": agent._seat_due(rd, now, [rd])["at"], "by": "groom",
-                                                  "groom": "first"}  # fmt: skip
+                                                  "groom": "first", "due": "first"}  # fmt: skip
         # filled for it: the same due is not filled again while it stands unproposed
         rd.seat_filled = [{"by": "groom", "groom": "first", "at": "x"}]
         rd.seat_due = None
@@ -378,7 +381,7 @@ def test_an_interview_accept_before_any_director_pass_leaves_the_seed_due(tmp_pa
     prefs_groom.conclude("accepted")
     state = prefs_groom.read()
     assert state["concluded"] and "groomed" not in state and "read_before" not in state
-    assert prefs_groom.groom_cause("7d", datetime.now(UTC)) == {"by": "groom", "groom": "first"}
+    assert prefs_groom.groom_cause("7d", datetime.now(UTC)) == {"by": "groom", "groom": "first", "due": "first"}
 
 
 def test_a_failed_commit_puts_the_persons_file_and_index_back(tmp_path):
@@ -493,6 +496,9 @@ async def test_after_the_switch_over_the_interview_launches_on_the_last_used_log
     monkeypatch.setattr(agent, "rpc_create", create)
     await agent.rpc_prefs_interview(prompt="interview")
     assert "login" not in created[-1], "before the switch-over: the profile, no login"
+    # in the person's home directory, never `~/.shiftlead`, which interview.md tells it never to write (review of
+    # #5163, second round, finding 4)
+    assert created[-1]["dir"] == str(Path.home()) and created[-1]["dir"] != str(paths.home())
     agent._first_shape_off = True
     last: dict[str, str] = {}
 
@@ -522,3 +528,154 @@ def test_an_interviews_proposal_is_drawn_as_its_sessions_not_the_directors():
     (i,) = prefs_rows({"proposal": {"why": why, "at": at, "by": "ao-interview", "director": False}})
     assert i["name"] == "ao-interview" and i["text"] == "ao-interview proposes your preferences — 1 added"
     assert i["gaps"] == "", "an interview's proposal names no gaps"
+
+
+# -- second review of #5163 -------------------------------------------------------------------------------------
+
+
+def _iso(t: datetime) -> str:
+    return t.isoformat().replace("+00:00", "Z")
+
+
+def test_a_groom_fill_that_proposed_nothing_is_filled_again_a_day_later():
+    """A fill that ends without proposing leaves its due standing; `GROOM_RETRY` after the fill it comes again under a
+    new key, so the seed or the interval never stops for good (finding 3); a fill for an older due is not this one."""
+    now = datetime(2026, 12, 3, 12, tzinfo=UTC)
+    filled = {"filled": {"due": "first", "key": "first", "at": _iso(now - timedelta(hours=2))}}
+    assert prefs_groom.groom_cause("7d", now, filled)["groom"] == "first", "the filled key while the fill is recent"
+    later = now + prefs_groom.GROOM_RETRY
+    again = prefs_groom.groom_cause("7d", later, filled)
+    assert again == {"by": "groom", "groom": f"first, again after {filled['filled']['at']}", "due": "first"}
+    # the tick fills it again: that key stands until the next retry, never a loop of fills
+    second = {"filled": {"due": "first", "key": again["groom"], "at": _iso(later)}}
+    assert prefs_groom.groom_cause("7d", later + timedelta(hours=1), second)["groom"] == again["groom"]
+    assert prefs_groom.groom_cause("7d", later + timedelta(days=1), second)["groom"].endswith(_iso(later))
+    # a fill for an earlier due says nothing of this one
+    done = {"groomed": "2026-11-20T12:00:00Z", "filled": {"due": "first", "key": "first", "at": "2026-11-19T12:00:00Z"}}
+    assert prefs_groom.groom_cause("7d", now, done)["groom"] == "2026-11-20T12:00:00Z"
+
+
+async def test_the_tick_fills_the_director_again_after_a_groom_fill_that_proposed_nothing(agent, tmp_path):
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _make(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
+        rd = agent.sessions[d]
+        now = datetime.now(UTC)
+        due = agent._seat_due(rd, now, [rd])
+        assert due["groom"] == "first"
+        # the fill, as `_fill` records it: on the record and at the home
+        rd.seat_filled = [{**{k: v for k, v in due.items() if k != "at"}, "at": _iso(now)}]
+        rd.seat_due = None
+        prefs_groom.filled(due)
+        assert agent._seat_due(rd, now, [rd]) is None, "once per due"
+        view = (await person.call("host"))["prefs"]
+        assert view["unproposed"] == prefs_groom.read()["filled"]["at"], "the card says it proposed nothing yet"
+        # it ended without proposing: a day on, it is filled again
+        again = agent._seat_due(rd, now + prefs_groom.GROOM_RETRY + timedelta(minutes=1), [rd])
+        assert again is not None and again["by"] == "groom" and again["due"] == "first"
+        assert again["groom"].startswith("first, again after ")
+        assert filled_for(again).endswith("the first pass: seed it")
+        await person.call("kill", id=d)
+
+
+def test_a_remembered_copy_is_released_by_when_the_director_read_it():
+    """An answer that came while the pass was writing is unread at its proposal, or read after it, and waits for the
+    next pass, whatever its `at` (finding 2)."""
+    proposed = datetime(2026, 12, 3, 12, 0, 30, 500000, tzinfo=UTC)
+    assert prefs_groom.kept_remembered(None, proposed), "unread at the proposal: kept"
+    assert prefs_groom.kept_remembered(_iso(proposed + timedelta(minutes=5)), proposed), "read after: kept"
+    assert prefs_groom.kept_remembered("2026-12-03T12:00:30Z", proposed), "read in the proposal's own second: kept"
+    assert not prefs_groom.kept_remembered("2026-12-03T11:50:00Z", proposed), "read before: the pass read it"
+    assert prefs_groom.kept_remembered("2026-12-03T11:50:00Z", None), "no pass concluded yet"
+
+
+async def test_a_remembered_answer_carries_its_question_and_repo_past_the_sweep_and_a_refill(
+    agent, tmp_path, monkeypatch
+):
+    """Finding 1: the question's own copies age out long before the pass; the remembered reply carries the question,
+    its asking repo and the director's restatement, so after the sweep and a refill the director reads what was
+    answered from its own inbox."""
+    await park_ticks(agent)
+    real = agent._record_repo
+
+    async def stamped(r):
+        return "alpha" if r is not None and r.name == "w" else await real(r)
+
+    monkeypatch.setattr(agent, "_record_repo", stamped)
+    async with LocalClient() as person:
+        w = await _make(person, tmp_path, "w", team="ao-grind")
+        tl = await _make(person, tmp_path, "tl", team="ao-grind")
+        d = await _make(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
+        async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc, LocalClient(caller=d) as dc:
+            q = (await wc.call("msg", to=tl, text="Ship the beta flag to everyone now?", kind="ask"))["entry"]
+            await tc.call("pass_up", id=q["id"], recommend="not yet")
+            await dc.call("pass_up", id=q["id"], recommend="not yet", question="Should the beta flag go to everyone?")
+            await person.call("msg", reply_to=q["id"], kind="reply", text="no, not yet", remember=True)
+            await dc.call("inbox")  # the director reads its inbox: every copy read, so each ages as read mail does
+        rd = agent.sessions[d]
+        old = _iso((datetime.now(UTC) - timedelta(days=2)).replace(microsecond=0))
+        for e in rd.inbox:
+            e.read_at = e.at = old
+            if e.closed_at:
+                e.closed_at = old
+        await agent._sweep_mail(datetime.now(UTC))
+        (kept,) = rd.inbox
+        assert kept.remember and kept.text == "no, not yet", "the question's own copy aged out; the answer did not"
+        about = {"about": kept.remembered["about"]} if "about" in kept.remembered else {}
+        assert kept.remembered == {
+            "question": "Ship the beta flag to everyone now?",
+            "repo": "alpha",
+            "asked_by": w,
+            "restated": "Should the beta flag go to everyone?",
+            **about,
+        }, kept.remembered
+        await person.call("kill", id=d)
+        d2 = (
+            await person.call(
+                "create",
+                **{**SHELL, "name": "director", "dir": str(tmp_path / "director")},
+                prompt="brief",
+                seat={"trigger": "prompt"},
+                keep_mail=True,
+            )
+        )["id"]
+        async with LocalClient(caller=d2) as dc2:
+            entries = (await dc2.call("inbox"))["entries"]
+        (seen,) = [e for e in entries if e.get("remember")]
+        assert seen["remembered"]["question"] == "Ship the beta flag to everyone now?"
+        assert seen["remembered"]["repo"] == "alpha"
+        for sid in (w, tl, d2):
+            await person.call("kill", id=sid)
+
+
+async def test_a_remembered_overrule_carries_the_answer_it_overruled(agent, tmp_path, monkeypatch):
+    """Finding 1, the Overrule: the director's copy keeps the question, the asking repo and the director's own answer
+    and source the person overruled, not the question's subject alone."""
+    await park_ticks(agent)
+    real = agent._record_repo
+
+    async def stamped(r):
+        return "alpha" if r is not None and r.name == "w" else await real(r)
+
+    monkeypatch.setattr(agent, "_record_repo", stamped)
+    async with LocalClient() as person:
+        w = await _make(person, tmp_path, "w", team="ao-grind")
+        tl = await _make(person, tmp_path, "tl", team="ao-grind")
+        d = await _make(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
+        async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc, LocalClient(caller=d) as dc:
+            q = (await wc.call("msg", to=tl, text="squash or merge?", kind="ask"))["entry"]
+            await tc.call("pass_up", id=q["id"], recommend="squash")
+            await dc.call("msg", reply_to=q["id"], kind="reply", text="squash", source="preferences (person) § Style")
+            (fyi,) = [e for e in agent.person_inbox if e.answered]
+            await person.call("msg", reply_to=fyi.id, kind="reply", text="merge: keep the history", remember=True)
+        (copy,) = [e for e in agent.sessions[d].inbox if e.remember]
+        assert copy.remembered == {
+            "question": "squash or merge?",
+            "repo": "alpha",
+            "asked_by": w,
+            "overruled": "squash",
+            "source": "preferences (person) § Style",
+            **({"about": copy.remembered["about"]} if "about" in copy.remembered else {}),
+        }, copy.remembered
+        for sid in (w, tl, d):
+            await person.call("kill", id=sid)

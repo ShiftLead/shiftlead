@@ -29,7 +29,6 @@ from sessionorc import (
     logins,
     mail,
     naming,
-    paths,
     prefs_groom,
     teamstore,
 )
@@ -1863,19 +1862,29 @@ class SettingsMixin:
 
     def prefs_view(self) -> dict[str, Any]:
         """The groom state for the Inbox row and the Director card (`host`'s `prefs`, §4.5a): the proposal standing
-        (`{why, at, by, path}`, its text left in its file), when the last pass concluded, the last **Groom now**, and
-        how many remembered answers wait for a pass (*3 remembered*)."""
+        (`{why, at, by, path}`, its text left in its file), a groom fill since then that proposed nothing (`unproposed`,
+        its time), when the last pass concluded, the last **Groom now**, and how many remembered answers wait for a pass
+        (*3 remembered*)."""
         doc = prefs_groom.read()
         before = prefs_groom.read_before(doc)
         director = self._director_record()
         remembered = (
-            sum(1 for e in director.inbox if e.remember and prefs_groom.kept_remembered(e.at, before))
+            sum(1 for e in director.inbox if e.remember and prefs_groom.kept_remembered(e.read_at, before))
             if director is not None
             else 0
         )
         prop = doc.get("proposal")
+        fill = doc.get("filled") if isinstance(doc.get("filled"), dict) else {}
+        # a groom fill since the last conclusion with no proposal standing: said on the card, so a pass that proposed
+        # nothing is seen while it waits to be filled again (§4.9b *Grown and groomed*, review of #5163)
+        unproposed = (
+            str(fill.get("at") or "")
+            if fill.get("at") and not isinstance(prop, dict) and str(fill["at"]) > str(doc.get("concluded") or "")
+            else None
+        )
         return {
             "proposal": {**prop, "path": str(prefs_groom.proposed_file())} if isinstance(prop, dict) else None,
+            "unproposed": unproposed,
             "concluded": doc.get("concluded"),
             "groom_now": doc.get("groom_now"),
             "remembered": remembered,
@@ -1979,7 +1988,8 @@ class SettingsMixin:
         self, prompt: str = "", login: str | None = None, caller: Any = None
     ) -> dict[str, Any]:
         """**Interview** on the Director card (`ao prefs interview`, §4.5a, §4.9b *The interview*, TD-663): the person's
-        own interactive session `interview`, in the home directory, started on `prompt` — `interview.md` filled by the
+        own interactive session `interview`, in the person's home directory (`~`, never `~/.shiftlead`, the home's state
+        that interview.md tells it never to write; review of #5163), started on `prompt` — `interview.md` filled by the
         client, which reads the layers — and on `login`, after the switch-over the last-used claude-code login where
         none is named. A person's own: a session asks the person, it starts no interview. The created record."""
         agent_common.person_only(caller, "start the preferences interview", "§4.9b", self._graph())
@@ -1995,7 +2005,7 @@ class SettingsMixin:
                 raise RpcError("no claude-code login was used here yet: start a session on one first (design §4.9e)")
         more = {"login": str(login)} if login else {}
         return await self.rpc_create(
-            name="interview", dir=str(paths.home()), adapter="claude-code", prompt=prompt, caller=caller, **more
+            name="interview", dir=str(Path.home()), adapter="claude-code", prompt=prompt, caller=caller, **more
         )
 
     async def rpc_prefs_groom(self, caller: Any = None) -> dict[str, Any]:

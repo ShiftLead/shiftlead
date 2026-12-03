@@ -452,6 +452,43 @@ class MailMixin:
             "(design §4.9b *Remember this*)"
         )
 
+    @staticmethod
+    def _remembered(replied: MailEntry, overrule: str, records: dict[str, Session]) -> dict[str, str]:
+        """What a remembered answer answers (§4.9b *Remember this*, review of #5163): the question's words and its
+        asking repo, and on an Overrule the director's answer it overruled (the *answered for you* FYI's text) and that
+        answer's source — carried on the reply, since the question's own copies age out long before the groom pass
+        reads it. Empty values are left out."""
+        got: dict[str, Any]
+        if overrule and replied.answered:
+            asker = str(replied.answered.get("asker") or "")
+            asked = records.get(asker)
+            words = replied.answered.get("question")
+            question = next(
+                (
+                    e
+                    for e in reversed(asked.outbox if asked is not None else [])
+                    if e.root == replied.root and (e.id == replied.root or e.text == words)
+                ),
+                None,
+            )
+            got = {
+                "question": words,
+                "repo": (question.repo if question is not None else None) or replied.repo,
+                "about": replied.about,
+                "asked_by": asker,
+                "overruled": replied.text,
+                "source": replied.answered.get("source"),
+            }
+        else:
+            got = {
+                "question": replied.text,
+                "repo": replied.repo,
+                "about": replied.about,
+                "asked_by": replied.from_,
+                "restated": (replied.recommend or {}).get("question"),
+            }
+        return {k: str(v) for k, v in got.items() if v}
+
     def _no_pr_to_a_fact_check_seat(self, kind: str, pr: Any, to: Any) -> None:
         """An `ask` carrying `pr` to a fact-check seat is refused at send, whoever sends it, the person
         included (design §4.9b *What it does*, TD-1576): the seat is no reader and answers no
@@ -1601,8 +1638,10 @@ class MailMixin:
             if overrule:
                 same_set = {overrule: None}
             copies = [x for x in same_set if x not in (sender, PERSON, *named)]
+        remembered: dict[str, str] | None = None
         if remember:
             self._may_remember(sender, kind, replied, overrule, records)
+            remembered = self._remembered(replied, overrule, records)  # type: ignore[arg-type]
         # -- a reply may *pick* one of the answers the entry it answers carries (§4.10, TD-070) ----
         # **The home checks it**: `answer` must index the `answers` of the entry `reply_to` names
         # and `text` must equal that answer exactly — or be that answer, a blank line, and the
@@ -1952,6 +1991,7 @@ class MailMixin:
         if lifts:
             entry.lift = lifts
         entry.remember = bool(remember)  # the person's tick, on every copy (§4.9b *Remember this*, TD-663)
+        entry.remembered = remembered  # and what it answers, so the pass reads it alone (review of #5163)
         if _dry:
             return {}  # every check held; nothing lands (`_lifting_reply`'s first run)
         if lift_first is not None:

@@ -1973,7 +1973,7 @@ class InboxMixin:
         rename): a **remembered** copy in the director's inbox is kept until a groom pass that could have read it
         concludes (§4.9b *Remember this*, TD-663), whatever its age. `before` is `prefs_groom.read_before()`."""
         director = (r.seat or {}).get("trigger") == "prompt" and not r.builtin
-        if director and e.remember and prefs_groom.kept_remembered(e.at, before):
+        if director and e.remember and prefs_groom.kept_remembered(e.read_at, before):
             return True
         return self._keep(e, now, inbox=True, dead_since=dead_since)
 

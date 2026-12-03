@@ -3,15 +3,16 @@
 
 A proposal is this install's state, not the person's text: `~/.shiftlead/preferences.proposed.md`, one at a time, a
 newer replacing it, beside `~/.shiftlead/preferences.groom.json` — `{proposal: {why, at, by, director}, concluded,
-concluded_how, last_why, groomed, read_before, groom_now}`: the proposal's `--why`, when and by whom it came, and
-whether the director seat made it; when and how the last proposal concluded (the person's Accept or Discard), and
+concluded_how, last_why, groomed, read_before, groom_now, filled}`: the proposal's `--why`, when and by whom it came,
+and whether the director seat made it; when and how the last proposal concluded (the person's Accept or Discard), and
 the `--why` of the last of the director's own proposals concluded, whose gaps the interview asks about (an interview's
 proposal names none); when the last of the director's own passes concluded
 (`groomed`, which the interval and the seed are read from — an interview's proposal concludes no groom pass) and when
-that pass proposed (`read_before`: the remembered answers it could have read are the ones that came before it); and the
-last **Groom now** press. The director's `groom` cause is read from both (`groom_cause`), and **Accept** moves the
-proposal over the person's agent-cadence layer's `shiftlead/preferences.md` and commits it there, never pushing
-(`commit_to_layer`, *The home commits, the person pushes*)."""
+that pass proposed (`read_before`: the remembered answers it could have read are the ones the director read before
+it); the last **Groom now** press; and the last groom fill (`filled`, from which a fill that proposed nothing comes
+again). The director's `groom` cause is read from them (`groom_cause`), and **Accept** moves the proposal over the
+person's agent-cadence layer's `shiftlead/preferences.md` and commits it there, never pushing (`commit_to_layer`,
+*The home commits, the person pushes*)."""
 
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ WHY_CAP = 400  # a proposal's `--why`: one line, the counts and the gaps
 TEXT_CAP = 256 * 1024  # a person's preferences file is prose; a proposal past this is refused
 GIT_TIMEOUT = 10.0  # each local git call
 FETCH_TIMEOUT = 30.0  # the write's fetch of the layer's upstream, bounded (§4.9b)
+GROOM_RETRY = timedelta(days=1)  # a groom fill that proposed nothing is filled again this long after (review of #5163)
 _LOCK = threading.Lock()  # one read-modify-write of the state at a time
 
 
@@ -126,9 +128,10 @@ def conclude(how: str, at: str | None = None) -> str:
     """Conclude the proposal (§4.9b: Accept or Discard concludes it) — the one proposed at `at`, where the press named
     it, and never a newer one that replaced it meanwhile (`Moved`, which leaves the newer standing): its file goes,
     and `concluded` is now. Where the director seat made it, that ends a groom pass: `groomed` is now, which starts
-    the interval again, and `read_before` is when it proposed, which releases the remembered answers that came before
-    it — the ones the pass could have read (`kept_remembered`), and `last_why` its `--why`, the gaps it named. An
-    interview's proposal ends no groom pass, releases nothing and leaves the gaps as they were. Returns the stamp."""
+    the interval again, and `read_before` is when it proposed, which releases the remembered answers the director
+    read before it — the ones the pass could have read (`kept_remembered`) — and `last_why` its `--why`, the gaps it
+    named. An interview's proposal ends no groom pass, releases nothing and leaves the gaps as they were. Returns the
+    stamp."""
     with _LOCK:
         doc = read()
         was = doc.get("proposal")
@@ -178,39 +181,65 @@ def every(text: str) -> timedelta | None:
 
 
 def groom_cause(groom: str, now: datetime, doc: dict[str, Any] | None = None) -> dict[str, Any] | None:
-    """The director's `groom` cause (§6 rule 3), `{by: groom, groom: <since>}` keyed by when it came due, so a fill is
-    once per due and a press of **Groom now** is a new cause; None while a proposal stands (a pass that proposed is not
-    filled again until Accept or Discard concludes it). Read from the director's own passes (`groomed`), never an
-    interview's: due at a press made after the last pass concluded; with none ever concluded, at once (`first`, the
-    seed); else once `groom` has passed since the last pass concluded — never with `groom: off` but on a press."""
+    """The director's `groom` cause (§6 rule 3), `{by: groom, groom: <key>, due: <since>}` keyed by when it came due
+    (`due`), so a fill is once per due and a press of **Groom now** is a new cause; None while a proposal stands (a
+    pass that proposed is not filled again until Accept or Discard concludes it). Read from the director's own passes
+    (`groomed`), never an interview's: due at a press made after the last pass concluded; with none ever concluded,
+    at once (`first`, the seed); else once `groom` has passed since the last pass concluded — never with `groom: off`
+    but on a press. A fill that ended without proposing leaves the due standing, so `GROOM_RETRY` after it was filled
+    (`filled`, which the tick writes) the cause comes again under a new key, *<due>, again after <fill>*, and the
+    director is filled once more (review of #5163): a pass that proposed nothing never stops grooming for good."""
     doc = read() if doc is None else doc
     if isinstance(doc.get("proposal"), dict):
         return None
     groomed = _parse(doc.get("groomed"))
     pressed = _parse(doc.get("groom_now"))
+    due: str | None = None
     if pressed is not None and (groomed is None or pressed > groomed):
-        return {"by": "groom", "groom": str(doc["groom_now"])}
-    span = every(groom)
-    if span is None:
+        due = str(doc["groom_now"])
+    else:
+        span = every(groom)
+        if span is None:
+            return None
+        if groomed is None:
+            due = "first"
+        elif now - groomed >= span:
+            due = str(doc["groomed"])
+    if due is None:
         return None
-    if groomed is None:
-        return {"by": "groom", "groom": "first"}
-    if now - groomed >= span:
-        return {"by": "groom", "groom": str(doc["groomed"])}
-    return None
+    key = due
+    fill = doc.get("filled")
+    if isinstance(fill, dict) and fill.get("due") == due and (at := _parse(fill.get("at"))) is not None:
+        key = str(fill.get("key") or due)
+        if now - at >= GROOM_RETRY:
+            key = f"{due}, again after {fill['at']}"
+    return {"by": "groom", "groom": key, "due": due}
+
+
+def filled(cause: dict[str, Any]) -> None:
+    """The tick filled the director for `cause` (a `groom_cause`): kept as `filled: {due, key, at}`, from which the
+    cause comes again `GROOM_RETRY` later where the fill proposed nothing (`groom_cause`), and the Director card says
+    a fill proposed nothing yet."""
+    with _LOCK:
+        doc = read()
+        due, key = str(cause.get("due") or cause.get("groom") or ""), str(cause.get("groom") or "")
+        doc["filled"] = {"due": due, "key": key, "at": _now()}
+        _write(doc)
 
 
 def read_before(doc: dict[str, Any] | None = None) -> datetime | None:
-    """When the director's last concluded pass proposed, None before the first: a remembered copy that came before it
-    is one that pass could have read."""
+    """When the director's last concluded pass proposed, None before the first: a remembered copy the director read
+    before it is one that pass could have read."""
     return _parse((read() if doc is None else doc).get("read_before"))
 
 
-def kept_remembered(at: str, before: datetime | None) -> bool:
-    """A remembered copy at `at` is kept in the director's inbox until a groom pass that could have read it concludes
-    (§4.9b *Remember this*): kept unless it came before the proposal of the director's last concluded pass. Compared
-    to the second, as mail is stamped, so one that came in the proposal's own second is kept for the next pass."""
-    when = _parse(at)
+def kept_remembered(read_at: str | None, before: datetime | None) -> bool:
+    """A remembered copy is kept in the director's inbox until a groom pass that could have read it concludes (§4.9b
+    *Remember this*): kept unless the director read it before the proposal of its last concluded pass — one unread, or
+    read after that proposal (an answer that came while the pass was writing, read by a later fill), waits for the next
+    pass. `read_at` is the director's own copy's, which only its own `ao inbox` sets. Compared to the second, as mail
+    is stamped, so one read in the proposal's own second is kept for the next pass."""
+    when = _parse(read_at) if read_at else None
     return before is None or when is None or when >= before.replace(microsecond=0)
 
 
