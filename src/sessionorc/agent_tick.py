@@ -5179,6 +5179,8 @@ class TickMixin:
         # a manager on call says why it came (§6 rule 3 *A fill says why it came*, TD-410): its first
         # act is the reading `seat_due` names, read back from the record, never `ao status` first
         said = filled_for(cause)
+        if said and _director(s):
+            said = f"{said}\n{self._director_reads(s, cause or {})}"
         if cause and any(e.id == cause.get("ask") and e.handed_entry for e in s.inbox):
             cause = None  # an entry the person handed it fills the seat while it owes, as any seat's (TD-218)
         await self._replay(
@@ -5189,6 +5191,55 @@ class TickMixin:
             # the fill was made: the cause is remembered on the record that took the seat
             new.seat_filled = [*s.seat_filled, {**{k: v for k, v in cause.items() if k != "at"}, "at": now_iso()}]
             self._save(new)
+
+    def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:
+        """The director's second closing line (§4.9b *Its first read*, *A level the person sets*, TD-662): the level in
+        force for the cause's repo — the asker's of a question passed up, the member's of a prompt — and, where it has
+        one, the absolute paths of that repo's `.shiftlead/preferences.md` and the asking team's primer in the home's
+        checkout of it: *[shiftlead] at <level> for <repo>; its preferences: <path>; its primer: <path>*. With no repo,
+        *at <level>* alone (the org's)."""
+        graph = self._graph()
+        names = queue_mod.repo_roots(self._repos)
+        repo: str | None = None
+        team: str | None = None
+        if cause.get("by") == "asks":
+            asked = next((e for e in s.inbox if e.id == cause.get("ask")), None)
+            if asked is not None:
+                repo, team = asked.repo, asked.team
+                if not repo and (who := graph.get(str(asked.from_))) is not None and who.repo:
+                    repo = Path(str(who.repo)).name
+        elif (member := graph.get(str(cause.get("member") or ""))) is not None:
+            team = member.team
+            repo = next((n for n, root in names.items() if member.repo and root == str(member.repo)), None)
+            repo = repo or (Path(str(member.repo)).name if member.repo else None)
+        level = settings_mod.level(settings_mod.load(), repo)
+        if not repo:
+            return f"[shiftlead] at {level}"
+        root = names.get(repo)
+        line = f"[shiftlead] at {level} for {repo}"
+        if root:
+            line += f"; its preferences: {Path(root) / '.shiftlead' / 'preferences.md'}"
+            primer = self._team_primer(team) if team else None
+            if primer:
+                line += f"; its primer: {Path(root) / primer}"
+        return line
+
+    def _team_primer(self, team: str) -> str | None:
+        """The asking team's primer (§4.9b `context:`), as its members' launch records were filled with it: the
+        `{context}` slot's path, relative to the team's checkout; None where no record of the team on this host
+        carries one."""
+        for r in self.sessions.values():
+            if r.team != team:
+                continue
+            try:
+                launch = self._read_launch(self._address(r))
+            except Exception:  # noqa: BLE001 — an unreadable launch record names no primer
+                continue
+            slots = (launch.get("prompt_from") or {}).get("slots") if isinstance(launch, dict) else None
+            ctx = ((slots or {}).get("{context}") or {}).get("text") if isinstance(slots, dict) else None
+            if isinstance(ctx, str) and ctx.strip() and ctx.strip() != "none":
+                return ctx.strip()
+        return None
 
     def _on_set_login(self, s: Session) -> bool:
         """Whether a fill of `s` picks its login from a list (`_builtin_login`): after the cut-over, a built-in seat's

@@ -306,6 +306,7 @@ class SettingsMixin:
             "person": settings_mod.person(doc),
             "notify": settings_mod.notify(doc),
             "sweep": settings_mod.sweep(doc),
+            "director": settings_mod.director(doc),
             "reach": settings_mod.reach(doc),
             "permissions": self._permissions_read(doc),
             "migrate": [],
@@ -513,6 +514,7 @@ class SettingsMixin:
         sweep: dict[str, Any] | None = None,
         reach: Any = None,
         caller: Any = None,
+        director: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Write the home's `settings.yml` (design §5, §4.7 `ao gate` / `ao team until` / `ao team
         reserve`, the Settings page; TD-100, TD-146): any subset of its keys, each validated before
@@ -549,14 +551,16 @@ class SettingsMixin:
           holds; an unknown kind or a price that is not a number at or above zero is refused.
         - `sweep`: `{on?, every?, profile?}` (§5 `sweep:`, §4.9b *The sweep*, TD-1091), a field set to None
           cleared; and `repos.<repo>.sweep` turns one repo out of it.
+        - `director`: `{level?, groom?}` (§5 `director:`, §4.9b *A level the person sets*, TD-662), a field set to
+          None cleared; `repos.<repo>.director: {level}` overrides the level for one repo.
 
         `reach` is refused, naming `ao connect`: `set_reach` is the one RPC that writes it (§4.7, TD-648)."""
         agent_common.person_only(caller, "change the settings", "§5 settings.yml", self._graph())
         if reach is not None:
             raise RpcError("set_settings does not write reach: — `ao connect` does, through set_reach (design §4.7)")
-        if all(v is None for v in (reserves, teams, repos, person, usage, notify, settle, spend, sweep)):
+        if all(v is None for v in (reserves, teams, repos, person, usage, notify, settle, spend, sweep, director)):
             raise RpcError(
-                "set_settings needs reserves, teams, repos, person, usage, notify, settle, spend or sweep "
+                "set_settings needs reserves, teams, repos, person, usage, notify, settle, spend, sweep or director "
                 "(design §5 settings.yml)"
             )
         doc = settings_mod.load()
@@ -648,7 +652,11 @@ class SettingsMixin:
         if sweep is not None:
             doc["sweep"] = self._sweep_change(doc.get("sweep"), sweep)
             out["sweep"] = settings_mod.sweep(doc)
-        for key in ("teams", "repos", "person", "usage", "notify", "settle", "spend", "sweep"):
+        if director is not None:
+            doc["director"] = self._director_change(doc.get("director"), director)
+        if director is not None or repos is not None:
+            out["director"] = settings_mod.director(doc)
+        for key in ("teams", "repos", "person", "usage", "notify", "settle", "spend", "sweep", "director"):
             if key in doc and not doc[key]:
                 doc.pop(key)
         settings_mod.save(doc)
@@ -664,7 +672,18 @@ class SettingsMixin:
                 )
         held = [
             k
-            for k in ("usage_gate", "usage", "teams", "repos", "person", "notify", "settle", "spend", "sweep")
+            for k in (
+                "usage_gate",
+                "usage",
+                "teams",
+                "repos",
+                "person",
+                "notify",
+                "settle",
+                "spend",
+                "sweep",
+                "director",
+            )
             if k in doc
         ]
         log.info("settings.yml written; it holds %s", ", ".join(held) or "nothing")
@@ -1387,6 +1406,26 @@ class SettingsMixin:
             raise RpcError(str(e)) from None
         kept = {k: v for k, v in (current if isinstance(current, dict) else {}).items() if k in settings_mod.SWEEP_KEYS}
         for k, v in sweep.items():
+            if v is None:
+                kept.pop(k, None)
+        return {**kept, **parsed}
+
+    @staticmethod
+    def _director_change(current: Any, director: Any) -> dict[str, Any]:
+        """`set_settings`' `director` half (§5 `director:`, TD-662): `{level?, groom?}` laid over what the file holds,
+        a field set to None cleared, each checked by `parse_director` before anything is written. A key the file
+        holds that this build does not set (another build's, §5) is kept as written."""
+        if not isinstance(director, dict) or not director:
+            raise RpcError("set_settings: director is {level, groom} (design §5 settings.yml)")
+        if unknown := sorted(set(map(str, director)) - set(settings_mod.DIRECTOR_KEYS)):
+            known = ", ".join(settings_mod.DIRECTOR_KEYS)
+            raise RpcError(f"director: unknown key {', '.join(unknown)} (known: {known})")
+        try:
+            parsed = settings_mod.parse_director({k: v for k, v in director.items() if v is not None})
+        except ValueError as e:
+            raise RpcError(str(e)) from None
+        kept = dict(current) if isinstance(current, dict) else {}
+        for k, v in director.items():
             if v is None:
                 kept.pop(k, None)
         return {**kept, **parsed}

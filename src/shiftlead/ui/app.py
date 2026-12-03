@@ -55,6 +55,7 @@ from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
 from shiftlead import cardtext, flow3, layers, repoconfig, teamrun, teams
 from shiftlead import org as orgmod
+from shiftlead import prefs as prefs_mod
 from shiftlead import profiles as profiles_mod
 from shiftlead import review as reviewmod
 from shiftlead.cli import stop_time as clistop
@@ -1974,6 +1975,11 @@ class Readings:
                 # Overrule writes to the asker, so its dialog's line is the asker's (TD-168)
                 e["asker_when"] = str(((records.get(asker) or {}).get("read_when") or {}).get("note") or "")
                 e["asker_open"] = asker if asker in names else ""
+            # §4.5a *Inbox row: answered for you* (TD-662): a director's answer cited from a preferences file draws
+            # **Open file** on that file — the person's layer's, the package's, or a repo's in the home's checkout
+            source = str(_answered_of(e).get("source") or "")
+            if _answered_of(e).get("level") and "preferences" in source:
+                e["pref_file"] = await asyncio.to_thread(prefs_mod.source_file, source) or ""
         # §4.10 *An entry handed to a seat* (TD-219): the holder's copy of each entry the person
         # handed, drawn under *Waiting on them* (or *Needs you*, once `blocked`) by its id
         got["handed"] = handed_rows(got.get("handed") or (), records, at)
@@ -6032,6 +6038,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 ),
                 # **Sweep** (§4.5a, §4.9b *The switch*, TD-1091): the switch and a line per registered checkout
                 "sweep": setmod.sweep_card(got.get("sweep"), local_files["repos"], fleet, readings, profiles),
+                # **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): drawn where org.yml defines it; the
+                # layers' listing may run agent-cadence, so off the loop
+                "director": await asyncio.to_thread(
+                    setmod.director_card, org.director is not None, got.get("director"), local_files["repos"]
+                ),
                 "you": term,
                 # **Telegram** (§4.5a **You**, §4.10; TD-319 slice 3): the last send is the home's alone
                 "telegram": setmod.telegram(
@@ -6166,6 +6177,22 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         every, profile = str(body.get("every") or "").strip(), str(body.get("profile") or "").strip()
         sweep = {"on": body["on"], "every": every or None, "profile": profile or None}
         return answer(await call("set_settings", sweep=sweep))
+
+    @app.post("/api/settings/director")
+    async def settings_director(request: Request):
+        """§4.5a *Settings page* → the **Director** card's **Save** (§4.9b *A level the person sets*, TD-662): `{level,
+        groom, repos: {<repo>: <level> | ""}}`, an empty `groom` cleared back to `7d` and a repo's empty pick (*as
+        the org*) clearing its override — one `set_settings {director, repos}`, whose refusal names a level or a
+        duration that is not one."""
+        body = await body_of(request)
+        level, groom = str(body.get("level") or "").strip(), str(body.get("groom") or "").strip()
+        picks = body.get("repos") if isinstance(body.get("repos"), dict) else {}
+        if not level:
+            raise HTTPException(400, "director: send {level, groom, repos: {<repo>: <level> or empty}}")
+        repos = {str(n): {"director": {"level": str(v)} if v else None} for n, v in picks.items()}
+        return answer(
+            await call("set_settings", director={"level": level, "groom": groom or None}, repos=repos or None)
+        )
 
     @app.post("/api/settings/max_age")
     async def settings_max_age(request: Request):

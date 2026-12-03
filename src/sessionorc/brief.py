@@ -167,6 +167,31 @@ def _read_source(src: dict[str, Any]) -> tuple[str, str]:
     return read(path, True)
 
 
+# The director's preferences (design §4.9b *Preferences, in layers*, *Its first read*, TD-662): `{preferences}` is the
+# package's file, `{my_preferences}` the person's own layer's `shiftlead/preferences.md`, read from the clone's working
+# tree — the one slot that may be missing, filled `NONE_WRITTEN` rather than failing the fill. A slot spec `{own: path}`
+# (None with no layer) names it; a director record written before the slots existed fills them by `PREFS_SLOTS`.
+PREFS_SLOT = "{preferences}"
+MY_PREFS_SLOT = "{my_preferences}"
+PREFS_FILE = "preferences.md"  # beside the package's director.md
+NONE_WRITTEN = "none written"
+
+
+def own_file(path: Any) -> tuple[str, list[dict[str, str]]]:
+    """The `{my_preferences}` slot's text and its sources: the file at `path` from the working tree (a layer's own,
+    `read_layer(path, None)`), its source marked `layer: own` so rule 7 reads it the same way; `NONE_WRITTEN` with no
+    sources when `path` is None, the file is not there or is empty."""
+    if not isinstance(path, str) or not path:
+        return NONE_WRITTEN, []
+    try:
+        got, sha = read_layer(path, None)
+    except Unreadable:
+        return NONE_WRITTEN, []
+    if not got.strip():
+        return NONE_WRITTEN, []
+    return got.strip(), [{"path": path, "sha": sha, "layer": "own"}]
+
+
 # The director's Org block (design §4.9b *The director seat*, TD-642): read at each fill, so a repo registered since
 # the start is in it; `checkouts` is the slot that names it, its `headings` the start's `{repo: project heading}`.
 ORG_HEAD = "## The org's checkouts"
@@ -200,7 +225,9 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
     empty — then `prefix` in front. `Unreadable` when a file cannot be read or the shape is not
     one a client hands. A slot `{layers: [{path, ref, head}]}` is the person's layer additions, read by
     `layered` (§4.8 *The person's own additions*, TD-1016); a slot `{checkouts: {headings}}` is the director's
-    Org block, read from the repo registry as it stands (`org_block`, §4.9b *The director seat*, TD-642).
+    Org block, read from the repo registry as it stands (`org_block`, §4.9b *The director seat*, TD-642); a slot
+    `{own: path}` is the person's preferences (`own_file`, §4.9b *Its first read*, TD-662), `none written` when the
+    path is None or the file is not there.
 
     A record built on a template (its slots name `{repo}`) whose template has since gained a slot
     its `slots` do not name — every record written before `{flow}` and `{stage}` existed — is told
@@ -231,6 +258,17 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
                 sources.append({"path": str(beside), "sha": sha})
                 value = got.strip() or "none"
             text = text.replace(name, value)
+    if "{org}" in slots and MY_PREFS_SLOT not in slots:
+        # a director record written before its preferences slots (TD-662): the package's file beside its brief, and
+        # the person's as not written — the next start of the seat names the layer (§4.9b *Its first read*)
+        beside = Path(base).with_name(PREFS_FILE)
+        try:
+            got, sha = read(str(beside), merged)
+        except Unreadable:
+            got = ""
+        else:
+            sources.append({"path": str(beside), "sha": sha})
+        text = text.replace(PREFS_SLOT, got.strip() or "none").replace(MY_PREFS_SLOT, NONE_WRITTEN)
     for slot, spec in slots.items():
         if isinstance(spec, dict) and isinstance(spec.get("file"), str):
             got, sha = read(spec["file"], merged)
@@ -243,8 +281,11 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
             sources.extend(read_)
         elif isinstance(spec, dict) and isinstance(spec.get("checkouts"), dict):
             value = org_block(spec["checkouts"].get("headings"))
+        elif isinstance(spec, dict) and "own" in spec:
+            value, read_ = own_file(spec["own"])
+            sources.extend(read_)
         else:
-            raise Unreadable(f"slot {slot} is neither a file, a text, a layer's nor the org's checkouts")
+            raise Unreadable(f"slot {slot} is neither a file, a text, a layer's, one's own nor the org's checkouts")
         text = text.replace(str(slot), value)
     if TEMPLATE_SLOT in slots and (unnamed := [n for n in LAYOUT_SLOTS if n in text and n not in slots]):
         raise Unreadable(f"made before the brief named {', '.join(unnamed)}: told what it was told, the stored prompt")

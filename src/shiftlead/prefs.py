@@ -1,0 +1,136 @@
+"""The director's preference layers (design §4.9b *The director answers what is passed up to it*: *Preferences, in
+layers*, *Its first read*, *A level the person sets*; TD-657, TD-662).
+
+Three files, read in this order, the most specific last: the package's `briefs/preferences.md`; the person's own,
+their agent-cadence layer's `shiftlead/preferences.md` (`layers.preferences`, from their own layer alone, TD-1016);
+and each registered repo's `.shiftlead/preferences.md` in the home's checkout of it. `ao prefs`, the Settings page's
+**Director** card, the director's fill and the *answered for you* row's **Open file** all read them here."""
+
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from sessionorc import brief as brief_mod
+from shiftlead import layers
+
+PACKAGE = Path(__file__).parent / "briefs" / brief_mod.PREFS_FILE
+REPO_REL = ".shiftlead/preferences.md"
+GIT_TIMEOUT = 10.0
+# how a director cites each layer (§4.9b *Its first read*: *preferences (person) § Spending*)
+CITE_PACKAGE = "preferences (package)"
+CITE_PERSON = "preferences (person)"
+
+
+@dataclass
+class Layer:
+    """One layer as it is listed: `who` (`package`, `yours` or a repo's name), `path` (None for *yours* with no layer
+    set), whether the file `exists`, and `note`: why there is no path, or the layer clone's state (*not pushed*,
+    *behind*) and its last commit's date."""
+
+    who: str
+    path: Path | None
+    exists: bool
+    note: str = ""
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "who": self.who,
+            "path": str(self.path) if self.path else None,
+            "exists": self.exists,
+            "note": self.note,
+        }
+
+
+def registered() -> list[Path]:
+    """The home's registered checkouts on this host (§5 *Repos*); none when the registry cannot be read."""
+    from sessionorc import hosts
+
+    try:
+        return [Path(r) for r in hosts.local_host().repos()]
+    except (OSError, ValueError):
+        return []
+
+
+def own(roots: Iterable[Path | str] | None = None) -> tuple[Path | None, str]:
+    """Where the person's own preferences are, written or not: `(path, "")` — the file `layers.preferences` finds,
+    else the place it would have in the last own layer — or `(None, why)` with no own layer (`layers.NO_LAYER`), no
+    agent-cadence to list one (`layers.NO_SOURCE`), or a listing that failed (its words)."""
+    got = list(roots) if roots is not None else registered()
+    try:
+        found = layers.preferences(got)
+        if found is not None:
+            return found, ""
+        mine = [layer for layer in layers.listing(None, layers.source_of(got)) if layer.own]
+    except layers.NoSource:
+        return None, layers.NO_SOURCE
+    except layers.ListingError as e:
+        return None, str(e)
+    if not mine:
+        return None, layers.NO_LAYER
+    return layers.path_of(mine[-1], brief_mod.PREFS_FILE), ""
+
+
+def _git(root: Path, *args: str) -> str | None:
+    try:
+        cp = subprocess.run(
+            ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return cp.stdout.strip() if cp.returncode == 0 else None
+
+
+def clone_state(path: Path) -> str:
+    """The layer clone's state for the Director card and `ao prefs` (§4.9b *Grown and groomed*): the file's last
+    commit date, and *n not pushed* / *n behind* against its upstream as the clone last fetched it — read, never
+    fetched; `""` where none of it reads."""
+    root = path.parent.parent
+    words = []
+    if last := _git(root, "log", "-1", "--format=%cs", "--", str(path)):
+        words.append(f"last committed {last}")
+    ahead, behind = _git(root, "rev-list", "--count", "@{u}..HEAD"), _git(root, "rev-list", "--count", "HEAD..@{u}")
+    if ahead and ahead != "0":
+        words.append(f"{ahead} not pushed")
+    if behind and behind != "0":
+        words.append(f"{behind} behind")
+    return ", ".join(words)
+
+
+def listing(roots: Iterable[Path | str] | None = None) -> list[Layer]:
+    """The layers in the order the director reads them (§4.7 `ao prefs`): the package's, yours, then each registered
+    repo's `.shiftlead/preferences.md`, `exists` False where it is not written."""
+    got = [Path(r) for r in roots] if roots is not None else registered()
+    out = [Layer("package", PACKAGE, PACKAGE.is_file())]
+    mine, why = own(got)
+    if mine is None:
+        out.append(Layer("yours", None, False, why))
+    else:
+        out.append(Layer("yours", mine, mine.is_file(), clone_state(mine) if mine.is_file() else ""))
+    for root in got:
+        path = root / REPO_REL
+        out.append(Layer(root.name, path, path.is_file()))
+    return out
+
+
+def source_file(source: Any, roots: Iterable[Path | str] | None = None) -> str | None:
+    """The preferences file a director's `--source` cites, for the *answered for you* row's **Open file** (§4.5a):
+    *preferences (package)* the package's, *preferences (person)* the person's own (where their layer is set), and
+    *<repo>/.shiftlead/preferences.md* that file in the home's checkout of the repo; None for any other source."""
+    if not isinstance(source, str):
+        return None
+    head = source.split("§", 1)[0].strip()
+    if head.startswith(CITE_PACKAGE):
+        return str(PACKAGE)
+    if head.startswith(CITE_PERSON):
+        mine, _why = own(roots)
+        return str(mine) if mine is not None else None
+    if head.endswith(REPO_REL):
+        repo = head[: -len(REPO_REL)].rstrip("/").split("/")[-1]
+        for root in [Path(r) for r in roots] if roots is not None else registered():
+            if root.name == repo:
+                return str(root / REPO_REL)
+    return None

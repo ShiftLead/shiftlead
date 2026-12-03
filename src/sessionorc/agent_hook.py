@@ -346,6 +346,11 @@ class HookMixin:
             "answerer": self._addr(caller),
             "source": reason[: mail.SOURCE_CAP],
         }
+        if who is not None and (who.seat or {}).get("trigger") == "prompt" and not who.builtin:
+            # the director's judgement of a prompt is at the level in force for the member's repo (§4.9b *A level
+            # the person sets*, TD-662), kept on the row as a sourced reply's is; a repo's prompts seat has none
+            repo = Path(str(s.repo)).name if getattr(s, "repo", None) else None
+            note.answered["level"] = settings_mod.level(settings_mod.load(), repo)
         self.person_inbox.append(note)
         self.person_store.save(self.person_inbox)
 

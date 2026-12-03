@@ -806,6 +806,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- set answerer = 'your permissions: rules' if by_rules else (e.from_name or e['from']) %}
 <div class="row gap wrap mhead">
   <span class="ref" title="{% if by_rules %}settings.yml's permissions: — who answered{% else %}{{ e['from'] }} — who answered{% endif %}">{{ answerer }}</span>
+  {%- if a.level %} <span class="st" title="the level the director answered at: settings.yml's director.level, or the repo's override">· at {{ a.level }}</span>{% endif %}
   {%- if e.from_open %} <a class="btn sm ghost" href="/focus/{{ e.from_open }}" title="Focus on {{ e.from_name }}">Open</a>{% endif %}
   <button class="badge team" data-team="{{ e.team or '' }}" title="{% if e.team %}team {{ e.team }}{% else %}no team{% endif %} — press: pick this team in the rail, again to unpick it">{{ e.team or 'No team' }}</button>
   <span class="badge kindmark k-answered">{% call cap() %}answered for you{% endcall %}</span>
@@ -825,7 +826,8 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="st">answered by your rules — nothing waits on you</span>
   <span class="grow"></span>
 {%- else %}
-<div class="st dflt">source: {{ a.source or '—' }}</div>
+<div class="st dflt">source: {{ a.source or '—' }}
+{%- if e.pref_file %}{% set ed = editor_file_link(e.pref_file, folder=('.shiftlead/' in e.pref_file)) %}{% if ed %} {% from "file_link.html" import file_link %}{{ file_link(ed, "Open file", "open " ~ e.pref_file ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}</div>
 <div class="row gap wrap mfoot">
   <span class="st">answered from the record — nothing waits on you</span>
   <span class="grow"></span>
