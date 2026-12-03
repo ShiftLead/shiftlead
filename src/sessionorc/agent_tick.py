@@ -532,7 +532,10 @@ class TickMixin:
         # the hourly sweep is a detached pass (§4.6 *The disk sweep*, TD-1945): a tick that finds the last pass still
         # running, or a dry run holding its lock, starts none and leaves `_pruned_at` as it was, to try at the next
         sweeping = (self._prune_task is not None and not self._prune_task.done()) or self._sweep_lock.locked()
-        if snapshot_at - self._pruned_at > PRUNE_EVERY and not sweeping:
+        quiet = (
+            time.monotonic() < self._quiet_until
+        )  # the minutes after a start are the pages' and the smoke's (TD-2507)
+        if snapshot_at - self._pruned_at > PRUNE_EVERY and not sweeping and not quiet:
             pruned_before, self._pruned_at = self._pruned_at, snapshot_at
             live, live_ids, scratch, named = self._sweep_snapshot(snapshot_at)
             # kept as a pass (TD-1506) the tick never waits on (TD-1945): `_prune_task` is what the tests drain, as
@@ -1339,6 +1342,7 @@ class TickMixin:
             await self._join_orders()  # a design's answer routed against the records as they are now (TD-1705)
         except Exception:  # noqa: BLE001 — the join's surprise is a log line; the rules run on the stored orders
             log.exception("joining the work orders failed")
+        self._login_read = None  # read again for this pass, at the first ended built-in seat that asks (TD-2507)
         for s in records:
             try:
                 self._released_prune(s)  # every record of the repo, at work or not (TD-1706)
@@ -1398,7 +1402,7 @@ class TickMixin:
         ):
             self._conventions_read_at = now  # rule 12: the script runs git, so detached as well
             self._conventions_task = asyncio.create_task(self._conventions_pass(records))
-        if self._sweep_task is None or self._sweep_task.done():
+        if (self._sweep_task is None or self._sweep_task.done()) and time.monotonic() >= self._quiet_until:
             today = now.astimezone(UTC).date()
             if any(gatesweep_mod.due(self._swept_on.get(r), today) for r in self._repos):
                 # the event runner (TD-1376): the sweep asks the forge and opens PRs, so detached as well
@@ -4702,7 +4706,7 @@ class TickMixin:
         # due or not, a question asks whether rule 3 would fill it (TD-1443), a built-in seat's login too (TD-2068):
         # one the fill below reads is read there
         if ended and not self._unfillable_word(s, now) and self._on_set_login(s) and not s.seat_due:
-            await self._builtin_login(s)
+            await self._builtin_login(s, shared=True)
         if s.state in ("exited", "closed") and s.seat_due and s.id not in self._send_filling:
             await self._fill(s, now, records)  # a held extra a send is filling is the send's (TD-1547)
         elif s.state == "idle" and self._seat_done(s) and self._seat_has_run(s, now):
@@ -5260,7 +5264,7 @@ class TickMixin:
         log.info("%s: not filled — its node refused the list: %s", s.id, words)
         return True
 
-    async def _builtin_login(self, s: Session) -> dict[str, Any] | None:
+    async def _builtin_login(self, s: Session, shared: bool = False) -> dict[str, Any] | None:
         """The `create` arguments that put a built-in seat's fill on its login (§4.9d *The login a seat starts on*,
         §4.9e *The launch on a login*, TD-2068): `{}` for a fill as before — before the cut-over, or a record that is no
         built-in seat's; on a node the list as names (`_node_seat_list`) — else the first usable login of the
@@ -5269,13 +5273,20 @@ class TickMixin:
         *no login usable* (the usage gate holds it) or *cannot run* (no login of the list offers the model). The
         director's fill picks from its own record's `seat_model` and `login_list`, which the home writes from
         `org.yml`'s `director:` (this host reads no `org.yml`), passing over a login that leaves its prompts on
-        (§4.9d)."""
+        (§4.9d). `shared` takes the pass's one reading of the tools and the gate, which is the same for every seat of
+        it: a fill never does, and reads afresh (TD-2507)."""
         if not self._on_set_login(s):
             return {}
         if s.host and s.host != self.host:
             return self._node_seat_list(s)
         doc = settings_mod.load()
-        read, gate = await self.rpc_tools(), await self.rpc_gate()
+        if not shared or self._login_read is None:
+            got = await self.rpc_tools(), await self.rpc_gate()
+            if shared:
+                self._login_read = got
+        else:
+            got = self._login_read
+        read, gate = got
         now = datetime.now(UTC)
         rows = teamstore.login_rows(read, self._projected(gate["accounts"], doc, now), 0, now)
         if _director(s):
@@ -7727,10 +7738,12 @@ class TickMixin:
         except (TypeError, ValueError):  # no reading, or one with no time: none will say more
             return (datetime.now(UTC) - at).total_seconds() >= agent_common.USAGE_FRESH
 
-    def _usage_limits(self, live: list[Session], metered: set[str]) -> None:
+    def _usage_limits(self, live: list[Session], metered: set[str]) -> bool:
         """The `limited` rule over the readings `_usage` holds (§4.2), for the poll and for a report
         between polls alike (TD-233 slice 2): a session's cap is marked when it is read, not on the
-        next poll. A `limited` a modal screen rule set is never lifted: only its screen ends it (§4.3)."""
+        next poll. A `limited` a modal screen rule set is never lifted: only its screen ends it (§4.3). Says
+        whether any record moved."""
+        moved = False
         for s in live:
             found = None if s.profile in metered else agent_common.cap_window(self._usage.get(s.profile))
             cap = found[0] if found else None
@@ -7739,6 +7752,7 @@ class TickMixin:
                 if found[1] is not None and s.limited_reset is None:
                     s.limited_reset = found[1].isoformat().replace("+00:00", "Z")
                     self.store.save(s)
+                    moved = True
             elif found and s.state not in ("limited", "needs-you"):
                 # the tool's own endpoint, not the screen: reported, so `hook` (design §9 invariant 4)
                 s.limited_hook_at = None
@@ -7747,6 +7761,7 @@ class TickMixin:
                 if found[1] is not None:  # the spell's reset, read once (§4.3, TD-1474)
                     s.limited_reset = found[1].isoformat().replace("+00:00", "Z")
                 self.store.save(s)
+                moved = True
             elif not cap and s.state == "limited" and s.pending and s.pending.kind == "limit":
                 if agent_common.limit_is_modal(s, adapters.get(s.adapter)):
                     continue  # the record's own tail is the authority: a restart forgets nothing
@@ -7770,6 +7785,8 @@ class TickMixin:
                     back = self._pre_limited.pop(s.id, "idle")
                     s.set_state("idle" if hooked else back, confidence="hook")
                 self.store.save(s)
+                moved = True
+        return moved
 
     def _usage_only_due(self, key: str, profs: list[str], whole: dict[str, Any]) -> bool:
         """Whether a young reading still wants the endpoint, for a window only it gives (§4.4

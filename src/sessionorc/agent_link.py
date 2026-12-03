@@ -456,8 +456,8 @@ class LinkMixin:
         if merged != was:
             self._usage_acct[key] = merged
             await self._usage_spread(key)
-            self._usage_limits(self._usage_live(), self._metered)
-            await self._push_changes()
+            if self._usage_limits(self._usage_live(), self._metered):  # a record moved, as at a report
+                await self._push_changes()
 
     def _forward_usage_report(self, s: Session, key: str, windows: list[dict[str, Any]], fresh: bool) -> None:
         """A node sends each report its sessions made on to the home (§4.4 *A node's sessions report

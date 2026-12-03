@@ -62,14 +62,20 @@ change in behaviour is a change to the design first, and the dated fact goes to 
   symlink install cache (`~/.cache/pdm/packages`) lost files: `pdm sync -G ui -G dev --reinstall`
   (seen 2026-09-06).
 
-## Building against live sessions — read before phase 1
+## Building against live sessions
 
-Phase 1 installs Claude Code hooks and creates `ao-*` tmux sessions on **this machine, in your
-own sessions' config**. Develop and test against a scratch directory and a throwaway profile
-config dir first; point it at real repos (samscrape) only when the success test in design §7
-passes there. The one-agent-per-directory anchor rule (design §9 invariant 2) is the same rule
-this repo's cadence enforces on its own checkout (below), and it applies to the sessions
-ShiftLead creates.
+ShiftLead creates `ao-*` tmux sessions on **this machine** and hooks each Claude Code session it launches
+through a per-launch `--settings` layer, never by editing your `settings.json` (design §4.2); a launch does
+write the directory's trust flag into the profile's `.claude.json`. Develop and test a change against a
+scratch home and a throwaway profile config dir, never the live ones: `pdm run python scripts/look_home.py`
+stands up both, with a tmux server and a port of their own, and takes them down (design §4.9b *A UI change is
+verified by its builder*). Some runs the design asks for run the real tool, from a scratch home, on a named
+profile's own config dir: the conformance walk, on a profile the person set aside for it, and the seat smoke
+and `pdm run judge`, on a seat's or a candidate's, which live seats may share (design §4.3 *Live, by hand* and
+*The live smoke, unattended*; §4.9b *A model's fitness, before the role*). After a promote a live check reads
+the live copy (design §4.9b *The live copy is read, never pressed*). The
+one-agent-per-directory anchor rule (design §9 invariant 2) is the same rule this repo's cadence enforces on
+its own checkout (below), and it applies to the sessions ShiftLead creates.
 
 ## The live copy is promoted, not edited (TD-062, 2026-09-17)
 
@@ -77,22 +83,32 @@ The systemd units and every session's `ao` run a **non-editable** install in
 `~/.local/share/shiftlead-venv`, so a merge, or a branch checked out here, changes nothing that is
 running. Until 2026-09-17 the install was editable: one merged RPC change broke `ao progress` for
 every worker for 31 minutes, and any branch checked out in this checkout was live at once.
-**The anchor session promotes**: after a merge that should be live, by hand — the pair below installs from this checkout, so only with `main` clean and current (the home's own promote asks neither: it runs in a detached worktree at main's head, TD-2314) —
+**The home promotes** (design §6 *Promote*, TD-132): it reads `.shiftlead.yml`'s `promote:` block and makes
+main's head live on the person's press — **Promote** on the Inbox's promote row, or `ao promote shiftlead` from
+the person's own shell (refused to every session) — or by its own policy when `auto` is on (the Settings page),
+once main's head reads green. It installs from a detached worktree at main's head (TD-2314), so neither the install
+nor a person's press asks what branch or changes this checkout holds. `auto` can wait on them: the home starts its
+precheck on main only where this checkout is on main's head with no tracked file changed, so while main's head has no
+`cadence/precheck` status yet, a branch or a changed tracked file here (a memory edit among them) holds the policy
+(design §6 *The precheck on main*).
+Once `check` reads the commit, the home runs `.shiftlead.yml`'s `smoke:` (`scripts/smoke.py`: every page but a Focus,
+and `ao`'s reads), and a failed smoke puts back what was live (design §6 *The smoke*); its browser half wants
+`~/.local/share/shiftlead-venv/bin/python scripts/smoke.py --setup`, run once by hand.
+
+**The pair by hand** is for a first install, before the host agent runs, and for when the home cannot promote
+because the host agent is down (design §6 *Promote* keeps it as that fallback); the anchor session runs it. It
+installs from this checkout, so only with `main` clean and current. Never promote from a feature branch; a lead or a
+worker never promotes.
 
 ```bash
 V=~/.local/share/shiftlead-venv/bin
 $V/pip install --upgrade '/home/kmaster/shiftlead[ui]' && $V/ao service install
 ```
 
-— pip rebuilds a local directory even at an unchanged version and picks up a new dependency; the
+`pip` rebuilds a local directory even at an unchanged version and picks up a new dependency; the
 pair replaces client and host agent together and restarts both units (sessions live in tmux and
 survive it), and writes the wheel of what it installed to `~/.shiftlead/wheels/`, which is what a
-container node is provisioned from (`ao host up`, design §4.4a). Never promote from a feature branch; a lead or a worker never promotes.
-Once `check` reads the commit, the home runs `.shiftlead.yml`'s `smoke:` (`scripts/smoke.py`: every page but a Focus,
-and `ao`'s reads), and a failed smoke puts back what was live (design §6 *The smoke*); its browser half wants
-`~/.local/share/shiftlead-venv/bin/python scripts/smoke.py --setup`, run once by hand.
-The promote is designed as the repo's `promote:` block and a policy of the home's tick (design §5, §6 *Promote*,
-TD-120 step 2; TD-132 builds it); until that lands, the pair above is the press. One thing
+container node is provisioned from (`ao host up`, design §4.4a). One thing
 is still read from the checkout: a team's `brief:` files under `docs/briefs/`, at team start, so
 a team still follows the branch checked out here at that moment.
 
@@ -189,7 +205,7 @@ Fix them upstream in agent-cadence and bump the pin (`agent-cadence bump`, a rev
 | Why agent-cadence was adopted, what it changed in the design | [docs/decisions/2026-09-06-adopt-dev-cadence.md](docs/decisions/2026-09-06-adopt-dev-cadence.md) |
 | Why herdr is prior art and not the session substrate | [docs/decisions/2026-09-10-herdr-spike.md](docs/decisions/2026-09-10-herdr-spike.md) |
 | Why OpenAI's Agents API is not the substrate, and the four lessons taken from it | [docs/decisions/2026-09-13-openai-agents-api.md](docs/decisions/2026-09-13-openai-agents-api.md) |
-| What Org, Team, Project and Role mean, and why the name stays agentorc for now | [docs/decisions/2026-09-13-org-teams-projects.md](docs/decisions/2026-09-13-org-teams-projects.md) |
+| What Org, Team, Project and Role mean | [docs/decisions/2026-09-13-org-teams-projects.md](docs/decisions/2026-09-13-org-teams-projects.md) |
 | Why ShiftLead builds its own agent messaging instead of Claude Code's or mcp_agent_mail | [docs/decisions/2026-09-16-agent-messaging-prior-art.md](docs/decisions/2026-09-16-agent-messaging-prior-art.md) |
 | Who else builds session desks and supervisors, and what was taken from them | [docs/decisions/2026-09-20-session-desk-neighbours.md](docs/decisions/2026-09-20-session-desk-neighbours.md) |
 | How Paperclip (the "AI company" control plane) compares, and what to learn from it | [docs/decisions/2026-09-24-paperclip.md](docs/decisions/2026-09-24-paperclip.md) |
@@ -210,6 +226,7 @@ Fix them upstream in agent-cadence and bump the pin (`agent-cadence bump`, a rev
 | Why the Queue holds still while it is read (values in place, moves behind a Refresh bar) and every action is on a card's own page, and what other products do | [docs/decisions/2026-11-12-queue-holds-still.md](docs/decisions/2026-11-12-queue-holds-still.md) |
 | How a person chooses what each seat runs on: a Tools page (CLIs, logins, reserves), a Flows page (each seat's model, the seats a flow has) and a team page (the flow pick and its logins in order), and what that reverses (for discussion) | [docs/decisions/2026-11-18-tools-flows-teams.md](docs/decisions/2026-11-18-tools-flows-teams.md) |
 | Whether gortex (a code-graph MCP server) makes shiftlead's sessions cheaper: a four-task trial, and why it is not taken | [docs/decisions/2026-11-28-gortex.md](docs/decisions/2026-11-28-gortex.md) |
+| Whether the tools, flows and slow-down work left the design needlessly complicated: what is kept, what goes with TD-2056, and the two runtime changes (for discussion) | [docs/decisions/2026-12-01-simplification-review.md](docs/decisions/2026-12-01-simplification-review.md) |
 | A design in plain words, for the person (one page per design, linked from its Queue card) | [docs/synopses/](docs/synopses/README.md), one `TD-<design>.md` per design |
 | Mockup sources and regeneration | [docs/mockups/README.md](docs/mockups/README.md) |
 | Working cadence (sessions, reviews, TD flow) | `cadence.md` in the pinned agent-cadence (`agent-cadence path cadence.md`; edit it in agent-cadence, never here) |

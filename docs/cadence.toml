@@ -87,4 +87,4 @@ precheck = "find /var/tmp -maxdepth 1 -type d -name 'pc.*' -user \"$(id -un)\" -
 # full commit, moved by `agent-cadence bump` in a reviewed PR. Written by `sync.sh --pin`.
 [agent-cadence]
 source = "https://github.com/ShiftLead/agent-cadence"
-ref = "180d10cd047b275344ce7cc8426b831b91a558f0"
+ref = "3f8179bbb43f4ca63747a787e59d7c371e28a7e2"

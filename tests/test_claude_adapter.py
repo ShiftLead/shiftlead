@@ -344,9 +344,9 @@ def test_a_metered_profiles_launch_pins_the_prompt_cache_to_an_hour(tmp_path, mo
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     monkeypatch.delenv("CLAUDE_CODE_PROMPT_CACHE_TTL", raising=False)
     (tmp_path / "home").mkdir()
-    (tmp_path / "home" / "profiles.yml").write_text(
-        "default: paul\nprofiles:\n  paul: {account: paul, config_dir: ~/.claude}\n"
-        "  api: {account: key, billing: metered, config_dir: /tmp/cc-api}\n"
+    (tmp_path / "home" / "profiles.yml").write_text(  # a launch pretrusts its folder there: never ~/.claude (TD-2446)
+        f"default: paul\nprofiles:\n  paul: {{account: paul, config_dir: {tmp_path}/.claude}}\n"
+        f"  api: {{account: key, billing: metered, config_dir: {tmp_path}/cc-api}}\n"
     )
     ad = ClaudeCodeAdapter(binary="claude")
 
@@ -364,9 +364,9 @@ def test_a_metered_profiles_launch_pins_the_prompt_cache_to_an_hour(tmp_path, mo
 def test_launch_argv_and_env(tmp_path, monkeypatch):
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()
-    (tmp_path / "home" / "profiles.yml").write_text(
-        "default: paul\nprofiles:\n  paul: {account: paul, model: opus, config_dir: ~/.claude}\n"
-        "  grind: {account: grind, model: sonnet, config_dir: /tmp/cc-grind, permission_wait: 30}\n"
+    (tmp_path / "home" / "profiles.yml").write_text(  # a launch pretrusts its folder there: never ~/.claude (TD-2446)
+        f"default: paul\nprofiles:\n  paul: {{account: paul, model: opus, config_dir: {tmp_path}/.claude}}\n"
+        f"  grind: {{account: grind, model: sonnet, config_dir: {tmp_path}/cc-grind, permission_wait: 30}}\n"
     )
     ad = ClaudeCodeAdapter(binary="claude")
     spec = ad.launch(profile="", resume=None, prompt="do it", unattended=False, cwd=tmp_path, name="t1")
@@ -387,7 +387,7 @@ def test_launch_argv_and_env(tmp_path, monkeypatch):
     g = ad.launch(profile="grind", resume="abc-123", prompt=None, unattended=True, cwd=tmp_path)
     assert g.adapter_id == "abc-123" and "--resume" in g.argv and "--session-id" not in g.argv
     assert "--dangerously-skip-permissions" in g.argv
-    assert g.env["CLAUDE_CONFIG_DIR"] == "/tmp/cc-grind" and g.env["SHIFTLEAD_PERMISSION_WAIT"] == "30"
+    assert g.env["CLAUDE_CONFIG_DIR"] == f"{tmp_path}/cc-grind" and g.env["SHIFTLEAD_PERMISSION_WAIT"] == "30"
     assert AT_COMPOSER_ENV not in g.env  # a resume's own `source: resume` says it
     # the unattended launch carries the refusing layer, the interactive one does not (TD-064 (a))
     g_layer = json.loads(Path(g.argv[g.argv.index("--settings") + 1]).read_text())

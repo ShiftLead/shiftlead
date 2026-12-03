@@ -43,6 +43,7 @@ from sessionorc import (
     containers,
     defs,
     diskbook,
+    gil,
     hosts,
     identity,
     ledgerboard,
@@ -50,8 +51,10 @@ from sessionorc import (
     logins,
     mail,
     naming,
+    ownscope,
     paths,
     reports,
+    stall,
     start_hooks,
     witness,
     work,
@@ -131,6 +134,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     OPEN_TOOL_CEILING,  # noqa: F401
     ORPHAN_AFTER,  # noqa: F401
     OWED_NAMED,  # noqa: F401
+    PART_KEYS,  # noqa: F401
     PASTE_SHOW_SECONDS,  # noqa: F401
     PATHS_PRIVATE,
     PATHS_RUN_CHARS,
@@ -138,6 +142,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     PEER_UNREADABLE,  # noqa: F401
     PRUNE_EVERY,  # noqa: F401
     PUSH_OPEN,  # noqa: F401
+    PUSH_WRITE,  # noqa: F401
     RELAUNCH_KEPT,
     RELAUNCH_KEYS,
     REMOVED_GUARD_SECONDS,  # noqa: F401
@@ -157,9 +162,11 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     SEAT_IDLE_GRACE,  # noqa: F401
     SEAT_PR_WAIT,  # noqa: F401
     SEND_STALL_SECONDS,  # noqa: F401
+    SEND_WRITE,  # noqa: F401
     SETTLED,  # noqa: F401
     SHELL_WAIT,  # noqa: F401
     STALL_AFTER,  # noqa: F401
+    START_QUIET,  # noqa: F401
     SUBMIT_SECONDS,  # noqa: F401
     SWEEP_DRY_S,  # noqa: F401
     TAIL_LINES,  # noqa: F401
@@ -217,6 +224,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _scale,  # noqa: F401
     _slices,  # noqa: F401
     _source,  # noqa: F401
+    _start_parts,
     _start_time,  # noqa: F401
     _stop_time,  # noqa: F401
     _urgent,  # noqa: F401
@@ -812,6 +820,7 @@ class HostAgent(
         # subscriber → what it was last sent, per session (TD-009: a new tab gets its own snapshot
         # without every other tab being re-sent everything)
         self._subscribers: dict[asyncio.StreamWriter, dict[str, str]] = {}
+        self._push_lock = asyncio.Lock()  # one push builds and sends at a time, so no older payload lands after a newer
         # subscriber → the dotted paths its `repos` events are sent without (the subscribe's `omit`,
         # TD-754): a page's stream is not sent the parts of a reading its pages never draw
         self._sub_omit: dict[asyncio.StreamWriter, tuple[str, ...]] = {}
@@ -1170,7 +1179,9 @@ class HostAgent(
         # that adoption reaches the home first, which then refuses the real record as another
         # session (TD-952). The create's own record goes in on the loop, before its next await.
         self._starting: set[str] = set()
-        self._pruned_at = datetime.min.replace(tzinfo=UTC)  # first tick sweeps
+        self._login_read: tuple[dict[str, Any], dict[str, Any]] | None = None  # one keep-running pass's (TD-2507)
+        self._pruned_at = datetime.min.replace(tzinfo=UTC)  # first tick sweeps, once past `_quiet_until`
+        self._quiet_until = 0.0  # monotonic: set by `main` alone (§4.6 *The sweeps wait out the start*, TD-2507)
         self._oversize: set[str] = set()  # ids whose view is past the line limit, logged once each
         self._backed_up = ""  # the local date of the last nightly tarball tried (a home only)
         self._witness_pruned = ""  # the UTC month the witness log was last pruned in (§4.4, TD-1386)
@@ -1338,9 +1349,12 @@ class HostAgent(
         while True:
             try:
                 await self.tick()
-                await self._push_changes()
             except Exception:  # noqa: BLE001
                 log.exception("tick failed")
+            try:  # whatever the tick did before it failed is told, and what nothing else pushes (TD-2575)
+                await self._push_changes()
+            except Exception:  # noqa: BLE001
+                log.exception("the tick's push failed")
             await asyncio.sleep(agent_common.TICK_SECONDS)
 
     # -- RPC methods -----------------------------------------------------------------------------
@@ -1776,6 +1790,7 @@ class HostAgent(
         prompt: str | None = None,
         prompt_from: dict[str, Any] | None = None,  # kept in the launch record only (§6 rule 7, TD-217)
         start_context: str | None = None,
+        start_parts: list[dict[str, Any]] | None = None,  # its parts by source, for the told-at-start row (TD-1017)
         capabilities: list[str] | None = None,
         lane: list[str] | None = None,
         controllers: list[str] | None = None,
@@ -1982,6 +1997,7 @@ class HostAgent(
                 "put a brief that long in a file and tell the session to read it (design §4.9, TD-068)"
             )
         start_context = (str(start_context).strip() or None) if start_context else None
+        start_parts = _start_parts(start_parts) if start_context else None
         if start_context:
             if not getattr(ad, "start_context", False):
                 raise RpcError(
@@ -2085,8 +2101,9 @@ class HostAgent(
                 for who in await asyncio.to_thread(self.conversation_holders, resume):
                     raise RpcError(f"conversation {resume} is still live in {who}; kill it first, or Switch to it")
                 if start_context is None:
-                    # the conversation's own, whoever presses Resume (§4.3): the tool keeps it in no file
-                    start_context = self._start_context_of(resume, holder)
+                    # the conversation's own, whoever presses Resume (§4.3): the tool keeps it in no file —
+                    # its parts with it, so the told-at-start row heads them as before (TD-1017)
+                    start_context, start_parts = self._start_context_of(resume, holder)
             if starts:
                 return await self._schedule(locals(), holder, directory, repo, name, starts)
             if held:
@@ -2260,6 +2277,7 @@ class HostAgent(
                     review=reading,
                     context_bound=bound,
                     start_context=start_context,
+                    start_parts=start_parts,
                     first_prompt=first_prompt,
                     model_file=model_env.get("AGENT_MODEL_FILE"),
                     scratch=run_scratch,
@@ -2400,6 +2418,7 @@ class HostAgent(
             review=given["reading"],
             context_bound=given["bound"],
             start_context=given.get("start_context"),
+            start_parts=given.get("start_parts"),
             start_at=starts,
         )
         s.set_state(state, confidence="hook")  # type: ignore[arg-type]
@@ -2490,14 +2509,20 @@ class HostAgent(
                 return self._read_launch(self._address(r))
         return {}
 
-    def _start_context_of(self, resume: str, holder: Session | str | None) -> str | None:
+    def _start_context_of(
+        self, resume: str, holder: Session | str | None
+    ) -> tuple[str | None, list[dict[str, Any]] | None]:
         """The start context a resume of conversation `resume` carries when its create gave none
-        (design §4.3, TD-283): the record of this name's, when it holds that conversation, else the
-        newest record that does — a Resume under another name is still the same conversation."""
+        (design §4.3, TD-283), with its parts (TD-1017): the record of this name's, when it holds that
+        conversation, else the newest record that does — a Resume under another name is still the same
+        conversation."""
         if isinstance(holder, Session) and holder.adapter_id == resume and holder.start_context:
-            return holder.start_context
+            return holder.start_context, holder.start_parts
         held = [r for r in self.sessions.values() if r.adapter_id == resume and r.start_context]
-        return max(held, key=lambda r: r.created).start_context if held else None
+        if not held:
+            return None, None
+        newest = max(held, key=lambda r: r.created)
+        return newest.start_context, newest.start_parts
 
     def _check_keep_mail(self, holder: Session | str | None, caller: Any, resume: str | None) -> None:
         """`create(keep_mail=true)` is refused, naming the rule, unless it has a record to keep the
@@ -5712,7 +5737,11 @@ def main(argv: list[str] | None = None) -> int:
         # `SHIFTLEAD_TMUX_SOCKET` names a private tmux server (TD-298), as the tests and `scripts/look_home.py`
         # use: a scratch home's agent never lists or drives the default server's sessions.
         tmux = Tmux(socket_name=os.environ.get("SHIFTLEAD_TMUX_SOCKET") or None)
-        asyncio.run(serve_until_signal(HostAgent(tmux=tmux)))
+        agent = HostAgent(tmux=tmux)
+        agent._quiet_until = time.monotonic() + agent_common.START_QUIET
+        gil.share()
+        ownscope.use()
+        asyncio.run(stall.watched(serve_until_signal(agent)))
         return 0
     if args.cmd == "rpc":
         from sessionorc.client import bridge_stdio

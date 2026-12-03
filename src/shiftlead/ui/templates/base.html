@@ -91,6 +91,9 @@
   </details>
   </div>
 </div>{% endif %}
+{# design §4.8a *The UI must not run under a pane* (TD-2456): on every page; Focus draws it in its own column,
+   since the phone's is one fixed screen; no control #}
+{% block whonote %}{% include "whonote.html" %}{% endblock %}
 {# design §4.5a *every page: reload-loop banner* (TD-692, TD-694): under the top bar, at the top of a
    popped Focus, which has none; `app.js` shows it when three reloads on the stream's return in 60 s
    hold back the fourth. The stream stays connected and keeps patching the page. #}

@@ -114,6 +114,7 @@ SETTLED = ("idle", "needs-you", "exited", "closed", "limited", "stalled?")  # wh
 # `ACTING_RPCS` lives in `sessionorc.mail` beside the gates, and is re-exported here for the
 # callers that always read it from the agent.
 REMOVED_GUARD_SECONDS = 60.0  # how long a removed session's name is checked against re-adoption
+START_QUIET = 600.0  # seconds after the service starts before the hourly sweep and the gate sweep run (§4.6, TD-2507)
 PRUNE_EVERY = timedelta(hours=1)  # run-log retention sweep (design §4.6, `runs_keep_days`)
 ID_RECHECK = 30.0  # seconds between re-reads of the tmux server's pid (design §4.8a, TD-077)
 TRAIL_KEEP = 100  # attention-trail entries kept, newest first (design §4.10, TD-079)
@@ -200,6 +201,8 @@ RELAUNCH_KEPT = ("profile", "name")
 # A round-log line (design §4.8 *A session's round log*, TD-191): one line, a manager's round says
 # who did what, so it is allowed more than `doing`'s 200 characters.
 ROUND_LINE_CAP = 500
+SEND_WRITE = 30.0  # seconds a subscriber may take to accept one event before its stream is ended (§4.4, TD-2575)
+PUSH_WRITE = 60.0  # and one whole push: its every changed record and what went (§4.4, TD-2575)
 REPORT_WRITE = 5.0  # seconds a node's report may take to write before the link is given up
 # An act routed to a node (§4.4a, step 4a) is answered within this, on top of any wait the act
 # itself carries (`send --wait --timeout N`): a `create` runs a worktree add and a tmux start.
@@ -786,7 +789,8 @@ def _prune_tallies(r: Session) -> None:
 LAUNCH_KEYS = (
     "name", "dir", "adapter", "profile", "repo", "worktree", "argv", "unattended", "prompt", "capabilities",
     "lane", "role", "ledger", "team", "project", "run_until", "wrapup_prompt", "pause_prompt", "resume_prompt",
-    "seat", "builtin", "review", "context_bound", "prompt_from", "start_context", "run_only", "scale",
+    "seat", "builtin", "review", "context_bound", "prompt_from", "start_context", "start_parts", "run_only",
+    "scale",
     "login", "seat_model", "login_list",
 )  # fmt: skip
 
@@ -1155,6 +1159,26 @@ def cap_window(usage: dict[str, Any] | None) -> tuple[str, datetime | None] | No
         label = _clean(str(w.get("label") or "usage"))[:24] or "usage"
         return f"{label} cap · resets {at.strftime('%H:%MZ') if at else 'unknown'}", at
     return None
+
+
+PART_KEYS = ("source", "text", "path", "commit", "root")  # a start part's string keys (TD-1017)
+
+
+def _start_parts(value: Any) -> list[dict[str, Any]] | None:
+    """A create's `start_parts` as the record keeps it (design §4.3 `start_parts`, TD-1017): each part a dict with
+    a `source` of `package` or `layer` and a `text`, its other keys strings or `alone`; anything else drops them
+    all, so the told-at-start row draws the joined text as before — a part is never guessed at."""
+    if not isinstance(value, list) or not value:
+        return None
+    out: list[dict[str, Any]] = []
+    for part in value:
+        if not isinstance(part, dict) or part.get("source") not in ("package", "layer"):
+            return None
+        if not isinstance(part.get("text"), str):
+            return None
+        keep = {k: v for k, v in part.items() if k in PART_KEYS and isinstance(v, str)}
+        out.append({**keep, **({"alone": True} if part.get("alone") is True else {})})
+    return out
 
 
 def _stop_time(value: str | None) -> str | None:

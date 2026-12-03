@@ -25,7 +25,7 @@ not mix:
   because the person sees those tools' own words in the same terminal.
 - **No third genre.** No music, nautical, animal, household or driving words, with one named
   exception: **doorbell**, kept as the proper name of one fixed line. *orc* survives only in
-  product, package and command names (`shiftlead`, `sessionorc`, `cmdorc`, `ao`), never for a
+  product, package and command names (`sessionorc`, `cmdorc`, `ao`), never for a
   session or a position.
 - **Record fields, state names and `ao` verbs do not change** for a word's sake; the one
   exception is the `orchestrate` grant, renamed `control` (TD-055; no alias since TD-107).
@@ -76,8 +76,8 @@ not mix:
   means the manager.
 - **ShiftLead** — the project's name (shiftlead.dev): the thing that runs a shift of agents and
   tells the person what needs them. Spelled as one word with two capitals in prose; the command
-  is `ao`, and `shiftlead` remains the name of the packages, the state directory, the units and
-  the config file until TD-060's machine-side step. — **decided** 2026-09-21 (Paul).
+  is `ao`, and `shiftlead` is the name of the distribution, the product package, the state
+  directory, the units and the config file (TD-060); the package `sessionorc` keeps its own. — **decided** 2026-09-21 (Paul).
 - **designer** — a team's design member: an `unattended` session whose lane is the ledger's `design-first` entries (a decision owed to it is that `Kind:`, TD-1296). It writes the design and the entries the grinders pick, merges nothing on a held path, and shows the person only what needs them — an obvious design is merged and noted, a defensible default is a bounded `steer`, taste is an `ask` with answers (design §4.8 *Role names*, TD-120; decided 2026-09-24, an interactive seat from 2026-09-23 until then).
 - **prep file** — **retired** 2026-11-14 (TD-1871). A design's `docs/reviews/TD-<design>.prep.yml`: the claims it makes about code (each with the file and line it rests on), the rules it states in more than one place (each with the terms every statement must hold), the paths its builds will create, and the waivers of false alarms; the file `scripts/design_prep.py` reads; no rule asks for one since the trial of the new shape ended at *Stop* (design §4.9c *What a design's author prepares before a review*, TD-1720, TD-1871).
 - **pass line** — **retired** 2026-11-14 (TD-1871). The pre-review script's `design-prep: PASS · TD-<design> · <commit> · …`, which no reviewer is asked to meet since the trial of the new shape ended at *Stop* (design §4.9c, TD-1720, TD-1871). *Not:* a precheck, which is a PR's gate before merge.
@@ -134,8 +134,9 @@ not mix:
   with a brief (the standard docs, tests or code brief, or one of the person's own) that says where to look, it
   files each problem as a new entry and fixes nothing. What a hunter
   or an auditor seat did on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
-- **built-in seat** — one of the five seats that stand outside every flow's path: tech lead, board answers, pull
-  requests nobody holds, manager, sweeper. No flow or team sets them. Called a *support seat* until 2026-11-22.
+- **built-in seat** — one of the five seats that stand outside every flow's path: tech lead, the prompts seat
+  (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
+  sweeper. No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
 - **built-in set** — a name, a model for each of the five built-in seats and a list of logins in order. A repo
   uses one set, `default` unless it names another, and the Built-in seats page sets them. — *proposed* 2026-11-22
@@ -233,7 +234,8 @@ not mix:
 - **profile** — `(adapter, account, model)` a session runs under (design §4.2a). — *proposed*.
 - **grant** — a capability on a session record (the field is `capabilities`; prose says
   *grant*). **`control`** is the one that lets a session act on its members, so one word names the
-  whole authority mechanism: the `control` grant, the `controllers` list, `ao control`. *Not:*
+  whole authority mechanism: the `control` grant, the `controllers` list, `ao control`. The one other, **`permit`**, is the director seat's or a repo's
+  prompts seat's: it answers an unattended session's permission prompt and nothing more (design §4.8 *Grants*). *Not:*
   `orchestrate`, now an unknown grant (TD-107). — **decided** 2026-09-16 (Paul); renamed 2026-09-17
   (TD-055 step 3).
 - **home** — the one checkout an agent lives in; **reach** — other repos a project lets it read or
@@ -259,6 +261,7 @@ not mix:
   the context could mean either.)
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
+- **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id; the UI's renderer draws each as a link it makes itself, `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
 - **link** — a node's one long-lived connection to the home (`shiftlead-agent link`, over ssh). —
   **decided** 2026-09-16 (Paul, design §4.4a).
 - **address** — `<id>@<host>`, a session's org-wide name; a bare id means the record's own host. —
@@ -339,6 +342,15 @@ not mix:
   (design §4.10 *A question about a reference outlives its asker*, TD-213) and *built* 2026-09-28 (TD-215, TD-216).
 - **person inbox** — the host's inbox for the person; sessions reach it with `ao msg person`, a
   person reads it with `ao inbox` outside any session. — *built* 2026-09-16 (design §4.10, TD-052 step 2).
+- **fold** (of a `system` note) — a note the home writes to the person takes the place of the one before it about
+  the same matter (its **fold key**, a team, an entry, a repo or an account), carrying how many it stands for,
+  instead of adding a row; the older one goes to the archive. *Not:* a section's fold on a page (FYI's, the Snoozed
+  fold), its disclosure. — *proposed* 2026-12-03 (design §4.10 *The person
+  inbox sheds its own*, TD-2593).
+- **archive** (of the person inbox) — where an FYI nobody dismissed goes 7 days after it landed, and what a fold
+  or the `system` cap moves out: monthly files kept 90 days, read with `ao inbox --old`. *Not:* the ledger's or the
+  board's `archive/`, which hold closed entries and items. — *proposed* 2026-12-03 (design §4.10 *The person inbox
+  sheds its own*, TD-2593).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.
 - **wake** — a turn that mail caused: a doorbell starting one, or `ao wait` returning on mail.
   **Wake budget** — how many wakes a session may take in a rolling window. — *proposed*; the `wait`

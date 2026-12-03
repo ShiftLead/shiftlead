@@ -91,6 +91,29 @@ def test_an_open_decided_line_holds_its_member_while_open_naming_its_holder(tmp_
 
 
 @pytest.mark.unit
+def test_one_reading_builds_the_boards_lines_no_more_often_for_more_members(tmp_path, monkeypatch):
+    """TD-2507: every `decision` member reads the same lines, built once."""
+    built: list[int] = []
+    real = queue._board_lines
+
+    def lines(boards):
+        built.append(1)
+        return real(boards)
+
+    monkeypatch.setattr(queue, "_board_lines", lines)
+    counts = []
+    for n, name in ((2, "a"), (8, "b")):
+        d = tmp_path / name
+        d.mkdir()
+        nums = range(1, n + 1)
+        root, r = _setup(d, [_entry(i, f"held {i}", **HELD) for i in nums], *[_open(f"TD-{i:03d}") for i in nums])
+        built.clear()
+        _read({root: r})
+        counts.append(len(built))
+    assert counts[0] == counts[1]
+
+
+@pytest.mark.unit
 def test_an_undecided_covering_line_asks_again_and_a_line_decided_by_another_holds_nothing(tmp_path):
     root, r = _setup(tmp_path, [_entry(1, "the held one", **HELD)], _closed("TD-001", "carried to TD-002"),
                      _open("TD-001", decided=None))  # fmt: skip

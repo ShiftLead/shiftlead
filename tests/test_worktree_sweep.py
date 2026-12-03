@@ -215,7 +215,7 @@ def test_successive_passes_weigh_each_worktree_in_turn_from_the_cursor(repo, mon
     assert seen == ["a", "b", "c", "a"]  # a kept worktree never starves the next; past the end it wraps
 
 
-def test_the_pinned_script_reads_the_same_worktrees_the_same_way_but_for_empty_and_detached(repo):
+def test_the_pinned_script_reads_the_same_worktrees_the_same_way_but_for_empty_and_detached(repo, tmp_path):
     """§4.6: the sweep holds `reap_worktrees.sh`'s five tests. Run without `--reap` over the same worktrees, the
     script's REAPABLE are what the sweep removes, but for an *empty* branch, which the sweep takes past its keep, and
     a landed *detached* worktree, which the script never reaps and the sweep weighs by its own tests (TD-2103)."""
@@ -241,7 +241,14 @@ def test_the_pinned_script_reads_the_same_worktrees_the_same_way_but_for_empty_a
     git(repo, "worktree", "lock", str(made["locked"]))
     for w in made.values():
         age(w)
-    cp = subprocess.run(["bash", str(pinned_script("reap_worktrees.sh"))], cwd=repo, capture_output=True, text=True)
+    # an empty live-session registry of its own: the temp HOME has none, which the script reads as blind (idle=?),
+    # and the runner's real one is not this test's to read (TD-2446)
+    home = tmp_path / "script-home"
+    (home / ".claude" / "sessions").mkdir(parents=True)
+    (home / ".gitconfig").write_text((Path.home() / ".gitconfig").read_text())
+    env = {**os.environ, "HOME": str(home)}
+    script_path = str(pinned_script("reap_worktrees.sh"))
+    cp = subprocess.run(["bash", script_path], cwd=repo, capture_output=True, text=True, env=env)
     assert cp.returncode == 0, cp.stderr
     rows = {ln.split()[0]: ln.split() for ln in cp.stdout.splitlines() if " landed=" in ln}
     assert set(rows) == set(made), cp.stdout

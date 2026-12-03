@@ -26,6 +26,7 @@ from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from markupsafe import Markup
@@ -74,6 +75,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     FLOW_WHATS,  # noqa: F401
     FLOWS,  # noqa: F401
     MEMBER_HOLD,  # noqa: F401
+    MODE_KEYS,  # noqa: F401
     MODE_VIA_WORDS,  # noqa: F401
     NO_TEAM,  # noqa: F401
     NODE_RESTART,  # noqa: F401
@@ -105,6 +107,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     held_words,  # noqa: F401
     host_volatile,  # noqa: F401
     mode_line,  # noqa: F401
+    mode_part,
     next_act,  # noqa: F401
     pill_title,  # noqa: F401
     pr_repo,  # noqa: F401
@@ -126,6 +129,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     suspended_note,  # noqa: F401
     swept_words,  # noqa: F401
     terminal_only,  # noqa: F401
+    told_parts,  # noqa: F401
     unseen_count,  # noqa: F401
     view,  # noqa: F401
     waiting_view,  # noqa: F401
@@ -181,6 +185,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _usage_hover,  # noqa: F401
     _usage_line,  # noqa: F401
     _usage_profiles,  # noqa: F401
+    _who_ctx,
     asked_once_words,  # noqa: F401
     bare_id,  # noqa: F401
     build_chip,  # noqa: F401
@@ -240,6 +245,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     usage_clock,  # noqa: F401
     usage_read,  # noqa: F401
     vscode_url,  # noqa: F401
+    who_note,
     with_lines,  # noqa: F401
 )
 from .counts import CountsKeeper
@@ -2111,6 +2117,45 @@ def create_app() -> FastAPI:
                 log.debug("the settings read failed; the last person: stands", exc_info=True)
         return await call_next(request)
 
+    # this UI's own standing with the host agent (§4.8a *The UI must not run under a pane*, TD-2456)
+    who_last = {"note": ""}
+
+    @app.middleware("http")
+    async def who_am_i(request: Request, call_next: Any) -> Any:
+        """The `whoami` read before each page is drawn, never from a cache: the page the stream's return reloads
+        after a quick host agent restart has the new answer. A read that failed keeps the last note."""
+        path = request.url.path
+        if request.method == "GET" and not path.startswith(("/static", "/api/", "/sw.js")):
+            try:
+                who_last["note"] = who_note(await call("whoami"))
+            except Exception:  # noqa: BLE001 — the host agent down or too old to answer: it never costs the page
+                log.debug("the whoami read failed; the last note stands", exc_info=True)
+            request.state.who_note = who_last["note"]
+        return await call_next(request)
+
+    @app.exception_handler(HTTPException)
+    async def undrawn_page(request: Request, exc: HTTPException) -> Any:
+        """A page's refusal, while the banner stands, is a page that draws it (§4.8a, TD-2456): a read the host
+        agent refuses this UI (the person's Inbox) must not cost the line that says why. The status stays, and
+        a page's part, an endpoint's answer and every refusal with no banner are FastAPI's own JSON."""
+        page = getattr(request.scope.get("route"), "response_class", None) is HTMLResponse
+        if request.method == "GET" and page and _who_ctx(request)["who_note"] and not request.query_params.get("part"):
+            return templates.TemplateResponse(
+                request,
+                "undrawn.html",
+                {
+                    "why": str(exc.detail),
+                    "host": host_name(),
+                    "active": "",
+                    "usage": await chip_usage(call),
+                    "build_chip": await chip_build(call),
+                    "volatile": hosts.local_host().volatile,
+                },
+                status_code=exc.status_code,
+                headers=exc.headers,
+            )
+        return await http_exception_handler(request, exc)
+
     @app.middleware("http")
     async def server_timing(request: Request, call_next: Any) -> Any:
         """Each page route's `Server-Timing` (§4.5 *Page loads*, *Measured on every load*; TD-881): its RPCs by
@@ -2216,6 +2261,7 @@ def create_app() -> FastAPI:
         seats, waits = await seats_of(fleet), await person_waits()  # *waiting* (§4.2, TD-428)
         rows, marks = await team_rows(fleet), await work_marks()
         flows, balance, needs = flow_cache["flows"], work_cache["balance"], needs_cache["rows"]
+        team_marks = work_cache["team_marks"]  # the started marks, read beside `work` (§4.9d, TD-2573)
         spend = await rd.team_spend()  # each header's *spend* figure (TD-832)
         projects = list((await defs()).projects.values())
 
@@ -2231,6 +2277,7 @@ def create_app() -> FastAPI:
                 balance,  # the home's balance marks, read beside `work` (TD-330)
                 needs,  # a member's open ask to the person: its team's *asked you* line (TD-354)
                 spend,
+                team_marks=team_marks,
             )
             # the layout made once, for the groups and the rollup's rows (TD-1204)
             layout = org_layout(groups, repos, projects, vs)
@@ -2242,7 +2289,7 @@ def create_app() -> FastAPI:
         # its lock, so no delta changes `repos` or `doing` while the thread reads them
         return await asyncio.to_thread(build)
 
-    work_cache: dict[str, Any] = {"at": 0.0, "work": None, "waiting": None, "balance": None}
+    work_cache: dict[str, Any] = {"at": 0.0, "work": None, "waiting": None, "balance": None, "team_marks": None}
 
     async def home_reading(fresh: bool = False) -> None:
         now = time.monotonic()
@@ -2257,6 +2304,8 @@ def create_app() -> FastAPI:
                 work=dict(got.get("work") or {}),
                 waiting=dict(got.get("waiting") or {}),
                 balance=dict(got.get("balance") or {}),
+                # a read that failed keeps the last marks: without them a card loses its Start or Wind down
+                team_marks=got.get("team_marks") if got else work_cache["team_marks"],
             )
 
     async def home_waiting(fresh: bool = False) -> dict[str, Any]:
@@ -2457,6 +2506,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                             {} if agent_down else (info or {}).get("balance"),
                             h.needs_cache["rows"],
                             {} if agent_down else await h.team_spend(),
+                            team_marks=None if agent_down else (info or {}).get("team_marks"),
                         ),
                         repos,
                         (await h.defs()).projects.values(),
@@ -2589,6 +2639,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 h.needs_cache["rows"],
                 spend,
                 repo_page=True,
+                team_marks=info.get("team_marks"),
             )
             # no team anywhere (the Org's flat page): the repo's sessions still stand under its line, as a strip
             groups = groups if groups is not None else [{"team": NO_TEAM, "members": vs}]
@@ -4038,9 +4089,12 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         project, _block = await asyncio.to_thread(lambda: teams.reach_block(org_here()[0], root, host_name()))
         # the person's own `entry.md` additions follow the package's (§4.8 *The person's own additions*, TD-1016),
         # read at the home whatever host the session lands on; a listing that fails refuses the start by name
+        # — and the record keeps the parts beside the joined text, so the *told at start* row heads each by its
+        # source (§4.5a, TD-1017)
+        package = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
         try:
-            added = await asyncio.to_thread(
-                lambda: layers.addition("entry.md", root, layers.roots_of(org_here()[0], host_name()))
+            told, told_parts = await asyncio.to_thread(
+                lambda: layers.told(package, "entry.md", root, layers.roots_of(org_here()[0], host_name()))
             )
         except layers.ListingError as e:
             raise HTTPException(409, str(e)) from None
@@ -4064,9 +4118,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             controllers=[plan["manager"]] if plan["manager"] else [],
             project=project,
             team=team,  # the badge, as the New session form's Team pick sets it; none without a team
-            start_context=repoconfig.entry_text(
-                *(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS), added=added
-            ),
+            start_context=told,
+            **({"start_parts": told_parts} if told_parts else {}),
             **({"host": away} if away else {}),  # routed to the team's host, as New session's Host pick is
             **_draft_of(body),
         )
@@ -4506,7 +4559,16 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # the session is not a deadline any more — the resume's rule — and nothing acted on it
                 # while it was interactive, so handing back must not kill it on the next tick. One
                 # still ahead stays.
-                await call("set_stop", id=sid, run_until=None)
+                s = await call("set_stop", id=sid, run_until=None)  # the answer's stop time is the cleared one
+            with contextlib.suppress(HTTPException):
+                await call("seen", id=sid)  # acting on a card counts as looking at it (TD-017)
+            # the record's mode as the home now holds it — a node's, once the node took it — so the pressing page
+            # draws it at the answer, not when its events stream catches up (§4.5 *Focus watches*, TD-2444); the
+            # fleet the stream keeps names a lead in the mode line, and reads nothing from the agent
+            run = getattr(getattr(h, "fan", None), "run", None)
+            known = (getattr(run.state, "known", None) if run is not None else None) or {}
+            v = view(s, [*known.values()] or [s], fleet_known=bool(known))
+            return JSONResponse({"ok": True, "mode": mode_part(v)})
         elif action == "keys":
             await call("keys", id=sid, keys=list(body.get("keys") or []))
         elif action == "shell-here":
@@ -4766,6 +4828,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
         """Start and Wind down after the cut-over (§4.9d *Start and Wind down*, TD-2065): the team's started mark set
         or cleared at the home (`team_mark`), as `ao team start|stop` does; no session is started or ended here."""
         got = await call("team_mark", team=name, started=started)
+        await h.home_waiting(fresh=True)  # the marks the next delta's headers are drawn by
         return JSONResponse({"ok": True, "team": name, "sessions": [], "text": got.get("change") or ""})
 
     @app.get("/api/teams")
@@ -7197,6 +7260,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     # the run keeps the reading the Org, the Repo page and a card draw, so it is sent what they read (TD-754)
     fan = Fanout(lambda: LocalClient(), fan_seed, fan_step, fan_regroup, omit=REPOS_OMIT_PAGE)
+    h.fan = fan  # its fleet names a lead in the mode switch's answer (TD-2444)
     # §4.5 *A reconnect reloads once, never in a loop* (TD-694): a page opening `/events` in a loop is
     # one warning line, and the handler's own failure is logged, at most once a minute
     opens, events_failed = OpenRate(), Every(60.0)
@@ -7450,7 +7514,7 @@ app = create_app()
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
-    from sessionorc import hosts
+    from sessionorc import gil, hosts, stall
     from shiftlead.service import DEFAULT_BIND, DEFAULT_PORT, DEFAULT_ROUTE_PORT
     from shiftlead.ui import listener
 
@@ -7471,16 +7535,19 @@ def main(argv: list[str] | None = None) -> int:
         help="a name the plain port also serves, beside the loopback names (repeatable; design §4.5b)",
     )
     args = ap.parse_args(argv)
+    gil.share()
     # lifespan="off" (in `listener.serve`): the app has no startup/shutdown handlers, and with lifespan on,
     # Ctrl+C makes uvicorn log a CancelledError traceback from starlette's lifespan task (seen 2026-09-06).
     asyncio.run(
-        listener.serve(
-            app,
-            bind=args.bind,
-            port=args.port,
-            route_port=args.route_port,
-            allow_hosts=args.allow_host,
-            is_node=bool(args.route_port) and hosts.is_node(),
+        stall.watched(
+            listener.serve(
+                app,
+                bind=args.bind,
+                port=args.port,
+                route_port=args.route_port,
+                allow_hosts=args.allow_host,
+                is_node=bool(args.route_port) and hosts.is_node(),
+            )
         )
     )
     return 0

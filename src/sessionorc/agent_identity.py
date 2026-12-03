@@ -241,7 +241,7 @@ class IdentityMixin:
             if conn is not None:
                 self._id_conns[conn] = ch
         if rpc == "whoami":
-            return {"id": req.get("id"), "result": {"channel": ch.kind, "session": ch.session, "signal": ch.signal}}
+            return {"id": req.get("id"), "result": self._id_whoami(ch)}
         claimed = req.get("caller")
         named = None if mail.is_person(claimed) else self._addr(claimed)
         params = req.get("params")
@@ -500,4 +500,17 @@ class IdentityMixin:
     async def rpc_whoami(self) -> dict[str, Any]:
         """Answered at the head of dispatch, where the channel is known; reached here only when
         identity is `off` or the call was made in-process."""
-        return {"channel": None, "session": None, "signal": None}
+        return {"channel": None, "session": None, "signal": None, "person": None, "mode": self.identity_mode}
+
+    def _id_whoami(self, ch: identity.Channel) -> dict[str, Any]:
+        """`whoami`'s answer for a classified connection (§4.8a): its channel and the signal that decided
+        it, whether its requests are the person's — *outside* every pane, or under the person's own shell
+        (`mail.person_shell`, read from the record now) — and the host's mode, which says what follows."""
+        person = ch.kind == "outside" or (ch.kind == "session" and mail.person_shell(self.sessions.get(ch.session)))
+        return {
+            "channel": ch.kind,
+            "session": ch.session,
+            "signal": ch.signal,
+            "person": person,
+            "mode": self.identity_mode,
+        }

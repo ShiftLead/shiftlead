@@ -32,6 +32,7 @@ where any part is no reading of it this pass. None of these writes anything.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -86,22 +87,49 @@ def _parent(e: dict) -> int | None:
     return ledgerboard._num(par) if par else None
 
 
-def ledger_on(tid: str, text: str, archive: str | None) -> EntryLedger | None:
+class LedgerIndex(NamedTuple):
+    """What `ledger_on` reads of a ledger's and its archive's text, once for every entry asked of them."""
+
+    live: Mapping[int, tuple[str, int | None]]  # an open entry's number to its kind's first word and its parent
+    parts: Mapping[int, int]  # an entry's number to its open parts
+    gone: frozenset[int]  # the archived entries' numbers
+    had: frozenset[int]  # the numbers an archived entry was a part of
+
+
+def index_ledger(text: str, archive: str | None) -> LedgerIndex:
+    """The index of a ledger's text and its archive's. Parsing them takes a third of a second on a ledger of 2,000
+    entries, so a pass makes it once (TD-2576)."""
+    live: dict[int, tuple[str, int | None]] = {}
+    parts: Counter[int] = Counter()
+    for e in ledgerboard.entries(text):
+        parent = _parent(e)
+        live.setdefault(ledgerboard._num(e["id"]), (ledgerboard.first_word(e["fields"].get("kind")), parent))
+        if parent is not None:
+            parts[parent] += 1
+    gone = ledgerboard.entries(archive or "")
+    had = (_parent(e) for e in gone)
+    return LedgerIndex(
+        live, parts, frozenset(ledgerboard._num(e["id"]) for e in gone), frozenset(p for p in had if p is not None)
+    )
+
+
+def ledger_on(tid: str, text: str, archive: str | None, index: LedgerIndex | None = None) -> EntryLedger | None:
     """`Reading.entry`, `.design`, `.open_parts` and `.had_parts` of `tid`, from the ledger's and the archive's text,
     an id matched by its number. None: the entry is in neither, so the caller looks for a renumbering, and with none
-    has no reading of it this pass."""
+    has no reading of it this pass. `index` is those texts' own, for a caller that asks of many entries."""
     n = ledgerboard._num(tid)
-    live, gone = ledgerboard.entries(text), ledgerboard.entries(archive or "")
-    own = next((e for e in live if ledgerboard._num(e["id"]) == n), None)
+    at = index_ledger(text, archive) if index is None else index
+    own = at.live.get(n)
     if own is None:
-        return EntryLedger("archived") if any(ledgerboard._num(e["id"]) == n for e in gone) else None
-    open_parts = sum(1 for e in live if e is not own and _parent(e) == n)
+        return EntryLedger("archived") if n in at.gone else None
+    kind, parent = own
+    open_parts = at.parts.get(n, 0) - (parent == n)  # never a part of itself
     return EntryLedger(
         "open",
-        design=ledgerboard.first_word(own["fields"].get("kind")) == "design-first",
+        design=kind == "design-first",
         open_parts=open_parts,
-        live_check=ledgerboard.first_word(own["fields"].get("kind")) == "live-check",
-        had_parts=bool(open_parts) or any(_parent(e) == n for e in gone),
+        live_check=kind == "live-check",
+        had_parts=bool(open_parts) or n in at.had,
     )
 
 

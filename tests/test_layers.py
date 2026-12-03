@@ -342,3 +342,47 @@ def test_a_reviewer_member_is_told_once_which_of_the_persons_and_the_repos_rules
         text.index("## This repo's rules"),
     ]
     assert order == sorted(order)
+
+
+def test_told_keeps_each_part_by_source_beside_the_joined_text(tmp_path, monkeypatch):
+    """`told` (§4.3 `start_parts`, TD-1017): the joined text is the package's then each layer's under its head,
+    as `addition` joins them; the parts carry each source — a followed layer at its pin — and the package's is
+    `alone` with no layer set. A layer set with no such file is no part, and the package's is not alone; with no
+    agent-cadence to list them the parts are None and the text names the lack."""
+    followed, own, bare = tmp_path / "theirs", tmp_path / "mine", tmp_path / "bare"
+    pin = _layer_repo(followed, {"entry.md": "theirs entry\n"})
+    _layer_repo(own, {"entry.md": "mine entry\n"})
+    _layer_repo(bare, {"work.md": "only work\n"})
+    found = [
+        layers.Layer(root=followed, kind="followed", ref=pin, commit=pin[:7]),
+        layers.Layer(root=own, kind="own", ref=None, commit="abc1234ffff"),
+    ]
+    monkeypatch.setattr(layers, "listing", lambda where, src: list(found))
+    package = repoconfig.entry_text("app", "debt", "medium", "docs/ledger")
+    text, parts = layers.told(package, "entry.md", tmp_path, [])
+    assert text == repoconfig.entry_text(
+        "app", "debt", "medium", "docs/ledger", added=layers.addition("entry.md", tmp_path, [])
+    )
+    assert parts == [
+        {"source": "package", "text": package},
+        {"source": "layer", "path": f"{followed}/shiftlead/entry.md", "commit": pin, "root": str(followed),
+         "text": "theirs entry"},
+        {"source": "layer", "path": f"{own}/shiftlead/entry.md", "commit": "abc1234ffff", "root": str(own),
+         "text": "mine entry"},
+    ]  # fmt: skip
+    monkeypatch.setattr(
+        layers, "listing", lambda where, src: [layers.Layer(root=bare, kind="own", ref=None, commit="1")]
+    )
+    assert layers.told(package, "entry.md", tmp_path, []) == (package, [{"source": "package", "text": package}])
+    monkeypatch.setattr(layers, "listing", lambda where, src: [])
+    assert layers.told(package, "entry.md", tmp_path, []) == (
+        package,
+        [{"source": "package", "text": package, "alone": True}],
+    )
+
+    def none_here(where, src):
+        raise layers.NoSource(layers.NO_SOURCE)
+
+    monkeypatch.setattr(layers, "listing", none_here)
+    text, parts = layers.told(package, "entry.md", tmp_path, [])
+    assert parts is None and text == f"{package}\n\n— {layers.NO_SOURCE}: your own additions are not read —"

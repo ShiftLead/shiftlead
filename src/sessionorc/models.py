@@ -232,7 +232,7 @@ HOME_OWNED = frozenset(
 )
 IDENTITY = frozenset({
     "id", "name", "kind", "adapter", "dir", "profile", "repo", "worktree", "adapter_id", "transcript", "created",
-    "host", "start_context", "model_file", "scratch", "log",
+    "host", "start_context", "start_parts", "model_file", "scratch", "log",
 })  # fmt: skip
 
 # Urgent-first order (design §4.5). Lower sorts first. `unreachable` is placed by the UI
@@ -1336,6 +1336,11 @@ class Session:
     # conversation — a resume carries it whether or not it says so — so a page can show what the
     # session was told beside the person's own words (§4.5a **told at start** row). None: there is none.
     start_context: str | None = None
+    # Its parts by source (design §4.3 `start_parts`, TD-1017): `[{source: package|layer, text, path, commit,
+    # root}]`, the package's `alone` when no layer was set — the joined text above is what the session holds, and
+    # these only head it on the told-at-start row. None: a record from before, or a start context of one source
+    # nobody split (a moved brief), which the row draws whole.
+    start_parts: list[dict[str, Any]] | None = None
     # The brief, typed and never passed (design §4.1 *No prose in the argv*, TD-339): the first prompt
     # the adapter handed back (`LaunchSpec.first_prompt`) rather than put in the argv, kept until the
     # host agent has typed it at the record's first hook-reported `idle` (`first_prompt_sent_at`), or a
