@@ -6,28 +6,15 @@
  "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-03T05:01:05Z",
+ "entered_at": "2026-12-03T13:39:45Z",
  "counts": {},
  "moves": 0,
- "offers": 2,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Back to Build": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "f21d8f41e0d6",
-  "ask": "Two sessions in a row were lost on this entry, what next?",
-  "context": "The sessions holding it in the stage build ended or went silent twice.",
-  "answers": {
-   "Back to Build \u2014 a session starts this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T13:22:03Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Back to Build",
  "verdicts": {},
  "history": [
   {
@@ -121,6 +108,15 @@
    "by": "home",
    "reason": "to-person",
    "at": "2026-12-03T13:22:03Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Back to Build",
+   "by": "paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-03T13:39:45Z"
   }
  ],
  "intent": null,
@@ -141,5 +137,6 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "gate_after_merge": false
+ "gate_after_merge": false,
+ "merging": null
 }
