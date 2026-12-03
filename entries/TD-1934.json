@@ -2,17 +2,17 @@
  "id": "TD-1934",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-1934",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-1934",
  "pr": 5164,
- "entered_at": "2026-12-03T19:17:58Z",
+ "entered_at": "2026-12-03T19:22:50Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f3fa329a964ba47aecd922652594d7cb35936eaf",
+   "head": "e4b884ed8856f1f62a1ab237672e56f60337c8c8",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T19:17:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at e4b884ed8. 5 findings, 1 blocking. The earlier review's 9 findings read as addressed; tests/test_director_work.py passes (24). BLOCKING 1. A director `ask` is not drawn where \u00a74.5 screen 6 and this entry's Fix say (4.5-ui.md \"The director's mail to the person\": ask, recommend and fyi/watch alike go on the card the first --about names; a board key on the line's card; a PR on its entry's card, else the PR's loose card; a gap key on none). `director_home` and `director_joins` act only on shows in {fyi, watch, recommend}; an ask takes the ordinary mail road. Probed with `queue.item_home` (needs=True): an ask about `shiftlead#4081`, a PR naming an open entry, goes to the Inbox (`only_pr` matches only `#n`), though an fyi about the same ref lands on the card; an ask about `board:<key>` whose line is on a card goes to the Inbox, also after `director_joins`; a gap ask (`shiftlead#gap:x`) whose text names TD-009 is drawn on TD-009's card (tied by words). These are the director's counted decisions and \"File this?\" questions. TD-1934 is archived Resolved and docs/history/TD-1934.md says the drawing is built. Home a director ask by its first --about (never by its words) and test the three cases. NOT BLOCKING 2. Closing reads the cached reading while the send is checked live. `director_work.ref_open` answers False (closed) for an entry id or PR number the repo's reading does not list yet, so an fyi, watch (or board-line recommend, if the reading lags) about something just filed or opened passes the live read and is closed `refs_closed` at the next tick. `refs_closed([\"shiftlead#TD-5\"])` and `[\"shiftlead#9\"]` against a reading taken before them both return True; the PR reading can be 300 s old (REPOS_EVERY). Close only from a reading newer than the send, or one that has once listed the ref. 3. The watch digest stored at a fill is the one taken when the due was first set: `same()` leaves `seen` out and `_seat_due` returns the standing `s.seat_due`, which `_fill` writes into `watch_seen.digest`. A watch due that waited (seat still running, held, paused) stamps an old digest, so the next interval fills again with nothing changed since that fill (\u00a74.9b \"only when what it watches has changed since that fill\"). 4. A director reply with no addressee skips the checks: `_director_checks` sees `to` empty and returns before `_msg` defaults the addressee to the replied entry's sender, so `ao msg --reply-to <a person's message> \"...\"` reaches the person with work on with no --about and no live read, while the same send naming `person` is refused (and with two --about it is refused as \"not a send to the person\"). 5. Tests: with the `new.watch_seen = ...` stamp in `_fill`, the `new.watch_seen = s.watch_seen` carry in `_replay`, and the person's-session-note return in `_watch_cause` all replaced by `pass`, the 24 tests still pass. \"At once on a person's session's note\" is named in Done when and has no test; without the stamp or carry the director would be due at once after every fill.",
+   "by": "ao-shiftlead-review-td-1934",
+   "to": "build",
+   "head": "e4b884ed8856f1f62a1ab237672e56f60337c8c8",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-1934",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T19:18:12Z",
+    "ended": "2026-12-03T19:22:50Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3916792,
+      "cache_write": 200844,
+      "input": 48,
+      "output": 28073,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8675
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 32,
+      "output": 23782,
+      "cache_read": 2191143,
+      "cache_write": 186469,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.422
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T19:22:50Z"
   }
  ],
  "intent": null,
