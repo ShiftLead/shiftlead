@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import inspect
 import re
+from typing import Protocol
 
 import pytest
 from design_doc import section
@@ -127,3 +128,20 @@ def test_every_declared_attribute_exists(name):
         name in getattr(cls, "__annotations__", {}) or (hasattr(cls, name) and not callable(getattr(cls, name)))
         for cls in CLASSES
     ), f"§4.3 declares the attribute {name}, which no adapter and not the protocol has"
+
+
+def _protocol_members() -> set[str]:
+    """Every member the `Adapter` protocol declares, in code or in its comment's list of optional ones."""
+    src = inspect.getsource(adapters.Adapter)
+    listed = set(re.findall(r"^    #   (\w+)[(:]", src, re.M))
+    own = {n for n in vars(adapters.Adapter) if not n.startswith("_")} | set(adapters.Adapter.__annotations__)
+    return (listed | own | set(adapters.OPTIONAL_METHODS)) - {n for n in vars(Protocol)}
+
+
+def test_the_protocols_members_are_all_in_the_block():
+    # the other direction (TD-2475 review): a member an adapter's author is told of only in `adapters.py` is one the
+    # section they build from leaves out
+    members = _protocol_members()
+    assert {"explain", "spend", "rule_matches", "cadence_hook_line"} <= members, "the protocol's list was not read"
+    missing = sorted(members - set(METHODS) - set(ATTRS))
+    assert not missing, f"§4.3's block leaves out the protocol's {missing}"
