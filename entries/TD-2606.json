@@ -164,21 +164,8 @@
    "at": "2026-12-03T20:39:18Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Its pull request merged but the entry is still open, what next?",
-  "context": "Pull request 5171 merged and did not archive this entry.",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T20:39:18Z",
-  "nonce": "24fd2000ad02",
-  "after_merge": true
- },
- "closed_at": null,
+ "intent": null,
+ "closed_at": "2026-12-03T20:41:03Z",
  "spent_before": {
   "ao-shiftlead-design-td-2606": {},
   "ao-shiftlead-build-td-2606": {},
