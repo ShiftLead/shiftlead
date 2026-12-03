@@ -2,17 +2,17 @@
  "id": "TD-2469",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2469",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2469",
  "pr": 5161,
- "entered_at": "2026-12-03T18:06:37Z",
+ "entered_at": "2026-12-03T18:09:36Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ad64ac1a78bc746a388a39fee674df46fe94e307",
+   "head": "3954d3d4f3908af9dff18dadb04051b85a653349",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T18:06:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3954d3d4f. The count and sole-writer sentences are gone, tests/test_design_doc.py passes (7), and the writers listed match the code, with these exceptions. 1 (blocking). A writer is missing from \u00a75's list: `ao switch-over undo` (\u00a74.9e *Going back*; src/shiftlead/switchover_move.py `undo`, line 1249 on). It copies the backup's settings.yml back over the home's (every key), removes the file where the backup held none, and strips the `cut_over` marker. The bullet says \"Its writers, and the keys each writes\" and the history line says each writer is listed, but undo is in neither, nor in settings.py's module text. Add it. While there: \"It carries no comments, and every write below rewrites it whole\" is not true of undo (restores the person's file, comments and all) or of the window's marker step (`marker`, line 804: keeps the other lines as written), so qualify it. 2. The `login_account` bullet says \"when a login's last sign-in leaves an account\". The code (agent_logins.py rpc_login_account, `left not in logins.live_keys(d)`) and \u00a74.2b mean an account's last login joining another account. Say that. 3. New sentence: \"A hand edit of any key is read on the next tick, and a call's write keeps it, reading the file before it rewrites it\". Not so for an edit that leaves the file unparseable: set_settings and set_reach read with `settings.load()`, which answers {} for a broken file, then `save` overwrites it, so the hand's `permissions`, `scale`, `director` and the rest are lost. Qualify it (a hand edit that parses). 4. settings.py's module text sums up the writers and ends \"the person's hand the rest\", but leaves out login_account's reserve move (and `repos.<repo>.builtins` among the Built-in seats page's keys). Name them or only point to \u00a75's list.",
+   "by": "ao-shiftlead-review-td-2469",
+   "to": "build",
+   "head": "3954d3d4f3908af9dff18dadb04051b85a653349",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2469",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T18:07:58Z",
+    "ended": "2026-12-03T18:09:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 742830,
+      "cache_write": 99355,
+      "input": 18,
+      "output": 7335,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6194
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 9018,
+      "cache_read": 1040050,
+      "cache_write": 110970,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7421
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T18:09:36Z"
   }
  ],
  "intent": null,
