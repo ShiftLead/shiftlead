@@ -2,18 +2,19 @@
  "id": "TD-662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-662",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-662",
  "pr": 5138,
- "entered_at": "2026-12-03T17:01:24Z",
+ "entered_at": "2026-12-03T17:14:25Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 2,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "eabac9f4e3d3b187e909d2f000379e0d28b950c2",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "eabac9f4e3d3b187e909d2f000379e0d28b950c2",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -308,6 +314,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T17:01:24Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at eabac9f4. Changes wanted: 2 findings, 1 blocking. Read by refs, no code run. 1. BLOCKING. The Director card cannot save a repo's level pick on its own. In settings.html the per-repo select (class setdirlevel) has no name attribute. app.js's Save row reads a card's state as [...f.elements].filter((el) => el.name), so a change to that select leaves the state equal to what was drawn: Save stays disabled and Cancel hidden. No other handler names setdirlevel or setdirrepo (the unnamed sweep, pull and sync ticks each save on their own press; this select does not). So the person picks a level for a repo and cannot save it, unless they also change the org's level or groom every in the same edit. The card is the only control that writes repos.<repo>.director.level, and the Done when asks that the level is set per repo. The tests miss it: test_the_director_card_is_drawn_and_its_save_writes_both_keys posts to /api/settings/director itself and never drives the form. Cure: give the select a name (the forms.director reader keys on the classes, so any name does), and check the press in a browser on a scratch home (look_home.py), as 4.9b asks of a UI change. 2. Non-blocking. A prompt's level reads the member's record's repo alone, and names it differently from the rest. agent_hook._answered_by_director and the prompt branch of _director_reads use s.repo only; a record with no repo (an unattended session started in a checkout with no worktree) gets the org's level and no preferences path though its directory is a repo with an override, while its mail is stamped by repo-else-dir (_record_repo). The new hook test sets agent.sessions[w].repo by hand to get the override. Also agent_hook names the repo by its directory's last component, _director_reads and the mail stamp by the registry's name, and the card writes the override under the directory's name: for a repo registered under another name (TD-1509) the line, the row and the saved key can disagree. Cure: resolve the member's repo with queue.record_repo in both places, and key the card's picks by the same name. The earlier review's four non-blocking findings at this head still stand as it wrote them; I count none of them here.",
+   "by": "ao-shiftlead-protected-read-td-662",
+   "to": "build",
+   "head": "eabac9f4e3d3b187e909d2f000379e0d28b950c2",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.335 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-03T17:10:08Z",
+    "ended": "2026-12-03T17:14:25Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2765824,
+      "cache_write": 146186,
+      "input": 44,
+      "output": 17941,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5127
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-03T17:14:25Z"
   }
  ],
  "intent": null,
