@@ -2,17 +2,18 @@
  "id": "TD-2437",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2437",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2437",
  "pr": 5035,
- "entered_at": "2026-12-04T19:46:12Z",
+ "entered_at": "2026-12-04T19:49:06Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4d38f4ac3e33dd16e4b50e5146ea9537ecbea5bb",
+   "head": "30c6c2c53cca757a3fa5ae73fb8a4be7d594ff85",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -210,6 +211,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:46:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 30c6c2c53cca757a3fa5ae73fb8a4be7d594ff85. Ready: the three findings of the 4d38f4a review are fixed; \u00a74.8's icon, message and context-bound lists and \u00a76 rule 5 match PRESETS; the glossary names all ten and I found no other partial built-in list in the documents searched. tests/test_role_lists.py: 6 pass at head, 6 fail on the base docs; test_ledger.py passes; cadence/precheck green. 1 finding, non-blocking: the PR body predates the last commit \u2014 it omits \u00a74.8's three lists, the \u00a76 rule 5 edit and its history lines; update it if the squash message is taken from it.",
+   "by": "ao-shiftlead-review-td-2437",
+   "to": "protected-read",
+   "head": "30c6c2c53cca757a3fa5ae73fb8a4be7d594ff85",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2437",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:47:13Z",
+    "ended": "2026-12-04T19:49:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 440990,
+      "cache_write": 70766,
+      "input": 14,
+      "output": 3516,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4064
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 7898,
+      "cache_read": 673151,
+      "cache_write": 89431,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5714
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:49:06Z"
   }
  ],
  "intent": null,
