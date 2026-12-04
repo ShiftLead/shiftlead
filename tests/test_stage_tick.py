@@ -262,6 +262,22 @@ def test_a_team_launches_from_the_flow_the_pass_runs(
     assert alone.briefs is None and alone.spent is None, "nor reads a brief to hash (TD-2158)"
 
 
+@pytest.mark.unit
+def test_a_team_the_org_lacks_still_closes_its_finished_sessions(root: Path) -> None:
+    """TD-2627: the reach for a team the org does not define carries `finish`, so a finished holder is read and
+    closed (§4.9c act 5 *A finished session is closed too*)."""
+    seen: list[tuple[str, dict[str, Any]]] = []
+
+    def call(method: str, **kw: Any) -> dict[str, Any]:
+        seen.append((method, kw))
+        return {"state": "idle", "unattended": True, "since": "2026-11-30T10:00:00Z"} if method == "get" else {}
+
+    org = type("Org", (), {"teams": {}})()
+    alone = stage_tick._reach(call, root, TEAM, "h", Kept(), "u", lambda: org, {})
+    assert alone.finish is not None and alone.finish("s1", "2026-11-30T10:00:00Z||")
+    assert [(m, kw["id"]) for m, kw in seen] == [("get", "s1"), ("close", "s1")]
+
+
 # -- the built-in seats' jobs (TD-2053) -------------------------------------------------------------------------------
 
 

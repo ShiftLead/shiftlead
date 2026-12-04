@@ -297,6 +297,28 @@ def reach(monkeypatch: pytest.MonkeyPatch, call: Calls, *, started: bool = True,
     return stage_pass.reach_for(call, object(), team, {}, lambda *a: None, lambda *a: None, host="", here="h")
 
 
+class Resting:
+    """A host agent's `call` that answers `get` with an unattended session resting since `since`, and records each
+    method and its arguments."""
+
+    def __init__(self, since: str = "2026-11-30T10:00:00Z") -> None:
+        self.since, self.seen = since, []
+
+    def __call__(self, method: str, **kw: Any) -> dict[str, Any]:
+        self.seen.append((method, kw))
+        return {"state": "idle", "unattended": True, "since": self.since} if method == "get" else {}
+
+
+def test_the_built_reach_closes_a_finished_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TD-2627: the reach the home builds carries `finish`, so a finished session that rested is read and closed; a
+    `None` would close nothing, silently (§4.9c act 5 *A finished session is closed too*)."""
+    call = Resting()
+    got = reach(monkeypatch, call)  # type: ignore[arg-type]
+    assert got.finish is not None and got.finish("s1", "2026-11-30T10:00:00Z||")
+    assert [(m, kw["id"]) for m, kw in call.seen] == [("get", "s1"), ("close", "s1")]
+    assert call.seen[1][1]["closer"]["why"] == stage_start.FINISHED
+
+
 def test_a_start_creates_the_session_and_names_its_holder(monkeypatch: pytest.MonkeyPatch) -> None:
     call = Calls()
     assert reach(monkeypatch, call).start("build", Work("TD-7")) == "build-td-7"
@@ -583,6 +605,26 @@ def test_unreadable_records_take_no_act_and_keep_the_last_passs_sightings(store,
     world = World()
     got = stage_pass.team_pass(store, repo_facts(store, row()), no_sessions(), world.reach, local="h", before=("a",))
     assert got == stage_pass.TeamPass(seen=("a",), read=False) and world.ended == []
+
+
+def test_unreadable_records_hand_on_the_last_passs_rests(store, monkeypatch):
+    """TD-2627: a pass that cannot read the records hands the rests it was given to the next, so no rest starts over."""
+
+    def broken() -> dict[str, Any]:
+        raise StateError("origin did not answer")
+
+    monkeypatch.setattr(store, "entries", broken)
+    rested = {"b": "2026-11-30T10:00:00Z||"}
+    got = stage_pass.team_pass(store, repo_facts(store, row()), no_sessions(), World().reach, local="h", rested=rested)
+    assert got.finished == rested and not got.read
+
+
+def test_a_moved_flow_copy_hands_on_the_last_passs_rests(store):
+    rested = {"b": "2026-11-30T10:00:00Z||"}
+    got = stage_pass.team_pass(
+        store, repo_facts(store, row()), no_sessions(), World().reach, local="h", rested=rested, kept="name: other\n"
+    )
+    assert got.finished == rested and not got.read
 
 
 def test_the_flow_copy_is_stored_once_the_records_are_read(store, read_as_given):
