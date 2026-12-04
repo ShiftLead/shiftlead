@@ -594,7 +594,7 @@ class WakeMixin:
         at, fresh = weighed["at"], weighed["fresh"]
         if fresh and mail.decided_through(s, fresh[-1]):
             return False  # a `wait` took this mail while the line typed: charged once, by it
-        if not fresh and not mail._after_read_and_refill(s, at):
+        if not fresh and not mail.after_read_and_refill(s, at):
             return False  # read, or refilled, while the line typed: the ring again was answered
         decision = {
             "at": at.isoformat(timespec="microseconds"),

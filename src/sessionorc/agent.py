@@ -100,6 +100,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     DISK_ACTS,  # noqa: F401
     DISPATCH_POLL,  # noqa: F401
     DISPATCH_SLOW,  # noqa: F401
+    DOORBELL_RETRY,  # noqa: F401
     DOORBELL_TRIES,  # noqa: F401
     ENTRY_PRIORITIES,  # noqa: F401
     ENTRY_TYPES,  # noqa: F401

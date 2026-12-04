@@ -202,11 +202,11 @@ async def test_a_persons_message_rung_in_the_refills_own_second_and_answered_unr
 def test_times_are_read_parsed_a_read_to_its_second_and_a_refill_at_full_precision():
     s = Session(id=SID, name="w", kind="interactive", adapter="fake", dir="/x/w")
     s.last_read_at = "2026-12-01T10:00:00Z"
-    assert not mail._after_read_and_refill(s, "2026-12-01T10:00:00.900000+00:00"), "a read in the ring's own second"
-    assert mail._after_read_and_refill(s, "2026-12-01T10:00:01.000001+00:00")
+    assert not mail.after_read_and_refill(s, "2026-12-01T10:00:00.900000+00:00"), "a read in the ring's own second"
+    assert mail.after_read_and_refill(s, "2026-12-01T10:00:01.000001+00:00")
     s.last_read_at, s.wake_refilled_at = None, "2026-12-01T10:00:00.200000+00:00"
-    assert mail._after_read_and_refill(s, "2026-12-01T10:00:00.500000+00:00"), "a ring in the refill's second counts"
-    assert not mail._after_read_and_refill(s, "2026-12-01T10:00:00.100000+00:00")
+    assert mail.after_read_and_refill(s, "2026-12-01T10:00:00.500000+00:00"), "a ring in the refill's second counts"
+    assert not mail.after_read_and_refill(s, "2026-12-01T10:00:00.100000+00:00")
     # the newest ring by its time, never its place: a `wait`'s wake committed after a ring stamped earlier
     s.wake_refilled_at = None
     s.last_read_at = "2026-12-01T10:00:05Z"

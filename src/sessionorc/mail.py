@@ -1074,7 +1074,7 @@ def _instant(at: Any) -> datetime | None:
     return got if got.tzinfo else got.replace(tzinfo=UTC)
 
 
-def _after_read_and_refill(s: Session, at: Any) -> bool:
+def after_read_and_refill(s: Session, at: Any) -> bool:
     """Whether the instant `at` is later than both the record's `last_read_at` and its `wake_refilled_at` (design
     §4.10 *What survives a restart and a dropped link*, TD-2592): against `last_read_at`, stamped in whole seconds,
     `at` is taken to its whole second, so a read in its own second counts as after it; against `wake_refilled_at`,
@@ -1093,7 +1093,7 @@ def doorbell_run(s: Session) -> list[datetime]:
     """The doorbell's run, read from the record (design §4.10, TD-2592): the parsed times of the `via: doorbell`
     wakes later than both `last_read_at` and `wake_refilled_at`, oldest first. `DOORBELL_HELD` of them hold the
     bell; one of them, with unread mail the watermark has passed, rings it again."""
-    run = [w.get("at") for w in s.wakes if w.get("via") == "doorbell" and _after_read_and_refill(s, w.get("at"))]
+    run = [w.get("at") for w in s.wakes if w.get("via") == "doorbell" and after_read_and_refill(s, w.get("at"))]
     return sorted(t for t in map(_instant, run) if t is not None)
 
 
@@ -1105,7 +1105,7 @@ def ring_again_due(s: Session) -> bool:
     if not any(not e.read_at and e.id not in fresh for e in s.inbox):
         return False
     rings = [t for t in map(_instant, (w.get("at") for w in s.wakes if w.get("via") == "doorbell")) if t]
-    return bool(rings) and _after_read_and_refill(s, max(rings))
+    return bool(rings) and after_read_and_refill(s, max(rings))
 
 
 def decided_through(s: Session, entry: MailEntry) -> bool:
