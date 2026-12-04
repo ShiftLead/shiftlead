@@ -2,17 +2,18 @@
  "id": "TD-2649",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2649",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2649",
  "pr": 5266,
- "entered_at": "2026-12-04T08:03:35Z",
+ "entered_at": "2026-12-04T08:06:47Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "fc08f4e456758185cc156b524cb0c6dcc8bf96fa",
+   "head": "2207f4ad2fdeb625dac9cc854c320c984299a493",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:03:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 2207f4ad2. Ready: goal 13 now states only what volatile and local do (checked against cards.host_volatile, containers.decide, uiconf.editor_link and record_editor), and nothing in src/ refuses a start on volatile. Precheck green. One minor finding, not blocking: goal 13 and the synopsis ground the no-refusal on the host picked at + New team, but a team moved at the cut-over was never made there; its host came from its definition, place:, or by default the home that registers the repo (4.9d 'What the cut-over's move must produce', 4.9 'Where a repo's team lands'). The history line says this; goal 13 could add 'or, for a team moved at the cut-over, the host its definition gave it', and the synopsis the same in plain words.",
+   "by": "ao-shiftlead-first-read-td-2649",
+   "to": "second-read",
+   "head": "2207f4ad2fdeb625dac9cc854c320c984299a493",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2649",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:05:11Z",
+    "ended": "2026-12-04T08:06:47Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 383641,
+      "cache_write": 80616,
+      "input": 12,
+      "output": 2891,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4282
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 8842,
+      "cache_read": 859921,
+      "cache_write": 88523,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6145
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:06:47Z"
   }
  ],
  "intent": null,
