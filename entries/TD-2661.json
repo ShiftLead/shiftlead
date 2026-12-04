@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "design",
- "holder": null,
+ "holder": "ao-shiftlead-design-td-2661",
  "branch": "design-td-2661",
  "pr": 5287,
  "entered_at": "2026-12-04T11:10:57Z",
@@ -12,7 +12,7 @@
   "first-read:changes-wanted": 2
  },
  "moves": 4,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -212,14 +212,14 @@
  "spent_before": {
   "ao-shiftlead-design-td-2661": {
    "claude-opus-5-5": {
-    "input": 102,
-    "output": 18996,
-    "cache_read": 4513572,
-    "cache_write": 90841,
-    "turns": 49,
+    "input": 204,
+    "output": 42556,
+    "cache_read": 9140743,
+    "cache_write": 187849,
+    "turns": 96,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 2.0098
+     "\u2248$": 4.1829
     }
    }
   },
