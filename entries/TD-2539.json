@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2539",
+ "holder": null,
  "branch": "build-td-2539",
  "pr": 5268,
  "entered_at": "2026-12-04T09:10:21Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "3bd3b2fc680fb23764b413a79dcc8f811bba5905",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3bd3b2fc680fb23764b413a79dcc8f811bba5905",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -363,6 +368,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:10:21Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 3bd3b2fc680fb23764b413a79dcc8f811bba5905. Ready: the entry's Done when is met. After the cut-over a decided line nobody holds is read against the stage pass's last reading of its job and reported past the 60-minute wait with its reason (no_team, review, cannot_run, merging, next, or the holding or running job session as actor); a job waiting on the person and a repo no pass has read are not reported, as 4.9e now says. I followed the reading end to end (board_waits, RepoPass.board_waits, _stage_repo and _unteamed_waits, _job_order, the Inbox words and stuck_cut) and the repo name, line key and holder address agree at each hand-over. 135 tests pass at this head in a scratch clone (test_first_shape_stuck, test_stage_job_tick, test_stage_tick, test_stuck); cadence/precheck is green on it. Three minor findings, none blocking. 1. agent_stage._unteamed_waits calls unteamed_waits for every registered repo no team names on every pass, even one with no decided line, and each call is StageStore.jobs(), a git ls-remote of origin (60 s timeout). They run one after another and are awaited before the teams' passes start, so a slow or unreachable origin of an unteamed repo delays every team's stage pass, and a repo with no origin logs a traceback each minute. Skipping a repo whose orders hold no board: line would remove it. 2. Confirmed from the earlier read: in stage_tick._jobs an org.yml that does not load leaves started empty, so every open line with no holder reads no_team and the person is told no team of the repo is started while one is. 3. Confirmed from the earlier read: a team-named repo whose pull request reading is missing or failed gets no job pass (job_readings returns nothing, run returns before _jobs), so its reading stays the last one, and after a host agent restart none of its lines is reported while that lasts; 4.9e's 'a pass that could not read the job records keeping the last' does not cover this case, which the unteamed path was cured of.",
+   "by": "ao-shiftlead-protected-read-td-2539",
+   "to": "merge",
+   "head": "3bd3b2fc680fb23764b413a79dcc8f811bba5905",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2539",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:10:39Z",
+    "ended": "2026-12-04T09:15:38Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3578744,
+      "cache_write": 160684,
+      "input": 52,
+      "output": 18181,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0179
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:15:38Z"
   }
  ],
  "intent": null,
@@ -408,5 +454,10 @@
   "ao-shiftlead-protected-read-td-2539": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3bd3b2fc680fb23764b413a79dcc8f811bba5905",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
