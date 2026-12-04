@@ -2,20 +2,20 @@
  "id": "TD-2644",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2644",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-2644",
  "pr": 5241,
- "entered_at": "2026-12-04T06:56:57Z",
+ "entered_at": "2026-12-04T07:46:43Z",
  "counts": {
-  "design:work-pushed": 3,
+  "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -457,6 +457,77 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T06:56:57Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "Both first-read findings answered at 9d069920c: decide is not yet designed (\u00a74.9b, \u00a74.4, history, synopsis), its open piece noted on TD-1910's Log; TD-663 Log note adds \u00a74.8 and \u00a74.9 marks. Precheck green.",
+   "by": "ao-shiftlead-design-td-2644",
+   "to": "first-read",
+   "head": "9d069920ce17d0395eefecb5bd8fa56b96669c22",
+   "run": {
+    "session": "ao-shiftlead-design-td-2644",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:29:34Z",
+    "ended": "2026-12-04T07:46:43Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1764738,
+      "cache_write": 62156,
+      "input": 50,
+      "output": 7185,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9941
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 362,
+      "output": 61698,
+      "cache_read": 17138343,
+      "cache_write": 302362,
+      "turns": 170,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.082
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 78,
+      "output": 19960,
+      "cache_read": 1925883,
+      "cache_write": 279013,
+      "turns": 39,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.701
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:46:43Z"
   }
  ],
  "intent": null,
