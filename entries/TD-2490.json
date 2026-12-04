@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2490",
+ "holder": null,
  "branch": "build-td-2490",
  "pr": 5192,
  "entered_at": "2026-12-04T00:14:39Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "dec728f348381e73988946ed83fb8d956d6b7342",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "dec728f348381e73988946ed83fb8d956d6b7342",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T00:14:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at dec728f34 by refs (no code run; precheck green on this head, 11320 passed). The code does what design 4.4 'A call whose client has gone' and the entry say: _answer runs each call as a task and polls POLLHUP every DISPATCH_POLL, so a half-close is still answered; a gone client's handler returns and its finally frees the connection; identity.READS are cancelled (I read the handlers behind them: usage, gate, sweep_switch, tools, last_login, repos, queue, disk, seats write nothing, and wait/pr_wait never reach _answer); any other call runs on in _bg with its end, raise and 60 s pending line logged; the _id_conns guard stops a freed connection keeping a classification. Checked and found sound: a stop still ends (serve closes every writer, so _peer_gone reads true and wait_closed waits on transports only; a let-go act is cancelled at loop teardown as the handler's was before); a request pipelined behind a call whose client went was dropped before too (the reply's write failed); the promote's run includes 'ao service install', so the unit's LimitNOFILE is rewritten by the promote itself; TD-2737's claims hold (_await_permission's 600 s default, send not in modes.BLOCKING, the journal grep matches the line's words). TD-2490's Done when (a day live, the parked call named and fixed) is not met by this PR and is carried openly to TD-2737, a live-check gated on event (live), as design 4.9b asks. One finding, not blocking: (1) docs/ledger/archive/TD-2490.md's Resolved line is bare, '**Resolved:** 2026-12-03', with no '(PR #5192)' and no pointer to what now carries the content (design 4.4 'A call whose client has gone', tests/test_agent_gone_client.py), which cadence 2.8 asks of an archived entry; the archive ran without --pr/--pointer. The review stage's two findings stand as it wrote them and I add nothing to them: _await_chain follows cr_await only, so it ends at a shield or task boundary, and TD-2515's Why still says the unit sets no LimitNOFILE (confirmed on main).",
+   "by": "ao-shiftlead-protected-read-td-2490",
+   "to": "merge",
+   "head": "dec728f348381e73988946ed83fb8d956d6b7342",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2490",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:15:23Z",
+    "ended": "2026-12-04T00:20:15Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1778462,
+      "cache_write": 137997,
+      "input": 32,
+      "output": 19128,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1613
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:20:15Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-2490": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "dec728f348381e73988946ed83fb8d956d6b7342",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
