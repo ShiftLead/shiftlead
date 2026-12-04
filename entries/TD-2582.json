@@ -2,22 +2,29 @@
  "id": "TD-2582",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2582",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2582-node-hold",
  "pr": 5336,
- "entered_at": "2026-12-04T17:53:12Z",
+ "entered_at": "2026-12-04T18:04:03Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "323986d97fb16bea3e4b7fe0801e726408c27209",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:53:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship (read at 323986d97): the Done-when holds. (1) Non-blocking, needs a rebase: the PR now conflicts with origin/main (#5326) in the imports of stage_audit_pass.py, stage_job_make.py and stage_make.py; with both sides' imports kept, the merged tree passed 508 tests in the touched files. (2) Nit: a team keeps one node_cannot_run mark, so if sonnet and then opus are refused and opus is later taken, the page's mark is removed while sonnet is still held, until sonnet is asked again. (3) Nit: the docstrings of node_cannot_run and set_node_cannot_run (team_show.py) still say only a list, flow or model change ends a mark; a launch the node takes now removes it.",
+   "by": "ao-shiftlead-review-td-2582",
+   "to": "protected-read",
+   "head": "323986d97fb16bea3e4b7fe0801e726408c27209",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2582",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:59:20Z",
+    "ended": "2026-12-04T18:04:03Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1704880,
+      "cache_write": 136962,
+      "input": 32,
+      "output": 15664,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0455
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:04:03Z"
   }
  ],
  "intent": null,
