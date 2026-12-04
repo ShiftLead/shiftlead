@@ -2,22 +2,29 @@
  "id": "TD-2579",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2579",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2579",
  "pr": 5332,
- "entered_at": "2026-12-04T17:26:03Z",
+ "entered_at": "2026-12-04T17:30:34Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "30ddee148b6d720b79108297c6a744083b172947",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:26:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 30ddee148. 3 findings, 1 blocking. 1 (blocking) A pull-request job now closes on the fresh by-number read, while the kept `prs` and `pr_orders` readings stay stale (REPOS_EVERY 300s, STAGE_EVERY 60s), so the next pass offers it again: a new session on a merged PR. Pass A: `_merging_read` reads #n merged, `seat_pass` closes `pr-n` (object-gone). Pass B: the record is closed, so `merging_prs` skips it and nothing is read by number; `rows_of(prs, wanted)` returns the stale open row, `live_keys` says live, `pr_objects` still takes it from the stale `pr_orders` (no open record names it), and `stage_job.choose` returns offer/new for a closed record. Reproduced at the head with `stage_job_tick.run` and test_stage_job_tick's helpers: pass A (rows merged, pr_orders naming #4, a merging pr-4 job) closes the record; pass B (rows stale open, same pr_orders) starts a session and writes it as holder of pr-4. This is the hazard the entry's Fix names (\"the row still reads open for a while, and an offer would start a session\"). Before this change the job stayed `merging` until the kept reading itself showed the merge. `test_a_job_the_home_merged_is_never_gated_again` runs only one pass, so it cannot see it. Wanted: the merged/closed reading must outlast the pass (e.g. keep the rows read merged/closed in `Kept` and overlay them, dropping their pr_orders, until the kept reading no longer shows them open; or do not close/re-offer while the kept reading shows it open), for sync/filing/lift/sweep/red jobs, with a test that runs a second pass on the same stale reading. Check the entry side on a second stale pass in that test too. 2 (non-blocking) \"A merge the home made is never gated again\" does not hold when the one by-number read fails: `pr_state_row` returns None (gh error or timeout, a GitLab MR `locked`), `with_merging` leaves the stale open row, and `stage_merge.run` / `stage_job_merge.run` gate it; if the gate's own reads then work, the `worktree` row fails and a refusal is counted, as before. A merging record whose PR could not be read could be treated as no reading (head not read), or the design sentence and Done-when claim narrowed. 3 (non-blocking) A failed fetch in `with_merging` returns None, which leaves every team's pass and both jobs' passes of the repo unread for that minute, with nothing logged: `_merging_read` drops `fetch_origin(...).why`, and `rows_of(None)` is silent. With origin unreachable but gh working this repeats every pass with no trace and no hour bound. Log the why.",
+   "by": "ao-shiftlead-review-td-2579",
+   "to": "build",
+   "head": "30ddee148b6d720b79108297c6a744083b172947",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2579",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:27:47Z",
+    "ended": "2026-12-04T17:30:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1074352,
+      "cache_write": 123308,
+      "input": 22,
+      "output": 11056,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8187
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T17:30:34Z"
   }
  ],
  "intent": null,
