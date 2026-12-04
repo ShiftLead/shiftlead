@@ -356,6 +356,9 @@ def test_the_call_routes_a_job_reference_to_the_job_end(monkeypatch, tmp_path):
         def __init__(self, root):
             pass
 
+        def locked(self):
+            return threading.RLock()
+
         def flow(self, team):
             return "format: 3\nname: t\nstages: []\n"
 

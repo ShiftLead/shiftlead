@@ -209,6 +209,9 @@ def test_the_call_routes_an_audit_reference_to_the_audit_end(monkeypatch, tmp_pa
         def __init__(self, root):
             pass
 
+        def locked(self):
+            return threading.RLock()
+
         def flow(self, team):
             return "format: 3\nname: t\nstages: []\n"
 
