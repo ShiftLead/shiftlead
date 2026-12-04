@@ -2676,7 +2676,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
       judges, and the log says *browser half skipped: run scripts/smoke.py --setup*.
-  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 but for the setting, its page and a standing wait's note, TD-2591 and TD-2590). A host runs at most **N** full test suites at a time.
+  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04 but for the setting and its page, TD-2591). A host runs at most **N** full test suites at a time.
   A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
   repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
   however it was started (`pytest -n 8` on one file is one). Anything smaller is none. The host agent starts and stops
@@ -2730,8 +2730,11 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     whose pin has no slots). A run is *waiting* only while a live `wait-<pid>` file names its pid or session id, and
     is ended after 60 minutes of it: the kill is *waited 60 minutes for a suite slot*, counts as no failure, and drops
     the run's file, so the run is started again, since a main run that ended and recorded nothing is never run again
-    on its commit. A wait that stands is told as any is (*A wait that stands is told*), so an hour on the row is never
-    unnoticed. The home's runs take slots as any precheck does; each has a limit of its own (TD-2577), and where no
+    on its commit. While a main run waits, its reading's checks read `pending`, *main waits for a suite slot*, in
+    place of *prechecking <sha7>* (`suite_wait` on the reading; the Inbox row's *· main waits for a suite slot — promotes
+    when green*), the run started again after an hour reading the same, so a wait that stands is told as any is (*A wait
+    that stands is told*), its `why` *checks on main are pending: main waits for a suite slot*, and an hour on the row is
+    never unnoticed. The home's runs take slots as any precheck does; each has a limit of its own (TD-2577), and where no
     scope can be made it reads the host agent's unit's instead, so it may get only `slot-0`, accepted. A run of 45
     minutes holding a slot (`CADENCE_SUITE_MAX`, for a repo that needs longer) is ended by `precheck.py`, its group
     killed, exit 124, nothing recorded; a nested run and one that opts out are not bounded by it, and a run by hand
@@ -2764,7 +2767,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     (TD-2314). Only when the checkout is the one thing in the way — status `absent`, no run file on the
     sha with a pid, no precheck of the repo going (main's or a PR's), live not main, nothing in flight, no hold, no failure blocking — is main's
     reading `unknown`, *precheck waits: <the tree's why>*, so a standing wait (*A wait that stands is
-    told*) names the checkout; any other reason keeps the reading it would have had (*prechecking <sha7>* while main's own run goes, *no cadence/precheck on <sha7>* while a PR's precheck goes, a hold's). It does not wait for the settle: a run takes minutes, and the settle runs beside it.
+    told*) names the checkout; any other reason keeps the reading it would have had (*prechecking <sha7>* while main's own run goes, *main waits for a suite slot* while it waits for one (*Suites at once*), *no cadence/precheck on <sha7>* while a PR's precheck goes, a hold's). It does not wait for the settle: a run takes minutes, and the settle runs beside it.
     **One at a time per repo**, the sync pass's run included (*Sync* step 4): a run starts only when
     neither the repo's `precheck.json` nor its `precheck-pr.json` shows a live one, the check and the
     start made under the agent's promote lock so the readings pass and the sync pass never both start;

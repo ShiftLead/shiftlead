@@ -141,3 +141,50 @@ def test_a_killed_runs_tree_is_dropped_from_the_precheck_dir(tmp_path, monkeypat
     assert not any(t.exists() for t in trees) and not (pre / f"precheck-{sha[:7]}-empty").exists() and keep.exists()
     listed = subprocess.run([*g, "worktree", "list"], capture_output=True, text=True).stdout
     assert "precheck-" not in listed
+
+
+def _main_reading(**kw) -> dict:
+    return {"main": "a" * 40, "live": "b" * 40, "tree": None, "precheck": "absent", "checks": "unknown", **kw}
+
+
+def test_a_main_run_waiting_for_a_slot_reads_so_in_place_of_prechecking(slots):
+    f = {**slots["run"](), "at": _at(5)}
+    promote._write(promote.repo_dir("r") / "precheck.json", f)
+    r = _main_reading(auto=True)
+    promote.precheck_on_main("/nonexistent", "r", r, NOW)
+    assert (r["checks"], r["checks_why"], r["suite_wait"]) == ("pending", "prechecking aaaaaaa", False)
+    slots["record"]("wait-1", f, NOW.timestamp())
+    r = _main_reading(auto=True)
+    promote.precheck_on_main("/nonexistent", "r", r, NOW)
+    assert (r["checks"], r["checks_why"], r["suite_wait"]) == ("pending", "main waits for a suite slot", True)
+    r["acts"] = promote.acts(r, NOW)
+    assert promote.acts_words(r["acts"]) == "main waits for a suite slot — promotes when green"
+
+
+def test_a_main_run_waiting_for_a_slot_past_two_hours_is_a_standing_wait_told(slots, monkeypatch):
+    """The run waits, is ended at the hour and started again, waits again: one wait throughout, and once it
+    has stood `PROMOTE_STALE` the readings' pass tells it once, naming the slot."""
+    monkeypatch.setattr(promote, "PRECHECK_GRACE", 0.2)
+    monkeypatch.setattr(promote, "drop_precheck_tree", lambda *a, **k: None)
+    t0 = NOW - timedelta(minutes=125)
+    clock = {"now": t0}
+
+    def started(at: datetime) -> dict:
+        f = {**slots["run"](), "at": at.isoformat()}
+        promote._write(promote.repo_dir("r") / "precheck.json", f)
+        slots["record"](f"wait-{f['pid']}", f, at.timestamp())  # it waits for a slot at once
+        return f
+
+    monkeypatch.setattr(promote, "start_precheck", lambda root, repo, sha: (started(clock["now"]), None))
+    started(t0)
+    told = []
+    for minutes in (0, 30, 61, 90, 122, 123):
+        clock["now"] = t0 + timedelta(minutes=minutes)
+        r = _main_reading(auto=True)
+        promote.precheck_on_main("/nonexistent", "r", r, clock["now"])
+        assert (r["checks"], r["checks_why"]) == ("pending", "main waits for a suite slot"), minutes
+        if text := promote._tell_stale("r", r, clock["now"]):
+            told.append((minutes, text))
+    why = "checks on main are pending: main waits for a suite slot"
+    assert told == [(122, f"auto promote of `r` has waited 2h 2m — {why}")]
+    assert promote.stale_words(r["stale"], clock["now"]).endswith(f"— {why}")

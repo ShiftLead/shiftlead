@@ -46,6 +46,7 @@ PROMOTE_BOUND = 1200.0  # a run past this is killed and failed (§6)
 PROMOTE_STALE = 7200.0  # a wait under `auto` past this is told (§6 *A wait that stands is told*, TD-2314)
 PRECHECK_BOUND = 1200.0  # a precheck on main's head past this is killed (§6 *The precheck on main*)
 SLOT_WAIT_BOUND = 3600.0  # a run waiting this long for a suite slot is ended as no failure (§6 *Suites at once*)
+SUITE_WAIT_WORDS = "main waits for a suite slot"  # in place of *prechecking <sha7>* (§6 *Suites at once*)
 PRECHECK_GRACE = 5.0  # seconds between the TERM to a precheck's group and the KILL
 SMOKE_BOUND = 600.0  # a smoke past this is killed and failed; from its start, the only clock (§6 *The smoke*)
 CHECK_TIMEOUT = 60.0
@@ -923,14 +924,17 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     (`tree` None), (3) holds, no hold stands and neither file shows a run going — where the checkout is the
     one thing in the way, the reading is `unknown`, *precheck waits: <the tree's why>* — the caller holds
     the agent's promote lock. A `pid: null` file is started again while its sha is main's head, dropped once not. Sets
-    `prechecking` (the sha) while main's run goes on its head,
+    `prechecking` (the sha) while main's run goes on its head — `suite_wait` True, and the checks' why
+    *main waits for a suite slot*, while that run waits for one (§6 *Suites at once*) —
     and `precheck_failed` `{sha, log, tail}` while a failed status stands on main's head."""
-    r["prechecking"], r["precheck_failed"] = None, None
+    r["prechecking"], r["precheck_failed"], r["suite_wait"] = None, None, False
     pre, sha = r.get("precheck"), r.get("main")
     if pre is None or not sha:
         return
     d = repo_dir(repo)
-    f = _past_bound(root, repo, "precheck", precheck_run(repo), now)
+    was = precheck_run(repo)
+    f = _past_bound(root, repo, "precheck", was, now)
+    slot_ended = f is None and was is not None  # ended after an hour's wait for a suite slot, to start again
     if f and f.get("pid") is not None and not _going(f) and "exit" not in f:
         f["exit"] = _exits.pop(f.get("pid"), None)  # None: not this home's child, or not seen ending
         f["last"] = (tail(f.get("log"), 1) or [""])[0]
@@ -946,7 +950,11 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
         return  # a status on the sha ends it, whatever the file says; `unread` starts nothing
     if f and f.get("sha") == sha and f.get("pid") is not None:
         if _going(f):
-            r["checks"], r["checks_why"], r["prechecking"] = "pending", f"prechecking {sha[:7]}", sha
+            # a run waiting for a suite slot says so in place of *prechecking* (§6 *Suites at once*), so a wait
+            # that stands is told with its reason (*A wait that stands is told*)
+            r["suite_wait"] = bound_state(f, now)[0] == "waiting"
+            what = SUITE_WAIT_WORDS if r["suite_wait"] else f"prechecking {sha[:7]}"
+            r["checks"], r["checks_why"], r["prechecking"] = "pending", what, sha
             return
         why = f"precheck on {sha[:7]} ended and recorded nothing"
         if isinstance(f.get("exit"), int):
@@ -971,7 +979,10 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     if started is None:
         r["checks"], r["checks_why"] = "unknown", why
         return
-    r["checks"], r["checks_why"], r["prechecking"] = "pending", f"prechecking {sha[:7]}", sha
+    # started again after an hour's wait for a slot: it waits still, so the reading says so from this pass on
+    r["suite_wait"] = slot_ended
+    what = SUITE_WAIT_WORDS if slot_ended else f"prechecking {sha[:7]}"
+    r["checks"], r["checks_why"], r["prechecking"] = "pending", what, sha
 
 
 def witness_main(
@@ -1046,7 +1057,8 @@ def acts(r: dict[str, Any], now: datetime) -> dict[str, Any] | None:
     if u is not None and u[0] != "checks":
         return None
     if u is not None and r.get("prechecking") == r.get("main"):
-        return {"prechecking": str(r["main"])[:7]}  # the home's own precheck runs on main's head (TD-1038)
+        a = {"prechecking": str(r["main"])[:7]}  # the home's own precheck runs on main's head (TD-1038)
+        return {**a, "suite_wait": True} if r.get("suite_wait") else a
     if u is not None:
         return {"checks": str(r.get("checks") or "unknown")}
     left = [
@@ -1155,7 +1167,8 @@ def acts_words(a: Any) -> str:
     if a.get("at"):
         return "promotes at the next tick"
     if a.get("prechecking"):
-        return f"prechecking {a['prechecking']} — promotes when green"
+        what = SUITE_WAIT_WORDS if a.get("suite_wait") else f"prechecking {a['prechecking']}"
+        return f"{what} — promotes when green"
     if a.get("checks"):
         return f"checks {a['checks']} — promotes when green"
     if a.get("waiting"):
