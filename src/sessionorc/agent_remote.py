@@ -1092,9 +1092,10 @@ class RemoteMixin:
                 continue
             rid = str(raw["id"])
             seen.add(rid)  # listed, whether or not it could be taken: a snapshot forgets only what it omits
+            carried = False  # a supersession taken: the new record holds the mail it carried, so its save syncs
             try:
                 if self._take_supersession(host, mine, rid, raw):
-                    pass  # a new session: taken whole, the records it replaced or continued dealt with
+                    carried = True  # a new session: taken whole, the records it replaced or continued dealt with
                 elif rid in mine:
                     try:
                         apply_node(mine[rid], raw)
@@ -1112,7 +1113,7 @@ class RemoteMixin:
                 log.warning("link from %s: could not take %s: %s", host, rid, e)
                 continue
             self._judge_ring_seen(f"{rid}@{host}", mine[rid])  # a ring's Stop, judged here (§4.10, TD-1079)
-            self._remote_store(host).save(mine[rid])
+            self._remote_store(host).save(mine[rid], sync=carried)
         if whole:
             for rid in [r for r in mine if r not in seen]:
                 self._forget_remote(host, rid)
@@ -1162,7 +1163,7 @@ class RemoteMixin:
                 # the home's field (§4.4a), as the graph addresses the successor — `_msg`'s forwarding
                 # walk reads it there; the node's own close of the old record arrives by report
                 old.superseded_by = self._address(new)
-                self._remote_store(host).save(old)
+                self._remote_store(host).save(old, sync=True)
         mine[rid] = new
         # the node's record is a new one too: what it was last told under this id was told to the
         # record it replaced, so the intent goes again whole — else a mark pushed to the old record

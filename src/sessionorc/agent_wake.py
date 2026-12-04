@@ -639,16 +639,17 @@ class WakeMixin:
         s.doorbell_held = None
         return True
 
-    def _refill(self, s: Session | None) -> None:
+    def _refill(self, s: Session | None, *, sync: bool = False) -> None:
         """A person's act toward `s` restores its wake budget in full (design §4.10 "Time and a
         person restore it"): a send or keys with no caller, a person's message, a decided
         permission. Never a session's traffic, never a person looking (`seen`, a panel read). It
-        lifts a held doorbell too (TD-347)."""
+        lifts a held doorbell too (TD-347). `sync` where the record holds mail just landed (a send's,
+        a `system` note's, TD-2597)."""
         if s is None:
             return
         self._bell_cleared(s)
         s.wake_refilled_at = datetime.now(UTC).isoformat(timespec="microseconds")
-        self._save(s)
+        self._save(s, sync=sync)
         self._poke_waits()
 
 
