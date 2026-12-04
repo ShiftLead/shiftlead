@@ -2,17 +2,17 @@
  "id": "TD-2597",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2597",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2597",
  "pr": 5335,
- "entered_at": "2026-12-04T17:56:35Z",
+ "entered_at": "2026-12-04T18:24:01Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -103,6 +103,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:56:35Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Review findings dealt with at 3409fd241: (1) tests now resume a record holding mail through _supersede, both under another id and under the same id, and observe the synced saves; the other carry roads are tested the same way: create's kept mail, the held seat's kept road (_schedule), rpc_seat_moved, and the home's take of a node's supersession (a report that carries nothing is checked unsynced). (2) Each write is recorded with the function that asked for the save, so the mover's and the failed fill's assertions name their own saves and _mark's saves no longer mask them. Removing any of the 14 sync=True / sync=carried flags makes a test fail. (3) A ledger note on TD-2639 says its build syncs the archive append, the file and its directory. Precheck green: 11638 passed.",
+   "by": "ao-shiftlead-build-td-2597",
+   "to": "review",
+   "head": "3409fd241ea3cc7b5e83cbd0b03770f4ec58bee1",
+   "run": {
+    "session": "ao-shiftlead-build-td-2597",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:03:36Z",
+    "ended": "2026-12-04T18:24:01Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2423266,
+      "cache_write": 90705,
+      "input": 54,
+      "output": 15614,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5228
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 130,
+      "output": 38514,
+      "cache_read": 7797662,
+      "cache_write": 150655,
+      "turns": 64,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5356
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:24:01Z"
   }
  ],
  "intent": null,
