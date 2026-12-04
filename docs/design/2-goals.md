@@ -45,11 +45,11 @@
     node that dials it (§4.4a). A host marked `volatile: true` sleeps with the lid: its sessions
     show `unreachable` (not `stalled?`) when its host agent stops answering, and that card sorts
     with `idle` rather than as an alert (§4.5); on a container node it also means one the person
-    stops, which the supervisor leaves as it was left (§4.4a). VS Code links take the local
-    `vscode://file/<path>` form where the UI's own host is marked `local: true` (§5), whatever
-    `volatile` says. Nothing refuses an unattended worker on a volatile host: a team works on a
-    node only where the org file's `place:` puts it (§4.9 *Where a repo's team lands*), so a
-    laptop holds a team's workers only by the person's own choice.
+    stops, which the supervisor leaves as it was left (§4.4a). VS Code links for the UI host's
+    own directories take the local `vscode://file/<path>` form where that host is marked
+    `local: true` (§5), whatever `volatile` says. Nothing refuses an unattended worker on a
+    volatile host: a team runs on the host the person picks for it at **+ New team**, never
+    changed after (§4.9d), so a laptop holds a team's workers only by the person's own choice.
 14. **A session is a tmux session, with or without a repo, with or without an agent.** A plain
     shell on `vpnmaster` or `host1` (proxmox) is a first-class card: it has a directory, a run
     log, a state, and Focus, just no hooks and no worktrees. A repo is optional; an adapter is
