@@ -213,7 +213,8 @@ def test_an_index_answers_as_the_texts_do_for_every_entry():
 
 
 def test_a_bare_holder_defaults_are_the_dataclass_ones():
-    assert holder_on(session(), "TD-7", NOW) == Holder(idle_for=timedelta(minutes=5))
+    want = Holder(idle_for=timedelta(minutes=5), at_composer=True, age=timedelta(hours=3))
+    assert holder_on(session(), "TD-7", NOW) == want
 
 
 def test_a_tool_open_past_its_ceiling_no_longer_keeps_a_holder_from_silent():
@@ -609,3 +610,55 @@ def test_a_record_s_pull_request_outside_the_rows_is_read_by_its_number():
 
 def test_a_pull_request_that_cannot_be_read_is_no_reading_of_its_entry():
     assert forge_on("TD-7", 4, rows_for([[pr_row(5)]], [4], lambda _n: None)) is None
+
+
+# -- a start that never took (§4.9c act 4, TD-2642) -------------------------------------------------------------------
+
+
+def briefed(**fields) -> Session:
+    """A session a hook reached, its brief typed twenty minutes ago, at its composer since."""
+    base = {"created": ago(minutes=21), "hook_seen_at": ago(minutes=21), "first_prompt_sent_at": ago(minutes=20)}
+    return session(claimed=None, **{**base, **fields})
+
+
+def test_a_brief_typed_with_no_work_after_it_never_took_and_is_stuck_at_its_composer():
+    h = holder_on(briefed(work_at=ago(minutes=21)), "TD-7", NOW)
+    assert h.never_took and h.stuck and not h.lost and not h.silent
+
+
+def test_a_brief_never_typed_never_took():
+    assert holder_on(briefed(first_prompt_sent_at=None, first_prompt_error="prompt-stuck"), "TD-7", NOW).stuck
+
+
+def test_work_after_the_brief_is_a_turn_taken():
+    h = holder_on(briefed(work_at=ago(minutes=19)), "TD-7", NOW)
+    assert not h.never_took and not h.stuck
+
+
+def test_a_record_no_hook_reached_cannot_be_read_as_never_taking_a_turn():
+    assert not holder_on(briefed(hook_seen_at=None), "TD-7", NOW).never_took
+
+
+def test_a_start_is_stuck_only_at_its_composer_and_after_ten_minutes():
+    assert not holder_on(briefed(state="working"), "TD-7", NOW).stuck
+    young = briefed(created=ago(minutes=9, seconds=59), first_prompt_sent_at=ago(minutes=9))
+    assert holder_on(young, "TD-7", NOW).never_took and not holder_on(young, "TD-7", NOW).stuck
+    assert holder_on(briefed(created=ago(minutes=10), first_prompt_sent_at=ago(minutes=9)), "TD-7", NOW).stuck
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"pending": Pending(kind="permission", text="run it?")},
+        {"pending": Pending(kind="question", text="which?")},
+        {"unattended": False},
+        {"suspended": {"at": "x", "by": "paul", "why": "alarm"}},
+    ],
+)
+def test_a_start_waiting_held_or_the_persons_is_never_stuck(fields):
+    assert not holder_on(briefed(**fields), "TD-7", NOW).stuck
+
+
+def test_an_ended_start_that_never_took_is_lost_and_never_took():
+    h = holder_on(briefed(state="exited"), "TD-7", NOW)
+    assert h.lost and h.never_took and not h.stuck

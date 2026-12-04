@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from shiftlead.stage_acts import SILENT_AFTER, Holder, Reading, choose, closed_expired
+from shiftlead.stage_acts import NEVER_TOOK_AFTER, SILENT_AFTER, Holder, Reading, choose, closed_expired
 from shiftlead.stage_work import EntryWork
 from shiftlead.stagerecord import OTHER, answer_move, new_record
 
@@ -204,3 +204,67 @@ def test_a_closed_record_is_removed_after_thirty_days() -> None:
     assert not closed_expired(record, datetime(2026, 11, 22, 23, 59, tzinfo=UTC))
     assert closed_expired(record, datetime(2026, 11, 23, tzinfo=UTC))
     assert not closed_expired(rec(), datetime(2026, 11, 23, tzinfo=UTC))
+
+
+# -- a start that never took (§4.9c act 4, TD-2642) -------------------------------------------------------------------
+
+STUCK = Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER)
+
+
+def took_no_turn(at: str = "2026-12-04T10:00:00Z") -> dict[str, Any]:
+    return {"from": "build", "to": "build", "outcome": "lost", "by": "home", "reason": "never-took", "at": at}
+
+
+def counted(act: Any) -> tuple[str, str, bool] | None:
+    return (act.name, act.case, act.counted) if act else None
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        STUCK,
+        Holder(ended=True, never_took=True),
+        Holder(lease_lapsed=True, never_took=True),
+        Holder(idle_for=SILENT_AFTER, never_took=True),
+    ],
+)
+def test_a_start_that_never_took_is_offered_again_spending_no_offer_even_at_the_second(holder: Holder) -> None:
+    for offers in (1, 2):
+        act = choose(held(offers=offers), Reading(holder=holder, **GO))
+        assert counted(act) == ("offer-again", "never-took", False)
+
+
+def test_a_second_start_that_never_took_in_the_stage_counts_as_any_loss() -> None:
+    once = held(entered_at="2026-12-04T09:00:00Z", history=[took_no_turn()])
+    assert counted(choose(once, Reading(holder=STUCK, **GO))) == ("offer-again", "never-took", True)
+    assert counted(choose(once, Reading(holder=Holder(ended=True, never_took=True), **GO))) == (
+        "offer-again",
+        "lost",
+        True,
+    )
+    assert named(choose({**once, "offers": 2}, Reading(holder=STUCK, **GO))) == ("offer-again", "to-person")
+
+
+def test_a_start_that_never_took_in_an_earlier_stage_leaves_this_stage_its_own() -> None:
+    record = held(entered_at="2026-12-04T11:00:00Z", history=[took_no_turn("2026-12-04T10:00:00Z")])
+    assert counted(choose(record, Reading(holder=STUCK, **GO))) == ("offer-again", "never-took", False)
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER - timedelta(seconds=1)),
+        Holder(never_took=True, age=NEVER_TOOK_AFTER),  # not at its composer: working
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, waiting=True),
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, permission=True),
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, held=True),
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, person=True),
+        Holder(at_composer=True, age=NEVER_TOOK_AFTER),  # it took a turn
+    ],
+)
+def test_a_start_not_stuck_keeps_its_entry(holder: Holder) -> None:
+    assert choose(held(), Reading(holder=holder, **GO)) is None
+
+
+def test_a_stuck_start_waits_for_the_team() -> None:
+    assert choose(held(), Reading(holder=STUCK, within_size=True)) is None
