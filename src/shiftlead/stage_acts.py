@@ -18,6 +18,8 @@ from typing import Any, Literal
 from shiftlead.stage_work import EntryWork
 
 SILENT_AFTER = timedelta(hours=2)
+NEVER_TOOK_AFTER = timedelta(minutes=10)  # a live holder at its composer that never took a turn is stuck (TD-2642)
+NEVER_TOOK = "never-took"
 CLOSED_KEPT = timedelta(days=30)
 SECOND_LOSS = 2
 
@@ -27,7 +29,9 @@ ActName = Literal["reconcile", "answer", "pass", "offer-again", "offer"]
 @dataclass(frozen=True)
 class Holder:
     """What the home read of a record's holder. `held`: stopped, paused or being moved to another login, and still
-    there, so its entry waits with it. `stopped`: its session was ended by a Stop or a hold, which spends no offer."""
+    there, so its entry waits with it. `stopped`: its session was ended by a Stop or a hold, which spends no offer.
+    `never_took`: its session has taken no turn since it was created, as a record a hook reaches reads it (§4.9c act
+    4, TD-2642); `at_composer` and `age` (since it was created) say whether a live one is stuck there."""
 
     ended: bool = False
     lease_lapsed: bool = False
@@ -37,6 +41,9 @@ class Holder:
     idle_for: timedelta = timedelta(0)
     waiting: bool = False  # an open ask or wait of its own
     permission: bool = False
+    never_took: bool = False
+    at_composer: bool = False  # the session reads `idle`
+    age: timedelta = timedelta(0)
 
     @property
     def lost(self) -> bool:
@@ -56,6 +63,22 @@ class Holder:
             and not self.waiting
             and not self.permission
             and self.idle_for >= SILENT_AFTER
+        )
+
+    @property
+    def stuck(self) -> bool:
+        """A live holder that never took a turn and has sat at its composer `NEVER_TOOK_AFTER` since its create: its
+        brief typed and never submitted, or never typed (§4.9c act 4, TD-2642)."""
+        return (
+            self.never_took
+            and self.at_composer
+            and not self.person
+            and not self.held
+            and not self.stopped
+            and not self.ended
+            and not self.waiting
+            and not self.permission
+            and self.age >= NEVER_TOOK_AFTER
         )
 
 
@@ -190,14 +213,31 @@ def _first_offer(s: Reading) -> Act | None:
     return Act("offer", work=s.work) if s.may_start and s.within_size else None
 
 
+def never_took_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the record's current stage has had its uncounted start that never took already: a `never-took` loss
+    row at or after its `entered_at` (§4.9c act 4, TD-2642)."""
+    since = str(record.get("entered_at") or "")
+    return any(
+        isinstance(h, Mapping)
+        and h.get("outcome") == "lost"
+        and h.get("reason") == NEVER_TOOK
+        and str(h.get("at") or "") >= since
+        for h in record.get("history") or []
+    )
+
+
 def _offer_again(record: Mapping[str, Any], holder: Holder, s: Reading) -> Act | None:
     if not s.may_start:
         return None
     if holder.ended_by_stop:
         return Act("offer-again", "stopped", counted=False)
+    if holder.never_took and not never_took_spent(record):  # a start that never took spends no offer, once a stage
+        return Act("offer-again", NEVER_TOOK, counted=False)
     if int(record.get("offers") or 0) >= SECOND_LOSS:
         return Act("offer-again", "to-person")
-    return Act("offer-again", "lost" if holder.lost else "silent")
+    if holder.lost or holder.silent:
+        return Act("offer-again", "lost" if holder.lost else "silent")
+    return Act("offer-again", NEVER_TOOK)  # stuck a second time in the stage: counted as any loss
 
 
 def choose(record: Mapping[str, Any] | None, s: Reading) -> Act | None:
@@ -217,7 +257,7 @@ def choose(record: Mapping[str, Any] | None, s: Reading) -> Act | None:
         if s.nothing_to_read:
             return Act("pass")
         return Act("offer") if s.may_start and s.within_size else None
-    if holder is not None and (holder.lost or holder.silent or holder.ended_by_stop):
+    if holder is not None and (holder.lost or holder.silent or holder.ended_by_stop or holder.stuck):
         return _offer_again(record, holder, s)
     return None
 

@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from sessionorc import board
-from shiftlead.stage_acts import Act, Holder, Reading, choose
+from shiftlead.stage_acts import NEVER_TOOK_AFTER, Act, Holder, Reading, choose
 from shiftlead.stage_end import ARCHIVE
 from shiftlead.stage_make import _offer_again, make, offer, sweep_closed
 from shiftlead.stage_start import Work
@@ -1261,3 +1261,18 @@ def test_a_record_push_that_raises_after_the_create_ends_the_new_session(store, 
     monkeypatch.setattr(store, "put_entry", lambda *_a, **_k: (_ for _ in ()).throw(OSError("push timed out")))
     got, _ = _offer_during(store, lambda: None)
     assert not got.made and got.end == "s9" and "push timed out" in got.why
+
+
+def test_a_start_that_never_took_spends_no_offer_once_a_stage_and_ends_its_session(store):
+    """TD-2642: a brief typed and never submitted is restarted within minutes, the first time at no offer's cost."""
+    stuck = Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER)
+    put(store, holder="s1", offers=1, entered_at="2026-12-04T09:00:00Z")
+    got = act_on(store, Reading(holder=stuck, may_start=True))
+    assert got.made and got.end == "s1"
+    record = store.entry(TID)
+    assert (record["holder"], record["offers"]) == (None, 1)
+    assert [(h["outcome"], h["reason"]) for h in record["history"]] == [("lost", "never-took")]
+    store.put_entry({**record, "holder": "s2"}, "test")
+    got = act_on(store, Reading(holder=stuck, may_start=True))
+    assert got.made and got.end == "s2"
+    assert store.entry(TID)["offers"] == 2

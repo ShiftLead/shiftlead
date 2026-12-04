@@ -345,7 +345,23 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
         idle_for=_idle_for(s, now),
         waiting=open_ask or busy or any(p.kind != "permission" for p in open_prompts),
         permission=permission,
+        never_took=_never_took(s),
+        at_composer=s.state == "idle",
+        age=max(now - created, timedelta(0)) if (created := _instant(s.created)) is not None else timedelta(0),
     )
+
+
+def _never_took(s: Session) -> bool:
+    """Whether the session has taken no turn since it was created (§4.9c act 4, TD-2642): a record a hook has reached
+    (`hook_seen_at`) with no hook naming work (`work_at`) after its brief was typed (`first_prompt_sent_at`), or whose
+    brief was never typed. Both stamps are the host agent's own clock. One no hook reaches cannot be read so."""
+    if not s.hook_seen_at:
+        return False
+    sent = _instant(s.first_prompt_sent_at)
+    if sent is None:
+        return True
+    work = _instant(s.work_at)
+    return work is None or work <= sent
 
 
 @dataclass(frozen=True)
