@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2595",
+ "holder": null,
  "branch": "build-td-2595",
  "pr": 5353,
  "entered_at": "2026-12-04T20:51:27Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "d55206beb55cc51577c628b3515dcea5b5d13b44",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d55206beb55cc51577c628b3515dcea5b5d13b44",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T20:51:27Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "SHIP at d55206be (protected read of src/sessionorc/agent_mail.py and modes.py). rpc_inbox's hold stamps nothing, clears no bell, saves nothing, and answers the count as it stands once acked; without hold it stamps as before. rpc_inbox_ack refuses a call with no caller, stamps only the caller's own unread entries among the ids, and writes last_read_at, clears the bell and saves synced only where it stamps; inbox_ack is in MAILBOX and FORWARDED, and design 4.4a's mailbox row already names it. A CLI newer than the agent is covered: the dispatcher drops hold and names it in ignored, so no ack is sent; on a node whose agent drops it the home stamps at the answer and the entries come back read, so nothing is acked either. Each Done-when item has a test in tests/test_inbox_ack.py or test_link.py, and the ones I traced fail without the change (an unknown hold is dropped and the read stamps). Precheck is green on this head. One non-blocking finding, the same as the review stage's: cli.py _ack catches only AgentError, and LocalClient.call does not wrap an OSError from the write, drain or readline, so an agent that dies with the ack in flight ends ao inbox in a traceback, not exit 0 with the one stderr line. Nothing is lost, the entries stay unread; catching OSError beside AgentError covers it.",
+   "by": "ao-shiftlead-protected-read-td-2595",
+   "to": "merge",
+   "head": "d55206beb55cc51577c628b3515dcea5b5d13b44",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2595",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T20:51:53Z",
+    "ended": "2026-12-04T20:54:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 857356,
+      "cache_write": 102654,
+      "input": 20,
+      "output": 7210,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6281
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:54:29Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-2595": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d55206beb55cc51577c628b3515dcea5b5d13b44",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
