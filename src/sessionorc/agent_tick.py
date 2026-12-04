@@ -2030,9 +2030,12 @@ class TickMixin:
         cache` with its `idle` hours and `context` tokens, under the ceiling as every replay is, its mail
         kept. True when the restart took the ring — the close was made, so a replay that fails is the
         tick's to retry (`_brief_restart`); False rings as today: the precondition fails, the window is
-        full, a node's member (rule 7 reaches no node yet), or the close failed (its entry counts).
+        full, a node's member (rule 7 reaches no node yet), the cut-over is made (rule 7 acts on no session after
+        it, §4.9e, TD-2580), or the close failed (its entry counts).
         `before_replay` is the ring's commit, run once the close is made and before the replay, so the
         restart's wake is on the record the replay carries and counts in the run (§4.10, TD-2592)."""
+        if self._first_shape_off:
+            return False  # rule 7 acts on no session after the cut-over: a stage's, job's or audit's is rung (§4.9e)
         lapsed = agent_common.cache_lapsed(s, now)
         if lapsed is None or s.host != self.host or not agent_common.tick_ready(s, now):
             return False
