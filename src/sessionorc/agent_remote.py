@@ -764,6 +764,7 @@ class RemoteMixin:
                     if host in hosts.nodes() and "protocol" in refusal:
                         # an authorised node on an older build: the supervisor re-provisions a container
                         self.links[host] = {"up": False, "since": now_iso(), "why": f"refused: {refusal}"}
+                        self._mark_whole()  # its cards carry the new why at the next push (TD-2588)
                     raise link.LinkError(refusal)
                 old = self._link_muxes.get(host)
                 if old is not None and old is not mux:
@@ -784,7 +785,8 @@ class RemoteMixin:
                     task = asyncio.ensure_future(self._note_reach(host))  # one docker look, off the link
                     self._bg.add(task)
                     task.add_done_callback(self._bg.discard)
-                await self._push_changes()  # the overlay lifts on its cards
+                self._mark_whole()  # the overlay lifts on its cards: a link's change is whole (TD-2588)
+                await self._push_changes()
                 # and the home says in the same greeting whether it is cut over, the marker's date or None (§4.9e)
                 return {"protocol": link.PROTOCOL, "home": self.host, "host": host, "cut_over": self._first_shape_cut}
             if not said_hello:
@@ -843,6 +845,7 @@ class RemoteMixin:
                 self.links[host] = down
                 log.warning("link from %s: down — %s", host, why)
                 with contextlib.suppress(Exception):
+                    self._mark_whole()
                     await self._push_changes()  # its cards go `unreachable` now, not at the next tick
 
     async def _take_missed(self, host: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -1065,6 +1068,7 @@ class RemoteMixin:
             return
         if seen and self.links.get(host) is state:
             state["reach"] = seen
+            self._mark_whole()  # its reach is on every card of its
             await self._push_changes()
 
     def _take_records(self, host: str, records: list[Any], *, whole: bool) -> int:

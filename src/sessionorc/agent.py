@@ -723,11 +723,18 @@ class HostAgent(
         # unit's alone; a named socket (a scratch home, a test) is never the unit's. Tests point it away.
         self.tmux_unit_file: Path | None = None if self.tmux.socket_name else Path(identity.TMUX_UNIT_FILE)
         self._refusal_said: str | None = None  # the tick's last-logged tmux refusal: said once per change (TD-2514)
+        # what the next push builds (design §4.4 *A push builds the records that changed*, TD-2588): the records
+        # marked, by host and id, where their file is written or they are added or replaced, and whether it builds
+        # every record (`_whole_due`); set from any thread, taken and cleared together under their own lock
+        self._marks_lock = threading.Lock()
+        self._marks: set[tuple[str, str]] = set()
+        self._whole_due = False
         self.store = store or SessionStore()
         self.events = events or EventQueue()
         # This host's name (design §4.4a): what `host` on every record holds, and what an address
         # is qualified against — `ao-x@<this host>` is stored bare (`naming.qualify`).
         self.host = hosts.local_host().name
+        self.store.on_save = self._mark_saved
         # Home or node (design §4.4a, TD-057 step 2). With no `home:` in hosts.yml, or one naming
         # this host, this agent is the home and nothing below differs from phase 1. A node keeps
         # everything that touches its machine and its own host's records on disk — the replica.
@@ -1111,6 +1118,8 @@ class HostAgent(
         self._scale_init()  # rule 14's readings of the worker lines that scale (§6 rule 14, TD-1546)
         # The home's own `host` record (§6 *Balance*, TD-239): a team's balance mark, kept in `host.json`.
         self.host_store = HostStore()
+        self.host_store.on_save = self._mark_whole  # a host save but `last_tick`'s makes the next push whole (TD-2588)
+        settings_mod.add_save_hook(self._mark_whole)  # and so does a save of the settings file in this process
         self._host_rec: dict[str, Any] = self.host_store.load()
         # the cut-over's marker, read before the first RPC or tick; a file that does not read keeps the record's (§4.9e)
         self._first_shape_off = self._host_rec.get("first_shape_off") is True
@@ -1366,7 +1375,8 @@ class HostAgent(
                 await self.tick()
             except Exception:  # noqa: BLE001
                 log.exception("tick failed")
-            try:  # whatever the tick did before it failed is told, and what nothing else pushes (TD-2575)
+            try:  # whatever the tick did before it failed is told, and what nothing else pushes (TD-2575): every record
+                self._mark_whole()
                 await self._push_changes()
             except Exception:  # noqa: BLE001
                 log.exception("the tick's push failed")
@@ -2319,6 +2329,7 @@ class HostAgent(
                     dropped = None if kept else self._address(holder)
                 s.worktree_made = made or _inherits_made(s, holder)
                 self.sessions[sid] = s
+                self._mark_record(self.host, sid)
             except BaseException:  # a cancelled create too: its pane has no record either
                 self._guard_killed_pane(sid)  # first: a second cancel in the kill's await still leaves it guarded
                 await asyncio.to_thread(self._kill_unrecorded_pane, sid)
@@ -2457,6 +2468,7 @@ class HostAgent(
             s.supersedes = [{"id": holder.id, "mail": kept, "at": s.created}]
         s.worktree_made = bool(given.get("made")) or _inherits_made(s, holder)
         self.sessions[sid] = s
+        self._mark_record(self.host, sid)
         if kept:
             self._move_mail(holder, s)
         elif isinstance(holder, Session) and self.mode != "node":
@@ -5760,7 +5772,9 @@ class HostAgent(
 
     def _remote_store(self, host: str) -> SessionStore:
         if host not in self._remote_stores:
-            self._remote_stores[host] = SessionStore(paths.remote_dir(host))
+            st = SessionStore(paths.remote_dir(host))
+            st.on_save = lambda s, h=host: self._mark_record(h, s.id)  # a node's copy marked as its host's (TD-2588)
+            self._remote_stores[host] = st
         return self._remote_stores[host]
 
 

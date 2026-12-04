@@ -31,7 +31,9 @@ from __future__ import annotations
 import math
 import os
 import re
-from collections.abc import Iterable
+import threading
+import weakref
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -72,10 +74,28 @@ def read(path: Path | None = None) -> dict[str, Any] | None:
     return doc if isinstance(doc, dict) else None
 
 
+# what is told after each save in this process (design §4.4 *A push builds the records that changed*, TD-2588): the
+# host agent's whole-push flag, held weakly so a host agent that has gone is never kept alive by it
+_save_hooks: list[weakref.WeakMethod[Callable[[], None]]] = []
+_save_hooks_lock = threading.Lock()
+
+
+def add_save_hook(hook: Callable[[], None]) -> None:
+    """`hook`, a bound method, is called after every `save` in this process, from whatever thread saved."""
+    with _save_hooks_lock:
+        _save_hooks.append(weakref.WeakMethod(hook))
+
+
 def save(doc: dict[str, Any], path: Path | None = None) -> None:
     p = path or settings_file()
     p.parent.mkdir(parents=True, exist_ok=True)
     _atomic_write(p, yaml.safe_dump(doc, sort_keys=True, default_flow_style=False))
+    with _save_hooks_lock:
+        _save_hooks[:] = [ref for ref in _save_hooks if ref() is not None]
+        hooks = [ref() for ref in _save_hooks]
+    for hook in hooks:
+        if hook is not None:
+            hook()
 
 
 def ui_yml() -> Path:
