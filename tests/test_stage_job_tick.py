@@ -371,3 +371,28 @@ def test_the_run_fills_the_waits_from_the_records_the_passes_left(store):
     out: dict[str, Any] = {}
     a_run(store, made, waits=out, started=[], may_start=False)
     assert out == {"1a2b3c4d": {"why": "no_team"}}
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ({"seats": [{"key": "tech-lead", "cannot_run": "x"}, {"key": "board-answers", "cannot_run": "w"}]}, "w"),
+        ({"seats": [{"key": "board-answers", "cannot_run": None}]}, None),
+        (RuntimeError("down"), None),
+    ],
+    ids=["cannot run", "can run", "read failed"],
+)
+def test_the_sets_cannot_run_words_are_the_board_answers_rows(monkeypatch, reply, expected):
+    from shiftlead import stage_tick
+
+    monkeypatch.setattr(stage_tick.settings_mod, "read", lambda: {})
+    asked: list[dict[str, Any]] = []
+
+    def call(method: str, **kw: Any) -> Any:
+        asked.append({"method": method, **kw})
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    assert stage_tick.board_cannot_run(call, "r") == expected
+    assert asked == [{"method": "builtins_show", "set": "default"}]

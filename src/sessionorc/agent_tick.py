@@ -900,7 +900,9 @@ class TickMixin:
             return None
         why = str(w["why"])
         if why in ("held", "busy"):
-            return read([one(str(w["holder"]))]) if w.get("holder") else None
+            if w.get("holder"):
+                return read([one(str(w["holder"]))])
+            why = "next"  # a session the reading does not name: the line is still reported
         reason: dict[str, Any] = {"state": "job", "why": why}
         if why == "no_team":
             reason["repo"] = repo

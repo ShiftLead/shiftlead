@@ -225,3 +225,8 @@ async def test_the_stage_pass_keeps_each_repos_reading_for_rule_13(agent):
     assert agent._board_waits == {"r": {"abcdef12": {"why": "no_team"}}}
     await agent._stage_repo(Calls({}), "/x/r", {})  # a pass that read none clears it
     assert agent._board_waits == {"r": {}}
+
+
+def test_a_job_session_the_reading_does_not_name_still_reports_the_line(agent):
+    got = _job(agent, {"why": "held", "holder": ""})
+    assert got is not None and got[0]["reason"] == {"state": "job", "why": "next"}

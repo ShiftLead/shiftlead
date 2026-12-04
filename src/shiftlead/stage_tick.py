@@ -297,7 +297,9 @@ def run(
             host_teams=host_teams,
             waits=waits,
         )
-        return dataclasses.replace(got, jobs=jobs, board_waits=waits if jobs else None)
+        # a seat whose records were not read keeps the home's last reading (None), never an empty one
+        read = jobs.get("board-answers") is not None
+        return dataclasses.replace(got, jobs=jobs, board_waits=waits if read else None)
     except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
         log.exception("the job pass of %s failed", root)
         return got
