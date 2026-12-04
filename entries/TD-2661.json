@@ -2,19 +2,19 @@
  "id": "TD-2661",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2661",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2661",
  "pr": 5287,
- "entered_at": "2026-12-04T14:47:58Z",
+ "entered_at": "2026-12-04T14:53:02Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "41542295e74b08e47bd86c800ebd2a374d3bb12e",
+   "head": "e1b1cc8c4dda4f3e486ac8f462abfa0953427b91",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "31d4522f3d5397d132340f00d1b296ad9a466742",
@@ -506,6 +506,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T14:47:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "First read of #5287 at e1b1cc8c4dda4f3e486ac8f462abfa0953427b91: ready. The read at 41542295 is answered; a dead pane keeping #{pane_pipe}=1 and refusing pipe-pane was re-checked on a private tmux 3.5a socket. 3 findings, none blocking, all minor, for TD-2855. 1: the 'size rule keeps an attempt's log' test can pass without the change. _prune_runs_by_size removes oldest first and stops once under runs_keep_mb, so if the 2 MB ended log is older than the attempt's seeded mtime (window_activity), e.g. written before the pane was made, removing it ends the loop and the attempt's file is never considered, with or without log_live. The test should set the ended log's mtime later than the attempt file's and before the pass's now (or backdate pane.activity). 2: for a pane on the alternate screen (a hand-run vim, less or full-screen tool), 'capture-pane -p -e -S -' returns the history and the alternate screen but not the saved main screen's rows, which tmux still holds ('capture-pane -a' returns them; probed on 3.5a, hist42-50 of 50 lines missing). 4.1, 9 inv. 3 and the synopsis promise what tmux still holds, and the stated losses do not include this: capture it too, or say so. 3: TD-2855's hook-delayed test bullet reads as the opposite expectation ('... and no record is adopted with that file as its run_log'); it means 'a pane ... and no record, is adopted with that file as its run_log'.",
+   "by": "ao-shiftlead-first-read-td-2661",
+   "to": "second-read",
+   "head": "e1b1cc8c4dda4f3e486ac8f462abfa0953427b91",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2661",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T14:50:05Z",
+    "ended": "2026-12-04T14:53:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 548776,
+      "cache_write": 133683,
+      "input": 12,
+      "output": 7115,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7156
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 82,
+      "output": 54490,
+      "cache_read": 3997247,
+      "cache_write": 481391,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2701
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T14:53:02Z"
   }
  ],
  "intent": null,
