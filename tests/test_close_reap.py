@@ -306,11 +306,32 @@ async def test_a_routed_close_takes_the_homes_why_whatever_session_closed(agent,
 # -- `ao close` on a closed record (§4.1 *the record*): the reap again, or the branches weighed again ----------
 
 
-async def test_a_retry_reaps_a_kept_record_and_its_close_stamps_stand(agent, repo):
+async def test_a_retry_reaps_a_kept_record_and_its_close_stamps_stand(agent, repo, monkeypatch):
+    """A status read the tick began before the first close ends after it, and writes nothing on the closed record,
+    so the restart's close answers what the first did (TD-2518: under load such a read once wrote `git` and
+    `files` between the two closes). The tick loop is parked and that read is forced, held in its git call."""
+    import threading
+
+    from sessionorc import agent_tick
+
+    await park_ticks(agent)
+    reading, go, real = threading.Event(), threading.Event(), agent_tick.git_info
+
+    def held(d):
+        reading.set()
+        go.wait(10)
+        return real(d)
+
     async with LocalClient() as c:
         s = await c.call("create", name="w", dir=str(repo), worktree="w", **AGENT)
         (Path(s["dir"]) / "scratch").write_text("x")
+        monkeypatch.setattr(agent_tick, "git_info", held)
+        read = asyncio.create_task(agent._refresh_git(datetime.now(UTC) + timedelta(days=1)))  # due, whatever ran
+        assert await asyncio.to_thread(reading.wait, 10), "the status read began before the close"
         first = await c.call("close", id=s["id"])
+        go.set()
+        await read
+        monkeypatch.setattr(agent_tick, "git_info", real)
         assert first["worktree_kept"] == "1 uncommitted"
         (Path(s["dir"]) / "scratch").unlink()
         assert (await c.call("close", id=s["id"], reap=False)) == first  # a restart's: nothing touched
