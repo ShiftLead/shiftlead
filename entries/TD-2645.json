@@ -179,6 +179,7 @@
  "merging": {
   "head": "6da42b5e7aa800e90640201e4e4a600d36a7da4f",
   "stage": "protected-read",
-  "outcome": "ship"
+  "outcome": "ship",
+  "unread_since": "2026-12-04T05:21:44Z"
  }
 }
