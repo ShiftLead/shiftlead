@@ -556,6 +556,17 @@ def test_the_page_draws_every_section_and_the_tab(client, subprocess_agent):
     assert org.index('id="personinbox"') < org.index('id="settingstab"')
 
 
+def test_the_teams_card_says_it_holds_the_flow_pick_and_points_at_the_team_page(client, subprocess_agent):
+    """TD-2551: the Teams section's *i* text gives the card only what §4.5a's row keeps (the flow pick,
+    Save, the link); the schedule, stop time, reserve priority, *when work appears* and balance moved to
+    the team page's *When it runs* (TD-2059) and are named there, not promised here."""
+    page = client.get("/settings").text
+    sec = page[page.index('id="sec-teams"') : page.index('id="sec-repos"')]
+    assert "Which flow each team follows" in sec and "is on its team page" in sec
+    for gone in ("its stop time", "an extra reserve on top of the profile", "its balance: the lines", "06:00, +8h"):
+        assert gone not in sec
+
+
 @pytest.fixture
 def grind_profile(subprocess_agent):
     """A `grind` profile in the agent's `profiles.yml`, so its reserve has an account to be kept under
