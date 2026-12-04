@@ -2,22 +2,29 @@
  "id": "TD-2552",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2552",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2552",
  "pr": 5289,
- "entered_at": "2026-12-04T10:10:03Z",
+ "entered_at": "2026-12-04T10:12:28Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7a2bfd1fbc9cf37acc1569ef7d4f037553f54688",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T10:10:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 7a2bfd1f: \u00a74.5a's Message row now points at \u00a74.10's table; its drawn form matches AO.whenLine, and no other design prose restates the old sentences. 1 nit, not blocking: the Message mockup (docs/mockups/gen.py ~l.1110, Message.dc.html) still draws a bold state before each sentence ('On call.', 'Idle.') instead of 'When it is read: <sentence>.', and its idle sentence's quoted doorbell text differs from read_when's; older than this PR and outside the entry's Location.",
+   "by": "ao-shiftlead-review-td-2552",
+   "to": "protected-read",
+   "head": "7a2bfd1fbc9cf37acc1569ef7d4f037553f54688",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2552",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T10:11:34Z",
+    "ended": "2026-12-04T10:12:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 138814,
+      "cache_write": 52658,
+      "input": 6,
+      "output": 1801,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2564
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T10:12:28Z"
   }
  ],
  "intent": null,
