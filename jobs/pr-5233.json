@@ -5,19 +5,26 @@
  "object": "5233",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5233",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-2737/live",
  "pr": 5233,
- "entered_at": "2026-12-04T02:46:04Z",
+ "entered_at": "2026-12-04T02:48:05Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4282977d95f057f5c841d28cf339444ede26926c",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "4282977d95f057f5c841d28cf339444ede26926c",
    "at": "2026-12-04T02:46:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read 4282977: only drops TD-2737's event (live) gate and logs it. Re-ran event_checks.py at origin/main: passed at shiftlead@65582d6; TD-2490's merge efd22062 (#5192) is an ancestor of promote/live and the installed build is 65582d6. Merges cleanly with main; precheck green.",
+   "by": "ao-shiftlead-review-job-pr-5233",
+   "to": "protected-read",
+   "head": "4282977d95f057f5c841d28cf339444ede26926c",
+   "at": "2026-12-04T02:48:05Z"
   }
  ],
  "closed_at": null
