@@ -2,17 +2,18 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2662",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T12:32:03Z",
+ "entered_at": "2026-12-04T12:36:26Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "97792d15431ca27f2bc43253a9d50cc2a4c5598a",
+   "head": "81156169296ba2240bdbe97f27745cd31d57bb7e",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T12:32:03Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Second first read of PR #5300 at 81156169296ba2240bdbe97f27745cd31d57bb7e. Ready. The earlier read's F1-F5 are answered; the entry's Done when is met by the design, and TD-2865's Fix fits the code (backup_store takes a directory member and a nested file member; TRACKED_DIRS reaches the ignore lines and the commits through IGNORE, _let_in and _expand). 3 findings, none blocking. No code or test was run. F1 (non-blocking) \u00a74.4a *When the home is lost* still says \"**Lost with the home's store and only that**: mail, thread tallies, wake budgets and the person inbox\". The text added right after it names more that is lost: push.json's subscriptions, run logs, the spend ledgers, a node's env, a repos_registry roster, and home-owned changes since the tarball. The home's own host's records have no replica either, and the person inbox is in the tarball. Drop \"and only that\", or say it is about mail and records rebuilt from replicas. F2 (non-blocking) *Restoring* overstates the loss. \"A record the tarball holds takes only the node-owned fields from its node's report (apply_node)\" and \"a change to a home-owned field since the tarball is lost, on every host\": _overlay also merges GROWS (sends, seen_at, wake_refilled_at, all in HOME_OWNED) from the report; and a node record that replaced the tarball's under the same id since (a fresh start or resume under a name, `supersedes`; or a closed record of that id) is taken whole, home-owned fields and all (_take_supersession and _take_records in agent_remote.py). Name both exceptions. F3 (non-blocking) The new present-tense claims carry no *designed, not built*, TD-2865 mark: \u00a74.4a (the tarball's list, \"the backup carries every one of them\"), \u00a74.9 (briefs/ tracked, what the daily backup carries), \u00a74.9c *Where a brief lives*, \u00a74.9e *The answers file*. Until TD-2865 merges a reader would take their briefs, flows and roster as backed up when BACKUP_MEMBERS holds none of them (the kind of unmarked text TD-2655 was filed for).",
+   "by": "ao-shiftlead-first-read-td-2662",
+   "to": "second-read",
+   "head": "81156169296ba2240bdbe97f27745cd31d57bb7e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T12:33:52Z",
+    "ended": "2026-12-04T12:36:26Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1138969,
+      "cache_write": 109700,
+      "input": 24,
+      "output": 11570,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7824
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 13727,
+      "cache_read": 1529740,
+      "cache_write": 135091,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9836
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T12:36:26Z"
   }
  ],
  "intent": null,
