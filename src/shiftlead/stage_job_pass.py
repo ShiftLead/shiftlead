@@ -26,7 +26,7 @@ from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_start import job_stage, lane_of
 from shiftlead.stage_make import Made
 from shiftlead.stage_read import holder_on
-from shiftlead.stagerecord import StageStore, StateError
+from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
 
@@ -191,6 +191,9 @@ def step(
             store, key, act, s, reach, seat=seat, obj=_object_of(key), team=team,
             opened_at=stage_job.since_of(asked_at), kind=pr.kind if pr else "", reason=pr.reason if pr else "",
         )  # fmt: skip
+    except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
+        log.info("the job act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, key)
+        return JobStep(key, act=act)
     except Exception as e:  # noqa: BLE001 — one job's failure must not stop the pass over the others
         log.exception("the job act %s %s on %s failed", act.name, act.case, key)
         return JobStep(key, act=act, made=Made(False, f"the act failed: {e}"))

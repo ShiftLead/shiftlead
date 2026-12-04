@@ -26,7 +26,7 @@ import yaml
 from sessionorc import board, ledger, ledgerboard, reports, workorders
 from shiftlead import flow3, repoconfig, stage_work
 from shiftlead.stage_start import CHECK_WAITS
-from shiftlead.stagerecord import HOME, StageStore, StateError, _now, ask_words, run_of, where_now
+from shiftlead.stagerecord import HOME, StageStore, StateError, StateMoved, _now, ask_words, run_of, where_now
 
 GIT_TIMEOUT = 30.0
 GH_TIMEOUT = 30.0
@@ -631,44 +631,58 @@ def call(
     caller's record fields and the reader of its spend, for an entry's row's `run` alone (§4.9c): an audit's and a job's
     rows carry none. `findings` and `blocking` are a review's counts (§4.9c *A review counts its findings*), checked
     here before any route, so an entry's, a job's and an audit's call refuse them alike."""
-    from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
 
     store = StageStore(root)
     try:
-        found = counts(outcome, findings, blocking)
-        if stage_audit_end.is_ref(tid):  # an audit run's session holds the run's lease, not an entry (TD-2053)
-            return stage_audit_end.end_audit(
-                store,
-                tid,
-                caller,
-                outcome,
-                reason,
-                team=team,
-                given=lambda: _given(Path(root)),
-                line=lambda text: _home_line(Path(root), text),
+        with store.locked():  # the flow's copy and the record read in the span of the end's write (§4.9c)
+            return _call(
+                store, root, directory, team, tid, caller, outcome, reason, seen, session, spent, findings, blocking
             )
-        text = store.flow(team) if team else None
-        if text is None:
-            return {"refused": f"team {team} has no flow on the state branch"}
-        try:
-            doc = repoconfig.parse_yaml(text)
-        except yaml.YAMLError:  # a stored flow edited by hand into bad YAML is a refusal, not a failed call (TD-2150)
-            return {"refused": f"team {team}'s flow on the state branch cannot be read"}
-        facts = ForgeFacts(directory) if seen is None else NodeFacts(root, seen)
-        if stage_job_end.is_ref(tid):  # a built-in seat's job session holds its work order, not an entry (TD-2053)
-            return stage_job_end.end_job(
-                store,
-                tid,
-                caller,
-                outcome,
-                reason,
-                doc,
-                facts,
-                stage_job_tick.home_line(Path(root)),
-                board=stage_job_end.board_dir(root),
-                review_counts=found,
-            )
-        return end(
+    except StateMoved as e:
+        return {"refused": f"{e}: run `ao stage end` again"}
+    except (Refused, StateError) as e:
+        return {"refused": str(e)}
+
+
+def _call(
+    store: StageStore,
+    root: str,
+    directory: str,
+    team: str | None,
+    tid: str,
+    caller: str,
+    outcome: str,
+    reason: str,
+    seen: dict[str, Any] | None,
+    session: Mapping[str, Any] | None,
+    spent: Callable[[], Any] | None,
+    findings: int | None,
+    blocking: int | None,
+) -> dict:
+    from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
+
+    found = counts(outcome, findings, blocking)
+    if stage_audit_end.is_ref(tid):  # an audit run's session holds the run's lease, not an entry (TD-2053)
+        return stage_audit_end.end_audit(
+            store,
+            tid,
+            caller,
+            outcome,
+            reason,
+            team=team,
+            given=lambda: _given(Path(root)),
+            line=lambda text: _home_line(Path(root), text),
+        )
+    text = store.flow(team) if team else None
+    if text is None:
+        return {"refused": f"team {team} has no flow on the state branch"}
+    try:
+        doc = repoconfig.parse_yaml(text)
+    except yaml.YAMLError:  # a stored flow edited by hand into bad YAML is a refusal, not a failed call (TD-2150)
+        return {"refused": f"team {team}'s flow on the state branch cannot be read"}
+    facts = ForgeFacts(directory) if seen is None else NodeFacts(root, seen)
+    if stage_job_end.is_ref(tid):  # a built-in seat's job session holds its work order, not an entry (TD-2053)
+        return stage_job_end.end_job(
             store,
             tid,
             caller,
@@ -676,14 +690,24 @@ def call(
             reason,
             doc,
             facts,
-            _person_of(Path(root)),
-            Records.of(root),
-            session=session,
-            spent=spent,
+            stage_job_tick.home_line(Path(root)),
+            board=stage_job_end.board_dir(root),
             review_counts=found,
         )
-    except (Refused, StateError) as e:
-        return {"refused": str(e)}
+    return end(
+        store,
+        tid,
+        caller,
+        outcome,
+        reason,
+        doc,
+        facts,
+        _person_of(Path(root)),
+        Records.of(root),
+        session=session,
+        spent=spent,
+        review_counts=found,
+    )
 
 
 def show(*, root: str, tid: str, closed: bool = False) -> dict[str, Any]:

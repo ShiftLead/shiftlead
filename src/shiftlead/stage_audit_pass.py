@@ -38,7 +38,7 @@ from shiftlead.stage_audit import AuditAct, AuditReading
 from shiftlead.stage_make import Made
 from shiftlead.stage_read import holder_on
 from shiftlead.stage_size import Limits, Room
-from shiftlead.stagerecord import StageStore, StateError
+from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
 
@@ -245,6 +245,11 @@ def step(
         return AuditStep(team, key)
     try:
         made = make(store, team, key, every, act, s, f, reach, was=str((run or {}).get("holder") or ""))
+    except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
+        log.info(
+            "the audit act %s %s on %s/%s found the state branch moved; chosen again", act.name, act.case, team, key
+        )
+        return AuditStep(team, key, act=act)
     except Exception as e:  # noqa: BLE001 — one audit's failure must not stop the pass over the others
         log.exception("the audit act %s %s on %s/%s failed", act.name, act.case, team, key)
         return AuditStep(team, key, act=act, made=Made(False, f"the act failed: {e}"))

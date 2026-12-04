@@ -22,7 +22,7 @@ from shiftlead.stage_make import Made
 from shiftlead.stage_pass import Reach, Step, step
 from shiftlead.stage_read import EntryFacts, EntryLedger
 from shiftlead.stage_start import Work
-from shiftlead.stagerecord import StageStore, StateError, flow_version, new_record
+from shiftlead.stagerecord import StageStore, StateError, StateMoved, flow_version, new_record
 
 TID = "TD-7"
 HEAD = "a" * 40
@@ -151,6 +151,25 @@ def test_an_offer_keeps_the_spend_the_reach_reads_for_its_holder(store):
     got = step(store, put(store, holder=None), facts(may_start=True, within_size=True), reach)
     assert got.act.name == "offer" and got.made.made and asked == ["s2"]
     assert store.entry(TID)["spent_before"] == {"s2": sums}
+
+
+def test_an_act_whose_write_found_the_branch_moved_is_chosen_again_and_counts_no_refusal(store, monkeypatch):
+    """§4.9c *A write is made only over the tip its act read* (TD-2586): a moved act is logged, its step says so, and
+    it neither starts nor ends a refusal's spell."""
+    from datetime import timedelta
+
+    def moved(*_a: Any, **_k: Any) -> Any:
+        raise StateMoved()
+
+    monkeypatch.setattr(stage_pass, "_make", moved)
+    got = step(store, put(store, holder=None), facts(may_start=True, within_size=True), World().reach)
+    assert got.act.name == "offer" and got.moved and got.made is None
+    state = stage_pass.RepoState()
+    no = Step(TID, act=got.act, made=Made(False, "x"))
+    stage_pass.note_refusals(state, "t", [no], NOW)
+    stage_pass.note_refusals(state, "t", [got], NOW + timedelta(minutes=5))
+    assert state.spells[("t", TID)].passes == 1, "a moved act neither counts nor ends the spell"
+    assert stage_pass.note_refusals(stage_pass.RepoState(), "t", [got], NOW) == []
 
 
 def test_an_offer_whose_claim_is_refused_ends_the_session_it_started(store):

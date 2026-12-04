@@ -7,9 +7,15 @@ is touched. A push the forge refuses raises `StateRefused`, whose reason makes t
 
 **The records are read once** (§4.9c, TD-2585): every `StageStore` of one origin shares one `_Shared` — the repo's
 lock and the files of the branch's tip kept parsed by their blob ids, read with one `ls-tree` and one
-`git cat-file --batch` for whatever it does not hold yet. A caller is handed a copy of its own. `tip()` still asks
-origin at every read, and the store starts empty with the host agent: a restarted or reset home reads its records
-back from the branch.
+`git cat-file --batch` for whatever it does not hold yet. A caller is handed a copy of its own. The store starts empty
+with the host agent: a restarted or reset home reads its records back from the branch.
+
+**The held tip** (§4.9c, TD-2586) is the branch's commit as origin last gave it or as the home's own push made it;
+origin is asked for it at a repo's pass's start (`ask`), where none is held, and where the one held was given over
+`ASK_EVERY` seconds ago, and an answer a push overtook is not taken. **A write is made only over the tip its act read**:
+`locked()` is a span of the repo's lock, whose first read pins the tip for every read and write of the span (an inner
+span joins it and never asks); `write` commits on that tip and pushes once with a lease on it, and a lease refused
+raises `StateMoved`, the act to be chosen again. `reading()` pins one tip for a caller's several reads without the lock.
 
 A **move to the person** is written in the design's order: the record's intent (`record_intent`), the one pull
 request holding the entry's gate and its board item (`land_intent`, through `sessionorc.board.ask_on_entry`), then
@@ -22,6 +28,7 @@ nothing twice.
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 import json
 import os
@@ -29,8 +36,10 @@ import re
 import subprocess
 import tempfile
 import threading
+import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -41,7 +50,7 @@ from sessionorc.agent_ids import origin_key
 BRANCH = "shiftlead/state"
 REF = f"refs/heads/{BRANCH}"
 GIT_TIMEOUT = 60.0
-PUSH_TRIES = 3
+ASK_EVERY = 120.0  # seconds a held tip is read before origin is asked again (§4.9c *The records are read once*)
 README = (
     "# shiftlead/state\n\nShiftLead's own record of where each ledger entry is in its flow. The home is this "
     "branch's one writer; no session pushes here (design §4.9c *The stage record*).\n"
@@ -60,11 +69,18 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 class _Shared:
     """One repo's store, shared by every `StageStore` of its origin (§4.9c *The records are read once*): the repo's
     lock (re-entrant: a caller holds it from a record's read to its write) and, under `guard`, a short lock never
-    held over git, the tree of the last tip read and each file of it by its blob id."""
+    held over git, the held tip, the tree of the last tip read and each file of it by its blob id. `local` is each
+    thread's span or reading: how deep, and the tip it pinned."""
 
     def __init__(self) -> None:
         self.lock = threading.RLock()
         self.guard = threading.Lock()
+        self.local = threading.local()
+        self.held = False  # a tip is held: `tip` is the branch's commit, None where origin lacks the branch
+        self.tip: str | None = None
+        self.given = 0.0  # `time.monotonic()` when origin gave the held tip or the home's push made it
+        self.epoch = 0  # moves at each change of what is held, so an ask a push overtook is not taken
+        self.here: dict[str, str] = {}  # a checkout's path -> the commit last seen to be in it
         self.tree_tip: str | None = None
         self.tree: dict[str, str] = {}  # path -> blob id, of `tree_tip`
         self.blobs: dict[str, list[Any]] = {}  # blob id -> [text, its parsed JSON or _UNPARSED]
@@ -118,6 +134,14 @@ def _universal(raw: bytes) -> str:
 
 class StateError(Exception):
     """The branch could not be read or written, and nothing was changed on it."""
+
+
+class StateMoved(StateError):
+    """The tip moved under the act: another writer pushed since its span read the branch, so nothing was written and
+    the act is chosen again (§4.9c *A write is made only over the tip its act read*)."""
+
+    def __init__(self) -> None:
+        super().__init__(f"{BRANCH} moved since this act read it; nothing was written, and the act is to be run again")
 
 
 class StateRefused(StateError):
@@ -217,6 +241,17 @@ def answer_move(answers: Mapping[str, Any], label: str) -> tuple[Any, str]:
     return answers.get(OTHER), label
 
 
+def _span(method: Callable[..., Any]) -> Callable[..., Any]:
+    """The method as one span of the repo's lock: its reads and its write are over one tip."""
+
+    @functools.wraps(method)
+    def spanned(self: StageStore, *args: Any, **kw: Any) -> Any:
+        with self.locked():
+            return method(self, *args, **kw)
+
+    return spanned
+
+
 class StageStore:
     """The records of the repo whose checkout is at `root`, read from and written to origin's `shiftlead/state`."""
 
@@ -231,10 +266,26 @@ class StageStore:
             self._held = _shared(self.root)
         return self._held
 
-    def locked(self) -> threading.RLock:
-        """The repo's lock, for a caller that reads a record and writes it back as one step (§4.9c: one repo's calls
-        are taken one at a time)."""
-        return self._shared.lock
+    @contextmanager
+    def locked(self) -> Iterator[None]:
+        """A span of the repo's lock, for a caller that reads a record and writes it back as one step (§4.9c: one repo's
+        calls are taken one at a time). Its first read pins the tip, which every read and the write of the span are
+        over; a span inside another joins it and never asks origin, and the pin goes when the outermost ends."""
+        with self._shared.lock, self.reading():
+            yield
+
+    @contextmanager
+    def reading(self) -> Iterator[None]:
+        """One tip for the reads of one call, without the repo's lock: the first read's, pinned until the outermost
+        `reading` or span ends."""
+        loc = self._shared.local
+        loc.depth = getattr(loc, "depth", 0) + 1
+        try:
+            yield
+        finally:
+            loc.depth -= 1
+            if loc.depth == 0:
+                loc.pinned, loc.pin = False, None
 
     # -- git ---------------------------------------------------------------------------------------------
 
@@ -264,17 +315,83 @@ class StageStore:
         return cp.stdout.strip()
 
     def tip(self) -> str | None:
-        """The branch's commit on origin, fetched so its objects are here; None where it does not exist yet."""
+        """The tip this read is over, its objects here; None where the branch does not exist yet. In a span or a
+        `reading`, the one its first read pinned; else the held tip, origin asked where none is held or the one held
+        was given over `ASK_EVERY` seconds ago."""
+        loc = self._shared.local
+        if getattr(loc, "depth", 0) and getattr(loc, "pinned", False):
+            tip = loc.pin
+        else:
+            tip = self._held_tip(ask=False)
+            if getattr(loc, "depth", 0):
+                loc.pinned, loc.pin = True, tip
+        self._here(tip)
+        return tip
+
+    def ask(self) -> str | None:
+        """Origin asked for the tip now, at a repo's pass's start; inside a span or a `reading`, its pinned tip, never
+        asked."""
+        loc = self._shared.local
+        if getattr(loc, "depth", 0):
+            return self.tip()
+        tip = self._held_tip(ask=True)
+        self._here(tip)
+        return tip
+
+    def _held_tip(self, *, ask: bool) -> str | None:
+        sh = self._shared
+        with sh.guard:
+            if sh.held and not ask and time.monotonic() - sh.given < ASK_EVERY:
+                return sh.tip
+            began = sh.epoch
+        got = self._origin_tip()
+        with sh.guard:
+            if sh.epoch == began:  # nothing moved the held tip while origin was asked
+                sh.held, sh.tip, sh.given, sh.epoch = True, got, time.monotonic(), sh.epoch + 1
+            elif sh.held:  # a push overtook the ask: the held tip is the newer
+                got = sh.tip
+        return got
+
+    def _origin_tip(self) -> str | None:
+        """The branch's commit as origin gives it, None where origin lacks the branch."""
         cp = self._git("ls-remote", "--exit-code", "origin", REF)
         if cp.returncode == 2:
             return None
         if cp.returncode != 0:
             _forget_origin(self.root)
             raise StateError(f"origin could not be read: {(cp.stderr or '').strip()[:200]}")
-        sha = cp.stdout.split()[0]
-        if self._git("cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
+        return cp.stdout.split()[0]
+
+    def _here(self, tip: str | None) -> None:
+        """The tip's commit fetched into this checkout where it lacks it."""
+        if tip is None:
+            return
+        path, sh = str(self.root), self._shared
+        with sh.guard:
+            if sh.here.get(path) == tip:
+                return
+        if self._git("cat-file", "-e", f"{tip}^{{commit}}").returncode != 0:
             self._ok("fetch", "-q", "--no-tags", "origin", REF)
-        return sha
+            if self._git("cat-file", "-e", f"{tip}^{{commit}}").returncode != 0:
+                self._ok("fetch", "-q", "--no-tags", "origin", tip)
+        with sh.guard:
+            sh.here[path] = tip
+
+    def _made(self, sha: str) -> None:
+        """The home's own push landed `sha`: it is the held tip and the span's."""
+        sh = self._shared
+        with sh.guard:
+            sh.held, sh.tip, sh.given, sh.epoch = True, sha, time.monotonic(), sh.epoch + 1
+            sh.here[str(self.root)] = sha
+        loc = sh.local
+        if getattr(loc, "depth", 0):
+            loc.pinned, loc.pin = True, sha
+
+    def _drop(self) -> None:
+        """No tip is held: the next read outside a span asks origin. A span going on keeps its pin."""
+        sh = self._shared
+        with sh.guard:
+            sh.held, sh.tip, sh.epoch = False, None, sh.epoch + 1
 
     # -- reading, from the shared store (§4.9c *The records are read once*) --------------------------------------
 
@@ -365,27 +482,33 @@ class StageStore:
         return [p for p in self._tree(tip) if p.startswith(f"{under}/")]
 
     def write(self, changes: Mapping[str, str | None], message: str) -> str:
-        """One commit of `changes` (a path to its text, None removing it) over the branch's tip, pushed: the commit's
-        sha, or the tip where nothing changes. Another push landing first is retried on the new tip; a refusal raises
-        `StateRefused` and leaves the branch as it was."""
+        """One commit of `changes` (a path to its text, None removing it) over the tip its span read, pushed once with
+        a lease on that tip: the commit's sha, or the tip where nothing changes. Another writer's push landing first
+        raises `StateMoved`, a refusal `StateRefused`, and either leaves the branch as it was; a push that failed
+        another way or timed out may have landed, so the held tip is dropped and the next read shows which."""
         with self.locked():
-            for _ in range(PUSH_TRIES):
-                tip = self.tip()
-                sha = self._commit(tip, changes, message)
-                if sha == tip:
-                    return tip
-                lease = f"--force-with-lease={REF}:{tip or ''}"
+            tip = self.tip()
+            sha = self._commit(tip, changes, message)
+            if sha == tip:
+                return tip
+            lease = f"--force-with-lease={REF}:{tip or ''}"
+            try:
                 cp = self._git("push", "-q", "--no-verify", lease, "origin", f"{sha}:{REF}")
-                if cp.returncode == 0:
-                    return sha
-                said = cp.stderr or cp.stdout or ""
-                if "stale info" in said or "fetch first" in said or "non-fast-forward" in said:
-                    continue
-                reason = board._push_refusal(cp)
-                if reason is not None:
-                    raise StateRefused(reason)
-                raise StateError(f"origin could not be reached: {said.strip()[:200]}")
-        raise StateError(f"{BRANCH} kept moving through {PUSH_TRIES} pushes")
+            except StateError:
+                self._drop()
+                raise
+            if cp.returncode == 0:
+                self._made(sha)
+                return sha
+            said = cp.stderr or cp.stdout or ""
+            if "stale info" in said or "fetch first" in said or "non-fast-forward" in said:
+                self._drop()
+                raise StateMoved()
+            reason = board._push_refusal(cp)
+            if reason is not None:
+                raise StateRefused(reason)
+            self._drop()
+            raise StateError(f"origin could not be reached: {said.strip()[:200]}")
 
     def _commit(self, tip: str | None, changes: Mapping[str, str | None], message: str) -> str:
         with tempfile.TemporaryDirectory(prefix="stage-index") as d:
@@ -406,7 +529,8 @@ class StageStore:
 
     def ensure_branch(self) -> str:
         """The branch, created at a team's first start with a README and no other file (§4.4)."""
-        return self.tip() or self.write({"README.md": README}, "shiftlead: start the state branch")
+        with self.locked():
+            return self.tip() or self.write({"README.md": README}, "shiftlead: start the state branch")
 
     # -- entries -----------------------------------------------------------------------------------------
 
@@ -455,6 +579,10 @@ class StageStore:
     def move_entry(self, record: Mapping[str, Any], old: str, why: str) -> str:
         """A renumbered entry's record, under its new id, and its old file gone, in one commit, with the entry's closed
         copies renamed beside it, the `id` each holds rewritten as the live record's is (§4.4 *The stage record*)."""
+        with self.locked():
+            return self._move_entry(record, old, why)
+
+    def _move_entry(self, record: Mapping[str, Any], old: str, why: str) -> str:
         new = str(record["id"])
         text = json.dumps(record, indent=1) + "\n"
         tip = self.tip()
@@ -497,6 +625,10 @@ class StageStore:
 
     def keep_closed(self, tids: list[str], why: str) -> str:
         """Several closed records moved to their copies, bytes unchanged, in one commit."""
+        with self.locked():
+            return self._keep_closed(tids, why)
+
+    def _keep_closed(self, tids: list[str], why: str) -> str:
         tip = self.tip()
         changes: dict[str, str | None] = {}
         taken = set(self._list(tip, CLOSED))
@@ -570,8 +702,12 @@ class StageStore:
         return self._read(self.tip(), f"flows/{self._named('team', team)}.yml")
 
     def put_flow(self, team: str, text: str) -> str:
-        """The copy of the flow `team`'s records are written under; the caller has passed it through the check."""
-        return self.write({f"flows/{self._named('team', team)}.yml": text}, f"shiftlead: last good flow of {team}")
+        """The copy of the flow `team`'s records are written under; the caller has passed it through the check. The
+        copy is read again in the write's span, and a copy that already is `text` writes nothing."""
+        with self.locked():
+            if self.flow(team) == text:
+                return self.tip() or ""
+            return self.write({f"flows/{self._named('team', team)}.yml": text}, f"shiftlead: last good flow of {team}")
 
     @staticmethod
     def version_path(flow_hash: str) -> str:
@@ -584,12 +720,15 @@ class StageStore:
         return self._read(self.tip(), self.version_path(flow_hash))
 
     def drop_flow(self, team: str) -> None:
-        """The team's copy of its flow gone, at its Delete (§4.9d *Delete*); no branch or no copy writes nothing."""
-        if self.flow(team) is not None:
-            self.write({f"flows/{self._named('team', team)}.yml": None}, f"shiftlead: {team} deleted")
+        """The team's copy of its flow gone, at its Delete (§4.9d *Delete*); no branch or no copy writes nothing. The
+        copy is read in the write's span."""
+        with self.locked():
+            if self.flow(team) is not None:
+                self.write({f"flows/{self._named('team', team)}.yml": None}, f"shiftlead: {team} deleted")
 
     # -- a move to the person --------------------------------------------------------------------------------
 
+    @_span
     def record_intent(
         self,
         tid: str,
@@ -645,6 +784,7 @@ class StageStore:
         check's whose pull request merged (§4.9c). The record is not touched: its caller closes it once this returns."""
         return board.clear_question(self.root, tid, person, nonce, why)
 
+    @_span
     def land_intent(self, tid: str) -> dict[str, Any]:
         """The second and third writes: the one pull request, then the record's wait. Run again after a crash it
         writes nothing twice. An entry gone meanwhile clears the intent, and the reply says `gone`."""

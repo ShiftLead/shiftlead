@@ -40,7 +40,7 @@ from shiftlead.stage_fetch import (
 from shiftlead.stage_make import Made
 from shiftlead.stage_read import EntryFacts, pickable_on, reading_on
 from shiftlead.stage_start import Work
-from shiftlead.stagerecord import StageStore, StateError, flow_version, session_fields
+from shiftlead.stagerecord import StageStore, StateError, StateMoved, flow_version, session_fields
 
 log = logging.getLogger(__name__)
 
@@ -91,13 +91,16 @@ def reach_for(
 @dataclass(frozen=True)
 class Step:
     """What one entry's turn did. `read` False: no reading of it this pass. `act` None: nothing to do. `unended`: a
-    session the act took the record from and that could not be ended, which no record names any more."""
+    session the act took the record from and that could not be ended, which no record names any more. `moved`: the
+    act's write found the branch moved under it (`StateMoved`), so nothing was written and the act is chosen again at
+    the next pass; it counts toward no standing refusal (§4.9c *A write is made only over the tip its act read*)."""
 
     tid: str
     read: bool = True
     act: Act | None = None
     made: Made | None = None
     unended: str | None = None
+    moved: bool = False
 
 
 def _make(store: StageStore, act: Act, s: Reading, f: EntryFacts, reach: Reach) -> Made:
@@ -154,6 +157,11 @@ def step(
         return Step(f.tid)
     try:
         made = _make(store, act, s, f, reach)
+    except StateMoved:
+        log.info(
+            "the stage act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, f.tid
+        )
+        return Step(f.tid, act=act, moved=True)
     except Exception as e:  # noqa: BLE001 — one entry's failure must not stop the pass over the others
         log.exception("the stage act %s %s on %s failed", act.name, act.case, f.tid)
         return Step(f.tid, act=act, made=Made(False, f"the act failed: {e}"))
@@ -405,7 +413,7 @@ def note_refusals(state: RepoState, team: str, steps: Iterable[Step], now: datet
     stepped: set[str] = set()
     for s in steps:
         stepped.add(s.tid)
-        if not s.read:
+        if not s.read or s.moved:  # a moved act is no refusal: its spell is left as it was
             continue
         refused = s.act is not None and s.made is not None and not s.made.made
         if not refused:

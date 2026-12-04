@@ -244,6 +244,10 @@ def run(
         return _reach(call, root, teams.get(team) or {}, local, kept, team, org, doc)
 
     store = StageStore(root)
+    try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)
+        store.ask()
+    except StateError:  # every read that must ask raises in its turn, as each did before
+        log.warning("the stage pass of %s: origin's state branch could not be read", root, exc_info=True)
     got = stage_pass.repo_pass(store, kept.state, flows, facts, sessions, reach, local=local, now=now)
     try:
         got = dataclasses.replace(
