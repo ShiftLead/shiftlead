@@ -83,9 +83,9 @@ not mix:
 - **pass line** — **retired** 2026-11-14 (TD-1871). The pre-review script's `design-prep: PASS · TD-<design> · <commit> · …`, which no reviewer is asked to meet since the trial of the new shape ended at *Stop* (design §4.9c, TD-1720, TD-1871). *Not:* a precheck, which is a PR's gate before merge.
 - **replay** (of a design) — a past design designed again under the new shape, in a tree cut off from what came after it (its base, the overlay, no `ao`), its result scored against **the answer key**, the original's findings a better draft could have handled; three of them were the first half of TD-1722's trial, which ended at *Stop* on 2026-11-14 (design §4.9c *The trial of the new shape*); a word of that trial's record. *Not:* §4.9a's replay of a member, which restarts it. — *proposed* 2026-11-12.
 - **answer key** — a replayed design's original findings of origin `original` and a problem kind (unspecified, wrong mechanism, contradiction, false claim) not rejected, each of which the replay's scorers mark handled, silent, wrongly handled or not applicable (design §4.9c *The trial of the new shape*, TD-1722); a word of that trial's record, which ended at *Stop* on 2026-11-14. — *proposed* 2026-11-12.
-- **director** — the session that coordinates managers: its members are managers, not workers. **The director seat** (TD-636) is the org's one seat that answers unattended members' permission prompts no rule of the person's answered, and the questions techleads pass up, from the person's **preferences** (TD-657), holding `permit` (design §4.9b).
-  The coordinating director is not treated specially (design §4.8): that word names a position in the
-  graph, not a kind of session; the director *seat* is a seat, with its own trigger and grant. Director > manager > worker. *Not:* conductor (decided and replaced the same
+- **director** — **the director seat** (TD-636), the org's one seat of no team, which answers unattended members' permission prompts no rule of the person's answered, and the questions techleads pass up, from the person's **preferences** (TD-657), holding `permit` (design §4.9b); with `director.work` on it also works for the person, holding `work`.
+  It holds no `control` and has no members: there is no session that coordinates managers (design §4.8
+  *There is one director, and it is a seat*, TD-2648). *Not:* a manager of managers; conductor (decided and replaced the same
   day), orc-of-orcs, orchestrator of orchestrators, top orc. — **decided** 2026-09-16 (Paul).
 - **preferences** — what the person has written of what they would say, in layers the director reads
   in order, the most specific winning: the package's defaults, the person's own
@@ -95,7 +95,7 @@ not mix:
   *proposal* the person accepts. *Not:* memory (a session's own facts, cadence §7), a brief (what a
   role does), a primer (an index of where things are written).
 - **member** — the graph relation, not a position: B is A's member when B's `controllers` name
-  A. A worker is its manager's member; a manager is its director's member. — **decided** 2026-09-16
+  A. A worker is its manager's member. — **decided** 2026-09-16
   (Paul), as the relation behind *worker*.
 - **controller** — the inverse: A is B's controller when B's `controllers` list names A. A
   controller may act on its members if it also holds the `control` grant (invariant 11).
@@ -290,7 +290,7 @@ not mix:
   turns. — *proposed* (TD-047).
 - **send** — the act of pasting text into a session and pressing Enter. To an idle session it
   **starts a turn**; to a working one it **steers** the turn in flight. — *proposed* (TD-047).
-- **round** — one iteration of a standing manager's or a director's loop: read status, act, end in `ao wait`.
+- **round** — one iteration of a standing manager's loop: read status, act, end in `ao wait`.
   "A round every 10 minutes." *Not:* tick. — **decided** 2026-09-16 (Paul).
 - *nudge* — **retired** 2026-09-16 (Paul): a controller's send is a **send**. §4.10 splits send
   (control) from message (mail), and a third verb blurred it.
@@ -443,7 +443,7 @@ not mix:
 
 1. **run** — keep *run log* and *run window*; *command session* for the noun; *run N* retired, a
    start is named by its time.
-2. **tick** — the host agent's loop; a standing manager's or director's loop is a **round**, and a manager on call's fill is neither.
+2. **tick** — the host agent's loop; a standing manager's loop is a **round**, and a manager on call's fill is neither.
 3. **`orchestrate` grant** — renamed **`control`**; `orchestrate` was an alias until TD-107 removed it.
 4. **nudge** — retired; it is a **send**. *supervisor* (→ manager, or policies) and *fleet* (→ org)
    retired with it, in prose and UI only.
