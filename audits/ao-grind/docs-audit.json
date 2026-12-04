@@ -1,7 +1,12 @@
 {
  "base": "0f959c5fac697f279d7751e1cef1d87c62b3645e",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-04T05:45:00Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-2834, TD-2835, TD-2836 filed in #5255, merged: the transport design's precheck folder, the README's missing tmux system unit step, and design passages naming scripts this repo does not have"
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-04T05:25:29Z"
 }
