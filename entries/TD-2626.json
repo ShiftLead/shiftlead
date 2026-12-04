@@ -2,22 +2,29 @@
  "id": "TD-2626",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2626",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2626-copies",
  "pr": 5357,
- "entered_at": "2026-12-04T20:29:45Z",
+ "entered_at": "2026-12-04T20:32:47Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "00e20513f629af27aff6e8fdc9dc1531f2469111",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T20:29:45Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted, read at 00e20513. tests/test_copies_root.py passes (10); findings 1-3 were reproduced with throwaway probes in a clone of that head. 1 (blocking). A newly created session's twin is never followed. For a new run `_run_scratch` has no holder, so record is \"\": the scratch's and the twin's owner.json both get id \"\". After the pane is up, agent.py:2262 rewrites only the scratch's owner.json with the sid. `_linked_twin` requires the two to be equal, so `_copies` returns None. Probe with rpc_create: scratch owner {id: ao-...}, twin owner {id: \"\"}, and release_copies five days on left both a quiet copy and a .gone-* in the twin. So on every fresh seat part 4 ages nothing and a self-release (`mv` to .gone-*) is never finished; copies pile up on disk while the seat lives. A restart does not heal it, and a scratch made again is refused the old twin (owner mismatch), so it gets no link. A Resume that takes a different id has the same mismatch. Fix: rewrite the twin's owner.json (or make the link) once the sid is known, and test through rpc_create plus a restart; the tests only call `_run_scratch` with a holder that already has an id. 2 (blocking). On disk, review clones now hardlink the repo's objects (/var/tmp and /home are both /dev/sda2; /tmp was another file system). `_quiet_reading(changed=True)` takes st_ctime of every entry, files included, and each later `git clone` of the same store changes the link count, so the ctime, of the shared objects. Probe: an old clone reads `quiet`, then `written` right after a second clone of the same source. Reviewers clone one shared store many times a day, so an unreleased review clone would never reach part 4's quiet day. Fix, for example: read ctime on directories only (which is what \u00a74.6 says the age is), or have the prescribed command use `git clone --no-hardlinks`; add a test. 3. \u00a74.6 *A seat's copies lie on disk* says look_home puts its home under copies/ \"so part 4 ages one a killed run leaves\". It does not: write_fixtures makes a repo with a local commit and no remote, so `git_work(home)` is True (probed), and part 4 and the twin sweep both keep it as git work. Either make the fixture readable as no work, or correct the text here and in look_home's docstring. 4. A live seat's twin is not touched by keep_alive (`_touch` follows no link), so a copy that part 4 holds (git work, in use) is now exposed to /var/tmp's 30-day systemd-tmpfiles ageing, where in scratch a live seat's files were kept fresh. The text's \"far past part 4's day\" does not cover held copies; say so or touch the twin. 5. TD-2626 is archived Resolved while one Done-when clause (the sessions' unit's shmem during a precheck) is unread, as the PR body says, and nothing filed (entry, watch item) will read it after the promote.",
+   "by": "ao-shiftlead-review-td-2626",
+   "to": "build",
+   "head": "00e20513f629af27aff6e8fdc9dc1531f2469111",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T20:30:25Z",
+    "ended": "2026-12-04T20:32:47Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1103915,
+      "cache_write": 125191,
+      "input": 22,
+      "output": 9984,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8214
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:32:47Z"
   }
  ],
  "intent": null,
