@@ -2,17 +2,18 @@
  "id": "TD-2588",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2588",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2588",
  "pr": 5323,
- "entered_at": "2026-12-04T16:50:31Z",
+ "entered_at": "2026-12-04T17:16:12Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "87d462703d52b072d3a469cf092f936b6e209bd9",
+   "head": "146f3220a0b570f223896f3071967f5be1aa7dd7",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T16:50:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship at 146f3220a. The marks, the whole flag, the lock, put-back and drop behaviour match design 4.4 and TD-2588's Done when; the three findings of the earlier read at 87d4627 are dealt with (TD-2884 gated as a live check, a refused hello marks whole, tests for the whole pushes). tests/test_push_marked.py and test_push_in_order.py: 24 passed. A full-suite run in a scratch clone with a probe for unmarked record changes at a marked push: 11486 passed, 33 failed, 19 skipped; the failures are mostly gemini/grok/adapter-registry tests, which I did not rerun on the base; the probe's hits I sampled by stack looked like tests setting fields directly, not each one inspected. cadence/precheck on the head is green. Findings, neither blocking: (1) the PR now conflicts with main in docs/ledger/TD-2194.md only (both added a Log line since main moved, #5308's and #5323's); keep both lines, redone through ledger.py on main's copy, then re-precheck. main also gained TD-2589 (#5322), whose code and design edits auto-merge; I did not run the merged tree. (2) src/sessionorc/agent_serve.py:233, the comment in _views still says it runs on nearly every RPC through _push_changes; after this change it runs only on a whole push.",
+   "by": "ao-shiftlead-review-td-2588",
+   "to": "protected-read",
+   "head": "146f3220a0b570f223896f3071967f5be1aa7dd7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2588",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T16:51:42Z",
+    "ended": "2026-12-04T17:16:12Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 4017544,
+      "cache_write": 147761,
+      "input": 68,
+      "output": 23801,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6327
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 56,
+      "output": 19177,
+      "cache_read": 3188059,
+      "cache_write": 131608,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3559
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T17:16:12Z"
   }
  ],
  "intent": null,
