@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2662",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
  "entered_at": "2026-12-04T22:41:18Z",
@@ -18,13 +18,16 @@
  "moves": 14,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "design",
+  "count": "first-read:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f76b19f132819b787edd76acb55979b0c862f32f",
+   "head": "5ae38ffb23ebc0883e205a12768a331e3016c3d8",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -709,9 +712,79 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T22:41:18Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5300 at 5ae38ffb2: 3 findings, 1 blocking. The Done when (flows, roles, briefs kept) is met by the design, and the BACKUP_MEMBERS / TRACKED_DIRS / INTENT_FIELDS claims I checked match the code. F1 (blocking) 4.4a *Restoring*: \"move aside what that tarball holds and nothing else \u2014 each top-level directory and file its listing names\". A tarball written after TD-2865 names switch-over/answers.yml, so its top-level directory in the listing is switch-over/. Followed as written, the person renames that whole directory, taking journal.json, before/ and wrote/ with it; the tarball puts back only answers.yml. That contradicts *What the backup does not carry* just above (\"A restore in place leaves all of these where they stand ... ao switch-over undo still reads its journal and before/\"), and the synopsis. backup_store adds files only, by home-relative path (agent_common.py backup_store), so the listing holds no directory entry that would tell the person otherwise. Fix: say that under switch-over/ only the file answers.yml is moved aside (or: move aside the files listed, with the whole-directory move named only for the directories carried whole). F2 (non-blocking) 4.4a *Restoring*: a session started on the home's own host since the tarball's day is not covered. Stopping the host agent leaves its tmux session running, its record is not in the tarball (and sessions/ was moved aside), and it has no replica; on start the tick adopts the unknown pane as a bare interactive shell (agent_tick.py, the adopt loop: kind=interactive, adapter=shell, no team or controllers). The paragraph says only that the home's own records \"stand as the tarball has them\". After a switch-over, with a session per entry, these may be most of the live ones, and the team's mark may then start more beside them. Say what comes of them and what the person does (end them before Start, or what they read as). F3 (non-blocking) 4.9 *Standing the org up on another machine*: the new \"bring the four files and the flows/, roles/ and briefs/ directories (a clone of the person's remote, or a copy, or the newest backup's)\" carries no *designed, not built*, TD-2865 mark, and today a clone has no briefs/ and the backup has none of the three. TD-2865 Fix 1 counts the 4.9 marks as two; mark this sentence too, or word it so the built-state is clear.",
+   "by": "ao-shiftlead-first-read-td-2662",
+   "to": "person",
+   "head": "5ae38ffb23ebc0883e205a12768a331e3016c3d8",
+   "blocked": {
+    "to": "design",
+    "count": "first-read:changes-wanted"
+   },
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T22:42:25Z",
+    "ended": "2026-12-04T22:44:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1127806,
+      "cache_write": 127941,
+      "input": 24,
+      "output": 10390,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8412
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 136,
+      "output": 65753,
+      "cache_read": 7187861,
+      "cache_write": 629772,
+      "turns": 68,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6145
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T22:44:40Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "First read ended as changes wanted, what next?",
+  "context": "First read of #5300 at 5ae38ffb2: 3 findings, 1 blocking. The Done when (flows, roles, briefs kept) is met by the design, and the BACKUP_MEMBERS / TRACKED_DIRS / INTENT_FIELDS claims I checked match the code. F1 (blocking) 4.4a *Restoring*: \"move aside what that tarball holds and nothing else \u2014 each top-level directory and file its listing names\". A tarball written after TD-2865 names switch-over/answers.yml, so its top-level directory in the listing is switch-over/. Followed as written, the person renames that whole directory, taking journal.json, before/ and wrote/ with it; the tarball puts back only answers.yml. That contradicts *What the backup does not carry* just above (\"A restore in place leaves all of these where they stand ... ao switch-over undo still reads its journal and before/\"), and the synopsis. backup_store adds files only, by home-relative path (agent_common.py backup_store), so the listing holds no directory entry that would tell the person otherwise. Fix: say that under switch-over/ only the file answers.yml is moved aside (or: move aside the files listed, with the whole-directory move named only for the directories carried whole). F2 (non-blocking) 4.4a *Restoring*: a session started on the home's own host since the tarball's day is not covered. Stopping the host agent leaves its tmux session running, its record is not in the tarball (and sessions/ was moved aside), and it has no replica; on start the tick adopts the unknown pane as a bare interactive shell (agent_tick.py, the adopt loop: kind=interactive, adapter=shell, no team or controllers). The paragraph says only that the home's own records \"stand as the tarball has them\". After a switch-over, with a session per entry, these may be most of the live ones, and the team's mark may then start more beside them. Say what comes of them and what the person does (end them before Start, or what they read as). F3 (non-blocking) 4.9 *Standing the org up on another machine*: the new \"bring the four files and the flows/, roles/ and briefs/ directories (a clone of the person's remote, or a copy, or the newest backup's)\" carries no *designed, not built*, TD-2865 mark, and today a clone has no briefs/ and the backup has none of the three. TD-2865 Fix 1 counts the 4.9 marks as two; mark this sentence too, or word it so the built-state is clear.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-04T22:44:40Z",
+  "nonce": "87be206e3dde",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2662": {
