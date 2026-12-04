@@ -454,9 +454,7 @@ def _node_took(call: Any, team: str, got: StageLaunch) -> None:
             call("builtins_node_cannot", set=name, seat=seat, host=held[1], model=got.model, clear=True)
         else:
             call("team_node_cannot", team=team, model=got.model, clear=True)
-    except AgentUnavailable:
-        raise
-    except AgentError as err:
+    except AgentError as err:  # the launch is made: a failure here, the home's link among them, never undoes it
         log.warning("%s: the page's mark on %s was not removed: %s", _who(got, team), held[1], err)
 
 
@@ -466,13 +464,13 @@ def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) ->
     a Wind down during the pass starts nothing after it. A create that does not answer (`AgentUnavailable`) may have
     brought the session up, so the session its name claims is ended before the error is raised (§4.9c act 5); one
     that came up after that close is the stranded close's. A launch to a node whose model the node refused raises
-    `NotStarted` with the node's words while the hold stands, making no call (TD-2582), and so does the node's own
-    refusal of the list."""
+    `NotStarted` with the node's words while the hold stands, asking nothing past the started mark (TD-2582), and so
+    does the node's own refusal of the list."""
+    if not team_started((call("host") or {}).get("team_marks"), team.name):
+        return None
     held = node_hold(got, team.name)
     if held is not None and (words := teamstore.NODE_HOLDS.held(*held)):
         raise NotStarted(words)
-    if not team_started((call("host") or {}).get("team_marks"), team.name):
-        return None
     x = got.launch
     on = {"host": x.host} if x.host else {}
     if call("name_check", dir=str(x.dir), name=x.name, repo=str(x.dir), **on).get("verdict") in ("live", "suspended"):
