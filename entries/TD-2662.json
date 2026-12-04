@@ -2,19 +2,19 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2662",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T18:42:08Z",
+ "entered_at": "2026-12-04T18:47:45Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "699989f5bcf5ee0c5f70257d436a8c3afdc1fdba",
+   "head": "022948679672a9c7904358052801a64adb310651",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "81156169296ba2240bdbe97f27745cd31d57bb7e",
@@ -404,6 +404,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:42:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read of PR #5300 at 022948679672a9c7904358052801a64adb310651, by refs. Ready. The third read's F1 and F2 are answered, TD-2662's Done when is met by the design, TD-2865 names what BACKUP_MEMBERS and TRACKED_DIRS lack, the head merges cleanly into origin/main and its latest cadence/precheck is green. No test run by this reader. 1 finding, non-blocking. F1: \u00a74.4a When the home is lost says the nodes' replicas carry every home-owned field but the mailbox (inbox, outbox, threads, wakes, mail_decided). INTENT_FIELDS (agent_common.py) also leaves out mode_at, mode_by and mode_via, which are stamped on the home's copy alone (rpc_set_mode), and superseded_by, which a node writes only for its own resume: one the home writes (rpc_seat_moved) never reaches the replica. So after a lost store a mode change's stamp (display only) and a home-written superseded_by are not rebuilt from replicas either. Name them beside the mailbox, or say 'every home-owned field a policy reads there'.",
+   "by": "ao-shiftlead-first-read-td-2662",
+   "to": "second-read",
+   "head": "022948679672a9c7904358052801a64adb310651",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:45:50Z",
+    "ended": "2026-12-04T18:47:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 610981,
+      "cache_write": 92953,
+      "input": 16,
+      "output": 6474,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5588
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 82,
+      "output": 40499,
+      "cache_read": 4206398,
+      "cache_write": 374461,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7443
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:47:45Z"
   }
  ],
  "intent": null,
