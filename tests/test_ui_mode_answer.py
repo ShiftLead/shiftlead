@@ -2,8 +2,8 @@
 stream ran two minutes behind the record, so a node session's Take over read *switching…*, fell back to *Take over*,
 and the terminal stayed read-only until the delta came. The route's answer now carries the record's mode as the
 home holds it once the node has taken it; the Focus page draws it at once, and a delta whose `mode_at` is older
-keeps the drawn mode. The page's helper runs under node on `test_ui_press_twins`' small DOM; its wiring is pinned
-by source."""
+keeps the drawn mode. The page's helpers, and its answer hook's decisions (TD-2567), run under node on
+`test_ui_press_twins`' small DOM; its wiring is pinned by source."""
 
 from __future__ import annotations
 
@@ -104,6 +104,30 @@ const never = { id: "w@cm", unattended: true, mode_act: "Take over", mode_at: nu
 out.first = kept(own, never).concat(AO.modeKept({ ...never, unattended: false }, never).unattended);
 // an answer older than a delta already drawn (another tab flipped while the press was out)
 out.late_answer = kept({ ...later, ...took }, later);
+// the Focus page's hook (TD-2567): a stub page counts its draws and re-attaches
+const page = (v, m) => {
+  const p = { v, m, draws: 0, flips: [] };
+  p.hook = AO.modeAnswerer("w@cm", {
+    drawn: () => p.v, draw: (d) => { p.draws += 1; p.v = d; }, mode: () => p.m,
+    flip: (n) => { p.flips.push(n); p.m = n; },
+  });
+  return p;
+};
+const seen = (p) => [p.draws, p.flips];
+// Take over answered: the terminal was unattended (read-only), the answer is not: drawn, and re-attached once
+let pg = page(stale, true); pg.hook("w@cm", took); pg.hook("w@cm", took);
+out.hook_other_mode = seen(pg).concat([pg.v.mode_act]);
+// an answer with the mode the terminal already has: drawn, never re-attached
+pg = page(was, false); pg.hook("w@cm", took);
+out.hook_same_mode = seen(pg);
+// an answer about another session, or before the page drew anything: neither drawn nor re-attached
+pg = page(stale, true); pg.hook("x@cm", took);
+out.hook_other_session = seen(pg);
+pg = page(null, true); pg.hook("w@cm", took);
+out.hook_undrawn = seen(pg);
+// an answer older than a newer mode the page drew: the drawn mode stands, so nothing re-attaches
+pg = page(later, true); pg.hook("w@cm", took);
+out.hook_late = seen(pg).concat([pg.v.unattended]);
 console.log(JSON.stringify(out));
 """
 )
@@ -130,18 +154,31 @@ def test_a_mode_older_than_the_drawn_one_keeps_the_drawn_one(probe):
     assert probe["late_answer"] == [True, "Take over"]
 
 
+def test_an_answer_with_the_other_mode_reattaches_the_terminal_once(probe):
+    # the fault TD-2444 cured: a terminal read-only after Take over until the events stream caught up (TD-2567)
+    assert probe["hook_other_mode"] == [2, [False], "Hand back"]
+    assert probe["hook_same_mode"] == [1, []]
+    assert probe["hook_late"] == [1, [], True]
+
+
+def test_an_answer_about_another_session_is_not_drawn_on_this_page(probe):
+    assert probe["hook_other_session"] == [0, []]
+    assert probe["hook_undrawn"] == [0, []]
+
+
 def test_the_press_hands_its_answer_to_the_focus_page_which_draws_and_reattaches():
     src = APP_JS.read_text()
     press = src.index("      const res = await act(id, action2 || action, body);")
     wired = 'if (action === "mode" && res && res.mode && typeof AO.modeAnswered === "function") '
     assert wired + "AO.modeAnswered(id, res.mode);" in src[press : press + 400]
-    hook = src[src.index("    AO.modeAnswered = (sid, mv) => {") :]
-    hook = hook[: hook.index("\n    };\n")]
+    # the hook's decisions are `AO.modeAnswerer`'s, run by the probe; the page hands it its own draw and re-attach
+    hook = src[src.index("    AO.modeAnswered = AO.modeAnswerer(id, {") :]
+    hook = hook[: hook.index("\n    });\n")]
     for step in (
-        "AO.modeKept({ ...lastV, ...mv }, lastV);",
-        "render(v);",
-        "AO.remarkPresses(document);",
-        "reattach();",
+        "drawn: () => lastV,",
+        "draw: (v) => { render(v); AO.remarkPresses(document); phone.render(v); },",
+        "mode: () => mode,",
+        "flip: (m) => { mode = m; reattach(); drawMark(); },",
     ):
         assert step in hook
     # the drawn view starts as the page's load, and every draw moves it

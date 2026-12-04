@@ -184,13 +184,23 @@ class TeamPass:
     finished: Mapping[str, str] = field(default_factory=dict)  # the next pass's `rested`
 
 
+def _rank_order(e: Mapping[str, Any]) -> tuple[int, int, int]:
+    """An entry's place in the pass's offers: its rank `order`, else after every ranked one, by id."""
+    order = e.get("order")
+    ranked = isinstance(order, int) and not isinstance(order, bool)
+    tid = str(e.get("id"))
+    return (0 if ranked else 1, order if ranked else 0, ledgerboard._num(tid) if TD_ID.fullmatch(tid) else 0)
+
+
 def targets(records: Mapping[str, Mapping[str, Any]], entries: Iterable[Mapping[str, Any]], team: str) -> list[str]:
     """The entries `team`'s pass turns to: its open records, then each entry its lane may take that no open record
-    names. A closed record does not hold its entry back, since a reopened entry is offered afresh, under the record's
-    own key where the id is padded differently."""
+    names, in the rank's order (§4.9d *Sessions at once*, TD-2867): each entry's `order` from the ledger
+    reading, an entry without one after those with one, by id, so the team's room goes to the highest-ranked first. A
+    closed record does not hold its entry back, since a reopened entry is offered afresh, under the record's own key
+    where the id is padded differently."""
     keys = {ledgerboard._num(k): k for k in records if TD_ID.fullmatch(k)}
     out = [k for k, r in records.items() if TD_ID.fullmatch(k) and r.get("team") == team and not r.get("closed_at")]
-    for e in entries:
+    for e in sorted(entries, key=_rank_order):
         tid = str(e.get("id"))
         if not TD_ID.fullmatch(tid) or not pickable_on(dict(e), team):
             continue

@@ -238,6 +238,17 @@
     if (!v || !drawn || String(v.mode_at || "") >= String(drawn.mode_at || "")) return v;
     return { ...v, ...Object.fromEntries(AO.MODE_KEYS.map((k) => [k, drawn[k]])) };
   };
+  // The mode switch's answer on a Focus page (TD-2444, TD-2567): an answer about this page's session is drawn as a
+  // delta would be, unless the page already drew a newer mode, and a mode other than the terminal's re-attaches it at
+  // once rather than when the events stream catches up. `page` is the Focus page's own: the view it drew (`drawn`),
+  // its draw (`draw`), the terminal's mode (`mode`) and its re-attach in the new mode (`flip`).
+  AO.modeAnswerer = (id, page) => (sid, mv) => {
+    const lastV = page.drawn();
+    if (sid !== id || !lastV) return;
+    const v = AO.modeKept({ ...lastV, ...mv }, lastV);
+    page.draw(v);
+    if (!!v.unattended !== page.mode()) page.flip(!!v.unattended);
+  };
 
   // The Focus composer's **Attach** (§4.5a, TD-002): a pasted image carries the browser's own name
   // for it, `image.png`, every time, so it is named for the moment instead — `paste-20261007-171204.png`.
@@ -10399,14 +10410,12 @@
     const looked = AO.unseenLook(document, () => act(id, "seen", {}).catch(() => {}));
     looked(s);
     // the mode switch's answer (TD-2444): drawn as a delta would be, unless the page already drew a newer mode
-    AO.modeAnswered = (sid, mv) => {
-      if (sid !== id || !lastV) return;
-      const v = AO.modeKept({ ...lastV, ...mv }, lastV);
-      render(v);
-      AO.remarkPresses(document);
-      phone.render(v);
-      if (!!v.unattended !== mode) { mode = !!v.unattended; reattach(); drawMark(); }
-    };
+    AO.modeAnswered = AO.modeAnswerer(id, {
+      drawn: () => lastV,
+      draw: (v) => { render(v); AO.remarkPresses(document); phone.render(v); },
+      mode: () => mode,
+      flip: (m) => { mode = m; reattach(); drawMark(); },
+    });
     connectEvents((ev) => {
       // another record moved or went (the light stream): the strip's ▲ n and the switcher (TD-1299)
       if (ev.event === "session" && ev.id !== id && ev.state) phone.state(ev.id, ev.state);

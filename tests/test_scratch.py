@@ -406,6 +406,20 @@ def test_a_scratch_root_inside_or_holding_a_transcript_root_is_refused(tmp_path)
     scratch.check_transcripts(tmp_path / "cfg" / "projectsX", [t])  # a sibling by name is not inside
 
 
+def test_a_folder_holding_a_symlinked_store_overlaps_it_by_its_written_path(tmp_path):
+    """§4.6 *What it never touches* (TD-2566): a folder whose `projects` is a link to a directory outside it holds
+    the store by its written path, though no resolved reading says so; removing the folder would take the link."""
+    target = tmp_path / "elsewhere" / "projects"
+    target.mkdir(parents=True)
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    (copy / "projects").symlink_to(target)
+    assert not Path(os.path.realpath(copy / "projects")).is_relative_to(os.path.realpath(copy))
+    assert scratch.overlaps(copy, copy / "projects")
+    with pytest.raises(scratch.ScratchError, match="transcripts"):
+        scratch.check_transcripts(copy, [copy / "projects"])
+
+
 @pytest.mark.integration
 async def test_the_host_agent_refuses_to_start_on_a_root_holding_or_inside_a_transcript_store(
     tmp_path, short, monkeypatch

@@ -376,6 +376,13 @@ def test_a_pass_turns_to_its_open_records_then_what_its_lane_may_take() -> None:
     assert stage_pass.targets(records, entries, "t") == ["TD-1", "TD-3", "TD-5"]
 
 
+def test_a_pass_turns_to_the_entries_in_the_ranks_order_after_its_open_records() -> None:
+    """TD-2867: the rank's `order`, not the ledger's file order; an entry with no order after the ranked, by id."""
+    records = {"TD-9": {"team": "t"}}
+    entries = [row("TD-2", order=2), row("TD-12"), row("TD-3", order=0), row("TD-5"), row("TD-8", order=1)]
+    assert stage_pass.targets(records, entries, "t") == ["TD-9", "TD-3", "TD-8", "TD-2", "TD-5", "TD-12"]
+
+
 def test_a_reopened_entry_is_turned_to_under_its_records_own_key() -> None:
     assert stage_pass.targets({"TD-007": {"team": "t", "closed_at": "x"}}, [row("TD-7")], "t") == ["TD-007"]
 
@@ -551,6 +558,33 @@ def test_a_flow_copy_that_cannot_be_stored_steps_no_entry(store, read_as_given, 
         store, repo_facts(store, row()), no_sessions(), World().reach, local="h", put="name: f\n"
     )
     assert got.flow_unstored and got.steps == () and store.entry(TID) is None
+
+
+def test_a_flow_copy_that_cannot_be_stored_still_hands_on_what_the_pass_saw(store, read_as_given, monkeypatch):
+    """TD-2570: a pass whose flow copy is refused still passes its stranded and finished sightings to the next, so a
+    copy that keeps failing never keeps a session from being ended or closed."""
+
+    def refuse(_team: str, _text: str) -> str:
+        raise StateError("refused")
+
+    monkeypatch.setattr(store, "put_flow", refuse)
+    world, closed = World(), []
+    reach = replace(world.reach, finish=lambda a, at: closed.append((a, at)))
+    read = SessionsRead({"a": stage_session(), "b": finished_session()}, frozenset(), frozenset())
+    first = stage_pass.team_pass(store, repo_facts(store, row()), read, reach, local="home", put="name: f\n")
+    assert first.flow_unstored and first.seen == ("a",) and list(first.finished) == ["b"]
+    assert (world.ended, closed) == ([], [])
+    second = stage_pass.team_pass(
+        store,
+        repo_facts(store, row()),
+        read,
+        reach,
+        local="home",
+        before=first.seen,
+        rested=first.finished,
+        put="name: f\n",
+    )
+    assert second.flow_unstored and world.ended == ["a"] and closed == [("b", "2026-11-30T10:00:00Z||")]
 
 
 def test_a_record_that_is_not_an_object_never_stops_the_pass(store, read_as_given, monkeypatch):
@@ -876,6 +910,22 @@ def test_a_stage_never_holds_more_sessions_than_its_number(store, monkeypatch):
         store, limited(store, stage_size.Limits({"build": 2}), *rows), no_sessions(), world.reach, local="home"
     )
     assert all(s.act is None or s.act.name != "offer" for s in again.steps)
+
+
+def test_the_room_goes_to_the_highest_ranked_entry_not_the_lowest_id(store, monkeypatch):
+    """TD-2867 (§4.9d *Sessions at once*): three pickable entries, the lowest-ranked with the lowest
+    id, and room for one: the highest-ranked is offered."""
+    as_offered(monkeypatch)
+    world = World()
+    rows = (row("TD-1", order=2), row("TD-2", order=1), row("TD-3", order=0))
+    got = stage_pass.team_pass(
+        store, limited(store, stage_size.Limits({"build": 1}), *rows), no_sessions(), world.reach, local="home"
+    )
+    assert [(s.tid, s.act.name if s.act else None) for s in got.steps] == [
+        ("TD-3", "offer"),
+        ("TD-2", None),
+        ("TD-1", None),
+    ]
 
 
 def test_a_stage_with_no_number_runs_one_and_a_held_record_counts(store, monkeypatch):
