@@ -27,7 +27,7 @@
 - [A reviewer can detach your HEAD](reviewer-can-detach-your-head.md) — tell it never to checkout; after a push compare HEAD with origin's branch (#3793, 2026-11-13)
 - [Scratch-worktree tests import the main checkout](scratch-worktree-tests-import-main-checkout.md) — run a branch's tests with `PYTHONPATH=$PWD/src` and the main venv
 - [Retarget a stacked PR with the API](retarget-a-stacked-pr-with-the-api.md) — `gh pr edit` (--base, --body-file) fails on projectCards; PATCH pulls/N, rebase --onto, delete the base last
-- [Ledger conflicts resolve by the helper](summary-table-conflicts-resolve-row-wise.md) — since TD-1195 the ledger is one file per entry; an entry's conflict: main's copy, then the `ledger.py` command again; `ao --json` goes before the subcommand
+- [Ledger conflicts resolve by the helper](summary-table-conflicts-resolve-row-wise.md) — since TD-1195 the ledger is one file per entry; an entry's conflict: main's copy, then the `ledger.py` command again
 - [Designer run lessons 2026-09-25](designer-run-lessons-2026-09-25.md) — a steer, and a techlead reply with `--source`, is refused when the person inbox is full (board line / `Source:` first line instead); reviewer agents read refs (cadence §4.8); a build entry's id from `ao td reserve`
 - [An interactive UI/UX review makes the change visible](ui-review-screenshots.md) — significant UI changes reviewed with Paul always come with something to look at: screenshots, renderings or a design page (one per compared shape), kept under docs/mockups/reviews/ and sent into the chat
 - [Design help text is bound to help.py](design-help-text-is-bound-to-help-py.md) — a design PR never rewords §4.5a's help list; the wording goes in the build entry; run the doc-bound tests before pushing
@@ -35,7 +35,7 @@
 - [Designer run lessons 2026-09-28](designer-run-lessons-2026-09-28.md) — `ao msg`'s id is `.entry.id` and a warning is not a refusal; run test_ledger.py; a renumber's id from `ao td reserve`; the host agent never moves the person's checkout
 - [Gate everything after a merge on its state](gate-everything-after-a-merge-on-its-state.md) — cadence §1.4: `MERGED` before deleting or reporting; a closed PR comes back by pushing the same sha and reopening
 - [The primer is a held path](primer-is-a-held-path.md) — docs/briefs/techlead-context.md is under docs/briefs/**; a design PR leaves it to the build entry's briefs slice
-- [ao msg: options before recipients](ao-msg-options-before-recipients.md) — `ao msg person --kind note "…"` exited 2 until TD-1001 is live (options anywhere after it); never pipe a send through `tail`
+- [ao msg: read the whole reply](ao-msg-options-before-recipients.md) — a send piped through `tail` hid a usage error (options-first is retired since TD-1001); read `delivered`
 - [A designed entry's builds name it in Part of](designed-entry-needs-blocked-by.md) — cadence §2.4: pickable is derived, no Pickable line; each build carries `Part of: TD-n`, the design's Blocked by names no build
 - [Steer replies land on the board](steer-replies-land-on-the-board.md) — Paul's Reply to a steer reaches main's board via the anchor, not a new run's inbox; grep the board for each open steer id before merging at a bound
 - [Edit scripts assert before writing](edit-script-asserts-before-writing.md) — never on the ledger or board (helpers only); check every replacement count first, then write, re-reading per replacement; never chain `git commit` after an edit script
@@ -60,7 +60,7 @@
 - [Prefer standard practice before custom design](prefer-standard-practice-before-custom-design.md) — find the tool's own check (git branch -d, worktree remove, reflog fork-point) before inventing one; TD-978 rounds 8–11 reinvented git cherry (2026-10-23)
 - [`!` commands run as this session](bang-commands-run-as-this-session.md) — person-only acts (`ao promote`, `clear`) are refused from a `!` line; `ao service install` sets `XDG_RUNTIME_DIR` itself since TD-2420
 - [Shiftlead is pinned: run agent-cadence's scripts](shiftlead-is-pinned-run-dev-cadence-scripts.md) — since #2391 no `scripts/ledger.py`/`check_cadence.py`/`precheck.py`; `agent-cadence run <script>`
-- [Precheck and merge in one command](precheck-and-merge-in-one-command.md) — ~12 min precheck, main moves the ledger under it; precheck, gate and merge as one background command
+- [Precheck and merge in one command](precheck-and-merge-in-one-command.md) — the precheck takes minutes and main moves the ledger under it; precheck, gate and merge as one background command
 - [Show the unconstrained design pass](show-the-unconstrained-design-pass.md) — frontend-design on a mockup: render the skill's own pick beside the house-style refinement (TD-1203, 2026-10-28)
 - [Mockup from a static copy](mockup-from-a-static-copy.md) — edit a script-free copy of the live page in Playwright; prefix the mockup's classes, never nest links
 - [Work open asks before idle](work-open-asks-before-idle.md) — never end a turn on a list of open asks; the doorbell never rings a read ask again (TD-1435, 2026-11-06)

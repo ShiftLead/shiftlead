@@ -1,11 +1,11 @@
 ---
 name: precheck-and-merge-in-one-command
-description: "The precheck runs ~12 min and main moves the ledger under it: run precheck, the cadence check and the merge as one background command, so a green run merges before main moves again"
+description: "The precheck takes minutes and main moves the ledger under it: run precheck, the cadence check and the merge as one background command, so a green run merges before main moves again"
 metadata:
   type: feedback
 ---
 
-Since TD-1035, PRs are gated on `cadence/precheck`, which the session records with `agent-cadence run precheck.py --pr N`. It is the whole suite on one core, ~12 minutes (TD-1068 parallelises it). On 2026-10-26 a ledger-only PR (#2408) was prechecked six times:
+Since TD-1035, PRs are gated on `cadence/precheck`, which the session records with `agent-cadence run precheck.py --pr N`. It runs the suite on eight workers (`pdm run test` is `pytest -n 8`, TD-1068) and still takes minutes; a docs-only PR runs the narrower `[precheck-paths]` command (TD-1483). On 2026-10-26 a ledger-only PR (#2408) was prechecked six times:
 - two flaky failures of TD-1050's container test, and one of `test_a_restart_is_written_afresh`, which passes alone;
 - two green runs, after each of which main had moved the ledger, so the PR conflicted and every rebase needed a new precheck.
 The sixth merged because precheck, gate and merge ran in one command:
