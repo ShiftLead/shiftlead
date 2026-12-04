@@ -2,17 +2,17 @@
  "id": "TD-2538",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2538",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2538",
  "pr": 5263,
- "entered_at": "2026-12-04T07:22:10Z",
+ "entered_at": "2026-12-04T07:25:24Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c95fbaf2f9f04edd57b59903d2c2d4b87eedc9a3",
+   "head": "7f7389badaaec792d60a9e23700acc95c477ea36",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:22:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5263 at 7f7389bad: not ready. The first round's 8 findings read as fixed, and the rewritten passages match board.py bar finding 5. But the Done when (no present-tense passage describes a board write or an item's id in the one-file shape) is still unmet in files and passages the PR leaves as they were, and the PR archives the entry. Blocking: 1. \u00a74.8 (4.8-capabilities-roles.md:326, :332): \"the decided line keeps its head (`decide <date> (person) \u2014 \u2026`)\" and \"*n/a* in the decided line's commit\" \u2014 the Done\u2026/Back to design add (`add_decided`) writes a new decided item file, heading the entry's title; no such line head exists. 2. \u00a74.9 Add entry (4.9-org-team-project.md:1009): \"The board write-back's committed add ... writes one line of one file with no PR\" \u2014 it writes a new item file and lands it by a PR the host agent opens and squash-merges (\u00a74.4, `_insert`/`_land`); the reason given for not using that path needs restating too. 3. \u00a74.5 screen 12 (4.5-ui.md:3064): \"an `act` line's Done the write-back's Done (the line checked off, `Closed:` appended)\" \u2014 Done writes `**Closed:**` and moves the item's file to archive/; same wording \"the write-back's check-off\" at 4.5a-controls.md:147. 4. \u00a74.9a (4.9a-winding-down.md:643-644): \"a line on `docs/user_attention.md` ... is written only when something waits on the person, one line per thing\" \u2014 that path is now the stub; a write is a new item file in docs/user_attention/. After fixing, re-grep \"checked off\", \"check-off\", \"one line of\", \"decide <date>\", \"line on `docs/user_attention.md`\", and add the history lines for the sections touched. Not blocking: 5. \u00a74.4 *The edit is made on origin's head* (4.4-host-agent.md:3604): the retried squash is described as \"a change to the same item's file or the board's stub\"; `_land`'s `shifted` is any change under the whole board directory or stub (and a lift's ledger files) while the item's file is still open, another item's included. 6. \u00a74.4 *The boards* (4.4-host-agent.md:2168-2176): `carried` is still read from \"`<board stem>_archive.md` beside the board's file\" with `at` over \"every line of both files\"; `workorders.carried` reads the Board's closed items (archive/<YYYY-MM>/), the _archive.md file being v2's. A read, so outside the Done when's letter, but a builder following it reads the wrong file.",
+   "by": "ao-shiftlead-review-td-2538",
+   "to": "build",
+   "head": "7f7389badaaec792d60a9e23700acc95c477ea36",
+   "findings": {
+    "all": 6,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2538",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:23:03Z",
+    "ended": "2026-12-04T07:25:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1090857,
+      "cache_write": 167516,
+      "input": 20,
+      "output": 9154,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9798
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 34,
+      "output": 14933,
+      "cache_read": 2071668,
+      "cache_write": 149019,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1598
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:25:24Z"
   }
  ],
  "intent": null,
