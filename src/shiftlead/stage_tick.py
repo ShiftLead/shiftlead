@@ -244,6 +244,10 @@ def run(
         return _reach(call, root, teams.get(team) or {}, local, kept, team, org, doc)
 
     store = StageStore(root)
+    try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)
+        store.ask()
+    except StateError:  # every read that must ask raises in its turn, as each did before
+        log.warning("the stage pass of %s: origin's state branch could not be read", root, exc_info=True)
     got = stage_pass.repo_pass(store, kept.state, flows, facts, sessions, reach, local=local, now=now)
     try:
         got = dataclasses.replace(
@@ -403,10 +407,11 @@ def board_cannot_run(call: Callable[..., Any], repo: str) -> str | None:
 def _docs(store: StageStore, flows: Mapping[str, tuple[str | None, tuple[str, ...]]]) -> dict[str, Mapping[str, Any]]:
     """Each team's flow as its records read it: the last good copy while it fails its check (`team_flow`)."""
     docs: dict[str, Mapping[str, Any]] = {}
-    for team, (current, problems) in flows.items():
-        flow = team_flow(current, problems, store.flow(team))
-        if flow is not None:
-            docs[team] = flow.doc
+    with store.reading():  # every team's copy of one tip (§4.9c *The records are read once*)
+        for team, (current, problems) in flows.items():
+            flow = team_flow(current, problems, store.flow(team))
+            if flow is not None:
+                docs[team] = flow.doc
     return docs
 
 

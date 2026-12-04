@@ -4,6 +4,7 @@ does, one holder, a repeat answered with where the entry went, and limits and th
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import json
 import subprocess
@@ -347,8 +348,26 @@ class _NoRoute:
     def __init__(self, root):
         pass
 
+    def locked(self):
+        return contextlib.nullcontext()
+
     def flow(self, team):
         pytest.fail("a refused count reached the flow")
+
+
+def test_a_call_whose_write_found_the_branch_moved_is_answered_to_run_again(monkeypatch, tmp_path):
+    """§4.9c (TD-2586): the end's write found the state branch moved since its span read it; nothing was written."""
+    from shiftlead.stagerecord import StateMoved
+
+    def moved(*_a, **_k):
+        raise StateMoved()
+
+    monkeypatch.setattr(stage_end, "StageStore", _NoRoute)
+    monkeypatch.setattr(stage_end, "_call", moved)
+    got = stage_end.call(
+        root=str(tmp_path), directory=str(tmp_path), team="t", tid="TD-7", caller=ME, outcome="work-pushed", reason="x"
+    )
+    assert "moved" in got["refused"] and "run `ao stage end` again" in got["refused"]
 
 
 @pytest.mark.parametrize(

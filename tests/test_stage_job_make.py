@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -93,6 +94,39 @@ def test_a_pull_requests_job_claims_its_pr_order(store):
     act = JobAct("offer", "new")
     assert make(store, act, GO, w, key="pr-42", seat="unheld-pull-requests", obj=42).made
     assert w.claims == [("s-1", "pr:42")] and store.job("pr-42")["object"] == "42"
+
+
+def _push_from_another_clone(root: Path, to: Path) -> None:
+    """A writer outside the home moves `shiftlead/state`: a file pushed to it by plain git from a second clone."""
+    origin = subprocess.run(
+        ["git", "-C", str(root), "remote", "get-url", "origin"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    subprocess.run(["git", "clone", "-q", "-b", "shiftlead/state", origin, str(to)], check=True)
+    git(to, "config", "user.email", "t@example.com")
+    git(to, "config", "user.name", "t")
+    (to / "theirs.txt").write_text("theirs\n")
+    git(to, "add", "theirs.txt")
+    git(to, "commit", "-q", "-m", "theirs")
+    git(to, "push", "-q", "origin", "HEAD:shiftlead/state")
+
+
+def test_an_offer_whose_write_finds_the_branch_moved_names_its_session_to_end_as_moved(store, tmp_path):
+    """§4.9c (TD-2586): another clone pushes while the claim is made, so the offer's leased write is refused. The
+    session is named to end, the act is moved (no refusal), and nothing of it is written."""
+    w = World()
+    reach = w.reach()
+    claim = reach.claim
+
+    def racing(holder, ref):
+        _push_from_another_clone(store.root, tmp_path / "other")
+        return claim(holder, ref)
+
+    got = stage_job_make.make(
+        store, KEY, JobAct("offer", "new"), GO, replace(reach, claim=racing),
+        seat="board-answers", obj="1a2b3c4d", team="t", opened_at="2026-11-24",
+    )  # fmt: skip
+    assert got.moved and not got.made and got.end == "s-1"
+    assert store.job(KEY) is None
 
 
 def test_no_session_started_writes_nothing(store):

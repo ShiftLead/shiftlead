@@ -16,7 +16,16 @@ from _v3board import write_board
 from sessionorc import board, ledgerboard
 from sessionorc import ledger as ledger_mod
 from shiftlead import stagerecord
-from shiftlead.stagerecord import OTHER_ANSWER, StageStore, StateRefused, ask_words, flow_version, new_record
+from shiftlead.stagerecord import (
+    OTHER_ANSWER,
+    StageStore,
+    StateError,
+    StateMoved,
+    StateRefused,
+    ask_words,
+    flow_version,
+    new_record,
+)
 
 BOARD = (
     "# User attention\n\nFormat: `- [ ] …`\n\nPeople: paul\n\n## Needs the user\n\n- [ ] 2026-09-21 (n/a) — filler.\n"
@@ -53,6 +62,26 @@ def repo(tmp_path, forge) -> Path:
     git(root, "commit", "-q", "-m", "init")
     forge(root)
     return root
+
+
+def _clone(repo: Path, to: Path) -> Path:
+    """A second clone of the repo's origin, for another writer or another checkout."""
+    subprocess.run(["git", "clone", "-q", git(repo, "remote", "get-url", "origin"), str(to)], check=True)
+    git(to, "config", "user.email", "t@example.com")
+    git(to, "config", "user.name", "t")
+    return to
+
+
+def _push_from(other: Path, path: str, text: str) -> str:
+    """A writer outside the home: `path` set to `text` on origin's state branch from the clone `other`, by plain git."""
+    git(other, "fetch", "-q", "origin", stagerecord.BRANCH)
+    git(other, "checkout", "-q", "-B", "racer", "FETCH_HEAD")
+    (other / path).parent.mkdir(parents=True, exist_ok=True)
+    (other / path).write_text(text)
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", "another writer")
+    git(other, "push", "-q", "origin", f"HEAD:{stagerecord.REF}")
+    return git(other, "rev-parse", "HEAD")
 
 
 def _on_main(root: Path, tid: str) -> str:
@@ -141,7 +170,7 @@ def test_a_push_the_forge_refuses_is_the_flows_reason(repo, monkeypatch):
     assert store.tip() is None
 
 
-def test_a_push_that_lost_the_race_is_made_again_on_the_new_tip(repo, tmp_path):
+def test_a_push_that_lost_the_race_writes_nothing_and_raises_moved(repo, tmp_path):
     store = StageStore(repo)
     store.ensure_branch()
     real, raced = store._git, []
@@ -149,16 +178,14 @@ def test_a_push_that_lost_the_race_is_made_again_on_the_new_tip(repo, tmp_path):
     def beaten(*args, **kw):
         if args[0] == "push" and not raced:
             raced.append(1)
-            other = tmp_path / "racer"
-            subprocess.run(["git", "clone", "-q", git(repo, "remote", "get-url", "origin"), str(other)], check=True)
-            git(other, "config", "user.email", "t@example.com")
-            git(other, "config", "user.name", "t")
-            StageStore(other).put_audit("t", "a", {"n": 1})
+            _push_from(_clone(repo, tmp_path / "racer"), "audits/t/a.json", '{"n": 1}\n')
         return real(*args, **kw)
 
     store._git = beaten
-    store.put_entry(new_record("TD-190", "f", "build"), "entered")
-    assert raced and store.audit("t", "a") == {"n": 1} and store.entry("TD-190")
+    with pytest.raises(StateMoved):
+        store.put_entry(new_record("TD-190", "f", "build"), "entered")
+    store._git = real
+    assert raced and store.audit("t", "a") == {"n": 1} and store.entry("TD-190") is None  # one push, never retried
 
 
 def test_the_ask_is_one_line_with_the_reason_in_its_context():
@@ -458,9 +485,7 @@ def test_a_second_reading_of_an_unchanged_branch_starts_no_process_per_record(re
     seen.clear()
     again = StageStore(repo)  # a new handle of the same checkout: the same store
     assert again.entries() == first
-    assert [a for a in seen if "ls-remote" in a]  # the tip is still asked of origin at every read
-    assert not [a for a in seen if "--batch" in a or "show" in a or "ls-tree" in a]
-    assert len(seen) <= 2  # ls-remote, and the check that its commit is here
+    assert seen == []  # the held tip, its tree and its contents: no process at all
     seen.clear()
     assert again.closed("TD-7")[0]["id"] == "TD-7"  # a copy's bytes are its record's: the store may hold them
     assert len([a for a in seen if "--batch" in a]) <= 1
@@ -490,13 +515,13 @@ def test_two_checkouts_of_one_origin_share_one_store_and_one_lock(repo, tmp_path
     other = tmp_path / "other"
     subprocess.run(["git", "clone", "-q", git(repo, "remote", "get-url", "origin"), str(other)], check=True)
     a, b = StageStore(repo), StageStore(other)
-    assert a._shared is b._shared and a.locked() is b.locked()
+    assert a._shared is b._shared and a._shared.lock is b._shared.lock
     a.ensure_branch()
     a.put_entry(new_record("TD-5", "build-review", "build"), "entered")
     assert b.entry("TD-5")["stage"] == "build"
     lone = tmp_path / "lone"
     subprocess.run(["git", "init", "-q", str(lone)], check=True)
-    assert StageStore(lone).locked() is not a.locked()
+    assert StageStore(lone)._shared.lock is not a._shared.lock
 
 
 def test_a_callers_change_to_a_record_reaches_no_other(repo):
@@ -531,3 +556,192 @@ def test_a_read_from_another_thread_is_answered_while_the_repos_lock_is_held(rep
         t.join(timeout=60)
         assert not t.is_alive()
     assert got["entry"]["id"] == "TD-9" and got["entries"] == {"TD-9"}
+
+
+# -- a write is made only over the tip its act read (§4.9c, TD-2586) ------------------------------------------------
+
+
+def _asks(seen: list[list[str]]) -> int:
+    return len([a for a in seen if "ls-remote" in a and stagerecord.REF in a])
+
+
+def test_a_pass_start_asks_origin_and_its_reads_after_ask_nothing(repo, monkeypatch):
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-1", "build-review", "build"), "entered")
+    seen = _counting(monkeypatch)
+    store.ask()
+    store.entries(), store.jobs(), store.flow("t"), store.entry("TD-1"), store.audit("t", "a"), store.closed("TD-1")
+    assert _asks(seen) == 1
+
+
+def test_a_held_tip_over_two_minutes_old_is_asked_again_and_a_span_asks_at_most_once(repo, monkeypatch):
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-1", "build-review", "build"), "entered")
+    seen = _counting(monkeypatch)
+    store.entry("TD-1")
+    assert _asks(seen) == 0  # the push made the held tip: fresh
+    monkeypatch.setattr(stagerecord, "ASK_EVERY", 0.0)  # every held tip now over its age
+    store.entry("TD-1"), store.entries()
+    assert _asks(seen) == 2
+    seen.clear()
+    with store.locked():
+        store.entry("TD-1"), store.entries()
+        with store.locked():  # a nested span joins the outer one and never asks
+            store.jobs()
+            store.put_entry(new_record("TD-2", "build-review", "build"), "entered")
+        store.entries()
+    assert _asks(seen) == 1
+
+
+def test_a_call_making_several_reads_sees_one_tip_though_a_push_lands_between_them(repo, tmp_path):
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-1", "build-review", "build"), "entered")
+
+    def push() -> None:
+        StageStore(repo).put_entry(new_record("TD-2", "build-review", "build"), "entered")
+
+    with store.reading():  # no lock: the other thread's write goes ahead
+        assert store.entry("TD-1") is not None
+        t = threading.Thread(target=push)
+        t.start()
+        t.join(timeout=60)
+        assert not t.is_alive()
+        assert set(store.entries()) == {"TD-1"}  # the reading's one tip
+    assert set(store.entries()) == {"TD-1", "TD-2"}  # the home's own push is the held tip at once
+    with store.locked():
+        assert set(store.entries()) == {"TD-1", "TD-2"}
+        _push_from(_clone(repo, tmp_path / "other"), "entries/TD-3.json", "{}\n")
+        assert set(store.entries()) == {"TD-1", "TD-2"}  # a span's reads never ask
+
+
+def test_a_read_in_a_checkout_that_lacks_the_held_commit_fetches_it(repo, tmp_path, monkeypatch):
+    store = StageStore(repo)
+    store.ensure_branch()
+    other = _clone(repo, tmp_path / "other")
+    sha = store.put_entry(new_record("TD-4", "build-review", "build"), "entered")
+    assert subprocess.run(["git", "-C", str(other), "cat-file", "-e", sha], check=False).returncode != 0
+    seen = _counting(monkeypatch)
+    assert StageStore(other).entry("TD-4")["stage"] == "build"
+    assert _asks(seen) == 0 and [a for a in seen if "fetch" in a]
+    git(other, "cat-file", "-e", sha)
+
+
+def test_a_record_another_writer_moved_since_the_acts_read_is_never_replaced(repo, tmp_path):
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-1", "build-review", "build"), "entered")
+    other = _clone(repo, tmp_path / "other")
+    theirs = {**new_record("TD-1", "build-review", "review"), "holder": "s2"}
+    with store.locked():
+        mine = store.entry("TD-1")
+        _push_from(other, "entries/TD-1.json", stagerecord.json.dumps(theirs, indent=1) + "\n")
+        mine["holder"] = "s9"
+        with pytest.raises(StateMoved) as e:
+            store.put_entry(mine, "offered")
+        assert isinstance(e.value, StateError)  # a failed write to a caller that knows no better
+        with pytest.raises(StateMoved):  # the span keeps its pin and never asks: its writes stay moved
+            store.put_job({"id": "pr-1", "waits": None}, "a job")
+    got = store.entry("TD-1")  # the tip was dropped, so this read asks origin
+    assert (got["stage"], got["holder"]) == ("review", "s2") and store.job("pr-1") is None
+
+
+def test_a_record_this_process_moved_since_a_readings_read_is_never_replaced(repo):
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-1", "build-review", "build"), "entered")
+
+    def offer() -> None:
+        other = StageStore(repo)
+        with other.locked():
+            r = other.entry("TD-1")
+            r["holder"] = "s2"
+            other.put_entry(r, "offered")
+
+    with store.reading():
+        mine = store.entry("TD-1")
+        t = threading.Thread(target=offer)
+        t.start()
+        t.join(timeout=60)
+        mine["holder"] = "s9"
+        with pytest.raises(StateMoved):
+            store.put_entry(mine, "offered")
+    assert store.entry("TD-1")["holder"] == "s2"
+
+
+def test_a_push_that_timed_out_but_landed_is_read_as_landed(repo, monkeypatch):
+    store = StageStore(repo)
+    store.ensure_branch()
+    real = store._git
+
+    def slow(*args, **kw):
+        got = real(*args, **kw)
+        if args[0] == "push":
+            raise StateError("git push did not finish in 60 s")
+        return got
+
+    monkeypatch.setattr(store, "_git", slow)
+    with pytest.raises(StateError):
+        store.put_entry(new_record("TD-6", "build-review", "build"), "entered")
+    monkeypatch.setattr(store, "_git", real)
+    assert store.entry("TD-6")["stage"] == "build"
+
+
+def test_a_push_that_failed_another_way_drops_the_tip_and_the_next_read_asks(repo, monkeypatch):
+    store = StageStore(repo)
+    store.ensure_branch()
+    real = store._git
+
+    def down(*args, **kw):
+        if args[0] == "push":
+            return subprocess.CompletedProcess(args, 128, "", "fatal: the remote end hung up unexpectedly\n")
+        return real(*args, **kw)
+
+    monkeypatch.setattr(store, "_git", down)
+    with pytest.raises(StateError) as e:
+        store.put_entry(new_record("TD-6", "build-review", "build"), "entered")
+    assert not isinstance(e.value, (StateMoved, StateRefused))
+    seen = _counting(monkeypatch)
+    assert store.entry("TD-6") is None and _asks(seen) == 1
+
+
+def test_an_ask_of_origin_that_a_push_overtook_does_not_move_the_tip_back(repo, monkeypatch):
+    store = StageStore(repo)
+    old = store.ensure_branch()
+    real, pushed = store._origin_tip, []
+
+    def overtaken() -> str | None:
+        got = real()  # origin's answer, then the home's own push lands before it is taken
+        pushed.append(StageStore(repo).put_entry(new_record("TD-3", "build-review", "build"), "entered"))
+        return got
+
+    monkeypatch.setattr(store, "_origin_tip", overtaken)
+    assert store.ask() == pushed[0] != old
+    monkeypatch.setattr(store, "_origin_tip", real)
+    assert store.tip() == pushed[0] and store.entry("TD-3") is not None
+
+
+def test_put_flow_is_written_only_over_the_copy_its_choice_read_and_drop_flow_reads_in_its_span(repo, tmp_path):
+    """§4.9c: the copy the caller's choice read (`over`) is read again in the put's span, so a copy a Switch or another
+    writer pushed since is never overwritten, whether the span's read sees it or the lease does."""
+    store = StageStore(repo)
+    store.ensure_branch()
+    first = store.put_flow("t", "format: 3\n")
+    assert store.put_flow("t", "format: 3\n", over=None) == first  # the copy already is it: no commit
+    kept = store.flow("t")
+    StageStore(repo).put_flow("t", "format: 3\n# switched\n")  # the home's own Switch, after the choice's read
+    with pytest.raises(StateMoved):
+        store.put_flow("t", "format: 3\n# mine\n", over=kept)
+    assert store.flow("t") == "format: 3\n# switched\n"
+    kept = store.flow("t")
+    _push_from(_clone(repo, tmp_path / "other"), "flows/t.yml", "format: 3\n# theirs\n")
+    with pytest.raises(StateMoved):  # the span reads the held tip, which lacks theirs: the lease is refused
+        store.put_flow("t", "format: 3\n# mine\n", over=kept)
+    assert store.flow("t") == "format: 3\n# theirs\n"
+    store.put_flow("t", "format: 3\n# mine\n", over=store.flow("t"))
+    assert store.flow("t") == "format: 3\n# mine\n"
+    store.drop_flow("t")
+    assert store.flow("t") is None
+    store.drop_flow("t")  # nothing to drop: nothing written

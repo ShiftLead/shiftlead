@@ -3,6 +3,7 @@ reply the page draws from, for a team before the cut-over, on this host and on a
 
 from __future__ import annotations
 
+import contextlib
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -123,6 +124,9 @@ def test_a_broken_copy_of_the_flow_costs_the_flow_and_never_the_read(tmp_path, m
 
         def entries(self):
             return {}
+
+        def reading(self):
+            return contextlib.nullcontext()
 
     (tmp_path / "shiftlead").mkdir()
     monkeypatch.setattr(team_show, "StageStore", Store)
@@ -315,6 +319,9 @@ class _AuditStore:
             raise ValueError("bad json")
         return {}
 
+    def reading(self):
+        return contextlib.nullcontext()
+
 
 def test_the_call_hands_the_page_each_audits_next_clock(tmp_path, monkeypatch):
     root = tmp_path / "shiftlead"
@@ -330,6 +337,47 @@ def test_the_call_hands_the_page_each_audits_next_clock(tmp_path, monkeypatch):
     got = team_show.call(team="t", doc=_doc(), rows={}, head=HEAD, here="home", roots=[root])
     assert got["unread"] is None and seen == [("t", "build", root)]
     assert [(a["name"], a["next"]) for a in got["audits"]] == [("Docs", "in 4h")]
+
+
+def test_the_call_reads_the_copy_and_the_records_over_one_tip_though_a_push_lands_between(tmp_path, monkeypatch):
+    """§4.9c *The records are read once* (TD-2586): the page's reads are one reading from the store, so the home's own
+    push landing after the flow copy is read and before the records are is not half seen."""
+    import subprocess
+    import threading
+
+    from shiftlead.stagerecord import StageStore, new_record
+
+    origin, root = tmp_path / "o.git", tmp_path / "shiftlead"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    for args in (
+        ("config", "user.email", "t@example.com"),
+        ("config", "user.name", "t"),
+        ("remote", "add", "origin", str(origin)),
+        ("commit", "-q", "--allow-empty", "-m", "init"),
+        ("push", "-q", "origin", "main"),
+    ):
+        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+    home = StageStore(root)
+    home.ensure_branch()
+    home.put_flow("t", yaml.safe_dump(FLOW))
+    home.put_entry(new_record("TD-1", "build", "Build", team="t"), "entered")
+
+    class Racing(StageStore):
+        def flow(self, team):
+            got = super().flow(team)
+            push = threading.Thread(  # another thread of the home writes, as an act or `ao stage end` would
+                target=lambda: StageStore(root).put_entry(new_record("TD-2", "build", "Build", team="t"), "entered")
+            )
+            push.start()
+            push.join(timeout=60)
+            return got
+
+    monkeypatch.setattr(team_show, "StageStore", Racing)
+    monkeypatch.setattr(team_show.flow_save, "listing", lambda roots: {"flows": []})
+    got = team_show.call(team="t", doc=_doc(), rows={}, head=HEAD, here="home", roots=[root])
+    assert got["unread"] is None and "TD-1" in str(got) and "TD-2" not in str(got)
+    assert set(StageStore(root).entries()) == {"TD-1", "TD-2"}, "the push landed, after the page's one reading"
 
 
 def test_a_state_branch_that_cannot_be_read_draws_no_next_clock(tmp_path, monkeypatch):

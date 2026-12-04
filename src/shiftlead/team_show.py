@@ -9,6 +9,7 @@ the settings, the login rows and the head. Reads only. The page draws from this 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -418,18 +419,19 @@ def call(
     records: list[dict[str, Any]] = []
     name = str(teams[team].get("flow") or "")
     flow_doc = None
-    try:
-        flow_doc = _flow_doc(team, name, store, where)
-        if store is not None and entries:
-            records = list(store.entries().values())
-    except UNREADABLE as e:
-        unread = f"the state branch could not be read: {e}"
-        if flow_doc is None:
-            try:
-                flow_doc = _flow_doc(team, name, None, where)
-            except UNREADABLE as again:
-                unread = f"{unread}; the flow could not be read: {again}"
-    rounds = audit_rounds(team, flow_doc, store, root) if unread is None else {}
+    with store.reading() if store is not None else nullcontext():  # one tip for the page's reads (§4.9c)
+        try:
+            flow_doc = _flow_doc(team, name, store, where)
+            if store is not None and entries:
+                records = list(store.entries().values())
+        except UNREADABLE as e:
+            unread = f"the state branch could not be read: {e}"
+            if flow_doc is None:
+                try:
+                    flow_doc = _flow_doc(team, name, None, where)
+                except UNREADABLE as again:
+                    unread = f"{unread}; the flow could not be read: {again}"
+        rounds = audit_rounds(team, flow_doc, store, root) if unread is None else {}
     bare = root is not None and cadence.sets_no_precheck(root)
     reply = view(
         team, doc, rows, head, here, flow_doc, records, director=director, rounds=rounds, node_mark=node_mark,
@@ -654,8 +656,9 @@ def switch_preview(
     if root is None:
         raise StateError(f"{entry['repo']} is not a registered checkout here")
     store = StageStore(root)
-    old = _flow_doc(team, str(entry.get("flow") or ""), store, where)
-    lines = switch_lines(store.entries().values(), team, row["doc"], old, live)
+    with store.reading():  # the copy and the records over one tip (§4.9c *The records are read once*)
+        old = _flow_doc(team, str(entry.get("flow") or ""), store, where)
+        lines = switch_lines(store.entries().values(), team, row["doc"], old, live)
     keys = set(_keys(row["doc"], old))
     numbers = entry.get("at_once") if isinstance(entry.get("at_once"), Mapping) else {}
     return {
@@ -687,8 +690,8 @@ def switch_push(
     if root is None:
         raise StateError(f"{doc['teams'][team]['repo']} is not a registered checkout here")
     store = StageStore(root)
-    old = _flow_doc(team, str(doc["teams"][team].get("flow") or ""), store, where)
     with store.locked():
+        old = _flow_doc(team, str(doc["teams"][team].get("flow") or ""), store, where)
         if store.flow(team) != row["text"]:
             store.put_flow(team, row["text"])
     return _keys(row["doc"], old)

@@ -214,8 +214,9 @@ def run(
     rows = tuple(rows)
     orders, pr_orders = list(orders), list(pr_orders)
     try:
-        records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
-        jobs = {k: r for k, r in store.jobs().items() if isinstance(r, Mapping)}
+        with store.reading():  # the entries and the jobs over one tip (§4.9c *The records are read once*)
+            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
+            jobs = {k: r for k, r in store.jobs().items() if isinstance(r, Mapping)}
     except (StateError, ValueError):
         log.exception("the stage records could not be read for the jobs' triggers")
         return dict.fromkeys(stage_job.SEATS)
@@ -279,8 +280,9 @@ def merges(
     heads = {r.get("number"): r.get("head") for r in rows if r.get("state") == "open"}
     out: dict[str, list[JobStep]] = {}
     try:
-        keys = stage_job_merge.merging(store)
-        records = store.jobs()
+        with store.reading():
+            keys = stage_job_merge.merging(store)
+            records = store.jobs()
     except (StateError, ValueError):
         log.exception("the job records could not be read for their merges")
         return {}

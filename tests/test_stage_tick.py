@@ -126,6 +126,30 @@ def test_a_pass_reads_a_switched_team_stores_its_flow_and_starts_nothing(root: P
 
 
 @pytest.mark.integration
+def test_a_pass_with_nothing_to_do_asks_origin_for_the_state_branch_once(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§4.9c *The records are read once* (TD-2586): the pass's start asks origin, and every read after it, the teams',
+    the jobs' and the audits', is answered from the held tip."""
+    from shiftlead import stagerecord
+
+    orders = {"orders": [], "pr_orders": [], "boards": {"boards": []}}
+    a_pass(root, Kept(), **orders)  # the first stores the team's flow
+    asked: list[list[str]] = []
+    real = stagerecord.subprocess.run
+
+    def counted(argv: Any, *a: Any, **k: Any) -> Any:
+        if "ls-remote" in argv and stagerecord.REF in argv:
+            asked.append(list(argv))
+        return real(argv, *a, **k)
+
+    monkeypatch.setattr(stagerecord.subprocess, "run", counted)
+    got = a_pass(root, Kept(), **orders)
+    assert got is not None and got.unread == ()
+    assert len(asked) == 1
+
+
+@pytest.mark.integration
 def test_a_flow_not_found_is_told_once_and_its_team_has_no_reading(root: Path, quiet: list[str]) -> None:
     kept = Kept()
     gone = {"t": {**TEAM, "flow": "nowhere"}}
