@@ -254,6 +254,25 @@ def test_the_tick_restarts_close_with_reap_false():
     assert src.count('{"id": rid, "closer": {"by": "tick", "why": "login-move"}, "reap": False}') == 1
 
 
+def test_the_host_closes_the_list_names_are_commands_that_reap():
+    """Each `ao host … --wind-down` §4.1 *Which closes reap* names parses, and its closes reap (TD-2547)."""
+    import inspect
+    import re
+
+    from shiftlead import cli
+
+    root = Path(__file__).resolve().parent.parent
+    design = (root / "docs" / "design" / "4.1-session-substrate.md").read_text()
+    i = design.index("**Which closes reap.**")
+    named = re.findall(r"`ao host (\w+) --wind-down`", design[i : design.index("**Kept, and said.**", i)])
+    assert sorted(named) == ["forget", "rebuild"]
+    for action in named:
+        args = cli.build_parser().parse_args(["host", action, "n", "--wind-down"])
+        assert args.wind_down
+    src = inspect.getsource(cli._clear_node)
+    assert 'call_sync("close", id=s["id"])' in src and "reap" not in src
+
+
 async def test_a_node_close_carries_reap_over_the_link_a_missing_one_reaping(agent, repo):
     """The node's `act` hands `reap` to its own `rpc_close`: a restart's `False` keeps, and a close from an
     older home, which sends none, reaps."""
