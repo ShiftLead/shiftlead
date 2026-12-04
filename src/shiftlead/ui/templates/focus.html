@@ -18,6 +18,7 @@
 {% if not popped %}<script>try { if (matchMedia("(max-width: 720px), (pointer: coarse) and (max-height: 500px)").matches) document.documentElement.classList.add("phonefocus"); } catch (e) {}</script>{% endif %}
 {% endblock %}
 {% block whonote %}{% endblock %}
+{% block reloadloop %}{% endblock %}
 {% block body %}
 <div class="page focus" data-id="{{ s.id }}">
   <div class="main">
@@ -34,6 +35,9 @@
     {#- §4.8a *The UI must not run under a pane* (TD-2456): inside the column, so the phone's screen shows it too, below the strip
         an open composer leaves uncovered -#}
     {% include "whonote.html" %}
+    {#- §4.5a *every page: reload-loop banner* (TD-2534): in the column too, under the who note, for the same reason;
+        a popped Focus's terminal leaves it its height (`--reloadh`) -#}
+    {% include "reloadloop.html" %}
     {# design §4.5 *The Focus screen's anatomy* (TD-156): the header is two lines. **The identity
        line** — what this session is: nothing on it is a button but the answer to a permission and
        the stops note. Until 2026-09-25 it was one wrapping row of twenty things, buttons included,

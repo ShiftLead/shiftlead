@@ -9805,6 +9805,9 @@
     // which a popped-out terminal's height reads; the tab's `fill()` measures it, the phone's column gives it room
     const whoEl = $("#whonote");
     if (whoEl && wrap) new ResizeObserver(() => wrap.style.setProperty("--whoh", `${whoEl.offsetHeight + 10}px`)).observe(whoEl);
+    // the reload-loop banner (§4.5a *every page: reload-loop banner*, TD-2534) is `--reloadh` the same way, 0 while hidden
+    const reloadEl = $("#reloadloop");
+    if (reloadEl && wrap) new ResizeObserver(() => wrap.style.setProperty("--reloadh", `${reloadEl.offsetHeight ? reloadEl.offsetHeight + 10 : 0}px`)).observe(reloadEl);
     // a draft (§4.5a **Open a session**, TD-219; **the bar**, TD-500): kept in this browser as the person
     // writes it and dropped once it is sent. The Add entry form's is opened on load, filled, focused and
     // not sent; one the person folded waits on the bar, named there

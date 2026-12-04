@@ -238,12 +238,38 @@ def test_storage_that_throws_reloads_as_before(probe):
 def test_the_banner_is_on_every_page_and_no_page_handles_error_itself():
     """One banner, in the base template every page extends, with §4.5a's words; `connectEvents` handles
     `error` before any page's handler, so no handler has an `error` branch of its own."""
-    base = BASE.read_text()
+    assert '{% block reloadloop %}{% include "reloadloop.html" %}{% endblock %}' in BASE.read_text()
+    base = (BASE.parent / "reloadloop.html").read_text()
     assert 'id="reloadloop" hidden>This page reloaded 3 times in a minute when its stream came back, so it' in base
     assert 'stopped; what it shows may be behind. <span class="grow"></span><button' in base
     assert ">Reload</button></div>" in base
     src = APP.read_text()
     assert src.count('ev.event === "error"') == 1
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("popped", [False, True])
+def test_a_focus_draws_the_banner_once_inside_its_own_column(monkeypatch, tmp_path, popped):
+    """TD-2534: the phone's Focus is one fixed opaque screen over the page, so a banner drawn before it in
+    `base.html` is painted underneath, Reload and all. Focus draws it in its column, under the strip."""
+    from test_ui_phone_focus import _page
+
+    html = _page(tmp_path, monkeypatch, popped=popped)
+    assert html.count('id="reloadloop"') == 1 and html.count('id="reloadloopbtn"') == 1
+    main = html.index('<div class="main">')
+    assert main < html.index('id="fstrip"') < html.index('id="reloadloop"') < html.index('id="fhead"')
+    # the column's own rule: no inset margin, and no flex shrink in the phone's one column
+    css = (APP.parent / "app.css").read_text()
+    assert ".focus .warn.reloadloop { margin: 0; flex: none; }" in css
+
+
+@pytest.mark.unit
+def test_a_popped_terminal_leaves_the_reload_banner_its_height():
+    """TD-2534: a popped Focus's terminal is sized from the window, so the banner shown above it is subtracted."""
+    css, js = ((APP.parent / f).read_text() for f in ("app.css", "app.js"))
+    popped = css.split("body.popped .termwrap.cfold .termbox {")[1].split("}")[0]
+    assert "- var(--reloadh, 0px)" in popped
+    assert 'setProperty("--reloadh", `${reloadEl.offsetHeight ? reloadEl.offsetHeight + 10 : 0}px`)' in js
 
 
 # -- the UI's two log lines ---------------------------------------------------------------------------
