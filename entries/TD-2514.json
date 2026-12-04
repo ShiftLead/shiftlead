@@ -2,22 +2,29 @@
  "id": "TD-2514",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2514",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2514-tmux-unit-only",
  "pr": 5239,
- "entered_at": "2026-12-04T03:42:19Z",
+ "entered_at": "2026-12-04T03:45:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "22132077cf334ba2678d1bc776115ca195291d5d",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T03:42:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 22132077cf334ba2678d1bc776115ca195291d5d. The Done-when cases behave as described (the PR's 6 new tests pass here); the gaps are in what a refusal does to the paths that reach it. 1 (blocking). A restart ends a running session and only then meets the refusal. With the unit installed and a stray server holding the socket, the sessions are alive in the stray. rpc_restart (agent.py) closes an idle one (_close kills its pane), then rpc_create reaches _start -> _ensure_server and raises ServerRefused. Reproduced in a throwaway test (_restart_check stubbed to the launch record): \"the restart of r failed: a tmux server outside its unit holds the default socket...\" and afterwards the record is closed with no pane left. By reading, the tick's close-then-replay paths do the same (the changed-trigger restart and _cache_restart in agent_tick.py): each member they close is lost, and each failed replay counts toward the restart ceiling. Before this PR those restarts worked. rpc_restart's own docstring says \"Every refusal is made before anything is touched\". Wanted: ask for the refusal before any close made in order to restart (rpc_restart and the tick's restarts, and no ceiling count for it), with a test that a restart under a stray leaves the session running. 2 (not blocking). rpc_create meets the refusal only at _start, after ensure_worktree, _run_scratch, _take_name and the repo's start hooks. Reproduced: with the unit down, create with worktree=wt1 is refused and .claude/worktrees/wt1 is left with no record (the leftover the TD-068 comment in the same function guards against). _take_name has also by then killed a same-name holder's dead pane, ended its attention rows as \"forgotten\" and scrubbed its side tables. The condition is knowable up front: check it early in rpc_create, keeping the one in _start. 3 (not blocking). ServerRefused is not turned into an RpcError on the create path (agent_serve.py's generic except), so the person reads \"ServerRefused: the tmux server's unit ...\" and the agent logs a traceback (\"rpc create failed\") for every refusal; _tools_shell already converts it. Design 4.1 words it as a plain refusal. 4 (not blocking). src/shiftlead/team_skill.md (lines 39-41) still tells a person at exit 3 \"host agent not reachable\" to answer with `shiftlead-agent serve`; on an installed home that is the second agent by hand this entry stops hinting at (now `systemctl --user start shiftlead-agent`).",
+   "by": "ao-shiftlead-review-td-2514",
+   "to": "build",
+   "head": "22132077cf334ba2678d1bc776115ca195291d5d",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2514",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T03:42:57Z",
+    "ended": "2026-12-04T03:45:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1480457,
+      "cache_write": 115085,
+      "input": 30,
+      "output": 11918,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8757
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T03:45:15Z"
   }
  ],
  "intent": null,
