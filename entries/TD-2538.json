@@ -2,17 +2,18 @@
  "id": "TD-2538",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2538",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2538",
  "pr": 5263,
- "entered_at": "2026-12-04T07:55:04Z",
+ "entered_at": "2026-12-04T07:58:49Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "7f7389badaaec792d60a9e23700acc95c477ea36",
+   "head": "b94d02f0b159fe8840a19d632475a5699305a0c2",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:55:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship at b94d02f0b: round two's 6 findings read as fixed and the rewritten write passages match board.py and ledgerboard. 3 non-blocking: (1) \u00a74.4 Board write-back (4.4-host-agent.md:3528-3529, and :3428) still says a Snooze of an item with neither Due: nor Context: is refused: neither board.py nor the vendored writer refuses it (plan_edit snooze on such an item file succeeds, writing Hide until). (2) Reading passages still in the one-line shape: 4.5a-controls.md:50 says Context: is found by CONTEXT_RE mid-sentence, before or after Due:, though an item file's fields are header lines; 4.4-host-agent.md:2180 re-reads on 'its board's file' moving, where the code reads board_stamp over the directory. (3) \u00a74.4 Decide (:3714) says a work order's title is bold_head of the words 'else the words': workorders.head gives, with no bold head, what follows the first ' \u2014 ' in them, clipped, trailing period dropped.",
+   "by": "ao-shiftlead-review-td-2538",
+   "to": "protected-read",
+   "head": "b94d02f0b159fe8840a19d632475a5699305a0c2",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2538",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:55:19Z",
+    "ended": "2026-12-04T07:58:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2191390,
+      "cache_write": 157030,
+      "input": 36,
+      "output": 12963,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1961
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 66,
+      "output": 29536,
+      "cache_read": 4380230,
+      "cache_write": 338079,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5239
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:58:49Z"
   }
  ],
  "intent": null,
