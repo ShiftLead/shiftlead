@@ -2,20 +2,20 @@
  "id": "TD-2644",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2644",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2644",
  "pr": 5241,
- "entered_at": "2026-12-04T07:46:43Z",
+ "entered_at": "2026-12-04T07:51:45Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d417a77f7e77ccb07fc139e9bc7cfa4d95a3ad99",
+   "head": "9d069920ce17d0395eefecb5bd8fa56b96669c22",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
@@ -528,6 +528,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:46:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 9d069920ce17d0395eefecb5bd8fa56b96669c22. Ready: both findings of the read at d417a77f7 are answered (decide reads as not yet designed in 4.9b, 4.4 and the synopsis; TD-663's Log names its 4.8 and 4.9 marks), the marks checked name open builds and agree with 4.8, the claims about today that were checked hold in src/, the branch merges cleanly with origin/main and precheck is green. 3 findings, all minor, none blocking. 1: docs/design/4.6-transport.md:626 still counts 'TD-657's two Open file buttons' among the controls the file link covers; 4.5a's Open file row names those as the Director card's and preferences proposed's, and the second is unbuilt (TD-663) and unmarked here. 2: docs/history/TD-2644.md, 4.4, first line still says the decide delegation is unbuilt 'until ledgerboard TD-132's build is released'; that build is vendored (TD-1939) and the line below corrects it, but the first could be fixed before it lands. 3: the open decide piece is held only by a Log note on TD-1910, whose Done when (design of both roles, rounds, Go, builds filed) does not name it, so TD-1910 can close with decide tracked nowhere while 4.9b and 4.4 say it is open there; add it to that Done when or file it. 4.7's commands stay with TD-2610, as the PR says.",
+   "by": "ao-shiftlead-first-read-td-2644",
+   "to": "second-read",
+   "head": "9d069920ce17d0395eefecb5bd8fa56b96669c22",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2644",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:48:00Z",
+    "ended": "2026-12-04T07:51:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2138060,
+      "cache_write": 180866,
+      "input": 32,
+      "output": 19795,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3491
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 96,
+      "output": 51558,
+      "cache_read": 6419376,
+      "cache_write": 495893,
+      "turns": 48,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7832
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:51:45Z"
   }
  ],
  "intent": null,
