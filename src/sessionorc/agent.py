@@ -2019,6 +2019,10 @@ class HostAgent(
                     f"({ARG_LIMIT:,}): put text that long in a file and tell the session to read it "
                     "(design §4.3, TD-068)"
                 )
+        if not (starts or held) and (why := await asyncio.to_thread(self._server_refusal)):
+            # the tmux server's refusal, asked before the worktree, the scratch and the name's holder are touched;
+            # `_start` asks it again (design §4.1, TD-2514)
+            raise RpcError(why)
         made = False  # whether this start created its worktree: the record's `worktree_made` (TD-979)
         if worktree:
             # Design §4.5 New session "new worktree": the checkout is the repo, the session runs in
@@ -2218,6 +2222,9 @@ class HostAgent(
                     break
                 except DuplicateSession:
                     taken.add(sid)  # design §4.1: handle tmux's own verdict, not just our check
+                except ServerRefused as e:  # met at the start, past the check above: no pane was made (TD-2514)
+                    self._guard_killed_pane(sid)
+                    raise RpcError(str(e)) from None
                 except asyncio.CancelledError:
                     # the start's thread runs on after a cancel: its pane would come up with no record, so wait
                     # for it and take a pane it brought up with it, `_starting` held until the kill has landed;
@@ -3063,10 +3070,30 @@ class HostAgent(
         if unit is None or not unit.exists():
             self.tmux.ensure_server()
             return
-        pid = self.tmux.server_pid()
-        if why := identity.server_refusal(pid, self.proc.cgroup(pid) if pid else None):
+        if why := self._server_refusal():
             raise ServerRefused(why)
         self.tmux.ensure_server(start=False)
+
+    def _server_refusal(self) -> str | None:
+        """Why a start here would be refused by `_ensure_server`, read and starting nothing (design §4.1,
+        TD-2514): None where the home's tmux unit is not installed, or where its own server answers. Asked before
+        anything is touched — a create's worktree and name, a restart's close — so a refusal loses nothing."""
+        unit = self.tmux_unit_file
+        if unit is None or not unit.exists():
+            return None
+        pid = self.tmux.server_pid()
+        return identity.server_refusal(pid, self.proc.cgroup(pid) if pid else None)
+
+    async def _start_refused(self, s: Session) -> bool:
+        """The tick's test before a close made to restart `s`, and before a replay (design §4.1, TD-2514): a member
+        of this host whose start would be refused is left as it is — running, or closed for a retry — with no
+        `restarts` entry, so it counts toward no ceiling, and is taken again once the server is the unit's."""
+        if s.host != self.host:
+            return False
+        why = await asyncio.to_thread(self._server_refusal)
+        if why:
+            log.info("%s: not restarted, nothing touched: %s", s.id, why)
+        return bool(why)
 
     def _start(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], run_log: Path) -> None:
         self._ensure_server()
@@ -3496,6 +3523,9 @@ class HostAgent(
             log.info("%s: the person cleared its fill ceiling — rule 3 fills it when it is due", self._address(s))
             return self._view(s)
         read = await self._refill_prompt(s, params, entry)  # before the close: a read that raises touches nothing
+        if s.host == self.host and (why := await asyncio.to_thread(self._server_refusal)):
+            # before the close: a start the server would refuse leaves the session running (§4.1, TD-2514)
+            raise RpcError(f"the restart of {s.name} was not made: {why} — it is {s.state}, nothing touched")
         if s.state == "idle":  # a restart keeps the worktree: the new run takes up its directory and branch
             if s.host == self.host:
                 # its own close marks no run ended (§4.9), and leaves the debt for the run it carries on to (§4.9a)

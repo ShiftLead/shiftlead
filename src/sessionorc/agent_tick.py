@@ -1621,6 +1621,8 @@ class TickMixin:
             return False
         if s.host != self.host and s.host not in self._link_muxes:
             return False  # its link is down: left as it is, looked at again next tick (§4.4a)
+        if await self._start_refused(s):
+            return retry  # nothing closed, nothing counted: taken again once the server is the unit's (TD-2514)
         last = s.restarts[-1] if s.restarts and isinstance(s.restarts[-1], dict) else {}
         recent = agent_common._counted(s.restarts, now)
         # a record a lost-brief replay made, marked again; a failed close's entry, with its `error`, is retried
@@ -1766,6 +1768,8 @@ class TickMixin:
             self._save(s)
             await self._push_changes()
             return
+        if await self._start_refused(s):
+            return  # before the close: the member runs on, nothing counted (§4.1, TD-2514)
         log.info("%s wants another run and its work is pushed: restarting it", s.id)
         # the member's own why (*context bound*) kept on the entry, for rule 9's note (§4.9a, TD-468), and
         # the mark's `pushed` sha, which leaves the entry out of `RESTART_CEILING`'s count (TD-1900)
@@ -1957,6 +1961,8 @@ class TickMixin:
                 self._save(s)
                 await self._push_changes()
             return
+        if await self._start_refused(s):
+            return  # before the close: the member runs on, nothing counted (§4.1, TD-2514)
         log.info("%s: its %s changed and it is idle with its work pushed: restarting it", s.id, why)
         if s.state == "idle":
             try:
@@ -1993,6 +1999,8 @@ class TickMixin:
             return False
         if self._profile_gated(s.profile, now, s.team) or self._just_restarted(s, now) or self._window_full(s, now):
             return False
+        if await self._start_refused(s):
+            return False  # rung as today: a close now would lose it (§4.1, TD-2514)
         log.info("%s: idle %sh with %d tokens: restarting it on its brief rather than ringing", s.id, *lapsed.values())
         try:
             await self._close(s.id, closer={"by": "tick", "why": "cache"}, reap=False, keep_debt=True)  # keeps it
@@ -4457,6 +4465,8 @@ class TickMixin:
         handoff — then clear the mark and add the move to `login_moves`. A close or a launch that fails clears the
         mark; after a failed launch the session is ended and its holder lost by §4.9c's own rule, and no crash
         restart applies, since the tick closed it."""
+        if await self._start_refused(s):
+            return  # before the close: it runs on under its login, and the next tick reads it again (TD-2514)
         frm, at = str(s.login), now_iso()
         s.moving = {"at": at, "from": frm, "to": to}
         self._save(s)
@@ -4519,10 +4529,13 @@ class TickMixin:
         call's cause, `filled_for`, TD-410; a login move's handoff, §4.9e); no other replay adds one.
         `held` writes the record alone, `closed` with no pane (`create` with `held`), for rule 3 to
         fill once something is due, and the entry carries `held: true` (rule 8's start of a seat, TD-660).
+        A start the tmux server would refuse here (§4.1, TD-2514) is not attempted: no entry, nothing counted.
         Every caller but a scheduled start (whose `start_of` moves the mail itself) passes `keep_mail`:
         the closed run's mail is the new record's, so a reply to its `ask` still has a thread (TD-352).
         Every entry, a failed one's too, carries `done` and `left` — what the run it replaces reported
         (`agent_common._reported`) — since the new record keeps none of the old one's `progress` (§4.9a, TD-245)."""
+        if not held and await self._start_refused(s):
+            return  # the server's refusal is the home's, not the member's: no entry, no ceiling (§4.1, TD-2514)
         if why in (
             "start",
             "schedule",

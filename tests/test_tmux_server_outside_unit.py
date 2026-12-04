@@ -8,11 +8,12 @@ such a server itself. These tests run the agent on a private socket with the uni
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 
 import pytest
 
 from sessionorc import identity
-from sessionorc.client import LocalClient
+from sessionorc.client import AgentError, LocalClient
 
 UNIT_CGROUP = "/system.slice/shiftlead-tmux.service"
 
@@ -81,3 +82,84 @@ def test_the_refusal_names_the_unit_or_the_stray():
     why = identity.server_refusal(42, "/user.slice/user-1000.slice/session-4.scope")
     assert "pid 42" in why and "session-4.scope" in why
     assert "cgroup unreadable" in identity.server_refusal(42, None)
+
+
+# The review of #5239: the refusal is asked before anything is touched (design §4.1).
+
+
+def _git(cwd, *args) -> str:
+    import subprocess
+
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+async def test_a_refused_create_makes_no_worktree_and_reads_as_a_plain_refusal(agent, unit, tmp_path):
+    repo = tmp_path / "r"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "one")
+    await asyncio.to_thread(agent.tmux.kill_server)
+    async with LocalClient() as person:
+        with pytest.raises(AgentError) as got:
+            await person.call("create", name="wt", dir=str(repo), worktree="wt1", adapter="agentshell", argv=["bash"])
+    assert str(got.value).startswith("the tmux server's unit"), "the reply is the refusal, not an exception's name"
+    assert not (repo / ".claude" / "worktrees" / "wt1").exists(), "a refused create left a worktree"
+    assert "wt1" not in _git(repo, "branch", "--list", "wt1")
+
+
+async def _idle_member(agent, tmp_path, name):
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    (tmp_path / name).mkdir()
+    async with LocalClient() as person:
+        sid = (
+            await person.call(
+                "create",
+                name=name,
+                dir=str(tmp_path / name),
+                adapter="agentshell",
+                argv=["bash", "--norc"],
+                unattended=True,
+                supervised=True,
+            )
+        )["id"]
+    s = agent.sessions[sid]
+    s.state = "idle"
+    s.git = {"branch": "w", "dirty": 0, "unpushed": 0, "upstream": "origin/w"}
+    return s
+
+
+async def _pane(agent, sid) -> bool:
+    return any(p.session == sid for p in await asyncio.to_thread(agent.tmux.list_panes))
+
+
+async def test_a_persons_restart_under_a_stray_leaves_the_session_running(agent, tmp_path, monkeypatch):
+    s = await _idle_member(agent, tmp_path, "r")  # started before the unit is installed: it runs in the stray
+    f = tmp_path / "shiftlead-tmux.service"
+    f.write_text("[Service]\n")
+    agent.tmux_unit_file = f
+    monkeypatch.setattr(agent, "_restart_check", lambda s, now: agent._read_launch(agent._address(s)))
+    async with LocalClient() as person:
+        with pytest.raises(AgentError, match=r"the restart of r was not made: a tmux server outside its unit"):
+            await person.call("restart", id=s.id)
+    assert agent.sessions[s.id] is s and s.state == "idle" and await _pane(agent, s.id), "the restart closed it"
+    await asyncio.to_thread(agent.tmux.kill_session, s.id)
+
+
+async def test_the_ticks_restart_under_a_stray_closes_nothing_and_counts_nothing(agent, tmp_path):
+    s = await _idle_member(agent, tmp_path, "t")
+    f = tmp_path / "shiftlead-tmux.service"
+    f.write_text("[Service]\n")
+    agent.tmux_unit_file = f
+    now = datetime.now(UTC)
+    s.restart_wanted = {"at": now.isoformat().replace("+00:00", "Z"), "why": "context bound"}
+    before = list(s.restarts)
+    await agent._wanted_restart(s, now)
+    assert s.state == "idle" and await _pane(agent, s.id) and s.restarts == before and not s.restart_ceiling
+    await agent._replay(s, "crash", keep_mail=True)  # every replay: no attempt, no entry toward the ceiling
+    assert s.restarts == before and agent.sessions[s.id] is s
+    agent.tmux_unit_file = None  # the unit gone: the same restart is taken
+    await agent._wanted_restart(s, now)
+    assert agent.sessions[s.id] is not s and [r["why"] for r in agent.sessions[s.id].restarts] == ["wanted"]
+    await asyncio.to_thread(agent.tmux.kill_session, s.id)

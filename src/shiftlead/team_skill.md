@@ -38,7 +38,9 @@ ao status
 `no sessions` (or a list) means the agent is up. **Exit 3 means the command could not reach one**,
 and the line says which of two things happened: *the host agent restarted under this command — run
 it again* (it is up; run it again and nothing else), or *host agent not reachable*, which is the
-one a person answers with `shiftlead-agent serve`, or `ao service install` for the units. A session
+one a person answers with the line's own hint: `systemctl --user start shiftlead-agent` on a home with the
+units installed (never a second agent by hand beside the unit's), `shiftlead-agent serve` on one without, or
+`ao service install` for the units. A session
 that gets exit 3 stops there and says so: **it never starts one** (`ao --skill`).
 
 ## 0b. Is the repo ready?
