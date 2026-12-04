@@ -56,7 +56,7 @@ async def test_an_idle_worker_is_rung_with_a_count_and_nothing_its_sender_wrote(
     """The step's first test: mail to a hook-idle worker submits the fixed line, and a crafted
     `about` and body never reach the pane. One ring per idle stretch, and only for mail no wake
     has covered: more mail in the same stretch waits for the next, and a stretch with nothing new
-    rings nothing. Each ring is a charged mail wake recorded `via: doorbell`."""
+    rings nothing once the worker has read it. Each ring is a charged mail wake recorded `via: doorbell`."""
     async with LocalClient() as c:
         w = await _worker(agent, c, tmp_path, "w")
         lead = await _lead(c, tmp_path, w)
@@ -77,7 +77,9 @@ async def test_an_idle_worker_is_rung_with_a_count_and_nothing_its_sender_wrote(
             await _idle(agent, w)
             line_2 = "SUBMITTED " + mail.unread_line(2)
             assert await wait_for(lambda: _has(agent, w, line_2), timeout=6)
-            # a new stretch with nothing new since the last ring: nothing
+            # the worker reads; a new stretch with nothing unread: nothing
+            async with LocalClient(caller=w) as me:
+                await me.call("inbox", unread=True)
             await agent.rpc_hook(w, state="working")
             await _idle(agent, w)
             await _ticks()
@@ -184,8 +186,8 @@ async def test_a_ring_that_will_not_submit_is_tried_once_more_then_recorded(
     agent, composerstubs, tmp_path, monkeypatch, capsys
 ):
     """A pane that swallows every Enter: the first ring sticks, the retry finds the line still in
-    the composer and types nothing more, and the failure is written to the record — once, charged
-    once."""
+    the composer and types nothing more, and the failure is written to the record — once, and
+    charged nothing, since a ring counts once it is typed (§4.10, TD-2592)."""
     monkeypatch.setattr("sessionorc.agent_common.SUBMIT_SECONDS", 0.3)
     async with LocalClient() as c:
         w = await _worker(agent, c, tmp_path, "w", adapter="composer2")
@@ -203,7 +205,7 @@ async def test_a_ring_that_will_not_submit_is_tried_once_more_then_recorded(
             assert await _submitted(agent, w) == []
             tail = await agent.rpc_tail(w, 5)
             assert sum(t.count("unread messages") for t in tail) == 1, "the line was typed more than once"
-            assert len((await c.call("get", id=w))["wakes"]) == 1
+            assert (await c.call("get", id=w))["wakes"] == []
             # where the sender reads it: its members in `ao status -v`
             capsys.readouterr()
             assert await asyncio.to_thread(cli.main, ["status", "-v"]) == 0
@@ -225,6 +227,12 @@ async def _answer_ring(agent, w: str, k: int, n: int, *, read: bool = False) -> 
         async with LocalClient(caller=w) as me:
             await me.call("inbox", unread=True)
     await _idle(agent, w)
+
+
+async def _next_second() -> None:
+    """Into the next whole second: a read is stamped in whole seconds and a ring in the read's own second counts
+    as answered by it (§4.10, TD-2592), so a ring meant to come after a read waits for the clock."""
+    await asyncio.sleep(1.02 - datetime.now(UTC).microsecond / 1e6)
 
 
 async def test_a_ring_answered_with_nothing_read_is_rung_again_in_the_next_stretch(agent, composerstubs, tmp_path):
@@ -251,14 +259,15 @@ async def test_a_ring_answered_with_nothing_read_is_rung_again_in_the_next_stret
                 (True, 1, "doorbell"),
                 (True, 0, "doorbell"),
             ]
-            assert agent._unread_rings[w] == 1
+            assert len(mail.doorbell_run(agent.sessions[w])) == 2  # read from the record (TD-2592)
             await agent.rpc_hook(w, state="working", prompt=True)
             async with LocalClient(caller=w) as me:
                 await me.call("inbox", unread=True)
             await _idle(agent, w)
             await _ticks()
             assert await _submitted(agent, w) == [LINE_1, LINE_1], "a read ends it"
-            assert w not in agent._unread_rings and (await c.call("get", id=w))["mail_decided"] == decided
+            assert mail.doorbell_run(agent.sessions[w]) == []
+            assert (await c.call("get", id=w))["mail_decided"] == decided
 
 
 async def test_three_rings_answered_with_nothing_read_hold_the_bell_until_a_read(
@@ -267,7 +276,8 @@ async def test_three_rings_answered_with_nothing_read_hold_the_bell_until_a_read
     """TD-343's seat was rung by each fresh entry and answered every ring by re-saying it was
     holding, some thirty turns. After `DOORBELL_HELD` rings in a row each answered by a turn that
     left its unread count no lower, the record carries `doorbell_held` and the bell is silent for
-    it whatever lands; `ao inbox` marking an entry read lifts it (design §4.10, TD-347)."""
+    it whatever lands; `ao inbox` marking an entry read lifts it (design §4.10, TD-347). The run is
+    read from the record: the doorbell wakes later than its last read (TD-2592)."""
     async with LocalClient() as c:
         w = await _worker(agent, c, tmp_path, "w")
         lead = await _lead(c, tmp_path, w)
@@ -277,7 +287,8 @@ async def test_three_rings_answered_with_nothing_read_hold_the_bell_until_a_read
             await ld.call("msg", to=w, text="mail 1")
             await _answer_ring(agent, w, 1, 1)
             await _answer_ring(agent, w, 2, 1, read=True)
-            assert agent._unread_rings.get(w) is None and agent.sessions[w].doorbell_held is None
+            assert mail.doorbell_run(agent.sessions[w]) == [] and agent.sessions[w].doorbell_held is None
+            await _next_second()  # a ring in the read's own second would count as answered by it
             # three rings in a row with nothing read: one entry, rung again after each turn (TD-1488)
             await ld.call("msg", to=w, text="mail 2")
             for k in (3, 4, 5):
@@ -326,8 +337,4 @@ async def test_a_persons_send_lifts_a_held_doorbell(agent, composerstubs, tmp_pa
 
         assert await wait_for(held, timeout=6), "three unread rings never held the bell"
         await c.call("send", id=w, text="read your mail")
-        assert agent.sessions[w].doorbell_held is None and w not in agent._unread_rings
-        # an id reused by a restart starts with no run of the old one's (review of PR #1163)
-        agent._unread_rings[w], agent._rang[w] = 2, {"count": 1, "turned": True}
-        agent._scrub(w)
-        assert w not in agent._unread_rings and w not in agent._rang
+        assert agent.sessions[w].doorbell_held is None and mail.doorbell_run(agent.sessions[w]) == []

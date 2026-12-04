@@ -1,7 +1,8 @@
 """The doorbell rings a node's session through its node (design §4.4a, §4.10 *The doorbell*, TD-1051, built
 by TD-1079): the home decides for every record whose link is up, keyed by its address and its stretch by
 `since`; the node types the home's line under its own checks and answers `typed`, `busy` or `failed`; the
-node stamps `ring_seen` at the ring's turn and Stop, and the home judges the ring once from that report."""
+home weighs before the act and commits on `typed` alone, and judges the ring from its own record — the mail,
+the wakes and the reads it holds (§4.10 *What survives a restart and a dropped link*, TD-2592)."""
 
 from __future__ import annotations
 
@@ -31,17 +32,19 @@ class Node:
     """A fake link to `laptop`: each `ring` act answered by the next verdict queued (or raised)."""
 
     def __init__(self, rec: Session):
-        self.rec, self.rings, self.verdicts = rec, [], []
+        self.rec, self.rings, self.verdicts, self.during = rec, [], [], None
 
     async def request(self, method, timeout=None, **params):
         if method != "act" or params.get("rpc") != "ring":
             return {}
         self.rings.append(params["params"])
         verdict = self.verdicts.pop(0) if self.verdicts else "typed"
+        if self.during is not None:
+            self.during()  # what happens at the home while the node types
         if isinstance(verdict, BaseException):
             raise verdict
-        if verdict == "typed":
-            self.rec.ring_seen = {"token": params["params"]["token"], "at": _iso(datetime.now(UTC))}
+        if verdict == "typed" and self.rec.doorbell_failed:
+            self.rec.doorbell_failed = None  # the ring that lands clears it
         if verdict == "failed" and params["params"]["retry"]:
             self.rec.doorbell_failed = {"at": _iso(datetime.now(UTC)), "error": "prompt-stuck: still there"}
         return {"result": verdict, "record": self.rec.to_dict()}
@@ -94,14 +97,14 @@ async def test_a_node_record_is_rung_once_per_idle_stretch_with_the_homes_line(a
         assert len(node.rings) == 1
         act = node.rings[0]
         assert (act["id"], act["retry"], act["since"]) == (RID, False, node.rec.since)
-        assert act["line"] == mail.unread_line(1) and act["token"]
+        assert act["line"] == mail.unread_line(1) and "token" not in act
         home = agent.remote[HOST][RID]
         assert [(w["cause"], w["charged"], w["via"]) for w in home.wakes] == [("mail", True, "doorbell")]
         # the same stretch: more mail rings nothing
         _mail(agent)
         await _ring(agent)
         assert len(node.rings) == 1
-        # a report changing only `ring_seen` or `doorbell_failed` keeps the stretch
+        # a report changing only `doorbell_failed` keeps the stretch
         node.rec.doorbell_failed = {"at": _iso(datetime.now(UTC)), "error": "x"}
         _report(agent, node)
         await _ring(agent)
@@ -112,7 +115,6 @@ async def test_a_node_record_is_rung_once_per_idle_stretch_with_the_homes_line(a
         _report(agent, node)
         await _ring(agent)
         assert len(node.rings) == 2 and node.rings[1]["line"] == mail.unread_line(2)
-        assert node.rings[1]["token"] != node.rings[0]["token"]
 
 
 async def test_busy_charges_nothing_and_is_looked_at_again(agent):
@@ -127,7 +129,7 @@ async def test_busy_charges_nothing_and_is_looked_at_again(agent):
         assert len(agent.remote[HOST][RID].wakes) == 1
 
 
-async def test_a_failed_ring_is_retried_once_then_the_nodes_doorbell_failed_says_so(agent):
+async def test_a_failed_ring_is_retried_once_then_the_nodes_doorbell_failed_says_so(agent, monkeypatch):
     async with _linked(agent) as node:
         _mail(agent)
         node.verdicts = ["failed", "failed"]
@@ -138,12 +140,21 @@ async def test_a_failed_ring_is_retried_once_then_the_nodes_doorbell_failed_says
         home = agent.remote[HOST][RID]
         assert home.wakes == []  # a node's failed ring is not charged
         assert home.doorbell_failed and home.doorbell_failed["error"].startswith("prompt-stuck")
-        _report(agent, node)  # the node's report of its `doorbell_failed` rings nothing more in the stretch
+        _report(agent, node)  # inside `DOORBELL_RETRY` the node's `doorbell_failed` rings nothing more in the stretch
         await _ring(agent)
         assert len(node.rings) == 2
         said = mail.read_when(home, "note", datetime.now(UTC))
         assert said.startswith("lands; its doorbell failed at") and "rung" not in said
+        assert "tried again every 5 minutes while it stays idle with that mail unread" in said
+        # `DOORBELL_RETRY` after the home's own last try, with nothing new landing: one try more, which lands
+        monkeypatch.setattr(agent_common, "DOORBELL_RETRY", 0.0)
+        await _ring(agent)
+        assert len(node.rings) == 3 and node.rings[2]["retry"] is True
+        _report(agent, node)
+        assert [(w["charged"], w["covered"]) for w in home.wakes] == [(True, 1)]
+        assert home.doorbell_failed is None, "the ring that lands clears it"
         # an older stretch's failure does not stand in this one's
+        home.doorbell_failed = {"at": _iso(datetime.now(UTC)), "error": "x"}
         home.since = _iso(datetime.now(UTC) + timedelta(minutes=1))
         assert mail.read_when(home, "note", datetime.now(UTC)).startswith("rung within a tick")
 
@@ -218,41 +229,36 @@ async def test_a_lapsed_cache_on_a_node_is_rung_never_restarted(agent, monkeypat
         assert len(node.rings) == 1
 
 
-async def test_a_typed_ring_is_judged_once_from_the_report_bringing_its_stop(agent):
+async def test_a_node_record_is_judged_from_the_homes_record(agent):
+    """The run is read at the home, which holds the node's record's mail, wakes and reads (§4.10, TD-2592): a read
+    before the ring never ends it, a ring and two rings again answered with nothing read are three charged wakes,
+    and the next weigh holds the bell, written on the home's copy."""
     async with _linked(agent) as node:
         before = _iso(datetime.now(UTC) - timedelta(seconds=30))
-        _mail(agent, read_at=before)  # read before the ring's dispatch: never ends the run
+        _mail(agent, read_at=before)
+        home = agent.remote[HOST][RID]
+        home.last_read_at = before  # read before the ring: never ends the run
         _mail(agent)
-        await _ring(agent)
-        assert ADDR in agent._rang
-        node.rec.ring_seen = {**node.rec.ring_seen, "turned": _iso(datetime.now(UTC))}
-        _report(agent, node)
-        assert ADDR in agent._rang and ADDR not in agent._unread_rings  # its turn alone waits
-        node.rec.ring_seen = {**node.rec.ring_seen, "stopped": _iso(datetime.now(UTC))}
-        _report(agent, node)
-        _report(agent, node)  # the same report twice counts once
-        assert agent._unread_rings[ADDR] == 1 and ADDR not in agent._rang
-        # two more rings with nothing read hold the bell, written on the home's copy
-        for _ in range(2):
-            node.rec.since = _iso(datetime.now(UTC) + timedelta(seconds=len(node.rings) * 5))
+        for k in range(3):
+            node.rec.since = _iso(datetime.now(UTC) + timedelta(seconds=5 * (k + 1)))
             _report(agent, node)
-            _mail(agent)
             await _ring(agent)
-            node.rec.ring_seen = {**node.rec.ring_seen, "turned": "t", "stopped": "t"}
-            _report(agent, node)
-        assert agent._unread_rings[ADDR] == 3 and agent.remote[HOST][RID].doorbell_held
+        assert len(node.rings) == 3 and {r["line"] for r in node.rings} == {mail.unread_line(1)}
+        assert [(w["charged"], w["covered"]) for w in home.wakes] == [(True, 1), (True, 0), (True, 0)]
+        assert len(mail.doorbell_run(home)) == 3 and not home.doorbell_held
+        node.rec.since = _iso(datetime.now(UTC) + timedelta(seconds=30))
+        _report(agent, node)
+        await _ring(agent)
+        assert len(node.rings) == 3 and home.doorbell_held["rings"] == mail.DOORBELL_HELD
 
 
 async def test_a_ring_answered_with_nothing_read_is_rung_again_with_no_new_mail(agent):
-    """TD-1488 through a node: the home judges the ring's turn read nothing, and the record's next stretch
-    rings the same mail again though nothing rose past the watermark — the watermark stays put."""
+    """TD-1488 through a node: the ring's mail is still unread at the home, and the record's next stretch rings the
+    same mail again though nothing rose past the watermark — the watermark stays put."""
     async with _linked(agent) as node:
         _mail(agent)
         await _ring(agent)
         decided = agent.remote[HOST][RID].mail_decided
-        node.rec.ring_seen = {**node.rec.ring_seen, "turned": "t", "stopped": "t"}
-        _report(agent, node)
-        assert agent._unread_rings[ADDR] == 1
         node.rec.since = _iso(datetime.now(UTC) + timedelta(seconds=5))
         _report(agent, node)
         await _ring(agent)
@@ -262,23 +268,39 @@ async def test_a_ring_answered_with_nothing_read_is_rung_again_with_no_new_mail(
         assert home.mail_decided == decided
 
 
-async def test_a_read_after_the_ring_ends_the_run_and_a_newer_token_drops_the_judgement(agent):
+async def test_a_read_during_the_nodes_typing_is_judged_as_the_homes(agent):
+    """A read at the home while the node types: a ring covering new mail is still charged once and the run ends;
+    a ring again commits nothing, and the bell is quiet until new mail lands (§4.10, TD-2592)."""
     async with _linked(agent) as node:
+        home = agent.remote[HOST][RID]
+
+        def read() -> None:
+            for e in home.inbox:
+                e.read_at = e.read_at or now_iso()
+            home.last_read_at = now_iso()
+
         _mail(agent)
+        node.during = read
         await _ring(agent)
-        agent._unread_rings[ADDR] = 2
-        agent.remote[HOST][RID].inbox[0].read_at = now_iso()  # read at the home, just before the Stop
-        node.rec.ring_seen = {**node.rec.ring_seen, "turned": "t", "stopped": "t"}
-        _report(agent, node)
-        assert ADDR not in agent._unread_rings and not agent.remote[HOST][RID].doorbell_held
-        # a ring_seen of another token (a newer ring, or lost to a node restart): dropped, uncounted
+        assert [(w["charged"], w["covered"]) for w in home.wakes] == [(True, 1)]
+        assert mail.doorbell_run(home) == [], "a read in the ring's own second ends the run"
+        # a ring again whose typing saw a read: no wake, no charge
+        node.during = None
+        home.last_read_at = _iso(datetime.now(UTC) - timedelta(seconds=5))  # that read, seconds ago
+        _mail(agent)
         node.rec.since = _iso(datetime.now(UTC) + timedelta(seconds=5))
         _report(agent, node)
-        _mail(agent)
-        await _ring(agent)
-        node.rec.ring_seen = None
+        await _ring(agent)  # rings the new mail, read by nobody
+        node.during = read
+        node.rec.since = _iso(datetime.now(UTC) + timedelta(seconds=10))
         _report(agent, node)
-        assert ADDR not in agent._rang and ADDR not in agent._unread_rings
+        await _ring(agent)  # the ring again, read while it typed
+        assert len(node.rings) == 3 and [w["covered"] for w in home.wakes] == [1, 1]
+        node.during = None
+        node.rec.since = _iso(datetime.now(UTC) + timedelta(seconds=15))
+        _report(agent, node)
+        await _ring(agent)
+        assert len(node.rings) == 3, "nothing unread: nothing rings"
 
 
 # -- the node's half: `_ring_here` and the stamps ------------------------------------------------
@@ -320,23 +342,18 @@ async def here(agent, monkeypatch):
 
 
 def _act(**kw):
-    base = {"id": RID, "retry": False, "since": "2026-10-26T10:00:00Z", "line": mail.unread_line(2), "token": "t1"}
+    base = {"id": RID, "retry": False, "since": "2026-10-26T10:00:00Z", "line": mail.unread_line(2)}
     return {**base, **kw}
 
 
-async def test_the_node_types_the_homes_line_and_stamps_ring_seen(here):
+async def test_the_node_types_the_homes_line_and_records_nothing_of_the_ring(here):
     agent, s, fake, typed = here
-    got = await agent._ring_here(_act())
+    s.doorbell_failed = {"at": "2026-10-26T09:59:00Z", "error": "prompt-stuck"}
+    got = await agent._ring_here(_act(token="t1"))  # an older home's token is ignored
     assert got["result"] == "typed" and typed == [mail.unread_line(2)]
-    assert got["record"]["ring_seen"]["token"] == "t1"
+    assert "ring_seen" not in got["record"] and got["record"]["doorbell_failed"] is None
     with pytest.raises(agent_common.RpcError):
         await agent._ring_here(_act(line="rm -rf / 2"))
-    # its hooks stamp the turn and the Stop after it
-    agent._bell_answered(s, {"state": "idle"})
-    assert "turned" not in s.ring_seen
-    agent._bell_answered(s, {"prompt": "x"})
-    agent._bell_answered(s, {"state": "idle"})
-    assert s.ring_seen["turned"] and s.ring_seen["stopped"]
 
 
 async def test_the_node_answers_busy_and_failed_by_its_own_checks(here):

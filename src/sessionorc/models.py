@@ -142,7 +142,6 @@ NODE_OWNED = frozenset(
         "wrapup_by",
         "wind_down",
         "doorbell_failed",
-        "ring_seen",
         "tool_version",
         "login",
         "account",
@@ -226,6 +225,7 @@ HOME_OWNED = frozenset(
         "sends",
         "superseded_by",
         "mail_decided",
+        "last_read_at",
         "wakes",
         "wake_refilled_at",
         "doorbell_held",
@@ -1615,11 +1615,6 @@ class Session:
     # A doorbell that failed to submit twice (design §4.10): `{at, error}`, so the sender and the
     # page can see that the ring did not land; cleared by the next ring that does.
     doorbell_failed: dict[str, str] | None = None
-    # A ring the home routed to this node, as the node saw it (design §4.4a *The doorbell rings a node's session
-    # through its node*, TD-1079): `{token, at, turned, stopped}` — the home's token for that dispatch, when the
-    # node typed it, and the record's next `prompt` hook and the Stop after it. The home judges the ring once
-    # from a report that first brings `stopped`; the next ring replaces it. Never written on one host.
-    ring_seen: dict[str, str] | None = None
     # The seat's tool version its launch read (design §4.3 *An upgraded seat tool asks for the smoke*, TD-1650): the
     # adapter's `tool_version` at a create carrying `seat`, on the host it runs on; None where nothing was read
     tool_version: str | None = None
@@ -1627,8 +1622,9 @@ class Session:
     # counted by the home's message handler as each lands, a stage row's `run.asks`; the home's field
     person_asks: int = 0
     # The bell stopped (design §4.10 *A ring is answered by a read, or the bell stops*, TD-347):
-    # `{at, rings}` after `mail.DOORBELL_HELD` rings in a row each answered by a turn that read none of
-    # its mail. The doorbell stays silent for it until it reads (`inbox`) or a person acts toward it.
+    # `{at, rings}` written by the doorbell's weigh once `mail.DOORBELL_HELD` doorbell wakes stand later than the
+    # record's `last_read_at` and `wake_refilled_at` (TD-2592). The doorbell stays silent for it until it reads
+    # (`inbox`) or a person acts toward it.
     doorbell_held: dict[str, Any] | None = None
     # The host this record's tmux session runs on (design §4.4a, TD-057 step 1). Ids naming a
     # session on this same host are stored bare; only another host's are stored `id@host`
@@ -1657,6 +1653,11 @@ class Session:
     # `wake_refilled_at` is the last person's act toward the session: charged wakes before it no
     # longer count against the budget.
     mail_decided: dict[str, str] | None = None
+    # The newest read of this record's mail (design §4.10 *What survives a restart and a dropped link*, TD-2592):
+    # written by every read that stamps `read_at`, never pruned, moved with the mail as `mail_decided` is; the
+    # doorbell's run is the doorbell wakes later than it. Null until a first read; a stored file with no such key
+    # (written before this build) is seeded once at load with the load's time (`SessionStore`).
+    last_read_at: str | None = None
     wakes: list[dict[str, Any]] = field(default_factory=list)
     wake_refilled_at: str | None = None
 

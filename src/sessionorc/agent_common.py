@@ -109,6 +109,9 @@ FIRST_PROMPT_HOOK_WAIT = 120.0  # seconds after `created`
 FIRST_PROMPT_BOUND = 300.0  # seconds after `created`
 FIRST_PROMPT_NO_HOOK = "no hook since launch"
 DOORBELL_TRIES = 2  # a doorbell that fails to submit is tried once more, then recorded (design §4.10)
+# a bell whose two tries failed is weighed again, one try at a time, this long after the home's own last try, while
+# the record stays idle with that mail unread (design §4.10 *What survives a restart and a dropped link*, TD-2592)
+DOORBELL_RETRY = 300.0  # seconds
 TITLE_CAP = 80  # characters of the tool's own title kept (design §4.5a **title**, TD-074): a name, not a line
 SETTLED = ("idle", "needs-you", "exited", "closed", "limited", "stalled?")  # where a `send(wait=True)` ends
 # `ACTING_RPCS` lives in `sessionorc.mail` beside the gates, and is re-exported here for the
@@ -330,14 +333,26 @@ def _oldest_first(found: dict[str, MailEntry], chains: list[list[str]]) -> list[
 
 # What the home pushes a node about each of its records (§4.4a "The home pushes each node its
 # records' policy fields as they change", step 4b.2): the home-owned fields, less the mailbox — the
-# inbox, outbox, threads, wakes and `mail_decided` stay the home's, and no message body ever reaches
+# inbox, outbox, threads, wakes, `mail_decided` and `last_read_at` stay the home's, and no message body ever reaches
 # a node — less `sends`, which every pane's own node writes first (a send runs there) and the merge
 # unions, and less `superseded_by`, which each end writes for itself: the node when a resume there
 # supersedes a record, the home when the successor's report says so (`supersedes`, node-owned;
 # `_take_supersession`, TD-057). Less the mode's stamp too, display only and stamped on the home's copy
 # alone (§4.5 *A taken-over member*, TD-1439): no policy at the node reads it.
 INTENT_FIELDS = HOME_OWNED - frozenset(
-    {"inbox", "outbox", "threads", "wakes", "mail_decided", "sends", "superseded_by", "mode_at", "mode_by", "mode_via"}
+    {
+        "inbox",
+        "outbox",
+        "threads",
+        "wakes",
+        "mail_decided",
+        "last_read_at",
+        "sends",
+        "superseded_by",
+        "mode_at",
+        "mode_by",
+        "mode_via",
+    }
 )
 
 

@@ -840,15 +840,13 @@ class HostAgent(
         self._gone: list[str] = []  # forgotten ids not yet announced (`_forget` → `_push_changes`)
         self._waits: set[_Wait] = set()  # every `wait` blocked right now, each on its own connection
         # The doorbell (design §4.10, TD-052 step 7): per session, the idle stretch it last rang in —
-        # `{rev, rung, failures}`, `rev` being the record's state counter, so a new stretch is a new
-        # entry — and the rings in flight, one per session.
+        # `{rev, rung, failures, tried}`, `rev` being the record's state counter (a node's record: its `since`), so a
+        # new stretch is a new entry, and `tried` the home's own monotonic time of its last try, from which a bell
+        # whose two tries failed is weighed again `DOORBELL_RETRY` later — and the rings in flight, one per session.
+        # The per-stretch throttle is all the doorbell holds in memory: its run and its ring again are read from the
+        # record (§4.10 *What survives a restart and a dropped link*, TD-2592).
         self._bells: dict[str, dict[str, Any]] = {}
         self._ringing: dict[str, asyncio.Task[None]] = {}
-        # A ring's answer (§4.10 *A ring is answered by a read, or the bell stops*, TD-347): per session,
-        # the unread count the last ring rang with and whether its turn has started (`{count, turned}`),
-        # judged at that turn's `Stop`; and the run of rings so answered with nothing read.
-        self._rang: dict[str, dict[str, Any]] = {}
-        self._unread_rings: dict[str, int] = {}
         # a brief whose line went in and whose paste did not (TD-347): its next try pastes the brief alone
         self._lead_typed: set[str] = set()
         self._prompting: dict[str, asyncio.Task[None]] = {}  # a brief being typed (§4.1, TD-339), one per session
@@ -2925,6 +2923,7 @@ class HostAgent(
         # the wake decisions follow the conversation too, so moved mail a wake already covered is
         # not decided (and charged) a second time, and a spent budget is not reset by a resume
         new.mail_decided, new.wakes, new.wake_refilled_at = old.mail_decided, list(old.wakes), old.wake_refilled_at
+        new.last_read_at = old.last_read_at  # the doorbell's run is read against it (§4.10, TD-2592)
         old.inbox, old.outbox, old.threads, old.sends = [], [], {}, []
         # **The person inbox's copies follow the move too** (§4.10 "Ids follow the move"; review of
         # PR #245). An `ask` to the person does not expire, so a question the old id put there can

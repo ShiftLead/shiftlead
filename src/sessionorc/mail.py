@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -1063,6 +1063,64 @@ def mail_wakes(s: Session) -> bool:
 DOORBELL_HELD = 3
 
 
+def _instant(at: Any) -> datetime | None:
+    """An ISO time as an aware instant, or None where it does not parse (a `Z` read as UTC)."""
+    if isinstance(at, datetime):
+        return at if at.tzinfo else at.replace(tzinfo=UTC)
+    try:
+        got = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return got if got.tzinfo else got.replace(tzinfo=UTC)
+
+
+def _after_read_and_refill(s: Session, at: Any) -> bool:
+    """Whether the instant `at` is later than both the record's `last_read_at` and its `wake_refilled_at` (design
+    §4.10 *What survives a restart and a dropped link*, TD-2592): against `last_read_at`, stamped in whole seconds,
+    `at` is taken to its whole second, so a read in its own second counts as after it; against `wake_refilled_at`,
+    stamped to the microsecond, at full precision. An `at` that does not parse is never later."""
+    when = _instant(at)
+    if when is None:
+        return False
+    read = _instant(s.last_read_at) if s.last_read_at else None
+    if read is not None and when.replace(microsecond=0) <= read:
+        return False
+    refilled = _instant(s.wake_refilled_at) if s.wake_refilled_at else None
+    return refilled is None or when > refilled
+
+
+def doorbell_run(s: Session) -> list[datetime]:
+    """The doorbell's run, read from the record (design §4.10, TD-2592): the parsed times of the `via: doorbell`
+    wakes later than both `last_read_at` and `wake_refilled_at`, oldest first. `DOORBELL_HELD` of them hold the
+    bell; one of them, with unread mail the watermark has passed, rings it again."""
+    run = [w.get("at") for w in s.wakes if w.get("via") == "doorbell" and _after_read_and_refill(s, w.get("at"))]
+    return sorted(t for t in map(_instant, run) if t is not None)
+
+
+def ring_again_due(s: Session) -> bool:
+    """A ring again (design §4.10 *A ring is answered by a read*, TD-1488, read from the record by TD-2592):
+    unread mail sits at or before the `mail_decided` watermark, and the newest doorbell wake — by parsed time,
+    never its place in the list — is later than the record's last read and its last refill."""
+    fresh = {e.id for e in undecided_mail(s)}
+    if not any(not e.read_at and e.id not in fresh for e in s.inbox):
+        return False
+    rings = [t for t in map(_instant, (w.get("at") for w in s.wakes if w.get("via") == "doorbell")) if t]
+    return bool(rings) and _after_read_and_refill(s, max(rings))
+
+
+def decided_through(s: Session, entry: MailEntry) -> bool:
+    """Whether the `mail_decided` watermark stands at or past `entry` — a wake, a `wait`'s among them, has covered
+    it since a ring weighed it (design §4.10 *The commit's two cases*, TD-2592). Read by place in the inbox where
+    both are there, else by `at`."""
+    mark = s.mail_decided
+    if not mark:
+        return False
+    ids = [e.id for e in s.inbox]
+    if mark.get("id") in ids and entry.id in ids:
+        return ids.index(mark["id"]) >= ids.index(entry.id)
+    return str(mark.get("at") or "") >= entry.at
+
+
 # The two fixed texts around a brief (design §4.1 *The brief is the person's word, and the tool is told
 # so*, TD-343): text no sender chose, the line in the person's voice whoever started the session. A
 # brief typed as nothing but a paste reaches the tool as pasted content, which a careful model reads as
@@ -1339,7 +1397,8 @@ def read_when(
             # this idle stretch's ring did not land (§4.10 *The doorbell*, TD-1079): never *rung*
             return (
                 f"lands; its doorbell failed at {failed['at']} ({failed.get('error') or 'unknown'}), so nothing"
-                " was typed — read on its next look or its next `ao` reply" + tail
+                " was typed — tried again every 5 minutes while it stays idle with that mail unread, and read on"
+                " its next look or its next `ao` reply" + tail
             )
         return 'rung within a tick: the doorbell types "you have n unread" into its pane' + tail
     return (

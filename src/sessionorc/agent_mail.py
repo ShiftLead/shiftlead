@@ -2875,6 +2875,7 @@ class MailMixin:
             at = now_iso()
             for e in entries:
                 e.read_at = e.read_at or at
+            s.last_read_at = at  # the newest read, which the doorbell's run is read against (§4.10, TD-2592)
             self._bell_cleared(s)  # a read answers the bell (§4.10, TD-347)
             self._save(s, sync=True)
             await self._push_changes()

@@ -2023,14 +2023,16 @@ class TickMixin:
         mark = {k: last[k] for k in ("idle", "context") if k in last}
         await self._replay(s, why, mark=mark, keep_mail=True, scratch=s.scratch)  # a restart keeps it (§4.6)
 
-    async def _cache_restart(self, s: Session, now: datetime) -> bool:
+    async def _cache_restart(self, s: Session, now: datetime, before_replay: Callable[[], Any] | None = None) -> bool:
         """§4.10 *A lapsed cache is started again, not rung* (TD-459, built by TD-467): the doorbell has
-        decided and charged a ring for `s`; a member idle past `CACHE_LIFETIME` with a context over
+        weighed a ring for `s`; a member idle past `CACHE_LIFETIME` with a context over
         `CACHE_FLOOR` that meets rule 7's precondition is closed and replayed on its brief instead, `why:
         cache` with its `idle` hours and `context` tokens, under the ceiling as every replay is, its mail
         kept. True when the restart took the ring — the close was made, so a replay that fails is the
         tick's to retry (`_brief_restart`); False rings as today: the precondition fails, the window is
-        full, a node's member (rule 7 reaches no node yet), or the close failed (its entry counts)."""
+        full, a node's member (rule 7 reaches no node yet), or the close failed (its entry counts).
+        `before_replay` is the ring's commit, run once the close is made and before the replay, so the
+        restart's wake is on the record the replay carries and counts in the run (§4.10, TD-2592)."""
         lapsed = agent_common.cache_lapsed(s, now)
         if lapsed is None or s.host != self.host or not agent_common.tick_ready(s, now):
             return False
@@ -2048,6 +2050,8 @@ class TickMixin:
                 self._save(s)
                 return False
         self._mark_closed(s, "cache")
+        if before_replay is not None:
+            before_replay()  # the ring's wake, committed at the restart (§4.10, TD-2592)
         await self._replay(s, "cache", mark=lapsed, keep_mail=True, scratch=s.scratch)  # keeps it (§4.6)
         return True
 
@@ -8543,8 +8547,6 @@ class TickMixin:
             # typed by the tick, or a person's or a manager's send that cures *brief not sent*
             s.first_prompt_sent_at = s.first_prompt_sent_at or now_iso()
             s.first_prompt, s.first_prompt_error = None, None
-        if not stale:
-            self._bell_answered(s, event)  # a ring's turn, judged at its Stop (§4.10, TD-347)
         state = None if stale else event.get("state")
         thread = event.get("subagent") or None
         if state == "limited" and thread is None:
@@ -8918,9 +8920,7 @@ class TickMixin:
             self._killed_at,
             self._mail_hints,
             self._asks_hints,
-            self._bells,
-            self._rang,  # a ring's count and the run of unread rings (TD-347): a reused id starts at none
-            self._unread_rings,
+            self._bells,  # a ring's stretch: a reused id starts at none
         ):
             side.pop(sid, None)
         self._lead_typed.discard(sid)  # a reused id never starts with the old run's line in the composer (TD-347)

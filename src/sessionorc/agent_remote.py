@@ -1112,7 +1112,6 @@ class RemoteMixin:
             except (NotTheSameSession, TypeError, ValueError, KeyError) as e:
                 log.warning("link from %s: could not take %s: %s", host, rid, e)
                 continue
-            self._judge_ring_seen(f"{rid}@{host}", mine[rid])  # a ring's Stop, judged here (§4.10, TD-1079)
             self._remote_store(host).save(mine[rid], sync=carried)
         if whole:
             for rid in [r for r in mine if r not in seen]:
@@ -1209,8 +1208,7 @@ class RemoteMixin:
         self._drop_launch(f"{rid}@{host}")
         self._remote_store(host).delete(rid)
         address = f"{rid}@{host}"
-        for side in (self._bells, self._rang, self._unread_rings):
-            side.pop(address, None)  # a ring's stretch and run are the record's: a reused id starts at none
+        self._bells.pop(address, None)  # a ring's stretch is the record's: a reused id starts at none
         for last in self._subscribers.values():
             last.pop(address, None)
         self._gone.append(address)
