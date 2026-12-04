@@ -62,3 +62,33 @@ def test_the_primer_points_at_where_teams_and_held_paths_are_defined_today():
     assert "every session is" not in text.lower(), "audits, jobs and seats hold no stage"
     assert "`only-when: protected-files`" in text, "`held:` alone decides no read; the flow's stages do"
     assert "What is the repo's: `held:`" in section("4.9c"), "the heading the primer cites has moved"
+
+
+def test_the_primer_says_what_starts_and_ends_a_stage_session_today():
+    """TD-2504: after the cut-over the home's tick starts a stage's, an audit's and a job's session (§4.9c, §4.9d
+    *How each one runs*) and nothing starts a team on work appearing (§4.9d *When it runs*); each ends by
+    `ao stage end`; rules 1 to 5 act on the three rule-3 seats and the director alone (§4.9e), so nothing restarts
+    any other session. The primer points there and cites no `on_work`."""
+    text = " ".join(_text().split())
+    assert "on_work" not in text, "the primer cites the first shape's on-work start"
+    assert "starts nothing new by itself" not in text
+    assert "A stage's session, an audit's run and a job's session" in text
+    assert "each a job with a record of its own, §4.9d *How each one runs*)" in text
+    assert "(§4.9c *The home acts only where no session will*)" in text
+    assert "(§4.9d *When it runs*)" in text
+    assert "the tech lead (you), the sweeper and the prompts seat — and the director" in text
+    assert "§6 rules 1 to 5 act on no session but those four seats'** (§4.9e)" in text
+    assert "an audit waits for its next clock and the person is told" in text
+    assert "A stage's, an audit's or a job's session ends by **`ao stage end <outcome>`**" in text
+    assert "(§4.9c *An outcome is the session's word, checked*" in text
+    assert "*Lost* or *Silent*" in text
+    assert "restarts such a session's exit" not in text, "rule 1 restarts no session outside a flow after the cut-over"
+    assert "is restarted by nothing since the cut-over" in text
+    flows, switch, teams = section("4.9c"), section("4.9e"), section("4.9d")
+    assert "**The home acts only where no session will.**" in flows, "the paragraph the primer cites has moved"
+    assert "**An outcome is the session's word, checked.**" in flows, "the paragraph the primer cites has moved"
+    assert "#### When it runs" in teams, "the heading the primer cites has moved"
+    assert "**How each one runs: three are seats, two are jobs" in teams, "the paragraph the primer cites has moved"
+    assert "A stage's and an audit's session is ruled by §4.9c alone" in switch
+    assert "**Rule 3 stays, for three built-in seats and the director.**" in switch
+    assert "at its second loss the audit waits for its next clock and the person is told" in " ".join(flows.split())
