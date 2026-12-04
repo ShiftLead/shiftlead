@@ -54,7 +54,7 @@ def open_asks(records: Mapping[str, Session]) -> list[MailEntry]:
     """Every open `ask` to a session (§6 rule 13 *The work it reads*), once per id, in the order the records hold
     them: an `ask` open in a session's mailbox — a handed entry among them — never one whose `to` includes the
     person, nor one a seat passed up to the person (`passed_to`); one passed up to the director seat is the director's
-    open ask (TD-661). A `steer` is never one: it lapses to its default."""
+    open ask (TD-661), its actor the director alone (`ask_actors`). A `steer` is never one: it lapses to its default."""
     seen: set[str] = set()
     out: list[MailEntry] = []
     for r in records.values():
@@ -64,6 +64,15 @@ def open_asks(records: Mapping[str, Session]) -> list[MailEntry]:
             seen.add(e.id)
             out.append(e)
     return out
+
+
+def ask_actors(e: MailEntry) -> list[str]:
+    """The addresses whose act moves an open ask (§6 rule 13 *The work it reads*, TD-2545): its addressees, or, once
+    a seat has passed it up to the director seat, that seat alone (`passed_to`) — a passer's part ended with the
+    pass: its `asks_ids` leaves the question out and it passes a question up once, so it is no actor."""
+    if e.passed_up and (to := e.passed_to) and to != PERSON:
+        return [to]
+    return list(e.to)
 
 
 def ask_works(records: Mapping[str, Session]) -> dict[str, dict[str, Any]]:
