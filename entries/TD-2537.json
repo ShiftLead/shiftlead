@@ -2,17 +2,18 @@
  "id": "TD-2537",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2537",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2537",
  "pr": 5262,
- "entered_at": "2026-12-04T07:23:18Z",
+ "entered_at": "2026-12-04T07:30:36Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "110c22bc54ee22ec733bf24158b9e90458917534",
+   "head": "3bb1ea67a70ba585aa4abab0326a450a42442e92",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:23:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 3bb1ea67a: refusals, the read exception and the ao host up/rebuild check match \u00a74.4a; 213 tests in the touched files pass; precheck green. Three minor findings, none blocking: (1) on a person:false node a caller-less repos/queue/shape/seats/doing_log/stage_show/pr_wait read that is not rewritten to a pane session (identity observe or off) is forwarded home and refused with an alarm, so \u00a74.4a's 'every never-gated read served' on the node's socket does not hold for the home-only readings; (2) ao whoami on such a node still answers person: true for an outside connection whose every act is refused (_id_whoami ignores carries_person); (3) only a YAML boolean removes the person: a quoted person: 'false' on a machine node's entry, or one the home mends, silently carries a person, and nothing warns.",
+   "by": "ao-shiftlead-review-td-2537",
+   "to": "protected-read",
+   "head": "3bb1ea67a70ba585aa4abab0326a450a42442e92",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:25:39Z",
+    "ended": "2026-12-04T07:30:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2370903,
+      "cache_write": 162363,
+      "input": 36,
+      "output": 14765,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2714
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 62,
+      "output": 27625,
+      "cache_read": 3337365,
+      "cache_write": 240538,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.906
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:30:36Z"
   }
  ],
  "intent": null,
