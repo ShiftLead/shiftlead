@@ -35,3 +35,18 @@ def test_skill_and_primer_name_the_permit_exception():
         text = _flat((ROOT / rel).read_text(encoding="utf-8"))
         assert "The one exception" in text and "`permit` grant" in text, rel
         assert "director seat or a repo's prompts seat" in text, rel
+
+
+def test_skill_never_and_needs_you_lines_leave_room_for_permit():
+    """The Never list and the needs-you row would otherwise still tell a director or prompts seat never to answer."""
+    lines = (ROOT / "src/shiftlead/skill.md").read_text(encoding="utf-8").splitlines()
+    needs_you = next(line for line in lines if line.startswith("| `needs-you`"))
+    assert "`permit`" in needs_you
+    never = _flat("\n".join(lines[lines.index("## Never") :]))
+    permissions = never.split("Permissions only through", 1)[1].split(" - ", 1)[0]
+    assert "only when that session is your member" in permissions and "`permit`" in permissions
+
+
+def test_skill_says_a_permit_answer_carries_a_reason():
+    text = _flat((ROOT / "src/shiftlead/skill.md").read_text(encoding="utf-8"))
+    assert "under `permit` the reason is required" in text
