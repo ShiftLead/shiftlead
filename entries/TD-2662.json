@@ -2,21 +2,21 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2662",
+ "stage": "first-read",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T21:30:14Z",
+ "entered_at": "2026-12-04T22:41:18Z",
  "counts": {
-  "design:work-pushed": 5,
+  "design:work-pushed": 6,
   "first-read:changes-wanted": 3,
   "first-read:ship": 2,
   "second-read:changes-wanted": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 13,
- "offers": 1,
+ "moves": 14,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -660,6 +660,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T21:30:14Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-2662",
+   "to": "first-read",
+   "head": "5ae38ffb23ebc0883e205a12768a331e3016c3d8",
+   "run": {
+    "session": "ao-shiftlead-design-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T21:58:31Z",
+    "ended": "2026-12-04T22:41:18Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2457197,
+      "cache_write": 69825,
+      "input": 68,
+      "output": 11807,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2864
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 404,
+      "output": 72381,
+      "cache_read": 16121018,
+      "cache_write": 400681,
+      "turns": 188,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.8789
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T22:41:18Z"
   }
  ],
  "intent": null,
