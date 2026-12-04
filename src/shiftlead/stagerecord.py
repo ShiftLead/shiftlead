@@ -4,7 +4,12 @@ branch*, TD-2048): where each entry is in its flow, kept as one file per entry o
 **The home is the branch's one writer.** Every write here is one commit pushed over the tip it read, never a pull
 request and never through a checkout: the commit is built with git's plumbing on a private index, so no working tree
 is touched. A push the forge refuses raises `StateRefused`, whose reason makes the team's flow *not usable*.
-Nothing is cached: a restarted or reset home reads its records back from the branch.
+
+**The records are read once** (§4.9c, TD-2585): every `StageStore` of one origin shares one `_Shared` — the repo's
+lock and the files of the branch's tip kept parsed by their blob ids, read with one `ls-tree` and one
+`git cat-file --batch` for whatever it does not hold yet. A caller is handed a copy of its own. `tip()` still asks
+origin at every read, and the store starts empty with the host agent: a restarted or reset home reads its records
+back from the branch.
 
 A **move to the person** is written in the design's order: the record's intent (`record_intent`), the one pull
 request holding the entry's gate and its board item (`land_intent`, through `sessionorc.board.ask_on_entry`), then
@@ -16,6 +21,7 @@ nothing twice.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -30,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import board
+from sessionorc.agent_ids import origin_key
 
 BRANCH = "shiftlead/state"
 REF = f"refs/heads/{BRANCH}"
@@ -48,8 +55,65 @@ CLOSED = "closed"
 _COPY = re.compile(rf"{CLOSED}/(?P<id>TD-\d+)@(?P<day>\d{{4}}-\d\d-\d\d)(?:-(?P<n>[2-9]|[1-9]\d+))?\.json")
 JOB_KEY = re.compile(r"board-[0-9a-f]{8}|pr-[1-9]\d{0,6}")  # a built-in seat's job (§4.9d *How each one runs*)
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-_LOCKS: dict[str, threading.RLock] = {}  # re-entrant: a caller holds it from a record's read to its write
-_LOCKS_GUARD = threading.Lock()
+
+
+class _Shared:
+    """One repo's store, shared by every `StageStore` of its origin (§4.9c *The records are read once*): the repo's
+    lock (re-entrant: a caller holds it from a record's read to its write) and, under `guard`, a short lock never
+    held over git, the tree of the last tip read and each file of it by its blob id."""
+
+    def __init__(self) -> None:
+        self.lock = threading.RLock()
+        self.guard = threading.Lock()
+        self.tree_tip: str | None = None
+        self.tree: dict[str, str] = {}  # path -> blob id, of `tree_tip`
+        self.blobs: dict[str, list[Any]] = {}  # blob id -> [text, its parsed JSON or _UNPARSED]
+
+
+_UNPARSED = object()
+_SHARED: dict[str, _Shared] = {}  # an origin's key -> its store
+_KEYS: dict[str, str] = {}  # a checkout's resolved path -> its origin's key, found once and kept
+_SHARED_GUARD = threading.Lock()
+
+
+def _origin_of(root: Path) -> str:
+    """The key of the checkout's origin (`agent_ids.origin_key`, so ssh and https are one), found once for each path;
+    a checkout with no origin is a store of its own, by its path."""
+    path = str(root.resolve())
+    with _SHARED_GUARD:
+        if path in _KEYS:
+            return _KEYS[path]
+    try:
+        cp = subprocess.run(
+            ["git", "-C", path, "config", "--get", "remote.origin.url"],
+            capture_output=True,
+            text=True,
+            timeout=GIT_TIMEOUT,
+            check=False,
+        )
+        url = cp.stdout.strip() if cp.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        url = ""
+    key = f"origin:{origin_key(url)}" if url else f"path:{path}"
+    with _SHARED_GUARD:
+        return _KEYS.setdefault(path, key)
+
+
+def _forget_origin(root: Path) -> None:
+    """The path's origin is found again at its next read (after a read of origin failed: the remote may have moved)."""
+    with _SHARED_GUARD:
+        _KEYS.pop(str(root.resolve()), None)
+
+
+def _shared(root: Path) -> _Shared:
+    key = _origin_of(root)
+    with _SHARED_GUARD:
+        return _SHARED.setdefault(key, _Shared())
+
+
+def _universal(raw: bytes) -> str:
+    """A blob's text as `git show` in text mode handed it before: UTF-8, newlines made universal."""
+    return raw.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
 
 
 class StateError(Exception):
@@ -76,11 +140,6 @@ def _day(copy: str) -> str:
     if m is None:
         raise ValueError(f"not a closed copy's name: {copy!r}")
     return m["day"]
-
-
-def _lock(root: Path) -> threading.RLock:
-    with _LOCKS_GUARD:
-        return _LOCKS.setdefault(str(root.resolve()), threading.RLock())
 
 
 def _now() -> str:
@@ -163,11 +222,19 @@ class StageStore:
 
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root)
+        self._held: _Shared | None = None
+
+    @property
+    def _shared(self) -> _Shared:
+        """The store this checkout's origin shares with every other checkout of it, found at the first read."""
+        if self._held is None:
+            self._held = _shared(self.root)
+        return self._held
 
     def locked(self) -> threading.RLock:
         """The repo's lock, for a caller that reads a record and writes it back as one step (§4.9c: one repo's calls
         are taken one at a time)."""
-        return _lock(self.root)
+        return self._shared.lock
 
     # -- git ---------------------------------------------------------------------------------------------
 
@@ -202,28 +269,106 @@ class StageStore:
         if cp.returncode == 2:
             return None
         if cp.returncode != 0:
+            _forget_origin(self.root)
             raise StateError(f"origin could not be read: {(cp.stderr or '').strip()[:200]}")
         sha = cp.stdout.split()[0]
         if self._git("cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
             self._ok("fetch", "-q", "--no-tags", "origin", REF)
         return sha
 
-    def _read(self, tip: str | None, path: str) -> str | None:
+    # -- reading, from the shared store (§4.9c *The records are read once*) --------------------------------------
+
+    def _tree(self, tip: str | None) -> dict[str, str]:
+        """Every file of the tip, path to blob id: the store's where it holds this tip's, else one `ls-tree`, after
+        which the contents the tip no longer has are dropped."""
         if tip is None:
+            return {}
+        sh = self._shared
+        with sh.guard:
+            if sh.tree_tip == tip:
+                return sh.tree
+        tree: dict[str, str] = {}
+        for line in self._ok("ls-tree", "-r", "-z", "--full-tree", tip).split("\0"):
+            meta, _tab, path = line.partition("\t")
+            parts = meta.split()
+            if path and len(parts) == 3 and parts[1] == "blob":
+                tree[path] = parts[2]
+        with sh.guard:
+            sh.tree_tip, sh.tree = tip, tree
+            held = set(tree.values())
+            sh.blobs = {b: v for b, v in sh.blobs.items() if b in held}
+        return tree
+
+    def _load(self, tip: str | None, paths: list[str]) -> dict[str, list[Any]]:
+        """The store's slots of `paths` (those the tip has), the contents it lacks read in one `cat-file --batch`."""
+        tree = self._tree(tip)
+        want = {p: tree[p] for p in paths if p in tree}
+        sh = self._shared
+        with sh.guard:
+            got = {b: sh.blobs[b] for b in set(want.values()) if b in sh.blobs}
+        missing = sorted(set(want.values()) - set(got))
+        if missing:
+            for blob, raw in self._cat(missing).items():
+                got[blob] = [_universal(raw), _UNPARSED]
+            with sh.guard:
+                if sh.tree_tip == tip:
+                    for blob in missing:
+                        if blob in got:
+                            got[blob] = sh.blobs.setdefault(blob, got[blob])
+        return {p: got[b] for p, b in want.items() if b in got}
+
+    def _cat(self, blobs: list[str]) -> dict[str, bytes]:
+        """The blobs' bytes, from one `git cat-file --batch`."""
+        try:
+            cp = subprocess.run(
+                ["git", "-C", str(self.root), "cat-file", "--batch"],
+                capture_output=True,
+                timeout=GIT_TIMEOUT,
+                check=False,
+                input="".join(f"{b}\n" for b in blobs).encode(),
+                env={**os.environ, "LC_ALL": "C"},
+            )
+        except subprocess.TimeoutExpired:
+            raise StateError(f"git cat-file did not finish in {GIT_TIMEOUT:g} s") from None
+        except OSError as e:
+            raise StateError(f"git could not be run: {e}") from None
+        if cp.returncode != 0:
+            raise StateError(f"git cat-file: {cp.stderr.decode(errors='replace').strip()[:200]}")
+        out, at, data = {}, 0, cp.stdout
+        while at < len(data):
+            end = data.index(b"\n", at)
+            head = data[at:end].decode().split()
+            at = end + 1
+            if len(head) != 3:  # `<id> missing`
+                continue
+            size = int(head[2])
+            out[head[0]] = data[at : at + size]
+            at += size + 1
+        return out
+
+    def _read(self, tip: str | None, path: str) -> str | None:
+        """The file's text at the tip, None where the tip has none."""
+        slot = self._load(tip, [path]).get(path)
+        return slot[0] if slot else None
+
+    def _json(self, tip: str | None, path: str, slot: list[Any] | None = None) -> Any:
+        """The file's JSON at the tip, kept parsed in the store and handed out as the caller's own copy; None where
+        the tip has no such file or it is empty."""
+        slot = slot if slot is not None else self._load(tip, [path]).get(path)
+        if not slot or not slot[0]:
             return None
-        cp = self._git("show", f"{tip}:{path}")
-        return cp.stdout if cp.returncode == 0 else None
+        if slot[1] is _UNPARSED:
+            slot[1] = json.loads(slot[0])  # a race parses twice, to the same value
+        return copy.deepcopy(slot[1])
 
     def _list(self, tip: str | None, under: str) -> list[str]:
-        if tip is None:
-            return []
-        return [p for p in self._ok("ls-tree", "-r", "--name-only", tip, "--", under).splitlines() if p]
+        return [p for p in self._tree(tip) if p.startswith(f"{under}/")]
 
     def write(self, changes: Mapping[str, str | None], message: str) -> str:
         """One commit of `changes` (a path to its text, None removing it) over the branch's tip, pushed: the commit's
         sha, or the tip where nothing changes. Another push landing first is retried on the new tip; a refusal raises
         `StateRefused` and leaves the branch as it was."""
-        with _lock(self.root):
+        with self.locked():
             for _ in range(PUSH_TRIES):
                 tip = self.tip()
                 sha = self._commit(tip, changes, message)
@@ -276,21 +421,20 @@ class StageStore:
         session's lane holds the normalized ref (`TD-008`, `models.normalize_ref`) where the record is filed under the
         ledger's own `TD-8` (TD-2422). The record's `id` is the ledger's; a caller that found it so goes on with it."""
         tip = self.tip()
-        text = self._read(tip, self._entry_path(tid))
-        if not text:
+        got = self._json(tip, self._entry_path(tid))
+        if got is None:
             n = int(tid[3:])  # `_entry_path` has checked it is TD-<digits>
             same = [p for p in self._list(tip, "entries") if _ID.fullmatch(Path(p).stem) and int(Path(p).stem[3:]) == n]
-            text = self._read(tip, same[0]) if len(same) == 1 else ""
-        return json.loads(text) if text else None
+            got = self._json(tip, same[0]) if len(same) == 1 else None
+        return got
 
     def entries(self) -> dict[str, dict[str, Any]]:
         """Every record on the branch, read back whole, by entry id."""
         tip = self.tip()
         out: dict[str, dict[str, Any]] = {}
-        for path in self._list(tip, "entries"):
-            text = self._read(tip, path)
-            if text:
-                out[Path(path).stem] = json.loads(text)
+        for path, slot in self._load(tip, self._list(tip, "entries")).items():
+            if (got := self._json(tip, path, slot)) is not None:
+                out[Path(path).stem] = got
         return out
 
     def put_entry(self, record: Mapping[str, Any], why: str, *, also: Mapping[str, str] | None = None) -> str:
@@ -317,13 +461,13 @@ class StageStore:
         changes: dict[str, str | None] = {self._entry_path(old): None, self._entry_path(new): text}
         taken = set(self._list(tip, CLOSED))
         for path in self._copies(tip, old):
-            copy = json.loads(self._read(tip, path) or "{}")
-            copy["id"] = new
+            kept = self._json(tip, path) or {}
+            kept["id"] = new
             changes[path] = None
             taken.discard(path)
             to = self._copy_path(new, _day(path), taken)
             taken.add(to)
-            changes[to] = json.dumps(copy, indent=1) + "\n"
+            changes[to] = json.dumps(kept, indent=1) + "\n"
         return self.write(changes, f"shiftlead: {new} {why}")
 
     # -- closed copies (§4.9c *A closed record is kept thirty days*): no pass reads them and nothing removes them ----
@@ -356,6 +500,7 @@ class StageStore:
         tip = self.tip()
         changes: dict[str, str | None] = {}
         taken = set(self._list(tip, CLOSED))
+        self._load(tip, [self._entry_path(t) for t in tids])  # one read for them all
         for tid in tids:
             text = self._read(tip, self._entry_path(tid))
             if not text:
@@ -370,11 +515,10 @@ class StageStore:
         closed in one second), from the branch's head."""
         tip = self.tip()
         got = []
-        for path in self._copies(tip, tid):
-            text = self._read(tip, path)
-            if text:
-                got.append((str(json.loads(text).get("closed_at") or ""), int(_COPY.fullmatch(path)["n"] or 1), text))
-        return [json.loads(text) for _at, _n, text in sorted(got, key=lambda g: g[:2])]
+        for path, slot in self._load(tip, self._copies(tip, tid)).items():
+            if (kept := self._json(tip, path, slot)) is not None:
+                got.append((str(kept.get("closed_at") or ""), int(_COPY.fullmatch(path)["n"] or 1), kept))
+        return [kept for _at, _n, kept in sorted(got, key=lambda g: g[:2])]
 
     # -- the jobs of the two built-in seats (§4.9d *How each one runs*) ------------------------------------------
 
@@ -385,16 +529,16 @@ class StageStore:
         return f"jobs/{key}.json"
 
     def job(self, key: str) -> dict[str, Any] | None:
-        text = self._read(self.tip(), self._job_path(key))
-        return json.loads(text) if text else None
+        return self._json(self.tip(), self._job_path(key))
 
     def jobs(self) -> dict[str, dict[str, Any]]:
         """Every job record on the branch, read back whole, by key."""
         tip = self.tip()
         out: dict[str, dict[str, Any]] = {}
-        for path in self._list(tip, "jobs"):
-            if (text := self._read(tip, path)) and JOB_KEY.fullmatch(Path(path).stem):
-                out[Path(path).stem] = json.loads(text)
+        paths = [p for p in self._list(tip, "jobs") if JOB_KEY.fullmatch(Path(p).stem)]
+        for path, slot in self._load(tip, paths).items():
+            if (got := self._json(tip, path, slot)) is not None:
+                out[Path(path).stem] = got
         return out
 
     def put_job(self, record: Mapping[str, Any], why: str) -> str:
@@ -415,8 +559,7 @@ class StageStore:
 
     def audit(self, team: str, name: str) -> dict[str, Any] | None:
         path = f"audits/{self._named('team', team)}/{self._named('audit', name)}.json"
-        text = self._read(self.tip(), path)
-        return json.loads(text) if text else None
+        return self._json(self.tip(), path)
 
     def put_audit(self, team: str, name: str, run: Mapping[str, Any]) -> str:
         """The audit's run record: the store alone (what a run writes here, its lease and its count are TD-2053's)."""
