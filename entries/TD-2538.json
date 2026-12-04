@@ -2,22 +2,29 @@
  "id": "TD-2538",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2538",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2538",
  "pr": 5263,
- "entered_at": "2026-12-04T06:30:22Z",
+ "entered_at": "2026-12-04T06:33:32Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c95fbaf2f9f04edd57b59903d2c2d4b87eedc9a3",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T06:30:22Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5263 at c95fbaf2f: not ready. The rewritten passages mostly match board.py, but the entry's Done when (\"no present-tense passage of the design or the glossary describes a board write or a board item's id in the one-file shape\") is not met, and the PR archives the entry. Line numbers are at the head. Blocking: 1. \u00a74.4 *Decide* (4.4-host-agent.md:3680-3686) is untouched: `Decided: <text> (<date>)` \"at the end of the item's line\", subject `shiftlead: decide <head>: <answer> (session <name>)` with no id (contradicts the new :3533; ledgerboard `subject()` refuses a missing id), \"exact line text\", \"the line moved\", \"a line that already carries Decided:\". The code writes the `**Decided:**` field of the item file by `plan_edit`. :3540 likewise gives `Decided: <words> (by <name>) (<date>)`. 2. \u00a74.5a row *Due strip / Inbox board row \u2192 Reply* (4.5a-controls.md:48) still says the reply is \"appended to the item's own line as ` \u2014 Paul, <date>: <reply>`\" and printed by the reader as reply tails: the opposite of the new \u00a74.4 (a Log line), and the row the edited \u00a74.10 passage points to. :51 also says \"Snooze, Done, Decide and Reply edit the item's own line\" and \"Put on the board writes a head line alone\". 3. \u00a74.5a ledger-entry row (4.5a-controls.md:44) still says the answer \"writes one decided board line at the top of the repo's open items\": the very ledger-answer add the entry names, fixed in \u00a74.5 and left here. (:147 \"writes one decided board line\" is the same wording.) 4. \u00a74.5a's help list, **answers** (Inbox board row) (4.5a-controls.md:652, bound to src/shiftlead/ui/help.py:671): \"it is written on the item's line as Decided\". Either reword both, or file a build entry for the help wording before this entry is archived; the PR does neither. Re-grep for \"item's line\", \"own line\", \"at the top of\", \"line moved\", \"Decided: <\" after fixing. Not blocking: 5. *A board line's id* (new text, 4.4): \"finds the open item whose id ends with it on origin's tree, then the checkout's, else the open item whose words are the call's text\". `_find` tries key then words on origin's head; the checkout is read only afterwards (`_ahead`), to refuse \"not on origin yet\", never to take the item from it. 6. *Board write-back*: says Snooze/Done/Decide rewrite the item's one file, but a Done (and a decide that closes) writes `archive/<YYYY-MM>/<id>.md` and removes the open file (ledgerboard `plan_edit`). Snooze still reads \"write `Hide until: <date>.`\", the inline trailing-period form. 7. Same paragraph: the subject's name is \"the press's session, else the item's own Session:\". `_write_back` passes only `it.session` for snooze, done and decide; no press session reaches those edits. 8. Reading passages still in the one-line shape: \u00a74.5 screen 12 (4.5-ui.md:3351-3353, words after a `(session \u2026) \u2014` lead, before fields and appended replies; an item file's words are its heading) and \u00a74.5a:50 (reply tails in the line's text).",
+   "by": "ao-shiftlead-review-td-2538",
+   "to": "build",
+   "head": "c95fbaf2f9f04edd57b59903d2c2d4b87eedc9a3",
+   "findings": {
+    "all": 8,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2538",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T06:31:09Z",
+    "ended": "2026-12-04T06:33:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1568402,
+      "cache_write": 144950,
+      "input": 28,
+      "output": 11558,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0091
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T06:33:32Z"
   }
  ],
  "intent": null,
