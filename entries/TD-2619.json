@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": "merging",
+ "waits": "person",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -234,5 +234,6 @@
   "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
   "stage": "fact-check",
   "outcome": "ship"
- }
+ },
+ "gate_after_merge": true
 }
