@@ -6,11 +6,13 @@
  "holder": null,
  "branch": "td836-looked-2026-12-03",
  "pr": 5216,
- "entered_at": "2026-12-04T00:42:40Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
- "waits": "merging",
+ "entered_at": "2026-12-04T00:50:42Z",
+ "counts": {
+  "build:refused": 1
+ },
+ "moves": 1,
+ "offers": 0,
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -64,6 +66,15 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T00:47:47Z"
+  },
+  {
+   "from": "build",
+   "outcome": "refused",
+   "reason": "the head is ef7a2ba5d584, not the one the verdict read",
+   "by": "home",
+   "to": "build",
+   "head": "c1ae1b8b83c6241bf2fe4191fbc04a00d3a8e93e",
+   "at": "2026-12-04T00:50:42Z"
   }
  ],
  "intent": null,
@@ -73,9 +84,5 @@
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": 5216,
- "merging": {
-  "head": "c1ae1b8b83c6241bf2fe4191fbc04a00d3a8e93e",
-  "stage": "build",
-  "outcome": "check-waits"
- }
+ "merging": null
 }
