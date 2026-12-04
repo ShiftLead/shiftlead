@@ -80,6 +80,56 @@ async def test_a_node_that_carries_no_person_refuses_a_caller_less_call_on_its_o
         await me.call("inbox")
 
 
+@pytest.mark.integration
+async def test_a_node_that_carries_no_person_takes_its_sessions_own_caller_less_calls(agent, monkeypatch):
+    """A hook is sent the way the adapter sends it — no caller on the envelope, its session in `params` — and a
+    session's other caller-less call from under its pane runs as that pane's session (review of #5262)."""
+    import asyncio
+
+    from sessionorc import identity
+    from shiftlead.adapters.claude_code.hook import call_agent
+
+    await park_ticks(agent)
+    agent.carries_person = False
+    sid = "ao-w"
+    agent.sessions[sid] = Session(
+        id=sid, name="w", kind="interactive", adapter="claude-code", dir="/tmp", host=agent.host
+    )
+    params = {"session": sid, "event": "Stop", "payload": {}}
+    # the adapter's own function, off the loop: a sync socket
+    await asyncio.to_thread(call_agent, params, 5.0)
+    assert agent.identity_alarms == []
+    # a caller-less call from under the session's pane is that session's, never refused as the person
+    seen: list = []
+    inner = agent._dispatch_inner
+
+    async def spy(req, **kw):
+        seen.append((req.get("method"), req.get("caller")))
+        return await inner(req, **kw)
+
+    monkeypatch.setattr(agent, "_dispatch_inner", spy)
+    monkeypatch.setattr(agent, "_id_channel", lambda *a, **k: _ready(identity.Channel("session", sid, "sid")))
+    async with LocalClient() as me:
+        await me.call("inbox")
+    assert ("inbox", sid) in seen and agent.identity_alarms == []
+
+
+async def _ready(value):
+    return value
+
+
+@pytest.mark.unit
+def test_the_node_reads_its_own_flag_from_its_hosts_yml(tmp_path, monkeypatch):
+    from sessionorc.agent import HostAgent
+    from sessionorc.tmux import Tmux
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    (tmp_path / "hosts.yml").write_text("local:\n  name: contractmatch\n  person: false\n")
+    assert HostAgent(tmux=Tmux(socket_name="ao-test-unused")).carries_person is False
+    (tmp_path / "hosts.yml").write_text("local:\n  name: contractmatch\n")
+    assert HostAgent(tmux=Tmux(socket_name="ao-test-unused")).carries_person is True
+
+
 @pytest.mark.unit
 def test_ao_host_up_refuses_a_container_entry_that_does_not_say_whether_a_person_is_there(home, monkeypatch, capsys):  # noqa: F811
     from shiftlead import cli

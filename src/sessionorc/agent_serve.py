@@ -552,7 +552,7 @@ class ServeMixin:
             peer is not None
             and link_host is None
             and not self.carries_person
-            and (refused := self._no_person(req, f"socket {self.host}")) is not None
+            and (refused := await self._no_person_socket(req, peer, conn, peer_uid)) is not None
         ):
             return refused
         resp = await self._dispatch_inner(req, link_host=link_host)

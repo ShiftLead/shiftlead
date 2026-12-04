@@ -177,6 +177,25 @@ class RemoteMixin:
         self._id_alarm({"channel": channel, "claimed": "", "rpc": rpc}, None)
         return {"id": req.get("id"), "error": hosts.NO_PERSON.format(host=host or self.host)}
 
+    async def _no_person_socket(
+        self, req: dict[str, Any], peer: int, conn: Any = None, peer_uid: int | None = None
+    ) -> dict[str, Any] | None:
+        """The node's own first line (design §4.4a *A node that carries no person*): its `hosts.yml` says
+        `local: {person: false}`, so a caller-less request on its socket is never the person. A session's own tooling
+        still calls with no caller and is let through: a `hook` names its session in `params` and never runs as the
+        person (identity binds it to its pane, §4.8a), and any other caller-less call from under a pane runs as that
+        pane's session, whatever the identity mode. A caller-less call from anywhere else is refused, reads aside."""
+        rpc = str(req.get("method") or "")
+        if req.get("caller") is not None or rpc == "hook" or rpc in identity.READS:
+            return None
+        ch = self._id_conns.get(conn) if conn is not None else None
+        if ch is None:
+            ch = await self._id_channel(peer, peer_uid)
+        if ch.kind == "session" and ch.session:
+            req["caller"] = ch.session
+            return None
+        return self._no_person(req, f"socket {self.host}")
+
     def _cancel_forwarded(self, token: str) -> None:
         task = self._forwarded_calls.pop(str(token), None)
         if task is not None and not task.done():
