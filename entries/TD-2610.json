@@ -2,22 +2,29 @@
  "id": "TD-2610",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2610",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2610",
  "pr": 5365,
- "entered_at": "2026-12-04T22:24:32Z",
+ "entered_at": "2026-12-04T22:28:18Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "1c7246c90ce6472e8488d1b892a14620eaa79d11",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T22:24:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 1c7246c90: the marks match the parser and the open builds; test_design_doc.py passes (18), its 9 new cases all fail on main's \u00a74.7; precheck green. 4 non-blocking findings. (1) \u00a74.7 'ao transcript <id> --ended N' (TD-2599 passage) is still stated as working and the parser lacks it, so the entry's Done-when is not met to the letter; open TD-2727 (build TD-2680) holds that mark. (2) The 'ao promote [<repo>] [--sha <commit> | --back | --green]' synopsis carries no inline mark, unlike the ao msg synopsis; the mark is ~25 lines down in the same paragraph. (3) 'ao prefs': 'The read is built (TD-662); the rest is designed, not built, TD-663' follows the sentence on setting level and cadence on the Settings page Director card, which is built (settings.html director_level, director_groom). (4) docs/history/TD-2610.md and the archive log say the test binds each mark to the parser; it has no case for the repeated --about, the direct --for, prefs interview/accept/discard/propose or the promote status clause, and it asks for a mark in any one naming paragraph, so the msg synopsis --shows mark could be dropped with the test still green.",
+   "by": "ao-shiftlead-review-td-2610",
+   "to": "protected-read",
+   "head": "1c7246c90ce6472e8488d1b892a14620eaa79d11",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2610",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T22:25:52Z",
+    "ended": "2026-12-04T22:28:18Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 774541,
+      "cache_write": 94467,
+      "input": 20,
+      "output": 7962,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6124
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T22:28:18Z"
   }
  ],
  "intent": null,
