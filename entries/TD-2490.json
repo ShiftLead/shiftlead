@@ -2,17 +2,18 @@
  "id": "TD-2490",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2490",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2490",
  "pr": 5192,
- "entered_at": "2026-12-04T00:09:49Z",
+ "entered_at": "2026-12-04T00:14:39Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "04c3f85243f72cd1680b81c381086ee165a3beff",
+   "head": "dec728f348381e73988946ed83fb8d956d6b7342",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T00:09:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at dec728f34; test_agent_gone_client + test_service: 28 passed. Neither finding blocks. (1) _await_chain (src/sessionorc/agent_serve.py) stops at a task or shield boundary: probed, 'await asyncio.shield(ensure_future(inner()))' logs 'sh \u2192 FutureIter' with nothing of inner, so a parked close at _reap/_reap_again (agent.py ~3228/3261, shield of _reap_locked/_reweigh_locked, where the repo and worktree locks are waited) names only the shield line; design 4.4 'its coroutines from the call down \u2026 names the call that parks' and TD-2737 lean on it. Follow-up: follow the inner task (Task._fut_waiter for a plain await; pass or tag the inner task at the shields) or say the limit in TD-2737. (2) docs/ledger/TD-2515.md Why still says the unit texts 'set none, nor LimitNOFILE'; stale once this merges: note it there.",
+   "by": "ao-shiftlead-review-td-2490",
+   "to": "protected-read",
+   "head": "dec728f348381e73988946ed83fb8d956d6b7342",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2490",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:11:12Z",
+    "ended": "2026-12-04T00:14:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1019843,
+      "cache_write": 122227,
+      "input": 22,
+      "output": 15973,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8526
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 64,
+      "output": 36881,
+      "cache_read": 3456770,
+      "cache_write": 257050,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0885
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:14:39Z"
   }
  ],
  "intent": null,
