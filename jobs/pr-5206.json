@@ -5,14 +5,16 @@
  "object": "5206",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5206",
+ "stage": "build",
+ "holder": null,
  "branch": "lift/TD-905/until-2026-12-04",
  "pr": 5206,
- "entered_at": "2026-12-04T00:58:17Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-04T02:05:14Z",
+ "counts": {
+  "protected-read:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -24,7 +26,7 @@
   "protected-read": {
    "head": "921e9f8648204352c20bbe2bfe8e99272caddbcb",
    "stage": "protected-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -63,6 +65,15 @@
    "to": "person",
    "head": "921e9f8648204352c20bbe2bfe8e99272caddbcb",
    "at": "2026-12-04T02:01:17Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 921e9f864. Do not merge: the lift is superseded and the PR conflicts with main. The lift itself was right when written (cadence \u00a72: until is a UTC day; committed 2026-12-04 00:02 UTC; the diff is the helper's exact form). But #5217 (313cdf43e, merged 2026-12-04 00:59 UTC, after this PR opened) already did the look the gate waited for on TD-905 and re-gated it: main's entry now reads 'Blocked by: until 2026-12-18' with a 2026-12-04 'looked' line and 'gate added: until 2026-12-18'. This PR's one hunk deletes the 'Blocked by: until 2026-12-04' line main has since rewritten, so GitHub reads it CONFLICTING; its green precheck is on the stale base. Resolving toward this branch would strip the new 2026-12-18 gate and make a just-looked live check pickable again two weeks early; resolving toward main leaves only a log line for a gate that is no longer there. Finding 1 (blocking): close #5206 unmerged; if the lift is wanted on record, re-run the ledger.py lift on main's copy, where it should be a no-op since the 2026-12-04 gate is gone.",
+   "by": "ao-shiftlead-protected-read-job-pr-5206",
+   "to": "build",
+   "head": "921e9f8648204352c20bbe2bfe8e99272caddbcb",
+   "at": "2026-12-04T02:05:14Z"
   }
  ],
  "closed_at": null,
