@@ -2,22 +2,29 @@
  "id": "TD-2558",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2558",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2558",
  "pr": 5296,
- "entered_at": "2026-12-04T11:16:38Z",
+ "entered_at": "2026-12-04T11:18:22Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "53c06c9646fb06ff6b106569cb00ff6dc4507c7f",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T11:16:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 53c06c96. The CI half is right: ci.yml triggers on pull_request and workflow_dispatch only, and its job runs only for a fork's PR or by hand. 1 blocking: tests/README.md's new sentence says a PR from this repo, and main, are gated by the precheck 'which runs lint and the full suite'. That is false for a docs-only PR: docs/cadence.toml [precheck-paths] swaps in a narrower command (hostlog validate, ledger --check, lint, pdm run test-docs, not the full suite) when every changed file matches its docs globs, recorded as the same cadence/precheck status (AGENTS.md says its green is not the whole suite). A reader would again believe such a PR was fully tested. Fix: say a PR runs lint and the full suite, except one touching only the docs paths in [precheck-paths], which runs lint and test-docs; main's precheck runs the full suite.",
+   "by": "ao-shiftlead-review-td-2558",
+   "to": "build",
+   "head": "53c06c9646fb06ff6b106569cb00ff6dc4507c7f",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2558",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T11:17:45Z",
+    "ended": "2026-12-04T11:18:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 78867,
+      "cache_write": 38301,
+      "input": 4,
+      "output": 477,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1738
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T11:18:22Z"
   }
  ],
  "intent": null,
