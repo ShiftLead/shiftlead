@@ -26,13 +26,13 @@ import urllib.request
 from datetime import timedelta
 from typing import Any
 
-HOLD = timedelta(seconds=60)  # NOTIFY_HOLD: a row is told once it has stood this long and is still there
+HOLD = timedelta(seconds=60)  # a row is told once it has stood this long and is still there
 # A row whose hold ended longer ago than this is not told: it was standing before the switch was turned
 # on, or while the home was down for longer than a restart takes — *newly* stops (§4.10), never a backlog
 LATE = timedelta(minutes=5)
-BURST = 6  # NOTIFY_BURST: messages in BURST_WINDOW; the next reads MORE, and then nothing until it clears
+BURST = 6  # messages in BURST_WINDOW; the next reads MORE, and then nothing until it clears
 BURST_WINDOW = timedelta(minutes=10)
-WATCHED = timedelta(minutes=2)  # NOTIFY_WATCHED: a hold ending this soon after a visible page's read is not told
+WATCHED = timedelta(minutes=2)  # a hold ending this soon after a visible page's read is not told
 CHILD_SECONDS = 30.0  # the child's whole life, doppler's start included
 PREFIX = "shiftlead"
 MORE = f"{PREFIX} · and more need you — open the Inbox"
