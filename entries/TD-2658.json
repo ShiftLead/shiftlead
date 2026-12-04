@@ -2,23 +2,30 @@
  "id": "TD-2658",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2658",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2658",
  "pr": 5281,
- "entered_at": "2026-12-04T09:25:40Z",
+ "entered_at": "2026-12-04T09:29:04Z",
  "counts": {
   "design:no-design-needed": 1,
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "71b7021e966bade3580e983ad2e432f76cb1a17f",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -93,6 +100,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:25:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 71b7021e9. 2 findings, 1 blocking. The claims about director.level and repos.<repo>.director hold: settings.py (REPO_KEYS, DIRECTOR_KEYS), set_settings accepts both, and agent_mail.py and agent_tick.py act on the level. The head's cadence/precheck is green. BLOCKING 1. The archive says Resolved, but the entry's Done when is not met on main. On origin/main, section 5's example still writes director.groom: 7d (docs/design/5-configuration.md line 98) with no not-built mark; it is saved and printed, and no groom pass acts on it until TD-663. The only mark is in #5241, which is open and CONFLICTING, with its merge waiting on the person (TD-2644's Ask). Neither #5138 nor this PR makes the Done when true, and cadence 2.7 archives only when nothing is left to do. Cure, either one: (a) merge this after #5241 lands, naming #5241 beside #5138 for the groom half; or (b) archive it as Superseded by TD-2644 (cadence 2.8; ledger.py reopen, then archive --superseded-by TD-2644), whose Done when already covers every groom-pass passage, adding a note on TD-2644 that it now holds section 5's groom mark. Either way the title should not say groom is already marked by #5241 while that PR is open. NOT BLOCKING 2. The PR body says groom is the only key that nothing acts on yet. On the same director: line, work, watch, delegate, merge_paths, review and digest_at are not even read: parse_director keeps level and groom alone, set_settings refuses the rest, and main marks none of them (also waiting in #5241). Say groom is the only one of this entry's keys that nothing acts on.",
+   "by": "ao-shiftlead-review-td-2658",
+   "to": "build",
+   "head": "71b7021e966bade3580e983ad2e432f76cb1a17f",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2658",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:27:27Z",
+    "ended": "2026-12-04T09:29:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 387710,
+      "cache_write": 75145,
+      "input": 12,
+      "output": 4901,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4272
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:29:04Z"
   }
  ],
  "intent": null,
