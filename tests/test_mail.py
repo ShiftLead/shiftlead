@@ -1412,18 +1412,20 @@ async def test_an_orphaned_steer_lapses_to_its_default_into_the_closed_askers_ma
     """Design §4.10 *An orphaned `steer` lapses to its default* (TD-271, TD-274 slice 3): at the
     bound the entry closes `lapsed` as a live asker's would, and the note naming the default is
     written into the closed asker's mailbox, uncharged — where a team wound down longer ago than
-    the retention window still keeps it, since it runs from the note's own arrival."""
+    the retention window still keeps it, since it runs from the note's own arrival. The bound is one no close
+    outlasts, and the sweep lapses it by the clock it is handed: a 0.2 s bound lapsed before the close on a loaded
+    machine, as a live asker's, with no `orphaned` stamp (TD-2505)."""
     async with LocalClient() as person:
         w = await _mk(person, tmp_path)("w", unattended=True)
         async with LocalClient(caller=w) as s:
-            steer = (await s.call("msg", to="person", text="or?", kind="steer", default="x", about="TD-5", bound=0.2))[
+            steer = (await s.call("msg", to="person", text="or?", kind="steer", default="x", about="TD-5", bound=600))[
                 "entry"
             ]["id"]
         await person.call("close", id=w)
-        await asyncio.sleep(0.3)
         agent.sessions[w].since = "2026-01-01T00:00:00Z"  # closed long before the bound
-        await agent._sweep_mail(datetime.now(UTC))
-        await agent._sweep_mail(datetime.now(UTC))
+        past_bound = datetime.now(UTC) + timedelta(seconds=601)
+        await agent._sweep_mail(past_bound)
+        await agent._sweep_mail(past_bound)
         e = [e for e in (await person.call("inbox"))["entries"] if e["id"] == steer][0]
         assert (e["closed_reason"], e["orphaned"]["how"]) == ("lapsed", "closed")
         notes = (await person.call("inbox", id=w))["entries"]
