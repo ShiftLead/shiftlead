@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5208",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-04T00:07:21.295338+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "gate until 2026-12-04 already replaced on main by until 2026-12-17 (#5219, TD-1007); closed #5208 with a comment saying so",
+   "by": "ao-shiftlead-job-pr-5208",
+   "to": "closed",
+   "head": "a47daa2cc8298691271f1dfbcba57686073d90df",
+   "at": "2026-12-04T01:15:22Z"
+  }
+ ],
+ "closed_at": "2026-12-04T01:15:22Z",
+ "closed_holder": "ao-shiftlead-job-pr-5208"
 }
