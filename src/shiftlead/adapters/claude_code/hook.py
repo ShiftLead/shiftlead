@@ -389,9 +389,40 @@ def report_due(rep: dict[str, Any], last: dict[str, Any] | None, now: float) -> 
     return {"windows": rep["windows"], "fresh": fresh}
 
 
+# A report the host agent did not answer in time (TD-2509): the next waits this many refreshes after it,
+# doubling with each such report up to `TRIED_MAX` refreshes, so a slow host agent is sent no more for
+# being slow — at most one report a session a refresh, however often the line redraws meanwhile.
+TRIED_MAX = 4
+
+
+def tried_file(session: str) -> Path:
+    """A report on its way, or one that timed out: when it was tried and how many in a row timed out."""
+    return paths.home() / "statusline" / f"{session}.tried.json"
+
+
+def tried_holds(tried: dict[str, Any] | None, now: float) -> bool:
+    """Whether a report tried at `tried["at"]` still holds the next back: a refresh after the first try,
+    doubling with each try that timed out, up to `TRIED_MAX` refreshes."""
+    if not isinstance(tried, dict):
+        return False
+    at, tries = tried.get("at"), tried.get("tries")
+    if not isinstance(at, int | float) or not isinstance(tries, int) or isinstance(tries, bool) or tries < 1:
+        return False
+    return 0 <= now - at < STATUSLINE_REFRESH * min(2 ** (tries - 1), TRIED_MAX)
+
+
+def _write(f: Path, data: dict[str, Any]) -> None:
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f"{f.stem}.{os.getpid()}.tmp")  # two status lines of one session may overlap
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    tmp.replace(f)
+
+
 def report_usage(session: str, payload: dict[str, Any], now: float, timeout: float = REPORT_WAIT) -> None:
     """Send the payload's limits as `usage_report` when one is owed, and remember what was sent.
-    Nothing is remembered when the host agent was not reached, so the next redraw tries again."""
+    The report is marked tried before it goes, so a redraw while it waits sends nothing; a report
+    that times out keeps the mark, and the next waits out its back-off (`tried_holds`, TD-2509).
+    A host agent that answers, or was not reached at all, clears it, so the next redraw tries again."""
     rep = usage_report(payload)
     if rep is None:
         return
@@ -403,11 +434,25 @@ def report_usage(session: str, payload: dict[str, Any], now: float, timeout: flo
     params = report_due(rep, last, now)
     if params is None:
         return
-    call_agent(params, timeout=timeout, method="usage_report", caller=session)
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_name(f"{f.stem}.{os.getpid()}.tmp")  # two status lines of one session may overlap
-    tmp.write_text(json.dumps({**rep, "sent": now}), encoding="utf-8")
-    tmp.replace(f)
+    t = tried_file(session)
+    try:
+        tried = json.loads(t.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        tried = None
+    if tried_holds(tried, now):
+        return
+    tries = tried.get("tries") if isinstance(tried, dict) else None
+    tries = tries if isinstance(tries, int) and not isinstance(tries, bool) and tries > 0 else 0
+    _write(t, {"at": now, "tries": tries + 1})
+    try:
+        call_agent(params, timeout=timeout, method="usage_report", caller=session)
+    except TimeoutError:
+        raise  # reached, and not answered in time: the mark stands, and with it the back-off
+    except BaseException:
+        t.unlink(missing_ok=True)  # refused, or never reached: nothing waits on it
+        raise
+    _write(f, {**rep, "sent": now})
+    t.unlink(missing_ok=True)
 
 
 def placed_by_cgroup(text: str | None = None) -> bool:

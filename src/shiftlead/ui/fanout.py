@@ -136,6 +136,8 @@ class Run:
         self.lock = asyncio.Lock()
         self._at = 0.0  # when the groups were last read
         self.task: asyncio.Task[None] | None = None
+        self._soon: dict[str, str] = {}  # `soon`'s keys: "waiting", "running" or "again"
+        self._soon_tasks: set[asyncio.Task[None]] = set()
 
     @property
     def live(self) -> list[Stream]:
@@ -187,6 +189,37 @@ class Run:
             else:
                 s.put(plain)
 
+    def soon(self, key: str, fn: Callable[[], Awaitable[None]], delay: float) -> None:
+        """Run `fn` once, `delay` after the first call for `key`, however many calls come meanwhile —
+        a burst of events costs one run — off the subscription's path (TD-2509). A call while `fn` runs
+        runs it once more after, so what that call stands for is not missed. `fn` takes the lock itself
+        where it needs it; a failure is logged and costs only that run."""
+        phase = self._soon.get(key)
+        if phase == "running":
+            self._soon[key] = "again"
+        elif phase is None:
+            self._soon[key] = "waiting"
+            task = asyncio.ensure_future(self._soon_run(key, fn, delay))
+            self._soon_tasks.add(task)
+            task.add_done_callback(self._soon_tasks.discard)
+
+    async def _soon_run(self, key: str, fn: Callable[[], Awaitable[None]], delay: float) -> None:
+        try:
+            while True:
+                await asyncio.sleep(delay)
+                self._soon[key] = "running"
+                try:
+                    await fn()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001 — one read that fails costs that read, never the run
+                    log.warning("a coalesced read failed: %s", key, exc_info=True)
+                if self._soon.get(key) != "again":
+                    return
+                self._soon[key] = "waiting"
+        finally:
+            self._soon.pop(key, None)
+
     async def _flush(self) -> None:
         while True:
             await self.dirty.wait()
@@ -226,8 +259,10 @@ class Run:
                                 # never every page: before the fan-out it cost one page its stream
                                 log.warning("an event could not be drawn: %s", ev.get("event"), exc_info=True)
                 finally:
-                    flusher.cancel()
-                    await asyncio.gather(flusher, return_exceptions=True)
+                    later = [flusher, *self._soon_tasks]
+                    for t in later:
+                        t.cancel()
+                    await asyncio.gather(*later, return_exceptions=True)
         except asyncio.CancelledError:
             raise
         except (AgentUnavailable, ConnectionError):
