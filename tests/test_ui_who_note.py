@@ -184,3 +184,34 @@ async def test_every_page_of_a_real_enforcing_agent_draws_the_banner(agent, tmp_
     got = {p: r.text.count('id="whonote"') for p, r in drawn.items() if r.status_code not in (302, 303, 307)}
     assert got == dict.fromkeys(got, n) and len(got) >= 12
     assert 'id="whonote"' not in part.text and unrouted.json() == {"detail": "Not Found"}
+
+
+@pytest.mark.integration
+async def test_the_sessions_page_in_a_session_leaves_its_mail_unread(agent, tmp_path, monkeypatch):
+    """`/` drawn by a UI the host agent classes as a session, under `enforce` (TD-2536): the page's read names the
+    person and is refused, never answered with the session's own inbox, so its mail stays unread, its bell as it
+    was, and none of it is counted as the person's. The page is still drawn, under the banner."""
+    from shiftlead.ui import app as uiapp
+
+    async with LocalClient() as me:
+        # an agent's session: a plain shell has no inbox (§4.3)
+        w = {"name": "w", "dir": str(tmp_path), "adapter": "agentshell", "argv": ["bash", "--norc"]}
+        sid = (await me.call("create", **w))["id"]
+        other = (await me.call("create", name="x", dir=str(tmp_path), adapter="shell", argv=["bash", "--norc"]))["id"]
+        agent.sessions[sid].controllers = [other]
+        await me.call("msg", to=sid, text="look at TD-1", kind="ask")
+    s = agent.sessions[sid]
+    s.doorbell_held = "2026-12-03T00:00:00+00:00"
+    assert [e.read_at for e in s.inbox] == [None]
+    agent.identity_mode = "enforce"
+
+    async def channel(*a, **k):
+        return identity.Channel("session", session=sid, signal="cgroup")
+
+    monkeypatch.setattr(agent, "_id_channel", channel)
+    app = uiapp.create_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ui") as c:
+        page = await c.get("/")
+    assert page.status_code == 200 and 'id="whonote"' in page.text
+    assert [e.read_at for e in s.inbox] == [None] and s.doorbell_held == "2026-12-03T00:00:00+00:00"
+    assert "look at TD-1" not in page.text

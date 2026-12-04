@@ -2465,14 +2465,17 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             try:
                 # the top bar's number: the Inbox page's **Needs you** section, and not unread mail
                 # (§4.5a **Inbox page**, TD-069 steps 1–2) — mail *and* the session states, from the
-                # same `inbox_sections` the page uses, so the two numbers cannot drift apart
-                person = await call("inbox")
+                # same `inbox_sections` the page uses, so the two numbers cannot drift apart. It names
+                # `person` (TD-2536): a connection the host reads as a session is refused it, never answered
+                # with that session's own inbox, which the read would mark read and whose bell it would answer
+                person = await call("inbox", id=PERSON)
                 entries = person["entries"]
                 handed = person.get("handed") or ()
             except HTTPException as e:
                 # a node whose link is down refuses the mailbox (§4.4a): the banner says why, and
-                # the page is still this host's sessions
-                if e.status_code == 503 or (info or {}).get("mode") != "node":
+                # the page is still this host's sessions; so too a UI the banner says is not the person's,
+                # refused the person's mail (§4.8a): the page counts none of it
+                if e.status_code == 503 or ((info or {}).get("mode") != "node" and not _who_ctx(request)["who_note"]):
                     raise
         except HTTPException as e:
             if e.status_code != 503:
@@ -7116,7 +7119,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if answer is not None:
                 if isinstance(answer, bool) or not isinstance(answer, int):
                     raise HTTPException(400, "a suggested answer is picked by its index")
-                held = next((e for e in (await call("inbox"))["entries"] if e.get("id") == ref), None)
+                held = next((e for e in (await call("inbox", id=PERSON))["entries"] if e.get("id") == ref), None)
                 # the labels alone (§4.10 *The answers' split*, TD-913): what the home matches the index by
                 offered = suggested_answers({"answers": (held or {}).get("answers")})
                 if not 0 <= answer < len(offered):
