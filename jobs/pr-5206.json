@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-job-pr-5206",
  "branch": "lift/TD-905/until-2026-12-04",
  "pr": 5206,
  "entered_at": "2026-12-04T02:05:14Z",
@@ -14,7 +14,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
