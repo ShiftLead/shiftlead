@@ -191,6 +191,50 @@ async def test_the_pass_keeps_a_stuck_ask_and_drops_it_the_tick_its_seat_acts(ag
         assert "stuck" not in agent._host_rec, "dropped the tick an actor acts"
 
 
+@pytest.mark.unit
+def test_a_question_passed_to_the_director_is_the_directors_alone():
+    # TD-2545 (§6 rule 13 *The work it reads*): read, its one actor the director, never the seat that passed it
+    pass_ = {"by": "ao-a", "at": "T", "to": "ao-d", "recommend": {"by": "ao-a", "text": "x"}}
+    up = ask("m-up", to=("ao-a", "ao-d"), passed_up="T", passes=[pass_])
+    a, d = rec("a"), rec("d")
+    a.inbox, d.inbox = [up], [up]
+    assert [e.id for e in stuck.open_asks({"ao-a": a, "ao-d": d})] == ["m-up"]
+    assert stuck.ask_actors(up) == ["ao-d"]
+    on = ask("m-on", to=("ao-a", "ao-d"), passed_up="T", passes=[pass_, {**pass_, "by": "ao-d", "to": models.PERSON}])
+    a.inbox = d.inbox = [on]
+    assert stuck.open_asks({"ao-a": a, "ao-d": d}) == [], "passed on to the person: theirs"
+    assert stuck.ask_actors(ask("m-2", to=("ao-a", "ao-b"))) == ["ao-a", "ao-b"], "never passed: its addressees"
+
+
+@pytest.mark.integration
+async def test_a_question_passed_to_the_director_is_stuck_while_the_passer_works(agent, tmp_path):
+    # TD-2545: a busy passer no longer keeps the director's question from reading as stuck
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        rv, w = await _seat_and_worker(person, tmp_path)
+        d = tmp_path / "dr"
+        d.mkdir()
+        dr = (
+            await person.call(
+                "create", name="dr", dir=str(d), adapter="agentshell", argv=["bash", "--norc"], unattended=True
+            )
+        )["id"]
+        async with LocalClient(caller=w) as c:
+            got = await c.call("msg", to=rv, text="which test covers this?", kind="ask", about="TD-9")
+        mid = got["entry"]["id"]
+        at = _z(datetime.now(UTC))
+        agent._mark_pass(mid, {"by": rv, "at": at, "to": dr, "recommend": {"by": rv, "text": "ask the director"}})
+        agent.sessions[dr].inbox.append(next(e for e in agent.sessions[rv].inbox if e.id == mid))
+        agent.sessions[rv].state, agent.sessions[dr].state = "working", "limited"
+        agent.sessions[dr].limited_reset = None
+        await agent._stuck_pass(datetime.now(UTC) + WAIT + timedelta(minutes=1))
+        row = agent._host_rec["stuck"][f"ask:{mid}"]
+        assert row["actor"]["id"] == dr and row["actor"]["more"] == 0, "the passer is no actor"
+        agent.sessions[dr].state = "working"
+        await agent._stuck_pass(datetime.now(UTC) + WAIT + timedelta(minutes=2))
+        assert "stuck" not in agent._host_rec, "the director acting moves it"
+
+
 @pytest.mark.integration
 async def test_the_pass_reads_no_steer_and_keeps_a_board_entry_as_stored(agent, tmp_path, monkeypatch):
     await park_ticks(agent)

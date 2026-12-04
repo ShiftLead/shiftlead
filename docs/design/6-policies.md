@@ -1618,9 +1618,14 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      - **The work it reads**, two kinds, each with its **actors** — the records whose act moves it:
        - **An open question to a session**: an `ask` open in a session's mailbox (§4.10), a handed entry
          and a session's own ledger request among them; never a `steer`, which lapses to its default, and
-         never one whose `to` includes the person, which is the person's, nor one whose seat passed it up (`MailEntry.passed_up` set:
-         the seat's copy stays open only for its thread, as `asks_ids` leaves it out of an ask and `owes` of a
-         handed entry, whose passed-up copy is the person's likewise). Its actors are its addressees, each walked to
+         never one whose `to` includes the person, which is the person's, nor one a seat passed up to the person
+         (`MailEntry.passed_to` is `person`: the seat's copy stays open only for its thread, as `asks_ids` leaves it
+         out of an ask and `owes` of a handed entry, whose passed-up copy is the person's likewise). One a seat passed
+         up to the director seat (§4.9b *The director answers what is passed up to it*) is read, as the director's
+         open question: its one actor is the director (`passed_to`, `stuck.ask_actors`), never the seat that passed
+         it, whose part ended with the pass: `asks_ids` leaves it out of that seat's asks, so nothing rings it for the
+         question, and a seat passes a question up once; the director passing it on to the person takes it out of the reading. Every other's actors are
+         its addressees. Each actor is walked to
          its newest record by `_successor` as a send's is (a seat: its current fill or its empty record) —
          an `ask` to two or more sessions is answered by either, so it is stuck only when none is acting.
          Wait:

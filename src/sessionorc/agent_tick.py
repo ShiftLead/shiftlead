@@ -640,7 +640,7 @@ class TickMixin:
             for e in stuck_mod.open_asks(graph):
                 opened = _parse(e.at)
                 actors, walked = [], set()
-                for to in e.to:
+                for to in stuck_mod.ask_actors(e):  # a question passed to the director: the director's (TD-2545)
                     sid = self._newest(graph, to)
                     if sid in walked:
                         continue  # two addressees that walk to one record are one actor
