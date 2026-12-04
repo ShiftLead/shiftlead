@@ -2,17 +2,17 @@
  "id": "TD-2539",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2539",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2539",
  "pr": 5268,
- "entered_at": "2026-12-04T08:15:43Z",
+ "entered_at": "2026-12-04T08:21:08Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "79bdcbc77fd3938e10aaca45545e5cd9a085c4ac",
+   "head": "147903b7f336a7556f258bdfa6eb3efc53fbc4c6",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -185,6 +185,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:15:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 147903b7f336a7556f258bdfa6eb3efc53fbc4c6. The five findings of the review at 79bdcbc are addressed, and 240 targeted tests pass at this head. One new blocking fault, two smaller ones. 1. BLOCKING: two or more of the new job rows on one surface draw a broken line, and can point at another repo's line. A job reason names no actor, so stuck_rows gives actor id '' and name ''. stuck_cut (ui/inbox.py, called per section from the page build) folds rows by (surface, actor id, reason words) and writes '<head> \u2014 <name>, as on <first work>'. Probed with stuck_rows + stuck_cut at the head: two repos reading 'next' give \"stuck 3d: the decided line on beta's board \u2014 , as on the decided line on alpha's board\"; two lines of one repo with no team give \"... beta's board \u2014 , as on the decided line on beta's board\". So every row after the first loses its reason, which is the thing the entry's Done-when asks for, and the common case (one repo with no team and several decided lines) hits it. The words for next, review and merging carry no repo, so on the Inbox they fold across repos, which is not one actor. no_lane had the same empty name before, but after the cut-over these job rows are what draws. Fix: do not cut a row with no actor name (or key job rows by repo and write the repo as the name, keeping the sentence whole), and test it with two rows through stuck_rows + stuck_cut, one repo and two. 2. Smaller: \u00a74.9e now says every registered repo no team names is read each pass, and that one 'whose orders or records cannot be read' keeps its last reading. _unteamed_waits takes the orders through job_readings, which returns {} whenever the repo's PR reading or pr_orders is missing or errored, or the repo is unserved, though unteamed_waits needs neither and closes nothing. A repo whose PR reading always fails (probed: prs {'error': ...} gives {}) is therefore never read and its decided lines never reported. Read the orders from work_orders and boards alone there, or say this in \u00a74.9e. 3. Smaller: \u00a74.5a row 'Queue card / Inbox: stuck row' lists the reason words the row can read (unanswered.words', stalled, idle, unfillable, no lane takes it, the team's held) and was not given the new job words (no team of <repo> is started, its review has not started, <set> cannot run board answers: ..., its pull request waits on the home's merge, board answers has not started on it).",
+   "by": "ao-shiftlead-review-td-2539",
+   "to": "build",
+   "head": "147903b7f336a7556f258bdfa6eb3efc53fbc4c6",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2539",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:18:07Z",
+    "ended": "2026-12-04T08:21:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 980187,
+      "cache_write": 114512,
+      "input": 22,
+      "output": 8384,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.738
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 14416,
+      "cache_read": 1883219,
+      "cache_write": 173560,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2151
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:21:08Z"
   }
  ],
  "intent": null,
