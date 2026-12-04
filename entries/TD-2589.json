@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2589",
+ "holder": null,
  "branch": "td-2589-queue-every",
  "pr": 5322,
  "entered_at": "2026-12-04T16:18:38Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "d7298c24a8c1e19488ccae72b0b54143dca37541",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d7298c24a8c1e19488ccae72b0b54143dca37541",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -239,6 +244,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T16:18:38Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at d7298c24a against TD-2589's Done when and design 4.4 One owner. Checked in the code: the gate sits in the tick (_queue_due) and a press's own call (_applying_push) is not gated; a raise, in a tick or a press, clears the last success so the next tick reads; every writer of a repo reading replaces it and only when it changed (_refresh_repos, _reread_board, _join_orders, _red_prs, sync), so identity is a sound compare and the gate holds on a quiet tick; the person inbox's rev moves only on a save and no save runs each tick; claims_key covers ref and pull request; all three queue sends are bare and the UI and both page handlers read no payload. The new tests fail without the gate (the tick test counts readings); 66 queue and rank tests pass on a clone of the head, precheck green. One non-blocking finding, confirmed: a reading held back for an unread archive is not counted a success, so the tick reads every tick in that window; the code and a test say so, design 4.4 One owner's list of when the reading is derived does not.",
+   "by": "ao-shiftlead-protected-read-td-2589",
+   "to": "merge",
+   "head": "d7298c24a8c1e19488ccae72b0b54143dca37541",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2589",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T16:18:55Z",
+    "ended": "2026-12-04T16:21:38Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1223554,
+      "cache_write": 122049,
+      "input": 24,
+      "output": 9620,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2281
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T16:21:38Z"
   }
  ],
  "intent": null,
@@ -284,5 +330,10 @@
   "ao-shiftlead-protected-read-td-2589": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d7298c24a8c1e19488ccae72b0b54143dca37541",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
