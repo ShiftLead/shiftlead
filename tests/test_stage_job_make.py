@@ -376,9 +376,10 @@ def test_a_job_record_that_moved_during_the_create_ends_the_new_session_and_writ
 
 
 @pytest.mark.parametrize(
-    "why", ["team t's flow pick moved", "team t's copy of its flow moved", "team t's flow x moved"]
+    "why",
+    ["team t's flow pick moved", "team t's copy of its flow moved", "team t's flow x moved", "team t is not started"],
 )
-def test_a_jobs_flow_that_moved_during_the_create_ends_the_new_session(store, why):
+def test_a_jobs_flow_or_stop_that_moved_during_the_create_ends_the_new_session(store, why):
     w = Creating(lambda: None, moved=why)
     got = make(store, JobAct("offer", "new"), GO, w)
     assert not got.made and got.moved and got.end == "s-1" and why in got.why

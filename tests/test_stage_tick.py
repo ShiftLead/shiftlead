@@ -788,10 +788,10 @@ def test_the_second_look_reads_the_teams_copy_where_it_is_given(root: Path) -> N
 
 
 @pytest.mark.unit
-def test_the_second_look_of_an_entry_reads_a_stop(root: Path) -> None:
+def test_the_second_look_reads_a_stop_for_an_entry_a_job_and_an_audit(root: Path) -> None:
     git(root, "fetch", "-q", "origin")
     look = _look(root, marks={"t": {"stopped": "2026-12-04T11:00:00Z"}})
-    assert look() is None  # a job's and an audit's read the flow alone
+    assert look() == "team t is not started"  # a job's and an audit's
     assert look("TD-7") == "team t is not started"
 
 
@@ -804,3 +804,100 @@ def test_the_second_look_of_an_entry_reads_it_in_the_ledger_as_the_checkout_hold
     git(root, "commit", "-qm", "archive TD-7")
     git(root, "push", "-q", "origin", "main")  # the checkout's origin/main moves with its push
     assert _look(root)("TD-7") == "TD-7 does not stand open under that id in the ledger at origin/main"
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("moves", ["pick", "stop", "copy"])
+def test_a_pass_hands_its_second_look_to_an_entrys_a_jobs_and_an_audits_offer(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch, moves: str
+) -> None:
+    """§4.9c act 5 (TD-2587) as the pass wires it: the look an entry's, a job's and an audit's reach carry finds nothing
+    moved where every reading stands, and reads a flow pick switched, a Stop or the team's copy of its flow moved
+    during the create. A job's and an audit's copy is the one their flow was read from this pass."""
+    from shiftlead.stage_pass import Reach, RepoPass
+
+    a_pass(root, Kept())  # the first stores the team's flow
+    marks: dict[str, Any] = {"t": {"started": {"since": "2026-12-04T10:00:00Z", "by": "person"}}}
+    teams: dict[str, Any] = {"teams": {"t": TEAM}}
+    org = type("Org", (), {"teams": {"t": object()}})()
+    monkeypatch.setattr(stage_tick.orgmod, "with_switched", lambda *_a, **_k: org)
+    monkeypatch.setattr(stage_tick.settings_mod, "read", lambda: teams)
+    for name in ("write_techleads", "write_sweepers", "write_prompts", "write_director"):
+        monkeypatch.setattr(stage_tick.stage_seats, name, lambda *_a, **_k: [])
+    nothing = Reach(gate=None, land=None, start=never, claim=never, end=never)  # type: ignore[arg-type]
+    monkeypatch.setattr(stage_tick.stage_pass, "reach_for", lambda *_a, **_k: nothing)
+    reaches: dict[str, Any] = {}
+
+    def repo_pass(*a: Any, **_k: Any) -> RepoPass:
+        reaches["entry"] = a[5]("t", {})
+        return RepoPass()
+
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", repo_pass)
+    monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda _s, reach, **_k: reaches.update(job=reach) or {})
+    monkeypatch.setattr(
+        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach: reaches.update(audit=reach) or ()
+    )
+    git(root, "fetch", "-q", "origin")
+    a_pass(
+        root,
+        Kept(),
+        call=lambda method, **_k: {"team_marks": marks} if method == "host" else {},
+        host_teams=marks,
+        orders=[],
+        pr_orders=[],
+        boards={"boards": []},
+    )
+    entry, job, audit = (
+        lambda: reaches["entry"].look("TD-7"),
+        lambda: reaches["job"].look({"team": "t"}),
+        lambda: reaches["audit"].look("t"),
+    )
+    assert entry() is None and job() is None and audit() is None
+    if moves == "pick":
+        teams["teams"] = {"t": {**TEAM, "flow": "build-review"}}
+        why = "team t's flow pick moved"
+    elif moves == "stop":
+        marks["t"] = {"stopped": {"at": "2026-12-04T11:00:00Z", "by": "person"}}
+        why = "team t is not started"
+    else:
+        StageStore(root).put_flow("t", "name: build  # its stage renamed\n")
+        why = "team t's copy of its flow moved"
+    assert job() == why and audit() == why
+    if moves != "copy":  # an entry's copy is the one its team's turn left, held by `stage_pass` (test_stage_pass.py)
+        assert entry() == why
+
+
+@pytest.mark.integration
+def test_a_jobs_and_an_audits_look_compares_the_copy_read_where_the_teams_turn_gave_no_reading(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§4.9c act 5 (TD-2587): a team whose turn gave no reading (its records unread, its copy not stored) still has
+    its job's and audit's offer compare the copy their flow was read from, never nothing."""
+    from shiftlead.stage_pass import RepoPass
+
+    a_pass(root, Kept())
+    marks: dict[str, Any] = {"t": {"started": {"since": "2026-12-04T10:00:00Z", "by": "person"}}}
+    org = type("Org", (), {"teams": {"t": object()}})()
+    monkeypatch.setattr(stage_tick.orgmod, "with_switched", lambda *_a, **_k: org)
+    monkeypatch.setattr(stage_tick.settings_mod, "read", lambda: {"teams": {"t": TEAM}})
+    for name in ("write_techleads", "write_sweepers", "write_prompts", "write_director"):
+        monkeypatch.setattr(stage_tick.stage_seats, name, lambda *_a, **_k: [])
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", lambda *_a, **_k: RepoPass(unread=("t",)))
+    reaches: dict[str, Any] = {}
+    monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda _s, reach, **_k: reaches.update(job=reach) or {})
+    monkeypatch.setattr(
+        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach: reaches.update(audit=reach) or ()
+    )
+    a_pass(
+        root,
+        Kept(),
+        call=lambda method, **_k: {"team_marks": marks} if method == "host" else {},
+        host_teams=marks,
+        orders=[],
+        pr_orders=[],
+        boards={"boards": []},
+    )
+    assert reaches["job"].look({"team": "t"}) is None and reaches["audit"].look("t") is None
+    StageStore(root).put_flow("t", "name: build  # its stage renamed\n")
+    assert reaches["job"].look({"team": "t"}) == "team t's copy of its flow moved"
+    assert reaches["audit"].look("t") == "team t's copy of its flow moved"

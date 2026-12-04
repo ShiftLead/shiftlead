@@ -330,7 +330,7 @@ def test_the_tick_starts_a_started_teams_audit_on_its_host_through_the_launch(st
         return {}
 
     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, _t: True)
-    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: {"t": flow()})
+    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
     monkeypatch.setattr(stage_tick.stage_audit_start, "launch", launch)
     monkeypatch.setattr(stage_tick.stage_start, "start", lambda _c, _o, _t, _g: {"id": "s-1"})
     monkeypatch.setattr(stage_tick, "second_look", lambda *_a, **_k: lambda _tid=None: None)  # nothing moved
@@ -410,7 +410,7 @@ def test_the_tick_hands_the_audits_each_started_teams_numbers(store, root, monke
     org = type("Org", (), {"teams": {"t": object(), "u": object()}})()
     seen: list[AuditFacts] = []
     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, t: t == "t")
-    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: {"t": flow()})
+    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
     monkeypatch.setattr(stage_tick.stage_audit_pass, "audit_pass", lambda _s, f, _r: seen.append(f) or ())
     teams = {"t": {"flow": "x", "most": 3, "at_once": {"build": 2}}, "u": {"flow": "x", "most": 1}}
     read = SessionsRead({}, frozenset(), frozenset())
@@ -469,9 +469,10 @@ def test_a_run_record_that_moved_during_the_create_ends_the_new_session_and_writ
 
 
 @pytest.mark.parametrize(
-    "why", ["team t's flow pick moved", "team t's copy of its flow moved", "team t's flow x moved"]
+    "why",
+    ["team t's flow pick moved", "team t's copy of its flow moved", "team t's flow x moved", "team t is not started"],
 )
-def test_an_audits_flow_that_moved_during_the_create_ends_the_new_session(store, why):
+def test_an_audits_flow_or_stop_that_moved_during_the_create_ends_the_new_session(store, why):
     w = Creating(lambda: None, moved=why)
     got = one(store, facts(), w)
     assert not got.made.made and got.made.moved and w.ended == ["s-1"] and why in got.made.why
