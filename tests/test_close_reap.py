@@ -403,12 +403,12 @@ async def test_a_retry_after_the_directory_was_removed_by_hand(agent, repo):
 async def test_a_retry_racing_a_create_of_the_name_answers_busy(agent, repo, monkeypatch):
     import shutil
 
-    monkeypatch.setattr("sessionorc.agent.REAP_WITHIN", 0.5)
     async with LocalClient() as c:
         s = await c.call("create", name="w", dir=str(repo), worktree="w", **AGENT)
         git(repo, "remote", "set-head", "origin", "-d")
         assert (await c.call("close", id=s["id"]))["branch_kept"] == {"w": "no origin/HEAD"}
         shutil.rmtree(s["dir"], ignore_errors=True)
+        monkeypatch.setattr("sessionorc.agent.REAP_WITHIN", 0.5)  # the second close's wait alone (TD-2572)
         held = [lk for k, lk in agent._dir_locks.items() if k.startswith("worktree:") and k.endswith(":w")]
         assert len(held) == 1
         await held[0].acquire()
