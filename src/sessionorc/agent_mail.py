@@ -2349,7 +2349,7 @@ class MailMixin:
             "held": self._held_words(r, records),
             "rings": getattr(adapter, "composer", None) is not None,
             # a lapsed cache is restarted, not rung (§4.10, TD-467): the home's own records alone
-            "cache": r.host == self.host and agent_common.cache_restarts(r, now),
+            "cache": not self._first_shape_off and r.host == self.host and agent_common.cache_restarts(r, now),
             # a modal limit has no reset to name (§4.3, TD-944): a node's record's tail is the node's
             "modal_limit": r.host == self.host and agent_common.limit_is_modal(r, adapter),
         }

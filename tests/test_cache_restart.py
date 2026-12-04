@@ -184,3 +184,27 @@ def test_read_when_says_a_lapsed_cache_is_started_again():
     assert agent_common.cache_lapsed(s, now) is None  # over the floor, not at it
     s.context, s.since = {"tokens": 150_000}, _ago(timedelta(minutes=59))
     assert agent_common.cache_lapsed(s, now) is None
+
+
+@pytest.mark.integration
+async def test_after_the_cut_over_a_lapsed_cache_is_rung_never_restarted(agent, composerstubs, tmp_path, monkeypatch):
+    """§4.9e (TD-2580): after the cut-over rule 7 acts on no session, so a stage's, a job's or an audit's
+    session idle past its cache with a long context and a clean tree is rung as any other, never closed and
+    replayed by the doorbell, and `read_when` says it is rung."""
+    await park_ticks(agent)
+    monkeypatch.setattr(agent, "_first_shape_off", True)
+    async with LocalClient() as c:
+        w = await _member(agent, c, tmp_path, "w")
+        lead = await _lead(c, tmp_path, w)
+        old = agent.sessions[w]
+        _lapsed(old)
+        assert agent_common.cache_restarts(old, datetime.now(UTC)), "the record alone would be restarted"
+        assert agent._read_when_kwargs(old, datetime.now(UTC))["cache"] is False
+        async with LocalClient(caller=lead) as ld:
+            await ld.call("msg", to=w, text="new work")
+        await agent._ring_once(w, retry=False)
+        rec = agent.sessions[w]
+        assert rec is old and rec.state != "closed"
+        assert not [r for r in rec.restarts if r.get("why") == "cache"]
+        assert await _submitted(agent, w) == [LINE_1]
+        await c.call("kill", id=w)

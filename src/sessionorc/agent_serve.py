@@ -142,7 +142,8 @@ class ServeMixin:
         v["shells_live"] = agent_common.shells_live(s, now)
         down = s.host != self.host and not (self.links.get(s.host) or {}).get("up")
         rings = getattr(adapters.get(s.adapter), "composer", None) is not None
-        cache = s.host == self.host and agent_common.cache_restarts(s, now)  # a lapsed cache (TD-467)
+        # a lapsed cache (TD-467); none after the cut-over, when the doorbell rings every session (§4.9e, TD-2580)
+        cache = not self._first_shape_off and s.host == self.host and agent_common.cache_restarts(s, now)
         modal = s.host == self.host and agent_common.limit_is_modal(s, adapters.get(s.adapter))  # §4.3, TD-944
         held = self._held_words(s, graph)  # §6 rule 3 *A stopped team's seats are held* (TD-1564)
         v["read_when"] = {
