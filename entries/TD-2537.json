@@ -2,17 +2,17 @@
  "id": "TD-2537",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2537",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2537",
  "pr": 5262,
- "entered_at": "2026-12-04T06:47:40Z",
+ "entered_at": "2026-12-04T06:51:46Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "852be6c02523a44ef64d03036f1f25d322c1982e",
+   "head": "110c22bc54ee22ec733bf24158b9e90458917534",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T06:47:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Reviewed at 110c22bc54ee. tests/test_node_no_person.py and tests/test_containers.py pass (68); I did not run the whole suite. 1 (blocking) The home's read exception lets through reads that name no record of the node. agent_remote._forwarded sets own_read from rpc in identity.READS plus the host suffix of params['id'] alone: it checks neither that the method takes an id nor that a record by that id exists on the node. _drop_unknown then discards the stray id. Reproduced through _forwarded with laptop: {person: false} and caller None: queue {id: ao-w}, identity {id: ao-w}, doctor {id: ao-w}, seats {id: ao-w}, repos {id: ao-w} and list {id: ao-nothing} (no such record) are all served home-wide, with no alarm, while the same calls without the id are refused. \u00a74.4a as this PR words it excepts only a never-gated read whose id names a record on that node. Fix: serve it only where the method takes id and that id is a record the home holds for that host (and where no other param reaches past it, e.g. disk's host); add a test with a stray id on queue or list and with an id that names no record. 2 (non-blocking) The documented container entries are now ones ao host up refuses: the yaml example in docs/design/4.4a-home-and-nodes.md (A container node, 'The person's part is one entry on the home'), src/shiftlead/team_skill.md (For a container node ... then ao host up contractmatch) and the example in the src/sessionorc/hosts.py docstring all omit person:. Only containers.py's docstring was updated, though \u00a74.4a says the safe choice is the example in the docs. 3 (non-blocking) hosts.node_person fails open: nodes() reads {} when hosts.yml does not parse or cannot be read, so a person: false node already linked has its caller-less calls taken as the person while the file is broken (the board item asks the person to hand-edit that file); the same holds if its entry is removed while the link is up. That is not the 'entry with no person: key' the design defaults to true. Consider refusing when the name is not in nodes(), or say the behaviour in \u00a74.4a.",
+   "by": "ao-shiftlead-review-td-2537",
+   "to": "build",
+   "head": "110c22bc54ee22ec733bf24158b9e90458917534",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T06:48:20Z",
+    "ended": "2026-12-04T06:51:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 905826,
+      "cache_write": 112854,
+      "input": 20,
+      "output": 10421,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7368
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 10773,
+      "cache_read": 1075588,
+      "cache_write": 104148,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7395
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T06:51:46Z"
   }
  ],
  "intent": null,
