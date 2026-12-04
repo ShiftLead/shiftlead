@@ -62,7 +62,7 @@ not mix:
   runs*, TD-1976): a lost or silent session is the home's to notice, a question the techlead's, and a
   permission prompt the director's or the **prompts seat**'s — a built-in seat, one per repo, written only
   where the org has no director. A **job** is what the two built-in seats *board answers* and *pull requests
-  nobody holds* run: one decided board line or one pull request, with a record and a holder as an entry in a
+  nobody holds* run: one decided board item or one pull request, with a record and a holder as an entry in a
   stage has.
 - **techlead** — the technical go-between of TD-075: a session that answers technical
   questions for a team's workers before they reach a person. Shown as *Tech Lead*. A team's
@@ -371,9 +371,12 @@ not mix:
 
 ## Records a person reads
 
-- **board** — `docs/user_attention.md`: items waiting on the person, each with a `Due:` date.
+- **board** — `docs/user_attention/`: items waiting on the person, one file per item (`<id>.md`, its id
+  `YYYY-MM-DD-<8 hex>` and its reference `board:<8 hex>`), each with a `Due:` date; closed ones move under
+  `archive/<YYYY-MM>/`, and `docs/user_attention.md` is a stub naming the directory (ledgerboard v3.0). A
+  **board line** is an older name for one item.
   *Not:* attention list. — *proposed*.
-- **work order** — a board line the person has decided (`Decided:` on it), listed by the repo reading
+- **work order** — a board item the person has decided (`Decided:` on it), listed by the repo reading
   as `board:<key>` in the `free-pick` lanes of the repo's teams (a design's answer, its `Context:` an open
   design-first entry's gate, in the `design-first` lanes, §6 rule 6, TD-1590) until a session closes it (design §4.4
   *Board write-back*, TD-380). — *proposed* 2026-10-07 (the designer).
