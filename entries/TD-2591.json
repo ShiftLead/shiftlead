@@ -2,17 +2,18 @@
  "id": "TD-2591",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2591",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2591",
  "pr": 5330,
- "entered_at": "2026-12-04T17:08:01Z",
+ "entered_at": "2026-12-04T17:38:04Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "df1d5efbf10a4e6cf68b195ee9dec2760982e82e",
+   "head": "e060817e71602496589dc9f3a336df0b4647f11f",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -185,6 +186,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:08:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at e060817. Ready: the earlier blocker is fixed (only the default SHIFTLEAD_HOME or a named CADENCE_SUITE_DIR writes limit; the live unit sets no SHIFTLEAD_HOME). Non-blocking: (1) the PR now conflicts with main since #5327: docs/design/6-policies.md, the Suites at once note; resolve by dropping the 'standing wait's note and a repo's row, TD-2590' unbuilt wording, keeping TD-2892 and TD-2591. (2) suites._records counts a slot or wait file with no 'start' and a dead pid as live (None == None), unlike suite_slot.live; malformed file only. (3) settings.load answers {} for a broken settings.yml, so a typo makes the next tick write the host's own default over a lower set number. (4) suites.default appends \"the sessions' unit's\" when only one of memory.max and cpu.max came from the unit. No tests run by me; cadence/precheck on this head is success.",
+   "by": "ao-shiftlead-review-td-2591",
+   "to": "protected-read",
+   "head": "e060817e71602496589dc9f3a336df0b4647f11f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2591",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:34:27Z",
+    "ended": "2026-12-04T17:38:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 577106,
+      "cache_write": 85394,
+      "input": 16,
+      "output": 6885,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5259
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 20,
+      "output": 10116,
+      "cache_read": 894182,
+      "cache_write": 110942,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7238
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T17:38:04Z"
   }
  ],
  "intent": null,
