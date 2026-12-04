@@ -1162,7 +1162,7 @@ def ci_not_run_rows(spells: Mapping[str, Any] | None, now: datetime | None = Non
 def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
     """A stuck row's *<reason>* (§6 rule 13 *Stuck work*, §4.5a *Queue card / Inbox: stuck row*): rule 13's own words
     for `stalled`, `restart` (*waits on your Restart: <word>*, TD-1924), `idle`, `unfillable` (its `why` as is) and
-    `no_lane`; any other state the actor's `unanswered`
+    `no_lane`, and a decided line's job (`job`, TD-2539); any other state the actor's `unanswered`
     stamp, in `unanswered.words`' fixed words, its closing stop dropped (the row's sentence goes on)."""
     s = reason.get("state")
     if s == "stalled":
@@ -1179,7 +1179,23 @@ def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
         return "no lane takes it"
     if s == "team":
         return _stuck_team_words(reason, at)
+    if s == "job":
+        return _stuck_job_words(reason)
     return unanswered_mod.words({**reason, "name": reason.get("name") or name}, at).rstrip(".")
+
+
+def _stuck_job_words(reason: Mapping[str, Any]) -> str:
+    """A decided line's job after the cut-over (§4.9e *Rule 13*, TD-2539): why nobody holds it, in rule 13's words."""
+    why = reason.get("why")
+    if why == "no_team":
+        return f"no team of {reason.get('repo') or 'its repo'} is started"
+    if why == "cannot_run":
+        return str(reason.get("words") or "its built-in set cannot run board answers")
+    if why == "merging":
+        return "its pull request waits on the home's merge"
+    if why == "review":
+        return "its review has not started"
+    return "board answers has not started on it"
 
 
 def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
@@ -1516,7 +1532,8 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
     rewrites `text` in place. The reason is its words (`reason_base`, before the `+n`), so two causes of one state
     never cut against each other; the caller passes one section's rows, so a row at *waiting* never cuts a counted
     one. A decided line's row carrying the stuck words (`stuck_onto_boards`, TD-1497 slice 2) takes part by its
-    `stuck`, whose `text` is the line under it."""
+    `stuck`, whose `text` is the line under it. A row with no actor name (a decided line's job read with no holder,
+    TD-2539, or a team with no name) is never cut: no actor reads once there, and its reason is its own."""
     first: dict[tuple[str, str, str], dict[str, Any]] = {}
     found = [
         (r, r if r.get("row") == "stuck" else r["stuck"])
@@ -1525,6 +1542,8 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
         or ((r.get("row") == "board" or r.get("handed_row")) and isinstance(r.get("stuck"), dict))
     ]
     for r, it in sorted(found, key=lambda p: str(p[1].get("at") or "")):
+        if not str(it.get("name") or ""):
+            continue
         surface = str(r.get("on_card") or "") if r.get("home") == "queue" else ""
         k = (surface, str((it.get("actor") or {}).get("id") or ""), str(it.get("reason_base") or ""))
         if k not in first:

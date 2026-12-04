@@ -816,7 +816,7 @@ class TickMixin:
                 if muted:
                     continue  # on the person's card already, as the question about its entry (§6 rule 13)
                 at = _parse(entry["at"])
-                got = self._stuck_order(graph, teams, root, o, held, at, now)
+                got = self._stuck_order(graph, teams, root, o, held, at, now, repo=name)
                 if got is not None:
                     reading_, actors = got
                     stuck_new[key] = {**reading_, "repo": name}
@@ -833,10 +833,13 @@ class TickMixin:
         held: list[str],
         at: datetime,
         now: datetime,
+        *,
+        repo: str = "",
     ) -> tuple[dict[str, Any], list[stuck_mod.Actor]] | None:
         """One work order's `stuck` reading (§6 rule 13), with the actors it was read from: its holders while one
         holds it, else its lanes' records by team — a team none of whose crew is live read whole
-        (`stuck.team_reason`) — or *no lane takes it* (no actors). None while it is not stuck."""
+        (`stuck.team_reason`) — or *no lane takes it* (no actors). After the cut-over a line nobody holds is read
+        against its job instead (`_job_order`). None while it is not stuck."""
         key = order["id"]
 
         def one(sid: str) -> stuck_mod.Actor:
@@ -851,8 +854,8 @@ class TickMixin:
 
         if held:
             return read([one(a) for a in held])
-        if self._first_shape_off:  # no lane is read after the cut-over; a line's job record is TD-2053's (§4.9e)
-            return None
+        if self._first_shape_off:  # no lane is read after the cut-over: the line's job is (§4.9e *Rule 13*, TD-2539)
+            return self._job_order(repo, key, at, one, read)
         lanes = stuck_mod.lane_records(root, order["entry"], graph, teams)
         if not lanes:
             got = stuck_mod.no_lane(at, now, mail.STUCK_ORDER_AFTER)
@@ -878,6 +881,34 @@ class TickMixin:
             else:
                 actors.append(one(sid))
         return read(actors)
+
+    def _job_order(
+        self,
+        repo: str,
+        key: str,
+        at: datetime,
+        one: Callable[[str], stuck_mod.Actor],
+        read: Callable[[list[stuck_mod.Actor]], tuple[dict[str, Any], list[stuck_mod.Actor]] | None],
+    ) -> tuple[dict[str, Any], list[stuck_mod.Actor]] | None:
+        """A decided line nobody holds, after the cut-over (§4.9e *Rule 13*, TD-2539), read against what the stage pass
+        last read of its job (`_board_waits`): none while no pass has read the repo, or its job waits on the person;
+        the record's holder, or the seat's one running job session, read as an actor; else the job's own reason —
+        `{state: job, why}` with `repo` for *no team started* and `words` for *cannot run* — read as a team's is,
+        naming no actor."""
+        w = (self._board_waits.get(repo) or {}).get(key.removeprefix(workorders.PREFIX))
+        if not isinstance(w, Mapping) or w.get("why") in (None, "person"):
+            return None
+        why = str(w["why"])
+        if why in ("held", "busy"):
+            if w.get("holder"):
+                return read([one(str(w["holder"]))])
+            why = "next"  # a session the reading does not name: the line is still reported
+        reason: dict[str, Any] = {"state": "job", "why": why}
+        if why == "no_team":
+            reason["repo"] = repo
+        if why == "cannot_run":
+            reason["words"] = str(w.get("words") or "")
+        return read([stuck_mod.Actor(repo, "", repo, reason=reason, since=at, team=True)])
 
     async def _team_stop_times(self, now: datetime) -> None:
         """Design §6 *Team stop time* (TD-146): each live, unattended session carrying a team's badge

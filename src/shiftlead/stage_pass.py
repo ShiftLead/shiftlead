@@ -431,6 +431,9 @@ class RepoPass:
     refused: tuple[Refusal, ...] = ()
     jobs: Mapping[str, Any] = field(default_factory=dict)  # by seat: its job steps (`stage_job_tick.run`), or None
     audits: tuple[Any, ...] = ()  # each audit's step (`stage_audit_pass.audit_pass`), where the caller read them
+    # what each open decided line's job waits on, by its eight hex digits, for rule 13 (`stage_job_tick.board_waits`,
+    # TD-2539); None where the jobs' pass did not read them
+    board_waits: Mapping[str, Any] | None = None
 
 
 FactsFor = Callable[[str, TeamFlow, Mapping[str, Any]], RepoFacts | None]

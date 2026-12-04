@@ -752,6 +752,9 @@ class HostAgent(
         # (§6 *A reason that names its own end waits*): `{key: instant}`, written each tick by `_stuck_pass`,
         # served beside `stuck`. In memory only, never stored.
         self._stuck_until: dict[str, str] = {}
+        # what each open decided line's job waits on, by repo name then line (the stage pass's `board_waits`), for rule
+        # 13 after the cut-over (§4.9e *Rule 13*, TD-2539): in memory, each pass's reading whole
+        self._board_waits: dict[str, dict[str, Any]] = {}
         # The container supervisor (§4.4a "The home supervises it", step 3c.3): per container node,
         # what the tick is doing about a down link — `{doing, since, attempts, next}` — and the one
         # action in flight. `container_runner` is the seam the suite replaces.

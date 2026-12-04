@@ -82,6 +82,19 @@ def job_readings(reading: Mapping[str, Any]) -> dict[str, Any]:
     return {"orders": orders(wos), "pr_orders": orders(pos), "boards": copy.deepcopy(bds)}
 
 
+def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]] | None:
+    """The open decided lines' work orders of a repo reading, as copies, for rule 13's reading of a repo no team names
+    (§4.9e *Rule 13*, TD-2539): from its work orders alone, since that reading closes nothing and needs neither its pull
+    requests nor their orders (`job_readings` refuses a repo whose either fails). None for an unserved repo (§5 *The
+    seams*), whose lanes read no order, and for work orders or boards missing or failed: the last reading stands."""
+    if seams.unserved(reading):
+        return None
+    wos, bds = reading.get("work_orders"), reading.get("boards")
+    if not all(isinstance(x, Mapping) and "error" not in x for x in (wos, bds)):
+        return None
+    return [copy.deepcopy(dict(o)) for o in wos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]  # type: ignore[union-attr]
+
+
 def _named(path: Any, name: str) -> bool:
     """Whether a checkout's path is the registered repo `name`, by its last component as the readings name a repo
     (`queue.record_repo`); a node's path is never resolved here."""
@@ -285,11 +298,14 @@ class StageMixin:
         try:
             doc = await asyncio.to_thread(settings_mod.read)
             host_teams = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            by_repo = stage_teams(doc, host_teams) if doc is not None else {}
-            if not by_repo:
+            if doc is None:
                 return
+            by_repo = stage_teams(doc, host_teams)
             calls = home_call(TICK)
             roots = await asyncio.to_thread(lambda: hosts.local_host().repos())
+            await self._unteamed_waits(calls, doc, by_repo, roots)
+            if not by_repo:
+                return
             graph = copy.deepcopy(self._graph())  # type: ignore[attr-defined]
             snapshotted = frozenset(self._intent_sent)  # type: ignore[attr-defined]
             kept: dict[str, Any] = self.__dict__.setdefault("_stage_kept", {})
@@ -326,6 +342,44 @@ class StageMixin:
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
             log.exception("the stage pass failed")
 
+    async def _unteamed_waits(
+        self, calls: Any, doc: Mapping[str, Any], by_repo: Mapping[str, Any], roots: list[Any]
+    ) -> None:
+        """Rule 13's reading of the decided lines' jobs (`_board_waits`) where the stage pass does not read it (§4.9e
+        *Rule 13*, TD-2539). A repo that left the roster drops its reading, and so does one a team names that the pass
+        does not read this minute (a switch under way, a team not switched): it reports none of its lines until a pass
+        reads it. After the cut-over a registered repo that no team names at all is read here, its job records with no
+        team started (`stage_tick.unteamed_waits`), so each line no record says otherwise of reads *no team of <repo>
+        is started*; one whose work orders or boards (`board_orders`, never its pull requests) or records cannot be
+        read, or that is unserved, keeps its last reading."""
+        teams = doc.get("teams")
+        named = {
+            str(e.get("repo") or "").strip()
+            for e in (teams.values() if isinstance(teams, Mapping) else ())
+            if isinstance(e, Mapping)
+        }
+        names = {PurePath(str(r)).name: str(r) for r in roots}
+        kept: dict[str, Any] = self.__dict__.setdefault("_board_waits", {})
+        for name in list(kept):
+            if name not in names or (name in named and name not in by_repo):
+                del kept[name]
+        read = getattr(calls, "unteamed_waits", None)
+        if not self._first_shape_off or read is None:  # type: ignore[attr-defined]
+            return
+        for name, root in sorted(names.items()):
+            if name in named:
+                continue
+            orders = board_orders(self._repos.get(root) or {})  # type: ignore[attr-defined]
+            if orders is None:
+                continue  # an unread or unserved reading: the last reading stands
+            try:
+                got = await asyncio.to_thread(read, root, orders, local=self.host)  # type: ignore[attr-defined]
+            except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
+                log.exception("rule 13's reading of %s failed", root)
+                continue
+            if isinstance(got, Mapping):
+                kept[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
+
     async def _stage_nodes(
         self, name: str, graph: Mapping[str, Session], registries: dict[str, list[str]] | None = None
     ) -> dict[str, list[str]]:
@@ -352,7 +406,8 @@ class StageMixin:
 
     async def _stage_repo(self, calls: Any, root: str, args: dict[str, Any]) -> None:
         """One repo's pass in a thread, then the person told once of each team whose flow newly fails its check, of
-        each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss."""
+        each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss. What
+        its jobs' pass read of each decided line's job is kept for rule 13 (`_board_waits`, by the root's name)."""
         try:
             pool = self.__dict__.get("_stage_pool")
             if pool is None:
@@ -361,6 +416,11 @@ class StageMixin:
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's pass
             log.exception("the stage pass of %s failed", root)
             return
+        waits = getattr(got, "board_waits", None)
+        if isinstance(waits, Mapping):  # rule 13's reading of the lines' jobs (§4.9e *Rule 13*, TD-2539)
+            self.__dict__.setdefault("_board_waits", {})[PurePath(root).name] = {
+                str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
+            }  # type: ignore[attr-defined]
         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
             try:
                 self._system_note(PERSON, told(team, problems), team=team)  # type: ignore[attr-defined]

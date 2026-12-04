@@ -19,19 +19,21 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import gitinfo, ledger, paths, reports
+from sessionorc import builtinstore, gitinfo, ledger, paths, reports
+from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
     flow3,
     stage_audit_pass,
     stage_audit_start,
     stage_end,
+    stage_job_pass,
     stage_job_tick,
     stage_merge,
     stage_pass,
@@ -52,7 +54,7 @@ from shiftlead.stage_fetch import (
     team_flow,
 )
 from shiftlead.stage_pass import Reach, RepoPass, RepoState
-from shiftlead.stagerecord import StageStore
+from shiftlead.stagerecord import StageStore, StateError
 
 log = logging.getLogger(__name__)
 
@@ -275,6 +277,7 @@ def run(
     try:
         if kept.gate_land is None:  # the repo's one gate and land, the teams' pass's own where it made them
             kept.gate_land = stage_merge.gate_and_land(root)
+        waits: list[dict[str, dict[str, Any]] | None] = []
         jobs = _jobs(
             store,
             root,
@@ -293,8 +296,10 @@ def run(
             now,
             gate_land=kept.gate_land,
             host_teams=host_teams,
+            waits=waits,
         )
-        return dataclasses.replace(got, jobs=jobs)
+        # records that were not read keep the home's last reading (None), never an empty one
+        return dataclasses.replace(got, jobs=jobs, board_waits=waits[0] if waits else None)
     except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
         log.exception("the job pass of %s failed", root)
         return got
@@ -319,11 +324,14 @@ def _jobs(
     *,
     gate_land: tuple[stage_merge.Gate, stage_merge.Land],
     host_teams: Mapping[str, Any] | None = None,
+    waits: list[dict[str, dict[str, Any]] | None] | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
     The repo's name, which picks its built-in set, is its teams' `repo`. A pull request reading that cannot be read
-    passes over no job. A job waiting `merging` is merged through `gate_land`, the repo's one gate and land."""
+    passes over no job. A job waiting `merging` is merged through `gate_land`, the repo's one gate and land. `waits`,
+    where given, gains what each open decided line's job waits on, for rule 13, or None where the records could not
+    be read (`stage_job_tick.run`, TD-2539)."""
     docs = _docs(store, flows)
     wanted = sorted({r["pr"] for r in store.jobs().values() if isinstance(r.get("pr"), int) and not r.get("closed_at")})
     rows = rows_of(prs, wanted, lambda n: reports.pr_state_row(root, n))
@@ -356,7 +364,40 @@ def _jobs(
         docs=docs,
         may_start=bool(started),
         gate_land=gate_land,
+        waits=waits,
+        cannot=lambda: board_cannot_run(call, repo),
     )
+
+
+def unteamed_waits(
+    root: str | Path, orders: Iterable[Mapping[str, Any]], *, local: str, now: datetime | None = None
+) -> dict[str, dict[str, Any]] | None:
+    """What each open decided line's job waits on in a repo no team of `settings.yml` names, for rule 13 after the
+    cut-over (§4.9e *Rule 13*, TD-2539): its job records read with no team started, so *no team of `<repo>` is
+    started* wherever no record says otherwise (`stage_job_tick.board_waits`). None where the records cannot be read:
+    the home keeps its last reading."""
+    try:
+        records = {k: r for k, r in StageStore(root).jobs().items() if isinstance(r, Mapping)}
+    except (StateError, ValueError):
+        log.exception("the job records of %s could not be read for rule 13", root)
+        return None
+    f = stage_job_pass.JobFacts(now=now or datetime.now(UTC), live=())
+    return stage_job_tick.board_waits(records, orders, f, local=local, cannot=lambda: None)
+
+
+def board_cannot_run(call: Callable[..., Any], repo: str) -> str | None:
+    """The *cannot run board answers* words of the built-in set `repo` uses, as the Built-in seats page reads them of
+    the home's logins (`builtins_show`), or None: it can, or the reading failed (TD-2539)."""
+    try:
+        name = builtinstore.repo_set(settings_mod.read() or {}, repo)
+        got = call("builtins_show", set=name)
+    except Exception:  # noqa: BLE001 — a reading that fails names no reason, and the line reads on
+        log.exception("the built-in set of %s could not be read for rule 13", repo)
+        return None
+    for row in (got or {}).get("seats") or ():
+        if isinstance(row, Mapping) and row.get("key") == "board-answers":
+            return str(row["cannot_run"]) if row.get("cannot_run") else None
+    return None
 
 
 def _docs(store: StageStore, flows: Mapping[str, tuple[str | None, tuple[str, ...]]]) -> dict[str, Mapping[str, Any]]:

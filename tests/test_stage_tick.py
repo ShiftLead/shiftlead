@@ -262,6 +262,23 @@ def test_with_the_orders_both_seats_are_passed_over_and_nothing_starts(root: Pat
     assert [s.key for s in got.jobs["board-answers"]] == ["board-1a2b3c4d"]
     assert all(s.act is None for steps in got.jobs.values() for s in steps), "no team is started"
     assert StageStore(root).jobs() == {}
+    assert got.board_waits == {"1a2b3c4d": {"why": "no_team"}}, "rule 13's reading of the line's job (TD-2539)"
+
+
+def test_without_the_reading_of_orders_rule_13_gets_no_reading(root: Path, quiet: list[str]) -> None:
+    assert a_pass(root, Kept()).board_waits is None
+
+
+@pytest.mark.integration
+def test_a_repo_no_team_names_reads_its_lines_jobs_with_no_team_started(root: Path) -> None:
+    from shiftlead import stage_job
+
+    store = StageStore(root)
+    store.put_job({**stage_job.new_job("board-answers", "00000001", "t", "2026-11-24"), "waits": "merging"}, "test")
+    orders = [{"id": "board:1a2b3c4d"}, {"id": "board:00000001"}, {"id": "TD-9"}]
+    got = stage_tick.unteamed_waits(root, orders, local="h")
+    assert got == {"1a2b3c4d": {"why": "no_team"}, "00000001": {"why": "merging"}}
+    assert stage_tick.unteamed_waits(root.parent / "gone", orders, local="h") is None  # unread: the last stands
 
 
 @pytest.mark.integration

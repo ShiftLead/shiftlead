@@ -81,7 +81,7 @@ def _session(f: JobFacts, holder: str) -> tuple[bool, Session | None]:
     return True, f.sessions.get(holder)
 
 
-def _busy(record: Mapping[str, Any], f: JobFacts) -> bool:
+def busy(record: Mapping[str, Any], f: JobFacts) -> bool:
     """Whether `record`'s holder is a job session still running, or one whose node was not read, which may be. A record
     past the job's stage, in its team's flow, is held by that stage's session, which is no job session of the seat."""
     holder = str(record.get("holder") or "")
@@ -233,12 +233,12 @@ def seat_pass(
     syncs = [k for k, o in objects.items() if isinstance(o, stage_job.PrObject) and o.kind == "sync"]
     queued = stage_job.order(opened.values(), objects, job_stage(f.docs.get(first) or {}) if first else None, syncs)
     rest = sorted((k for k in opened if k not in queued), key=lambda k: (str(opened[k].get("entered_at") or ""), k))
-    busy = any(_busy(r, f) for r in opened.values())
+    running = any(busy(r, f) for r in opened.values())
     steps = []
     for key in [*rest, *queued]:
         record = opened.get(key) or records.get(key)
-        mine = record is not None and key in opened and _busy(record, f)
-        got = step(store, seat, key, record, f, reach, asked_at=objects.get(key, ""), seat_busy=busy and not mine)
-        busy = busy or _started_one(got)
+        mine = record is not None and key in opened and busy(record, f)
+        got = step(store, seat, key, record, f, reach, asked_at=objects.get(key, ""), seat_busy=running and not mine)
+        running = running or _started_one(got)
         steps.append(got)
     return tuple(steps)
