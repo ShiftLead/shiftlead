@@ -40,16 +40,20 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
   creates, kills or types into an `ao-*` tmux session (§9 invariant 1). It serves RPCs on a unix
   socket, ticks, keeps each session's **record** (`src/sessionorc/models.py`) and its run log.
   **What starts a session depends on what it is, and nothing reads `org.yml` for it.** A stage's
-  session and an audit's run are started by the home's tick, when an entry is ready for a stage or an
-  audit's clock comes, and only while the team is started and not held by the usage gate (§4.9c
-  *The home acts only where no session will*); a team is started by a person's Start or
-  `ao team start`, or by its schedule at a usage window's reset, and since the cut-over nothing else
-  starts it, work appearing included (§4.9d *When it runs*). The built-in seats — you among them —
-  and the director are filled by the tick when work waits for them (§6 rule 3, as §4.9e *What decides
-  which shape runs* keeps it); any other session is a person's act or a controller's. **A restart is
-  not a start, and §6 rules 1 to 5 never act on a stage's or an audit's session** (§4.9e): one that
-  exits or goes quiet is §4.9c's *Lost* or *Silent*, offered again once by the home and then sent to
-  the person, never restarted as a crash.
+  session, an audit's run and a job's session (board answers and pull requests nobody holds, each a
+  job with a record of its own, §4.9d *How each one runs*) are started by the home's tick, when an
+  entry is ready for a stage, an audit's clock comes or a job's object is offered, and only while a
+  team of the repo is started and not held by the usage gate (§4.9c *The home acts only where no
+  session will*); a team is started by a person's Start or `ao team start`, or by its schedule at a
+  usage window's reset, and since the cut-over nothing else starts it, work appearing included (§4.9d
+  *When it runs*). Three built-in seats — the tech lead (you), the sweeper and the prompts seat — and
+  the director are filled by the tick when work waits for them (§6 rule 3, which §4.9e *What decides
+  which shape runs* keeps for these four alone); any other session is a person's act or a
+  controller's. **A restart is not a start, and since the cut-over §6 rules 1 to 5 act on no session
+  but those four seats'** (§4.9e): a stage's, an audit's or a job's session that exits or goes quiet
+  is §4.9c's *Lost* or *Silent*, offered again once by the home — at a second loss an entry or a job
+  goes to the person, and an audit waits for its next clock and the person is told — never restarted
+  as a crash.
 - **Home and nodes** (§4.4a): one host is the **home** and owns the org's graph, intent and mail
   (§9 invariant 15); other hosts — a laptop, a devcontainer — are **nodes** that own what they
   observe (state, tail, alarms) and forward the rest over a link. Which RPC is served where is
@@ -116,14 +120,16 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
 - **One agent per directory** (§9 invariant 2): every unattended session works in its own
   worktree under `.claude/worktrees/<name>`; the first session in the checkout is the **anchor**
   and only the anchor promotes the live install.
-- **How a run ends depends on what the session is.** A stage's session and an audit's run end by
-  **`ao stage end <outcome>`** (§4.9c *An outcome is the session's word, checked*): the home checks
-  the outcome against the facts and refuses one they contradict; its `ao progress restart` is refused,
-  *a stage's session ends its stage*, and an exit or a quiet holder without an outcome is §4.9c's
-  *Lost* or *Silent*, never a crash restart (§4.9e). A built-in seat makes no ending declaration
-  (below). Only a session outside a flow that still holds a run of its own ends it by its own word
-  (§4.9a; §9 invariant 14): `ao progress none --why` or `ao progress restart --why`; quiet is not
-  empty, and §6 rule 1 restarts such a session's exit without a word inside a ceiling.
+- **How a run ends depends on what the session is.** A stage's, an audit's or a job's session ends
+  by **`ao stage end <outcome>`** (§4.9c *An outcome is the session's word, checked*; a job's
+  outcomes are §4.9d *How each one runs*'): the home checks the outcome against the facts and refuses
+  one they contradict; its `ao progress restart` is refused, *a stage's session ends its stage*, and an
+  exit or a quiet holder without an outcome is §4.9c's *Lost* or *Silent*, never a crash restart
+  (§4.9e). The three built-in seats and the director make no ending declaration (below). Any other
+  session — a person's own, or one a controller started — is restarted by nothing since the cut-over:
+  rule 1 restarts no such exit and rule 2 acts on nobody's `ao progress restart`, so its
+  `ao progress none|restart --why` (§4.9a) is a word on its record for the person or controller who
+  started it, and an exit stays exited until one of them acts.
 - **A techlead's seat is empty or filled, never finished** (§4.9b): it makes no ending
   declaration; the tick fills it when a question waits (`seat_due`, from `asks_waiting`) with its
   mail kept, and closes it once it sits idle with nothing due (§6 rule 3).
