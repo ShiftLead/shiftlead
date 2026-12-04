@@ -2,22 +2,29 @@
  "id": "TD-2520",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2520",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2520",
  "pr": 5248,
- "entered_at": "2026-12-04T04:57:51Z",
+ "entered_at": "2026-12-04T05:01:08Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0cff62de787c236292d79e7e0d5832517a4be076",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T04:57:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 0cff62de787c236292d79e7e0d5832517a4be076. 1 (blocking). src/shiftlead/skill.md still states the old rule in the same file, so Done when is not met for it. Under Never (lines 105-106): 'Permissions only through ao allow/ao deny, only when that session is your member.' The director seat has no members, its brief says 'First: ao --skill and read it', and a prompts seat has no controllers either: both are still told never to answer, which is the fault the entry's Why names, and it contradicts the new exception at lines 77-79. The needs-you row (line 26) likewise says 'only for a session you were asked to supervise', while design 4.8 Grants says permit reaches any unattended record, supervised or not. Fix: name the permit exception in both places (or point them at it), within the 125-line budget. tests/test_permit_wording.py only checks that the exception sentence is present, so it passes with these lines left in; have it also check the Never line. 2 (non-blocking). The new skill.md sentence does not say a permit answer must carry a reason, while line 66 shows it as optional ('ao allow|deny <id> [reason]'). The home refuses a permit decide without one (agent.py _gate; design 4.8 Grants: 'one without is refused'). A few words would cover it. The other four places (act_gate docstring and comment, ALL_GRANTS comment, DIRECTOR_GRANT comment, techlead-context 3) agree with 4.8 Grants and the code. I ran test_permit_wording, test_cli, test_cli_card, test_kill_guard, test_entry_status_words, test_briefs_layout and test_ledger in a clone: 347 passed, 1 failed (test_a_switched_team_no_file_defines_takes_its_running_settings, 'no shiftlead.home_calls entry point' under my PYTHONPATH run); the PR's cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-review-td-2520",
+   "to": "build",
+   "head": "0cff62de787c236292d79e7e0d5832517a4be076",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2520",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T04:58:44Z",
+    "ended": "2026-12-04T05:01:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 220703,
+      "cache_write": 63908,
+      "input": 8,
+      "output": 2159,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3214
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:01:08Z"
   }
  ],
  "intent": null,
