@@ -2,17 +2,18 @@
  "id": "TD-2584",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2584",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2584",
  "pr": 5363,
- "entered_at": "2026-12-04T23:49:42Z",
+ "entered_at": "2026-12-04T23:54:11Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "871ad204e4952d4929ac3753c5002075ba62ca01",
+   "head": "ec367eb506c542189e136ad2e3fb97cb89ea221f",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T23:49:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ec367eb50: ready. The earlier reviews' blocking items are fixed; 211 tests pass in a clone (switched-defs, settle, repo page, inbox ledger, queue, queue start, teams); all six live settings teams resolve to their checkouts; merges cleanly with main. Not blocking: (1) the press (ui/app.py /api/ledger/start, thost) and teams_for_form fall back to a defined team's FILE host when its setting names none, while the home's pass takes host from the setting alone (org.with_switched sets host '' ; stage_seats uses setting-or-local; \u00a74.9d 'takes only those three from the setting'), so such a team filed on another host would run here by the pass and be refused by the press; the fallback is also untested: removing it from both places leaves all 17 switched-defs tests passing, the 'keeps its file's (this one)' case being the local host either way. (2) \u00a74.9d's new 'the picker gives it that host and its checkout there' holds only where org.yml names that checkout: org_here reads no node registry (with_switched does), so a switched team on a node known only by its registry gets dirs [] in New session's picker.",
+   "by": "ao-shiftlead-review-td-2584",
+   "to": "protected-read",
+   "head": "ec367eb506c542189e136ad2e3fb97cb89ea221f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2584",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T23:50:33Z",
+    "ended": "2026-12-04T23:54:11Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1592573,
+      "cache_write": 122057,
+      "input": 30,
+      "output": 12698,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9338
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 102,
+      "output": 45593,
+      "cache_read": 6008462,
+      "cache_write": 444595,
+      "turns": 51,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4362
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T23:54:11Z"
   }
  ],
  "intent": null,
