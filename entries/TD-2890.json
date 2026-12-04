@@ -2,22 +2,29 @@
  "id": "TD-2890",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2890",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2890-stage-pass-profile",
  "pr": 5352,
- "entered_at": "2026-12-04T19:54:13Z",
+ "entered_at": "2026-12-04T20:03:32Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bc5227eb90e8c1e3372bdbaa15bdca3387b910f3",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:54:13Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read bc5227eb. Ready: the diff only notes the figures and archives TD-2890; a3d40222a (#5326) is in 13c1098 and not in 2ba1559; my own 200 s /proc sample of the live agent saw one shiftlead/state ls-remote per pass, about 62 s apart (agent-cadence, ledgerboard, guardians-devenv, contractmatch, samscrape, shiftlead). Two minor findings, neither blocking: (1) the shiftlead comparison sets 1.4-6.6 s of git PER PASS after against 96 s of git per 300 s before (entry log and PR body table); over about 5 passes the after total is roughly 7-33 s, so the like-for-like gain is smaller than it reads. (2) Pass times come from git child processes only, so an idle pass that starts one process measures just the ask: in-process time after it is unseen, and 'the one ask is its whole cost' is not shown by this method; the figures also disagree (pass 0.4-1.4 s, ask 0.4-1.0 s as its whole cost).",
+   "by": "ao-shiftlead-review-td-2890",
+   "to": "protected-read",
+   "head": "bc5227eb90e8c1e3372bdbaa15bdca3387b910f3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2890",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:58:47Z",
+    "ended": "2026-12-04T20:03:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 519686,
+      "cache_write": 63217,
+      "input": 18,
+      "output": 8503,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4419
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:03:32Z"
   }
  ],
  "intent": null,
