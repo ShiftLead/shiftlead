@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2580",
+ "holder": null,
  "branch": "build-td-2580",
  "pr": 5361,
  "entered_at": "2026-12-04T21:15:52Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "252788bba8ab3fa28645e87d7b3fe14a7f3539d1",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "252788bba8ab3fa28645e87d7b3fe14a7f3539d1",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T21:15:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 252788bba8ab3fa28645e87d7b3fe14a7f3539d1. The work is ready. _cache_restart returns False after the cut-over before it reads anything, so the doorbell falls through to the ring; it is the doorbell's only restart path, and the tick's retry of a failed cache replay (_brief_restart) is already gated on the cut-over. read_when's cache flag is off after the cut-over at both places that compute it, and the design text in 4.9e and 4.10 matches the code and the entry's Done when. Run in an exported tree: the new test passes at the head, fails with main's agent_tick.py (the session is closed and replayed) and fails with main's agent_mail.py (cache reads True). One finding, not blocking: the same change in agent_serve.py's view (the composer sentence's cache flag) is held by no test in tests/test_cache_restart.py, which passes whole with main's agent_serve.py put back.",
+   "by": "ao-shiftlead-protected-read-td-2580",
+   "to": "merge",
+   "head": "252788bba8ab3fa28645e87d7b3fe14a7f3539d1",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2580",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T21:16:16Z",
+    "ended": "2026-12-04T21:18:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 482983,
+      "cache_write": 79996,
+      "input": 14,
+      "output": 6994,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0705
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T21:18:24Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2580": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "252788bba8ab3fa28645e87d7b3fe14a7f3539d1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
