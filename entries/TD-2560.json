@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2560",
+ "holder": null,
  "branch": "build-td-2560",
  "pr": 5299,
  "entered_at": "2026-12-04T11:31:10Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "62d451a87979a94213ae4dd30795446bfbbfa5cf",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "62d451a87979a94213ae4dd30795446bfbbfa5cf",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T11:31:10Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 62d451a87979a94213ae4dd30795446bfbbfa5cf. Done when holds: every notification constant \u00a74.10 names exists in the code (notify.HOLD 60 s, notify.WATCHED 2 min, notify.BURST 6 in ten minutes, notify.LATE 5 min, each matching src/sessionorc/notify.py; CHILD_SECONDS, REQUEST_SECONDS, WATCH_SILENCE, WATCH_EVERY, PERSON_ONLY and modes.HOME_EDITS are defined too). No NOTIFY_HOLD/WATCHED/BURST/LATE is left in docs/design, src or tests; the code changes are comments and a docstring only; cadence/precheck is green. One non-blocking nit: docs/history/TD-2560.md and the entry's Resolved line name only *When* and *Told on the home-screen app too*, but the diff also renames notify.HOLD in *Withdrawing a question* (line 1049) and notify.BURST in the watch paragraph of *Told on Telegram* (line 1808).",
+   "by": "ao-shiftlead-protected-read-td-2560",
+   "to": "merge",
+   "head": "62d451a87979a94213ae4dd30795446bfbbfa5cf",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2560",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T11:32:36Z",
+    "ended": "2026-12-04T11:33:32Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 147141,
+      "cache_write": 53630,
+      "input": 6,
+      "output": 1800,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1994
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T11:33:32Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2560": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "62d451a87979a94213ae4dd30795446bfbbfa5cf",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
