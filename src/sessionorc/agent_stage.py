@@ -82,6 +82,19 @@ def job_readings(reading: Mapping[str, Any]) -> dict[str, Any]:
     return {"orders": orders(wos), "pr_orders": orders(pos), "boards": copy.deepcopy(bds)}
 
 
+def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]] | None:
+    """The open decided lines' work orders of a repo reading, as copies, for rule 13's reading of a repo no team names
+    (§4.9e *Rule 13*, TD-2539): from its work orders alone, since that reading closes nothing and needs neither its pull
+    requests nor their orders (`job_readings` refuses a repo whose either fails). None for an unserved repo (§5 *The
+    seams*), whose lanes read no order, and for work orders or boards missing or failed: the last reading stands."""
+    if seams.unserved(reading):
+        return None
+    wos, bds = reading.get("work_orders"), reading.get("boards")
+    if not all(isinstance(x, Mapping) and "error" not in x for x in (wos, bds)):
+        return None
+    return [copy.deepcopy(dict(o)) for o in wos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]  # type: ignore[union-attr]
+
+
 def _named(path: Any, name: str) -> bool:
     """Whether a checkout's path is the registered repo `name`, by its last component as the readings name a repo
     (`queue.record_repo`); a node's path is never resolved here."""
@@ -337,7 +350,8 @@ class StageMixin:
         does not read this minute (a switch under way, a team not switched): it reports none of its lines until a pass
         reads it. After the cut-over a registered repo that no team names at all is read here, its job records with no
         team started (`stage_tick.unteamed_waits`), so each line no record says otherwise of reads *no team of <repo>
-        is started*; one whose orders or records cannot be read keeps its last reading."""
+        is started*; one whose work orders or boards (`board_orders`, never its pull requests) or records cannot be
+        read, or that is unserved, keeps its last reading."""
         teams = doc.get("teams")
         named = {
             str(e.get("repo") or "").strip()
@@ -355,7 +369,7 @@ class StageMixin:
         for name, root in sorted(names.items()):
             if name in named:
                 continue
-            orders = job_readings(self._repos.get(root) or {}).get("orders")  # type: ignore[attr-defined]
+            orders = board_orders(self._repos.get(root) or {})  # type: ignore[attr-defined]
             if orders is None:
                 continue  # an unread or unserved reading: the last reading stands
             try:

@@ -1870,7 +1870,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        the stuck row's words ending *— its holder row is on <TD-n>* or *— its holder row is in the
        Inbox*. Several stuck works with the same actor and reason draw each row, the first by its open
        time in full and the rest with the reason cut to *— <actor>, as on <first work>*, so one parked
-       seat reads once — the first chosen per surface (one card, or the Inbox), at render, never stored. Its one control is **Open**, the actor's Focus (none for a `gone` actor, a work order
+       seat reads once — the first chosen per surface (one card, or the Inbox), at render, never stored; a row
+       with no actor (a decided line's job that nobody holds, §4.9e *Rule 13*) is never cut, each drawn whole. Its one control is **Open**, the actor's Focus (none for a `gone` actor, a work order
        with no live actor) (§4.5a
        *Queue card / Inbox: stuck row*); the cure the reason's words name (Restart on its row, Hand
        back, a team's Start) is drawn where it already is. The row goes on the tick the work has an

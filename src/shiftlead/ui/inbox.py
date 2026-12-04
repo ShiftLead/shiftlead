@@ -1532,7 +1532,8 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
     rewrites `text` in place. The reason is its words (`reason_base`, before the `+n`), so two causes of one state
     never cut against each other; the caller passes one section's rows, so a row at *waiting* never cuts a counted
     one. A decided line's row carrying the stuck words (`stuck_onto_boards`, TD-1497 slice 2) takes part by its
-    `stuck`, whose `text` is the line under it."""
+    `stuck`, whose `text` is the line under it. A row with no actor name (a decided line's job read with no holder,
+    TD-2539, or a team with no name) is never cut: no actor reads once there, and its reason is its own."""
     first: dict[tuple[str, str, str], dict[str, Any]] = {}
     found = [
         (r, r if r.get("row") == "stuck" else r["stuck"])
@@ -1541,6 +1542,8 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
         or ((r.get("row") == "board" or r.get("handed_row")) and isinstance(r.get("stuck"), dict))
     ]
     for r, it in sorted(found, key=lambda p: str(p[1].get("at") or "")):
+        if not str(it.get("name") or ""):
+            continue
         surface = str(r.get("on_card") or "") if r.get("home") == "queue" else ""
         k = (surface, str((it.get("actor") or {}).get("id") or ""), str(it.get("reason_base") or ""))
         if k not in first:

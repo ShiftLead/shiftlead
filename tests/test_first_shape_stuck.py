@@ -4,6 +4,7 @@ decides which shape runs*, TD-2076); before it each runs as it did."""
 
 from __future__ import annotations
 
+import contextlib
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
@@ -216,6 +217,8 @@ def test_the_inbox_words_each_job_reason():
 
 
 async def test_the_stage_pass_keeps_each_repos_reading_for_rule_13(agent):
+    await _own_the_pass(agent)
+
     class Calls:
         def __init__(self, waits):
             self.waits = waits
@@ -254,6 +257,16 @@ async def test_the_stuck_pass_reports_a_line_nobody_holds_from_the_stage_pass_re
     assert row["reason"] == {"state": "job", "why": "no_team", "repo": "fx"} and row["repo"] == "fx"
 
 
+async def _own_the_pass(agent) -> None:
+    """Park the fixture's ticks and let a stage pass one of them started finish, so this test's reading is the only
+    one written to `_board_waits` (a tick's own pass reads the real home and races it)."""
+    await park_ticks(agent)
+    task = getattr(agent, "_stage_task", None)
+    if task is not None:
+        with contextlib.suppress(Exception):
+            await task
+
+
 class _Unteamed:
     """The stage tick's module as the home calls it: `unteamed_waits` recorded, every line read as no team."""
 
@@ -271,6 +284,7 @@ def _reading() -> dict:
 
 @pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
 async def test_a_repo_no_team_names_is_read_and_stale_readings_drop(agent, monkeypatch, marked):
+    await _own_the_pass(agent)
     if marked:
         _mark()
     agent._read_cut_over()
@@ -290,6 +304,7 @@ async def test_a_repo_no_team_names_is_read_and_stale_readings_drop(agent, monke
 
 async def test_the_stage_pass_reads_a_repo_when_no_team_is_switched_at_all(agent, monkeypatch):
     """The plainest *no team of <repo> is started*: `settings.yml` has no team, so no repo has a switched team."""
+    await _own_the_pass(agent)
     from sessionorc import agent_stage, hosts
 
     _mark()
@@ -302,3 +317,77 @@ async def test_the_stage_pass_reads_a_repo_when_no_team_is_switched_at_all(agent
     assert calls.read == ["/x/free"] and agent._board_waits == {
         "free": {SKEY.removeprefix("board:"): {"why": "no_team"}}
     }
+
+
+def _job_stuck(lines: list[tuple[str, str, dict]]) -> dict:
+    """A `stuck` reading of decided lines nobody holds, as `_stuck_pass` writes it: no actor, the job's reason."""
+    out = {}
+    for i, (key, repo, reason) in enumerate(lines):
+        since = (NOW - timedelta(hours=3, minutes=i)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        out[f"board:{key}"] = {"reason": reason, "since": since, "repo": repo}
+    return out
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        [
+            ("aaaaaaa1", "beta", {"state": "job", "why": "no_team", "repo": "beta"}),
+            ("aaaaaaa2", "beta", {"state": "job", "why": "no_team", "repo": "beta"}),
+        ],
+        [
+            ("aaaaaaa1", "alpha", {"state": "job", "why": "next"}),
+            ("aaaaaaa2", "beta", {"state": "job", "why": "next"}),
+        ],
+    ],
+    ids=["one repo", "two repos"],
+)
+def test_job_rows_with_no_actor_are_never_cut_on_one_surface(lines):
+    """Review of 147903b, finding 1: a job reason names no actor, so two rows on one surface kept the first's
+    reason alone and drew *— , as on <the other repo's line>*. Each is drawn whole."""
+    from shiftlead.ui.inbox import _stuck_reason, stuck_cut, stuck_rows
+
+    rows = stuck_rows(_job_stuck(lines), NOW)
+    assert len(rows) == 2
+    stuck_cut(rows)
+    for r, (_key, repo, reason) in zip(sorted(rows, key=lambda r: r["board_repo"] + r["id"]), lines, strict=True):
+        assert r["text"].endswith(f"the decided line on {repo}'s board — {_stuck_reason(reason, '', NOW)}")
+        assert " as on " not in r["text"]
+
+
+def test_rows_of_one_job_session_still_cut():
+    """A job session named as the actor (`busy`, `held`) is one actor: its second row is cut as before."""
+    from shiftlead.ui.inbox import stuck_cut, stuck_rows
+
+    stuck = _job_stuck([("aaaaaaa1", "alpha", {"state": "idle"}), ("aaaaaaa2", "alpha", {"state": "idle"})])
+    for v in stuck.values():
+        v["actor"] = {"id": "ao-job", "name": "job-board-1"}
+    rows = stuck_rows(stuck, NOW)
+    stuck_cut(rows)
+    assert sum(" — job-board-1, as on " in r["text"] for r in rows) == 1
+
+
+def test_board_orders_needs_no_pull_request_reading():
+    """Review of 147903b, finding 2: rule 13's reading of a repo no team names takes its work orders alone, so a
+    repo whose pull request reading fails is still read; an unserved one, or failed work orders, is not."""
+    from sessionorc import agent_stage
+
+    reading = {**_reading(), "prs": {"error": "gh failed"}}
+    assert agent_stage.job_readings(reading) == {}
+    got = agent_stage.board_orders(reading)
+    assert got is not None and [o["id"] for o in got] == [SKEY]
+    assert agent_stage.board_orders({**reading, "work_orders": {"error": "x"}}) is None
+    assert agent_stage.board_orders({**reading, "boards": {"error": "x"}}) is None
+    unserved = {**reading, "seams": {"serve": {"ok": False, "lacks": [{"key": "x", "words": "x"}]}}}
+    assert agent_stage.board_orders(unserved) is None
+
+
+async def test_a_repo_whose_pull_requests_cannot_be_read_is_still_read_for_rule_13(agent):
+    await _own_the_pass(agent)
+    _mark()
+    agent._read_cut_over()
+    calls = _Unteamed()
+    agent._repos = {"/x/free": {**_reading(), "prs": {"error": "gh failed"}}}
+    await agent._unteamed_waits(calls, {"teams": {}}, {}, ["/x/free"])
+    assert calls.read == ["/x/free"]
+    assert agent._board_waits == {"free": {SKEY.removeprefix("board:"): {"why": "no_team"}}}
