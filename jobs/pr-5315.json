@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5315",
+ "holder": null,
  "branch": "lift/TD-2183/steer-is-an-ask-flake",
  "pr": 5315,
- "entered_at": "2026-12-04T15:15:04Z",
+ "entered_at": "2026-12-04T15:16:59Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "b60cdb14b48decb565d4efe324afebc9923953f9",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b60cdb14b48decb565d4efe324afebc9923953f9",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "b60cdb14b48decb565d4efe324afebc9923953f9",
    "at": "2026-12-04T15:15:04Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read b60cdb14b: one file, docs/ledger/TD-2183.md; drops only the event (steer-is-an-ask-flake) gate and adds the lift's Log line, Event section kept. Re-ran the check from the evidence: ~/.shiftlead/witnessed/2026-12.jsonl holds w-20261204T071307Z-cf84 (kind precheck-fail, repo shiftlead/shiftlead, at 2026-12-04T07:13:07Z, after the gate's 2026-11-25 and witnessed/start), its text the gated test's whole node id; status 60640050287 on 7f7389bad (#5263) is a cadence/precheck failure naming that test first. A flake, not a break: #5263 touches design docs and help.py, no mail code, and the same sha passed its rerun nine minutes later (status 60640532709); three later records name the test on #5287 and #5312.",
+   "by": "ao-shiftlead-protected-read-job-pr-5315",
+   "to": "merge",
+   "head": "b60cdb14b48decb565d4efe324afebc9923953f9",
+   "at": "2026-12-04T15:16:59Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "b60cdb14b48decb565d4efe324afebc9923953f9",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
