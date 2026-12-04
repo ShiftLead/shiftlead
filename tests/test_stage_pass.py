@@ -553,6 +553,33 @@ def test_a_flow_copy_that_cannot_be_stored_steps_no_entry(store, read_as_given, 
     assert got.flow_unstored and got.steps == () and store.entry(TID) is None
 
 
+def test_a_flow_copy_that_cannot_be_stored_still_hands_on_what_the_pass_saw(store, read_as_given, monkeypatch):
+    """TD-2570: a pass whose flow copy is refused still passes its stranded and finished sightings to the next, so a
+    copy that keeps failing never keeps a session from being ended or closed."""
+
+    def refuse(_team: str, _text: str) -> str:
+        raise StateError("refused")
+
+    monkeypatch.setattr(store, "put_flow", refuse)
+    world, closed = World(), []
+    reach = replace(world.reach, finish=lambda a, at: closed.append((a, at)))
+    read = SessionsRead({"a": stage_session(), "b": finished_session()}, frozenset(), frozenset())
+    first = stage_pass.team_pass(store, repo_facts(store, row()), read, reach, local="home", put="name: f\n")
+    assert first.flow_unstored and first.seen == ("a",) and list(first.finished) == ["b"]
+    assert (world.ended, closed) == ([], [])
+    second = stage_pass.team_pass(
+        store,
+        repo_facts(store, row()),
+        read,
+        reach,
+        local="home",
+        before=first.seen,
+        rested=first.finished,
+        put="name: f\n",
+    )
+    assert second.flow_unstored and world.ended == ["a"] and closed == [("b", "2026-11-30T10:00:00Z||")]
+
+
 def test_a_record_that_is_not_an_object_never_stops_the_pass(store, read_as_given, monkeypatch):
     monkeypatch.setattr(store, "entries", lambda: {"TD-9": ["not", "a", "record"]})
     monkeypatch.setattr(store, "put_entry", lambda *_a: "sha")
