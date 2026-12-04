@@ -5,7 +5,7 @@ metadata:
   type: feedback
 ---
 
-The techlead's primer (`docs/briefs/techlead-context.md`) lives under `docs/briefs/**`, one of the protected paths in `.shiftlead.yml`'s `held:`, so touching it in a design PR turns a docs-only design PR into a protected change (seen 2026-09-30 on TD-247's PR #845, reverted before the push). Under `design-wise` the design route has no protected-files stage, so the primer would merge unread; the build route's *Protected read* is where a briefs change is read (design §4.9c *The built-in flows*).
+The techlead's primer (`docs/briefs/techlead-context.md`) lives under `docs/briefs/**`, one of the protected paths in `.shiftlead.yml`'s `held:`, so touching it in a design PR turns a docs-only design PR into a protected change (seen 2026-09-30 on TD-247's PR #845, reverted before the push). Under `design-wise` the design route has no protected-files stage, so the primer would get only that route's own reads (*First read*, *Second read*, *Fact-check*) and no protected-files read; the build route's *Protected read* is where a briefs change is read (design §4.9c *The built-in flows*).
 
 **Why:** the design says the primer updates "in the PR that changes the architecture", but a design PR should touch no protected path; the two collide on every architecture-level design.
 

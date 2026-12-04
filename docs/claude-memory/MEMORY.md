@@ -21,7 +21,7 @@
 - [pdm run fmt sweeps other sessions' files](pdm-run-fmt-sweeps-other-sessions-files.md) — it formats the whole repo; `git add -A` after it steals a sibling's merged files into your PR
 - [gh comment bodies go in a file](gh-comment-bodies-go-in-a-file.md) — `--body "…"` lets bash run its backticks; use `--body-file`
 - [Dates are local, PR numbers are real](dates-and-pr-numbers-are-local-and-real.md) — `date` before a dated ledger edit (kmaster is local time); PR numbers: cadence §2.8
-- [Read inbox before merging](read-inbox-before-merging.md) — merge rights change by mail; a stage's session never merges, and a protected change is read by a review stage, never an ask (AGENTS.md)
+- [Read inbox before merging](read-inbox-before-merging.md) — merge rights change by mail; a stage's session never merges; a session with no stage merges a protected change only after the person's read or Go (interim, TD-2869), never after an ask (AGENTS.md)
 - [Gate a merge on the check's exit code](gate-a-merge-on-the-checks-exit-code.md) — merge only through cadence step 5's line, whose `&&` is the gate; any other gate captures the check's own exit, never through `| head`
 - [Reviewer prompts keep out of the anchor](reviewer-prompts-keep-out-of-the-anchor.md) — cadence §4.8: refs or its own worktree; name the anchor path only for `git fetch`
 - [A reviewer can detach your HEAD](reviewer-can-detach-your-head.md) — tell it never to checkout; after a push compare HEAD with origin's branch (#3793, 2026-11-13)
