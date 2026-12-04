@@ -398,7 +398,7 @@ not mix:
 - **asked you** — a team's line for its members' open `ask`s to the person — *asked you · n · <age>* on the team card's Answer needed / Doing facet, linking the Inbox row, and on a rollup row, its count in the row's needs-you number and its menu opening the team's owed questions and each member's oldest ask; a question that waits in the mail, never counted as answer needed (design §4.5a *team card: Answer needed / Doing*). — *proposed 2026-10-06 (TD-353)*.
 - **doing log** — the last fifty `ao doing` calls of a team, and each doer's newest five beside them, with time and caller, kept by the host agent for the Doing feed; the record itself keeps only the latest line (design §4.8). — *proposed 2026-09-26*.
 - **Repo page** — `/repo/<name>`: the repo's group of the Sessions page expanded — its line and Repo facet, every servicing team's whole card — then **the board**, one column per stage of its team's flow (TD-900), one repo at a time (design §4.5 screen 11). *Not:* dashboard — no history beyond the window. — *proposed 2026-09-25, reshaped 2026-09-26 and 2026-10-15 (Paul, TD-722)*.
-- **run log** — a session's recorded pane output from its first byte (invariant 3). — *proposed*.
+- **run log** — a session's recorded pane output from its first byte, or for an adopted session from its adoption, seeded with its scrollback (invariant 3). — *proposed*.
 - **feedback report** — what `/shiftlead-feedback` writes in report mode, at an install whose person cannot push
   to shiftlead: its approved findings with the install's names the scrub knows taken out, which the person submits
   themselves as a `feedback report: ` issue on `ShiftLead/shiftlead`, and which a file-mode run at shiftlead's
