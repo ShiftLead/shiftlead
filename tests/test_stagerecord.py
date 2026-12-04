@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -423,3 +424,110 @@ def test_flow_versions_differing_by_one_brief_or_the_flow_hash_apart():
 def test_a_version_is_named_by_its_hash_alone(tmp_path):
     with pytest.raises(ValueError, match="SHA-256"):
         StageStore.version_path("../x")
+
+
+# -- the records are read once (§4.9c, TD-2585) -----------------------------------------------------------------------
+
+
+def _counting(monkeypatch) -> list[list[str]]:
+    """Every process the store starts, by its argv, from here on."""
+    seen: list[list[str]] = []
+    real = subprocess.run
+
+    def run(argv, *a, **kw):
+        seen.append(list(argv))
+        return real(argv, *a, **kw)
+
+    monkeypatch.setattr(stagerecord.subprocess, "run", run)
+    return seen
+
+
+def test_a_second_reading_of_an_unchanged_branch_starts_no_process_per_record(repo, monkeypatch):
+    store = StageStore(repo)
+    store.ensure_branch()
+    for n in range(1, 13):
+        record = new_record(f"TD-{n}", "build-review", "build")
+        record["closed_at"] = "2026-11-30T10:00:00Z" if n > 6 else None
+        store.put_entry(record, "entered")
+    store.keep_closed([f"TD-{n}" for n in range(7, 13)], "closed")
+    seen = _counting(monkeypatch)
+    first = store.entries()
+    assert set(first) == {f"TD-{n}" for n in range(1, 7)}
+    cats = [a for a in seen if "cat-file" in a and "--batch" in a]
+    assert len(cats) == 1 and not [a for a in seen if "show" in a]  # one process for the whole reading
+    seen.clear()
+    again = StageStore(repo)  # a new handle of the same checkout: the same store
+    assert again.entries() == first
+    assert [a for a in seen if "ls-remote" in a]  # the tip is still asked of origin at every read
+    assert not [a for a in seen if "--batch" in a or "show" in a or "ls-tree" in a]
+    assert len(seen) <= 2  # ls-remote, and the check that its commit is here
+    seen.clear()
+    assert again.closed("TD-7")[0]["id"] == "TD-7"  # a copy's bytes are its record's: the store may hold them
+    assert len([a for a in seen if "--batch" in a]) <= 1
+    seen.clear()
+    assert again.closed("TD-7")[0]["id"] == "TD-7" and not [a for a in seen if "--batch" in a]
+
+
+def test_a_change_reads_only_the_contents_the_store_lacks_and_drops_the_gone(repo, monkeypatch):
+    store = StageStore(repo)
+    store.ensure_branch()
+    for n in (1, 2, 3):
+        store.put_entry(new_record(f"TD-{n}", "build-review", "build"), "entered")
+    store.entries()
+    record = store.entry("TD-2")
+    record["stage"] = "review"
+    store.put_entry(record, "moved")
+    store.drop_entry("TD-3", "gone")
+    seen = _counting(monkeypatch)
+    got = store.entries()
+    assert set(got) == {"TD-1", "TD-2"} and got["TD-2"]["stage"] == "review"
+    assert len([a for a in seen if "--batch" in a]) == 1
+    shared = store._shared
+    assert set(shared.blobs) <= set(shared.tree.values())  # TD-3's old content and TD-2's old one are gone
+
+
+def test_two_checkouts_of_one_origin_share_one_store_and_one_lock(repo, tmp_path):
+    other = tmp_path / "other"
+    subprocess.run(["git", "clone", "-q", git(repo, "remote", "get-url", "origin"), str(other)], check=True)
+    a, b = StageStore(repo), StageStore(other)
+    assert a._shared is b._shared and a.locked() is b.locked()
+    a.ensure_branch()
+    a.put_entry(new_record("TD-5", "build-review", "build"), "entered")
+    assert b.entry("TD-5")["stage"] == "build"
+    lone = tmp_path / "lone"
+    subprocess.run(["git", "init", "-q", str(lone)], check=True)
+    assert StageStore(lone).locked() is not a.locked()
+
+
+def test_a_callers_change_to_a_record_reaches_no_other(repo):
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-8", "build-review", "build"), "entered")
+    store.put_job({"id": "pr-7", "waits": None, "seen": {"a": 1}}, "a job")
+    mine = store.entry("TD-8")
+    mine["stage"] = "review"
+    mine["counts"]["build"] = 9
+    store.entries()["TD-8"]["history"].append("x")
+    store.jobs()["pr-7"]["seen"]["a"] = 2
+    store.job("pr-7")["seen"]["b"] = 3
+    theirs = StageStore(repo).entry("TD-8")
+    assert theirs["stage"] == "build" and theirs["counts"] == {} and theirs["history"] == []
+    assert StageStore(repo).job("pr-7")["seen"] == {"a": 1}
+
+
+def test_a_read_from_another_thread_is_answered_while_the_repos_lock_is_held(repo):
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-9", "build-review", "build"), "entered")
+    got: dict[str, object] = {}
+
+    def read() -> None:
+        got["entry"] = StageStore(repo).entry("TD-9")
+        got["entries"] = set(StageStore(repo).entries())
+
+    with store.locked():
+        t = threading.Thread(target=read)
+        t.start()
+        t.join(timeout=60)
+        assert not t.is_alive()
+    assert got["entry"]["id"] == "TD-9" and got["entries"] == {"TD-9"}
