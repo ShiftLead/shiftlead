@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2655",
+ "holder": null,
  "branch": "design-td-2655",
  "pr": 5275,
  "entered_at": "2026-12-04T10:25:12Z",
@@ -16,7 +16,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "bc516fb9ba5f08b4b53ca9454488fadb70305f72",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "bc516fb9ba5f08b4b53ca9454488fadb70305f72",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -409,6 +414,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T10:25:12Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at bc516fb9b: the Held/Live marks cover every design mention of the switch, match queue.html, app.js and help.py as they are, and TD-2197's Log lists them; merges cleanly onto main 6f51d3534, precheck green.",
+   "by": "ao-shiftlead-fact-check-td-2655",
+   "to": "merge",
+   "head": "bc516fb9ba5f08b4b53ca9454488fadb70305f72",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2655",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T10:26:52Z",
+    "ended": "2026-12-04T10:28:18Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 212701,
+      "cache_write": 60752,
+      "input": 8,
+      "output": 1399,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2996
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T10:28:18Z"
   }
  ],
  "intent": null,
@@ -456,5 +502,10 @@
   "ao-shiftlead-fact-check-td-2655": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bc516fb9ba5f08b4b53ca9454488fadb70305f72",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
