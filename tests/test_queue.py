@@ -294,7 +294,7 @@ async def test_the_home_serves_the_reading_and_pushes_it_when_it_changes(agent, 
     await agent._queue_pass(NOW)
     got = await agent.rpc_queue()
     assert [c["id"] for c in got["cards"]] == ["r#TD-002", "r#TD-001"]
-    assert [e["event"] for e in sent] == ["queue"] and sent[0]["queue"] == got
+    assert sent == [{"event": "queue"}]  # it carries no reading (TD-2589): each page asks for its own
     await agent._queue_pass(NOW + timedelta(seconds=2))  # nothing changed but `at`: no push
     assert len(sent) == 1
     assert "completed" not in await agent.rpc_queue(omit=["completed"])

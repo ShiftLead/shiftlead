@@ -236,6 +236,7 @@ def _carry_live(reading: dict[str, Any], old: dict[str, Any]) -> None:
 # how often a record whose only change is `shells_at` is written to disk (§4.2 *A background shell task*,
 # TD-766): it moves every tick in memory, and a minute's lag on disk only matters across a restart
 SHELLS_SAVE_EVERY = timedelta(minutes=1)
+QUEUE_EVERY = timedelta(seconds=10)  # the Queue read at most this often with nothing moved (§4.4 *One owner*, TD-2589)
 # How long after a `kill` an `exited` hook on a record a new run has taken is the killed run's own
 # `SessionEnd` (TD-822): the walk saw it land within a second or two; fifteen is the walk's own wait.
 KILLED_END_GRACE = 15.0
@@ -575,7 +576,8 @@ class TickMixin:
         if self.mode == "home":
             await self._balance_marks(snapshot_at)
             await self._red_prs(snapshot_at)
-            await self._queue_pass(snapshot_at)
+            if self._queue_due(snapshot_at):  # at ten seconds, or sooner on what it reads (§4.4 *One owner*)
+                await self._queue_pass(snapshot_at)
             await self._rank_pass(snapshot_at)
             await self._shape_tick(snapshot_at)
             self._stage_due()  # the stage pass after the cut-over, detached as the repo facts are (§4.9c, TD-2051)
@@ -5784,12 +5786,35 @@ class TickMixin:
             except Exception:  # noqa: BLE001 — one repo's surprise is a log line; the next tick reads again
                 log.exception("reading the red PRs of %s failed", root)
 
+    def _queue_due(self, now: datetime) -> bool:
+        """Whether the tick derives the Queue's reading (§4.4 *One owner*, TD-2589): where the home holds none, ten
+        seconds after the last reading that succeeded (`_queue_ok`, which one that raised clears, so it is tried at
+        the next tick), and sooner where a repo's reading is not the one last derived from, the person inbox was
+        saved since, or the graph's claims changed. A press derives it in its own call, whatever this says
+        (`_applying_push`)."""
+        if self._queue is None or self._queue_ok is None or now - self._queue_ok >= QUEUE_EVERY:
+            return True
+        if self._repos.keys() != self._queue_from.keys() or any(
+            self._queue_from[r] is not v for r, v in self._repos.items()
+        ):
+            return True
+        if getattr(self.person_store, "rev", None) != self._queue_rev:
+            return True
+        return queue_mod.claims_key(self._graph().values()) != self._queue_claims
+
     async def _queue_pass(self, now: datetime) -> None:
-        """The Queue's reading (§4.4 *The Queue*, TD-769), at the home on every tick: derived from the
-        repo readings, the live graph's claims, who waits on a question (the person's, or a reader
-        holding a PR's ask) and the doing log, and pushed as a `queue` event when it changed — its `at`
-        aside. A surprise is a log line, and the last reading stands."""
+        """The Queue's reading (§4.4 *The Queue*, TD-769), at the home when the tick finds it due (`_queue_due`) and
+        in a press's own call: derived from the repo readings, the live graph's claims, who waits on a question (the
+        person's, or a reader holding a PR's ask) and the doing log, and told by a `queue` event that carries no
+        reading when it changed — its `at` aside; each page asks for its own (§4.4 *One owner*, TD-2589). A surprise
+        is a log line, and the last reading stands."""
+        # what this reading is derived from, taken before it is read: a change that lands while it is read is
+        # still a change at the next tick
+        from_ = dict(self._repos)
+        rev = getattr(self.person_store, "rev", None)
+        held = False
         try:
+            claims = queue_mod.claims_key(self._graph().values())
             graph = list(self._graph().values())
             # by record id: an inbox names a node's sender `id@host`, as the readers' asks do
             waiting = {naming.split_address(k)[0] for k in work_mod.waiting_of(self.person_inbox)}
@@ -5810,6 +5835,7 @@ class TickMixin:
                 for r, v in self._repos.items()
             ):
                 got = queue_mod.lay_held(self._queue_read or self._queue, applied)
+                held = True
             else:
                 got = queue_mod.reading(
                     applied, graph, now, waiting=waiting, doing=doing, questions=list(self.person_inbox),
@@ -5820,11 +5846,17 @@ class TickMixin:
                 self._queue_read = got
         except Exception:  # noqa: BLE001 — the Queue is a reading: the last one stands, the next tick tries again
             log.exception("reading the queue failed")
+            self._queue_ok = None  # tried again at the next tick, a press's own call too (whose marks gate nothing)
             return
+        # a reading held back for an archive not yet read derives nothing from the readings: it is not a success, and
+        # the next tick reads again, as every tick did before TD-2589, so the archive is drawn when it lands
+        self._queue_ok, self._queue_from, self._queue_rev, self._queue_claims = (
+            (None, {}, None, frozenset()) if held else (now, from_, rev, claims)
+        )
         old = self._queue or {}
         self._queue = got
         if {k: v for k, v in got.items() if k != "at"} != {k: v for k, v in old.items() if k != "at"}:
-            await self._broadcast({"event": "queue", "queue": self._queue_ranked(got)})
+            await self._broadcast({"event": "queue"})
 
     def _applied(self, root: str, v: dict[str, Any]) -> dict[str, Any]:
         """A reading with this home's press marks laid over its board items and ledger entries (`_applying`,

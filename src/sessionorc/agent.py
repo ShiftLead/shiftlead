@@ -1101,11 +1101,20 @@ class HostAgent(
         # until a pass's fetch finds `origin/HEAD` moved or the ref gone (TD-1471)
         self._ledger_branch: dict[str, str] = {}
         self._repos_task: asyncio.Task[None] | None = None
-        # the Queue's reading (§4.4 *The Queue*, TD-769): derived each tick at the home from the repo
-        # readings, the claims and the archive (`_queue_pass`), served by `queue`, pushed when it changes
+        # the Queue's reading (§4.4 *The Queue*, TD-769): derived at the home, at most every ten seconds with nothing
+        # moved (TD-2589), from the repo readings, the claims and the archive (`_queue_pass`), served by `queue`, told
+        # by a `queue` event when it changes
         self._queue: dict[str, Any] | None = None
         # the last Queue `reading` derived, which a hold lays the press marks over (`queue.lay_held`, TD-1518)
         self._queue_read: dict[str, Any] | None = None
+        # what the last reading that succeeded was derived from (§4.4 *One owner*, TD-2589): its time, the repo
+        # readings by root (each writer replaces one, so a reading not the one held is a change), the person inbox's
+        # revision and the graph's claims (`queue.claims_key`); the tick derives the reading again at ten seconds
+        # from `_queue_ok`, sooner where any of the rest moved (`_queue_due`)
+        self._queue_ok: datetime | None = None
+        self._queue_from: dict[str, Any] = {}
+        self._queue_rev: int | None = None
+        self._queue_claims: frozenset[Any] = frozenset()
         self._rank_init()  # the rank's intents and their flush (§4.4 *A move lands*, TD-769)
         self._shape_init()  # the teams' shape, sampled once a minute (§4.4 *Team shape*, TD-834)
         self._scale_init()  # rule 14's readings of the worker lines that scale (§6 rule 14, TD-1546)
