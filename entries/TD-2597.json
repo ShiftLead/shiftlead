@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2597",
+ "holder": null,
  "branch": "build-td-2597",
  "pr": 5335,
  "entered_at": "2026-12-04T18:30:23Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "3409fd241ea3cc7b5e83cbd0b03770f4ec58bee1",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3409fd241ea3cc7b5e83cbd0b03770f4ec58bee1",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:30:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship at 3409fd241. Read src against design \u00a74.10's save bullet and the entry's Done when; tests/test_store_durable.py 27 passed in a clone. Every save the bullet names is synced (send, mark/close, mover, reroute, pass-up with its mark and undo, failed fill, the carries of _move_mail's callers, system note and refill, a read's stamp, every person-inbox save); the only unsynced saves that touch mail are removals (rpc delete, the sweep), which the bullet does not name. Only HostAgent.__init__ loads the stores, so set-aside runs at start alone; the live home's mount reads plain ext4, so its tick saves stay unsynced. Ack and archive clauses are TD-2595's and TD-2639's, as the move said. Four nits, none blocking. (1) store._mount_of catches only OSError: a mountinfo with non-UTF-8 bytes raises UnicodeDecodeError and stops the start, where the design syncs every save (confirmed by reading). (2) No test fails if sync=True is dropped from _move_mail's save of a third record (agent.py:2955): the resume test asserts only the two records by _supersede (confirmed by reading the tests). (3) _mount_of's parse is untested: the one test on it asserts only a non-empty answer for /, and the rest stub it, so dropping the super-block options (where data=writeback and noauto_da_alloc are listed) or the longest-mount choice fails nothing. (4) _atomic_write lets a failed directory fsync raise after the rename has landed, while set_aside suppresses it; on a file system that refuses fsync on a directory every save would raise, and such a store is exactly one that syncs every save (read from the code, not reproduced).",
+   "by": "ao-shiftlead-protected-read-td-2597",
+   "to": "merge",
+   "head": "3409fd241ea3cc7b5e83cbd0b03770f4ec58bee1",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2597",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:33:54Z",
+    "ended": "2026-12-04T18:38:06Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 931018,
+      "cache_write": 82696,
+      "input": 24,
+      "output": 8391,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3065
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:38:06Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2597": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3409fd241ea3cc7b5e83cbd0b03770f4ec58bee1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
