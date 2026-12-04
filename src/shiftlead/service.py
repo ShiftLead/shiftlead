@@ -69,6 +69,20 @@ def _path_env(home: str | None = None) -> str:
     return ":".join(dict.fromkeys(parts))
 
 
+def unit_home(name: str) -> Path | None:
+    """The home an installed user unit serves (design §4.8a, TD-2514): its `SHIFTLEAD_HOME=` line, else the default
+    home, resolved; None where the unit is not installed or cannot be read."""
+    from sessionorc import paths
+
+    try:
+        text = (UNIT_DIR / f"{name}.service").read_text()
+    except OSError:
+        return None
+    key = "Environment=SHIFTLEAD_HOME="
+    home = next((ln.removeprefix(key).strip() for ln in text.splitlines() if ln.startswith(key)), None)
+    return Path(home or str(paths.DEFAULT_HOME)).expanduser().resolve()
+
+
 def unit_text(
     name: str,
     *,

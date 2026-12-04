@@ -327,7 +327,7 @@ from sessionorc.store import (
     SessionStore,
     UsageStore,
 )
-from sessionorc.tmux import ARG_LIMIT, DuplicateSession, Tmux, TmuxError
+from sessionorc.tmux import ARG_LIMIT, DuplicateSession, ServerRefused, Tmux, TmuxError
 
 
 def _window_bound(value: Any, name: str) -> datetime | None:
@@ -716,6 +716,10 @@ class HostAgent(
         self._id_host_dirty = False  # counts moved since the last write; the tick writes them
         self.identity_tally: dict[str, int] = defaultdict(int)
         self.tmux = tmux or Tmux()
+        # the installed home's tmux unit (§4.1, TD-2514): where it is installed, the default socket's server is the
+        # unit's alone; a named socket (a scratch home, a test) is never the unit's. Tests point it away.
+        self.tmux_unit_file: Path | None = None if self.tmux.socket_name else Path(identity.TMUX_UNIT_FILE)
+        self._refusal_said: str | None = None  # the tick's last-logged tmux refusal: said once per change (TD-2514)
         self.store = store or SessionStore()
         self.events = events or EventQueue()
         # This host's name (design §4.4a): what `host` on every record holds, and what an address
@@ -1217,7 +1221,10 @@ class HostAgent(
         sock.parent.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(FileNotFoundError):
             sock.unlink()
-        self.tmux.ensure_server()
+        try:
+            self._ensure_server()
+        except ServerRefused as e:  # the agent serves all the same; each create is refused with the reason
+            log.warning("tmux: %s", e)
         if quieted := self.tmux.status_off(naming.PREFIX):  # sessions from before TD-1410 (design §4.6)
             log.info("tmux status bar turned off on %d session(s)", len(quieted))
         if pinned := self.tmux.pin_windows(naming.PREFIX):  # every window pinned at its size (§4.6, TD-1919)
@@ -2013,6 +2020,10 @@ class HostAgent(
                     f"({ARG_LIMIT:,}): put text that long in a file and tell the session to read it "
                     "(design §4.3, TD-068)"
                 )
+        if not (starts or held) and (why := await asyncio.to_thread(self._server_refusal)):
+            # the tmux server's refusal, asked before the worktree, the scratch and the name's holder are touched;
+            # `_start` asks it again (design §4.1, TD-2514)
+            raise RpcError(why)
         made = False  # whether this start created its worktree: the record's `worktree_made` (TD-979)
         if worktree:
             # Design §4.5 New session "new worktree": the checkout is the repo, the session runs in
@@ -2212,6 +2223,9 @@ class HostAgent(
                     break
                 except DuplicateSession:
                     taken.add(sid)  # design §4.1: handle tmux's own verdict, not just our check
+                except ServerRefused as e:  # met at the start, past the check above: no pane was made (TD-2514)
+                    self._guard_killed_pane(sid)
+                    raise RpcError(str(e)) from None
                 except asyncio.CancelledError:
                     # the start's thread runs on after a cancel: its pane would come up with no record, so wait
                     # for it and take a pane it brought up with it, `_starting` held until the kill has landed;
@@ -2672,10 +2686,14 @@ class HostAgent(
         self, dir: str, name: str, repo: str | None = None, host: str | None = None
     ) -> dict[str, Any]:
         """What §4.1's name rule would do to this name, without doing it: the New session form's
-        check as you type, and the note `ao new` prints (design §4.5a, TD-030 step 4)."""
+        check as you type, and the note `ao new` prints (design §4.5a, TD-030 step 4). `refused` carries the tmux
+        server's refusal while a start here would meet it (§4.1, TD-2514), so a team's start asks it before it
+        closes anything."""
         if host and host != self.host:
             raise RpcError(f"{host} is not this host ({self.host}): a name is checked on the host it would run on")
         verdict, _ = await self._name_verdict(Path(dir).expanduser(), repo, name)
+        if why := await asyncio.to_thread(self._server_refusal):
+            verdict = {**verdict, "refused": why}
         return verdict
 
     async def _name_verdict(
@@ -3049,10 +3067,71 @@ class HostAgent(
             log.warning("create %s: start hooks: %s", name, e)
             return ""
 
+    def _ensure_server(self) -> bool:
+        """The tmux server a start runs in (design §4.1). Where the home's tmux unit is installed, the unit's alone:
+        none is started, so a create while the unit is down, or while a server outside it holds the default
+        socket, is refused with the reason (TD-2514); elsewhere one is started if none runs. True where the unit is
+        installed: the start's `new-session` then starts no server either (`no_start`)."""
+        unit = self.tmux_unit_file
+        if unit is None or not unit.exists():
+            self.tmux.ensure_server()
+            return False
+        if why := self._server_refusal():
+            raise ServerRefused(why)
+        self.tmux.ensure_server(start=False)
+        return True
+
+    def _new_session(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], **kw: Any) -> None:
+        """`_ensure_server`, then the session: where the unit is installed `new-session` runs under `tmux -N`, so a
+        unit's server gone between the two makes no server outside it, and the start is refused in the refusal's
+        words (§4.1, TD-2514)."""
+        installed = self._ensure_server()
+        try:
+            self.tmux.new_session(sid, cwd, argv, env, no_start=installed, **kw)
+        except ServerRefused as e:
+            raise ServerRefused(self._server_refusal() or str(e)) from None
+
+    def _server_refusal(self) -> str | None:
+        """Why a start here would be refused by `_ensure_server`, read and starting nothing (design §4.1,
+        TD-2514): None where the home's tmux unit is not installed, or where its own server answers. Asked before
+        anything is touched — a create's worktree and name, a restart's close — so a refusal loses nothing."""
+        unit = self.tmux_unit_file
+        if unit is None or not unit.exists():
+            return None
+        pid = self.tmux.server_pid()
+        return identity.server_refusal(pid, self.proc.cgroup(pid) if pid else None)
+
+    async def _start_refused(self, s: Session) -> bool:
+        """The tick's test before a close made to restart `s`, before a replay and before the line that says one is
+        made (design §4.1, TD-2514): a member of this host whose start would be refused is left as it is — running,
+        or closed for a retry — with no `restarts` entry, so it counts toward no ceiling, and is taken again once
+        the server is the unit's."""
+        if s.host != self.host:
+            return False
+        return bool(await self._tick_refusal())
+
+    async def _team_refused(self, replays: list[Session]) -> str | None:
+        """A team start's test (a schedule's at a reset, rule 8's), asked before anything is written (design §4.1,
+        TD-2514): the refusal where any record it would replay here makes a pane — an unattended seat is written
+        held, with none — else None. The whole start then waits, as for a link that is down."""
+        if not any(r.host == self.host and not (r.seat and r.unattended) for r in replays):
+            return None
+        return await self._tick_refusal()
+
+    async def _tick_refusal(self) -> str | None:
+        """`_server_refusal` for the tick, logged once per change rather than on every tick it lasts (TD-2514)."""
+        why = await asyncio.to_thread(self._server_refusal)
+        if why != self._refusal_said:
+            if why:
+                log.warning("tmux: no session is started or restarted until the server is the unit's: %s", why)
+            else:
+                log.info("tmux: the server is the unit's again: held starts and restarts are taken")
+            self._refusal_said = why
+        return why
+
     def _start(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], run_log: Path) -> None:
-        self.tmux.ensure_server()
         grid = settings_mod.terminal_grid(settings_mod.load())  # read at each start (§5, TD-1919)
-        self.tmux.new_session(sid, cwd, argv, env, logfile=run_log, grid=grid)  # log from the first byte (invariant 3)
+        self._new_session(sid, cwd, argv, env, logfile=run_log, grid=grid)  # log from the first byte (invariant 3)
         self._pane_cgroup(sid)
 
     def _kill_unrecorded_pane(self, sid: str) -> None:
@@ -3477,6 +3556,9 @@ class HostAgent(
             log.info("%s: the person cleared its fill ceiling — rule 3 fills it when it is due", self._address(s))
             return self._view(s)
         read = await self._refill_prompt(s, params, entry)  # before the close: a read that raises touches nothing
+        if s.host == self.host and (why := await asyncio.to_thread(self._server_refusal)):
+            # before the close: a start the server would refuse leaves the session running (§4.1, TD-2514)
+            raise RpcError(f"the restart of {s.name} was not made: {why} — it is {s.state}, nothing touched")
         if s.state == "idle":  # a restart keeps the worktree: the new run takes up its directory and branch
             if s.host == self.host:
                 # its own close marks no run ended (§4.9), and leaves the debt for the run it carries on to (§4.9a)
@@ -4601,11 +4683,8 @@ class HostAgent(
         return await asyncio.to_thread(home_call(FLOW).checked, name, doc, version)
 
     def _start_tools(self, sid: str, cwd: Path, env: dict[str, str]) -> None:
-        self.tmux.ensure_server()
         grid = settings_mod.terminal_grid(settings_mod.load())  # pinned as a session is (§4.6, TD-1919)
-        self.tmux.new_session(
-            sid, cwd, None, env, grid=grid
-        )  # no logfile: a tools shell has no run log (§9 invariant 3)
+        self._new_session(sid, cwd, None, env, grid=grid)  # no logfile: a tools shell has no run log (§9 invariant 3)
         self._pane_cgroup(sid)
 
     async def rpc_transcript(

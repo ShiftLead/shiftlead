@@ -1549,6 +1549,8 @@ class TickMixin:
             self._save(s)
             await self._push_changes()
             return
+        if await self._start_refused(s):
+            return  # nothing replayed, nothing counted: taken again once the server is the unit's (§4.1, TD-2514)
         log.info("%s exited on its own with nothing declared: restarting it (%d in the window)", s.id, len(recent) + 1)
         await self._replay(s, "crash", keep_mail=True)
 
@@ -1621,6 +1623,8 @@ class TickMixin:
             return False
         if s.host != self.host and s.host not in self._link_muxes:
             return False  # its link is down: left as it is, looked at again next tick (§4.4a)
+        if await self._start_refused(s):
+            return retry  # nothing closed, nothing counted: taken again once the server is the unit's (TD-2514)
         last = s.restarts[-1] if s.restarts and isinstance(s.restarts[-1], dict) else {}
         recent = agent_common._counted(s.restarts, now)
         # a record a lost-brief replay made, marked again; a failed close's entry, with its `error`, is retried
@@ -1715,6 +1719,8 @@ class TickMixin:
             self._save(s)
             await self._push_changes()
             return
+        if await self._start_refused(s):
+            return  # left scheduled, no try counted: started once the server is the unit's (§4.1, TD-2514)
         log.info("%s: its start time %s has come — starting it", s.id, s.start_at)
         await self._replay(s, "start", start_of=s.id)
 
@@ -1766,6 +1772,8 @@ class TickMixin:
             self._save(s)
             await self._push_changes()
             return
+        if await self._start_refused(s):
+            return  # before the close: the member runs on, nothing counted (§4.1, TD-2514)
         log.info("%s wants another run and its work is pushed: restarting it", s.id)
         # the member's own why (*context bound*) kept on the entry, for rule 9's note (§4.9a, TD-468), and
         # the mark's `pushed` sha, which leaves the entry out of `RESTART_CEILING`'s count (TD-1900)
@@ -1957,6 +1965,8 @@ class TickMixin:
                 self._save(s)
                 await self._push_changes()
             return
+        if await self._start_refused(s):
+            return  # before the close: the member runs on, nothing counted (§4.1, TD-2514)
         log.info("%s: its %s changed and it is idle with its work pushed: restarting it", s.id, why)
         if s.state == "idle":
             try:
@@ -1993,6 +2003,8 @@ class TickMixin:
             return False
         if self._profile_gated(s.profile, now, s.team) or self._just_restarted(s, now) or self._window_full(s, now):
             return False
+        if await self._start_refused(s):
+            return False  # rung as today: a close now would lose it (§4.1, TD-2514)
         log.info("%s: idle %sh with %d tokens: restarting it on its brief rather than ringing", s.id, *lapsed.values())
         try:
             await self._close(s.id, closer={"by": "tick", "why": "cache"}, reap=False, keep_debt=True)  # keeps it
@@ -3089,7 +3101,7 @@ class TickMixin:
             rec.pop("schedule_next", None)  # acted on below; the next reading names the next reset
         if due is None or _instant(rec.get("schedule_fired")) == due:
             return None
-        held = bool(nxt.get("held")) and due == upcoming  # a reset already held for a link is never late
+        held = bool(nxt.get("held")) and due == upcoming  # a reset already held (a link, the tmux server) is never late
         if now - due > SCHEDULE_LATE and not held:
             log.info("schedule: %s's reset %s passed %s ago: counted, nothing started", team, _iso_of(due), now - due)
             rec["schedule_fired"] = _iso_of(due)
@@ -3097,10 +3109,12 @@ class TickMixin:
         return due
 
     def _schedule_fired(self, which: dict[str, str], rec: dict[str, Any], due: datetime, how: str) -> None:
-        """What a start at the reset leaves on the team's host record: `started`, `left` or `wait` (a link down)."""
-        if how == "wait":
-            # held for a link: the same reset, next tick, however long the link stays down
-            rec["schedule_next"] = {**which, "at": _iso_of(due), "held": True}
+        """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait — `wait` (a
+        member's node link down) or `wait-tmux` (the tmux server's refusal, §4.1, TD-2514)."""
+        if how in ("wait", "wait-tmux"):
+            # held, with its why: the same reset, next tick, however long the link stays down or the server is not
+            # the unit's; `held` names which, for the starts note (§6 *Schedule*; an older record's `true` is a link)
+            rec["schedule_next"] = {**which, "at": _iso_of(due), "held": "tmux" if how == "wait-tmux" else "link"}
             return
         rec["schedule_fired"] = _iso_of(due)
         if how == "started":
@@ -3109,7 +3123,8 @@ class TickMixin:
     async def _schedule_start(self, team: str, records: list[Session], now: datetime, due: str) -> str:
         """The start at a reset: `started` when records were replayed, `left` when there was nothing to
         start (a live team, one a person stopped, no launch record), `wait` while a member's node link is
-        down (the reset is tried again on the next tick)."""
+        down, `wait-tmux` while the tmux server would refuse its starts here (§4.1, TD-2514) — either wait tries the
+        reset again on the next tick."""
         if work_mod.team_wound_down(records) is None:
             log.info("schedule: %s at the reset %s is live or stopped: left alone", team, due)
             return "left"
@@ -3121,6 +3136,9 @@ class TickMixin:
         if down:
             log.info("schedule: %s waits for the link to %s", team, ", ".join(dict.fromkeys(down)))
             return "wait"
+        if await self._team_refused(replays):
+            # held as for a link: the same reset, next tick, never counted late, nothing written (§4.1, TD-2514)
+            return "wait-tmux"
         at = now_iso()
         about = {"start": at, "of": len(replays)}
         log.info("schedule: starting %s at the reset %s (%d records)", team, due, len(replays))
@@ -3541,6 +3559,9 @@ class TickMixin:
             )
             if down:  # the whole team waits for them, looked at again next tick (§4.4a); `host` for an older page
                 held = {"why": "link", "host": down[0], "hosts": down}
+            elif await self._team_refused(replays):
+                # before `work_started` is written: a start the tmux server refuses is no start (§4.1, TD-2514)
+                held = {"why": "tmux"}
         if held is not None:
             return {**bare, "held": held}
         ids = list(dict.fromkeys(i for got in (mark.get("members") or {}).values() for i in got))
@@ -4457,6 +4478,8 @@ class TickMixin:
         handoff — then clear the mark and add the move to `login_moves`. A close or a launch that fails clears the
         mark; after a failed launch the session is ended and its holder lost by §4.9c's own rule, and no crash
         restart applies, since the tick closed it."""
+        if await self._start_refused(s):
+            return  # before the close: it runs on under its login, and the next tick reads it again (TD-2514)
         frm, at = str(s.login), now_iso()
         s.moving = {"at": at, "from": frm, "to": to}
         self._save(s)
@@ -4519,10 +4542,13 @@ class TickMixin:
         call's cause, `filled_for`, TD-410; a login move's handoff, §4.9e); no other replay adds one.
         `held` writes the record alone, `closed` with no pane (`create` with `held`), for rule 3 to
         fill once something is due, and the entry carries `held: true` (rule 8's start of a seat, TD-660).
+        A start the tmux server would refuse here (§4.1, TD-2514) is not attempted: no entry, nothing counted.
         Every caller but a scheduled start (whose `start_of` moves the mail itself) passes `keep_mail`:
         the closed run's mail is the new record's, so a reply to its `ask` still has a thread (TD-352).
         Every entry, a failed one's too, carries `done` and `left` — what the run it replaces reported
         (`agent_common._reported`) — since the new record keeps none of the old one's `progress` (§4.9a, TD-245)."""
+        if not held and await self._start_refused(s):
+            return  # the server's refusal is the home's, not the member's: no entry, no ceiling (§4.1, TD-2514)
         if why in (
             "start",
             "schedule",
@@ -5170,6 +5196,8 @@ class TickMixin:
         on_login = await self._builtin_login(s)
         if on_login is None:
             return  # no login of its set's list can run it now: `unfillable` says why (§4.9d)
+        if await self._start_refused(s):
+            return  # left closed and due, no fill counted: filled once the server is the unit's (§4.1, TD-2514)
         log.info("%s: the seat is due (%s) — filling it", s.id, (s.seat_due or {}).get("by"))
         seat = s.seat or {}
         tagged = bool(seat.get("tags")) and (s.seat_due or {}).get("by") == "tag"

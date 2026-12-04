@@ -399,7 +399,8 @@ class SettingsMixin:
         """When a team's schedule next fires (§4.7 `ao schedule`, §4.5a *starts* note, TD-133): the
         upcoming reset the tick last read for this rule (`schedule_next` on the home's host record), else
         the reset in the profile's reading while it is ahead — `{at}`, with `held` while a passed reset
-        waits for a node's link; `{at: None}` when nothing is known to wait for."""
+        waits, its why: `link` for a node's link, `tmux` for the tmux server's unit (§4.1, TD-2514); `{at: None}`
+        when nothing is known to wait for."""
         if not isinstance(rule, dict) or not rule.get("window"):
             return {"at": None}
         login = None
@@ -427,7 +428,9 @@ class SettingsMixin:
         which = {"login": login, "window": rule["window"]} if login else {k: rule.get(k) for k in ("profile", "window")}
         same = isinstance(nxt, dict) and all(nxt.get(k) == v for k, v in which.items())
         if same and (at := utc(nxt.get("at"))) is not None:
-            return {"at": said(at), **({"held": True} if nxt.get("held") else {})}
+            # `held` the wait's why, `link` or `tmux` (§6 *Schedule*, TD-2514); an older record's `true` was a link
+            held = nxt.get("held")
+            return {"at": said(at), **({"held": "tmux" if held == "tmux" else "link"} if held else {})}
         if login:
             at = self._login_resets(login, rule["window"])
             return {"at": said(at.replace(microsecond=0))} if at is not None and at > now else {"at": None}

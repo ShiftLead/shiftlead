@@ -1181,6 +1181,10 @@ def start(
         for x in plan.launches
         if x.name not in busy_ids
     }
+    # the tmux server's refusal on the host it starts on (§4.1, TD-2514), asked with the names and before a concluded
+    # team's sessions are closed, so a refused Start leaves the team as it stood
+    if refused := next((str(v["refused"]) for v in verdicts.values() if v.get("refused")), None):
+        raise teams.TeamError(f"team {name} was not started — nothing closed or created: {refused}")
     held = [v for v in verdicts.values() if v.get("verdict") in ("live", "suspended")]
     # Only when a name is held: a concluded team's declared sessions hold its members' names, so a
     # concluded team whose names are all free would be one whose definition renamed every member.

@@ -134,8 +134,18 @@ def _build(version: str, promote: dict[str, Any] | None, ahead: dict[str, Any], 
 def tmux(r: dict[str, Any]) -> list[dict[str, Any]]:
     """The server against the one the agent first read, and where it runs (§4.1)."""
     pid = r.get("pid")
+    unit = "shiftlead-tmux.service"
     if not pid:
+        if r.get("unit"):  # installed and down: the host agent starts no server outside it (§4.1, TD-2514)
+            text = f"tmux — no server: its unit {unit} is down (`sudo systemctl start {unit}`)"
+            return [_row("tmux", LACKING, text, tmux=r)]
         return [_row("tmux", LACKING, "tmux — no server", tmux=r)]
+    if r.get("unit") and r.get("runs") != "system":
+        text = (
+            f"tmux — a server outside its unit holds the default socket: pid {pid}, cgroup "
+            f"{r.get('cgroup') or 'unreadable'}; creates are refused until it ends and {unit} starts"
+        )
+        return [_row("tmux", LACKING, text, tmux=r)]
     if r.get("replaced"):
         was = (r.get("first") or {}).get("pid")
         text = f"tmux — server replaced under the agent: was {was}, now {pid} (restart the host agent)"
