@@ -2228,7 +2228,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   snoozable through the row's own Snooze ▾, as any counted row is. The note is sent whatever the
   snooze, since it is the one word that outlives the row. With `auto: false` the row
   is under *Needs you* already, and nothing is added.
-  **The newest green commit** (TD-2400; Paul, 2026-11-28). Where the repo sets `precheck`, `auto` promotes
+  **The newest green commit** (TD-2400; Paul, 2026-11-28; *designed, not built*: TD-2405, the page side TD-2406 —
+  today no file is kept, the reading carries no `green` and `promote` takes no `green`). Where the repo sets `precheck`, `auto` promotes
   main's head only once the home's own precheck on that head is green, and a run takes minutes: while merges
   land faster than that, each green verdict lands on a commit main has already moved past (on 2026-11-28 the
   precheck on main took 335–423 s a commit, the team merged every one to ten minutes, and `auto` did not
@@ -2820,7 +2821,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     run's verdict is read once on the commit it ran on, and only a person's press promotes a commit behind
     main's head (*The newest green commit*) — and never cuts `PROMOTE_MAX_WAIT` short: while merges land faster than a run takes, the head
     never carries a status, the row says *prechecking*, and the person's press is the way through — of main's
-    head, or of the newest commit a run passed (*The newest green commit*, TD-2400).
+    head, or of the newest commit a run passed (*The newest green commit*, TD-2400; that press is designed, not built:
+    TD-2405).
     It runs on the home's machine beside the sessions' own `precheck.py --pr` runs, which it does not
     count: its load is one suite at a time per repo.
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone
