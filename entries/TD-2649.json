@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2649",
+ "holder": null,
  "branch": "design-td-2649",
  "pr": 5266,
  "entered_at": "2026-12-04T08:09:36Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "2207f4ad2fdeb625dac9cc854c320c984299a493",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "2207f4ad2fdeb625dac9cc854c320c984299a493",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:09:36Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 2207f4ad2. Ready. Goal 13 holds against the code: nothing in src/ refuses a start on volatile; an unreachable volatile card sorts with idle (cards.py); containers.decide leaves a non-running volatile container and still starts a missing agent; the local vscode://file link follows local: for this host's own directories (uiconf.editor_link, cards.record_editor); a team's host never changes (4.9d, teamstore.SET_KEYS). No other design text claims the refusal. One minor finding, not blocking, also raised by both earlier reads: goal 13 and the synopsis rest the no-refusal on the host picked at + New team, but a team moved at the cut-over got its host from its definition, place:, or by default the home (4.9d, 4.9); the history line already says so.",
+   "by": "ao-shiftlead-fact-check-td-2649",
+   "to": "merge",
+   "head": "2207f4ad2fdeb625dac9cc854c320c984299a493",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2649",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:10:51Z",
+    "ended": "2026-12-04T08:12:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 491158,
+      "cache_write": 88746,
+      "input": 14,
+      "output": 4411,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4974
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:12:30Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-2649": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2207f4ad2fdeb625dac9cc854c320c984299a493",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
