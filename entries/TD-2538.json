@@ -2,17 +2,17 @@
  "id": "TD-2538",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2538",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2538",
  "pr": 5263,
- "entered_at": "2026-12-04T06:33:32Z",
+ "entered_at": "2026-12-04T07:22:10Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -103,6 +103,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T06:33:32Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "review findings 1-8 of c95fbaf2f answered at 7f7389bad (PR comment lists each); precheck green on the head; test_mail::test_a_steer_is_an_ask_for_every_other_rule failed once (IndexError), passed alone and on re-run",
+   "by": "ao-shiftlead-build-td-2538",
+   "to": "review",
+   "head": "7f7389badaaec792d60a9e23700acc95c477ea36",
+   "run": {
+    "session": "ao-shiftlead-build-td-2538",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T06:48:29Z",
+    "ended": "2026-12-04T07:22:10Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 5170772,
+      "cache_write": 112319,
+      "input": 98,
+      "output": 20929,
+      "turns": 48,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3516
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 128,
+      "output": 21829,
+      "cache_read": 6508887,
+      "cache_write": 114748,
+      "turns": 60,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6569
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:22:10Z"
   }
  ],
  "intent": null,
