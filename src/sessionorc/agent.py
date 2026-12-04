@@ -1184,6 +1184,7 @@ class HostAgent(
         self._suites_default = suites_mod.default()
         self._suites_written: int | None = None
         self._suites_failed: int | None = None
+        self._suites_lock = threading.Lock()  # the tick's thread and a Save's: one writer at a time
         self._evict_lock = asyncio.Lock()
         # the record the eviction is closing, across its close's await, so no send chooses it (§4.9 *The choice is
         # one step*, TD-1547); and each held extra a send is filling, until its record stands (`_send_fill`)

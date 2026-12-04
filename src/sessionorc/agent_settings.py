@@ -73,8 +73,11 @@ class SettingsMixin:
         """Write the number to the slots' `limit` file where it moved since the last write or the file is gone, as
         nothing else writes it: at the agent's first tick, on a Save, a hand edit read on a tick, and a tick that
         finds the file gone. A directory that cannot be written is one log line per number, and the holders read
-        their own default."""
-        n, _ = self._suites_wanted(doc)
+        their own default. One writer at a time: a tick that read the old setting never writes over a Save's."""
+        with self._suites_lock:
+            self._suites_write(self._suites_wanted(doc)[0])  # read inside the lock, so the newest setting wins
+
+    def _suites_write(self, n: int) -> None:
         if n == self._suites_written and suites_mod.read_limit() == n:
             return
         try:
