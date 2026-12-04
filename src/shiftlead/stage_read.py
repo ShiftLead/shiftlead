@@ -454,6 +454,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         flow_current=flow.flow_current,
         nothing_to_read=nothing_to_read_on(live, f.doc, forge.head, f.read_at, f.files, f.protected),
         holder=holder_on(f.session, f.tid, f.now, open_ask=f.open_ask) if live.get("holder") else None,
-        work=EntryWork("none"),
+        # a record naming no pull request reads the forge's find, which reconcile writes on it (TD-2643)
+        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, f.rows, held=f.held),
         **common,
     )

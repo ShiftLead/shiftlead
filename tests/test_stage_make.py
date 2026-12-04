@@ -1276,3 +1276,18 @@ def test_a_start_that_never_took_spends_no_offer_once_a_stage_and_ends_its_sessi
     got = act_on(store, Reading(holder=stuck, may_start=True))
     assert got.made and got.end == "s2"
     assert store.entry(TID)["offers"] == 2
+
+
+def test_a_found_pull_request_is_written_and_an_offer_after_the_loss_carries_it(store):
+    """TD-2643's *Done when*: a record whose holder opened a PR names it and its branch, and the session offered the
+    entry again is started on them."""
+    put(store, holder="s1", offers=1)
+    work = EntryWork("wait", {"number": 5127, "branch": "build-td-7"})
+    got = act_on(store, Reading(work=work, holder=Holder(ended=True), may_start=True, within_size=True))
+    assert got.made and got.end is None
+    record = store.entry(TID)
+    assert (record["branch"], record["pr"], record["holder"], record["stage"]) == ("build-td-7", 5127, "s1", "build")
+    lost = Reading(pr_state="open", holder=Holder(ended=True), may_start=True, within_size=True)
+    assert act_on(store, lost).made  # offer again: the holder cleared, the offer counted
+    got, started, _ = offer_it(store, replace(READY, pr_state="open"))
+    assert got.made and started == [("build", Work(TID, "build-td-7", 5127))]
