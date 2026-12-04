@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2540",
+ "holder": null,
  "branch": "build-td-2540",
  "pr": 5267,
  "entered_at": "2026-12-04T08:41:29Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "bd2ce4e76a574b13e3115c4de1fb668222fbffc3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "bd2ce4e76a574b13e3115c4de1fb668222fbffc3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:41:29Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship. Read at bd2ce4e76 by refs (no code run; cadence/precheck is green on this head). Done-when is met: after the cut-over a started switched team is read against its repo key with no live session (agent_tick._balance_switched), the stage pass's over_line reads that mark from the same host record (stage_pass holds_new, itself tested in test_stage_pass), and design and code agree on review (the move drops it, the tick, the team page and ao team balance ignore a hand-written one). The new tests fail without the change: the first asserts a mark that _balance_mark never wrote with no member. Design text in \u00a74.5a, \u00a74.9d and \u00a76 matches the code, including stopped teams, who is told, and the card and ao team list. Two findings, neither blocking, both confirmed in the code. 1. src/shiftlead/cli.py:3260 and :3272 (cmd_team_balance): for a switched team (repo is not None) the lines still say 'its members claim whatever the numbers' and 'its members take no new claim until it clears'; the PR reworded the system notes and the card tooltip for what the mark does after the cut-over but not this verb. Fix: branch on repo is not None ('no new entry is offered to it until it clears'). 2. A Start can reach one stage pass before its mark. A stopped team carries no mark, and the mark is computed only in _balance_marks at the top of the tick (agent_tick.py:576). The stage pass is a detached task created at :581 that copies the host record's teams only after an awaited settings read (agent_stage.py:286-287), so (a) a person's Start (rpc_team_mark) landing during the tick's awaits, and (b) a scheduled Start, which _schedule_switched writes at :3076 from _schedules at :612, later in the same tick, can both be seen by that pass as started with no mark, and a team over its line is offered new entries once. The next tick marks it and the pass runs once a minute, so the window is one pass. Fix: compute the switched team's mark where the started mark is written (rpc_team_mark, _schedule_switched), or have the stage pass take its copy only after a balance pass that saw the team started.",
+   "by": "ao-shiftlead-protected-read-td-2540",
+   "to": "merge",
+   "head": "bd2ce4e76a574b13e3115c4de1fb668222fbffc3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2540",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:42:21Z",
+    "ended": "2026-12-04T08:45:31Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1102642,
+      "cache_write": 132688,
+      "input": 22,
+      "output": 9219,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3906
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:45:31Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2540": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bd2ce4e76a574b13e3115c4de1fb668222fbffc3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
