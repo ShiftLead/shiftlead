@@ -2,17 +2,17 @@
  "id": "TD-2584",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2584",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2584",
  "pr": 5363,
- "entered_at": "2026-12-04T23:11:38Z",
+ "entered_at": "2026-12-04T23:14:15Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b74d1f44037cb29b7054d368ea4b9ca30a8f8b86",
+   "head": "871ad204e4952d4929ac3753c5002075ba62ca01",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T23:11:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 871ad204e. The Queue chips, the Queue's team per repo, the Repo page and the picker work for a team on this host (196 tests in the switched-defs, repo-page, inbox-ledger, queue and teams suites pass). BLOCKING 1. The start-on-work press and New session's Team picker ignore a switched team's host (teams.<team>.host, which + New team writes and may be a node). /api/ledger/start (ui/app.py ~4402-4147 block) skips the other-host check when the team has no definition (t is None), and neither switched_teams() nor repo_teams reads a host. Probe in a clone: sam-grind switched on repo samscrape with host laptop; pressing Start session on TD-9 answered ok and called create on this host's checkout with team=sam-grind, and teams_for_form listed it with host kmaster. The \u00a74.5a row says a team on another host does not cross the link and lands on the form, and before this PR this case did land on the form. Carry the setting's host to the UI (the settings answer gives only name to repo), refuse the press into the form with '<team> runs on <host>', give the picker that host and its checkout (a defined team switched to another host has the same gap, since t.host is the file's), and add a test. NOT BLOCKING 2. Board rows still name definitions' teams only: repo_boards (ui/app.py ~737, used by board_all) takes no switched read, so a repo's board rows in the Inbox carry no settings-only team and its team pick does not narrow to them, while Done when says named wherever a repo's team is asked and the entry is archived Resolved. Fix it, or say so in \u00a74.9d and file it. 3. teams_for_form's 'said.get(t.name) or t.repo' (a defined team moved by its setting) has no test: the picker test uses a settings-only team alone, so reverting that expression passes it, against 'a test holds each reader changed'.",
+   "by": "ao-shiftlead-review-td-2584",
+   "to": "build",
+   "head": "871ad204e4952d4929ac3753c5002075ba62ca01",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2584",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T23:11:46Z",
+    "ended": "2026-12-04T23:14:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1039248,
+      "cache_write": 112721,
+      "input": 22,
+      "output": 7901,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7378
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 70,
+      "output": 32799,
+      "cache_read": 4230262,
+      "cache_write": 313011,
+      "turns": 35,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4262
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T23:14:15Z"
   }
  ],
  "intent": null,
