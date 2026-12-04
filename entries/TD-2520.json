@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2520",
+ "holder": null,
  "branch": "build-td-2520",
  "pr": 5248,
  "entered_at": "2026-12-04T05:23:44Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "41291e1b55a5a62ca410cca4c00dc55c1ea64c41",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "41291e1b55a5a62ca410cca4c00dc55c1ea64c41",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,35 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:23:44Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 41291e1b5. Ready: all five places (act_gate docstring and comment, ALL_GRANTS comment, DIRECTOR_GRANT comment, skill.md, techlead-context 3) state permit's decide as design 4.8 Grants and 9 invariant 11 do, and each claim is borne out by the code: by_permit and the unattended/interactive refusals in act_gate, permit_repo_refusal (builtin prompts, own repo) and the required reason in sessionorc/agent.py _gate, the grant written on a prompts seat in stage_seats.py. skill.md's needs-you row, Never line and allow|deny line agree with the exception; 125 lines. The tests read the new wording and would fail without it. No behaviour change; merge with main is clean; cadence/precheck green on this head. 1 non-blocking (the same the review stage raised): skill.md says permit may allow or deny any unattended session's prompt, while the home refuses its allow of a prompt kept for the person (a deny stands); the refusal is explicit and briefs/director.md says so, so it ships as is.",
+   "by": "ao-shiftlead-protected-read-td-2520",
+   "to": "merge",
+   "head": "41291e1b55a5a62ca410cca4c00dc55c1ea64c41",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2520",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:24:13Z",
+    "ended": "2026-12-04T05:25:24Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:25:24Z"
   }
  ],
  "intent": null,
@@ -240,5 +274,10 @@
   "ao-shiftlead-protected-read-td-2520": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "41291e1b55a5a62ca410cca4c00dc55c1ea64c41",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
