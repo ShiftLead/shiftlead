@@ -471,6 +471,48 @@ async def test_a_refused_member_is_neither_nudged_nor_told_of_its_lane_while_the
 # -- the notes (slice 3) ----------------------------------------------------------------------------
 
 
+async def test_a_started_switched_team_with_no_live_session_is_held_over_its_line(agent, tmp_path):
+    """Design §6 *Balance*, after the cut-over; §4.9d *Holds new work* (TD-2540): a switched team is read against its
+    `repo` key with no live session, so a started team over its line is offered no new entry (`over_line`, which the
+    stage pass reads); its `review` line is not read; the person alone is told, and told of the clearing."""
+    from shiftlead.stage_fetch import over_line
+
+    await park_ticks(agent)
+    root = str(tmp_path / "repo")
+    agent._repos[root] = {"name": "shiftlead", **_prs(9)}
+    teams = {"db": {"repo": "shiftlead", "host": agent.host, "balance": {"prs": 8}}}
+    settings_mod.save({"cut_over": "2026-12-01", "teams": teams})
+    agent._host_rec["teams"] = {"db": {"started": {"since": NOW.isoformat(), "by": "person"}}}
+    now = datetime.now(UTC)
+
+    await agent._balance_marks(now)
+    assert "balance" not in agent._host_rec["teams"]["db"], "before the cut-over: no live member, no mark"
+    agent._first_shape_off = True
+    await agent._balance_marks(now)
+    mark = agent._host_rec["teams"]["db"]["balance"]
+    assert mark["repo"] == root and mark["crossed"] == [{"line": "prs", "value": 9, "limit": 8}]
+    assert over_line(agent._host_rec["teams"], "db")
+    (told,) = _system(agent.person_inbox)
+    assert told.startswith("db is over its line")
+
+    agent._repos[root] = {"name": "shiftlead", **_prs(8)}
+    await agent._balance_marks(now + timedelta(minutes=30))
+    assert not over_line(agent._host_rec["teams"], "db") and "started" in agent._host_rec["teams"]["db"]
+    assert _system(agent.person_inbox)[-1].startswith("db is under its line again")
+
+    # a `review` line written by hand is not read: a queue past its bound crosses nothing, and alone it is no line
+    teams["db"]["balance"] = {"review": True}
+    settings_mod.save({"cut_over": "2026-12-01", "teams": teams})
+    await agent._balance_marks(now + timedelta(hours=1))
+    assert not over_line(agent._host_rec["teams"], "db")
+
+    # a `repo` the registry does not list crosses nothing
+    teams["db"] = {"repo": "elsewhere", "host": agent.host, "balance": {"prs": 1}}
+    settings_mod.save({"cut_over": "2026-12-01", "teams": teams})
+    await agent._balance_marks(now + timedelta(hours=2))
+    assert not over_line(agent._host_rec["teams"], "db")
+
+
 def _system(entries) -> list[str]:
     return [e.text for e in entries if e.from_ == "system"]
 

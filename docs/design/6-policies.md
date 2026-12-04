@@ -3375,7 +3375,11 @@ teams:
   lines for each team that has the key, the team's repo being the registry root its live
   members' records name (`repo`) — one, since a team works one repo (§4.9, TD-722), and read off
   the records because the home reads no definition. A team with no live member
-  is not read, and a mark it carried goes: there is nobody to refuse. A team whose live members
+  is not read, and a mark it carried goes: there is nobody to refuse. **A switched team is the
+  exception after the cut-over** (TD-2540): its repo is its `repo` key, the registry root of that name,
+  and it is read with or without a live session, since what the mark holds back is the home's offer
+  (§4.9d *Holds new work*) and a started team waiting for work holds none; its `review` line is not
+  read, and a `repo` the registry does not list crosses nothing. A team whose live members
   name no registry root has no repo to read, so `prs` and `oldest` cross nothing for it and only
   `review` can mark it (with `repo` empty) — never *cannot be told*, which would keep a mark
   standing for as long as the repo stays out of the registry. A crossing writes **`balance:
@@ -3434,7 +3438,8 @@ teams:
   `clear`, when the last note was sent, the mark's `since`), so a restart of the home tells nothing
   twice; it goes ten minutes after a clearing, and at once when the team has no live member — a
   team that wound down loses its mark with nobody to tell, and neither the manager nor the person
-  is sent a clearing. The manager is the controller the team's unattended, non-seat members share,
+  is sent a clearing. A switched team's mark outlives its sessions (*Who reads it*), so it is told with
+  none: the person alone, where no manager is read from its records (TD-2540). The manager is the controller the team's unattended, non-seat members share,
   read from those that control no teammate, each address in the home's form (a node's member's is
   `id@host`); a team a person leads has none, and only the person is told. No team holds
   another (§4.9, TD-722), so this reading is one layer deep: a team in which a member leads members of its
