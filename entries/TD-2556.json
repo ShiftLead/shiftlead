@@ -2,22 +2,29 @@
  "id": "TD-2556",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2556",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2556-readme-opening",
  "pr": 5293,
- "entered_at": "2026-12-04T10:41:09Z",
+ "entered_at": "2026-12-04T10:42:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "573aa3aa5dad21f310c98abf141ef0552af2b94a",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T10:41:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready: the opening names only the adapters in pyproject.toml (Claude Code, Gemini, Grok) and shells; command buttons and run windows are said to be planned, as \u00a77 phases 3 and 4 say not built; precheck green on 573aa3aa5. One non-blocking nit, older wording: README.md's 'read and drive any of them in an embedded terminal' across 'one or more hosts' is wider than \u00a77 phase 2, where no terminal reaches a machine node's session (container nodes and this host do).",
+   "by": "ao-shiftlead-review-td-2556",
+   "to": "protected-read",
+   "head": "573aa3aa5dad21f310c98abf141ef0552af2b94a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2556",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T10:41:44Z",
+    "ended": "2026-12-04T10:42:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 21235,
+      "cache_write": 36449,
+      "input": 2,
+      "output": 328,
+      "turns": 1,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1533
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T10:42:30Z"
   }
  ],
  "intent": null,
