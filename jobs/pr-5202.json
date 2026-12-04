@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5202",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-04T00:01:08.860918+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-300's until 2026-12-04 gate is gone from main: #5211 re-gated it to until 2026-12-18 while this lift was open",
+   "by": "ao-shiftlead-job-pr-5202",
+   "to": "closed",
+   "head": "96869bc0781cfb844d429a4389077a3b4f3009b1",
+   "at": "2026-12-04T00:32:50Z"
+  }
+ ],
+ "closed_at": "2026-12-04T00:32:50Z",
+ "closed_holder": "ao-shiftlead-job-pr-5202"
 }
