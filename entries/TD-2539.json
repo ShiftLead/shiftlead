@@ -2,17 +2,18 @@
  "id": "TD-2539",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2539",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2539",
  "pr": 5268,
- "entered_at": "2026-12-04T09:06:39Z",
+ "entered_at": "2026-12-04T09:10:21Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "147903b7f336a7556f258bdfa6eb3efc53fbc4c6",
+   "head": "3bd3b2fc680fb23764b413a79dcc8f811bba5905",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -309,6 +310,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:06:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3bd3b2fc680fb23764b413a79dcc8f811bba5905. The three findings of the review at 147903b are addressed, the branch merges cleanly with main, and 245 targeted tests (stuck, stage tick, job tick, job pass, pass agent) pass at this head. Two minor findings, neither blocking. 1. stage_tick._jobs: when org() fails (an org.yml that does not load), read is None, so started is empty and board_waits reads {why: no_team} for every open line with no holder: the person is told 'no team of <repo> is started' while a team is marked started. Keeping the last reading (no waits) there, or a reason naming the org file, would be true. 2. A repo that switched teams name is read for rule 13 only through the job pass, which job_readings and rows_of skip while its pull request reading is missing or failed. So its newly decided lines, and after a host agent restart all of them, are not reported while that lasts, even with every team stopped; the unteamed path was cured of this (board_orders) but this one was not, and 4.9e's 'a pass that could not read the job records keeping the last' does not say it.",
+   "by": "ao-shiftlead-review-td-2539",
+   "to": "protected-read",
+   "head": "3bd3b2fc680fb23764b413a79dcc8f811bba5905",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2539",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:07:41Z",
+    "ended": "2026-12-04T09:10:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 884969,
+      "cache_write": 123047,
+      "input": 20,
+      "output": 6518,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7344
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 60,
+      "output": 28487,
+      "cache_read": 3631622,
+      "cache_write": 309649,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2499
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:10:21Z"
   }
  ],
  "intent": null,
