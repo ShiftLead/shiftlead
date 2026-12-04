@@ -2,19 +2,20 @@
  "id": "TD-2644",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2644",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2644",
  "pr": 5241,
- "entered_at": "2026-12-04T05:50:52Z",
+ "entered_at": "2026-12-04T05:53:24Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -286,6 +292,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:50:52Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at bb1ac13604f07bf57613240fe23fa46f365fab86. The what-is-built claims checked against src hold: settings keeps director level and groom only, nothing acts on groom, ao prefs has no subcommand, ALL_GRANTS has no work, the clone reading never fetches. BLOCKING 1: docs/design/4.5a-controls.md, row 'Inbox row: passed up': the new '(Designed, not built, TD-663: no reply carries remember yet, so what follows is the design.)' also covers the sentences after Remember this, and those are built: the line keyed on passed_up with recommend, the passer's name, 'suggested by <passer>' (templates/inbox_row.html, macros answers and recommends). Mark only the Remember this sentence, e.g. put the mark inside or right after it and drop 'so what follows is the design'. MINOR 2: the PR conflicts with origin/main (c5c7c3e4e) in 4.5a-controls.md: rebase keeping main's 'Queue page: filters, find' row and this PR's three director rows. MINOR 3: 4.9-org-team-project.md line 110, 'a proposal waiting at the home is state', has no mark (TD-663's Location names this passage): add 'designed, not built: TD-663'. MINOR 4: 4.8-capabilities-roles.md line 629 lists Accept (prefs_accept, unbuilt, TD-663) among today's readers with no repo: mark or drop it. MINOR 5: 4.4-host-agent.md 'A delegated answer', new words '\u00a74.9b adds it once ledgerboard TD-132's build is released': that build is already vendored here (ledgerboard v3.4, TD-1939), so say only that the decide delegation is not built; 4.9b's older 'waits on the build' sentence is stale the same way.",
+   "by": "ao-shiftlead-fact-check-td-2644",
+   "to": "design",
+   "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2644",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:51:27Z",
+    "ended": "2026-12-04T05:53:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1523575,
+      "cache_write": 146293,
+      "input": 26,
+      "output": 10168,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9916
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:53:24Z"
   }
  ],
  "intent": null,
