@@ -12,8 +12,9 @@ import time
 from pathlib import Path
 
 import pytest
+from conftest import park_ticks
 
-from sessionorc import hosts, scratch
+from sessionorc import hosts, paths, scratch
 from sessionorc.agent import HostAgent
 from sessionorc.models import Session
 from shiftlead.ui import settings_page
@@ -128,6 +129,58 @@ def test_part_4_releases_a_quiet_copy_through_the_link_and_the_pressure_pass_lea
     assert scratch.release_copies(root, home, [], now) == []
     twin_copies = scratch.parent(copies) / path.name / scratch.COPIES_DIR
     assert not copy.exists() and list(twin_copies.iterdir()) == []
+
+
+@pytest.mark.integration
+async def test_a_created_run_s_twin_takes_its_id_and_a_restart_keeps_it_followed(agent, short, tmp_path, monkeypatch):
+    """Review of #5357, finding 1: a new run's twin is made before the run has an id, so the create writes the id
+    into the twin's `owner.json` with the scratch's; part 4 follows the link, and a restart that keeps the scratch
+    (a new id, or the same) keeps it followed."""
+    await park_ticks(agent)
+    monkeypatch.setattr(hosts, "DEFAULT_SCRATCH_ROOT", str(short / "r"))
+    monkeypatch.setattr(hosts, "DEFAULT_COPIES_ROOT", str(short / "c"))
+    monkeypatch.setattr(scratch, "held_paths", lambda proc="/proc": set())
+    first = await agent.rpc_create(name="w", dir=str(tmp_path), adapter="shell")
+    path = Path(agent.sessions[first["id"]].scratch)
+    twin = scratch.parent(short / "c") / path.name
+    want = {"id": first["id"], "home": str(paths.home())}
+    assert scratch.owner(path) == want and scratch.owner(twin) == want
+    assert scratch._copies(path) == twin / scratch.COPIES_DIR
+    copy = path / scratch.COPIES_DIR / "review"
+    copy.mkdir()
+    (copy / "a.py").write_text("x")
+    (path / scratch.COPIES_DIR / ".gone-old").mkdir()  # a seat's own release, finished by the next pass
+    now = time.time() + 3 * DAY
+    assert scratch.release_copies(str(short / "r"), str(paths.home()), [], now) == []
+    assert list((twin / scratch.COPIES_DIR).iterdir()) == []
+    await agent.rpc_kill(first["id"])
+    params = {"name": "w", "dir": str(tmp_path), "adapter": "shell", "scratch": str(path)}
+    again = (await agent._act({"rpc": "create", "params": params, "caller": None}))["result"]
+    assert agent.sessions[again["id"]].scratch == str(path)
+    want = {"id": again["id"], "home": str(paths.home())}
+    assert scratch.owner(path) == want and scratch.owner(twin) == want
+    assert scratch._copies(path) == twin / scratch.COPIES_DIR
+    await agent.rpc_kill(again["id"])
+
+
+@pytest.mark.unit
+def test_part_4_reads_directories_change_times_never_a_hardlinked_file_s(short):
+    """Review of #5357, finding 2: a local `git clone` hardlinks the store's objects, so a later clone moves the change
+    time of those files in every earlier clone; part 4 reads change times on directories only (§4.6 part 4)."""
+    copy = short / "copy"
+    (copy / "objects").mkdir(parents=True)
+    obj = copy / "objects" / "ab"
+    obj.write_text("x")
+    _old(copy, 3 * DAY)
+    mid = time.time()
+    time.sleep(0.05)
+    (short / "later").mkdir()
+    os.link(obj, short / "later" / "ab")  # the next clone of the same store: `obj`'s link count, so its ctime, moves
+    q = 1000.0
+    assert scratch._quiet_reading(copy, mid + q, q, changed=True) == "written"  # what the old reading gave
+    assert scratch._copy_reading(copy, mid + q, q, None, lambda: set()) == "take"
+    (copy / "objects" / "cd").mkdir()  # a directory made in the copy is a write it reads
+    assert scratch._copy_reading(copy, mid + q, q, None, lambda: set()) == "written"
 
 
 @pytest.mark.unit

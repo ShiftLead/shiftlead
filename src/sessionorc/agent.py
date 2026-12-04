@@ -2260,7 +2260,8 @@ class HostAgent(
             self._starting.add(sid)
             try:
                 if run_scratch:  # whose it is: the id this run took, which a kept one's last run may not have had
-                    await asyncio.to_thread(scratch_mod.write_owner, run_scratch, sid, paths.home())
+                    # and its twin's on disk, which the link is followed by (§4.6 *A seat's copies lie on disk*)
+                    await asyncio.to_thread(scratch_mod.write_run_owner, run_scratch, sid, paths.home())
                 s = Session(
                     id=sid,
                     name=shown,

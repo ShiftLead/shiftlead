@@ -13,8 +13,9 @@ socket, as `tests/conftest.py`'s fixture does, so the home, the server and the p
 as one.
 A SIGKILL of the script cannot tear down: its two children, its tmux server (`tmux -L ao-look-…`) and
 its `aolook-*` home (under `$SHIFTLEAD_SCRATCH/copies/`, on disk, where your run has it, else under
-`$SHIFTLEAD_SCRATCH`, else `/tmp`) are then left for you to remove, or to the sweep of your run's copies or scratch
-(design §4.6 *A seat's copies lie on disk*, *A session's scratch*).
+`$SHIFTLEAD_SCRATCH`, else `/tmp`) are then left for you to remove: the sweep of your run's copies or scratch keeps
+the home, since its fixture repo holds a local commit with no remote, which reads as git work (design §4.6 *A seat's
+copies lie on disk*, *A session's scratch*); on disk, it at least takes no memory.
 
     pdm run python scripts/look_home.py            # prints `look home: http://127.0.0.1:<port>/`
     pdm run python scripts/look_home.py --port 8799 --sessions 0

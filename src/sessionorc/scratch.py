@@ -823,17 +823,28 @@ def _run_over(run: Path) -> bool:
         return False
 
 
-def _quiet_reading(path: Path, now: float, quiet_s: float, changed: bool = False, walk_s: float | None = None) -> str:
+def _quiet_reading(
+    path: Path,
+    now: float,
+    quiet_s: float,
+    changed: bool = False,
+    walk_s: float | None = None,
+    dirs_changed: bool = False,
+) -> str:
     """`quiet` where nothing under `path` was written for `quiet_s`, each time read by `_written_at`; `cut` where the
     walk passed its bound (`walk_s`, else `diskbook.WALK_S`); `written` otherwise, an entry that cannot be read
     included. `changed` also reads each entry's change time, which a copy or a move into the tree cannot set back
-    (§4.6 *tool temp*)."""
+    (§4.6 *tool temp*); `dirs_changed` reads only each directory's (part 4 of *A live seat's rebuildable copies*),
+    since a file's change time moves with its link count, which each `git clone` that hardlinks the same objects
+    bumps in every earlier clone (TD-2626)."""
     cut = now - quiet_s
     limit = diskbook.deadline() if walk_s is None else time.monotonic() + walk_s
 
     def at(st: os.stat_result) -> float:
         written = _written_at(st.st_mtime, now)
-        return max(written, st.st_ctime) if changed else written
+        if changed or (dirs_changed and stat.S_ISDIR(st.st_mode)):
+            return max(written, st.st_ctime)
+        return written
 
     try:
         if at(path.lstat()) > cut:
@@ -1142,6 +1153,17 @@ def link_copies(scratch_path: str | Path, copies_root: str | Path, record: str, 
     return str(target)
 
 
+def write_run_owner(scratch_path: str | Path, record: str, home: str | Path) -> None:
+    """Write whose a run's scratch is, once its id is known, and the same into its twin's `owner.json` where its
+    `copies` is the host agent's link (§4.6 *A seat's copies lie on disk*, TD-2626): the link is read before the
+    scratch's owner changes, while the twin's still equals it, so part 4 and the twin sweep go on following it."""
+    path = Path(scratch_path)
+    target = _linked_twin(path, path / COPIES_DIR)
+    write_owner(path, record, home)
+    if target is not None:
+        write_owner(target.parent, record, home)
+
+
 def twin_named(
     named: dict[str, tuple[str, float | None]], copies_root: str | Path
 ) -> dict[str, tuple[str, float | None]]:
@@ -1215,7 +1237,7 @@ def _copy_reading(
     """`take` where a copy may go; `written` where something under it was written within `quiet_s`, by modification
     and directory change times; else why it is kept: the walk cut short, a process in it, `/proc` unreadable, git
     work."""
-    reading = _quiet_reading(path, now_s, quiet_s, changed=True, walk_s=walk_s)
+    reading = _quiet_reading(path, now_s, quiet_s, walk_s=walk_s, dirs_changed=True)
     if reading == "cut":
         return WALK_CUT
     if reading != "quiet":
