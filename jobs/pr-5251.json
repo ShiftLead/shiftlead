@@ -5,17 +5,17 @@
  "object": "5251",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-5251",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
- "entered_at": "2026-12-04T12:52:12Z",
+ "entered_at": "2026-12-04T13:09:18Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -43,6 +43,15 @@
    "to": "build",
    "head": "63bbb6c35e39fc95ad72e13d02ee79ef3bec41f1",
    "at": "2026-12-04T12:52:12Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Review findings fixed at 5463e3049: the no-stage rule is marked interim and held in TD-2869 for Paul; the primer note's claim and the stale memory lines are corrected; PR body updated; precheck green.",
+   "by": "ao-shiftlead-job-pr-5251",
+   "to": "review",
+   "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
+   "at": "2026-12-04T13:09:18Z"
   }
  ],
  "closed_at": null
