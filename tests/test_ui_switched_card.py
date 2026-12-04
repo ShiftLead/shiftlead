@@ -139,3 +139,15 @@ def test_before_the_cut_over_or_with_no_marks_the_card_is_as_it_was():
     assert one(live(), None)["run"] is None and acts(one(live(), None)) == set()
     uiconf.set_read({"cut_over": None, "switched_teams": {"lb-grind": "ledgerboard"}})
     assert uiconf.switched_teams() == {} and acts(one(live(), STARTED)) == set()
+
+
+def test_a_started_switched_team_with_no_live_session_draws_its_over_its_line_note():
+    """§4.5a team card **over its line** note, §4.9d *Holds new work* (TD-2540): a switched team's mark stands with no
+    live session, so its card draws it then, with the switched meaning in its tooltip; a stopped one draws none."""
+    mark = {"since": "", "repo": "", "crossed": [{"line": "prs", "value": 9, "limit": 8}]}
+    gone = [sess("ao-b", "b", team="lb-grind", state="exited")]
+    g = [g for g in team_groups(gone, (), team_marks=STARTED, balance={"lb-grind": mark}) if g["team"] == "lb-grind"][0]
+    assert g["balance_note"] == "over its line: 9 open PRs, line 8"
+    assert 'title="no new entry is offered to it until it clears · Settings"' in head(g)
+    g = [g for g in team_groups(gone, (), team_marks=STOPPED, balance={"lb-grind": mark}) if g["team"] == "lb-grind"][0]
+    assert g["balance_note"] == "" and "overline" not in head(g)

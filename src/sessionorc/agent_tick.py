@@ -5823,8 +5823,9 @@ class TickMixin:
         and the reader's queue on its seats, and its mark — `balance: {since, repo, crossed}` on the
         home's `host` record under the team's name — is written, kept (its `since` with it) or removed.
         A reading that cannot be told leaves the mark as it stands; a team with no key, or with no live
-        member, has none. After the cut-over a switched team is read against its `repo` key with or
-        without a live session, and without the `review` line (§4.9d *Holds new work*, TD-2540). A change
+        member, has none. After the cut-over a switched team is read against its `repo` key while it is
+        started, with or without a live session, and without the `review` line; a stopped one has none
+        (§4.9d *Holds new work*, TD-2540). A change
         is saved, and pushed as a `repos` event for each repo it touches; one team's surprise costs that
         team's reading this tick, never another's or the save."""
         teams = self._host_rec.setdefault("teams", {})
@@ -5849,15 +5850,17 @@ class TickMixin:
                 members = live.get(team) or []
                 bal = (settings.get(team) or {}).get("balance")
                 repo = str(((doc.get("teams") or {}).get(team) or {}).get("repo") or "").strip()
-                if self._first_shape_off and repo:
-                    new = self._balance_switched(old, bal, repo, now)
+                switched = bool(self._first_shape_off and repo)
+                started = teamstore.started(teams, team)
+                if switched:
+                    new = self._balance_switched(old, bal, repo, now) if started else None
                 else:
                     new = self._balance_mark(old, bal, members, now)
                 if new is ...:
                     continue  # could not look: the mark stands as it was, or stays absent
                 if new is None:
                     self._balance_ring(team)
-                told = self._balance_tell(team, rec, new, members, now, switched=bool(self._first_shape_off and repo))
+                told = self._balance_tell(team, rec, new, members, now, switched=switched, started=started)
                 if new == old and not told:
                     continue
                 dirty = True
@@ -5889,6 +5892,7 @@ class TickMixin:
         members: list[Session],
         now: datetime,
         switched: bool = False,
+        started: bool = True,
     ) -> bool:
         """Design §6 *Balance*, *Who is told*: one `system` note to the team's manager and one to the
         person on a crossing, and the same pair when it clears. What was last told is kept on the team's
@@ -5896,9 +5900,10 @@ class TickMixin:
         tells nothing twice; a crossing inside `FLAP` of the last note waits until it is that far from
         it, so a mark that comes and goes tells one pair. A team that wound down loses its mark with
         nobody to tell, and its memory with it; a switched team's mark outlives its sessions, so it is told
-        with none, the person alone where no manager is read from them (TD-2540). True when `rec` changed."""
+        with none, the person alone where no manager is read from them, in its own words, while it is started; one
+        that stopped loses its mark told nothing, as a team that wound down does (TD-2540). True when `rec` changed."""
         told = rec.get("balance_told") if isinstance(rec.get("balance_told"), dict) else {}
-        if not members and not switched:
+        if (not members and not switched) or (switched and not started):
             return rec.pop("balance_told", None) is not None
         at = _parse(told["at"]) if told.get("at") else None  # when the last note was sent, either kind
         sent = now.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")  # the tick's clock
@@ -5906,11 +5911,11 @@ class TickMixin:
             if told.get("state") == "over" or (at is not None and now - at < balance_mod.FLAP):
                 return False
             text, told = (
-                balance_mod.crossing(team, mark),
+                balance_mod.crossing(team, mark, switched),
                 {"state": "over", "at": sent, "since": mark.get("since")},
             )
         elif told.get("state") == "over":
-            text, told = balance_mod.clearing(team, told), {**told, "state": "clear", "at": sent}
+            text, told = balance_mod.clearing(team, told, switched), {**told, "state": "clear", "at": sent}
         elif told and (at is None or now - at >= balance_mod.FLAP):
             return rec.pop("balance_told", None) is not None  # the flap window is over: nothing left to hold
         else:

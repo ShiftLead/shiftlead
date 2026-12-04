@@ -109,7 +109,7 @@
 {% for x in g.scaling %}<div class="meta scaleline" title="{{ x.name }} runs {{ x.size }} at its size and up to {{ x.max }} with the work; {{ x.live }} extra{{ '' if x.live == 1 else 's' }} live (design §4.9 Scaling with the work)">{{ x.range }}{% if x.last %} · {{ x.last }}{% endif %}</div>{% endfor %}
 {#- design §4.5a team card **over its line** note (§6 *Balance*, TD-239): the home's mark in its own numbers,
     amber, display only — the line is moved on the Settings page #}
-{% if g.balance_note %}<div class="meta overline" title="its members take no new claim until it clears · Settings">{{ g.balance_note }}</div>{% endif %}
+{% if g.balance_note %}<div class="meta overline" title="{{ 'no new entry is offered to it until it clears' if g.balance_switched else 'its members take no new claim until it clears' }} · Settings">{{ g.balance_note }}</div>{% endif %}
 {#- design §4.5a team card **stops** note (§6 *Team stop time*, TD-337): a live team's own stop time,
     `teams.<team>.until`, by the card's stops formatter — once here, and on a member's compact line
     only where its own differs; display only, the time is moved on the Settings page #}
