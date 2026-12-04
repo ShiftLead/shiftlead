@@ -2,22 +2,29 @@
  "id": "TD-2604",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2604",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2604",
  "pr": 5362,
- "entered_at": "2026-12-04T22:13:34Z",
+ "entered_at": "2026-12-04T22:19:06Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0fa66d09f8ad456701ae62b1802e545476e35382",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T22:13:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "SHIP at 0fa66d09f. Each Done-when line is met after the cut-over, and before it the changed paths behave as on main. 257 tests in the related files passed in a clone; cadence/precheck is green. Three findings, none blocking. (1) Design lags the code: orgcheck.team_lacks drops the 'need a team, and no team of the repo has a techlead seat' lack after the cut-over, but docs/design/4.4-host-agent.md ('Where no team of the repo has a techlead seat') and 4.7-cli.md (ao org check's lacks) still state it with no 'before the cut-over'. (2) ui/common.teams_view reads the marker fresh from the file but the switched teams from uiconf's last settings read, so a UI with no settings read yet (started while the host agent is down) can draw 'Teams: none yet' on a home that has teams. (3) Test gap: cmd_repo passing the marker to _repo_line (cli.py) has no test, since the new test calls _repo_line(r, True) directly; dropping that wiring would not fail it, and 'ao repo --json keeps no_lane: []' is not asserted through ao repo.",
+   "by": "ao-shiftlead-review-td-2604",
+   "to": "protected-read",
+   "head": "0fa66d09f8ad456701ae62b1802e545476e35382",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2604",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T22:14:40Z",
+    "ended": "2026-12-04T22:19:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2791676,
+      "cache_write": 187399,
+      "input": 40,
+      "output": 17863,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4866
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T22:19:06Z"
   }
  ],
  "intent": null,
