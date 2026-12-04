@@ -2,22 +2,29 @@
  "id": "TD-2621",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2621",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2621",
  "pr": 5215,
- "entered_at": "2026-12-04T02:39:04Z",
+ "entered_at": "2026-12-04T02:44:03Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "bb0781c7846eb8f9df4d67b18550c9d1dd250679",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -77,6 +84,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T02:39:04Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5215 at bb0781c7. The entry's Done-when is covered (report, page, acts, check before launch, no window pin, five builds with Part of). Two cases are left out and want a design change; one minor. 1. BLOCKING: the cure is wrong for a list login that is not signed in (or \"name its account\"). tools.py _login_tree adds no account entry for such a login (`if key is None or st == \"not_signed_in\": continue`), so teamstore.login_rows gives it models [] and offers() is False. Where no signed-in login shares its account, the team reads cannot run, not waits, and \u00a74.9d \"The cure is named in the same line\" falls to \"add a login whose account offers <model>\" (a pin on it is not named either). The person only needs to sign in or name the account. This is the normal state of a login `ao host up` has just provisioned on a container node (\u00a74.4a: \"not signed in\"), and with the new pre-launch check the home now sends nothing for it. No ending in \u00a74.9d or TD-2770 covers it, and no Done-when would catch it. Change: say the line's ending for such a list login (on a node, sign in inside: ao login shell <name>; or Name its account) in place of \"add a login\", with a Done-when line in TD-2770; or say why it stays. 2. BLOCKING: \"+ Add login\" from the home with no folder loses the sign-in on a container node. \u00a74.2b \"A node's logins\" and TD-2768 make \"a new folder beside the node's tool default\" (adapter new_home: ~/.claude-<name>, ~/.gemini-<name>, ~/.config/grok-<name>). Only /shiftlead is the node's volume (containers.py sets SHIFTLEAD_HOME alone, not HOME; \u00a74.4a: everything of the node's lives under /shiftlead so nothing depends on the image's $HOME; provisioning uses /shiftlead/profiles/<name>). `ao host rebuild` removes the container, while logins.yml survives on the volume, naming a folder that is gone. Change: on a container node the default folder is /shiftlead/profiles/<name> (or a folder is required, said), in the design and TD-2768. 3. Minor: \u00a74.2b \"A login changes account\" still reads \"the move is the home's alone, since the reserves are its settings.yml (*Not here*)\", but this diff removes the sentence about the reserve from \u00a74.2b \"Not here\", so the pointer leads nowhere. Point it at \"A node's logins\" or drop it.",
+   "by": "ao-shiftlead-first-read-td-2621",
+   "to": "design",
+   "head": "bb0781c7846eb8f9df4d67b18550c9d1dd250679",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2621",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T02:39:55Z",
+    "ended": "2026-12-04T02:44:03Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2385027,
+      "cache_write": 213474,
+      "input": 32,
+      "output": 22461,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5556
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T02:44:03Z"
   }
  ],
  "intent": null,
