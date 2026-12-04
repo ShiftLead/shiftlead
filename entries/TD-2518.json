@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2518",
+ "holder": null,
  "branch": "build-td-2518",
  "pr": 5245,
  "entered_at": "2026-12-04T04:54:32Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "82e7ad6d5132a34b7760e9a3700654e30ad397bb",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "82e7ad6d5132a34b7760e9a3700654e30ad397bb",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T04:54:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 82e7ad6d5. The status read is the only writer of git/files/cwd_root on a record and now passes by one closed while git ran; a read starting after the close already skipped it. The changed test fails without the two-line fix (git None -> 1 dirty, files [] -> scratch, the same two fields as #5038) and passes with it; test_close_reap, test_recent_files, test_record_cwd, test_history, test_ledger pass (81). Design 4.2 and the history line match the code; the ledger's 2026-12-04 is the helper's UTC day.",
+   "by": "ao-shiftlead-protected-read-td-2518",
+   "to": "merge",
+   "head": "82e7ad6d5132a34b7760e9a3700654e30ad397bb",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2518",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T04:55:41Z",
+    "ended": "2026-12-04T04:57:58Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 369175,
+      "cache_write": 58169,
+      "input": 12,
+      "output": 4839,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4977
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T04:57:58Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2518": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "82e7ad6d5132a34b7760e9a3700654e30ad397bb",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
