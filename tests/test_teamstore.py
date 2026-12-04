@@ -663,6 +663,34 @@ def test_a_launch_the_node_takes_removes_the_marks_naming_its_model_alone(agent,
     asyncio.run(go())
 
 
+def test_a_changed_list_ends_the_holds_of_its_team_or_its_sets_seats_alone():
+    """TD-2582: a settings write that changes a team's list, or a built-in set's, ends that owner's holds on every node
+    and model, so a login the person added is tried at once; another team's and an unchanged set's stay."""
+    holds = ts.NODE_HOLDS
+    for owner in (
+        ts.team_owner("a"),
+        ts.team_owner("b"),
+        ts.seat_owner("default", "sweeper"),
+        ts.seat_owner("c", "sweeper"),
+    ):
+        holds.refuse(owner, "n", "opus", "w")
+        holds.refuse(owner, "m", "sonnet", "w")
+    before = {
+        "teams": {"a": {"logins": ["x"]}, "b": {"logins": ["y"]}},
+        "builtins": {"default": {"logins": ["x"]}, "c": {"logins": ["z"]}},
+    }
+    after = {
+        "teams": {"a": {"logins": ["x", "w"]}, "b": {"logins": ["y"]}},
+        "builtins": {"default": {"logins": []}, "c": {"logins": ["z"]}},
+    }
+    gone = ts.drop_changed_holds(before, after)
+    assert sorted(gone) == [ts.seat_owner("default", "sweeper"), ts.team_owner("a")]
+    assert holds.held(ts.team_owner("a"), "n", "opus") is None and holds.held(ts.team_owner("a"), "m", "sonnet") is None
+    assert holds.held(ts.team_owner("b"), "n", "opus") == "w" and holds.held(
+        ts.seat_owner("c", "sweeper"), "m", "sonnet"
+    )
+
+
 def test_a_nodes_pick_waits_on_a_usable_login_whose_model_table_was_not_read(agent, monkeypatch):
     """TD-2582: a node's own pick refuses as *no login usable*, a wait, where a usable login of the list has not had
     its account's models read; *no login offers <model>* only once they are read and offer none."""

@@ -699,8 +699,10 @@ class SettingsMixin:
         return out
 
     async def _team_store_saved(self, before: dict[str, Any], doc: dict[str, Any]) -> None:
-        """A team-store write's tail, as `set_settings`': the file, the nodes' replica, and a detached commit."""
+        """A team-store write's tail, as `set_settings`': the file, the nodes' replica, and a detached commit. A team's
+        or a set's changed list ends the holds a node's refusal left on it (TD-2582)."""
         settings_mod.save(doc)
+        teamstore.drop_changed_holds(before, doc)
         await self._push_settings()
         task = asyncio.create_task(self._commit_defs(defs.settings_message(before, doc), ("settings.yml",)))
         self._bg.add(task)

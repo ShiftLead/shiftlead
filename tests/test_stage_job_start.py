@@ -374,13 +374,19 @@ def test_a_nodes_refusal_of_a_job_starts_nothing_and_none_offering_holds_the_sea
 
 
 def test_a_job_whose_seats_model_is_held_on_a_node_makes_no_call_until_a_launch_there_ends_it(world, monkeypatch):
-    """TD-2582: while the hold stands the job is refused with the node's words and no call is made; a launch the node
-    takes ends it, and the set's mark naming that model is removed."""
+    """TD-2582: while the hold stands the job is refused with the node's words and nothing is asked past the started
+    mark; a launch the node takes ends it, and the set's mark naming that model is removed."""
     org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
     owner = teamstore.seat_owner("c", "board-answers")
     teamstore.NODE_HOLDS.refuse(owner, "n", "sonnet", "the node's words")
+
+    def only_the_mark(method, **_kw):
+        assert method == "host", f"{method} asked while held"
+        return {}
+
     with pytest.raises(stage_start.NotStarted, match="the node's words"):
-        stage_start.start(lambda *_a, **_k: pytest.fail("no call while held"), org, team, _job_on_node(world))
+        stage_start.start(only_the_mark, org, team, _job_on_node(world))
     teamstore.NODE_HOLDS.clear(owner, "n", "sonnet")
     teamstore.NODE_HOLDS.refuse(owner, "n", "sonnet", "words", now=datetime(2020, 1, 1, tzinfo=UTC))
     made_, calls = _start_job(world, monkeypatch, _set_shown(), _job_on_node(world))

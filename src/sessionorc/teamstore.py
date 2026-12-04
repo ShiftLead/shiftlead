@@ -433,6 +433,14 @@ class NodeHolds:
             hold = self._held[(owner, host, model)] = Hold(words, n, when + span)
             return hold
 
+    def drop(self, owner: str) -> int:
+        """End every hold of `owner` on every node and model: its list changed, so the node is asked afresh."""
+        with self._lock:
+            gone = [k for k in self._held if k[0] == owner]
+            for k in gone:
+                del self._held[k]
+            return len(gone)
+
     def clear(self, owner: str, host: str, model: str) -> bool:
         """End the hold: the node took a launch on `model`. Whether one stood."""
         with self._lock:
@@ -450,6 +458,35 @@ def team_owner(team: str) -> str:
 def seat_owner(set_name: str, seat: str) -> str:
     """A built-in set's seat's key in `NODE_HOLDS`."""
     return f"set:{set_name}/{seat}"
+
+
+def drop_changed_holds(before: Mapping[str, Any], doc: Mapping[str, Any]) -> list[str]:
+    """End the holds of each team, and each built-in set's seats, whose login list a settings write changed (or
+    removed), so the node is asked afresh with the new list (TD-2582). The owners whose holds went."""
+    gone: list[str] = []
+
+    def lists(d: Mapping[str, Any], key: str) -> dict[str, Any]:
+        got = d.get(key)
+        return {str(n): (e or {}).get("logins") for n, e in got.items()} if isinstance(got, Mapping) else {}
+
+    old, new = lists(before, "teams"), lists(doc, "teams")
+    for name in old.keys() | new.keys():
+        if old.get(name) != new.get(name) and NODE_HOLDS.drop(team_owner(name)):
+            gone.append(team_owner(name))
+    old, new = lists(before, "builtins"), lists(doc, "builtins")
+    for name in old.keys() | new.keys():
+        if old.get(name) != new.get(name):
+            for seat in builtins_seat_keys():
+                if NODE_HOLDS.drop(seat_owner(name, seat)):
+                    gone.append(seat_owner(name, seat))
+    return gone
+
+
+def builtins_seat_keys() -> tuple[str, ...]:
+    """The built-in seats' keys, read late: `builtinstore` imports this module."""
+    from sessionorc import builtinstore
+
+    return tuple(builtinstore.SEAT_KEYS)
 
 
 def pick(

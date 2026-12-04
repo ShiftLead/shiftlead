@@ -460,7 +460,9 @@ def test_a_refusal_for_one_model_holds_back_that_model_alone_with_no_call_while_
     calls.clear()
     with pytest.raises(stage_start.NotStarted) as again:
         stage_start.start(call, org, team, opus)
-    assert str(again.value) == str(first.value) and calls == [], "held: the same reason, and no call"
+    assert str(again.value) == str(first.value) and [m for m, _ in calls] == ["host"], (
+        "held: the same reason, nothing asked past the started mark"
+    )
     sonnet = replace(opus, model="sonnet")
     assert stage_start.start(call, org, team, sonnet) == {"id": "new"}, "another model is not held"
     assert any(m == "create" and kw["seat_model"] == "sonnet" for m, kw in calls)
