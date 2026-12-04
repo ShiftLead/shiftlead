@@ -548,6 +548,13 @@ class ServeMixin:
                     refused = {"id": req.get("id"), "error": identity.CHECK_FAILED}
             if refused is not None:
                 return refused
+        if (
+            peer is not None
+            and link_host is None
+            and not self.carries_person
+            and (refused := self._no_person(req, f"socket {self.host}")) is not None
+        ):
+            return refused
         resp = await self._dispatch_inner(req, link_host=link_host)
         via_home = resp.pop("_via_home", False)
         caller = req.get("caller")

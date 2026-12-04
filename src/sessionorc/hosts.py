@@ -187,6 +187,17 @@ def nodes() -> dict[str, dict]:
     return {}
 
 
+NO_PERSON = "no person is at {host}: this node carries agents only (design §4.4a)"
+
+
+def node_person(name: str) -> bool:
+    """Whether the home takes a caller-less request from `name`'s link as the person (design §4.4a *A node that
+    carries no person*, TD-2537): false only where the home's own `nodes:` entry says `person: false` — the flag is
+    the home's, so a node cannot grant itself a person. A container entry that says neither is refused by `ao host
+    up`; read here, as every other entry with no `person:` key, it is true."""
+    return nodes().get(name, {}).get("person") is not False
+
+
 # What keeps an unattended dialer from hanging on a prompt, and notices a dead peer within a minute.
 SSH_OPTIONS = ("-T", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3")
 

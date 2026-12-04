@@ -8,6 +8,7 @@ The person's part is one `nodes:` entry in the home's `hosts.yml`:
 nodes:
   contractmatch:
     container: {devcontainer: ~/contractmatch}   # the checkout whose .devcontainer defines the image
+    person: false                                # required: no person at this node (design §4.4a)
     identity: enforce                            # optional: the node's identity mode (design §4.8a)
 ```
 
@@ -107,6 +108,9 @@ class ContainerNode:
     # `identity: off|observe|enforce` (§4.8a): the node's mode, said at the home because the node's
     # `hosts.yml` is rewritten from here on every provision. '' or a word that is no mode = the default.
     identity: str = ""
+    # `person: false|true` (§4.4a *A node that carries no person*): None where the entry says neither, which
+    # `ao host up` refuses; false is written into the node's own `hosts.yml` as `local: {person: false}`
+    person: bool | None = None
 
     @property
     def repo_config(self) -> Path:
@@ -156,6 +160,7 @@ def container_nodes() -> dict[str, ContainerNode]:
                 Path(c["devcontainer"].strip()).expanduser().resolve(),
                 volatile=hosts._flag(flags.get("volatile")),
                 identity=str(flags.get("identity") or "").strip().lower(),
+                person=flags["person"] if isinstance(flags.get("person"), bool) else None,
             )
     return out
 
@@ -721,6 +726,8 @@ def write_node_config(n: ContainerNode) -> dict[str, Any] | None:
     local = {"name": n.name, "vscode_host": n.name}
     if n.identity in identity.MODES:  # a word that is no mode is left out: the node reads its default, never `off`
         local["identity"] = n.identity
+    if n.person is False:  # the node's own first line (§4.4a); the home's check is the one that counts
+        local["person"] = False
     (home_dir / "hosts.yml").write_text(
         yaml.safe_dump(
             {
@@ -886,6 +893,22 @@ def restart_agent(n: ContainerNode, r: Runner, cid: str, user: str) -> None:
     The sessions live in tmux and survive it, as they survive a promote at the home."""
     stop_agent(r, cid, user)
     start_agent(n, r, cid, user)
+
+
+def person_unsaid(name: str) -> str | None:
+    """Why `ao host up|rebuild` refuses `name` (design §4.4a *A node that carries no person*, TD-2537): its container
+    entry says neither `person: false` nor `person: true`. The choice is made once, in the open — `ao host up` brings
+    an entry up and never writes one. The person's command asks; the home's own mending of a node it already runs does
+    not, and reads such an entry as carrying a person. None when the entry says which, or is no container node (the
+    command's own refusal names that)."""
+    n = container_nodes().get(name)
+    if n is None or n.person is not None:
+        return None
+    return (
+        f"{name}'s entry in {hosts.hosts_file()} says neither `person: false` nor `person: true`: say which — "
+        f"`nodes: {{{name}: {{person: false, container: …}}}}` for a node that holds only agents, so a call there "
+        "with no caller is refused rather than taken as you (design §4.4a *A node that carries no person*)"
+    )
 
 
 def host_up(name: str, r: Runner | None = None, *, rebuild: bool = False) -> dict[str, Any]:

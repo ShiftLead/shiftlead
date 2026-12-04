@@ -1,0 +1,109 @@
+"""A node that carries no person (design §4.4a *A node that carries no person*, TD-2537): with `person: false` on a
+node's entry in the home's `hosts.yml` the home refuses every caller-less call from its link — a never-gated read of
+that node's own records aside — and records an identity alarm about no record; the node's own agent refuses the same on
+its own socket when its `hosts.yml` says `local: {person: false}`; and `ao host up` refuses a container entry that says
+neither, and writes `person: false` into the node it brings up."""
+
+from __future__ import annotations
+
+import pytest
+import yaml
+from conftest import park_ticks
+from test_containers import Fake, home  # noqa: F401 — the fixture, by name
+
+from sessionorc import containers, hosts, paths
+from sessionorc.client import AgentError, LocalClient
+from sessionorc.models import Session
+
+NO_PERSON = "no person is at laptop: this node carries agents only (design §4.4a)"
+
+
+def _nodes(text: str) -> None:
+    (paths.home() / "hosts.yml").write_text(f"local:\n  name: kmaster\nnodes:\n{text}")
+
+
+@pytest.mark.unit
+def test_the_flag_is_the_homes_and_only_false_takes_the_person_away(tmp_path, monkeypatch):
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    _nodes("  laptop: {}\n  box: {person: false}\n  odd: {person: 'false'}\n  cm: {container: {devcontainer: /x}}\n")
+    assert hosts.node_person("laptop") and hosts.node_person("odd") and hosts.node_person("cm")
+    assert not hosts.node_person("box")
+
+
+def _record(rid: str) -> dict:
+    return Session(id=rid, name=rid, kind="interactive", adapter="shell", dir="/tmp/x", host="laptop").to_dict()
+
+
+@pytest.mark.integration
+async def test_the_home_refuses_a_caller_less_call_from_a_node_that_carries_no_person(agent):
+    await park_ticks(agent)
+    agent._take_records("laptop", [_record("ao-w")], whole=True)
+    home_rec = Session(id="ao-h", name="h", kind="interactive", adapter="shell", dir="/tmp", host=agent.host)
+    agent.sessions["ao-h"] = home_rec
+    _nodes("  laptop: {person: false}\n")
+    for rpc, params in (
+        ("msg", {"to": "ao-h", "text": "hi"}),
+        ("inbox", {}),
+        ("set_grants", {"id": "ao-w", "add": ["control"]}),
+        ("get", {"id": f"ao-h@{agent.host}"}),  # a read, but of the home's record
+        ("queue", {}),
+    ):
+        got = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": None})
+        assert got.get("error") == NO_PERSON, (rpc, got)
+    # one alarm per method, on the home's own list, about no record — the link is named, nobody is framed
+    alarms = {(a["channel"], a["claimed"], a["rpc"]) for a in agent.identity_alarms}
+    assert ("link laptop", "", "msg") in alarms and ("link laptop", "", "queue") in alarms
+    assert home_rec.identity_alarms == []
+    # a never-gated read of that node's own record is served
+    got = await agent._forwarded("laptop", {"rpc": "get", "params": {"id": "ao-w"}, "caller": None})
+    assert "error" not in got and got["result"]["id"] == "ao-w@laptop", got
+    # a session's call from the same link is that session's, judged by the gates as ever
+    got = await agent._forwarded("laptop", {"rpc": "get", "params": {"id": f"ao-h@{agent.host}"}, "caller": "ao-w"})
+    assert "error" not in got, got
+    # where the home's entry carries a person, the same call is the person's, bound to the node as before
+    _nodes("  laptop: {}\n")
+    got = await agent._forwarded("laptop", {"rpc": "inbox", "params": {}, "caller": None})
+    assert got.get("error") != NO_PERSON
+
+
+@pytest.mark.integration
+async def test_a_node_that_carries_no_person_refuses_a_caller_less_call_on_its_own_socket(agent):
+    await park_ticks(agent)
+    agent.carries_person = False
+    async with LocalClient() as me:  # the pytest process: no pane, no caller
+        with pytest.raises(AgentError, match=f"no person is at {agent.host}"):
+            await me.call("inbox")
+        assert isinstance(await me.call("list"), list)  # a never-gated read is served
+    assert [(a["channel"], a["rpc"]) for a in agent.identity_alarms] == [(f"socket {agent.host}", "inbox")]
+    agent.carries_person = True
+    async with LocalClient() as me:
+        await me.call("inbox")
+
+
+@pytest.mark.unit
+def test_ao_host_up_refuses_a_container_entry_that_does_not_say_whether_a_person_is_there(home, monkeypatch, capsys):  # noqa: F811
+    from shiftlead import cli
+
+    text = (home / "hosts.yml").read_text()
+    (home / "hosts.yml").write_text(text.replace("    person: true\n", ""))
+    touched = []
+    monkeypatch.setattr(containers, "host_up", lambda *a, **k: touched.append(a))
+    monkeypatch.setattr(cli, "call_sync", lambda *a, **k: touched.append(a))
+    for action in ("up", "rebuild"):
+        assert cli.main(["host", action, "contractmatch"]) == 2
+        assert "says neither `person: false` nor `person: true`" in capsys.readouterr().err
+    assert touched == []  # refused before anything ran, a rebuild's clearing of the node too
+    assert containers.person_unsaid("laptop") is None  # a machine's entry is no container's
+    (home / "hosts.yml").write_text(text)
+    assert containers.person_unsaid("contractmatch") is None
+
+
+@pytest.mark.unit
+def test_host_up_writes_person_false_into_the_nodes_own_hosts_yml(home):  # noqa: F811
+    n = containers.node("contractmatch")
+    containers.host_up("contractmatch", Fake())
+    assert "person" not in yaml.safe_load((n.node_dir / "home" / "hosts.yml").read_text())["local"]
+    text = (home / "hosts.yml").read_text()
+    (home / "hosts.yml").write_text(text.replace("person: true", "person: false"))
+    containers.host_up("contractmatch", Fake())
+    assert yaml.safe_load((n.node_dir / "home" / "hosts.yml").read_text())["local"]["person"] is False

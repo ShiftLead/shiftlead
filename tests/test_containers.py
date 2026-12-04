@@ -81,6 +81,7 @@ def home(tmp_path, monkeypatch):
         "  laptop: {volatile: true}   # a machine\n"
         "  contractmatch:\n"
         f"    container: {{devcontainer: {checkout}}}\n"
+        "    person: true\n"
     )
     (h / "profiles.yml").write_text(
         "default: default\nprofiles:\n"

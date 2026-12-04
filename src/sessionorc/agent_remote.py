@@ -17,6 +17,7 @@ from sessionorc import (
     agent_common,
     containers,
     hosts,
+    identity,
     link,
     mail,
     modes,
@@ -122,6 +123,12 @@ class RemoteMixin:
         if rpc == "create":
             p.setdefault("host", host)
         caller = params.get("caller")
+        if caller is None and not hosts.node_person(host):
+            # §4.4a *A node that carries no person* (TD-2537): the home's flag, read from the home's file. A never-gated
+            # read of that node's own records is served; anything else caller-less is refused, with an alarm.
+            own_read = rpc in identity.READS and naming.split_address(str(p.get("id") or ""))[1] == host
+            if not own_read and (refused := self._no_person({"id": 0, "method": rpc}, f"link {host}", host)):
+                return refused
         if caller is None or mail.as_person(self._caller_address(caller, host), self._graph()):
             # A person at a node — or the person's own shell there, read from the home's copy of its
             # record (§4.8 *The person's own shell is the person*, TD-801) — acts only on that node's
@@ -158,6 +165,17 @@ class RemoteMixin:
                 self._forwarded_calls.pop(token, None)
             if not task.done():
                 task.cancel()
+
+    def _no_person(self, req: dict[str, Any], channel: str, host: str | None = None) -> dict[str, Any] | None:
+        """A caller-less request where no person is (design §4.4a *A node that carries no person*): refused, reads
+        aside, with an identity alarm about no record (§4.8a) — at the home for a node's link, and at the node itself
+        on its own socket. None when the request has a caller, or is a never-gated read the caller decides nothing
+        on."""
+        rpc = str(req.get("method") or "")
+        if req.get("caller") is not None or (host is None and rpc in identity.READS):
+            return None
+        self._id_alarm({"channel": channel, "claimed": "", "rpc": rpc}, None)
+        return {"id": req.get("id"), "error": hosts.NO_PERSON.format(host=host or self.host)}
 
     def _cancel_forwarded(self, token: str) -> None:
         task = self._forwarded_calls.pop(str(token), None)
