@@ -36,6 +36,7 @@ from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
 from sessionorc import spend as spend_mod
+from sessionorc import suites as suites_mod
 from sessionorc import usage as usage_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import (
@@ -58,6 +59,50 @@ NODE_FLOWS_WAIT = 20.0  # how long the pick waits for a node to say which repo f
 
 
 class SettingsMixin:
+    # -- suites at once (§6 *Suites at once*, TD-2591) ---------------------------------------------------------------
+
+    def _suites_wanted(self, doc: dict[str, Any] | None = None) -> tuple[int, int | None]:
+        """The number every suite's holder on this host reads, and the setting it came from (None: the host's own,
+        read at the agent's start). The home's setting is for its own host; a node runs its own default."""
+        mine = None
+        if self.mode == "home":
+            mine = settings_mod.suites_set(settings_mod.load() if doc is None else doc, self.host)
+        return (mine or self._suites_default["n"]), mine
+
+    def _suites_keep(self, doc: dict[str, Any] | None = None) -> None:
+        """Write the number to the slots' `limit` file where it moved since the last write or the file is gone, as
+        nothing else writes it: at the agent's first tick, on a Save, a hand edit read on a tick, and a tick that
+        finds the file gone. A directory that cannot be written is one log line per number, and the holders read
+        their own default."""
+        n, _ = self._suites_wanted(doc)
+        if n == self._suites_written and suites_mod.read_limit() == n:
+            return
+        try:
+            path = suites_mod.write_limit(n)
+        except OSError as e:
+            if self._suites_failed != n:
+                self._suites_failed = n
+                log.warning("suites at once: cannot write %s to %s: %s", n, suites_mod.slot_dir(), e)
+            return
+        if self._suites_written != n:
+            log.info("suites at once: %s, written to %s", n, path)
+        self._suites_written, self._suites_failed = n, None
+
+    def _suites_reading(self) -> dict[str, Any]:
+        """The Settings page's and `ao doctor`'s reading: `{host, n, set, default, holders, waiters, dir}`."""
+        n, mine = self._suites_wanted()
+        return {
+            "host": self.host,
+            "home": self.mode == "home",
+            "n": n,
+            "set": mine,
+            "default": self._suites_default,
+            "dir": str(suites_mod.slot_dir()),
+            "written": suites_mod.read_limit(),
+            "holders": suites_mod.holders(),
+            "waiters": suites_mod.waiters(),
+        }
+
     async def rpc_usage_report(self, windows: Any = None, fresh: bool = False, caller: Any = None) -> dict[str, Any]:
         """What a session of the tool was told about its account's limits (§4.4 *Usage, reported
         first and asked for last*, TD-233 slice 2), from its adapter's hook command: `windows`
@@ -316,6 +361,8 @@ class SettingsMixin:
             "director": settings_mod.director(doc),
             "reach": settings_mod.reach(doc),
             "permissions": self._permissions_read(doc),
+            # **suites at once** (§6 *Suites at once*, TD-2591): the number, its default and what holds and waits
+            "suites": await asyncio.to_thread(self._suites_reading),
             "migrate": [],
         }
         if isinstance(profiles, list) and all(isinstance(p, str) for p in profiles):
@@ -525,6 +572,7 @@ class SettingsMixin:
         reach: Any = None,
         caller: Any = None,
         director: dict[str, Any] | None = None,
+        scale: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Write the home's `settings.yml` (design §5, §4.7 `ao gate` / `ao team until` / `ao team
         reserve`, the Settings page; TD-100, TD-146): any subset of its keys, each validated before
@@ -563,15 +611,20 @@ class SettingsMixin:
           cleared; and `repos.<repo>.sweep` turns one repo out of it.
         - `director`: `{level?, groom?}` (§5 `director:`, §4.9b *A level the person sets*, TD-662), a field set to
           None cleared; `repos.<repo>.director: {level}` overrides the level for one repo.
+        - `scale`: `{suites: {<host>: n | None}}` (§5 `scale.suites`, §6 *Suites at once*, TD-2591), a whole number,
+          1 or more, or None for the host's own default; the number is written for every suite's holder at once.
+          `scale.live` is written by hand and `scale.migrated` by the home, so neither is taken here.
 
         `reach` is refused, naming `ao connect`: `set_reach` is the one RPC that writes it (§4.7, TD-648)."""
         agent_common.person_only(caller, "change the settings", "§5 settings.yml", self._graph())
         if reach is not None:
             raise RpcError("set_settings does not write reach: — `ao connect` does, through set_reach (design §4.7)")
-        if all(v is None for v in (reserves, teams, repos, person, usage, notify, settle, spend, sweep, director)):
+        if all(
+            v is None for v in (reserves, teams, repos, person, usage, notify, settle, spend, sweep, director, scale)
+        ):
             raise RpcError(
-                "set_settings needs reserves, teams, repos, person, usage, notify, settle, spend, sweep or director "
-                "(design §5 settings.yml)"
+                "set_settings needs reserves, teams, repos, person, usage, notify, settle, spend, sweep, director "
+                "or scale (design §5 settings.yml)"
             )
         doc = settings_mod.load()
         if (
@@ -666,10 +719,16 @@ class SettingsMixin:
             doc["director"] = self._director_change(doc.get("director"), director)
         if director is not None or repos is not None:
             out["director"] = settings_mod.director(doc)
-        for key in ("teams", "repos", "person", "usage", "notify", "settle", "spend", "sweep", "director"):
+        if scale is not None:
+            doc["scale"] = self._scale_change(doc.get("scale"), scale)
+            out["scale"] = settings_mod.scale(doc)
+        for key in ("teams", "repos", "person", "usage", "notify", "settle", "spend", "sweep", "director", "scale"):
             if key in doc and not doc[key]:
                 doc.pop(key)
         settings_mod.save(doc)
+        if scale is not None:  # every suite's holder reads the new number at once (§6 *Suites at once*)
+            await asyncio.to_thread(self._suites_keep, doc)
+            out["suites"] = await asyncio.to_thread(self._suites_reading)
         if settings_mod.push(doc)["secrets"] != push_secrets:
             self._push_secrets_moved()  # a Save that moves either `secrets` reads the key afresh (§4.10, TD-1304)
         if teams is not None:
@@ -693,6 +752,7 @@ class SettingsMixin:
                 "spend",
                 "sweep",
                 "director",
+                "scale",
             )
             if k in doc
         ]
@@ -1433,6 +1493,36 @@ class SettingsMixin:
             if v is None:
                 kept.pop(k, None)
         return {**kept, **parsed}
+
+    @staticmethod
+    def _scale_change(current: Any, change: Any) -> dict[str, Any]:
+        """`scale` with `change` laid over it: `{suites: {<host>: n | None}}`, a None clearing that host's number."""
+        if not isinstance(change, dict) or not change:
+            raise RpcError("set_settings: scale is {suites: {<host>: n | null}} (design §5 settings.yml)")
+        if unknown := sorted(set(map(str, change)) - {"suites"}):
+            raise RpcError(
+                f"scale: {', '.join(unknown)} is not written here — scale.live by hand, scale.migrated by the home; "
+                "set_settings writes scale.suites (design §5)"
+            )
+        raw = change["suites"]
+        if not isinstance(raw, dict) or not raw:
+            raise RpcError("scale.suites is {<host>: n | null} (design §5 settings.yml)")
+        kept = dict(current) if isinstance(current, dict) else {}
+        per = dict(kept["suites"]) if isinstance(kept.get("suites"), dict) else {}
+        for host, n in raw.items():
+            if n is None:
+                per.pop(str(host), None)
+                continue
+            try:
+                settings_mod.parse_scale({"suites": {host: n}})
+            except ValueError as e:
+                raise RpcError(str(e)) from None
+            per[str(host)] = n
+        if per:
+            kept["suites"] = per
+        else:
+            kept.pop("suites", None)
+        return kept
 
     @staticmethod
     def _director_change(current: Any, director: Any) -> dict[str, Any]:

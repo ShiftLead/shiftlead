@@ -1,6 +1,6 @@
 """`ao doctor`'s verdicts (design §4.7 **`ao doctor`**, TD-465 slice 2): the client's judgement of
 the host agent's `doctor` and `repos` readings, the promote's build line, `ao org check`'s reading
-and, on a node, the client's own `ao` on `PATH` — nine checks, in order, each line in `ao org check`'s
+and, on a node, the client's own `ao` on `PATH` — ten checks, in order, each line in `ao org check`'s
 words (*ok*, *warning*, *lacking*), every lack naming its cure, since the command repairs nothing.
 Pure: the readings come in, the lines go out, so each verdict is tested against a faked reading."""
 
@@ -15,9 +15,10 @@ from typing import Any
 
 from sessionorc import adapters, containers
 from sessionorc import seams as seams_mod
+from sessionorc import suites as suites_mod
 from sessionorc.models import TOLD
 
-CHECKS = ("agent", "tmux", "hooks", "identity", "profiles", "nodes", "org", "repos", "route")
+CHECKS = ("agent", "tmux", "hooks", "identity", "profiles", "nodes", "suites", "org", "repos", "route")
 # the checks that read the home: on a node they say *home only* and count as neither (§4.7) — the
 # build against `main` (the agent line's) and org; the nodes row reads the node's own `ao` there (TD-998)
 HOME_ONLY = frozenset({"org"})
@@ -336,6 +337,26 @@ def _accounts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             )
             out.append(_row("profiles", WARNING, text, account=key, profiles=sorted(profs)))
     return out
+
+
+def suites(reading: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Suites at once (§6 *Suites at once*, TD-2591): the number every suite's holder on this host reads, where it
+    came from, and what runs and waits, the Settings page's own line. A display: *ok* whatever it holds; a
+    `limit` file that does not hold the number (the host agent could not write it) is a warning, since each holder
+    then reads its own default; a host agent that predates the reading is a warning too."""
+    if not isinstance(reading, dict):
+        return [_row("suites", WARNING, "suites — not read: the host agent predates it (the next promote brings it)")]
+    text = f"suites — {suites_mod.line(reading)}"
+    if reading.get("written") != reading.get("n"):
+        return [
+            _row(
+                "suites",
+                WARNING,
+                f"{text} · the limit file in {reading.get('dir')} does not hold it: each holder reads its own default",
+                suites=reading,
+            )
+        ]
+    return [_row("suites", OK, text, suites=reading)]
 
 
 def nodes(

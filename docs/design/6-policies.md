@@ -2677,7 +2677,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
       judges, and the log says *browser half skipped: run scripts/smoke.py --setup*.
-  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04 but for the setting and its page, TD-2591). A host runs at most **N** full test suites at a time.
+  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04; the setting and its page by TD-2591). A host runs at most **N** full test suites at a time.
   A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
   repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
   however it was started (`pytest -n 8` on one file is one). Anything smaller is none. The host agent starts and stops
@@ -2742,7 +2742,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     killed, exit 124, nothing recorded; a nested run and one that opts out are not bounded by it, and a run by hand
     only by pytest's own timeouts.
   - **Where the person sees it.** The Settings page's **Hosts** section: *suites at once*, the number, the default and
-    what it came from, and the holders and waiters as they stand, and `ao doctor` the same line; a repo's row says
+    what it came from, and the holders and waiters as they stand, and `ao doctor`'s **suites** check the same line
+    (§4.7), a warning where the `limit` file does not hold the number; a repo's row says
     *main waits for a suite slot* in place of *prechecking*. A suite's own wait is on its terminal or its log.
   - **Who the killer takes** (TD-2625). The bound makes a full unit rarer; it does not decide who dies when the unit
     still fills. A test worker and a claude session weigh about the same to the kernel's OOM killer (~250–290 MB each),
