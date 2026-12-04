@@ -2,22 +2,29 @@
  "id": "TD-2548",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2548",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2548",
  "pr": 5283,
- "entered_at": "2026-12-04T09:37:47Z",
+ "entered_at": "2026-12-04T09:39:57Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8143c5ccfbde47f7c561cc59ce291981025a059b",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:37:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 8143c5ccf. The entry's Done when is met: \u00a74.4a drops its own list and points at \u00a74.5 row 5 (b) and ending.TICK_WHY; precheck green. 1 finding, not blocking: \u00a74.5's list omits 'its part is over', which TICK_WHY holds and stage_start.finish writes, so the new 'each one listed with its words in \u00a74.5' is not yet true for that one close, and test_exit_words holds TICK_WHY to the code, not \u00a74.5's list (as the PR body and history line suggest). Open entry TD-2612 already tracks adding it.",
+   "by": "ao-shiftlead-review-td-2548",
+   "to": "protected-read",
+   "head": "8143c5ccfbde47f7c561cc59ce291981025a059b",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2548",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:39:01Z",
+    "ended": "2026-12-04T09:39:57Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:39:57Z"
   }
  ],
  "intent": null,
