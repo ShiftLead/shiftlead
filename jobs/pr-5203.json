@@ -10,14 +10,11 @@
  "branch": "lift/TD-706/until-2026-12-04",
  "pr": 5203,
  "entered_at": "2026-12-04T00:47:58Z",
- "counts": {
-  "build:work-pushed": 1,
-  "review:ship": 1
- },
- "moves": 2,
+ "counts": {},
+ "moves": 0,
  "offers": 0,
- "waits": "person",
- "person_line": "def3dfd9",
+ "waits": null,
+ "person_line": null,
  "verdicts": {
   "review": {
    "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
