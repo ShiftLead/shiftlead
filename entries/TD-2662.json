@@ -2,22 +2,29 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2662",
+ "stage": "design",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T11:37:59Z",
+ "entered_at": "2026-12-04T11:41:32Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "97792d15431ca27f2bc43253a9d50cc2a4c5598a",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T11:37:59Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of PR #5300 at 97792d15431ca27f2bc43253a9d50cc2a4c5598a. The core change is sound: BACKUP_MEMBERS and TRACKED_DIRS lack what the entry says, and TD-2865's Fix 1 and 2 fit the code (backup_store walks a directory member; _let_in adds the new ignore lines to an existing tree). 5 findings, 3 blocking. No code or test was run. F1 (blocking) \u00a74.4a *When the home is lost*, \"Restoring\": \"unpack the newest tarball into the home, then start it, and the nodes' replicas bring the records past it as above\". This holds only for records the tarball lacks (adopted whole) and for node-owned fields. For a node record the tarball holds, _take_records (agent_remote.py) calls apply_node (models.py: NODE_OWNED and non-fixed identity only), so the restored, older home-owned fields (controllers, run_until, reports, inbox and so on) stand, and _push_intent then overlays them onto the node's newer replica. Only the grow-only fields merge. \u00a74.4a already says so at the intent push: \"a drifted replica (a home restored from an old store ...) is repaired on the next link\". The home's own host's records have no replica at all. Say what actually comes back: records made since the tarball and what nodes observe; home-owned changes since the tarball are lost. F2 (blocking) The roster. \u00a74.4a now says the backup carries every one of what the person wrote at the home, the roster of repos (\u00a75 *Repos*) among them, and the list names `repos.txt`. \u00a75 *Repos* and hosts.py: `repos_registry:` in hosts.yml names one file in place of the home's, and rpc_add_repo (agent_settings.py) appends there. On such a home the tarball and TD-2865 (literal \"repos.txt\" in BACKUP_MEMBERS) leave the roster out, whether the file is elsewhere under the home or outside it. Either the backup takes the configured registry (design, TD-2865 Fix and a test) or \u00a74.4a says a registry named by repos_registry is not carried. F3 (blocking) \u00a74.4a: \"The rest under the home is state the home writes, never the person, and is gathered again or lost\". Not so. A container node's `nodes/<name>/env` is under the home, written by the person (\u00a74.4a: GitHub token, author name and email, Doppler token; containers.py only reads it), held by no replica, not gathered again, and excluded from the tarball. `switch-over/answers.yml` is under the home, is \"what the person decides\" (\u00a74.9e), and is not carried either. The entry asks which files cannot be rebuilt: name these as the person's and not in the backup (env is written again by hand after a restore), or carry what should be carried, and drop \"never the person\". F4 (non-blocking) \u00a74.9 *What is left at the home has a history*, a few lines below the edited sentence: \"Standing the org up on another machine is then the repos and the remainder: ... bring the four files (a clone of the person's remote, or a copy)\". A copy of the four files leaves flows/, roles/ and briefs/ behind, the loss this entry is about. Name the three directories there. F5 (non-blocking) \u00a74.4a \"Moving the home\" now says the store directory is \"the whole home directory\". \u00a74.9 says hosts.yml is this machine's own name and links, \"which another machine must not inherit\", and tells the person to write the new machine's own. The whole directory carries hosts.yml (also sockets and the container nodes' directories). Say hosts.yml is rewritten on the new home, or what of the directory is not carried.",
+   "by": "ao-shiftlead-first-read-td-2662",
+   "to": "design",
+   "head": "97792d15431ca27f2bc43253a9d50cc2a4c5598a",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T11:39:32Z",
+    "ended": "2026-12-04T11:41:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 530744,
+      "cache_write": 108572,
+      "input": 14,
+      "output": 5189,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5924
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T11:41:32Z"
   }
  ],
  "intent": null,
