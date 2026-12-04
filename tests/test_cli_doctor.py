@@ -89,6 +89,19 @@ def test_the_server_under_the_user_manager_is_a_warning_and_its_system_unit_ok()
     assert v == "ok" and text.startswith("tmux — server 41022 since ") and text.endswith("shiftlead-tmux.service")
 
 
+def test_with_the_unit_installed_a_stray_server_is_named_and_a_missing_one_names_the_unit():
+    """TD-2514: where the tmux unit is installed, a server outside it holds the unit's socket, and no server is
+    the unit down."""
+    stray = {**reading()["tmux"], "unit": True, "pid": 7311, "cgroup": "/user.slice/session-4.scope", "runs": "none"}
+    [(v, text)] = verdicts(doctor.tmux(stray))
+    assert v == "lacking"
+    assert "outside its unit" in text and "pid 7311" in text and "/user.slice/session-4.scope" in text
+    [(v, text)] = verdicts(doctor.tmux({"pid": None, "unit": True}))
+    assert v == "lacking" and "sudo systemctl start shiftlead-tmux.service" in text
+    [(v, text)] = verdicts(doctor.tmux({**reading()["tmux"], "unit": True}))
+    assert v == "ok" and text.endswith("system unit shiftlead-tmux.service")
+
+
 def test_a_scraped_session_warns_and_a_stale_queue_and_a_dead_hook_command_lack():
     h = reading()["hooks"]
     h["sessions"][1] = {**h["sessions"][1], "confidence": "scraped", "since": _z(NOW - timedelta(minutes=40))}

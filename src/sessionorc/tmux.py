@@ -62,6 +62,11 @@ class DuplicateSession(TmuxError):
     pass
 
 
+class ServerRefused(TmuxError):
+    """No server is started outside the installed home's tmux unit, and none outside it is used (design §4.1,
+    TD-2514): the message says which, and what starts the unit."""
+
+
 @dataclass
 class PaneInfo:
     session: str
@@ -107,16 +112,17 @@ class Tmux:
         m = re.search(r"(\d+)\.(\d+)", out)
         return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
-    def ensure_server(self) -> None:
-        """Start the server if needed and keep it alive with no sessions (design §4.1, §4.6)."""
+    def ensure_server(self, *, start: bool = True) -> None:
+        """Start the server if needed and keep it alive with no sessions (design §4.1, §4.6). With `start` off the
+        server must already run — the installed home's, under its unit (TD-2514) — and only its options are set:
+        `set-option` against no server fails and makes none."""
         v = self.version()
         if v < MIN_VERSION:
             raise TmuxError(f"tmux {v[0]}.{v[1]} is too old; need {MIN_VERSION[0]}.{MIN_VERSION[1]}+")
         # One client invocation: a freshly started server with no sessions would exit before a
         # second command could turn exit-empty off. `;` chains commands inside tmux.
         self.run(
-            "start-server",
-            ";",
+            *(("start-server", ";") if start else ()),
             "set-option",
             "-s",
             "exit-empty",

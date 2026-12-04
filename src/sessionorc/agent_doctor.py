@@ -118,6 +118,8 @@ class DoctorMixin:
             "cgroup": (cgroup := self.proc.cgroup(pid) if pid else None),
             # where it runs (§4.1, TD-495): `system` (shiftlead-tmux.service), `user` (a warning) or `none`
             "runs": identity.server_placement(cgroup),
+            # the home's tmux unit is installed (§4.1, TD-2514): a server outside it, or none, is then a fault
+            "unit": bool(self.tmux_unit_file and self.tmux_unit_file.exists()),
             "first": {"pid": first[0], "started": _started(first[1])} if first else None,
             "replaced": replaced,
         }

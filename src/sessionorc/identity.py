@@ -242,6 +242,8 @@ OUTSIDE = Channel("outside")
 
 
 TMUX_UNIT = "shiftlead-tmux.service"  # the installed home's tmux server, a system unit (design §4.1, TD-488)
+# where `ao service install --system` writes it: its presence is what makes a home *installed* (§4.1, TD-2514)
+TMUX_UNIT_FILE = f"/etc/systemd/system/{TMUX_UNIT}"
 
 
 def server_placement(cgroup: str | None) -> str | None:
@@ -257,6 +259,25 @@ def server_placement(cgroup: str | None) -> str | None:
     if any(p.startswith("user@") and p.endswith(".service") for p in parts):
         return "user"
     return "none"
+
+
+def server_refusal(pid: int | None, cgroup: str | None) -> str | None:
+    """Why the host agent may not use the default socket's server on a home whose tmux unit is installed
+    (design §4.1, TD-2514), or None when the server is the unit's. With no server it starts none, since one made
+    outside the unit holds the socket the unit's own `tmux -D` needs and runs every pane outside its limits (the
+    unit restarted 48 times in two minutes on 2026-11-29); a server outside the unit is named by pid and cgroup."""
+    if not pid:
+        return (
+            f"the tmux server's unit {TMUX_UNIT} is installed and not running, and no server is started outside it: "
+            f"start it with `sudo systemctl start {TMUX_UNIT}`"
+        )
+    if server_placement(cgroup) == "system":
+        return None
+    return (
+        f"a tmux server outside its unit holds the default socket: pid {pid}, cgroup {cgroup or 'unreadable'}; "
+        f"{TMUX_UNIT} cannot start while it runs, and no session is made in it: end that server (every session "
+        f"in it ends), then `sudo systemctl start {TMUX_UNIT}`"
+    )
 
 
 def pane_cgroup(root: str | os.PathLike[str], server: str, name: str, pid: int, live: Collection[str]) -> str | None:

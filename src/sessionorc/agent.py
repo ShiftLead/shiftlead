@@ -327,7 +327,7 @@ from sessionorc.store import (
     SessionStore,
     UsageStore,
 )
-from sessionorc.tmux import ARG_LIMIT, DuplicateSession, Tmux, TmuxError
+from sessionorc.tmux import ARG_LIMIT, DuplicateSession, ServerRefused, Tmux, TmuxError
 
 
 def _window_bound(value: Any, name: str) -> datetime | None:
@@ -716,6 +716,9 @@ class HostAgent(
         self._id_host_dirty = False  # counts moved since the last write; the tick writes them
         self.identity_tally: dict[str, int] = defaultdict(int)
         self.tmux = tmux or Tmux()
+        # the installed home's tmux unit (§4.1, TD-2514): where it is installed, the default socket's server is the
+        # unit's alone; a named socket (a scratch home, a test) is never the unit's. Tests point it away.
+        self.tmux_unit_file: Path | None = None if self.tmux.socket_name else Path(identity.TMUX_UNIT_FILE)
         self.store = store or SessionStore()
         self.events = events or EventQueue()
         # This host's name (design §4.4a): what `host` on every record holds, and what an address
@@ -1217,7 +1220,10 @@ class HostAgent(
         sock.parent.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(FileNotFoundError):
             sock.unlink()
-        self.tmux.ensure_server()
+        try:
+            self._ensure_server()
+        except ServerRefused as e:  # the agent serves all the same; each create is refused with the reason
+            log.warning("tmux: %s", e)
         if quieted := self.tmux.status_off(naming.PREFIX):  # sessions from before TD-1410 (design §4.6)
             log.info("tmux status bar turned off on %d session(s)", len(quieted))
         if pinned := self.tmux.pin_windows(naming.PREFIX):  # every window pinned at its size (§4.6, TD-1919)
@@ -3049,8 +3055,21 @@ class HostAgent(
             log.warning("create %s: start hooks: %s", name, e)
             return ""
 
+    def _ensure_server(self) -> None:
+        """The tmux server a start runs in (design §4.1). Where the home's tmux unit is installed, the unit's alone:
+        none is started, so a create while the unit is down, or while a server outside it holds the default
+        socket, is refused with the reason (TD-2514); elsewhere one is started if none runs."""
+        unit = self.tmux_unit_file
+        if unit is None or not unit.exists():
+            self.tmux.ensure_server()
+            return
+        pid = self.tmux.server_pid()
+        if why := identity.server_refusal(pid, self.proc.cgroup(pid) if pid else None):
+            raise ServerRefused(why)
+        self.tmux.ensure_server(start=False)
+
     def _start(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], run_log: Path) -> None:
-        self.tmux.ensure_server()
+        self._ensure_server()
         grid = settings_mod.terminal_grid(settings_mod.load())  # read at each start (§5, TD-1919)
         self.tmux.new_session(sid, cwd, argv, env, logfile=run_log, grid=grid)  # log from the first byte (invariant 3)
         self._pane_cgroup(sid)
@@ -4601,7 +4620,7 @@ class HostAgent(
         return await asyncio.to_thread(home_call(FLOW).checked, name, doc, version)
 
     def _start_tools(self, sid: str, cwd: Path, env: dict[str, str]) -> None:
-        self.tmux.ensure_server()
+        self._ensure_server()
         grid = settings_mod.terminal_grid(settings_mod.load())  # pinned as a session is (§4.6, TD-1919)
         self.tmux.new_session(
             sid, cwd, None, env, grid=grid

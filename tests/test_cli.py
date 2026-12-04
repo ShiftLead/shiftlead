@@ -156,6 +156,7 @@ def test_errors_map_to_exit_codes(subprocess_agent, tmp_path, monkeypatch, capsy
     assert cli.main(["new", "x", "-d", str(tmp_path / "missing")]) == 1
     assert "not a directory" in capsys.readouterr().err
     # no agent behind this home: exit 3 with the hint
+    monkeypatch.setattr("shiftlead.service.UNIT_DIR", tmp_path / "units")  # no unit installed
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "empty-home"))
     assert cli.main(["status"]) == 3
     err = capsys.readouterr().err
@@ -218,6 +219,7 @@ def test_json_on_every_subcommand(subprocess_agent, tmp_path, capsys, monkeypatc
     assert cli.main(["--json", "service", "status"]) == 0
     got = out()  # and the running build (design §4.4, TD-062 (c)); this test's agent runs the checkout
     assert got["status"] == "shiftlead-agent: active" and got["build"]["line"].startswith("host agent: build")
+    monkeypatch.setattr("shiftlead.service.UNIT_DIR", tmp_path / "units")  # no unit installed
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "empty-home"))
     assert cli.main(["--json", "status"]) == 3
     e = out()
@@ -2049,7 +2051,9 @@ def test_the_host_line_is_drawn_only_on_a_node(monkeypatch, capsys):
 
 
 @pytest.mark.unit
-def test_exit_three_says_restarted_when_one_answers_and_never_tells_a_session_to_start_one(monkeypatch, capsys):
+def test_exit_three_says_restarted_when_one_answers_and_never_tells_a_session_to_start_one(
+    monkeypatch, capsys, tmp_path
+):
     """TD-086 item 2, `ao --skill`'s Never list. One line said two different things: the socket
     could not be opened, *and* a call's reply never came because the connection closed under it —
     which a promote causes (TD-062), three times on the evening of 2026-09-20 to a lead blocked in
@@ -2089,8 +2093,15 @@ def test_exit_three_says_restarted_when_one_answers_and_never_tells_a_session_to
     # ancestry probe stubbed, since this suite may itself be running inside an shiftlead pane
     monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)
     monkeypatch.setattr(climod, "_session_by_ancestry", lambda: None)
+    monkeypatch.setattr("shiftlead.service.UNIT_DIR", tmp_path / "units")  # not this machine's units
     assert climod._run(args) == 3
     assert "start it with: shiftlead-agent serve" in capsys.readouterr().err
+    # …and on an installed home, its user unit: never a second agent by hand beside the unit's (TD-2514)
+    (tmp_path / "units").mkdir()
+    (tmp_path / "units" / "shiftlead-agent.service").write_text("[Service]\n")
+    assert climod._run(args) == 3
+    err = capsys.readouterr().err
+    assert "start it with: systemctl --user start shiftlead-agent" in err and "shiftlead-agent serve" not in err
 
     # (d) TD-089: the variable is gone but a process above this one was started in a session's pane
     monkeypatch.setattr(climod, "_session_by_ancestry", lambda: "ao-x-1")

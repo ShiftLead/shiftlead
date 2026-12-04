@@ -7643,7 +7643,15 @@ def _unavailable(args: argparse.Namespace, e: AgentUnavailable) -> int:
             hint = "the host agent is down — this did not land: end your turn and run it again when you are rung"
             return fail(args, str(e), 3, hint=hint, missed=True)
         return fail(args, str(e), 3, hint="the host agent is down — nothing was done: end your turn and run it again")
-    return fail(args, str(e), 3, hint="start it with: shiftlead-agent serve")
+    return fail(args, str(e), 3, hint=f"start it with: {_agent_start_line()}")
+
+
+def _agent_start_line() -> str:
+    """How a person starts a host agent that is down (design §4.8a *With no host agent to ask*, TD-2514): on an
+    installed home its user unit, never a second agent by hand beside it; elsewhere `shiftlead-agent serve`."""
+    if (service.UNIT_DIR / "shiftlead-agent.service").exists():
+        return "systemctl --user start shiftlead-agent"
+    return "shiftlead-agent serve"
 
 
 # The verbs a session files with (design §6 rule 13 *A send that did not land*, §4.7): a miss of one of these
