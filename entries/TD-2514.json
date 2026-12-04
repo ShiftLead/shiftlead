@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2514",
+ "holder": null,
  "branch": "td-2514-tmux-unit-only",
  "pr": 5239,
  "entered_at": "2026-12-04T05:15:45Z",
@@ -14,7 +14,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "99918d2e9e4eacdeee79b95525b24ee0753f57b6",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "99918d2e9e4eacdeee79b95525b24ee0753f57b6",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +415,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:15:45Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 99918d2e by refs. Done-when holds: with the unit installed and down a create is refused with the reason and no server is made (ensure_server(start=False), new-session under tmux -N, tested on a real server); a stray is named by pid and cgroup in the create's refusal and in ao doctor; each has a test that fails without the change. The refusal is asked before the worktree, before a person's restart closes, before each tick replay's close, and before a team start writes. The live unit's server reads /system.slice/shiftlead-tmux.service, so a healthy home is not refused. Two findings, neither blocking: (1) _start_refused answers False for a member on another host, so a node that had the unit installed and down would still have its member closed before the node's create refuses, the entry counted; the design scopes the rule to this home and nodes are containers without the unit. (2) The design's 'the host agent's own start only logs, and serves' has no test; it holds by reading (serve catches ServerRefused; status_off and pin_windows return [] with no server).",
+   "by": "ao-shiftlead-protected-read-td-2514",
+   "to": "merge",
+   "head": "99918d2e9e4eacdeee79b95525b24ee0753f57b6",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2514",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:16:54Z",
+    "ended": "2026-12-04T05:20:37Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1878569,
+      "cache_write": 123493,
+      "input": 36,
+      "output": 11522,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.516
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:20:37Z"
   }
  ],
  "intent": null,
@@ -444,5 +490,10 @@
   "ao-shiftlead-protected-read-td-2514": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "99918d2e9e4eacdeee79b95525b24ee0753f57b6",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
