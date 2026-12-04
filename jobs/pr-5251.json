@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5251",
+ "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
- "entered_at": "2026-12-04T13:11:52Z",
+ "entered_at": "2026-12-04T13:14:51Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
   "review:ship": 1
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -62,7 +67,21 @@
    "to": "protected-read",
    "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
    "at": "2026-12-04T13:11:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5463e3049. Ready. Checked against the code and design at that head: the flow-by-flow text matches src/shiftlead/flows3/*/flow.yml (only design-wise's build route has an only-when: protected-files stage; build has no review stage and its builder runs the independent review); 'ao pr held' answers NO_PR_HELD for every PR once the first shape is off (cli.cmd_pr); the cited sections exist in design 4.9c and 4.9e; the switch-over date 2026-11-29 matches TD-2073's log; no memory note or AGENTS.md line still tells a session to read 'ao pr held', ask a reader or wait for the tech lead's read, so TD-2523's Done when is met; the no-stage rule is marked interim in all three places and held by TD-2869 (decision (paul), with Ask, Answers and Lifts); precheck is green on this head. 2 findings, none blocking, both still standing from the Review stage. 1: the PR rewrites the sentence 'The techlead reads and merges from kmaster' in cloud-design-round.md, which is all of open TD-2778, and leaves TD-2778 Open, so a builder would be offered done work; archive it in a follow-up after checking its Done when. 2 (nit): read-inbox-before-merging.md, How to apply, has a semicolon followed by a capital ('no leave to merge one; A session that merges'). Note, not a finding on this PR: none of its seven files is under .shiftlead.yml's held: (src/sessionorc/**, docs/briefs/**, docs/ledger/log-sources.toml), yet this only-when: protected-files stage was given a session, where design 4.9c 'A review that runs only sometimes' says such a PR passes without one; worth a look at the home.",
+   "by": "ao-shiftlead-protected-read-job-pr-5251",
+   "to": "merge",
+   "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
+   "at": "2026-12-04T13:14:51Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
