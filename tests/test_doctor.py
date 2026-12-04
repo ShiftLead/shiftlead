@@ -180,7 +180,7 @@ async def test_a_session_may_call_it(agent, tmp_path):
     try:
         async with LocalClient(caller="ao-d-caller") as c:
             got = await c.call("doctor")
-        assert set(got) == {"host", "tmux", "hooks", "identity", "profiles", "nodes", "files"}
+        assert set(got) == {"host", "tmux", "hooks", "identity", "profiles", "nodes", "files", "suites"}
     finally:
         agent.sessions.pop("ao-d-caller", None)
 
