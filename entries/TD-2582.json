@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2582",
+ "holder": null,
  "branch": "td-2582-node-hold",
  "pr": 5336,
  "entered_at": "2026-12-04T18:04:03Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "323986d97fb16bea3e4b7fe0801e726408c27209",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "323986d97fb16bea3e4b7fe0801e726408c27209",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:04:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship (protected read at 323986d97): the src/sessionorc changes do what TD-2582's Done-when and \u00a74.9d/\u00a74.9e say. Checked: every caller of stage_start.start (stage, job, audit) turns NotStarted into a refusal with the reason; the hold's words are identical while held and on re-ask, so the standing-refusal spell is not reset; the stage pass and the tick use the same hold key; no launch path still reads the stored mark; the wait words carry no changing value. Findings, none blocking: (1) The PR conflicts with origin/main in stage_audit_pass.py, stage_job_make.py and stage_make.py (GitHub: CONFLICTING), so the merge gate will refuse it until it is rebased; the rebased head is a new commit. (2) teamstore.drop_changed_holds does (e or {}).get('logins'), so a hand-edited teams or builtins entry in settings.yml that is a non-empty non-mapping raises AttributeError in _team_store_saved after the file is saved and before the nodes' replica push and the commit; the readers beside it (_entry, builtinstore._read) tolerate such an entry. (3) No test reaches the call of drop_changed_holds in _team_store_saved (agent_settings.py:705): the one test calls the function directly, so the suite stays green with that line removed. (4) team_show.node_cannot_run's docstring still says the mark holds until the list or flow changes; a launch the node takes now removes it (the earlier review's nit, confirmed).",
+   "by": "ao-shiftlead-protected-read-td-2582",
+   "to": "merge",
+   "head": "323986d97fb16bea3e4b7fe0801e726408c27209",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2582",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:05:37Z",
+    "ended": "2026-12-04T18:09:30Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1613515,
+      "cache_write": 118671,
+      "input": 32,
+      "output": 11088,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3315
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:09:30Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-2582": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "323986d97fb16bea3e4b7fe0801e726408c27209",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
