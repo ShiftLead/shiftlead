@@ -2,22 +2,29 @@
  "id": "TD-2555",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2555",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2555",
  "pr": 5292,
- "entered_at": "2026-12-04T10:59:05Z",
+ "entered_at": "2026-12-04T11:01:36Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f0bb24cc69b885a53614d8be6fc568445f07f7cf",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T10:59:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at head f0bb24cc6. Not ready. 1 (blocking): Done when 'No passage of \u00a74.5 draws the strip as present' is not met. docs/design/4.5-ui.md:235, screen 1 (Sessions), still says 'A **Due** strip above the grid lists the agent-cadence board items overdue or due today, each with Snooze and Done (agent write-back, \u00a74.4); collapsed to a count when empty.' with no not-built mark; \u00a77 phase 4 and \u00a74.5a say no strip is built. This is the main passage drawing it. Mark it as not built (\u00a77), and bring docs/history/TD-2555.md, the PR body and the archived entry's Resolved/Log lines, which name only two passages, into line. 2: tests/test_design_doc.py::test_section_4_5_draws_no_due_strip_as_present searches 'due strip' in text that keeps the markdown, so '**Due** strip' (line 235) never matches: it checks three mentions and passes with the present-tense one in place, though its docstring says \u00a74.5 names the strip only as not built. Strip the emphasis marks before matching. 3 (not blocking): the same test accepts any 'built' in the 60 characters after a mention, so 'the Due strip (built, TD-n) lists \u2026' or a nearby unrelated 'built' passes. Require the not-built wording ('not built', 'once it is built', 'when it is built', '\u00a77: not yet').",
+   "by": "ao-shiftlead-review-td-2555",
+   "to": "build",
+   "head": "f0bb24cc69b885a53614d8be6fc568445f07f7cf",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2555",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T11:00:26Z",
+    "ended": "2026-12-04T11:01:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 472651,
+      "cache_write": 69910,
+      "input": 14,
+      "output": 4036,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4146
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T11:01:36Z"
   }
  ],
  "intent": null,
