@@ -92,7 +92,7 @@ not mix:
   (`shiftlead/preferences.md` in their agent-cadence layer repo, private; TD-1009), a repo's (`.shiftlead/preferences.md`, checked in), and the
   person's section for that repo (design §4.9b *The director answers what is passed up to it*,
   TD-657). Groomed into general sentiments by the director's **groom pass**, every change landing as a
-  *proposal* the person accepts. *Not:* memory (a session's own facts, cadence §7), a brief (what a
+  *proposal* the person accepts (the groom pass designed, not built: TD-663). *Not:* memory (a session's own facts, cadence §7), a brief (what a
   role does), a primer (an index of where things are written).
 - **member** — the graph relation, not a position: B is A's member when B's `controllers` name
   A. A worker is its manager's member. — **decided** 2026-09-16
