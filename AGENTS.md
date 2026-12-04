@@ -174,7 +174,7 @@ that is no leave to merge one. A stage's session never merges; `merge` is the ho
 *Protected read*); its design route, `build-review` and `build` have no such stage, so there it merges after the
 route's own reads (on `build`, its builder's independent review) with no further one. A session that holds no
 stage (one the person started, which merges on the cadence) merges a protected change only once the person has read
-it or said Go (the tech lead's answer, TD-2523).
+it or said Go.
 
 ## If you are a cloud session (claude.ai/code)
 
