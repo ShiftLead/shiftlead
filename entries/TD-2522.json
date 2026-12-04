@@ -2,17 +2,17 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2522",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-04T21:58:03Z",
+ "entered_at": "2026-12-04T22:00:29Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5ffedbaa6006b2822ca3ec3619f0c35b019f577f",
+   "head": "2e2105679be15a920c52f2ff43f0d456245c7516",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -788,6 +788,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T21:58:03Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Seventh first read of #5081 at 2e2105679. Changes wanted: 1 blocking. The sixth read's finding is taken in the design: the home orphans a node session's questions when it takes the closed or forgotten record. F1 (blocking) TD-2562 step 3 as written also hits a home session that has the same id as the node's record. It has _take_records and _forget_remote call _asker_gone(rec, address, ...), and _asker_gone selects e.from_ in (s.id, *ids) (src/sessionorc/agent_attention.py:210). For a node record, s.id is the bare id, which in the home's person inbox means the HOME session of that id; the node's questions are from id@host. Ids are unique per host only (create builds `taken` from the home's own records and panes, naming.session_id), so a stage name or seat of one repo on both hosts, such as ao-shiftlead-build-td-5 or ao-shiftlead-build-td-5@box, is ordinary. Run at this head with a stub graph: _asker_gone(node record id=ao-shiftlead-build-td-5, \"ao-shiftlead-build-td-5@box\", keep_debt=True) closed the home session's question with no reference as asker_gone (permanent: a live session loses its open ask) and orphaned its question about TD-5 stamped with the node's host (and, once step 2 lands, the node record's build mark; the sweep's _adopt_orphans clears that one only while the home record is live, leaving adopted_at). Step 3 changes no line of the match, and every test step 10 lists and the Done when would pass. Fix: have step 3 (and design 4.10 A node's record is a gone asker on the home) say that a node record's gone asker matches its address id@host alone (for example _asker_gone matches self._address(s) and not s.id for a record of another host), with a test in tests/test_link.py that a home session of the same id keeps its open questions, with and without a reference, when the node's record closes or is forgotten.",
+   "by": "ao-shiftlead-first-read-td-2522",
+   "to": "design",
+   "head": "2e2105679be15a920c52f2ff43f0d456245c7516",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T21:58:15Z",
+    "ended": "2026-12-04T22:00:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1355881,
+      "cache_write": 134748,
+      "input": 26,
+      "output": 10328,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9135
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 416,
+      "output": 207908,
+      "cache_read": 40573567,
+      "cache_write": 1512597,
+      "turns": 208,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 16.245
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T22:00:29Z"
   }
  ],
  "intent": null,
