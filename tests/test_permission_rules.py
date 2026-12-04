@@ -107,6 +107,14 @@ def test_always_the_person(tmp_path, monkeypatch):
     assert atp("cat $HOME/.claude/settings.json") and atp("cat ${HOME}/.claude/x")
     assert atp(str(tmp_path / "home" / "x"))
     assert atp("systemctl --user restart shiftlead-agent") and atp("cat x.service")
+    # each service-manager word alone, with no path and no unit suffix to catch it instead (TD-2629)
+    for line in (
+        "systemctl --user restart shiftlead-agent",
+        "journalctl --user -n 5",
+        "loginctl terminate-user me",
+        "systemd-run --user sleep 5",
+    ):
+        assert atp(line) == "it names a systemd unit", line
     assert atp("cat /etc/hosts")
     assert atp("cat ../../../../elsewhere/x")
     # the review's holes: a climb mid-command, a bare home, a glued flag, a scheme, a variable
