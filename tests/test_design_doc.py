@@ -95,3 +95,17 @@ def test_the_private_functions_section_4_4a_names_exist():
     named = set(re.findall(r"`(_[a-z]\w*)`", section("4.4a")))
     assert named, "§4.4a names no private function"
     assert named <= defined, f"§4.4a names functions that do not exist: {sorted(named - defined)}"
+
+
+def test_section_4_5_draws_no_due_strip_as_present():
+    """§4.5 names the Due strip only as not built (TD-2555): §7 lists it as not built, and the UI draws none.
+
+    The emphasis marks go first, so `**Due** strip` is a mention; each mention is followed, within 60
+    characters, by words that say it is not built — a bare *built* nearby is not enough."""
+    text = re.sub(r"\s+", " ", re.sub(r"[*_`]", "", section("4.5")))
+    mentions = list(re.finditer(r"due strip", text, re.I))
+    assert mentions, "§4.5 no longer names the Due strip"
+    not_built = re.compile(r"not built|once it is built|when it is built|§7: not yet", re.I)
+    for m in mentions:
+        after = text[m.end() : m.end() + 60]
+        assert not_built.search(after), f"§4.5 draws the Due strip as present: …{text[m.start() - 80 : m.end() + 60]}…"
