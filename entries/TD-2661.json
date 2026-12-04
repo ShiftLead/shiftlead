@@ -2,19 +2,19 @@
  "id": "TD-2661",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2661",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2661",
  "pr": 5287,
- "entered_at": "2026-12-04T12:53:46Z",
+ "entered_at": "2026-12-04T12:58:45Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 2,
+  "first-read:changes-wanted": 3,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "31d4522f3d5397d132340f00d1b296ad9a466742",
+   "head": "41542295e74b08e47bd86c800ebd2a374d3bb12e",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "31d4522f3d5397d132340f00d1b296ad9a466742",
@@ -404,6 +404,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T12:53:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #5287 at 41542295. 1 BLOCKING: a dead pane that still pipes never gets a log. Probed on tmux 3.5a (private socket): a dead remain-on-exit pane keeps #{pane_pipe}=1, and 'pipe-pane -t %id' with or without a command fails there, rc 1 'target pane has exited'. TD-2855 Fix step 3 new case calls unpipe_pane_id whenever pane.piped, raising on non-zero, so a dead piping pane with no log of its id inside the found window (piped elsewhere, or its logs stamped earlier or gone) fails before any file is made, retries every LOG_RETRY for as long as the pane lives and never gets a run_log; this contradicts 4.1 'A dead pane gets the capture and no pipe' and invariant 3. The dead-pane test uses only a non-piping pane, so it would pass. Say what a dead piping pane gets (skipping the close alone is not enough: pane_pipe stays 1, so a file left by a stop mid-attempt would read as the found case), and add that test. 2 (minor): TD-2855 step 5 says log_live_now 'becomes true also when path is in a copy of self._log_paths'; the order matters and is not said. Appended after the existing records any(), the sweep thread can read the record before run_log is set and _log_paths after the discard, and unlink a live log. Say: copy _log_paths first, then read the records. 3 (minor): the 'size rule keeps an attempt's log' test runs _prune_runs_by_size directly, so it passes even if _prune_runs never hands it log_live (today log_live_now is defined below that call and below the keep<=0 return); drive it through _prune_runs, with runs_keep_days 0 as well. 4 (nit): docs/ledger/TD-2661.md's second Log line reads '2026-12-04: 2026-12-04: Reshaped'.",
+   "by": "ao-shiftlead-first-read-td-2661",
+   "to": "design",
+   "head": "41542295e74b08e47bd86c800ebd2a374d3bb12e",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2661",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T12:55:48Z",
+    "ended": "2026-12-04T12:58:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 866775,
+      "cache_write": 134816,
+      "input": 18,
+      "output": 10902,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8217
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 60,
+      "output": 37832,
+      "cache_read": 2807900,
+      "cache_write": 339656,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2986
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T12:58:45Z"
   }
  ],
  "intent": null,
