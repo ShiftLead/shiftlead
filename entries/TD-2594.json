@@ -2,22 +2,29 @@
  "id": "TD-2594",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2594",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2594-doorbell-restart",
  "pr": 5349,
- "entered_at": "2026-12-04T19:28:57Z",
+ "entered_at": "2026-12-04T19:38:00Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a5ee0fb9102ac3cf63276840edec1f79cfc1c23b",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:28:57Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at a5ee0fb91: ready, 2 non-blocking findings. The 4 doorbell and cache-restart test files pass (47), cadence/precheck is green, merge-tree with origin/main is clean. 1. mail.decided_through (src/sessionorc/mail.py), watermark-entry-gone fallback: it returns mark.at >= entry.at, while undecided_mail's fallback also treats e.at >= mark.at as undecided. If the watermark entry leaves the inbox (a person's delete in rpc_inbox_delete, or _seat_move_one moving an unread ask) and a sibling from the same second stays unread, every weigh finds it fresh and every commit records nothing: the line is typed each idle stretch with no wake, no charge, no watermark move and never a hold, until a read or newer mail. Reproduced: 6 weigh+commit rounds, fresh=[m-a], commit False, wakes 0, doorbell_held None. The old _decide_wake charged once and moved the mark. Likely cure: compare with > in that fallback (at worst one redundant charge), plus a test. 2. A bell now retried every DOORBELL_RETRY keeps counting failures, so _bell_failed and _ring_node_once log '(3 of 2)', '(4 of 2)' and so on (agent_wake.py). Log wording only.",
+   "by": "ao-shiftlead-review-td-2594",
+   "to": "protected-read",
+   "head": "a5ee0fb9102ac3cf63276840edec1f79cfc1c23b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2594",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:34:18Z",
+    "ended": "2026-12-04T19:38:00Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1011082,
+      "cache_write": 135918,
+      "input": 22,
+      "output": 17350,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9194
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:38:00Z"
   }
  ],
  "intent": null,
