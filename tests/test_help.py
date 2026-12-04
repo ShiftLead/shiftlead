@@ -114,3 +114,15 @@ def test_no_paragraph_tells_the_person_to_press_an_unbuilt_control():
     }
     assert {"Switch profile…", "Wait"} <= unbuilt, unbuilt
     assert not unbuilt & {h.name for h in HELP}, unbuilt & {h.name for h in HELP}
+
+
+def test_no_paragraph_sends_the_person_to_the_unbuilt_resumable_list():
+    """TD-2543: the Resumable page is not built (§4.5 screen 4), so no help paragraph names it as a place a
+    conversation is found or resumed from, and each of its §4.5a rows says it is not built."""
+    from shiftlead.ui.help import HELP
+
+    assert not [h.name for h in HELP if "Resumable" in h.where or "Resumable" in h.text]
+    rows = re.findall(r"^\| Resumable \| (.*)$", section("4.5a"), re.M)
+    assert len(rows) == 4, rows
+    assert all("designed, not built*" in r for r in rows), rows
+    assert "phases 1–3 ship the plain list" not in section("4.5a")

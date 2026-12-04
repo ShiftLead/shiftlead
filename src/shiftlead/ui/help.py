@@ -117,8 +117,9 @@ HELP: tuple[Help, ...] = (
             "Drops this session's record: the card, its report line and its mail. Press it when a finished "
             "session's card is clutter — its work merged, or pushed and accounted for. It stops nothing, "
             "since a live session offers no Forget; the worktree and the run log stay on disk, and the "
-            "conversation stays in the tool's own files, where the Resumable list finds it. On a team the "
-            "seat stays: the definition names it, and Start fills it again."
+            "conversation stays in the tool's own files: the tool's own resume in that directory finds it, and "
+            "the New session form's Resume id (under More) starts it again here. No page here lists past "
+            "conversations yet. On a team the seat stays: the definition names it, and Start fills it again."
         ),
     ),
     Help(
@@ -179,7 +180,7 @@ HELP: tuple[Help, ...] = (
     Help(
         "resume",
         "Resume",
-        "the exited banner, a Resumable row",
+        "the exited banner",
         (
             "Starts the conversation again under this name, on this record: the same mail, a new process at "
             "the tool's composer. Press it when you want to continue a finished session's conversation. To "
