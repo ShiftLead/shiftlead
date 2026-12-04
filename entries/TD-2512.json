@@ -2,17 +2,17 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2512",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-04T17:40:17Z",
+ "entered_at": "2026-12-04T17:44:41Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a2410321714bb4017b4f200c258916dd0570abf8",
+   "head": "cfcf57e7dc4c7b7f964976f6ac4d867e6d452830",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:40:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #5325 at cfcf57e7: changes wanted. The nine first-read findings are answered in the text; reading the new \"test inside create\" against the code finds 3 more, all blocking. 1. BLOCKING: the count lets a home start go past the cap. \u00a74.9 \"Room on a host\" and TD-2886 count live \"less each extra seat the eviction would close (`_evictable`)\", i.e. every evictable seat. The eviction closes only ONE per start (agent.py `_evict_for_room`: `r = min(room, ...)`, one `rpc_close`). Cap 30, 33 live (the person's starts went over), 4 idle clean extras: 33-4=29 < 30, admitted, one closed, the new session registers, still 33. That breaks the entry's Done when (\"starts no session past the host's limit\") and the build's own Done when. A waiting start needs live - (1 if any seat is evictable, else 0) < cap (or the eviction must close enough). Add a test with the host over the cap and several evictable seats. 2. BLOCKING: a refused create still makes a worktree. The design says a refusal \"makes nothing\", and TD-2886 puts the test in `_evict_for_room`. In `rpc_create`, `ensure_worktree` (git fetch, worktree add, branch, hydrate) runs well before that call, and every stage, job and audit launch sends `worktree=<name>` (teams.py `Launch.create_params`). So each held entry leaves a hydrated worktree and branch on a host that is already short. When it is later started, `ensure_worktree` reuses it and returns made=False, so `worktree_made` is false (no holder to inherit from): a close never reaps it, and it sits on the base it was cut from while it waited. Say where the test or reservation goes relative to the worktree (before it, or the refusal removes what this create made), and test that a refused create leaves no worktree or branch and that the later start's record has worktree_made true. 3. BLOCKING: on a node the refusal does not arrive as described. The design says the node's create \"answers with the error `no-room`, carrying `room`\", and stage_start raises `NoRoom(room)` from it. The link drops error data: link.py `_serve` replies `{\"error\": str(e)}`, `_take` raises `LinkError(str)`, and agent_remote `_route_act` re-raises `RpcError(f\"{host}: {e}\")`. The home gets \"<node>: no-room\" with no `room`. Built as written, a full node's start is not recognised (or has no room to record): it counts as a refusal and never reaches `room_waits` or the Inbox row. TD-2886's Location, Fix and tests cover none of this. Name the link change (carry the data back, or carry `room` in a normal reply), say what an older node does, and add a routed-create test.",
+   "by": "ao-shiftlead-first-read-td-2512",
+   "to": "design",
+   "head": "cfcf57e7dc4c7b7f964976f6ac4d867e6d452830",
+   "findings": {
+    "all": 3,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:42:02Z",
+    "ended": "2026-12-04T17:44:41Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 982562,
+      "cache_write": 136696,
+      "input": 22,
+      "output": 10182,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8451
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 20394,
+      "cache_read": 1650990,
+      "cache_write": 167142,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2028
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T17:44:41Z"
   }
  ],
  "intent": null,
