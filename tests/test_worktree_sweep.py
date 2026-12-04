@@ -547,3 +547,39 @@ async def test_the_record_guard_reads_any_state_a_node_and_whole_path_components
     assert agent._record_home(wt) == "record: ao-n@node1"
     monkeypatch.setitem(agent.links, "node1", {"up": False})
     assert agent._record_home(wt) == "node1 unreachable"
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("blind", [True, False], ids=["an adapter blind", "every store named"])
+async def test_the_host_agent_removes_no_worktree_while_an_adapter_cannot_name_its_stores(
+    agent, repo, monkeypatch, blind
+):
+    """TD-2564, design §9 invariant 16, §4.6 *worktrees*: where an adapter raised from `transcript_roots`, a store
+    could lie inside any worktree, so the host agent's sweep removes none and the tally says it listed nothing; with
+    every store named the same landed worktree goes."""
+    import asyncio
+    from datetime import UTC, datetime
+
+    from conftest import park_ticks
+
+    from sessionorc import adapters, diskbook
+    from shiftlead.adapters.claude_code import ClaudeCodeAdapter
+
+    await park_ticks(agent)
+    wt = wt_of(repo, "gone")
+    commit(wt, "gone.txt", msg="gone")
+    squash_merge(repo, wt, "gone")
+    age(wt)
+    agent._worktree_scope, agent._sweep_roots = True, [str(repo)]
+    agent._sweep_loop = asyncio.get_running_loop()
+    if blind:
+
+        def cannot(self):
+            raise OSError("no profile file")
+
+        monkeypatch.setattr(ClaudeCodeAdapter, "transcript_roots", cannot)
+    assert bool(adapters.transcript_roots()[1]) is blind
+    tally = diskbook.Tally()
+    await asyncio.to_thread(agent._sweep_worktrees, datetime.now(UTC), tally)
+    assert wt.exists() is blind
+    assert tally.unlisted is blind

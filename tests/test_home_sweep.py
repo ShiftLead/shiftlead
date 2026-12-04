@@ -389,3 +389,31 @@ def test_a_relative_gitdir_under_a_symlinked_home_is_read_from_the_physical_tree
     link.symlink_to(home)
     boards(link, ["other"])
     assert not tree.exists() and not admin.exists()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("blind", [True, False], ids=["an adapter blind", "every store named"])
+async def test_the_host_agent_keeps_board_trees_while_an_adapter_cannot_name_its_stores(
+    agent, tmp_path, monkeypatch, blind
+):
+    """TD-2564, design §9 invariant 16, §4.6 *home files*: where an adapter raised from `transcript_roots`, the host
+    agent hands the home-files rule no stores, so an aged board tree of an unregistered repo stays (its other home
+    files still go); with every store named the same tree goes."""
+    from sessionorc import adapters
+    from shiftlead.adapters.claude_code import ClaudeCodeAdapter
+
+    await park_ticks(agent)
+    home, _repo, tree = board_tree(tmp_path)
+    assert home == paths.home()
+    f = put(home, "statusline/nobody.json")
+    monkeypatch.setattr(agent, "_repos", {"/r/other": {"root": "/r/other"}})
+    if blind:
+
+        def cannot(self):
+            raise OSError("no profile file")
+
+        monkeypatch.setattr(ClaudeCodeAdapter, "transcript_roots", cannot)
+    assert bool(adapters.transcript_roots()[1]) is blind
+    agent._prune_runs(datetime.now(UTC), set())
+    assert tree.exists() is blind
+    assert not f.exists()

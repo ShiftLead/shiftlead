@@ -344,6 +344,34 @@ def test_the_tick_pass_reclaims_on_a_low_reading_alone(pool, monkeypatch, share,
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("blind", [True, False], ids=["an adapter blind", "every store named"])
+def test_the_tick_pass_removes_nothing_while_an_adapter_cannot_name_its_stores(pool, monkeypatch, blind):
+    """TD-2564, design §9 invariant 16, §4.6 *The pressure pass*: the host agent hands the reclaim no stores where an
+    adapter raised from `transcript_roots`, so it removes nothing; with every store named the same run goes."""
+    from sessionorc import adapters
+    from shiftlead.adapters.claude_code import ClaudeCodeAdapter
+
+    root, home = pool
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    (home / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n")
+    run = _run(_seat(root, home), 1)
+    monkeypatch.setattr(diskbook, "share_free", lambda _p, *_a: 0.1)
+    if blind:
+
+        def cannot(self):
+            raise OSError("no profile file")
+
+        monkeypatch.setattr(ClaudeCodeAdapter, "transcript_roots", cannot)
+    assert bool(adapters.transcript_roots()[1]) is blind
+    a = HostAgent.__new__(HostAgent)
+    a.sessions, a.host = {}, "h"
+    a._pressure_lock, a._sweep_lock = threading.Lock(), threading.Lock()
+    a._pressure_backoff = scratch.Backoff()
+    asyncio.run(a._pressure_pass(datetime.now(UTC)))
+    assert run.exists() is blind
+
+
+@pytest.mark.unit
 def test_ao_disk_says_no_pressure_reading():
     lines = cli.disk_lines({"h": {"at": None, "kinds": {}, "free": {}, "no_pressure": "/data"}})
     assert "  /data: no pressure reading" in lines
