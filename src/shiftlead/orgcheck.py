@@ -21,6 +21,11 @@ GIT_TIMEOUT = 5.0
 OLD_REPO_FILE = ".agentorc.yml"  # a repo's file before the rename (TD-060): read by nothing, named by the check
 # a `.shiftlead.yml` key accepted and read by nothing (`repoconfig.RepoConfig.gone`), and what the check says
 GONE = {"gate": "gate: is gone — a repo's extra check is agent-cadence's precheck"}
+# a repo file's `teams:` block after the cut-over (§4.9e *What decides which shape runs*, TD-2604): a note, never a lack
+LEFT_OVER = (
+    "teams: is left from before the switch-over and read by nothing — a team is settings.yml's, made on its team "
+    "page; remove the block by PR"
+)
 
 
 def where(org: orgmod.Org, team: orgmod.TeamDef, here: str) -> tuple[str, str]:
@@ -158,14 +163,18 @@ def checkout_warnings(root: Path) -> list[str]:
     return out
 
 
-def gone_keys(root: Path) -> list[str]:
+def gone_keys(root: Path, first_shape_off: bool = False) -> list[str]:
     """The checkout's `.shiftlead.yml` keys that are read by nothing, each in its words (design §5
-    *The seams*, TD-1011); none for a file that does not load, which its own readers name."""
+    *The seams*, TD-1011); none for a file that does not load, which its own readers name. After the cut-over
+    its `teams:` block is one (§4.9e *What decides which shape runs*, TD-2604)."""
     try:
         cfg = repoconfig.load(root)
     except (ValueError, OSError):
         return []
-    return [GONE[key] for key in cfg.gone if key in GONE]
+    out = [GONE[key] for key in cfg.gone if key in GONE]
+    if first_shape_off and cfg.teams:
+        out.append(LEFT_OVER)
+    return out
 
 
 def _git_path(directory: Path, *args: str) -> Path | None:
@@ -204,7 +213,11 @@ def stand_in_for(directory: str, roots: Collection[str]) -> dict[str, Path]:
 
 
 def team_lacks(
-    org: orgmod.Org, here: str, readings: dict[str, Any], stand_in: Mapping[str, Path] | None = None
+    org: orgmod.Org,
+    here: str,
+    readings: dict[str, Any],
+    stand_in: Mapping[str, Path] | None = None,
+    switched: Mapping[str, str] | None = None,
 ) -> list[str]:
     """Where a repo's definitions on this host and its ledger's `Team` declaration disagree (§4.4 *A
     stale team*, *An untagged or unknown entry is handed to a techlead*, TD-730), each a lack: a
@@ -213,7 +226,13 @@ def team_lacks(
     `needs_team` ids of a repo none of whose teams has a techlead seat. A repo with no reading, or a
     ledger that did not parse, says nothing. A reading of a checkout `stand_in` stands a directory in
     for (`--root`, §4.7, TD-942) is paired with the teams whose checkout is that directory, so the
-    ledger as merged is checked against the branch's teams."""
+    ledger as merged is checked against the branch's teams.
+
+    `switched`, given after the cut-over (§4.4 *A stale team*, §4.9e, TD-2604), is `settings.yml`'s teams by name,
+    each to its `repo`: a repo's definitions are then the teams it holds whose `repo` is the reading's `name`, started
+    or not, matched by name and never by checkout path — so a `--root` reading pairs with the same teams, since a
+    branch carries no team definition then — and no `needs_team` lack is said, the tagging seat being the repo's
+    built-in tech lead."""
     out: list[str] = []
     stood = {str(Path(k).expanduser().resolve()): Path(v) for k, v in (stand_in or {}).items()}
     for root, r in sorted(readings.items()):
@@ -221,8 +240,11 @@ def team_lacks(
         if not isinstance(led, dict) or "declared_teams" not in led or "error" in led:
             continue
         name = r.get("name") or root
-        at = stood.get(str(Path(root).expanduser().resolve()), Path(root))
-        defs = [t["team"] for t in teams.entry_teams(org, str(at.expanduser().resolve()), here)]
+        if switched is not None:  # by the repo's name, so a stood-in reading pairs with the same teams
+            defs = sorted(t for t, repo in switched.items() if repo == str(r.get("name") or Path(root).name))
+        else:
+            at = stood.get(str(Path(root).expanduser().resolve()), Path(root))
+            defs = [t["team"] for t in teams.entry_teams(org, str(at.expanduser().resolve()), here)]
         declared = [str(t) for t in led.get("declared_teams") or []]
         stale = teams.stale_teams(declared, defs, led.get("entries") or [])
         names = [*declared, *(s["team"] for s in stale if s["kind"] == "left-out")]
@@ -240,7 +262,8 @@ def team_lacks(
                     "(design §4.4 The move from one team to two)"
                 )
         need = [str(i) for i in led.get("needs_team") or []]
-        if need and not any(org.teams[t].techlead is not None for t in defs if t in org.teams):
+        # after the cut-over the tagging seat is the repo's built-in tech lead, and no team defines one (§4.9e)
+        if need and switched is None and not any(org.teams[t].techlead is not None for t in defs if t in org.teams):
             out.append(
                 f"{name}: {', '.join(need)} need a team, and no team of the repo has a techlead seat to tag them — "
                 "tag them by PR, or give a team a techlead (design §4.4 An entry names its team)"
@@ -296,11 +319,17 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
     directory read in its place — the same mapping `with_repos` was given: the root loop tests `<dir>`
     and warns of neither path's checkout state, the role directories and flows are read at `<dir>`,
     the ledger reading is paired with the branch's teams, and a team of that repo `place:` puts on
-    another host is warned of, its briefs read there and not at `<dir>`."""
+    another host is warned of, its briefs read there and not at `<dir>`.
+
+    After the cut-over (§4.9e *What decides which shape runs*, TD-2604) a repo file's `teams:` block is a warning,
+    *left from before the switch-over*, and is not checked (`with_repos` read none of it); no `place:` is a lack;
+    and `team_lacks` reads the teams `settings` holds for each repo, comparing nothing where the file did not
+    read."""
     lacks: list[str] = []
     warnings: list[str] = []
     stand_in = stand_in or {}
     seen = [stand_in.get(str(r), r) for r in roots]  # what each reader that takes the roots reads
+    off = teamstore.first_shape_off()  # §4.9e: no repo `teams:` block and no `place:` is read after the cut-over
 
     def lack(line: str) -> None:
         if line not in lacks:
@@ -322,7 +351,7 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
                 )
             if at is None:  # `<dir>` is on a branch by design, and the checkout it stands for is not read
                 warnings.extend(checkout_warnings(path))
-            warnings.extend(f"{path if at is not None else root}: {line}" for line in gone_keys(path))
+            warnings.extend(f"{path if at is not None else root}: {line}" for line in gone_keys(path, off))
     elsewhere, unread = held_elsewhere(roots, linked, repos_of)
     warnings.extend(held_line(row, here) for row in elsewhere)
     warnings.extend(unread)
@@ -333,6 +362,8 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
         else:
             lack(note)  # an unreadable repo file, a name twice, a landing that cannot be told
     for team, host in org.place.items():
+        if off:  # a team's host is settings.yml's `host` after the cut-over, so `place:` adds nothing (TD-2604)
+            break
         if team in org.unlanded:
             continue  # its landing's own note says the host could not be asked: one cause, one line
         if host != here and host not in linked:
@@ -389,8 +420,17 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
     for r in repoconfig.visible(seen):  # a role directory that is not whole, or takes a preset's name
         if not r["usable"] and not r.get("shadowed"):
             lack(f"role {r['name']} ({r['source']}) is not usable — {'; '.join(r['problems'])}")
-    for line in team_lacks(org, here, readings or {}, stand_in):
-        lack(line)
+    # after the cut-over a repo's definitions are the teams settings.yml holds for it (§4.4 *A stale team*,
+    # TD-2604), as the agent's `settings` read gives `switched_teams`; a file that does not read compares nothing
+    held = settings.get("teams") if isinstance(settings, dict) else None
+    switched = (
+        {str(n): str(t["repo"]) for n, t in held.items() if teamstore.switched(settings or {}, str(n))}
+        if isinstance(held, dict)
+        else {}
+    )
+    if not off or settings is not None:
+        for line in team_lacks(org, here, readings or {}, stand_in, switched if off else None):
+            lack(line)
     for name in sorted(settings_mod.teams(settings or {})):
         # a switched team is its settings, and needs no definition (§4.9d, TD-2403)
         if name not in org.teams and name not in org.refused and not teamstore.switched(settings or {}, name):

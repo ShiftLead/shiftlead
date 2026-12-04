@@ -2260,9 +2260,9 @@ def cmd_repo_add(args: argparse.Namespace) -> int:
 NO_AGENT_CADENCE = "no agent-cadence checkout in the roster: clone ShiftLead/agent-cadence and add it first"
 
 
-def _repo_line(r: dict[str, Any]) -> str:
+def _repo_line(r: dict[str, Any], off: bool = False) -> str:
     """One repo's numbers on a line (design §4.7 `ao repo`): its PRs and its ledger, each *could not
-    look* when its last read failed, with the reading's age."""
+    look* when its last read failed, with the reading's age. `off`, the cut-over's marker, leaves *no lane* out."""
     prs, led = r.get("prs") or {}, r.get("ledger") or {}
     if prs.get("open") is None:
         pr_part = f"PRs: could not look ({prs.get('error') or 'not read yet'})"
@@ -2323,8 +2323,10 @@ def _repo_line(r: dict[str, Any]) -> str:
             f"{len(led['entries'])} open entries{decided}: "
             f"{k.get('pickable', 0) - withheld + len(orders)} pickable{picks},"
             f" {k.get('design', 0)} design{designs}, {k.get('for-you', 0)} for you,"
-            f" {k.get('live-check', 0)} live check{checks}, {k.get('no-lane', 0)} no lane,"
-            f" {k.get('blocked', 0)} blocked,"
+            f" {k.get('live-check', 0)} live check{checks},"
+            # after the cut-over nothing is marked, and the line names the seven kinds alone (§4.7, §4.9e, TD-2604)
+            + ("" if off else f" {k.get('no-lane', 0)} no lane,")
+            + f" {k.get('blocked', 0)} blocked,"
             f" {k.get('evaluation', 0)} evaluation, {k.get('other', 0)} other"
         )
         if led.get("error"):
@@ -2673,8 +2675,9 @@ def cmd_repo(args: argparse.Namespace) -> int:
     def prose() -> None:
         if not picked:
             print("no registered repos: the host's repos registry lists none (design §4.4)")
+        off = teamstore.first_shape_off()
         for r in picked:
-            print(_repo_line(r))
+            print(_repo_line(r, off))
             if args.all:
                 continue
             # what the ledger closed this week, the Repo page's Recently completed (§4.7, TD-604)

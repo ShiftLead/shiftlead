@@ -448,7 +448,10 @@ def ledger_lists(
         for e in teamrun.work_orders(r)
     ]
     out = []
+    off = teamstore.first_shape_off()  # nothing is marked after the cut-over, and no *no lane* list is drawn (TD-2604)
     for key, label in LEDGER_LISTS:
+        if off and key == ledger.NO_LANE_KIND:
+            continue
         rows = sorted(
             (
                 {
@@ -538,6 +541,16 @@ def debt_cards(queue: Mapping[str, Any] | None, name: str, lists: list[dict[str,
         out.append({"id": q, "top": top, "rows": [], "ids": [q], "group": "", "place": None, "status": "", "new": True})
     upnext = [str(c["id"]) for c in cards if c.get("group") == "up_next"]
     return {"cards": out, "upnext": upnext}
+
+
+def stale_defs(org: orgmod.Org, r: Mapping[str, Any], host: str, off: bool) -> list[str]:
+    """The names of the repo's definitions `team_notes` compares its ledger's declaration with (§4.4 *A stale
+    team*): before the cut-over the teams whose `repo:` is the reading's checkout (`entry_teams`); after it
+    (`off`, §4.9e, TD-2604) the teams `settings.yml` holds whose `repo` is the reading's name, started or not, by
+    name and never by checkout path (`uiconf.switched_teams`)."""
+    if off:
+        return sorted(t for t, repo in uiconf.switched_teams().items() if repo == str(r.get("name") or ""))
+    return [t["team"] for t in teams.entry_teams(org, str(Path(str(r.get("root") or "")).resolve()), host)]
 
 
 def team_notes(r: Mapping[str, Any], defs: Collection[str], fleet: list[dict[str, Any]]) -> dict[str, Any]:

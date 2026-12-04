@@ -439,6 +439,7 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     _chip_of_role,  # noqa: F401
     _holders_width,  # noqa: F401
     _https,  # noqa: F401
+    _KindBars,  # noqa: F401
     _own_stop,  # noqa: F401
     _pr_states,  # noqa: F401
     _reading_of,  # noqa: F401
@@ -549,7 +550,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     entry_hand,
     entry_line,
     entry_role,
-    entry_servicing,
+    entry_servicing,  # noqa: F401
     entry_teams,
     flow_head,  # noqa: F401
     fork_title,  # noqa: F401
@@ -565,6 +566,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     repo_window,
     seat_names,  # noqa: F401
     send_folds,
+    stale_defs,
     strip_group,  # noqa: F401
     team_groups,
     team_notes,
@@ -2834,10 +2836,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     for team, got in lanes.items()
                     if (ln := lanes_line(team, got, teamrun.lane_kinds(r), entries_by_id(r)))
                 ],
-                # under them, *needs a team* and each stale-team note (§4.4 *An entry names its team*, TD-764)
-                # after the cut-over the teams it compares are the built-in tech leads' (§4.9e)
+                # under them, *needs a team* and each stale-team note (§4.4 *An entry names its team*, TD-764):
+                # after the cut-over a definition is a team settings.yml holds for the repo, by name (§4.4 *A stale
+                # team*, TD-2604), started or not
                 "team_notes": team_notes(
-                    r, [t["team"] for t in entry_servicing(org, here_root, host_name(), (), sessions)], sessions
+                    r, stale_defs(org, r, host_name(), await asyncio.to_thread(teamstore.first_shape_off)), sessions
                 ),
                 "boards": boards,
                 "horizon": hz,

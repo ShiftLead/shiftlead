@@ -5572,7 +5572,7 @@ class TickMixin:
             changed = {r: v for r, v in got.items() if v != self._repos.get(r)}
             for r, v in changed.items():
                 self._turned_unserved(r, self._repos.get(r), v)
-            if gone:
+            if gone and not self._first_shape_off:  # nothing writes `no_lane_noted.json` after the cut-over
                 self._drop_no_lane_roots(gone)
             for r in gone:
                 self._repos.pop(r, None)
@@ -5626,9 +5626,13 @@ class TickMixin:
     def _mark_lanes(self, root: str, reading: dict[str, Any]) -> None:
         """The no-lane mark on a repo reading about to be compared and stored (design §4.4 *An entry no lane takes
         is marked*, TD-1573): its `ledger` replaced by `ledger.mark_no_lane`'s copy, from the records as they stand;
-        an unserved repo marks nothing, and a reading with `error` is left as it is."""
+        an unserved repo marks nothing, and a reading with `error` is left as it is. After the cut-over (§4.9e,
+        TD-1573's re-read, TD-2604) no lane is passed, so nothing is marked, and no note is sent: the copy, the drop
+        and the rebuild alone."""
         led = reading.get("ledger")
-        if isinstance(led, dict):
+        if isinstance(led, dict) and self._first_shape_off:
+            reading["ledger"] = ledger_mod.mark_no_lane(led, [])
+        elif isinstance(led, dict):
             records = [] if seams_mod.unserved(reading) else self._repo_records(root)
             lanes = [(list(s.lane), str(s.team or "")) for s in records if s.lane]
             reading["ledger"] = marked = ledger_mod.mark_no_lane(led, lanes)
