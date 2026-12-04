@@ -2863,9 +2863,14 @@ class MailMixin:
         caller: Any = None,
         sent: bool = False,
         watching: bool = False,
+        hold: bool = False,
     ) -> dict[str, Any]:
         """`ao inbox [--unread]` (design §4.10): a session reads its own inbox and nobody else's;
         that read — and nothing else — sets `read_at` (lifecycle stage 2: delivered into a turn).
+        `hold` (§4.10 *What survives a restart and a dropped link*, TD-2595): a session's read answers the
+        entries and stamps nothing, clears no bell and saves nothing — `inbox_ack` does, once the CLI has
+        printed them — and its `unread` is the count as it will stand once the shown entries are acked. A
+        read without `hold` (an older client, or another) stamps at the answer, as before.
         A person (no caller) reads any session's inbox, as the Inbox panel does, and sets nothing:
         a person is not the session. A person naming no session reads the org's person inbox, and
         that read sets nothing either. The person's own shell naming `person` reads it too (TD-2536); naming no
@@ -2943,7 +2948,8 @@ class MailMixin:
             s = self._find(me)
             mark = True
         entries = [e for e in s.inbox if not (unread and e.read_at)]
-        if mark and any(not e.read_at for e in entries):
+        shown = sum(1 for e in entries if not e.read_at)
+        if mark and not hold and shown:
             at = now_iso()
             for e in entries:
                 e.read_at = e.read_at or at
@@ -2963,8 +2969,34 @@ class MailMixin:
             ],
             "threads": {k: t.to_dict() for k, t in s.threads.items()},
             "sends": [e.to_dict() for e in s.sends[-3:]],
-            "unread": s.unread(),
+            # a held read's count is as it stands once the shown entries are acked (§4.10, TD-2595)
+            "unread": s.unread() - (shown if mark and hold else 0),
         }
+
+    async def rpc_inbox_ack(self, ids: list[str] | None = None, caller: Any = None) -> dict[str, Any]:
+        """`inbox_ack {ids}` (design §4.10 *What survives a restart and a dropped link*, TD-2595): the CLI's
+        word that it printed a held read's entries. A session's own: the person's, or a call with no caller, is
+        refused. It stamps `read_at`, at the ack's time, on the caller's own unread entries among `ids` and passes
+        over every other id — read already, deleted or moved since the read, not the caller's — so it never
+        fails on mail that went. Where it stamps any it writes `last_read_at`, clears the bell, saves (synced)
+        and pushes; where it stamps none it leaves `last_read_at` where it was. The reply's `mail` line, added
+        after the method ran, is the count after the ack."""
+        if mail.is_person(caller):
+            raise RpcError("an inbox ack is a session's own: a person's read marks nothing (design §4.10)")
+        s = self._find(self._addr(caller))
+        want = {str(i) for i in ids or []}
+        at = now_iso()
+        acked = []
+        for e in s.inbox:
+            if e.id in want and not e.read_at:
+                e.read_at = at
+                acked.append(e.id)
+        if acked:
+            s.last_read_at = at  # the newest read, which the doorbell's run is read against (§4.10, TD-2592)
+            self._bell_cleared(s)  # a read answers the bell (§4.10, TD-347)
+            self._save(s, sync=True)
+            await self._push_changes()
+        return {"id": self._address(s), "acked": acked, "unread": s.unread()}
 
     def _person_replied_at(
         self, e: MailEntry, inboxes: dict[str, dict[str, list[tuple[str, str]]] | None]

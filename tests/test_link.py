@@ -1255,8 +1255,13 @@ async def test_mail_crosses_the_link_both_ways_and_a_wait_from_the_node_wakes_on
                 lid.set()
                 await until(home, address, lambda v: v is not None and v["state"] != "unreachable")
                 assert await wait_for(node.home_reachable, timeout=15.0, step=0.05)
-                mine = await as_w.call("inbox", unread=True)
+                # a held read stamps nothing; its `inbox_ack`, forwarded like the read, stamps (§4.10, TD-2595)
+                mine = await as_w.call("inbox", unread=True, hold=True)
                 assert [e["text"] for e in mine["entries"]] == ["while you were away"]
+                assert (await person.call("get", id=address))["unread"] == 1
+                acked = await as_w.call("inbox_ack", ids=[e["id"] for e in mine["entries"]])
+                assert acked["acked"] == [mine["entries"][0]["id"]] and acked["unread"] == 0
+                assert (await person.call("get", id=address))["unread"] == 0
             await person.call("kill", id=lead["id"])
 
 

@@ -47,6 +47,7 @@ from sessionorc.models import (
     Session,
     context_over,
     context_reading,
+    now_iso,
     permission_entry,
     pr_marks,
     report_line,
@@ -5026,8 +5027,9 @@ def _offered(reply_to: str) -> list[str] | None:
     """The suggested answers on one entry of **the caller's own inbox** (design §4.10 *Suggested
     answers*, TD-070), or None when it holds no such entry. `--pick <n>` reads them here rather
     than taking the text from the command line: the number is all a session should have to carry,
-    and what it sends is then the answer itself, which is what the home re-checks."""
-    for e in call_sync("inbox")["entries"]:
+    and what it sends is then the answer itself, which is what the home re-checks. A read that shows nothing
+    marks nothing (§4.10, TD-2595): it asks with `hold` and never acks."""
+    for e in call_sync("inbox", hold=True)["entries"]:
         if e.get("id") == reply_to:
             got = e.get("answers")
             return [a for a in got if isinstance(a, str)] if isinstance(got, list) else []
@@ -5466,7 +5468,9 @@ def _own_model() -> str | None:
 
 def cmd_inbox(args: argparse.Namespace) -> int:
     """`ao inbox [--unread]` (design §4.10): this session's own mailbox — reading it is what marks
-    an entry read, and the host agent does that, never this command. With no `SHIFTLEAD_SESSION`
+    an entry read. A session's read asks with `hold`, prints, flushes, and only then acks the ids it
+    printed that came back unread (*What survives a restart and a dropped link*, TD-2595), so a reply lost
+    on the way, a closed pipe or a killed CLI leaves them unread to show again. With no `SHIFTLEAD_SESSION`
     (a person at a terminal) it reads the org's person inbox, and a person's read sets nothing.
     Output opens with the fixed header, and every entry names its sender's role for the reader."""
     if args.thread:
@@ -5475,7 +5479,15 @@ def cmd_inbox(args: argparse.Namespace) -> int:
         return _sent(args)
     if args.counts:
         return _counts(args)
-    got = call_sync("inbox", unread=args.unread)
+    session = bool(os.environ.get("SHIFTLEAD_SESSION"))
+    got = call_sync("inbox", unread=args.unread, **({"hold": True} if session else {}))
+    # a held read acks what it printed unread; a home that ignored `hold` stamped at the answer (§4.10, TD-2595)
+    held = session and "hold" not in clientmod.last_ignored and got["id"] != "person"
+    fresh = [str(e["id"]) for e in got["entries"] if not e.get("read_at")] if held else []
+    if fresh:  # printed as read, at the time it was printed: the text's *read* and `--json` as before
+        at = now_iso()
+        for e in got["entries"]:
+            e["read_at"] = e.get("read_at") or at
     # design §4.5a *Inbox row: orphaned question* (TD-216 slice 2): a person's read prints, beside an
     # orphaned entry, where an answer goes — the standing, from the leases the fleet carries
     standing: dict[str, dict[str, Any]] = {}
@@ -5551,9 +5563,25 @@ def cmd_inbox(args: argparse.Namespace) -> int:
                 print(f'  answered {e["answer"] + 1}: "{_picked_text(e)}"')
 
     rc = emit(args, got, prose)
+    if fresh:
+        _ack(fresh)
     if args.unread and not got["entries"] and got["id"] != "person":
         end_the_turn_line(args)
     return rc
+
+
+# Design §4.10 *What survives a restart and a dropped link* (TD-2595): an ack that did not land loses nothing
+ACK_FAILED = "[shiftlead] these entries were not marked read: they will show again on your next ao inbox"
+
+
+def _ack(ids: list[str]) -> None:
+    """Mark `ids` read once they are printed: stdout flushed first, so a closed pipe raises here and sends no
+    ack. An ack that fails says so in one line on stderr, and the command still exits 0: the entries show again."""
+    sys.stdout.flush()
+    try:
+        call_sync("inbox_ack", ids=ids)
+    except AgentError as e:
+        print(f"{ACK_FAILED} ({e})", file=sys.stderr)
 
 
 # `ao inbox --counts` under a pane with no UI answering (design §4.7, TD-634): never a read of its own inbox
