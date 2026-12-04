@@ -2,17 +2,18 @@
  "id": "TD-2619",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2619",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2619",
  "pr": 5197,
- "entered_at": "2026-12-04T00:30:58Z",
+ "entered_at": "2026-12-04T00:34:06Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -125,6 +131,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T00:30:58Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at 0bba26b46 (cadence/precheck green on it). Done when is met: in \u00a77 phases 2 and 5 every Not built item says untracked or dropped, and a machine node in use is Not done, and untracked. Checked against the code: Agent._get raises 'runs on <host>: this call does not cross the link' for any node's session, which is rpc_attach's refusal; of the packaged briefs every role's carries the ao --skill line but fact-checker.md, and entry.md and work.md lack it; \u00a74.4a has 'What is not built is refused by name'; TD-057 and TD-019 are archived, TD-057's press over a per-node link socket; README Run it installs from a clone; \u00a74.4a, \u00a74.5, \u00a74.6, \u00a74.7, \u00a74.9, \u00a75 and \u00a74.5b agree with \u00a77. 1 minor, not blocking, the first read's: docs/ledger/TD-2619.md's Log line 'Rounds ended by the stop rule' says 'build-changing per round: 1 then 0 in the design reviews' while the review record (F6, F7, F8, F15) and board item 2026-12-03-7e4f2d7e say 4 then 0. The merge still waits on the person's answer to that item (Blocked by: decision (paul)).",
+   "by": "ao-shiftlead-second-read-td-2619",
+   "to": "fact-check",
+   "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2619",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:32:39Z",
+    "ended": "2026-12-04T00:34:06Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 563193,
+      "cache_write": 74110,
+      "input": 16,
+      "output": 5395,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8929
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:34:06Z"
   }
  ],
  "intent": null,
