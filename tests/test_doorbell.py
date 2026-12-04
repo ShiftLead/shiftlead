@@ -338,3 +338,87 @@ async def test_a_persons_send_lifts_a_held_doorbell(agent, composerstubs, tmp_pa
         assert await wait_for(held, timeout=6), "three unread rings never held the bell"
         await c.call("send", id=w, text="read your mail")
         assert agent.sessions[w].doorbell_held is None and mail.doorbell_run(agent.sessions[w]) == []
+
+
+def _pause(s) -> None:
+    """The usage gate's mark, as its tick writes one (`agent_tick`), its pause line already sent: the gate's own pass
+    leaves it standing, types nothing and moves no `rev` until `RESUME_MIN` has passed."""
+    at = datetime.now(UTC).isoformat()
+    s.gated = {"profile": s.profile, "label": "5h", "pct": 95, "line": 90, "since": at, "next": None, "sent_at": at}
+
+
+def _while_the_ring_reads(agent, monkeypatch, sid: str, change) -> list[int]:
+    """Run `change` on the record inside the ring's own read of the composer (TD-2630): the ring's pane read, made
+    while a ring of `sid` is under way, with the tick's own look already passed. A field set there moves no `rev`,
+    so only the ring's second look after the read can see it. Returns the count of reads it changed."""
+    capture, seen = agent.tmux.capture_tail, []
+
+    def read(name: str, lines: int = 8, raw: bool = False, **kw):
+        tail = capture(name, lines, raw, **kw)
+        if name == sid and raw and name in agent._ringing:
+            change(agent.sessions[sid])
+            seen.append(1)
+        return tail
+
+    monkeypatch.setattr(agent.tmux, "capture_tail", read)
+    return seen
+
+
+async def test_a_ring_types_nothing_once_the_usage_gate_paused_it_during_the_read(
+    agent, composerstubs, tmp_path, monkeypatch
+):
+    """TD-2630: the usage gate's pause lands while a first ring reads the composer. It moves no `rev`, and the
+    weigh does not read `gated`, so the ring's second look (`_bell_blocked` after the read) is what keeps the line
+    out of the pane (§4.10: mail never pushes a session past a usage pause)."""
+    async with LocalClient() as c:
+        w = await _worker(agent, c, tmp_path, "w")
+        lead = await _lead(c, tmp_path, w)
+        seen = _while_the_ring_reads(agent, monkeypatch, w, _pause)
+        await _idle(agent, w)
+        rev = agent.sessions[w].rev
+        async with LocalClient(caller=lead) as ld:
+            await ld.call("msg", to=w, text="one")
+            assert await wait_for(lambda: bool(seen), timeout=6), "no ring read the composer"
+            await _ticks()
+            assert agent.sessions[w].rev == rev, "the pause moved rev: the test no longer reaches the second look"
+            assert await _submitted(agent, w) == [] and (await c.call("get", id=w))["wakes"] == []
+
+
+async def test_a_retry_types_nothing_once_the_usage_gate_paused_it_during_the_read(
+    agent, composerstubs, tmp_path, monkeypatch
+):
+    """TD-2630: a first ring whose paste tmux refused leaves the composer empty and is tried again. The retry decides
+    no wake before its read, and the usage gate pauses it while it reads the composer: the second look keeps the
+    line out. A person's takeover in that read is caught by the weigh too (`mail_wakes`), and a stop time moves `rev`
+    on its own tick, so the pause is the change only the second look sees. Lifted, the same retry rings."""
+    async with LocalClient() as c:
+        w = await _worker(agent, c, tmp_path, "w")
+        lead = await _lead(c, tmp_path, w)
+        paste, refused = agent.tmux.paste, []
+
+        def refuse_once(sid: str, text: str) -> None:
+            if sid == w and "unread" in text and not refused:
+                refused.append(text)
+                raise RuntimeError("tmux refused the paste")
+            paste(sid, text)
+
+        monkeypatch.setattr(agent.tmux, "paste", refuse_once)
+        paused = {"on": False}
+
+        def at_the_retry(s) -> None:
+            if refused and not paused["on"]:
+                _pause(s)
+                paused["on"] = True
+
+        _while_the_ring_reads(agent, monkeypatch, w, at_the_retry)
+        await _idle(agent, w)
+        rev = agent.sessions[w].rev
+        async with LocalClient(caller=lead) as ld:
+            await ld.call("msg", to=w, text="one")
+            assert await wait_for(lambda: paused["on"], timeout=6), "the retry never read the composer"
+            await _ticks()
+            assert agent.sessions[w].rev == rev, "the pause moved rev: the test no longer reaches the second look"
+            assert await _submitted(agent, w) == [] and (await c.call("get", id=w))["wakes"] == []
+            # the pause lifted, the same stretch's retry rings: the test's ring was a real one
+            agent.sessions[w].gated = None
+            assert await wait_for(lambda: _has(agent, w, LINE_1), timeout=6), "the retry never rang"
