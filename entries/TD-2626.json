@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-build-td-2626",
  "branch": "td-2626-copies",
  "pr": 5357,
  "entered_at": "2026-12-04T21:24:37Z",
@@ -12,7 +12,7 @@
   "review:changes-wanted": 2
  },
  "moves": 4,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -212,14 +212,14 @@
  "spent_before": {
   "ao-shiftlead-build-td-2626": {
    "claude-opus-5-5": {
-    "input": 142,
-    "output": 51253,
-    "cache_read": 9747760,
-    "cache_write": 163071,
-    "turns": 70,
+    "input": 234,
+    "output": 73875,
+    "cache_read": 14362246,
+    "cache_write": 270360,
+    "turns": 115,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 4.2797
+     "\u2248$": 6.5138
     }
    }
   },
