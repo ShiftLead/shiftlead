@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "design",
- "holder": null,
+ "holder": "ao-shiftlead-design-td-2621",
  "branch": "design-td-2621",
  "pr": 5215,
  "entered_at": "2026-12-04T02:44:03Z",
@@ -12,7 +12,7 @@
   "first-read:changes-wanted": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -130,7 +130,41 @@
  "intent": null,
  "closed_at": null,
  "spent_before": {
-  "ao-shiftlead-design-td-2621": {},
+  "ao-shiftlead-design-td-2621": {
+   "claude-fable-5-2": {
+    "input": 52,
+    "output": 42791,
+    "cache_read": 2797837,
+    "cache_write": 167285,
+    "turns": 26,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 6.1852
+    }
+   },
+   "claude-opus-5-5": {
+    "input": 526,
+    "output": 155465,
+    "cache_read": 55561359,
+    "cache_write": 535836,
+    "turns": 237,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 18.5104
+    }
+   },
+   "claude-sonnet-5-5": {
+    "input": 570,
+    "output": 264920,
+    "cache_read": 28207052,
+    "cache_write": 1307587,
+    "turns": 285,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 13.5221
+    }
+   }
+  },
   "ao-shiftlead-first-read-td-2621": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
