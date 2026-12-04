@@ -2,17 +2,17 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2512",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-04T19:01:50Z",
+ "entered_at": "2026-12-04T19:08:30Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "cfcf57e7dc4c7b7f964976f6ac4d867e6d452830",
+   "head": "d1e0ec07359de1ceef17fcb555094c9c5fed9583",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:01:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5325 at d1e0ec073. 7 findings, 2 blocking. Checked against the code; no tests run (design-only diff). 1 (blocking) A held start spends no at_once, most or seat slot, so every other candidate is tried and listed as waiting. stage_pass.step takes from the team's room only when made.made, and at_once defaults to 1 a stage: with a full host and a free slot, every pickable entry of that stage calls create (and is refused) each pass. Jobs likewise: _started_one is false on a refusal, so seat_busy never sets and every queued job of the seat is tried. So the Inbox row's \"<n> sessions wait for room\" and ao disk's refs count the backlog, not what would start with room, and each pass pays a launch compose, name_check, team_show and create (over the link for a node) per backlog entry. Say that a refused start still occupies the pass's team and seat numbers (or that one refusal per host ends further tries that pass), what the row then counts, and test it in TD-2886/2887. 2 (blocking) The design now contradicts itself. Unchanged text in 4.9 \"The host cap\" says nothing else is refused by the cap, and that the eviction runs in create, \"which every start goes through\", and \"the start is never refused for want of one\"; 6 rule 3 (6-policies.md ~l.463) says the same, \"the start itself never refused\". Room on a host refuses a waiting create at the cap. Amend both (a start that does not wait is never refused). 3 (non-blocking) A waiting create closes the idle extra before ensure_worktree, the anchor rule, the name/directory checks and the launch. Today a WorktreeError or an anchor refusal evicts nothing; under the design such a create closes a seat for a start that is never made. Defer the close until the launch is sure (the slot already reserves the place), or say the loss is accepted. 4 (non-blocking) The order starves jobs and audits: stages, new entries included, run first every pass, so while a backlog waits each freed place goes to a stage offer, and a board answer's or PR's job can wait indefinitely behind new grind entries (one team's new entry even before a later team's review). \"Audits, which wait a pass\" is not true under a lasting shortage. Say so, or put jobs and open records ahead of new entries. 5 (non-blocking) ROOM_QUIET (300 s) equals sync.GATE_TIMEOUT, only one stage pass runs at a time (_stage_due), and refusals are merged when the pass returns. A pass longer than five minutes (one slow gate plus compose and merge, or finding 1's tries) lapses every wait while work is still held and sets since afresh, so the 15-minute row is delayed or never raised. Bound ROOM_QUIET from the pass's length, or lapse on completed passes that refused nothing, with the time lapse as fallback. 6 (non-blocking) The PR body still describes the first draft: \"less the extra seats the cap's eviction may close\" (now one, at the cap only), \"its last ram reading\" (now read at the create), \"One room object per stage pass, shared by every repo's thread under a lock\" (removed). Rewrite before merge. 7 (non-blocking) TD-2886 has the link carry all of a node RpcError's data and _route_act re-raise it. create's name refusal carries holder/holder_state/hint (agent.py ~l.2806), which would then reach the home (ao new --json prints them) with the holder as a node-local id. Carry only room, or address the ids.",
+   "by": "ao-shiftlead-first-read-td-2512",
+   "to": "design",
+   "head": "d1e0ec07359de1ceef17fcb555094c9c5fed9583",
+   "findings": {
+    "all": 7,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:04:04Z",
+    "ended": "2026-12-04T19:08:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3358368,
+      "cache_write": 197723,
+      "input": 46,
+      "output": 24469,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7074
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 58,
+      "output": 37210,
+      "cache_read": 3310322,
+      "cache_write": 327608,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3447
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:08:30Z"
   }
  ],
  "intent": null,
