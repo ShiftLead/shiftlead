@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2528",
+ "holder": null,
  "branch": "build-td-2528",
  "pr": 5259,
  "entered_at": "2026-12-04T06:05:10Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "92efab92f0c63e7e46a582fc5d607e4065d14c7b",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "92efab92f0c63e7e46a582fc5d607e4065d14c7b",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T06:05:10Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 92efab92f0c63e7e46a582fc5d607e4065d14c7b. Done when is met: \u00a76 rule 3, \u00a74.9b The director seat and _prompt_causes' docstring all name supervised unattended records, neither superseded nor suspended, which is what the code's condition reads (r.supervised, r.unattended, not superseded_by, not suspended, _permission_pending); the code is unchanged, as the entry's Fix allows. The new test puts a pending permission on four records and only the supervised one is a cause; it passes without the diff because it pins existing behaviour, which is right for a design-follows-code entry. The permit claim holds (the gate reads unattended alone, TD-2454). cadence/precheck is green on this head. Three non-blocking findings, checked against the code. (1) docs/design/6-policies.md rule 3: 'an unattended record started without --supervised is no team's' is not borne out: cmd_new passes the team badge and supervised independently, so ao new --unattended --team X is a team's by badge and unsupervised. 'Started without --supervised' (there and in \u00a74.9b) is also loose, since a team start and the tick's replay set supervised with no flag and a resume carries it; 'an unsupervised unattended record's prompt fills no seat' would be exact. (2) docs/design/4.9d-teams.md, The prompts seat: still says its cause is read 'over the unattended sessions of its repo only', though it is the same _prompt_causes and so also needs supervised, neither superseded nor suspended; the docstring of test_a_repos_prompts_seat_reads_its_own_repos_prompts_alone says the same. Outside this entry's Done when; worth a follow-up entry. (3) The archived entry says Resolved 2026-12-04 while the history line and the commits (22:54 -0700, 2026-12-03) are dated 2026-12-03 local; the helper's UTC date, harmless.",
+   "by": "ao-shiftlead-protected-read-td-2528",
+   "to": "merge",
+   "head": "92efab92f0c63e7e46a582fc5d607e4065d14c7b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2528",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T06:06:33Z",
+    "ended": "2026-12-04T06:07:44Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 372973,
+      "cache_write": 59695,
+      "input": 12,
+      "output": 2725,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4235
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T06:07:44Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2528": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "92efab92f0c63e7e46a582fc5d607e4065d14c7b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
