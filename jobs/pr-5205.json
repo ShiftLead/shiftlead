@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-shiftlead-job-pr-5205",
+ "holder": null,
  "branch": "lift/TD-836/until-2026-12-04",
  "pr": 5205,
  "entered_at": "2026-12-04T00:52:23Z",
@@ -43,7 +43,17 @@
    "to": "build",
    "head": "563637c4f232f49d12b4833749728371da154480",
    "at": "2026-12-04T00:52:23Z"
+  },
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "#5216 merged and supersedes it: origin/main's TD-836 no longer carries until 2026-12-04, now gated until 2026-12-18",
+   "by": "ao-shiftlead-job-pr-5205",
+   "to": "closed",
+   "head": "563637c4f232f49d12b4833749728371da154480",
+   "at": "2026-12-04T01:12:05Z"
   }
  ],
- "closed_at": null
+ "closed_at": "2026-12-04T01:12:05Z",
+ "closed_holder": "ao-shiftlead-job-pr-5205"
 }
