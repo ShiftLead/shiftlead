@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2604",
+ "holder": null,
  "branch": "build-td-2604",
  "pr": 5362,
  "entered_at": "2026-12-04T22:19:06Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "0fa66d09f8ad456701ae62b1802e545476e35382",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0fa66d09f8ad456701ae62b1802e545476e35382",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T22:19:06Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "SHIP at 0fa66d09f, read by refs against TD-2604's Done when and design \u00a74.9e, \u00a74.4 A stale team; cadence/precheck is green on that head. Each changed path branches on the marker, and before the cut-over reads as on main (the Repo page's entry_teams call equals entry_servicing's before-branch). Three findings, none blocking, each checked in the code. (1) Design lags: 4.4-host-agent.md:915 and 4.7-cli.md:873 still say ao org check names 'need a team, and no team of the repo has a techlead seat' as a lack, which orgcheck.team_lacks drops after the cut-over; the design wants an 'until the cut-over' there. (2) ui/common.teams_view reads the marker from the file on each draw but the switched teams from uiconf's last settings read ({} until the first one), so a UI with no settings answer yet draws 'Teams: none yet' on a home with teams. (3) Test gap: cmd_repo passing the marker to _repo_line is untested (the test calls _repo_line(r, True) itself), and 'ao repo --json keeps no_lane: []' is not asserted through ao repo.",
+   "by": "ao-shiftlead-protected-read-td-2604",
+   "to": "merge",
+   "head": "0fa66d09f8ad456701ae62b1802e545476e35382",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2604",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T22:19:50Z",
+    "ended": "2026-12-04T22:24:46Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1299559,
+      "cache_write": 94252,
+      "input": 30,
+      "output": 9892,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7048
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T22:24:46Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-2604": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "0fa66d09f8ad456701ae62b1802e545476e35382",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
