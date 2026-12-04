@@ -2,25 +2,66 @@
  "id": "TD-2658",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2658",
+ "stage": "build",
+ "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-04T09:09:37Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-04T09:10:44Z",
+ "counts": {
+  "design:no-design-needed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "design",
+   "outcome": "no-design-needed",
+   "reason": "Superseded: the audit read d382e2b84314, before TD-662 (#5138, 2026-12-03) landed. On main, REPO_KEYS includes director (settings.py:867, per-repo {level} parsed at :899), DIRECTOR_KEYS is (level, groom) with a reader (settings.director), rpc_set_settings takes director (agent_settings.py:520-661), and the level is acted on (agent_mail.py:1992, agent_tick.py:5226). So level and repos.<repo>.director are built and \u00a75 is right about them. The one unacted key, groom (TD-663), is already marked on the same \u00a75 line by TD-2644's open design PR #5241. TD-2658 can be archived as already done by #5138 and #5241.",
+   "by": "ao-shiftlead-design-td-2658",
+   "to": "build",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-design-td-2658",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:09:37Z",
+    "ended": "2026-12-04T09:10:44Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 286712,
+      "cache_write": 52815,
+      "input": 10,
+      "output": 1940,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5187
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:10:44Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2658": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": null
 }
