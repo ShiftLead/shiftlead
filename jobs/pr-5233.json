@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-job-pr-5233",
  "branch": "lift/TD-2737/live",
  "pr": 5233,
  "entered_at": "2026-12-04T02:46:04Z",
@@ -14,7 +14,7 @@
   "build:work-pushed": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {},
