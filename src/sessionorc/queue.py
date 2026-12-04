@@ -70,8 +70,9 @@ REFS_KEPT = 2000
 
 @functools.lru_cache(maxsize=4096)
 def _refs(text: str) -> tuple[str, ...]:
-    """`refs`' reading: the Queue reads the same board lines and mail on every tick, so each text is searched once
-    while it is among the last few thousand (TD-2507)."""
+    """`refs`' reading: each Queue reading (at most every ten seconds with nothing moved, and at each press, TD-2589)
+    reads the same board lines and mail again, so each text is searched once while it is among the last few thousand
+    (TD-2507)."""
     seen: list[str] = []
     for m in TD_REF.finditer(text):
         repo, n = m.group(1) or "", m.group(2)

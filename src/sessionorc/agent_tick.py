@@ -5788,9 +5788,10 @@ class TickMixin:
 
     def _queue_due(self, now: datetime) -> bool:
         """Whether the tick derives the Queue's reading (§4.4 *One owner*, TD-2589): where the home holds none, ten
-        seconds after the last reading that succeeded (`_queue_ok`, so one that raised is tried at the next tick), and
-        sooner where a repo's reading is not the one last derived from, the person inbox was saved since, or the
-        graph's claims changed. A press derives it in its own call, whatever this says (`_applying_push`)."""
+        seconds after the last reading that succeeded (`_queue_ok`, which one that raised clears, so it is tried at
+        the next tick), and sooner where a repo's reading is not the one last derived from, the person inbox was
+        saved since, or the graph's claims changed. A press derives it in its own call, whatever this says
+        (`_applying_push`)."""
         if self._queue is None or self._queue_ok is None or now - self._queue_ok >= QUEUE_EVERY:
             return True
         if self._repos.keys() != self._queue_from.keys() or any(
@@ -5845,6 +5846,7 @@ class TickMixin:
                 self._queue_read = got
         except Exception:  # noqa: BLE001 — the Queue is a reading: the last one stands, the next tick tries again
             log.exception("reading the queue failed")
+            self._queue_ok = None  # tried again at the next tick, a press's own call too (whose marks gate nothing)
             return
         # a reading held back for an archive not yet read derives nothing from the readings: it is not a success, and
         # the next tick reads again, as every tick did before TD-2589, so the archive is drawn when it lands

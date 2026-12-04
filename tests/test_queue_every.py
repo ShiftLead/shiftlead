@@ -5,7 +5,7 @@ claim, the person inbox saved, a repo's reading replaced and a home holding none
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -81,9 +81,21 @@ async def test_a_tick_with_nothing_moved_does_not_read_the_queue(home, monkeypat
 
 
 async def test_a_press_is_drawn_at_once_whatever_the_ten_seconds(home):
-    await home._queue_pass(NOW)
+    await home._queue_pass(datetime.now(UTC))  # the press's own call reads the real clock: inside the ten seconds
     await home._applying_push(home.root)
     assert len(home.read) == 2
+
+
+async def test_a_press_that_raises_is_tried_again_at_the_next_tick(home, monkeypatch):
+    now = datetime.now(UTC)
+    await home._queue_pass(now)
+
+    def boom(*a: Any, **kw: Any) -> dict[str, Any]:
+        raise RuntimeError("a surprise")
+
+    monkeypatch.setattr(queue_mod, "reading", boom)
+    await home._applying_push(home.root)  # inside the ten seconds, and a press's marks are no trigger of their own
+    assert home._queue_due(now + timedelta(seconds=1))
 
 
 async def test_a_repo_reading_replaced_is_drawn_at_the_next_tick(home):
