@@ -2,17 +2,17 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2522",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-04T22:00:29Z",
+ "entered_at": "2026-12-04T23:24:32Z",
  "counts": {
-  "design:work-pushed": 7,
+  "design:work-pushed": 8,
   "first-read:changes-wanted": 3
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -841,6 +841,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T22:00:29Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "Seventh read's F1 answered: TD-2562 step 3 and \u00a74.10 match a node record's questions by id@host alone (self._address(s), _settle_owed too), with a test that a home session of the same id keeps its questions on the node record's close and forget; history and synopsis updated.",
+   "by": "ao-shiftlead-design-td-2522",
+   "to": "first-read",
+   "head": "1100d2184f3532e2a6ddc01b59d1b7249f3f6028",
+   "run": {
+    "session": "ao-shiftlead-design-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T22:41:41Z",
+    "ended": "2026-12-04T23:24:32Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1681897,
+      "cache_write": 61646,
+      "input": 48,
+      "output": 6045,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9506
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 700,
+      "output": 197896,
+      "cache_read": 41031402,
+      "cache_write": 1228809,
+      "turns": 336,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 21.9975
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T23:24:32Z"
   }
  ],
  "intent": null,
