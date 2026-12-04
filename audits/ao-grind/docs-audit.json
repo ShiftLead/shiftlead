@@ -1,7 +1,12 @@
 {
  "base": "2f51ad3f6c24df7f69d39c1f7ed761a56e899223",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-04T16:15:03Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-2888, TD-2889 (PR #5328): docs audit read at 2f51ad3f6c24"
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-04T15:46:56Z"
 }
