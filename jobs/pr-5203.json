@@ -5,19 +5,26 @@
  "object": "5203",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5203",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-706/until-2026-12-04",
  "pr": 5203,
- "entered_at": "2026-12-04T00:42:58Z",
+ "entered_at": "2026-12-04T00:45:36Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
    "at": "2026-12-04T00:42:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship at 73253d55b: the until 2026-12-04 date is reached (UTC), the diff drops only that gate and logs the lift, precheck green. Finding (non-blocking): open PR #5213 (head 813dc6d) rewrites the same TD-706 line to until 2026-12-18 after a look that found no rename. Whichever merges second will need its ledger edit redone on main's copy; if #5213 lands first, close #5203 instead, so the newer gate is not dropped.",
+   "by": "ao-shiftlead-review-job-pr-5203",
+   "to": "protected-read",
+   "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
+   "at": "2026-12-04T00:45:36Z"
   }
  ],
  "closed_at": null
