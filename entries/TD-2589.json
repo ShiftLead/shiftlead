@@ -2,22 +2,29 @@
  "id": "TD-2589",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2589",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2589-queue-every",
  "pr": 5322,
- "entered_at": "2026-12-04T15:46:09Z",
+ "entered_at": "2026-12-04T15:50:38Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f1e2ba8e7a4bcb248d2ac0c3198244c46a8da73a",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T15:46:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f1e2ba8e. The behaviour matches the design on the normal paths; cadence/precheck is green and the queue and rank tests pass (520). One thing to change. 1 (blocking) tests/test_queue_every.py:83 test_a_press_is_drawn_at_once_whatever_the_ten_seconds does not hold the property, though Done when says tests hold each. It derives at the fixed NOW (2026-10-16, tests/test_queue.py:16), then _applying_push derives at the real datetime.now, weeks later, so the ten seconds have long passed. I moved the gate into _queue_pass (so a press is gated, the thing the Fix forbids) and this test still passed. Fix: make the first call home._queue_pass(datetime.now(UTC)); with that edit the same mutation fails it. 2 (non-blocking) agent_tick.py _queue_pass, the except path: it leaves _queue_ok as it was. A press's own call (_applying_push) that raises within ten seconds of the last success is therefore not tried at the next tick, since _applying marks are no trigger of _queue_due; the mark waits out the ten seconds. This falls short of 'one that raises is tried again at the next tick', and makes _applying_push's docstring ('the next tick's push carries the mark') untrue for the Queue. Setting self._queue_ok = None in the except cures it. 3 (non-blocking) src/sessionorc/queue.py _refs docstring still says the Queue reads the same board lines and mail on every tick; it no longer does.",
+   "by": "ao-shiftlead-review-td-2589",
+   "to": "build",
+   "head": "f1e2ba8e7a4bcb248d2ac0c3198244c46a8da73a",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2589",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T15:47:15Z",
+    "ended": "2026-12-04T15:50:38Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 798248,
+      "cache_write": 111488,
+      "input": 18,
+      "output": 9764,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7033
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T15:50:38Z"
   }
  ],
  "intent": null,
