@@ -3,24 +3,79 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-1000",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-1000",
+ "pr": 5218,
  "entered_at": "2026-12-04T00:50:51Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "No contractmatch session has asked samscrape's question seat yet (seat closed, asks_waiting 0; cm-triage exited 2026-11-29). The look is noted, and the gate moves to until 2026-12-18. PR #5218, precheck green, fact-check posted.",
+   "by": "ao-shiftlead-build-td-1000",
+   "to": "merge",
+   "head": "53b35276d335e4d020899bed88b06694d05b0e58",
+   "run": {
+    "session": "ao-shiftlead-build-td-1000",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:50:51Z",
+    "ended": "2026-12-04T00:57:00Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 994015,
+      "cache_write": 61699,
+      "input": 30,
+      "output": 5896,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8104
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 139019,
+      "cache_write": 33342,
+      "input": 8,
+      "output": 1897,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1802
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:57:00Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-1000": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": 5218,
+ "merging": {
+  "head": "53b35276d335e4d020899bed88b06694d05b0e58",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
