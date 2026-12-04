@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2437",
+ "holder": null,
  "branch": "build-td-2437",
  "pr": 5035,
  "entered_at": "2026-12-04T19:49:06Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "30c6c2c53cca757a3fa5ae73fb8a4be7d594ff85",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "30c6c2c53cca757a3fa5ae73fb8a4be7d594ff85",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -264,6 +269,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:49:06Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 30c6c2c53cca757a3fa5ae73fb8a4be7d594ff85. Ready. The held file, docs/briefs/techlead-context.md, changes one line: the primer's partial role list becomes a pointer to the glossary's role entry and ao roles, which is true of both. Checked against PRESETS at the head: the glossary names all ten; \u00a74.8's table has a row for each, and the new designer and reviewer rows match designer.md, reviewer.md and PRESETS (lane, grants, icon); the icon sentence, the message defaults and the context-bound list in \u00a74.8 and \u00a76 rule 5 match PRESETS field by field. A search of docs, README, AGENTS.md and src for other lists of the built-ins found none that claims to be the whole list (\u00a74.10 and \u00a74.7 name which briefs carry a rule, or role nouns). tests/test_role_lists.py: 6 pass at the head in a clone; the base's \u00a74.8 has no designer or reviewer row and its glossary no fact-checker, so the tests fail without the change. cadence/precheck is green on the head; scripts/history.py reads the new \u00a74.5a, \u00a74.8 and \u00a76 lines. 1 finding, non-blocking: the PR body still predates the last commit (no mention of \u00a74.8's three lists, \u00a76 rule 5 or their history lines); the squash message comes from the commits, so nothing merges wrong.",
+   "by": "ao-shiftlead-protected-read-td-2437",
+   "to": "merge",
+   "head": "30c6c2c53cca757a3fa5ae73fb8a4be7d594ff85",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2437",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:49:17Z",
+    "ended": "2026-12-04T19:51:32Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 578982,
+      "cache_write": 118507,
+      "input": 14,
+      "output": 8003,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9152
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:51:32Z"
   }
  ],
  "intent": null,
@@ -299,6 +345,10 @@
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "30c6c2c53cca757a3fa5ae73fb8a4be7d594ff85",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
