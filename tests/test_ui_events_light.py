@@ -33,16 +33,7 @@ def client(monkeypatch, tmp_path, hold=0.0, moves=None):
         {**g1, "tail": ["c"], "progress": []},
     ]
     replies = {"repos": {root: reading(root)}, "doing_log": {}, "list": [g1, g2], "usage": {}, "host": {}}
-    from shiftlead.ui import fanout
-
-    runs: list[fanout.Run] = []
-    real_init = fanout.Run.__init__
-
-    def init(self, *a, **k):
-        real_init(self, *a, **k)
-        runs.append(self)
-
-    monkeypatch.setattr(fanout.Run, "__init__", init)
+    runs = tracked_runs(monkeypatch)
 
     class Fake:
         def __init__(self, *a, **k):
@@ -63,6 +54,7 @@ def client(monkeypatch, tmp_path, hold=0.0, moves=None):
             await asyncio.sleep(hold)  # for the pages that join the one subscription before it pushes
             for s in pushed:
                 yield {"event": "session", "session": s}
+                await drawn(runs)
             # the flush's turn: open until the groups the last delta left due are read and sent, never a fixed
             # sleep — a loaded suite outran 1.6 s against HEADS_EVERY's 1 s (TD-1677). The flush clears `dirty`
             # under the lock and puts its event before releasing it
@@ -74,6 +66,29 @@ def client(monkeypatch, tmp_path, hold=0.0, moves=None):
 
     monkeypatch.setattr(ui, "LocalClient", Fake)
     return TestClient(ui.create_app())
+
+
+def tracked_runs(monkeypatch) -> list:
+    """Every events run the app starts, as it starts it."""
+    from shiftlead.ui import fanout
+
+    runs: list[fanout.Run] = []
+    real_init = fanout.Run.__init__
+
+    def init(self, *a, **k):
+        real_init(self, *a, **k)
+        runs.append(self)
+
+    monkeypatch.setattr(fanout.Run, "__init__", init)
+    return runs
+
+
+async def drawn(runs: list, timeout: float = 10.0) -> None:
+    """Until every run has stepped what was pushed to it: a real socket's gap between two pushes, so a test's
+    pushes are each a step of their own — the run folds a burst to each record's newest (TD-2500)."""
+    end = time.monotonic() + timeout
+    while any(len(r.waiting) or r.lock.locked() for r in runs) and time.monotonic() < end:
+        await asyncio.sleep(0.01)
 
 
 def received(c, path):
@@ -224,9 +239,11 @@ def test_a_focus_page_takes_its_members_and_controllers_from_its_own_stream(tmp_
         async def subscribe(self, omit=None):
             for ev in pushed:
                 yield ev
+                await drawn(runs)
 
     from shiftlead.ui import app as ui
 
+    runs = tracked_runs(monkeypatch)
     monkeypatch.setattr(ui, "LocalClient", Fake)
     evs = received(TestClient(ui.create_app()), "/events?light=1&focus=lead")
     mine = [e["session"] for e in evs if e.get("id") == "lead"]

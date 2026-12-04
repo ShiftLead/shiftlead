@@ -10,7 +10,13 @@ the card and, when it can move them, the groups; a light one `{id, state}` or it
 put after a newer delta's.
 
 A run whose subscription ends — the host agent gone, or a failure — ends every stream it holds, each
-page reconnects, and the next stream starts a run of its own, seeded afresh."""
+page reconnects, and the next stream starts a run of its own, seeded afresh.
+
+The run keeps up with the agent whatever its pace (TD-2500): the subscription is read into `Folded` while a step
+runs, which keeps only the newest event of each record, repo, profile and the Queue, each in the place of its first
+that waits, and the run's task sets `STREAM`, so a cached reading a step draws from is read again beside it
+(`refresh`) rather than waited on. A reading whose read changes what it holds tells every live run
+(`Run.reading_moved`), which redraws the records drawn from it and marks the groups for the flush."""
 
 from __future__ import annotations
 
@@ -20,10 +26,12 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from typing import Any
 
 from sessionorc.client import AgentUnavailable
 
+from . import uiconf
 from .org import HEADS_EVERY
 
 log = logging.getLogger(__name__)
@@ -114,6 +122,136 @@ class Every:
         return True
 
 
+# design §4.4 *Per-session views* (TD-2500): the events run, set in its task, so a cached reading the step draws from
+# serves its last value and is read again beside the step, never under its lock
+STREAM: ContextVar[Run | None] = ContextVar("shiftlead_events_run", default=None)
+_RUNS: set[Run] = set()  # the runs whose subscription is open, told when a reading moves
+
+
+def refresh(
+    holder: dict[str, Any],
+    due: bool,
+    have: bool,
+    read: Callable[[], Awaitable[Any]],
+    *,
+    value: Callable[[], Any] | None = None,
+    moved: Callable[[Any, Any], set[str] | None] | None = None,
+) -> Awaitable[None]:
+    """A cached reading's read, when `due`: awaited, except in the events run (`STREAM`) once there is a reading
+    to draw from (`have`), where it runs beside the step, one at a time per `holder` (its `"_reading"` task, held
+    to the run's end), and the step goes on with the last reading. A background read that fails keeps the last;
+    the next due step tries again. Await the result either way.
+
+    `value` is what the reading holds: when a read, either way, changes it from one it had, every live run is
+    told (`Run.reading_moved`) with `moved(before, after)` — the records drawn from it, `None` for every record,
+    and the headers alone when `moved` is not given — so a page never keeps what a stale reading drew."""
+    if not due:
+        return _nothing()
+    run = STREAM.get()
+    if not (have and run is not None):
+        return _watched(read, value, moved)
+    t = holder.get("_reading")
+    if t is None or t.done():
+        holder["_reading"] = run.beside_task(_quiet(_watched(read, value, moved)))
+    return _nothing()
+
+
+async def _nothing() -> None:
+    return None
+
+
+async def _watched(
+    read: Callable[[], Awaitable[Any]],
+    value: Callable[[], Any] | None,
+    moved: Callable[[Any, Any], set[str] | None] | None,
+) -> None:
+    before = value() if value is not None else None
+    await read()
+    if value is None or before is None:  # a first reading: nothing was drawn from it yet
+        return
+    after = value()
+    if after != before and _RUNS:
+        tell_runs(moved(before, after) if moved is not None else set())
+
+
+def tell_runs(ids: set[str] | None) -> None:
+    """A reading the steps draw from changed (TD-2500): every live run redraws `ids` (`None`, every record) and
+    marks its groups (`Run.reading_moved`)."""
+    for r in list(_RUNS):
+        r.reading_moved(ids)
+
+
+# the settings are read by more than the run (a page, the team save, the person's own settings): any read that
+# changes them redraws every record, since a card draws a team's stop time and the person's settings (TD-2500)
+uiconf.listen(lambda: tell_runs(None))
+
+
+async def _quiet(read: Awaitable[Any]) -> None:
+    try:
+        await read
+    except Exception:  # noqa: BLE001 — the step draws from the last reading, as a step's failure costs its event
+        log.warning("an event could not be drawn: a reading beside the events run", exc_info=True)
+
+
+def fold_key(ev: dict[str, Any], n: int) -> tuple[Any, ...]:
+    """What a newer event replaces (TD-2500): a record's delta or `gone` (the newest says what it is), a repo's facts,
+    a profile's usage, the Queue's move; any other event (a doing entry, which is added to a log) is its own."""
+    kind = ev.get("event")
+    if kind in ("session", "gone"):
+        sid = (ev.get("session") or {}).get("id") if kind == "session" else ev.get("id")
+        if sid:
+            return ("record", str(sid))
+    elif kind == "repos":
+        return ("repos", str(ev.get("root")))
+    elif kind == "usage":
+        return ("usage", str(ev.get("profile")))
+    elif kind == "queue":
+        return ("queue",)
+    elif kind == "redraw":  # a record's redraw, or every record's (`Run.reading_moved`)
+        ids = ev.get("ids")
+        return ("redraw", None if ids is None else ",".join(map(str, ids)))
+    return ("own", n)
+
+
+class Folded:
+    """The subscription's events waiting for a step: a newer event of the same `fold_key` takes the older's
+    place in the order, so however fast the agent pushes, what waits is at most one per record, a step draws
+    each record's newest delta, and a record pushed again and again is drawn in its turn, never put behind
+    the others each time. `close` ends it, with the subscription's failure if it had one."""
+
+    def __init__(self) -> None:
+        self._evs: dict[tuple[Any, ...], dict[str, Any]] = {}
+        self._ready = asyncio.Event()
+        self._n = 0
+        self._closed = False
+        self._error: BaseException | None = None
+
+    def put(self, ev: dict[str, Any]) -> None:
+        self._n += 1
+        self._evs[fold_key(ev, self._n)] = ev  # a key already waiting keeps its place
+        self._ready.set()
+
+    def close(self, error: BaseException | None = None) -> None:
+        self._closed, self._error = True, error
+        self._ready.set()
+
+    def __len__(self) -> int:
+        return len(self._evs)
+
+    async def get(self) -> dict[str, Any] | None:
+        """The oldest waiting event; once closed and drained, None, or the subscription's failure raised —
+        what it pushed before it ended is drawn first, as the loop over it drew it."""
+        while True:
+            if self._evs:
+                return self._evs.pop(next(iter(self._evs)))
+            if self._closed:
+                if self._error is not None:
+                    raise self._error
+                return None
+            self._ready.clear()
+            await self._ready.wait()
+
+
 Step = Callable[["Run", dict[str, Any]], Awaitable[None]]
 
 
@@ -135,9 +273,10 @@ class Run:
         self.dirty = asyncio.Event()  # a delta moved what the groups read; `flush` re-reads them
         self.lock = asyncio.Lock()
         self._at = 0.0  # when the groups were last read
-        self.task: asyncio.Task[None] | None = None
+        self.waiting = Folded()  # the subscription's events not yet stepped (TD-2500)
+        self._beside: set[asyncio.Task[Any]] = set()  # what runs beside the steps, held to the run's end
         self._soon: dict[str, str] = {}  # `soon`'s keys: "waiting", "running" or "again"
-        self._soon_tasks: set[asyncio.Task[None]] = set()
+        self.task: asyncio.Task[None] | None = None
 
     @property
     def live(self) -> list[Stream]:
@@ -191,17 +330,16 @@ class Run:
 
     def soon(self, key: str, fn: Callable[[], Awaitable[None]], delay: float) -> None:
         """Run `fn` once, `delay` after the first call for `key`, however many calls come meanwhile —
-        a burst of events costs one run — off the subscription's path (TD-2509). A call while `fn` runs
-        runs it once more after, so what that call stands for is not missed. `fn` takes the lock itself
-        where it needs it; a failure is logged and costs only that run."""
+        a burst of events costs one run — beside the steps, held to the run's end (TD-2509, TD-2500). A call
+        while `fn` runs runs it once more after, so what that call stands for is not missed. `fn` takes the
+        lock itself where it needs it; a failure is logged as an event that could not be drawn and costs only
+        that run."""
         phase = self._soon.get(key)
         if phase == "running":
             self._soon[key] = "again"
         elif phase is None:
             self._soon[key] = "waiting"
-            task = asyncio.ensure_future(self._soon_run(key, fn, delay))
-            self._soon_tasks.add(task)
-            task.add_done_callback(self._soon_tasks.discard)
+            self.beside_task(self._soon_run(key, fn, delay))
 
     async def _soon_run(self, key: str, fn: Callable[[], Awaitable[None]], delay: float) -> None:
         try:
@@ -212,8 +350,8 @@ class Run:
                     await fn()
                 except asyncio.CancelledError:
                     raise
-                except Exception:  # noqa: BLE001 — one read that fails costs that read, never the run
-                    log.warning("a coalesced read failed: %s", key, exc_info=True)
+                except Exception:  # noqa: BLE001 — one read that fails costs that read, as a step's costs its event
+                    log.warning("an event could not be drawn: %s", key, exc_info=True)
                 if self._soon.get(key) != "again":
                     return
                 self._soon[key] = "waiting"
@@ -242,14 +380,46 @@ class Run:
                         s.heads_key = key
                         s.put(text)
 
+    def beside_task(self, work: Awaitable[Any]) -> asyncio.Task[Any]:
+        """`work` as a task beside the steps, cancelled when the run ends (TD-2500)."""
+        t = asyncio.ensure_future(work)
+        self._beside.add(t)
+        t.add_done_callback(self._beside.discard)
+        return t
+
+    def reading_moved(self, ids: set[str] | None) -> None:
+        """A reading the steps draw from changed (TD-2500): the groups are marked for the flush, and the records drawn
+        from it (`None`, every one) are redrawn by a step each, so none keeps what the last reading drew and a redraw of
+        every record holds the lock for one record at a time."""
+        self.dirty.set()
+        if ids is None:
+            self.waiting.put({"event": "redraw", "ids": None})  # the step puts one for each record it keeps
+        for sid in sorted(ids or ()):
+            self.waiting.put({"event": "redraw", "ids": [sid]})
+
+    async def _read(self, c: Any, waiting: Folded) -> None:
+        """The subscription into `waiting`, never held up by a step (TD-2500)."""
+        try:
+            async for ev in c.subscribe(list(self._omit) or None):
+                waiting.put(ev)
+        except asyncio.CancelledError:
+            raise
+        except BaseException as e:  # noqa: BLE001 — the step's side raises it, as the loop over it did
+            waiting.close(e)
+        else:
+            waiting.close()
+
     async def main(self) -> None:
         error: str | None = None
+        STREAM.set(self)  # this task's, and the tasks it starts: the readings the steps draw from never wait
         try:
             async with self._open() as c:
                 self.state = await self._seed()
                 flusher = asyncio.ensure_future(self._flush())
+                reader = asyncio.ensure_future(self._read(c, self.waiting))
+                _RUNS.add(self)
                 try:
-                    async for ev in c.subscribe(list(self._omit) or None):
+                    while (ev := await self.waiting.get()) is not None:
                         async with self.lock:
                             try:
                                 await self._step(self, ev)
@@ -258,11 +428,16 @@ class Run:
                             except Exception:  # noqa: BLE001 — one event that fails to draw costs that event,
                                 # never every page: before the fan-out it cost one page its stream
                                 log.warning("an event could not be drawn: %s", ev.get("event"), exc_info=True)
+                        # a step that awaits only cached readings never yields, nor does a `get` with events
+                        # waiting: yield between steps, so a backlog or a redraw of every record never holds
+                        # the UI's loop, its terminals among it, for the whole of it (TD-2500)
+                        await asyncio.sleep(0)
                 finally:
-                    later = [flusher, *self._soon_tasks]
-                    for t in later:
+                    _RUNS.discard(self)
+                    beside = [flusher, reader, *self._beside]
+                    for t in beside:
                         t.cancel()
-                    await asyncio.gather(*later, return_exceptions=True)
+                    await asyncio.gather(*beside, return_exceptions=True)
         except asyncio.CancelledError:
             raise
         except (AgentUnavailable, ConnectionError):
