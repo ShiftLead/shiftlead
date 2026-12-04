@@ -2,17 +2,17 @@
  "id": "TD-2626",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2626",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2626-copies",
  "pr": 5357,
- "entered_at": "2026-12-04T21:17:57Z",
+ "entered_at": "2026-12-04T21:24:37Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "00e20513f629af27aff6e8fdc9dc1531f2469111",
+   "head": "80c0e055df883a34e032e8eb2e4e5b5d186156ed",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T21:17:57Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at 80c0e055. tests/test_copies_root.py passes (12), but a probe against the head reproduced 1 and 2. 1 (blocking) A kept scratch can be left with a dangling `copies` link that is never repaired. The pool sweep and the twin sweep apply their holds separately (scratch.sweep run twice, agent_tick._prune_rules). So an ended run whose scratch holds git work outside copies/ keeps its scratch, while its twin, with no git work, is removed after scratch_keep_hours. A Resume then keeps the scratch (scratch.kept), and link_copies returns None because lexists(link) is true; _run_scratch's warning is silenced by the same lexists. The seat's briefed address is then unusable: `mkdir -p $SHIFTLEAD_SCRATCH/copies` fails \"File exists\", and `git clone \u2026 $SHIFTLEAD_SCRATCH/copies/review` fails \"could not create leading directories\". \u00a74.6 says a failure leaves the seat able to make a real copies/, and that a restart or Resume keeps the link. Fix: where the host agent's own link has lost its target, make the twin again (or unlink and relink), or keep the twin while its scratch stands; add a test for this case. 2 (blocking) A live run's twin is listed in the disk reading but never sized. The twin sweep calls tally.list(twin), then _measure_once(\u2026, live=True) skips it on the ground that keep_alive's touch walk sizes live records, but keep_alive walks only the pool roots. diskbook's fold sets partial = any(p not in known for p in t.listed), so the scratch kind reads *partial* for as long as any run that was live from birth has a twin, and live copies' bytes are missing from `held`. Fix: size live twins (in the twin sweep or in keep_alive), with a test through the tally. 3 (non-blocking) No test goes through the hourly wiring in agent_tick._prune_rules (the new `croot` block and its live_now lambda): conftest turns copies_root off, and test_the_scratch_rule_takes_a_twin_by_its_runs_record calls scratch.sweep directly. Deleting the block would leave the new tests green. A pass through _prune_rules with copies_root set would also have caught 2. 4 (non-blocking) After copies_root is changed or set to '', kept scratches keep their link to the old root (_run_scratch never replaces an existing link, and _linked_twin follows any root), so new copies still land there. The old root's twins are no longer walked by the twin sweep, leaving ended ones to /var/tmp's ageing alone. \u00a74.6 and \u00a75 say '' turns it off; either handle this or say it.",
+   "by": "ao-shiftlead-review-td-2626",
+   "to": "build",
+   "head": "80c0e055df883a34e032e8eb2e4e5b5d186156ed",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T21:18:29Z",
+    "ended": "2026-12-04T21:24:37Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2158450,
+      "cache_write": 126519,
+      "input": 38,
+      "output": 15294,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0908
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 14103,
+      "cache_read": 1546767,
+      "cache_write": 130348,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9718
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T21:24:37Z"
   }
  ],
  "intent": null,
