@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import inspect
 import json
+import select
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -53,6 +54,58 @@ def _instant_key(at: str) -> datetime:
     except (TypeError, ValueError):
         return datetime.min.replace(tzinfo=UTC)
     return got if got.tzinfo else got.replace(tzinfo=UTC)
+
+
+def _peer_gone(writer: Any) -> bool:
+    """Whether a connection's client has gone (TD-2490): the transport closed, or its socket hung up — a Unix socket
+    reports `POLLHUP` once the other end has closed, and not when it has only shut its writing side. Asked of the
+    socket by `poll`, never by a read, so nothing in the buffer is consumed. A writer with no socket (an in-process
+    test's) never reads gone."""
+    if writer.is_closing():
+        return True
+    sock = writer.get_extra_info("socket")
+    if sock is None:
+        return False
+    fd = sock.fileno()
+    if fd < 0:
+        return True
+    p = select.poll()
+    p.register(fd, 0)  # POLLHUP and POLLERR are reported whatever the mask asks
+    return any(ev & (select.POLLHUP | select.POLLERR) for _, ev in p.poll(0))
+
+
+def _await_chain(task: asyncio.Future[Any]) -> str:
+    """What a pending call awaits (TD-2490): its coroutines from the call down, each `name (file:line)`, and the
+    awaitable at the end — a log line that names the call that parks, which a task's own stack (its top frame
+    alone) does not."""
+    out: list[str] = []
+    obj: Any = task.get_coro() if isinstance(task, asyncio.Task) else task
+    while obj is not None and len(out) < 40:
+        frame = getattr(obj, "cr_frame", None) or getattr(obj, "gi_frame", None)
+        if frame is None:
+            out.append(type(obj).__name__)
+            break
+        out.append(f"{frame.f_code.co_qualname} ({Path(frame.f_code.co_filename).name}:{frame.f_lineno})")
+        obj = getattr(obj, "cr_await", None) or getattr(obj, "gi_yieldfrom", None)
+    return " → ".join(out) or "nothing"
+
+
+def _said(word: Any) -> str:
+    """A caller's own word in a log line (the method, the name it claims), bounded as `agent_identity`'s lines bound
+    it (TD-1644, TD-1646)."""
+    return str(word)[:60]
+
+
+def _log_pending(task: asyncio.Future[Any], req: dict[str, Any], peer: Any, start: float) -> None:
+    """A call still pending at `DISPATCH_SLOW` (TD-2490), once: its method, caller, pid, age and what it awaits."""
+    log.warning(
+        "rpc %s from %s (pid %s) pending %.0fs, awaiting: %s",
+        _said(req.get("method")),
+        _said(req.get("caller")),
+        peer,
+        time.monotonic() - start,
+        _await_chain(task),
+    )
 
 
 class ServeMixin:
@@ -333,8 +386,8 @@ class ServeMixin:
                         await self._send(writer, json.dumps(self._omitted(ev, self._sub_omit.get(writer, ()))))
                     await self._push_changes()
                     continue
-                writer.write(_reply_line(req, await self._dispatch(req, **_peer_args(writer), conn=writer)))
-                await writer.drain()
+                if not await self._answer(req, writer):
+                    return  # its client has gone: the `finally` frees the connection
         except (ConnectionError, asyncio.IncompleteReadError):
             pass
         finally:
@@ -344,6 +397,87 @@ class ServeMixin:
             self._subscribers.pop(writer, None)
             self._sub_omit.pop(writer, None)
             writer.close()
+
+    async def _answer(self, req: dict[str, Any], writer: asyncio.StreamWriter) -> bool:
+        """One call on a connection (design §4.4 *A call whose client has gone*, TD-2490): its reply, written, and
+        True; False once its client has gone. While the call runs, its connection is looked at every `DISPATCH_POLL`
+        seconds, by a hang-up on the socket and never by a read, so a request sent behind it stays in the buffer and
+        a client that has half-closed (`shiftlead-agent rpc`, which shuts its writing side once stdin ends) is still
+        answered. A client that has gone has its call let go (`_let_call_go`) and its connection freed, so a call
+        that never ends holds no descriptor. A call still pending at `DISPATCH_SLOW` is logged once with what it
+        awaits (`_log_pending`), and again with its age when it answers."""
+        task = asyncio.ensure_future(self._dispatch(req, **_peer_args(writer), conn=writer))
+        start = time.monotonic()
+        peer = _peer_args(writer)["peer"]
+        slow = False
+        try:
+            while not (await asyncio.wait({task}, timeout=agent_common.DISPATCH_POLL))[0]:
+                if not slow and time.monotonic() - start >= agent_common.DISPATCH_SLOW:
+                    slow = True
+                    _log_pending(task, req, peer, start)
+                if _peer_gone(writer):
+                    self._let_call_go(task, req, peer, start, logged=slow)
+                    return False
+        except asyncio.CancelledError:
+            task.cancel()  # the handler's own cancel (the agent stopping) takes its call with it, as before
+            raise
+        if slow:
+            age = time.monotonic() - start
+            log.info("rpc %s from %s answered after %.0fs", _said(req.get("method")), _said(req.get("caller")), age)
+        writer.write(_reply_line(req, task.result()))
+        await writer.drain()
+        return True
+
+    def _let_call_go(
+        self, task: asyncio.Future[dict[str, Any]], req: dict[str, Any], peer: Any, start: float, *, logged: bool
+    ) -> None:
+        """A call whose client has gone (TD-2490): a read (`identity.READS`) is cancelled, as a `wait` is, since its
+        answer has nobody to go to, and what it awaited is logged first; any other runs on to its end, so an act is
+        never cut off part done, and is held in `_bg` with its reply dropped: still pending at `DISPATCH_SLOW` from
+        its start it is logged with what it awaits, as an answered call is (`logged`: that line is written already),
+        and its end is logged, a raise with its traceback."""
+        method = str(req.get("method") or "")
+        caller = _said(req.get("caller"))
+        age = time.monotonic() - start
+        if method in identity.READS:
+            log.info(
+                "rpc %s from %s: its client went after %.0fs; cancelled, awaiting: %s",
+                _said(method),
+                caller,
+                age,
+                _await_chain(task),
+            )
+            task.cancel()
+            return
+        log.warning(
+            "rpc %s from %s: its client went after %.0fs; it runs on, its reply dropped", _said(method), caller, age
+        )
+        timer = None
+        if not logged:
+            due = max(0.0, start + agent_common.DISPATCH_SLOW - time.monotonic())
+            timer = asyncio.get_running_loop().call_later(
+                due, lambda: None if task.done() else _log_pending(task, req, peer, start)
+            )
+
+        def ended(t: asyncio.Future[dict[str, Any]]) -> None:
+            self._bg.discard(t)
+            if timer is not None:
+                timer.cancel()
+            took = time.monotonic() - start
+            if t.cancelled():
+                log.info("rpc %s, its client gone, cancelled after %.0fs", _said(method), took)
+            elif (exc := t.exception()) is not None:
+                log.error(
+                    "rpc %s, its client gone, raised after %.0fs",
+                    _said(method),
+                    took,
+                    exc_info=(type(exc), exc, exc.__traceback__),
+                )
+            else:
+                log.info("rpc %s, its client gone, ended after %.0fs", _said(method), took)
+
+        self._bg.add(task)
+        task.add_done_callback(ended)
 
     async def _serve_wait(
         self, req: dict[str, Any], reader: asyncio.StreamReader, writer: asyncio.StreamWriter

@@ -11,6 +11,7 @@ def test_unit_text_shapes():
     a = service.unit_text("shiftlead-agent", home="/x/home")
     assert "KillMode=process" in a  # restarting the agent must never take the tmux server down
     assert "OOMPolicy=continue" in a  # a child's OOM kill, or a reload re-reading one, never stops the agent
+    assert "LimitNOFILE=8192:524288" in a  # headroom past the default 1,024 descriptors (TD-2490)
     assert "shiftlead-agent serve" in a and "Environment=SHIFTLEAD_HOME=/x/home" in a
     assert "Environment=PATH=" in a and "WantedBy=default.target" in a
     u = service.unit_text("shiftlead-ui", bind="127.0.0.1", port=8765)

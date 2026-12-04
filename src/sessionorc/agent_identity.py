@@ -238,7 +238,9 @@ class IdentityMixin:
         if ch is None:
             ch = await self._id_channel(peer, peer_uid, read)
             self.identity_tally[f"{ch.kind}:{ch.signal}" if ch.signal else ch.kind] += 1
-            if conn is not None:
+            if conn is not None and conn in self._conns:
+                # kept only while the connection is: one freed while this classification ran (its client gone,
+                # TD-2490) is never popped again
                 self._id_conns[conn] = ch
         if rpc == "whoami":
             return {"id": req.get("id"), "result": self._id_whoami(ch)}
