@@ -1,0 +1,192 @@
+"""TD-2626, design §4.6 *A seat's copies lie on disk*: each run's scratch gets a `copies` link to a twin under the
+host's `copies_root` (`/var/tmp` by default, a disk, not the `tmpfs` scratch); part 4 ages the copies through the
+link, the pressure pass leaves them to the disk, the hourly scratch rule takes a twin by its run's record, and
+look_home puts a scratch home there."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from sessionorc import hosts, scratch
+from sessionorc.agent import HostAgent
+from sessionorc.models import Session
+from shiftlead.ui import settings_page
+
+DAY = 86_400
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def roots(short, tmp_path, monkeypatch):
+    """A home whose `hosts.yml` names `scratch_root` and `copies_root`, both short and apart."""
+    root, copies = short / "r", short / "c"
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    (tmp_path / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n  copies_root: {copies}\n")
+    return root, copies, tmp_path
+
+
+def _holder(rid: str = "ao-x") -> Session:
+    s = Session.__new__(Session)
+    s.id = rid
+    return s
+
+
+def _run(given=None, rid="ao-x") -> str:
+    return HostAgent._run_scratch(HostAgent.__new__(HostAgent), given, _holder(rid), True)
+
+
+def _old(path: Path, age: float) -> None:
+    """Date every entry under `path`, itself included, `age` seconds back (modification times only)."""
+    t = time.time() - age
+    for d, dirs, files in os.walk(path):
+        for n in files + dirs:
+            os.utime(os.path.join(d, n), (t, t), follow_symlinks=False)
+    os.utime(path, (t, t))
+
+
+@pytest.mark.unit
+def test_copies_root_reads_the_default_when_left_out_off_when_empty_and_a_path_when_given(short, tmp_path, monkeypatch):
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    monkeypatch.setattr(hosts, "DEFAULT_COPIES_ROOT", "/var/tmp")
+    (tmp_path / "hosts.yml").write_text("local:\n  name: h\n")
+    assert hosts.local_host().copies_root == "/var/tmp"
+    for off in ("''", "null", "'  '"):
+        (tmp_path / "hosts.yml").write_text(f"local:\n  name: h\n  copies_root: {off}\n")
+        assert hosts.local_host().copies_root == ""
+    (tmp_path / "hosts.yml").write_text(f"local:\n  name: h\n  copies_root: {short / 'c'}\n")
+    assert hosts.local_host().copies_root == str(short / "c")
+
+
+@pytest.mark.unit
+def test_the_shipped_default_is_on_disk_not_the_scratch_tmpfs():
+    """The default the suite turns off (conftest's `_scratch_root`) is `/var/tmp`, apart from `/tmp`."""
+    text = (ROOT / "src" / "sessionorc" / "hosts.py").read_text(encoding="utf-8")
+    assert 'DEFAULT_COPIES_ROOT = "/var/tmp"' in text
+    assert scratch.copies_unusable("/var/tmp", ["/tmp"]) is None
+
+
+@pytest.mark.unit
+def test_a_run_gets_a_copies_link_to_its_twin_on_the_copies_root(roots):
+    root, copies, home = roots
+    path = Path(_run())
+    link = path / scratch.COPIES_DIR
+    twin = scratch.parent(copies) / path.name
+    assert link.is_symlink() and os.readlink(link) == str(twin / scratch.COPIES_DIR)
+    assert scratch.owner(twin) == {"id": "ao-x", "home": str(home)}
+    assert (twin / scratch.COPIES_DIR).is_dir() and oct(twin.stat().st_mode & 0o777) == "0o700"
+    (link / "review").mkdir()  # a seat's `mkdir $SHIFTLEAD_SCRATCH/copies/<name>` lands on the twin
+    assert (twin / scratch.COPIES_DIR / "review").is_dir()
+    assert _run(str(path)) == str(path) and os.readlink(link) == str(twin / scratch.COPIES_DIR)  # a restart keeps it
+
+
+@pytest.mark.unit
+def test_a_twin_of_another_record_is_never_used_and_an_off_root_links_nothing(roots, monkeypatch):
+    root, copies, home = roots
+    path = scratch.make(root, "ao-x", home)
+    twin = scratch.ensure_parent(copies) / Path(path).name
+    twin.mkdir(mode=0o700)
+    scratch.write_owner(twin, "ao-other", home)
+    assert scratch.link_copies(path, copies, "ao-x", home) is None
+    assert not os.path.lexists(Path(path) / scratch.COPIES_DIR)
+    assert scratch.link_copies(path, "", "ao-x", home) is None
+    (home / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n  copies_root: ''\n")
+    assert not os.path.lexists(Path(_run(rid="ao-y")) / scratch.COPIES_DIR)
+
+
+@pytest.mark.unit
+def test_a_copies_root_on_a_scratch_root_or_too_long_is_read_as_off_and_never_refuses_a_start(roots):
+    root, copies, home = roots
+    assert scratch.copies_unusable(root, [root, ""]) and scratch.copies_unusable(root / "i", [root])
+    assert scratch.copies_unusable("/var/" + "x" * 44, [root])
+    assert scratch.copies_unusable(copies, [root, ""]) is None
+    from sessionorc import agent as agent_mod
+
+    agent_mod._check_scratch_root(str(root), "", str(root / "i"))  # warned of, never refused
+    (home / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n  copies_root: {root}\n")
+    assert agent_mod._copies_root() == ""
+    assert not os.path.lexists(Path(_run()) / scratch.COPIES_DIR)
+
+
+@pytest.mark.unit
+def test_part_4_releases_a_quiet_copy_through_the_link_and_the_pressure_pass_leaves_it(roots, monkeypatch):
+    root, copies, home = roots
+    monkeypatch.setattr(scratch, "held_paths", lambda proc="/proc": set())
+    path = Path(_run())
+    copy = path / scratch.COPIES_DIR / "review"
+    (copy / "pkg").mkdir(parents=True)
+    (copy / "pkg" / "a.py").write_text("x")
+    now = time.time() + 3 * DAY  # change times cannot be set back: read the pass three days on
+    named = {str(path): ("ao-x", None)}
+    got = scratch.reclaim(root, home, named, lambda _p: True, [], lambda: 0.1, now, threading.Lock())
+    assert got["removed"] == 0 and copy.is_dir()  # the pool's rule 4 frees nothing on the disk
+    assert scratch.release_copies(root, home, [], now) == []
+    twin_copies = scratch.parent(copies) / path.name / scratch.COPIES_DIR
+    assert not copy.exists() and list(twin_copies.iterdir()) == []
+
+
+@pytest.mark.unit
+def test_a_link_the_host_agent_did_not_make_is_never_followed(roots, monkeypatch):
+    root, copies, home = roots
+    monkeypatch.setattr(scratch, "held_paths", lambda proc="/proc": set())
+    path = scratch.make(root, "ao-x", home)
+    elsewhere = root.parent / "elsewhere" / scratch.COPIES_DIR
+    (elsewhere / "precious").mkdir(parents=True)
+    os.symlink(elsewhere, Path(path) / scratch.COPIES_DIR)
+    assert scratch.release_copies(root, home, [], time.time() + 3 * DAY) == []
+    assert (elsewhere / "precious").is_dir()
+    # a twin whose token is the seat's but whose owner is another's is not the seat's either
+    os.unlink(Path(path) / scratch.COPIES_DIR)
+    twin = scratch.ensure_parent(copies) / Path(path).name
+    (twin / scratch.COPIES_DIR / "theirs").mkdir(parents=True, mode=0o700)
+    scratch.write_owner(twin, "ao-other", home)
+    os.symlink(twin / scratch.COPIES_DIR, Path(path) / scratch.COPIES_DIR)
+    assert scratch.release_copies(root, home, [], time.time() + 3 * DAY) == []
+    assert (twin / scratch.COPIES_DIR / "theirs").is_dir()
+
+
+@pytest.mark.unit
+def test_the_scratch_rule_takes_a_twin_by_its_runs_record(roots):
+    root, copies, home = roots
+    live, ended, orphan = Path(_run(rid="ao-a")), Path(_run(rid="ao-b")), Path(_run(rid="ao-c"))
+    twins = {p: scratch.twin_of(p, copies) for p in (live, ended, orphan)}
+    for t in twins.values():
+        _old(t, 2 * 3600)
+    now = time.time()
+    named = {str(live): ("ao-a", None), str(ended): ("ao-b", now - 48 * 3600)}  # the orphan's record is gone
+    kept = scratch.sweep(copies, home, scratch.twin_named(named, copies), 24, now, lambda _p: False, [])
+    assert kept == []
+    assert twins[live].is_dir() and not twins[ended].exists() and not twins[orphan].exists()
+
+
+@pytest.mark.unit
+def test_the_hosts_card_shows_copies_root(roots):
+    root, copies, home = roots
+    local = hosts.local_host()
+    rows = {r["key"]: r for r in settings_page.host_card({"copies_root": str(copies)}, local, local.name, {})["rows"]}
+    assert rows["copies_root"]["value"] == str(copies) and not rows["copies_root"]["default"]
+    local.copies_root = ""
+    rows = {r["key"]: r for r in settings_page.host_card({}, local, local.name, {})["rows"]}
+    assert rows["copies_root"]["value"] == "off" and rows["copies_root"]["default"]
+
+
+@pytest.mark.unit
+def test_look_home_puts_a_scratch_home_under_the_runs_copies_and_its_sessions_root_short(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("look_home_t", ROOT / "scripts" / "look_home.py")
+    lh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lh)
+    (tmp_path / "copies").mkdir()
+    monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(tmp_path))
+    home = lh.scratch_home("aoj-")
+    assert home.parent == tmp_path / "copies"
+    sroot = lh.sessions_root(Path("/x/" + "y" * 50))
+    try:
+        assert sroot is not None and sroot.parent == tmp_path
+    finally:
+        sroot.rmdir()
+    assert lh.sessions_root(Path("/tmp/aolook-1")) is None

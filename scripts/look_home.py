@@ -12,8 +12,9 @@ anything on the default tmux server: the agent is a child this script starts wit
 socket, as `tests/conftest.py`'s fixture does, so the home, the server and the port are made and torn down
 as one.
 A SIGKILL of the script cannot tear down: its two children, its tmux server (`tmux -L ao-look-…`) and
-its `aolook-*` home (under `$SHIFTLEAD_SCRATCH`, else `/tmp`) are then left for you to remove, or to the
-sweep of your run's scratch (design §4.6 *A session's scratch*).
+its `aolook-*` home (under `$SHIFTLEAD_SCRATCH/copies/`, on disk, where your run has it, else under
+`$SHIFTLEAD_SCRATCH`, else `/tmp`) are then left for you to remove, or to the sweep of your run's copies or scratch
+(design §4.6 *A seat's copies lie on disk*, *A session's scratch*).
 
     pdm run python scripts/look_home.py            # prints `look home: http://127.0.0.1:<port>/`
     pdm run python scripts/look_home.py --port 8799 --sessions 0
@@ -187,9 +188,10 @@ def child_env(home: Path, sock: str) -> dict[str, str]:
     return env
 
 
-def write_fixtures(home: Path, v2: bool = False) -> Path:
+def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = None) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
-    file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*)."""
+    file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
+    `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -238,7 +240,8 @@ def write_fixtures(home: Path, v2: bool = False) -> Path:
     # `claude/projects`, a transcript store the host agent refuses a `scratch_root` to hold (§4.6, TD-1945)
     (home / "hosts.yml").write_text(
         f"local:\n  name: look\n  vscode_host: look\n  repos_registry: {home / 'repos.txt'}\n"
-        f"  scratch_root: {home / 's'}\n",
+        f"  scratch_root: {scratch_root or home / 's'}\n"
+        "  copies_root: ''\n",  # a fixture session's copies stay in its scratch: nothing of a look home on /var/tmp
         encoding="utf-8",
     )
     (home / "claude").mkdir()
@@ -315,8 +318,27 @@ def end_server(sock: str, grace: float = 3.0) -> None:
 
 
 def scratch_home(prefix: str) -> Path:
-    """A new scratch home under this run's `$SHIFTLEAD_SCRATCH`, else `/tmp` (design §4.6)."""
-    return Path(tempfile.mkdtemp(prefix=prefix, dir=os.environ.get("SHIFTLEAD_SCRATCH") or "/tmp"))
+    """A new scratch home under this run's `$SHIFTLEAD_SCRATCH/copies/` where it has one, a link to its twin on disk
+    (design §4.6 *A seat's copies lie on disk*, TD-2626), else under `$SHIFTLEAD_SCRATCH`, else `/tmp`."""
+    scratch = os.environ.get("SHIFTLEAD_SCRATCH")
+    copies = os.path.join(scratch, "copies") if scratch else ""
+    # `agent.sock` within `refuse_live`'s 100 bytes: mkdtemp adds `/`, the prefix and 8 characters
+    fits = len(os.fsencode(copies)) + 1 + len(prefix) + 8 + len("/agent.sock") <= 100
+    if copies and fits and os.path.isdir(copies):
+        return Path(tempfile.mkdtemp(prefix=prefix, dir=copies))
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=scratch or "/tmp"))
+
+
+SCRATCH_ROOT_MAX = 48  # bytes: the host agent refuses a longer `scratch_root` (design §4.6)
+
+
+def sessions_root(home: Path) -> Path | None:
+    """The fixture sessions' `scratch_root`: None for `<home>/s`, where it fits the 48 bytes; else a short directory
+    of its own under `$SHIFTLEAD_SCRATCH`, else `/tmp`, which the caller removes with the home (a home under
+    `copies/` is too long a path for it)."""
+    if len(os.fsencode(str(home / "s"))) <= SCRATCH_ROOT_MAX:
+        return None
+    return Path(tempfile.mkdtemp(prefix="aols-", dir=os.environ.get("SHIFTLEAD_SCRATCH") or "/tmp"))
 
 
 def remove_home(home: Path, quiet: float = 1.0, limit: float = 6.0, step: float = 0.2) -> None:
@@ -363,6 +385,7 @@ def main(argv: list[str] | None = None) -> int:
         # the run's own scratch (§4.6, TD-1944) where it has one: at most 78 bytes,
         # so `agent.sock` at most 105 (AF_UNIX: 107)
         home = scratch_home("aolook-")
+    sroot = sessions_root(home)
     sock = f"ao-look-{uuid.uuid4().hex[:8]}"
     port = args.port or free_port()
     env = child_env(home, sock)
@@ -376,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, on_signal)
     try:
-        repo = write_fixtures(home, v2=args.v2)
+        repo = write_fixtures(home, v2=args.v2, scratch_root=sroot)
         agent = subprocess.Popen([sys.executable, __file__, "--agent", sock], env=env, cwd=ROOT)
         procs.append(agent)
         if not wait_for(lambda: stopping or (home / "agent.sock").exists() or agent.poll() is not None, 15):
@@ -435,6 +458,8 @@ def main(argv: list[str] | None = None) -> int:
             stop(p)
         end_server(sock)
         remove_home(home)
+        if sroot is not None:
+            remove_home(sroot)
 
 
 if __name__ == "__main__":

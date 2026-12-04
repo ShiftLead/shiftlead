@@ -557,6 +557,9 @@ def _scratch_root():
         mp = pytest.MonkeyPatch()
         mp.setattr(hosts, "DEFAULT_SCRATCH_ROOT", root)
         mp.setenv("AO_TEST_SCRATCH_ROOT", root)
+        # never the host's /var/tmp (§4.6 *A seat's copies lie on disk*, TD-2626): off unless a test names a root
+        mp.setattr(hosts, "DEFAULT_COPIES_ROOT", "")
+        mp.setenv("AO_TEST_COPIES_ROOT", "")
         try:
             yield root
         finally:

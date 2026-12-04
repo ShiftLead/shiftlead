@@ -16,6 +16,7 @@ local:
   runs_keep_mb: 2000       # past this, ended runs' logs and attachment folders go oldest first (§4.6); 0 no bound
   scratch_root: /tmp       # each run's scratch directory goes under <this>/shiftlead-<uid>/ (§4.6); at most 48 bytes
   seat_root: /aot          # unattended runs' scratch goes here instead (§4.6 Temporary space); unset: scratch_root
+  copies_root: /var/tmp    # each run's twin on disk, its scratch's copies/ a link there (§4.6, TD-2626); '': off
   scratch_keep_hours: 24   # an ended record's scratch is removed this long after it ended (§4.6 The disk sweep)
   worktree_keep_days: 7    # a landed, clean, idle worktree untouched this long is removed, and a landed local
                            # branch unmoved this long is deleted (§4.6 The disk sweep)
@@ -49,6 +50,7 @@ import functools
 import logging
 import os
 import socket
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -67,6 +69,7 @@ DEFAULT_SCRATCH_KEEP_HOURS = 24
 DEFAULT_WORKTREE_KEEP_DAYS = 7
 DEFAULT_CACHE_KEEP_DAYS = 14
 DEFAULT_SCRATCH_ROOT = "/tmp"  # §4.6 *A session's scratch*: where each run's scratch directory is made
+DEFAULT_COPIES_ROOT = "/var/tmp"  # §4.6 *A seat's copies lie on disk* (TD-2626): each run's twin, on disk
 
 
 def default_repos_registry() -> Path:
@@ -102,6 +105,8 @@ class Host:
     scratch_root: str = field(default_factory=lambda: DEFAULT_SCRATCH_ROOT)
     # §4.6 *Temporary space is a pool of its own* (TD-2082): '' = unset, every run under `scratch_root`
     seat_root: str = ""
+    # §4.6 *A seat's copies lie on disk* (TD-2626): '' = off, a seat's `copies/` a directory in its scratch
+    copies_root: str = field(default_factory=lambda: DEFAULT_COPIES_ROOT)
     # design §4.8a: `off | observe | enforce`, read by `sessionorc.identity.mode_of` ('' = the default)
     identity: str = ""
     # design §4.4a *A node that carries no person*: false on an agents-only node
@@ -283,6 +288,15 @@ def _seat_root(v: object) -> str:
     return _root(v) if isinstance(v, str) and v.strip() else ""
 
 
+def _copies_root(data: Mapping[str, Any]) -> str:
+    """`copies_root` (§4.6, TD-2626): left out, the default (read now, so a test may patch it); given, as `_root` reads
+    a path, but empty, `null` or not a string is off ('')."""
+    if "copies_root" not in data:
+        return DEFAULT_COPIES_ROOT
+    v = data["copies_root"]
+    return _root(v) if isinstance(v, str) and v.strip() else ""
+
+
 def local_host() -> Host:
     """The host this process runs on, from the file's `local` entry; with no file, the machine's
     short hostname stands in for both name fields."""
@@ -301,6 +315,7 @@ def local_host() -> Host:
         runs_keep_mb=_days(data.get("runs_keep_mb"), DEFAULT_RUNS_KEEP_MB),
         scratch_root=_root(data.get("scratch_root")),
         seat_root=_seat_root(data.get("seat_root")),
+        copies_root=_copies_root(data),
         scratch_keep_hours=_days(data.get("scratch_keep_hours"), DEFAULT_SCRATCH_KEEP_HOURS),
         worktree_keep_days=_days(data.get("worktree_keep_days"), DEFAULT_WORKTREE_KEEP_DAYS),
         cache_keep_days=_days(data.get("cache_keep_days"), DEFAULT_CACHE_KEEP_DAYS),

@@ -58,6 +58,18 @@ def check_seat_root(seat: str | Path, root: str | Path, transcript_roots: list[P
     check_transcripts(seat, transcript_roots, "seat_root")
 
 
+def copies_unusable(copies: str | Path, roots: list[str | Path]) -> str | None:
+    """Why a `copies_root` is read as off (§4.6 *A seat's copies lie on disk*, TD-2626), or None: past `MAX_ROOT`
+    bytes, or overlapping `scratch_root` or `seat_root` (equal included, where a twin would be a run's directory, or
+    a `/var/tmp` that is a link to `/tmp`). Never a refusal: a default that cannot be used must not stop a start."""
+    if len(os.fsencode(str(copies))) > MAX_ROOT:
+        return f"copies_root {str(copies)!r} is longer than {MAX_ROOT} bytes"
+    for r in roots:
+        if r and overlaps(copies, r):
+            return f"copies_root {str(copies)!r} overlaps the scratch root {str(r)!r}"
+    return None
+
+
 def root_of(given: str | None, roots: tuple[str, ...]) -> str | None:
     """The root whose `shiftlead-<uid>/` holds `given` straight under it, of `roots`; None for neither (§4.6)."""
     if not given:
@@ -1052,14 +1064,90 @@ IN_USE = "in use"
 PROC_UNREAD = "processes unreadable"
 
 
-def _copies(seat: Path) -> Path | None:
-    """A seat's `copies/`, where it is a real directory of this uid; None for anything else."""
+def _copies(seat: Path, real_only: bool = False) -> Path | None:
+    """A seat's `copies/`: a real directory of this uid, or the host agent's link to its twin's `copies/` on disk
+    (§4.6 *A seat's copies lie on disk*, TD-2626), returned as the twin's directory; None for anything else, and for
+    the link where `real_only` (the pressure pass's rule 4, which frees only the pool)."""
     d = seat / COPIES_DIR
     try:
         st = d.lstat()
     except OSError:
         return None
+    if stat.S_ISLNK(st.st_mode):
+        return None if real_only else _linked_twin(seat, d)
     return d if stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid() else None
+
+
+def _linked_twin(seat: Path, link: Path) -> Path | None:
+    """The twin's `copies/` a seat's `copies` link names, where it is the host agent's own: an absolute target
+    `<root>/shiftlead-<uid>/<the seat's token>/copies`, no symlink on the way from `shiftlead-<uid>/` down, each part
+    a real directory of this uid, and the twin's `owner.json` the seat's own."""
+    try:
+        target = Path(os.readlink(link))
+    except OSError:
+        return None
+    if not target.is_absolute() or os.path.normpath(target) != str(target) or target.name != COPIES_DIR:
+        return None
+    twin = target.parent
+    if twin.name != seat.name or twin.parent.name != f"shiftlead-{os.getuid()}":
+        return None
+    for d in (twin.parent, twin, target):
+        try:
+            st = d.lstat()
+        except OSError:
+            return None
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+            return None
+    mine = owner(seat)
+    return target if mine and owner(twin) == mine else None
+
+
+def twin_of(scratch_path: str | Path, copies_root: str | Path) -> Path:
+    """A run's twin on disk (§4.6 *A seat's copies lie on disk*, TD-2626): `<copies_root>/shiftlead-<uid>/<token>/`,
+    the token the run's scratch directory's."""
+    return parent(copies_root) / Path(scratch_path).name
+
+
+def link_copies(scratch_path: str | Path, copies_root: str | Path, record: str, home: str | Path) -> str | None:
+    """Give a run's scratch its `copies` link to a twin on disk (§4.6 *A seat's copies lie on disk*, TD-2626): the
+    twin `0700` with the scratch's `owner.json` and an empty `copies/`, then `$SHIFTLEAD_SCRATCH/copies` a symlink
+    to it. A `copies` already there, a link or a directory, is left as it is; a twin there whose `owner.json` names
+    another record or home is never used. Returns the twin's `copies/`, or None where nothing was linked (no
+    `copies_root`, or one that cannot be used): a failure never fails the run, whose seat then makes a real
+    `copies/` itself."""
+    if not copies_root:
+        return None
+    link = Path(scratch_path) / COPIES_DIR
+    if os.path.lexists(link):
+        return None
+    try:
+        p = ensure_parent(copies_root)
+        twin = p / Path(scratch_path).name
+        try:
+            twin.mkdir(mode=0o700)
+            write_owner(twin, record, home)
+        except FileExistsError:
+            st = twin.lstat()
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+                return None
+            got = owner(twin)
+            if got != {"id": record, "home": str(home)}:
+                return None
+        target = twin / COPIES_DIR
+        with contextlib.suppress(FileExistsError):
+            target.mkdir(mode=0o700)
+        os.symlink(target, link)
+    except (ScratchError, OSError):
+        return None
+    return str(target)
+
+
+def twin_named(
+    named: dict[str, tuple[str, float | None]], copies_root: str | Path
+) -> dict[str, tuple[str, float | None]]:
+    """The hourly sweep's `named`, keyed by each run's twin in place of its scratch directory, so the scratch rule
+    weighs a twin by its run's record (§4.6 *A seat's copies lie on disk*)."""
+    return {str(twin_of(path, copies_root)): got for path, got in named.items()}
 
 
 def _copy_dirs(copies: Path, gone: bool) -> list[Path]:
@@ -1322,8 +1410,8 @@ def reclaim(
                     return {"removed": removed, "skipped": skipped}
                 take(Path(e.path), BUILD_QUIET_S)
     held = held_once()
-    for seat in _seats(root, home):  # rule 4: copies, after two quiet hours
-        copies = _copies(seat)
+    for seat in _seats(root, home):  # rule 4: copies in the pool, after two quiet hours (a twin is on disk)
+        copies = _copies(seat, real_only=True)
         if copies is None:
             continue
         _finish_gone(copies, transcript_roots, log)
