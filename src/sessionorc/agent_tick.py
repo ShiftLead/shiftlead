@@ -6840,6 +6840,14 @@ class TickMixin:
     def _seat_root() -> str:
         return getattr(hosts.local_host(), "seat_root", "") or ""
 
+    def _copies_root(self) -> str:
+        """This host's `copies_root` as the create reads it (§4.6 *A seat's copies lie on disk*, TD-2626): '' where
+        off; the sweep never makes its `shiftlead-<uid>/`."""
+        copies = getattr(hosts.local_host(), "copies_root", "") or ""
+        if not copies or scratch_mod.copies_unusable(copies, [self._scratch_root(), self._seat_root()]):
+            return ""
+        return copies
+
     def _scratch_pools(self) -> list[str]:
         """The roots the hourly sweep walks (§4.6, TD-2082): `scratch_root`, and a `seat_root` that differs from it
         and has a reading, so roots set equal are swept once and a missing mount is never made."""
@@ -7024,6 +7032,25 @@ class TickMixin:
                             tallies["scratch"],
                             dry=dry,
                             deadline=deadline,
+                        )
+                    if croot := self._copies_root():  # §4.6 *A seat's copies lie on disk*: twins by their run's record
+                        kept += scratch_mod.sweep(
+                            croot,
+                            paths.home(),
+                            scratch_mod.twin_named(named, croot),
+                            hosts.local_host().scratch_keep_hours,
+                            time.time(),
+                            lambda twin: any(
+                                s.scratch
+                                and str(scratch_mod.twin_of(s.scratch, croot)) == twin
+                                and s.state not in ended_states
+                                for s in list(self.sessions.values())
+                            ),
+                            troots,
+                            tallies["scratch"],
+                            dry=dry,
+                            deadline=deadline,
+                            size_live=True,  # `keep_alive` walks the pools alone, so a live twin is sized here
                         )
                     for root in roots:  # §4.6 *A live seat's rebuildable copies*, part 3
                         kept += scratch_mod.release(
