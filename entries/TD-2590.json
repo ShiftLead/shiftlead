@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2590",
+ "holder": null,
  "branch": "build-td-2590",
  "pr": 5327,
  "entered_at": "2026-12-04T17:27:10Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "1b9e2a9c7aff9e5548c08eecd02b8d79776feef6",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1b9e2a9c7aff9e5548c08eecd02b8d79776feef6",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:27:10Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 1b9e2a9c7aff. Protected path src/sessionorc/promote.py: precheck_on_main reads a live wait file as pending, 'main waits for a suite slot', on main's head, on an older commit main moved past, and on the pass that restarts the run after the hour's kill; suite_wait is carried on passes that do not read the checks, acts/acts_words give the row's clause, and the standing wait's why comes from unmet, told once per since. Design \u00a76 and \u00a74.5a say what the code does. Each Done-when clause has a test in tests/test_suite_slots.py, and the conftest take is held by the pytest -n 4 subprocess test. No findings.",
+   "by": "ao-shiftlead-protected-read-td-2590",
+   "to": "merge",
+   "head": "1b9e2a9c7aff9e5548c08eecd02b8d79776feef6",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2590",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:28:37Z",
+    "ended": "2026-12-04T17:30:27Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 798834,
+      "cache_write": 100095,
+      "input": 20,
+      "output": 7509,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5773
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T17:30:27Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-2590": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "1b9e2a9c7aff9e5548c08eecd02b8d79776feef6",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
