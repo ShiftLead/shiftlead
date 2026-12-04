@@ -2,17 +2,18 @@
  "id": "TD-2579",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2579",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2579",
  "pr": 5332,
- "entered_at": "2026-12-04T18:00:27Z",
+ "entered_at": "2026-12-04T18:07:40Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "30ddee148b6d720b79108297c6a744083b172947",
+   "head": "76c26ba49984fe042a6496a057eaf38bf538ff66",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -185,6 +186,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:00:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 76c26ba49: ready; tests/test_stage_tick.py and tests/test_stage_fetch.py pass (168). One minor finding, not blocking: stage_fetch.with_merging keeps a row read closed (not only merged) and never reads it again while the repo reading shows the PR open. If a PR read closed from a merging record is reopened before any repo reading has seen it closed, the kept closed row stands over the open one until the host agent restarts: an entry would keep reading pr-closed, and its pull request order stays dropped. Merged is final, closed is not; re-reading a kept closed row, or keeping only merged ones past the pass, would cure it.",
+   "by": "ao-shiftlead-review-td-2579",
+   "to": "protected-read",
+   "head": "76c26ba49984fe042a6496a057eaf38bf538ff66",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2579",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:05:24Z",
+    "ended": "2026-12-04T18:07:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 576431,
+      "cache_write": 116550,
+      "input": 14,
+      "output": 9416,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6756
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 12844,
+      "cache_read": 1367513,
+      "cache_write": 128839,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9174
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:07:40Z"
   }
  ],
  "intent": null,
