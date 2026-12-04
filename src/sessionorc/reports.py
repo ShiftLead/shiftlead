@@ -317,7 +317,7 @@ def precheck_statuses(directory: Path | str, sha: str, timeout: float = 30.0) ->
     """Every `PRECHECK_CONTEXT` status ever set on `sha` — the forge's `commits/<sha>/statuses`, 100 a page
     with every page followed, never the combined `status` that holds the latest alone — or why it could not
     be read (§4.4 *The kinds*, `precheck-fail`, TD-1386)."""
-    jq = f'.[] | select(.context == "{PRECHECK_CONTEXT}") | {{id, state, created_at, target_url}} | @json'
+    jq = f'.[] | select(.context == "{PRECHECK_CONTEXT}") | {{id, state, created_at, target_url, description}} | @json'
     try:
         cp = subprocess.run(
             ["gh", "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/statuses?per_page=100", "--paginate", "--jq", jq],
