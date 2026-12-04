@@ -792,10 +792,21 @@ def with_home_settings(org: Org) -> Org:
     return with_settings(org, settings_mod.teams(settings_mod.load()))
 
 
+def with_home(org: Org, here: str) -> Org:
+    """The org a page reads (§4.9d *A switched team is its setting*, TD-2584): `org` with every switched team of the
+    home's `settings.yml` defined from its setting (`with_switched`, each repo's checkout as `org` holds it), then
+    each team's settings (`with_settings`), from one read of the file. A team only `settings.yml` holds is then a
+    team to every reader of `org.teams`: the Queue's chips, a repo's team where one is asked, the Repo page."""
+    doc = settings_mod.load()
+    held = doc.get("teams")
+    made = with_switched(org, held if isinstance(held, Mapping) else None, None, here)
+    return with_settings(made, settings_mod.teams(doc))
+
+
 def with_switched(
     org: Org,
     teams: Mapping[str, Any] | None,
-    root: Path | str,
+    root: Path | str | None,
     here: str,
     checkouts: Mapping[str, Collection[str]] | None = None,
     registries: Mapping[str, Collection[str]] | None = None,
@@ -813,8 +824,9 @@ def with_switched(
     repo's checkout on a host is the one the org file names under the repo's heading; else, on `here`, `root`; else,
     on another host, the one checkout of it that host's registry holds in `registries` (as `host_checkout` reads a
     registry), or, where the registry gave none, the one its sessions' repos in `checkouts` name; none where there are
-    two or more. Two spellings of one path (a trailing slash, a doubled one) are one checkout. A copy: `org` is
-    untouched."""
+    two or more. Two spellings of one path (a trailing slash, a doubled one) are one checkout. `root` None (the pages'
+    reading, `with_home`) leaves each repo's checkout on `here` as `org` has it: `with_repos` gave it from the host's
+    registry. A copy: `org` is untouched."""
     made: dict[str, TeamDef] = {}
     for name, entry in (teams or {}).items():
         if not isinstance(entry, Mapping):
@@ -838,7 +850,8 @@ def with_switched(
     out.checkouts = {repo: dict(by_host) for repo, by_host in org.checkouts.items()}
     for team in made.values():
         by_host = out.checkouts.setdefault(team.repo, {})
-        by_host.setdefault(here, Path(root))
+        if root is not None:
+            by_host.setdefault(here, Path(root))
         for at in {**(checkouts or {}), **(registries or {})}:
             found = _one_checkout((registries or {}).get(at) or (checkouts or {}).get(at) or ())
             if at not in by_host and found is not None:

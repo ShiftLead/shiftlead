@@ -1168,8 +1168,9 @@ def repos_of(host: str) -> list[str]:
 def org_here() -> tuple[orgmod.Org, list[str]]:
     """The definitions the Sessions page acts on (design §4.9 *The org is an aggregate*, TD-229):
     `~/.shiftlead/org.yml`, plus the `teams:` of every repo in this host's registry, by the one
-    function `ao team` reads too. The org file wins a name collision, and a name two repos define
-    is refused in both, a note; so is a team whose landing cannot be told. Read on every use and cached
+    function `ao team` reads too, and every switched team of `settings.yml`, a file defining it or not (§4.9d *A
+    switched team is its setting*, TD-2584: `org.with_home`). The org file wins a name collision, and a name two
+    repos define is refused in both, a note; so is a team whose landing cannot be told. Read on every use and cached
     nowhere (but a placed team's host registry, `repos_of`); a malformed file is a note
     beside the strip, never a 500 — the rest of the page is still the fleet. On a node the org is
     not here (design §4.4a: `org.yml` lives on the home), which is a note too."""
@@ -1180,7 +1181,8 @@ def org_here() -> tuple[orgmod.Org, list[str]]:
     except ValueError as e:
         return orgmod.Org(path=orgmod.org_file()), [str(e)]
     org, notes = orgmod.with_repos(org, hosts.local_host().repos(), repos_of=repos_of)
-    return orgmod.with_home_settings(org), notes  # the flow each team runs now (§4.9c, `teams.<team>.flow`)
+    # every switched team, a file defining it or not, and the flow each team runs now (§4.9c, §4.9d, TD-2584)
+    return orgmod.with_home(org, hosts.local_host().name), notes
 
 
 def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:

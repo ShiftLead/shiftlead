@@ -771,7 +771,8 @@ def team_groups(
     every card that draws a summary draws it first (§4.5a *team card: Repo facet*, TD-1189)."""
     defs = {str(r["name"]): r for r in rows}
     order = {name: i for i, name in enumerate(defs)}  # definition order, within a repo (§4.9 *The Sessions page*)
-    switched = uiconf.switched_teams() if isinstance(team_marks, Mapping) else {}
+    in_settings = uiconf.switched_teams()  # every switched team, `rows` holding them too (TD-2584)
+    switched = in_settings if isinstance(team_marks, Mapping) else {}
     runs = {t: teamstore.started(team_marks, t) for t in switched}
     by_team: dict[str, list[dict[str, Any]]] = {name: [] for name in (*defs, *switched)}
     for v in views:
@@ -878,7 +879,8 @@ def team_groups(
                 if team != NO_TEAM
                 else [],
                 # a definition exists, so the group's card carries Start, or Stop / Stop now (§4.5a)
-                "defined": team in defs,
+                # a file defines it: a switched team only `settings.yml` holds is in `rows` with no source (TD-2584)
+                "defined": team in defs and (team not in in_settings or bool(defs[team].get("source"))),
                 # a switched team's started mark, which its Start or Wind down is drawn by (§4.9d); None on any other
                 "run": run,
                 "source": row.get("source"),
