@@ -2,22 +2,29 @@
  "id": "TD-2519",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2519",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2519",
  "pr": 5246,
- "entered_at": "2026-12-04T05:04:27Z",
+ "entered_at": "2026-12-04T05:06:14Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "24ea14ddd9ed146758d3aa08823059fda9ec4c6f",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:04:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 24ea14ddd; Done when is met, precheck green. 1 non-blocking nit: design 4.4 (l.545-546) and docs/history/TD-2519.md give witnessed/<id> as THE evidence of a host-log lift; ledger.py lift takes <check's source>/<record id>, or <source>@<YYYYMMDDTHHMMSSZ> where the record has no usable id, and \u00a74.4 The check allows any <source>. True for the witnessed source the section offers; suggested wording: <source>/<record id> (witnessed/<id> for the home's log).",
+   "by": "ao-shiftlead-review-td-2519",
+   "to": "protected-read",
+   "head": "24ea14ddd9ed146758d3aa08823059fda9ec4c6f",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2519",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:04:59Z",
+    "ended": "2026-12-04T05:06:14Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 200694,
+      "cache_write": 49441,
+      "input": 8,
+      "output": 1488,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2528
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:06:14Z"
   }
  ],
  "intent": null,
