@@ -159,7 +159,7 @@ reach:                                        # §4.5b *The setting*: the person
   Settings page too, once built — says *migrate: ui.yml is no longer read*. The UI reads
   `person:` through that read, at most every five seconds, before it serves a request, and keeps the
   last answer when a read fails. What `person.open_in` takes is what `ui.yml` took, the editor button of the card and of the
-  Focus Session card, *edit yml*, the Settings page's **Open file**, the Focus pane's file link and the Session
+  Focus Session card, the Commands page's *edit yml* (designed, not built: §4.5 screen 5), the Settings page's **Open file**, the Focus pane's file link and the Session
   card's recent files (§4.6 *A path in the pane is a link*: the same template with the file's path, served to the page as `editor.file`):
   - **`vscode`** — the default, and what a missing file means:
     `vscode://vscode-remote/ssh-remote+{remote}{path}?windowId=_blank` and, where the UI runs on
@@ -184,7 +184,7 @@ reach:                                        # §4.5b *The setting*: the person
   A template takes `{path}` (percent-encoded), `{line}` and `{remote}`, the host's `vscode_host`
   — `{line}` is the file form's (the printed line, else `1`; TD-524), and **a folder form drops it with the one
   `:` before it**, so `zed://ssh/{remote}{path}:{line}` opens the directory as `zed://ssh/host/dir` from the
-  editor button, *edit yml* and Settings' **Open file** (TD-528: filling `1` would hand the handler a
+  editor button, *edit yml* (not built) and Settings' **Open file** (TD-528: filling `1` would hand the handler a
   *file*, and refusing the template would take the button from the one person who wrote a file link);
   the Settings page's note under *url* names the three —
   from `hosts.yml` — an ssh alias in the person's own `~/.ssh/config`, whatever editor reads it;
