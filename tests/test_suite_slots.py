@@ -6,13 +6,16 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import signal
 import subprocess
+import sys
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
-from conftest import SUITE_WORKERS, _workers
+from conftest import _REAL_CACHE, SUITE_WORKERS, _suite_slot_module, _take_suite_slot, _workers
 
 from sessionorc import promote
 
@@ -141,3 +144,228 @@ def test_a_killed_runs_tree_is_dropped_from_the_precheck_dir(tmp_path, monkeypat
     assert not any(t.exists() for t in trees) and not (pre / f"precheck-{sha[:7]}-empty").exists() and keep.exists()
     listed = subprocess.run([*g, "worktree", "list"], capture_output=True, text=True).stdout
     assert "precheck-" not in listed
+
+
+def _main_reading(**kw) -> dict:
+    return {"main": "a" * 40, "live": "b" * 40, "tree": None, "precheck": "absent", "checks": "unknown", **kw}
+
+
+def test_a_main_run_waiting_for_a_slot_reads_so_in_place_of_prechecking(slots):
+    f = {**slots["run"](), "at": _at(5)}
+    promote._write(promote.repo_dir("r") / "precheck.json", f)
+    r = _main_reading(auto=True)
+    promote.precheck_on_main("/nonexistent", "r", r, NOW)
+    assert (r["checks"], r["checks_why"], r["suite_wait"]) == ("pending", "prechecking aaaaaaa", False)
+    slots["record"]("wait-1", f, NOW.timestamp())
+    r = _main_reading(auto=True)
+    promote.precheck_on_main("/nonexistent", "r", r, NOW)
+    assert (r["checks"], r["checks_why"], r["suite_wait"]) == ("pending", "main waits for a suite slot", True)
+    r["acts"] = promote.acts(r, NOW)
+    assert promote.acts_words(r["acts"]) == "main waits for a suite slot — promotes when green"
+
+
+def test_a_main_run_waiting_for_a_slot_past_two_hours_is_a_standing_wait_told(slots, monkeypatch):
+    """The run waits, is ended at the hour and started again, waits again: one wait throughout, and once it
+    has stood `PROMOTE_STALE` the readings' pass tells it once, naming the slot."""
+    monkeypatch.setattr(promote, "PRECHECK_GRACE", 0.2)
+    monkeypatch.setattr(promote, "drop_precheck_tree", lambda *a, **k: None)
+    t0 = NOW - timedelta(minutes=125)
+    clock = {"now": t0}
+
+    def started(at: datetime) -> dict:
+        f = {**slots["run"](), "at": at.isoformat()}
+        promote._write(promote.repo_dir("r") / "precheck.json", f)
+        slots["record"](f"wait-{f['pid']}", f, at.timestamp())  # it waits for a slot at once
+        return f
+
+    monkeypatch.setattr(promote, "start_precheck", lambda root, repo, sha: (started(clock["now"]), None))
+    started(t0)
+    told = []
+    for minutes in (0, 30, 61, 90, 122, 123):
+        clock["now"] = t0 + timedelta(minutes=minutes)
+        r = _main_reading(auto=True)
+        promote.precheck_on_main("/nonexistent", "r", r, clock["now"])
+        assert (r["checks"], r["checks_why"]) == ("pending", "main waits for a suite slot"), minutes
+        if text := promote._tell_stale("r", r, clock["now"]):
+            told.append((minutes, text))
+    why = "checks on main are pending: main waits for a suite slot"
+    assert told == [(122, f"auto promote of `r` has waited 2h 2m — {why}")]
+    assert promote.stale_words(r["stale"], clock["now"]).endswith(f"— {why}")
+
+
+def test_a_main_run_waiting_for_a_slot_while_main_moves_is_told_with_its_reason(slots, monkeypatch):
+    """Merges land while main's run waits for a slot, so the run's commit is soon not main's head: the reading still
+    says the slot (not *no cadence/precheck*), through the hour's restart on the new head, and the wait is told once,
+    naming the slot (review of #5327)."""
+    monkeypatch.setattr(promote, "PRECHECK_GRACE", 0.2)
+    monkeypatch.setattr(promote, "drop_precheck_tree", lambda *a, **k: None)
+    t0 = NOW - timedelta(minutes=125)
+    clock = {"now": t0}
+
+    def started(at: datetime, sha: str) -> dict:
+        f = {**slots["run"](), "sha": sha, "at": at.isoformat()}
+        promote._write(promote.repo_dir("r") / "precheck.json", f)
+        slots["record"](f"wait-{f['pid']}", f, at.timestamp())  # it waits for a slot at once
+        return f
+
+    monkeypatch.setattr(promote, "start_precheck", lambda root, repo, sha: (started(clock["now"], sha), None))
+    started(t0, "a" * 40)
+    told = []
+    for i, minutes in enumerate((0, 30, 61, 62, 90, 122, 123)):
+        clock["now"] = t0 + timedelta(minutes=minutes)
+        r = _main_reading(auto=True, main="0123456789abcdef"[i + 1] * 40)  # main moves on every pass
+        promote.precheck_on_main("/nonexistent", "r", r, clock["now"])
+        assert (r["checks"], r["checks_why"], r["suite_wait"]) == ("pending", "main waits for a suite slot", True), (
+            minutes
+        )
+        r["acts"] = promote.acts(r, clock["now"])
+        assert promote.acts_words(r["acts"]) == "main waits for a suite slot — promotes when green", minutes
+        if text := promote._tell_stale("r", r, clock["now"]):
+            told.append((minutes, text))
+    why = "checks on main are pending: main waits for a suite slot"
+    assert told == [(122, f"auto promote of `r` has waited 2h 2m — {why}")]
+
+
+def test_a_main_run_on_an_older_commit_that_runs_keeps_the_one_at_a_time_reading(slots):
+    f = {**slots["run"](), "at": _at(5)}
+    promote._write(promote.repo_dir("r") / "precheck.json", f)
+    slots["record"]("slot-0", f, NOW.timestamp())
+    r = _main_reading(auto=True, main="c" * 40, checks_why="no cadence/precheck on ccccccc")
+    promote.precheck_on_main("/nonexistent", "r", r, NOW)
+    assert (r["checks"], r["checks_why"], r["suite_wait"], r["prechecking"]) == (
+        "unknown",
+        "no cadence/precheck on ccccccc",
+        False,
+        None,
+    )
+
+
+# conftest's own take (TD-2590's *Done when*: a run by hand and a precheck share the slots, the suite inside a precheck
+# takes no second one), driven against a temp slot directory. `_suite_slot_module` reads the pinned tree through
+# `XDG_CACHE_HOME`, which a test keeps pointing at the real cache: the module is copied from there into a temp one.
+
+REPO = Path(__file__).parent.parent
+
+
+@pytest.fixture
+def slot_tree(tmp_path, monkeypatch):
+    """A temp cache holding the pinned tree's `suite_slot.py`, a temp slot directory, and no holder around the run."""
+    import tomllib
+
+    ref = tomllib.loads((REPO / "docs" / "cadence.toml").read_text())["agent-cadence"]["ref"]
+    rel = Path("agent-cadence", "trees", ref, "files", "scripts", "suite_slot.py")
+    real = Path(_REAL_CACHE) / rel
+    if not real.is_file():
+        pytest.skip("agent-cadence's pinned tree is not in this machine's cache")
+    cache = tmp_path / "cache"
+    (cache / rel).parent.mkdir(parents=True)
+    shutil.copy(real, cache / rel)
+    d = tmp_path / "suites"
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache))
+    monkeypatch.setenv("CADENCE_SUITE_DIR", str(d))
+    monkeypatch.delenv("CADENCE_SUITE_SLOT", raising=False)
+    (d).mkdir()
+    (d / "limit").write_text("2")
+    return {"dir": d, "cache": cache, "mod": _suite_slot_module()}
+
+
+def _config(n):
+    class Opt:
+        numprocesses = n
+
+    class Plugins:
+        @staticmethod
+        def get_plugin(name):
+            return None
+
+    class Cfg:
+        option = Opt
+        pluginmanager = Plugins
+
+    return Cfg()
+
+
+def test_conftest_reads_the_pinned_trees_suite_slot_through_the_cache(slot_tree):
+    assert slot_tree["mod"] is not None
+    assert Path(slot_tree["mod"].__file__).is_relative_to(slot_tree["cache"])
+    assert slot_tree["mod"].slot_dir() == slot_tree["dir"]
+
+
+def test_a_run_by_hand_of_four_workers_takes_a_slot_where_a_precheck_would(slot_tree):
+    cfg = _config(4)
+    _take_suite_slot(cfg)
+    try:
+        assert cfg._suite_slot.n == 0 and cfg._suite_slot.path == slot_tree["dir"] / "slot-0"
+        rec = json.loads((slot_tree["dir"] / "slot-0").read_text())
+        assert (rec["pid"], rec["what"], rec["repo"]) == (os.getpid(), "by hand", "shiftlead")
+        assert [h["pid"] for h in slot_tree["mod"].holders(slot_tree["dir"])] == [os.getpid()]
+    finally:
+        cfg._suite_slot.release()
+
+
+def test_a_run_of_three_workers_takes_no_slot(slot_tree):
+    cfg = _config(3)
+    _take_suite_slot(cfg)
+    assert not hasattr(cfg, "_suite_slot")
+    assert not list(slot_tree["dir"].glob("slot-*"))
+
+
+def test_a_run_inside_a_live_holders_slot_takes_none(slot_tree, monkeypatch):
+    """The precheck holds slot 0 and exports `CADENCE_SUITE_SLOT`; the suite it runs takes no second slot, though one
+    is free."""
+    holder = slot_tree["mod"].take("PR 1", repo="shiftlead", say=lambda _: None)
+    try:
+        monkeypatch.setenv(*next(iter(holder.env().items())))
+        cfg = _config(8)
+        _take_suite_slot(cfg)
+        assert not hasattr(cfg, "_suite_slot")
+        assert not (slot_tree["dir"] / "slot-1").exists()
+        assert [h["what"] for h in slot_tree["mod"].holders(slot_tree["dir"])] == ["PR 1"]
+    finally:
+        holder.release()
+
+
+def test_a_run_naming_a_slot_its_holder_no_longer_holds_takes_its_own(slot_tree, monkeypatch):
+    holder = slot_tree["mod"].take("PR 1", repo="shiftlead", say=lambda _: None)
+    env = holder.env()
+    holder.release()
+    monkeypatch.setenv(*next(iter(env.items())))
+    cfg = _config(4)
+    _take_suite_slot(cfg)
+    try:
+        assert cfg._suite_slot.n == 0
+    finally:
+        cfg._suite_slot.release()
+
+
+def test_a_run_by_hand_takes_its_slot_at_session_start_before_its_children_get_their_own(slot_tree, tmp_path):
+    """The call in `pytest_sessionstart` itself: a run of four workers, started as a person would, leaves its record in
+    the slot directory it was given, and the test it runs sees a slot directory of its own."""
+    pytest.importorskip("xdist")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "CADENCE_SUITE_SLOT"))}
+    env |= {"CADENCE_SUITE_DIR": str(slot_tree["dir"]), "XDG_CACHE_HOME": str(slot_tree["cache"])}
+    node = "tests/test_suite_slots.py::test_what_a_run_starts_gets_a_slot_directory_of_its_own"
+    r = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-n",
+            "4",
+            "-p",
+            "no:cacheprovider",
+            "--basetemp",
+            str(tmp_path / "bt"),
+            node,
+        ],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    rec = json.loads((slot_tree["dir"] / "slot-0").read_text())  # the holder ended without a release: its record stays
+    assert (rec["what"], rec["repo"]) == ("by hand", "shiftlead") and rec["pid"] != os.getpid()
+    assert not (slot_tree["dir"] / "slot-1").exists()
