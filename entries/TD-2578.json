@@ -2,23 +2,30 @@
  "id": "TD-2578",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2578",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2578",
  "pr": 5375,
- "entered_at": "2026-12-04T23:36:46Z",
+ "entered_at": "2026-12-04T23:38:31Z",
  "counts": {
   "design:no-design-needed": 1,
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f7a09c6124318de3e0f51e368a1996d2ba0f8543",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -93,6 +100,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T23:36:46Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f7a09c612. Ready: ledger-only archive; Done when met (review record Go, Go by paul; builds TD-2585/2586/2587 and TD-2890 name TD-2578 in Part of, all archived and merged, no open part left); ledger check 0 errors, precheck green. Two non-blocking findings: (1) the Resolved line names only design PR #5111, where \u00a74.9c 'A design entry archives with its last build' asks for each build and its PR (they are in the new Log line only: #5321, #5326, #5342, #5352). (2) The PR body says TD-2587's PR missed the design's archive; it did not: TD-2890 (Part of TD-2578, filed by #5326) was still open when #5342 merged; the last part was #5352, merged 3.5 min later.",
+   "by": "ao-shiftlead-review-td-2578",
+   "to": "protected-read",
+   "head": "f7a09c6124318de3e0f51e368a1996d2ba0f8543",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2578",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T23:37:18Z",
+    "ended": "2026-12-04T23:38:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 286218,
+      "cache_write": 62284,
+      "input": 10,
+      "output": 3472,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3411
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T23:38:31Z"
   }
  ],
  "intent": null,
