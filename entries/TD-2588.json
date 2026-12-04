@@ -2,22 +2,29 @@
  "id": "TD-2588",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2588",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2588",
  "pr": 5323,
- "entered_at": "2026-12-04T15:52:18Z",
+ "entered_at": "2026-12-04T16:07:03Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "87d462703d52b072d3a469cf092f936b6e209bd9",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T15:52:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 87d4627. 1 (blocking) TD-2588 is archived although its Done when says 'A profile of the live agent with teams started is noted here before this closes'. The follow-up docs/ledger/TD-2884.md is a live check filed as 'Kind: build' with no 'event (live)' gate and no Blocked by, so it is pickable as soon as this merges, before any promote; only its Fix prose says to wait. Design 4.9b 'A live check is a grinder's once its build is live' (TD-1437) requires 'Kind: live-check #5323', an '**Event (live):**' section with its check line, and 'event (live)' in Blocked by, in the same PR. Fix: either keep TD-2588 open as that gated live check (and drop TD-2884), or keep the archive and file TD-2884 in that gated form; all through ledger.py. Note TD-2603 is Blocked by TD-2588, so the first choice holds it until the check closes. 2 (not blocking) No test holds the whole push after a link, reach or supervision change, which the design and tests/test_push_marked.py's docstring claim: with all six such _mark_whole() calls removed from agent_link.py and agent_remote.py, the 13 link/node/remote/container/push test files gave 287 passed, 7 skipped, and only 3 test_node_login_walk failures that my runs of the unmodified head and base show too. 3 (not blocking) agent_remote.py _serve_link: the refused-hello assignment self.links[host] = {up: False, why: refused...} marks nothing, so a marked push after it is not whole as design 4.4 says of a push after a link changes; that host's cards get the new why only at the tick's end. A self._mark_whole() there closes it. Code otherwise matches the entry: a run of the suite instrumented to catch a non-whole push leaving a local record changed in memory but unsaved and unmarked logged only the test that does so on purpose. The instrumented run was in 8 chunks without xdist; its 34 other failures in my scratch clone also fail on the merge base. cadence/precheck on the head is green.",
+   "by": "ao-shiftlead-review-td-2588",
+   "to": "build",
+   "head": "87d462703d52b072d3a469cf092f936b6e209bd9",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2588",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T15:53:35Z",
+    "ended": "2026-12-04T16:07:03Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2888060,
+      "cache_write": 127206,
+      "input": 52,
+      "output": 17349,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.26
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T16:07:03Z"
   }
  ],
  "intent": null,
