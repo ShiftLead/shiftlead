@@ -5811,6 +5811,7 @@ class TickMixin:
         # still a change at the next tick
         from_ = dict(self._repos)
         rev = getattr(self.person_store, "rev", None)
+        held = False
         try:
             claims = queue_mod.claims_key(self._graph().values())
             graph = list(self._graph().values())
@@ -5833,6 +5834,7 @@ class TickMixin:
                 for r, v in self._repos.items()
             ):
                 got = queue_mod.lay_held(self._queue_read or self._queue, applied)
+                held = True
             else:
                 got = queue_mod.reading(
                     applied, graph, now, waiting=waiting, doing=doing, questions=list(self.person_inbox),
@@ -5844,7 +5846,11 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — the Queue is a reading: the last one stands, the next tick tries again
             log.exception("reading the queue failed")
             return
-        self._queue_ok, self._queue_from, self._queue_rev, self._queue_claims = now, from_, rev, claims
+        # a reading held back for an archive not yet read derives nothing from the readings: it is not a success, and
+        # the next tick reads again, as every tick did before TD-2589, so the archive is drawn when it lands
+        self._queue_ok, self._queue_from, self._queue_rev, self._queue_claims = (
+            (None, {}, None, frozenset()) if held else (now, from_, rev, claims)
+        )
         old = self._queue or {}
         self._queue = got
         if {k: v for k, v in got.items() if k != "at"} != {k: v for k, v in old.items() if k != "at"}:

@@ -128,3 +128,11 @@ async def test_the_queue_event_carries_no_reading(home):
     await home._queue_pass(NOW)
     assert home.sent == [{"event": "queue"}]
     assert [c["id"] for c in (await home.rpc_queue())["cards"]] == ["r#TD-002", "r#TD-001"]
+
+
+async def test_a_reading_held_for_its_archive_is_read_again_at_the_next_tick(home):
+    await home._queue_pass(NOW)
+    home._archived = {}  # as after a restart: the repo's archive not read yet, so the last cards are held
+    await home._queue_pass(NOW + timedelta(seconds=1))
+    assert len(home.read) == 1 and home._queue is not None  # held, not derived
+    assert home._queue_due(NOW + timedelta(seconds=2))  # not counted a success: the archive is drawn when it lands
