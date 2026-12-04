@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2591",
+ "holder": null,
  "branch": "build-td-2591",
  "pr": 5330,
  "entered_at": "2026-12-04T17:38:04Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "e060817e71602496589dc9f3a336df0b4647f11f",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e060817e71602496589dc9f3a336df0b4647f11f",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -239,6 +244,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:38:04Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at e060817 (held: src/sessionorc/**). Ready: the code does what TD-2591's Done when and \u00a76 Suites at once say. Checked against the code and the pinned suite_slot.py: a holder re-reads the limit file on every look, so a Save (written at once, under one lock) or a hand edit (next tick) reaches every caller with no restart; the default reads the sessions' unit (system.slice/shiftlead-tmux.service, 16 GB and 8 cores here, so 2) and matches what a holder derives from its own cgroup; only the default SHIFTLEAD_HOME or a named CADENCE_SUITE_DIR writes, and the live agent unit sets neither; set_settings is person-only and validates before it saves; the tests would fail without the change. Non-blocking: (1) the PR conflicts with main since #5327, in docs/design/6-policies.md's Suites at once note only (the sessionorc files merge clean): keep main's wording and add TD-2892, dropping 'but for the setting and its page, TD-2591'; the merge gate will refuse on it until the builder rebases. (2) suites.writes_limit calls any non-default home a scratch home, so a unit installed with its own SHIFTLEAD_HOME (service.unit_text writes that line) is a live home whose Save never reaches the limit file unless CADENCE_SUITE_DIR is named; the design states the rule and the page says not written, so it is a limit, not a fault. (3) suites._records counts a slot or wait file with no start and a dead pid as live (None == None), where suite_slot.live does not; a malformed file only. No tests run by me; cadence/precheck on this head is success.",
+   "by": "ao-shiftlead-protected-read-td-2591",
+   "to": "merge",
+   "head": "e060817e71602496589dc9f3a336df0b4647f11f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2591",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:39:27Z",
+    "ended": "2026-12-04T17:42:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 845206,
+      "cache_write": 110141,
+      "input": 20,
+      "output": 9690,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8988
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T17:42:29Z"
   }
  ],
  "intent": null,
@@ -284,5 +330,10 @@
   "ao-shiftlead-protected-read-td-2591": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e060817e71602496589dc9f3a336df0b4647f11f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
