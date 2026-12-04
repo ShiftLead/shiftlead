@@ -296,6 +296,13 @@ class SettingsMixin:
                 for n, t in (doc.get("teams") if isinstance(doc.get("teams"), dict) else {}).items()
                 if teamstore.switched(doc, str(n))
             },
+            # each switched team's host as its setting holds it, "" where it names none (§4.9d, TD-2584): a press on
+            # the pages refuses to cross the link to a team on another host
+            "switched_hosts": {
+                str(n): str(t.get("host") or "")
+                for n, t in (doc.get("teams") if isinstance(doc.get("teams"), dict) else {}).items()
+                if teamstore.switched(doc, str(n))
+            },
             "cut_over": teamstore.cut_over(doc),  # what **+ New team** and Delete are gated on (§4.9d)
             "repos": settings_mod.repos(doc),
             "usage": {"max_age": settings_mod.usage(doc).get("max_age", settings_mod.MAX_AGE_DEFAULT)},

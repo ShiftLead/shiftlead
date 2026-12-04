@@ -734,14 +734,15 @@ def doer_hands(
     return hands
 
 
-def repo_boards(org: orgmod.Org, host: str) -> dict[str, dict[str, Any]]:
+def repo_boards(org: orgmod.Org, host: str, switched: Mapping[str, str] | None = None) -> dict[str, dict[str, Any]]:
     """Each checkout on `host` → what a board row of it carries (§4.5 screen 6 *a board item carries its
     repo*, TD-722, built by TD-741): the board is the repo's, so a row names the repo and no team —
     `name`, the rail's `repo` pick; `label`, *ContractMatch · samscrape* where the repo's project has
     several repos, else the name; and `teams`, every team whose `repo:` it is in definition order, which
     a team pick narrows board rows by and whose rail counts take them in; and `session_do`, whether a lane would take
     an `act` line's work (`road_refusal`'s `session` road, TD-1624), which `board_rows` folds into each row's
-    **Have a session do it**."""
+    **Have a session do it**. `switched` (`uiconf.switched_teams()`) puts each switched team in its setting's repo's
+    `teams`, a file defining it or not, as `repo_teams` reads it (§4.9d, TD-2584)."""
     out: dict[str, dict[str, Any]] = {}
 
     def entry(repo: str, path: Path) -> dict[str, Any]:
@@ -752,9 +753,12 @@ def repo_boards(org: orgmod.Org, host: str) -> dict[str, dict[str, Any]]:
     for repo, per_host in org.checkouts.items():
         if path := per_host.get(host):
             entry(repo, path)
-    for tname, t in org.teams.items():
-        if path := org.checkout(t.repo, host):
-            entry(t.repo, path)["teams"].append(tname)
+    said = dict(switched or {})
+    pairs = [(n, said.get(n) or t.repo) for n, t in org.teams.items()]
+    pairs += [(n, r) for n, r in said.items() if n not in org.teams]
+    for tname, repo in pairs:
+        if path := org.checkout(repo, host):
+            entry(repo, path)["teams"].append(tname)
     for root, e in out.items():
         e["session_do"] = not road_refusal(org, root, "session", host)
     return out
@@ -1744,7 +1748,8 @@ class Readings:
         except Exception as e:  # noqa: BLE001 — said in words, never an empty board
             return [], f"board items are not shown: the host agent's repo reading could not be read ({e})"
         org, host = await self.defs(), host_name()
-        boards_of = await asyncio.to_thread(repo_boards, org, host)  # reads the marker per checkout (§4.9e)
+        # reads the marker per checkout (§4.9e); a switched team's rows narrow to it (§4.9d, TD-2584)
+        boards_of = await asyncio.to_thread(repo_boards, org, host, uiconf.switched_teams())
         fleet: list[dict[str, Any]] = []
         if await asyncio.to_thread(teamstore.first_shape_off):  # a Doer then resolves to a built-in tech lead (§4.9e)
             with contextlib.suppress(Exception):  # no list: a doer reads as unresolved, drawn by the lane test
@@ -4433,8 +4438,11 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # card-less: every `form()` below keeps it, since the form road's prompt travels in a URL (TD-1903)
             prompt = repoconfig.work_text(ref, repo, ledger, why_key, **work)
             t = org.teams.get(team) if team else None
+            # the host the team runs on: a switched team's setting's (§4.9d, TD-2584), a defined one's over its file's
+            thost = (uiconf.switched_host(team) if team in said else "") or (t.host if t is not None else "")
+            thost = thost or host_name()
             if t is not None:
-                mid = teams.manager_id(org, t, t.host or host_name(), host_name())
+                mid = teams.manager_id(org, t, thost, host_name())
                 manager = mid if mid in {s["id"] for s in teamrun.live(records)} else ""
 
             def form(why: str, role_: str = role) -> JSONResponse:
@@ -4443,8 +4451,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
             if t is None and team not in said:  # the form's *Interactive*, not `plain`: a role pick there is a team's
                 return form(f"no team services {repo}: pick one, or start the session with no team", "")
-            if t is not None and (t.host or host_name()) != host_name():
-                return form(f"{team} runs on {t.host}: this press does not cross the link")
+            if thost != host_name():
+                return form(f"{team} runs on {thost}: this press does not cross the link")
             if cfg is None:
                 return form(cfg_why)
             if added_why:

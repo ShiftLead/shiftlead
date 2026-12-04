@@ -83,7 +83,8 @@ def parse_open_in(raw: object) -> OpenIn:
 
 
 WHERE = "settings.yml person.open_in"
-_read: dict[str, Any] = {"person": {}, "migrate": [], "teams": {}, "switched": {}}  # the last `settings` answer's parts
+# the last `settings` answer's parts
+_read: dict[str, Any] = {"person": {}, "migrate": [], "teams": {}, "switched": {}, "switched_hosts": {}}
 
 
 _listeners: list[Callable[[], None]] = []
@@ -112,6 +113,8 @@ def set_read(answer: dict[str, Any] | None) -> None:
     _read["teams"] = {str(k): dict(v) for k, v in teams.items() if isinstance(v, dict)}
     held = answer.get("switched_teams") if answer.get("cut_over") else None
     _read["switched"] = {str(k): str(v) for k, v in held.items()} if isinstance(held, dict) else {}
+    hosts = answer.get("switched_hosts") if answer.get("cut_over") else None
+    _read["switched_hosts"] = {str(k): str(v or "") for k, v in hosts.items()} if isinstance(hosts, dict) else {}
     had, _had = _had, True
     if had and _read != before:
         for fn in list(_listeners):
@@ -122,6 +125,12 @@ def switched_teams() -> dict[str, str]:
     """The switched teams by name, each to its repo, as last read: those `settings.yml` holds after the cut-over
     (design §4.9d *Before and after the cut-over*), `{}` before it."""
     return dict(_read["switched"])
+
+
+def switched_host(team: str) -> str:
+    """A switched team's host as its setting holds it (`teams.<team>.host`, which **+ New team** writes and may name a
+    node), as last read: "" for a team not switched, or one whose setting names no host (§4.9d, TD-2584)."""
+    return str((_read.get("switched_hosts") or {}).get(team) or "")
 
 
 def team_until(team: str) -> str:

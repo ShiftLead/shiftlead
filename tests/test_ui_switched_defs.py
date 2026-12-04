@@ -7,6 +7,7 @@ org the pages act on stays the definitions' (`org_here`), so no Settings save or
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 import yaml
@@ -109,14 +110,15 @@ def test_the_settings_teams_save_still_refuses_on_work_for_a_switched_team(world
 SAM = {"cut_over": "2026-11-28", "switched_teams": {"sam-grind": "samscrape"}}
 
 
-def _switched_world(tmp_path, monkeypatch, answer=SAM, **kw):
-    """`test_ui_inbox_ledger`'s samscrape with no team defined in `org.yml` and, after the cut-over, `sam-grind` held
-    by `settings.yml` alone on it: the host agent's `settings` answer names it switched."""
+def _switched_world(tmp_path, monkeypatch, answer=SAM, team=False, **kw):
+    """`test_ui_inbox_ledger`'s samscrape with no team defined in `org.yml` (with `team`, `sam-grind` defined there
+    too) and, after the cut-over, `sam-grind` held by `settings.yml` on it: the host agent's `settings` answer names
+    it switched."""
     from test_ui_inbox_ledger import _start_world
 
     from shiftlead.ui import app as ui
 
-    repo, c, created = _start_world(tmp_path, monkeypatch, team=False, **kw)
+    repo, c, created = _start_world(tmp_path, monkeypatch, team=team, **kw)
     if answer.get("cut_over"):
         (tmp_path / "home" / "settings.yml").write_text(
             yaml.safe_dump({"cut_over": answer["cut_over"], "teams": {"sam-grind": {"repo": "samscrape"}}})
@@ -176,3 +178,88 @@ def test_new_sessions_team_picker_lists_the_switched_team(tmp_path, monkeypatch)
     assert got["sam-grind"]["dirs"] == [str(repo.resolve())] and got["sam-grind"]["roles"] == []
     uiconf.set_read({})
     assert "sam-grind" not in {t["name"] for t in teams_for_form([])}
+
+
+# -- review of #5363 (changes-wanted at 871ad204e): a switched team's host, the board rows, a defined team moved ------
+
+LAPTOP = {**SAM, "switched_hosts": {"sam-grind": "laptop"}}
+
+
+def test_start_session_refuses_a_switched_team_on_another_host_into_the_form(tmp_path, monkeypatch):
+    """Finding 1: a team only the settings hold whose setting names another host (`teams.<team>.host`, which
+    **+ New team** writes) does not cross the link: the press lands on the form, as a defined team's does."""
+    from test_ui_inbox_ledger import _form
+
+    _r, c, created = _switched_world(tmp_path, monkeypatch, answer=LAPTOP)
+    form, why = _form(c.post("/api/ledger/start", json={"repo": "samscrape", "id": "TD-9"}))
+    assert why == "sam-grind runs on laptop: this press does not cross the link" and created == []
+    assert form["team"] == "sam-grind"
+
+
+def test_start_session_reads_a_defined_teams_host_from_its_setting(tmp_path, monkeypatch):
+    """Finding 1: a team `org.yml` defines on this host, switched to another host, is refused by its setting's host;
+    switched with no host it keeps its file's (this one) and starts."""
+    from test_ui_inbox_ledger import _form
+
+    _r, c, created = _switched_world(tmp_path, monkeypatch, answer=LAPTOP, team=True)
+    _f, why = _form(c.post("/api/ledger/start", json={"repo": "samscrape", "id": "TD-9"}))
+    assert why == "sam-grind runs on laptop: this press does not cross the link" and created == []
+    uiconf.set_read({**SAM, "switched_hosts": {"sam-grind": ""}})
+    r = c.post("/api/ledger/start", json={"repo": "samscrape", "id": "TD-9"})
+    assert r.json().get("ok") is True and created and created[0]["team"] == "sam-grind", r.text
+
+
+def test_new_sessions_team_picker_gives_a_switched_team_its_settings_host(tmp_path, monkeypatch):
+    """Finding 1: the picker gives a switched team its setting's host and that host's checkout — none here, so no
+    directory on this host is offered for it — for a settings-only team and a defined one alike."""
+    from shiftlead.ui.common import teams_for_form
+
+    for team in (False, True):
+        _switched_world(tmp_path / str(team), monkeypatch, answer=LAPTOP, team=team)
+        got = {t["name"]: t for t in teams_for_form([])}
+        assert got["sam-grind"]["host"] == "laptop" and got["sam-grind"]["dirs"] == [], (team, got["sam-grind"])
+
+
+def test_new_sessions_team_picker_puts_a_defined_team_on_its_settings_repo(world):  # noqa: F811
+    """Finding 3: a team `org.yml` defines, switched onto another repo, is offered on that repo's checkout."""
+    from shiftlead.ui.common import teams_for_form
+
+    tmp_path, _fleet = world
+    org = org_here()[0]
+    name = next(iter(org.teams))
+    ao_api = str((tmp_path / "ao-api").resolve())
+    before = {t["name"]: t for t in teams_for_form([])}[name]["dirs"]
+    assert before != [ao_api], "the fixture's team is not on ao-api already"
+    uiconf.set_read({"cut_over": "2026-11-28", "switched_teams": {name: "ao-api"}})
+    got = {t["name"]: t for t in teams_for_form([])}
+    assert [str(Path(d).resolve()) for d in got[name]["dirs"]] == [ao_api]
+    assert list(got).count(name) == 1, "a defined team is listed once"
+
+
+def test_a_repos_board_rows_carry_a_switched_team(world):  # noqa: F811
+    """Finding 2: `repo_boards` (the Inbox's board rows, `board_all`) names a switched team in its setting's repo's
+    `teams`, so a team pick narrows board rows to it; a defined team switched away leaves its file's repo."""
+    from shiftlead.ui.app import repo_boards
+
+    tmp_path, _fleet = world
+    org = org_here()[0]
+    ao_api = str((tmp_path / "ao-api").resolve())
+    plain = repo_boards(org, HOST)
+    assert "lb-grind" not in plain[ao_api]["teams"]
+    assert "lb-grind" in repo_boards(org, HOST, {"lb-grind": "ao-api"})[ao_api]["teams"]
+    name = next(iter(org.teams))
+    moved = repo_boards(org, HOST, {name: "ao-api"})
+    assert name in moved[ao_api]["teams"]
+    assert all(name not in e["teams"] for root, e in moved.items() if root != ao_api)
+
+
+def test_the_board_read_passes_the_switched_teams(tmp_path, monkeypatch):
+    """Finding 2, through the page's reader: `board_all` hands `repo_boards` the settings read's switched teams."""
+    from shiftlead.ui import app as ui
+
+    seen = []
+    real = ui.repo_boards
+    monkeypatch.setattr(ui, "repo_boards", lambda org, host, switched=None: seen.append(switched) or real(org, host))
+    _r, c, _created = _switched_world(tmp_path, monkeypatch, inbox=[])
+    assert c.get("/inbox").status_code == 200
+    assert {"sam-grind": "samscrape"} in seen, seen
