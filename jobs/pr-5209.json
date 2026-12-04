@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5209",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-04T00:07:21.295338+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "gate gone: #5220 re-gated TD-1167 on main to until 2026-12-17, replacing the until 2026-12-04 this PR lifts",
+   "by": "ao-shiftlead-job-pr-5209",
+   "to": "closed",
+   "head": "67410b41a8587979a412378c2fe5b1b9680a9282",
+   "at": "2026-12-04T01:17:28Z"
+  }
+ ],
+ "closed_at": "2026-12-04T01:17:28Z",
+ "closed_holder": "ao-shiftlead-job-pr-5209"
 }
