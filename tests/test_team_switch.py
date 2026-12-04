@@ -5,6 +5,7 @@ push refusing the switch, and a restart finishing a switch it cut off."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import threading
 from pathlib import Path
@@ -263,6 +264,9 @@ class _Store:
 
     def locked(self):
         return self.lock
+
+    def reading(self):
+        return contextlib.nullcontext()
 
 
 @pytest.fixture

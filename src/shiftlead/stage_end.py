@@ -716,9 +716,10 @@ def show(*, root: str, tid: str, closed: bool = False) -> dict[str, Any]:
     try:
         if closed:
             store = StageStore(root)
-            got = store.closed(tid)
-            if not got and re.fullmatch(r"TD-\d+", tid):  # a lane's padded ref, the copies under the ledger's spelling
-                got = store.closed(f"TD-{int(tid[3:])}")  # (TD-2422)
+            with store.reading():  # both spellings' copies of one tip (§4.9c *The records are read once*)
+                got = store.closed(tid)
+                if not got and re.fullmatch(r"TD-\d+", tid):  # a lane's padded ref, the copies under the ledger's
+                    got = store.closed(f"TD-{int(tid[3:])}")  # spelling (TD-2422)
             return {"entry": tid, "closed": got}
         record = StageStore(root).entry(tid)
     except (StateError, ValueError) as e:

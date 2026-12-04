@@ -35,7 +35,7 @@ from sessionorc import gitinfo
 from sessionorc.models import Session
 from shiftlead import flow3, stage_audit, stage_size
 from shiftlead.stage_audit import AuditAct, AuditReading
-from shiftlead.stage_make import Made
+from shiftlead.stage_make import MOVED, Made
 from shiftlead.stage_read import holder_on
 from shiftlead.stage_size import Limits, Room
 from shiftlead.stagerecord import StageStore, StateError, StateMoved
@@ -173,6 +173,8 @@ def _offer(
             else stage_audit.again(run, holder, act)
         )
         store.put_audit(team, key, record)
+    except StateMoved:  # no refusal: the started session is ended and the run chosen again (§4.9c)
+        return Made(False, MOVED, end=holder, moved=True)
     except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
         return Made(False, f"the run did not start: {e}", end=holder)
     return Made(True)
@@ -253,6 +255,10 @@ def step(
     except Exception as e:  # noqa: BLE001 — one audit's failure must not stop the pass over the others
         log.exception("the audit act %s %s on %s/%s failed", act.name, act.case, team, key)
         return AuditStep(team, key, act=act, made=Made(False, f"the act failed: {e}"))
+    if made.moved:  # a start's write moved: its started session is ended below, and the act chosen again
+        log.info(
+            "the audit act %s %s on %s/%s found the state branch moved; chosen again", act.name, act.case, team, key
+        )
     if room is not None and act.name == "start" and made.made:
         room.take_audit()
     if not made.end:

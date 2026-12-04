@@ -87,6 +87,7 @@ class _Shared:
 
 
 _UNPARSED = object()
+ANY = object()  # `put_flow`'s `over` not given: the copy is written over whatever its span reads
 _SHARED: dict[str, _Shared] = {}  # an origin's key -> its store
 _KEYS: dict[str, str] = {}  # a checkout's resolved path -> its origin's key, found once and kept
 _SHARED_GUARD = threading.Lock()
@@ -701,12 +702,17 @@ class StageStore:
     def flow(self, team: str) -> str | None:
         return self._read(self.tip(), f"flows/{self._named('team', team)}.yml")
 
-    def put_flow(self, team: str, text: str) -> str:
+    def put_flow(self, team: str, text: str, *, over: str | None | object = ANY) -> str:
         """The copy of the flow `team`'s records are written under; the caller has passed it through the check. The
-        copy is read again in the write's span, and a copy that already is `text` writes nothing."""
+        copy is read again in the write's span, and a copy that already is `text` writes nothing. `over` is the copy
+        the caller's choice of `text` read (None: no copy): where the span reads another, a writer moved it since, so
+        nothing is written and `StateMoved` is raised (§4.9c: every read that decides a write is in its span)."""
         with self.locked():
-            if self.flow(team) == text:
+            copy_now = self.flow(team)
+            if copy_now == text:
                 return self.tip() or ""
+            if over is not ANY and copy_now != over:
+                raise StateMoved()
             return self.write({f"flows/{self._named('team', team)}.yml": text}, f"shiftlead: last good flow of {team}")
 
     @staticmethod

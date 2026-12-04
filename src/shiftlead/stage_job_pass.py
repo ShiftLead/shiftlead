@@ -197,6 +197,8 @@ def step(
     except Exception as e:  # noqa: BLE001 — one job's failure must not stop the pass over the others
         log.exception("the job act %s %s on %s failed", act.name, act.case, key)
         return JobStep(key, act=act, made=Made(False, f"the act failed: {e}"))
+    if made.moved:  # an offer's write moved: its started session is ended below, and the act chosen again
+        log.info("the job act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, key)
     if not made.end:
         return JobStep(key, act=act, made=made)
     try:

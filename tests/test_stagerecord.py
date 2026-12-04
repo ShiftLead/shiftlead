@@ -723,15 +723,24 @@ def test_an_ask_of_origin_that_a_push_overtook_does_not_move_the_tip_back(repo, 
     assert store.tip() == pushed[0] and store.entry("TD-3") is not None
 
 
-def test_put_flow_reads_the_copy_again_in_its_span_and_drop_flow_too(repo, tmp_path):
+def test_put_flow_is_written_only_over_the_copy_its_choice_read_and_drop_flow_reads_in_its_span(repo, tmp_path):
+    """§4.9c: the copy the caller's choice read (`over`) is read again in the put's span, so a copy a Switch or another
+    writer pushed since is never overwritten, whether the span's read sees it or the lease does."""
     store = StageStore(repo)
     store.ensure_branch()
     first = store.put_flow("t", "format: 3\n")
-    assert store.put_flow("t", "format: 3\n") == first  # the copy already is it: no commit
+    assert store.put_flow("t", "format: 3\n", over=None) == first  # the copy already is it: no commit
+    kept = store.flow("t")
+    StageStore(repo).put_flow("t", "format: 3\n# switched\n")  # the home's own Switch, after the choice's read
+    with pytest.raises(StateMoved):
+        store.put_flow("t", "format: 3\n# mine\n", over=kept)
+    assert store.flow("t") == "format: 3\n# switched\n"
+    kept = store.flow("t")
     _push_from(_clone(repo, tmp_path / "other"), "flows/t.yml", "format: 3\n# theirs\n")
-    again = StageStore(repo)
-    again._shared.given = 0.0  # the held tip is over its age: the put's span asks origin
-    again.put_flow("t", "format: 3\n# mine\n")
+    with pytest.raises(StateMoved):  # the span reads the held tip, which lacks theirs: the lease is refused
+        store.put_flow("t", "format: 3\n# mine\n", over=kept)
+    assert store.flow("t") == "format: 3\n# theirs\n"
+    store.put_flow("t", "format: 3\n# mine\n", over=store.flow("t"))
     assert store.flow("t") == "format: 3\n# mine\n"
     store.drop_flow("t")
     assert store.flow("t") is None

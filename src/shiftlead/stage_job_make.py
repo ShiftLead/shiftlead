@@ -17,8 +17,8 @@ from typing import Any
 from shiftlead import stage_job
 from shiftlead.stage_job import JobAct, JobReading
 from shiftlead.stage_job_start import lane_of
-from shiftlead.stage_make import Made, _came
-from shiftlead.stagerecord import StageStore
+from shiftlead.stage_make import MOVED, Made, _came
+from shiftlead.stagerecord import StageStore, StateMoved
 
 LOST_TWICE = "two job sessions in a row were lost or went silent"
 PR_CLOSED = "its pull request was closed unmerged, and its line is still decided"
@@ -55,6 +55,8 @@ def _offer(store: StageStore, record: dict[str, Any], act: JobAct, reach: JobRea
         if refused := reach.claim(holder, lane_of(record)):
             return Made(False, f"the claim was refused: {refused}", end=holder)
         store.put_job(stage_job.offered(record, holder, act), f"offered to {holder}")
+    except StateMoved:  # no refusal: the started session is ended and the act chosen again (§4.9c)
+        return Made(False, MOVED, end=holder, moved=True)
     except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
         return Made(False, f"the offer did not finish: {e}", end=holder)
     return Made(True)

@@ -31,7 +31,17 @@ from shiftlead import flow3
 from shiftlead.stage_acts import Act, Reading, choose, closed_expired
 from shiftlead.stage_end import ARCHIVE, _apply, _stage_or_none, destination
 from shiftlead.stage_start import Work
-from shiftlead.stagerecord import HOME, HOME_ROWS, StageStore, _now, answer_move, bare, new_record, run_of
+from shiftlead.stagerecord import (
+    HOME,
+    HOME_ROWS,
+    StageStore,
+    StateMoved,
+    _now,
+    answer_move,
+    bare,
+    new_record,
+    run_of,
+)
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +51,10 @@ class Made:
     made: bool
     why: str = ""
     end: str | None = None  # the session this write took the record from
+    moved: bool = False  # the write found the state branch moved (`StateMoved`): nothing written, chosen again
+
+
+MOVED = "the state branch moved under the offer; nothing was written, and it is chosen again"
 
 
 Run = dict[str, Any] | None  # the held holder's `run`, built once by `make` (§4.9c *Every holder the home ends*)
@@ -580,6 +594,8 @@ def offer(
             if version is not None and store.version(version[1]) is None:
                 kept[store.version_path(version[1])] = version[0]
             store.put_entry(record, f"offered at {key} to {holder}", also=kept)
+        except StateMoved:  # no refusal: the started session is ended and the act chosen again (§4.9c)
+            return Made(False, MOVED, end=holder, moved=True)
         except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
             return Made(False, f"the offer did not finish: {e}", end=holder)
         return Made(True)

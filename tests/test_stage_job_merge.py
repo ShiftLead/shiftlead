@@ -4,6 +4,7 @@ can cure, the person on a row only they can cure, and an hour of no reading befo
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import threading
 from datetime import UTC, datetime, timedelta
@@ -57,6 +58,9 @@ class Store:
 
     def locked(self):
         return self.lock
+
+    def reading(self):
+        return contextlib.nullcontext()
 
     def job(self, key):
         return copy.deepcopy(self.records.get(key))

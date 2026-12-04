@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -122,6 +123,34 @@ def test_an_unreadable_head_starts_nothing_and_ends_nothing(store):
     w = World(head=None)
     got = one(store, facts(), w)
     assert got.act.name == "start" and not got.made.made and w.started == [] and w.ended == []
+
+
+def _push_from_another_clone(root: Path, to: Path) -> None:
+    """A writer outside the home moves `shiftlead/state`: a file pushed to it by plain git from a second clone."""
+    origin = git(root, "remote", "get-url", "origin").strip()
+    subprocess.run(["git", "clone", "-q", "-b", "shiftlead/state", origin, str(to)], check=True)
+    git(to, "config", "user.email", "t@example.com")
+    git(to, "config", "user.name", "t")
+    (to / "theirs.txt").write_text("theirs\n")
+    git(to, "add", "theirs.txt")
+    git(to, "commit", "-q", "-m", "theirs")
+    git(to, "push", "-q", "origin", "HEAD:shiftlead/state")
+
+
+def test_a_start_whose_write_finds_the_branch_moved_ends_its_session_and_writes_no_run(store, tmp_path):
+    """§4.9c (TD-2586): another clone pushes while the claim is made, so the start's leased write is refused. The
+    session it started is ended, the made act is moved, and no run is written."""
+    w = World()
+    reach = w.reach()
+    claim = reach.claim
+
+    def racing(holder, ref):
+        _push_from_another_clone(store.root, tmp_path / "other")
+        return claim(holder, ref)
+
+    (got,) = stage_audit_pass.audit_pass(store, facts(), replace(reach, claim=racing))
+    assert got.act.name == "start" and got.made.moved and not got.made.made
+    assert w.ended == ["s-1"] and store.audit("t", "docs") is None
 
 
 def test_a_refused_claim_ends_the_session_it_started_and_writes_no_run(store):

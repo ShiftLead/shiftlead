@@ -407,10 +407,11 @@ def board_cannot_run(call: Callable[..., Any], repo: str) -> str | None:
 def _docs(store: StageStore, flows: Mapping[str, tuple[str | None, tuple[str, ...]]]) -> dict[str, Mapping[str, Any]]:
     """Each team's flow as its records read it: the last good copy while it fails its check (`team_flow`)."""
     docs: dict[str, Mapping[str, Any]] = {}
-    for team, (current, problems) in flows.items():
-        flow = team_flow(current, problems, store.flow(team))
-        if flow is not None:
-            docs[team] = flow.doc
+    with store.reading():  # every team's copy of one tip (§4.9c *The records are read once*)
+        for team, (current, problems) in flows.items():
+            flow = team_flow(current, problems, store.flow(team))
+            if flow is not None:
+                docs[team] = flow.doc
     return docs
 
 

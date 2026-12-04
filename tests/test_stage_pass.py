@@ -172,6 +172,43 @@ def test_an_act_whose_write_found_the_branch_moved_is_chosen_again_and_counts_no
     assert stage_pass.note_refusals(stage_pass.RepoState(), "t", [got], NOW) == []
 
 
+def _push_from_another_clone(store: StageStore, tmp_path: Path) -> None:
+    """A writer outside the home moves `shiftlead/state`: a file pushed to it by plain git from a second clone."""
+    other = tmp_path / "other"
+    origin = subprocess.run(
+        ["git", "-C", str(store.root), "remote", "get-url", "origin"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    subprocess.run(["git", "clone", "-q", "-b", "shiftlead/state", origin, str(other)], check=True)
+    git(other, "config", "user.email", "t@example.com")
+    git(other, "config", "user.name", "t")
+    (other / "flows").mkdir(exist_ok=True)
+    (other / "flows" / "theirs.yml").write_text("theirs\n")
+    git(other, "add", "flows/theirs.yml")
+    git(other, "commit", "-q", "-m", "theirs")
+    git(other, "push", "-q", "origin", "HEAD:shiftlead/state")
+
+
+def test_an_offer_whose_write_finds_the_branch_moved_ends_its_session_and_counts_no_refusal(store, tmp_path):
+    """§4.9c *A write is made only over the tip its act read* (TD-2586), through the real offer: another clone pushes
+    while the offer's claim is made, so its write is refused its lease. The session it started is ended, the step is
+    moved, nothing of the offer is written over the other's commit, and no refusal's spell is started."""
+    world = World()
+    claimed = world.claim
+
+    def claim(holder: str, tid: str) -> str | None:
+        _push_from_another_clone(store, tmp_path)
+        return claimed(holder, tid)
+
+    world.reach = replace(world.reach, claim=claim)
+    got = step(store, put(store, holder=None), facts(may_start=True, within_size=True), world.reach)
+    assert got.act.name == "offer" and got.moved and not got.made.made
+    assert world.ended == ["s2"], "the session the moved offer started is ended"
+    assert store.entry(TID)["holder"] is None
+    assert store.flow("theirs") == "theirs\n", "the other writer's commit stands"
+    state = stage_pass.RepoState()
+    assert stage_pass.note_refusals(state, "t", [got], NOW) == [] and state.spells == {}
+
+
 def test_an_offer_whose_claim_is_refused_ends_the_session_it_started(store):
     world = World(refused="over its line")
     got = step(store, put(store, holder=None), facts(may_start=True, within_size=True), world.reach)
@@ -552,7 +589,7 @@ def test_the_flow_copy_is_stored_once_the_records_are_read(store, read_as_given)
     order: list[str] = []
     entries, put_flow = store.entries, store.put_flow
     store.entries = lambda: (order.append("read"), entries())[1]  # type: ignore[method-assign]
-    store.put_flow = lambda team, text: (order.append("put"), put_flow(team, text))[1]  # type: ignore[method-assign]
+    store.put_flow = lambda team, text, **kw: (order.append("put"), put_flow(team, text, **kw))[1]  # type: ignore[method-assign]
     stage_pass.team_pass(store, repo_facts(store), no_sessions(), World().reach, local="h", put="name: f\n")
     assert order == ["read", "put"] and store.flow("t") == "name: f\n"
 
@@ -569,7 +606,7 @@ def test_a_stranded_session_never_holds_back_the_acts_on_an_open_record(store, r
 
 @pytest.mark.parametrize("error", [StateError("refused"), ValueError("not a team name")])
 def test_a_flow_copy_that_cannot_be_stored_steps_no_entry(store, read_as_given, monkeypatch, error):
-    def refuse(_team: str, _text: str) -> str:
+    def refuse(_team: str, _text: str, **_kw: Any) -> str:
         raise error
 
     monkeypatch.setattr(store, "put_flow", refuse)
@@ -583,7 +620,7 @@ def test_a_flow_copy_that_cannot_be_stored_still_hands_on_what_the_pass_saw(stor
     """TD-2570: a pass whose flow copy is refused still passes its stranded and finished sightings to the next, so a
     copy that keeps failing never keeps a session from being ended or closed."""
 
-    def refuse(_team: str, _text: str) -> str:
+    def refuse(_team: str, _text: str, **_kw: Any) -> str:
         raise StateError("refused")
 
     monkeypatch.setattr(store, "put_flow", refuse)
@@ -756,6 +793,33 @@ def test_a_passing_flow_replaces_the_copy_after_the_pass_reads_the_records(store
     state, teams = stage_pass.RepoState(), Teams(store)
     stage_pass.repo_pass(store, state, {"t": (GOOD, [])}, teams.facts, no_sessions(), teams.reach, local="h")
     assert store.flow("t") == GOOD and teams.flows["t"].put == GOOD
+
+
+@pytest.mark.parametrize("current", [GOOD, GOOD + "# edited\n"], ids=["copy-kept", "copy-to-put"])
+def test_a_switch_between_the_flows_choice_and_the_teams_pass_is_never_overwritten(
+    store, read_as_given, monkeypatch, current
+):
+    """§4.9c *Every read that decides a write is in the write's span, the team's copy of its flow among them*
+    (TD-2586): a Switch pushes another flow's copy after `_repo_team` read the copy it chose from. The pass neither
+    writes its own choice over the Switch's copy nor runs an act on the copy it read: the team has no reading this pass,
+    and its flow is chosen again at the next."""
+    store.put_flow("t", GOOD)
+    put(store, holder=None)
+    switched = GOOD.replace("name: f", "name: g")
+    chose = stage_pass.team_flow
+
+    def choose_then_switch(*args: Any) -> Any:
+        got = chose(*args)
+        StageStore(store.root).put_flow("t", switched)  # the Switch's commit point, by the home's own writer
+        return got
+
+    monkeypatch.setattr(stage_pass, "team_flow", choose_then_switch)
+    state, teams = stage_pass.RepoState(), Teams(store)
+    got = stage_pass.repo_pass(store, state, {"t": (current, [])}, teams.facts, no_sessions(), teams.reach, local="h")
+    assert not got.teams["t"].read and got.teams["t"].steps == ()
+    assert store.flow("t") == switched, "the Switch's copy stands"
+    assert store.entry(TID)["holder"] is None, "no act ran on the copy the Switch replaced"
+    assert got.refused == () and state.spells == {}
 
 
 def test_a_team_with_no_facts_is_unread_and_the_others_go_on(store, read_as_given):

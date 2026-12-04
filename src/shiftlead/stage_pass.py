@@ -40,7 +40,7 @@ from shiftlead.stage_fetch import (
 from shiftlead.stage_make import Made
 from shiftlead.stage_read import EntryFacts, pickable_on, reading_on
 from shiftlead.stage_start import Work
-from shiftlead.stagerecord import StageStore, StateError, StateMoved, flow_version, session_fields
+from shiftlead.stagerecord import ANY, StageStore, StateError, StateMoved, flow_version, session_fields
 
 log = logging.getLogger(__name__)
 
@@ -165,16 +165,20 @@ def step(
     except Exception as e:  # noqa: BLE001 — one entry's failure must not stop the pass over the others
         log.exception("the stage act %s %s on %s failed", act.name, act.case, f.tid)
         return Step(f.tid, act=act, made=Made(False, f"the act failed: {e}"))
+    if made.moved:  # an offer's write moved: its started session is ended below, and no refusal counted
+        log.info(
+            "the stage act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, f.tid
+        )
     if room is not None and at is not None and act.name == "offer" and made.made:
         room.take_stage(at)
     if not made.end:
-        return Step(f.tid, act=act, made=made)
+        return Step(f.tid, act=act, made=made, moved=made.moved)
     try:
         reach.end(made.end)
     except Exception:  # noqa: BLE001 — the act is written; the session left running is reported, never raised
         log.exception("ending %s after the stage act on %s failed", made.end, f.tid)
-        return Step(f.tid, act=act, made=made, unended=made.end)
-    return Step(f.tid, act=act, made=made)
+        return Step(f.tid, act=act, made=made, unended=made.end, moved=made.moved)
+    return Step(f.tid, act=act, made=made, moved=made.moved)
 
 
 @dataclass(frozen=True)
@@ -228,19 +232,32 @@ def team_pass(
     before: Collection[str] = (),
     rested: Mapping[str, str] | None = None,
     put: str | None = None,
+    kept: str | None | object = ANY,
 ) -> TeamPass:
     """One pass over `repo.team`'s entries. `read` was taken before this call, so a session an offer starts after it
     cannot read as stranded; the records are read under the store's lock. `put` is the flow text to store as the team's
     copy, written only now that the records written under the old copy have been read. An entry a stranded session
     names with no open record is left for a later pass, since that session still holds the stage's name; an open
     record's acts go on beside it. With `repo.limits`, the team's room is counted from the records and its audits' runs
-    as read here, and each offer the pass makes is taken from it."""
+    as read here, and each offer the pass makes is taken from it. `kept` is the team's copy of its flow as the choice of
+    the flow it runs (and of `put`) read it: where the records' span or `put`'s reads another, a Switch or another
+    writer moved it since, so the team has no reading this pass and its flow is chosen again at the next (§4.9c *A write
+    is made only over the tip its act read*)."""
     try:
         with store.locked():
+            if kept is not ANY and store.flow(repo.team) != kept:
+                raise StateMoved()
             records = {k: r for k, r in store.entries().items() if isinstance(r, dict)}
             found = stranded(
                 read, records, repo.team, repo.doc, local=local, before=before, rested=rested, now=repo.now
             )
+            # the room from the records and the audits' runs of one tip (§4.9c *The records are read once*)
+            room = (
+                stage_size.room(store, repo.limits, records, repo.team, repo.doc) if repo.limits is not None else None
+            )
+    except StateMoved:
+        log.info("the flow copy of team %s moved since its pass chose its flow; chosen again next pass", repo.team)
+        return TeamPass(seen=tuple(before), finished=dict(rested or {}), read=False)
     except (StateError, ValueError):
         log.exception("the stage records of team %s could not be read", repo.team)
         return TeamPass(seen=tuple(before), finished=dict(rested or {}), read=False)
@@ -259,14 +276,16 @@ def team_pass(
             unended.append(address)
     if put is not None:
         try:
-            store.put_flow(repo.team, put)
+            store.put_flow(repo.team, put, over=kept)
+        except StateMoved:
+            log.info("the flow copy of team %s moved before its new copy was stored; chosen again next pass", repo.team)
+            return TeamPass(seen=found.seen, finished=found.finished, unended=tuple(unended), read=False)
         except (StateError, ValueError):
             log.exception("the flow copy of team %s could not be stored", repo.team)
             return TeamPass(
                 seen=found.seen, finished=found.finished, unended=tuple(unended), flow_unstored=True, read=False
             )
     waiting = {ledgerboard._num(str(read.sessions[a].lane[0])) for a in found.seen}
-    room = stage_size.room(store, repo.limits, records, repo.team, repo.doc) if repo.limits is not None else None
     steps = []
     for tid in targets(records, repo.entries, repo.team):
         record = records.get(tid)
@@ -551,6 +570,7 @@ def _repo_team(
         before=state.seen.get(team, ()),
         rested=state.finished.get(team),
         put=flow.put,
+        kept=kept,
     )
     state.seen[team] = got.seen
     state.finished[team] = got.finished
