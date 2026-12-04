@@ -2,22 +2,29 @@
  "id": "TD-2560",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2560",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2560",
  "pr": 5299,
- "entered_at": "2026-12-04T11:28:35Z",
+ "entered_at": "2026-12-04T11:31:10Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "62d451a87979a94213ae4dd30795446bfbbfa5cf",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T11:28:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 62d451a87979a94213ae4dd30795446bfbbfa5cf. \u00a74.10 now names notify.HOLD, notify.WATCHED, notify.BURST and notify.LATE at every use, each matching src/sessionorc/notify.py; no NOTIFY_ form of them is left in docs/design, src or tests; cadence/precheck is green. One non-blocking nit: docs/history/TD-2560.md and the archived entry's Resolved line name only *When* and *Told on the home-screen app too*, but the diff also renames notify.HOLD in *Withdrawing a question* (line 1049) and notify.BURST in *When the home itself is down: the watch* (line 1808).",
+   "by": "ao-shiftlead-review-td-2560",
+   "to": "protected-read",
+   "head": "62d451a87979a94213ae4dd30795446bfbbfa5cf",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2560",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T11:29:45Z",
+    "ended": "2026-12-04T11:31:10Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 78864,
+      "cache_write": 38598,
+      "input": 4,
+      "output": 755,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1777
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T11:31:10Z"
   }
  ],
  "intent": null,
