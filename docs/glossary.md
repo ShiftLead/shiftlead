@@ -350,11 +350,11 @@ not mix:
   the same matter (its **fold key**, a team, an entry, a repo or an account), carrying how many it stands for,
   instead of adding a row; the older one goes to the archive. *Not:* a section's fold on a page (FYI's, the Snoozed
   fold), its disclosure. — *proposed* 2026-12-03 (design §4.10 *The person
-  inbox sheds its own*, TD-2593).
+  inbox sheds its own*, TD-2593; *designed, not built*, TD-2640).
 - **archive** (of the person inbox) — where an FYI nobody dismissed goes 7 days after it landed, and what a fold
   or the `system` cap moves out: monthly files kept 90 days, read with `ao inbox --old`. *Not:* the ledger's or the
   board's `archive/`, which hold closed entries and items. — *proposed* 2026-12-03 (design §4.10 *The person inbox
-  sheds its own*, TD-2593).
+  sheds its own*, TD-2593; *designed, not built*, TD-2639).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.
 - **wake** — a turn that mail caused: a doorbell starting one, or `ao wait` returning on mail.
   **Wake budget** — how many wakes a session may take in a rolling window. — *proposed*; the `wait`
