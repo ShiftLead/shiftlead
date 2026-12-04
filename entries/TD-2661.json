@@ -2,22 +2,29 @@
  "id": "TD-2661",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2661",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2661",
  "pr": 5287,
- "entered_at": "2026-12-04T10:04:26Z",
+ "entered_at": "2026-12-04T10:07:40Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "7925b9ff2f8e11a2752aa787a8c6d74c2f8ace0a",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T10:04:26Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5287 at 7925b9ff: changes wanted. 4 findings, 2 blocking. 1 (blocking) \u00a74.1's \"lost record\" test misses panes shiftlead itself started. `run_log` is stamped before the repo's start hooks run (src/sessionorc/agent.py:2215, then `_start_hooks_text`, then `_start`), and for an adapter core runs them for (`core_runs_start_hooks`, with a first prompt) that run is bounded at START_HOOKS_LAUNCH_TIMEOUT = 60 s. So the stamp can precede `session_created` by well over CREATE_GRACE (10 s). Such a pane is piped and runs/ holds its file, so it is neither \"no pipe\" nor \"a pipe to a file runs/ does not hold\": the two cases do not cover it, and by TD-2855 step 2 it is \"new\", whose `pipe-pane` closes the original pipe. The first-byte log is no longer fed or named by any record (so the sweep may prune it), against \u00a79's \"unless the pane already pipes to the log its lost record named\". Fix: widen the window on the earlier side to cover the hook bound, or stamp the name right before `_start`; and word the cases on what can be read (`#{pane_pipe}` is only 0/1, it never says which file). 2 (blocking) The entry's Done when (invariant and adoption agree) is still not met in two cases. (a) \u00a74.1 says a failed capture or pipe leaves the record with no `run_log`; adoption only runs for names not in `self.sessions` (agent_tick.py `_reconcile`), so it is never retried and the session has no log for life. The same follows if the host agent restarts between saving the adopted record and setting `run_log` off the loop (TD-2855 step 2). (b) Records already adopted and stored without `run_log` never pass adoption again, and neither \u00a74.1 nor TD-2855 gives them one. \u00a79 invariant 3 as rewritten says every session has a run log, with the tools shell the one exception. Fix: retry/backfill (any non-tools record with a pane and no run_log), or say these exceptions in \u00a79 and \u00a74.1. 3 (minor) Name collision. `runs/<id>-<created>.log` is commonly the lost record's own file name (both stamps in the same second), e.g. a host pane whose pipe has gone: \u00a74.1 as written has the tick write into that first-byte log. Only TD-2855 says \"add a suffix\"; the design does not. And a suffixed name does not match the found rule's `<id>-<stamp>.log`: if that record is lost again, the old unsuffixed file is recorded while the pipe feeds the suffixed one. TD-2855's \"a found case's file the stamp rule passed over\" also misdescribes this (the stamp rule passes it; the missing pipe does not). Say the naming in \u00a74.1, in a form the found rule reads. 4 (minor) Hand-made sessions with splits: `#{pane_pipe}` and the record come from the main pane (`main_panes`, lowest window/pane index), while `capture-pane`/`pipe-pane -t ={name}:` act on the active pane. \u00a74.1/TD-2855 should target the main pane by index, or say which pane is logged. TD-2855's tests also cover neither the dead-pane case nor the failed capture/pipe case.",
+   "by": "ao-shiftlead-first-read-td-2661",
+   "to": "design",
+   "head": "7925b9ff2f8e11a2752aa787a8c6d74c2f8ace0a",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2661",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T10:05:24Z",
+    "ended": "2026-12-04T10:07:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 535781,
+      "cache_write": 98789,
+      "input": 14,
+      "output": 7309,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5754
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T10:07:40Z"
   }
  ],
  "intent": null,
