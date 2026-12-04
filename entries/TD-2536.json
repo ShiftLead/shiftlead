@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2536",
+ "holder": null,
  "branch": "build-td-2536",
  "pr": 5261,
  "entered_at": "2026-12-04T07:00:43Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "079c5d28f0cbbcbc200c4f4d2fdf3daa37b75ec6",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "079c5d28f0cbbcbc200c4f4d2fdf3daa37b75ec6",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:00:43Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read head 079c5d28f against the Done when and design \u00a74.8/\u00a74.8a. Ready; neither finding blocks. Checked by the code: every UI read of the person inbox now names person (app.py 1899, 1925, 2471, 6572, 7122; the only other UI inbox reads are Focus's, by session id); a session naming person falls to rpc_inbox's else branch and is refused, marking nothing; person_box is true only for id=person from a person_shell record, so that shell gains no read of another session's box, and a node's shell reaches the home as id@host, which as_person reads from the graph. 1 (nit): on /, while the banner stands, the catch swallows every non-503 refusal of the inbox read, not only the identity one, so any other 4xx there draws the page with no mail and no word of why. 2 (nit, text): rpc_inbox's docstring still says of watching 'A session's read never says so', but the person's own shell naming person with watching now calls _notify_watching; right by \u00a74.8, the sentence is just stale. The earlier stage's Focus finding (GET /api/sessions/X/inbox from X's own UI marks X's mail read) stands, is outside this entry, and still wants an entry of its own.",
+   "by": "ao-shiftlead-protected-read-td-2536",
+   "to": "merge",
+   "head": "079c5d28f0cbbcbc200c4f4d2fdf3daa37b75ec6",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2536",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:00:57Z",
+    "ended": "2026-12-04T07:02:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 223554,
+      "cache_write": 61723,
+      "input": 8,
+      "output": 1787,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3798
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:02:47Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2536": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "079c5d28f0cbbcbc200c4f4d2fdf3daa37b75ec6",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
