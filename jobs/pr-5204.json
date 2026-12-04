@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5204",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-04T00:07:21.295338+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-720's until 2026-12-04 gate is gone from origin/main: #5214 re-gated it to until 2026-12-17, so the lift has nothing left to do",
+   "by": "ao-shiftlead-job-pr-5204",
+   "to": "closed",
+   "head": "0cfc2297902ffd6b8dd49408e62050e97944f3fe",
+   "at": "2026-12-04T00:45:29Z"
+  }
+ ],
+ "closed_at": "2026-12-04T00:45:29Z",
+ "closed_holder": "ao-shiftlead-job-pr-5204"
 }
