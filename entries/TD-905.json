@@ -3,24 +3,79 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-905",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-905",
+ "pr": 5217,
  "entered_at": "2026-12-04T00:48:49Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Live check read 2026-12-03: the person has pressed neither Done\u2026 nor Back to design\u2026 since #2162 went live, and the Inbox draws no ledger row. TD-1297 retired the Hold half. Noted on the entry, gate until 2026-12-18 (#5217, fact-check SHIP, precheck green).",
+   "by": "ao-shiftlead-build-td-905",
+   "to": "merge",
+   "head": "c08097cea7f1e7073cfdfacf9ee4fcf76dfc71fc",
+   "run": {
+    "session": "ao-shiftlead-build-td-905",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:48:49Z",
+    "ended": "2026-12-04T00:57:05Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2389243,
+      "cache_write": 74561,
+      "input": 62,
+      "output": 9956,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2737
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 193193,
+      "cache_write": 36677,
+      "input": 10,
+      "output": 2432,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2097
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:57:05Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-905": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": 5217,
+ "merging": {
+  "head": "c08097cea7f1e7073cfdfacf9ee4fcf76dfc71fc",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
