@@ -18,8 +18,8 @@ compare and reconcile; never design twice ([[check-open-prs-before-a-design-roun
 **Park it first.** A cloud session cannot claim a lease (`ao progress claim` needs a session on
 kmaster), so the designer would pick the same entry. Push one commit that adds a board line —
 `- [ ] <date> (session <id> on claude.ai/code) — **Held: TD-NNN … is being designed in a cloud
-session at Paul's ask — not by the designer.** … Due: <+3 days>.` — and a clause at the front of
-the entry's Status, open the PR, and ask Paul to merge it before the design starts — **and check that it merged
+session at Paul's ask — not by the designer.** … Due: <+3 days>.` — and a Log line on the entry naming the park
+(`agent-cadence run ledger.py note TD-NNN "…"`; an open entry's Status is `Open` alone), open the PR, and ask Paul to merge it before the design starts — **and check that it merged
 before proposing anything**: the designer reads the board on `main`, so an open park PR parks
 nothing ([[a-park-is-a-merged-pr]]; TD-128 was designed twice on 2026-09-25 this way). The design PR
 takes the line off. The designer's brief honours a board park; a mail from Paul to the designer
@@ -31,8 +31,9 @@ design's dated decisions and go into the history verbatim. Then write: design §
 tense, every control in §4.5a, glossary if a word changes, `docs/mockups/gen.py` regenerated with
 the artboards rendered (headless Chromium: `/opt/pw-browsers/chromium --headless=new
 --screenshot` on the `<x-dc>` body pulled out of the artboard; see the session that built
-`InboxRail`), history bullets per section, the entry's Status → designed, build entries
-`Owner: grinder / Kind: build` with a *Done when* and no Pickable line (pickable is derived, cadence
+`InboxRail`), history lines in `docs/history/TD-<n>.md`, the entry's Log saying *Designed* and naming its builds
+(`ledger.py note`), build entries
+`Owner: grinder / Kind: build / Part of: TD-NNN` with a *Done when* and no Pickable line (pickable is derived, cadence
 §2.4), the board line off.
 `PYTHONPATH=src python3 -m pytest -q tests/test_ledger.py tests/test_primer.py` (pytest via
 `pip install pytest pyyaml`; pdm is absent) before every push.
