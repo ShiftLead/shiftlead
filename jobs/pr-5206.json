@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-shiftlead-job-pr-5206",
+ "holder": null,
  "branch": "lift/TD-905/until-2026-12-04",
  "pr": 5206,
  "entered_at": "2026-12-04T02:05:14Z",
@@ -74,8 +74,18 @@
    "to": "build",
    "head": "921e9f8648204352c20bbe2bfe8e99272caddbcb",
    "at": "2026-12-04T02:05:14Z"
+  },
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "superseded: #5217 did the look and re-gated TD-905 to until 2026-12-18; the lifted gate is gone from main's entry",
+   "by": "ao-shiftlead-job-pr-5206",
+   "to": "closed",
+   "head": "921e9f8648204352c20bbe2bfe8e99272caddbcb",
+   "at": "2026-12-04T02:07:12Z"
   }
  ],
- "closed_at": null,
- "merging": null
+ "closed_at": "2026-12-04T02:07:12Z",
+ "merging": null,
+ "closed_holder": "ao-shiftlead-job-pr-5206"
 }
