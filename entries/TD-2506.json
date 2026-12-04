@@ -2,17 +2,17 @@
  "id": "TD-2506",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2506",
+ "stage": "build",
+ "holder": null,
  "branch": "td2506-stop-grace-test",
  "pr": 5234,
- "entered_at": "2026-12-04T03:51:59Z",
+ "entered_at": "2026-12-04T03:56:34Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "caeda99c34cb9b452b34b63de84ee6a08fc84ada",
+   "head": "c1c79ac8cd8c2750c4face9d376459f1fecf0fdf",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T03:51:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c1c79ac8cd8c2750c4face9d376459f1fecf0fdf. 1 blocking finding: the head conflicts with main (origin/main 19051e5b2; GitHub reads CONFLICTING/DIRTY) in tests/test_agent.py, in test_a_session_that_never_settles_is_stopped_when_the_grace_runs_out. TD-2505 (#5231, 139537c95) already parks the tick loop in this same test (park_ticks inside the async with, plus a docstring sentence), so the merged text has a conflicted docstring and would carry park_ticks twice if both sides were kept. Wanted: rebase on main; keep one park_ticks and one docstring naming TD-2505's parking and this PR's addition (the record passed by in _observe, and the forced read with its assertion); say in TD-2506's Log (ledger.py note) and the PR body that the loop's parking came from TD-2505 and that this PR adds the pass-by and the forced read; then precheck the new head. What is otherwise there holds at this head: the test passed 3x, tests/test_agent.py -k stop passed (5), all of test_agent.py passed (70), with only the _observe patch removed it fails on its assertion at line 1489, and test_defs_history.py passes alone (13). The earlier BLOCK on TD-2821 is addressed: its Why, Fix and Done when now match the cited lines.",
+   "by": "ao-shiftlead-review-td-2506",
+   "to": "build",
+   "head": "c1c79ac8cd8c2750c4face9d376459f1fecf0fdf",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2506",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T03:54:25Z",
+    "ended": "2026-12-04T03:56:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 465932,
+      "cache_write": 75870,
+      "input": 14,
+      "output": 4065,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4374
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 20,
+      "output": 7840,
+      "cache_read": 707898,
+      "cache_write": 69906,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4996
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T03:56:34Z"
   }
  ],
  "intent": null,
