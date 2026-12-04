@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2545",
+ "holder": null,
  "branch": "build-td-2545",
  "pr": 5276,
  "entered_at": "2026-12-04T09:16:31Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "c2a9c41b04c5d667aac6bda7c2dd5caac82b480c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c2a9c41b04c5d667aac6bda7c2dd5caac82b480c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:16:31Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at c2a9c41b0, read by refs (no tests run; cadence/precheck green on this head). Rule 13 and stuck.open_asks/ask_actors state one rule: a question passed to the person is left out, one passed to the director is read with the director its one actor; _stuck_pass reads ask_actors, and the claims the text leans on hold in code (asks_ids drops the passer's and any co-addressee's copy; rpc pass-up refuses a second pass; a Not clear undo of the director's pass leaves passed_to the director). The new integration test fails without the change (a working passer would read as acting, so no stuck row). 1 finding, non-blocking, confirmed: the stuck clock still floors at the ask's own 'at' (judge: since = max(figure, open_at)), so an ask older than STUCK_ASK_AFTER passed to a live director idle since before the pass, its copy unread, reads stuck on the next tick (_stuck_pass runs before _ring_doorbells) until the rung director reads working; an empty director seat is fillable and reads acting, so only a live idle one. Worth a follow-up flooring the director's clock at passes[-1].at, in design (The clock) and code.",
+   "by": "ao-shiftlead-protected-read-td-2545",
+   "to": "merge",
+   "head": "c2a9c41b04c5d667aac6bda7c2dd5caac82b480c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2545",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:17:20Z",
+    "ended": "2026-12-04T09:19:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 576255,
+      "cache_write": 81403,
+      "input": 16,
+      "output": 4492,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9969
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:19:24Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2545": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c2a9c41b04c5d667aac6bda7c2dd5caac82b480c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
