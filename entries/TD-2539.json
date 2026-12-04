@@ -2,22 +2,29 @@
  "id": "TD-2539",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2539",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2539",
  "pr": 5268,
- "entered_at": "2026-12-04T07:51:09Z",
+ "entered_at": "2026-12-04T07:55:00Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "79bdcbc77fd3938e10aaca45545e5cd9a085c4ac",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:51:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 79bdcbc77fd3938e10aaca45545e5cd9a085c4ac. The per-line reading works for a repo the stage pass reads. One case is left out, and it blocks. 104 targeted tests pass at the head. 1. BLOCKING: a repo with no switched team is never reported. `_stage_pass` passes only over `stage_teams(doc, \u2026)`, which holds repos named by a switched team in settings.yml, and returns early when there is none (agent_stage.py `_stage_pass`; `stage_teams({\"teams\": {}})` gives `{}`). Such a repo never gets a `_board_waits` entry, so `_job_order` returns None for all its decided lines, however old. That is the plainest case of *no team of <repo> is started*, and Done-when says a decided line past its wait with no holder is reported with its reason. The new \u00a74.9e text (\"a repo no pass has read yet reports none of its lines\") does not say that such a repo is never read. For the same reason `_board_waits` is never pruned: a repo whose last team leaves settings, or whose only team is mid-switch, keeps its old reading. Report these repos' open decided lines (no_team where no record says otherwise), drop stale readings, and test it. 2. A failed job-records read clears the reading instead of keeping it. In `stage_job_tick.run`, if `store.jobs()` raises in the new `if waits is not None` block, `waits` stays empty while `jobs[\"board-answers\"]` is not None. `stage_tick.run` then returns `board_waits={}` and `_stage_repo` replaces the reading with it, so the repo's stuck lines drop until the next good pass. \u00a74.9e as written here says \"a pass that could not read the job records keeping the last\". Return None for the reading in that case. 3. The order of reasons differs from \u00a74.9e. The text says the first that holds of: no team, cannot run, the running job, merging, else not started. `board_waits` tests `waits == merging` before all of them, so a merging record with no started team reads *its pull request waits on the home's merge* (probed). The code's order looks right; fix the sentence, or the code. 4. A record at a review stage with no holder is read against the seat's running job and the board-answers model. `board_waits` gives it `cannot_run` or `busy`, but a review session is never held back by the seat's one job (`stage_job._offer_again`, `choose`) and runs on the flow stage's model. If the other job is working, the line reads as acting and is not reported, although nothing is moving its review. \u00a74.9e's wording allows this; either exclude review-stage records from those two reasons or say it is meant. 5. The wiring is untested. Changing `_stuck_orders` to stop passing `repo=name` (so no line is ever reported after the cut-over) and changing `stage_tick.run` to always return `board_waits=None`, both at once, leaves test_stage_job_tick, test_first_shape_stuck, test_stage_tick, test_stage_job_pass and test_stuck* green (206 passed). The new tests call `_stuck_order` with `repo=\"r\"` directly and fake `RepoPass`. Add one test through `_stuck_pass` after the marker, and one that `stage_tick.run` fills `board_waits`.",
+   "by": "ao-shiftlead-review-td-2539",
+   "to": "build",
+   "head": "79bdcbc77fd3938e10aaca45545e5cd9a085c4ac",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2539",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:51:54Z",
+    "ended": "2026-12-04T07:55:00Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1499537,
+      "cache_write": 169492,
+      "input": 24,
+      "output": 12242,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1003
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:55:00Z"
   }
  ],
  "intent": null,
