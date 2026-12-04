@@ -2,17 +2,17 @@
  "id": "TD-2500",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2500",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2500",
  "pr": 5230,
- "entered_at": "2026-12-04T03:50:12Z",
+ "entered_at": "2026-12-04T03:53:24Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "34034cb22092b7a6f6c9e9b636adb271d8962f16",
+   "head": "e4e89cec60d14a60f2fa0170fab3cdb3655e13ea",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T03:50:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e4e89ce. 1 (BLOCKING): the PR no longer merges. origin/main (19051e5b2) holds TD-2509 (#5237), and git merge-tree conflicts in src/shiftlead/ui/app.py, src/shiftlead/ui/fanout.py and docs/design/4.4-host-agent.md. Both changes move the usage redraw off the step: main has Run.soon, st.usage_profiles, USAGE_SETTLE (0.5 s after the first event) and its own usage_redraw; this branch has Run.beside, st.usage_due and another usage_redraw with no settle. Rebase and make them one mechanism that keeps TD-2509's settle (a burst reads usage and gate once) and this PR's never-lost push; reconcile the two \u00a74.4 paragraphs and run both entries' tests. The precheck green is for the old base. 2 (non-blocking): a redraw with ids=None (definitions moved, or any settings change) redraws every known record in one step under run.lock, and card_delta awaits only cached readings, so it does not yield: measured 1.4 s for the live list of 234 records (208 closed) with one Sessions stream, a stall of the whole UI loop, terminals included. Yield between records, or skip records no page draws. 3 (non-blocking): \u00a74.4 says a read that changes a reading, the run's or a page's, redraws what was drawn from it, but the settings reads by the person_settings middleware, the team save route, the settings page and Readings.card call uiconf.set_read directly; the next home_reading then compares equal, so nothing is redrawn for that change. Route them through the comparison or narrow the sentence. 4 (non-blocking): \u00a74.4 says what runs beside the steps and fails is logged as an event that could not be drawn, but refresh's background reads go through _quiet, which logs at debug; a definitions or lanes read that keeps failing (formerly a warning from the step) is now silent while pages draw the old reading.",
+   "by": "ao-shiftlead-review-td-2500",
+   "to": "build",
+   "head": "e4e89cec60d14a60f2fa0170fab3cdb3655e13ea",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2500",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T03:50:28Z",
+    "ended": "2026-12-04T03:53:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1636873,
+      "cache_write": 133835,
+      "input": 30,
+      "output": 11088,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9737
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 52,
+      "output": 27333,
+      "cache_read": 2512792,
+      "cache_write": 226329,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6813
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T03:53:24Z"
   }
  ],
  "intent": null,
