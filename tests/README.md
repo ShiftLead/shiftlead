@@ -2,8 +2,11 @@
 
 `pdm run test` runs everything, across eight workers (`pytest-xdist`, `-n 8`, TD-1068); `pdm run test-fast`
 runs the `unit` tier only. A test runs in whichever worker takes it, after whatever that worker ran
-before, so a test may lean on no other test's leftovers, and a wait bounds an event, never the load. CI
-(`.github/workflows/ci.yml`) runs lint and the full suite on every push and pull request.
+before, so a test may lean on no other test's leftovers, and a wait bounds an event, never the load. A pull
+request from this repo, and main, are gated by the local precheck (`docs/cadence.toml`'s `precheck`, recorded as
+the `cadence/precheck` status), which runs lint and the full suite. GitHub Actions
+(`.github/workflows/ci.yml`) runs lint and the full suite only on a pull request from a fork, and by hand
+(`workflow_dispatch`); it runs on no push, and its job skips a pull request from this repo.
 
 ## Rules
 
