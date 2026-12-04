@@ -35,9 +35,10 @@ PROGRESS_STATUSES = ("claimed", "done", "dropped")
 # Grants the person gives a session (design §4.8): the New session form's boxes, `ao grant`, the Focus
 # grants chip. `control`: the session may act on other sessions through the host agent (§9 invariant 11).
 GRANTS = ("control",)
-# Every grant a record can hold in `capabilities`: the person's, and `permit`, the director seat's —
-# `decide` alone, on any unattended record of the org, without being among its controllers (TD-642) —
-# written with the seat at its start, never offered on a form or by `ao grant`.
+# Every grant a record can hold in `capabilities`: the person's, and `permit`, held by the director seat
+# (TD-642) or a repo's prompts seat (TD-2065) — `decide` alone, on an unattended record of the org (the
+# prompts seat's, of its own repo alone), without being among its controllers — written with the seat at
+# its start, never offered on a form or by `ao grant`.
 ALL_GRANTS = (*GRANTS, "permit")
 
 

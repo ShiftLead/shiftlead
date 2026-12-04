@@ -66,17 +66,17 @@ Mutating — each one is a decision, so check the state first:
 - `ao allow|deny <id> [reason]` — the pending permission, through the hook channel.
 - `ao mode <id> unattended|interactive`; `ao kill <id>` (worktree kept); `ao close <id>`.
 - Acting on a session other than your own (`send`, `keys`, `allow`, `deny`, `kill`, `close`, `mode`, `new`) needs
-  **two** things (design §4.8): the `control` grant on your record, and your id in *that
-  session's* `controllers` (`ao status --json` → `capabilities` and `controllers`). The refusals
-  differ — "needs the control grant", or "not in its controllers" saying whether the list is
-  empty or who holds it — so read which one you got. You cannot grant yourself or edit your own
-  `controllers`: a person, or one of its current controllers, does it with `ao grant <id>
-  control` and `ao control <controller> add|remove <session>…`. Sessions you create list you as a
-  controller from birth. `ao status -v` prints `under:` (who may act on a session) and `members:`
-  (what a manager may act on). A third refusal has no cure on your side: an interactive
-  session (`unattended: false` — a person's own, or a worker they took over with `ao mode`) is
-  out of every session's reach, `ao control … add` included, and the host agent names §9 invariant 5.
-  A worker you start without `--unattended` is such a session.
+  **two** things (design §4.8): the `control` grant on your record, and your id in *that session's* `controllers`
+  (`ao status --json` → `capabilities` and `controllers`). The refusals differ — "needs the control grant", or
+  "not in its controllers" saying whether the list is empty or who holds it — so read which one you got. You cannot
+  grant yourself or edit your own `controllers`: a person, or one of its current controllers, does it with
+  `ao grant <id> control` and `ao control <controller> add|remove <session>…`. Sessions you create list you as a
+  controller from birth. `ao status -v` prints `under:` (who may act on a session) and `members:` (what a manager may
+  act on). A third refusal has no cure on your side: an interactive session (`unattended: false` — a person's own, or a
+  worker they took over with `ao mode`) is out of every session's reach, `ao control … add` included, and the host agent
+  names §9 invariant 5. A worker you start without `--unattended` is such a session. The one exception: the `permit`
+  grant, held by the director seat or a repo's prompts seat (that repo's records alone), may `allow` or `deny` an
+  unattended session's prompt without either, and nothing else.
 - `ao progress claim|done|drop <ref> [--pr N] [--why "…"]`, `ao finding <ref> [--priority low]` — the
   report channels (§4.8). **Declare a claim before your first edit and the result before the next
   reference**; a reference is a ledger id (`TD-027`), a PR number or a board line, never prose. On

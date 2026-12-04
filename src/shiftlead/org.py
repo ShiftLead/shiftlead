@@ -102,7 +102,7 @@ class ManagerDef:
 
 DIRECTOR_NAME = "director"  # the org's one director seat's session name (§4.9b *The director seat*, TD-642)
 DIRECTOR_TRIGGER = "prompt"  # its trigger, the director's alone (§6 rule 3)
-DIRECTOR_GRANT = "permit"  # its grant (§4.8), which only the director seat holds
+DIRECTOR_GRANT = "permit"  # its grant (§4.8): the director seat's, and a prompts seat's on its own repo
 
 
 @dataclass

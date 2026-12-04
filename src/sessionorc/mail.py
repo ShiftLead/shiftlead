@@ -731,8 +731,11 @@ def act_gate(
 ) -> str | None:
     """Design §4.8, §9 invariant 11: an acting RPC from a session onto a *different* session
     needs the `control` grant on the caller's record **and** the caller in the target's
-    `controllers` (TD-036). Both halves are read from the records here, on every call, so a
-    revoke or a membership edit takes effect on the session's next call and neither is cached.
+    `controllers` (TD-036), save one exception: a `decide` that passes by the `permit` grant
+    (`by_permit`), held by the director seat or a repo's prompts seat (its own repo's records
+    alone, `permit_repo_refusal`), on an unattended target without `control` or membership. Both
+    halves are read from the records here, on every call, so a revoke or a membership edit takes
+    effect on the session's next call and neither is cached.
     No caller (a person's terminal, the UI) passes; a session acting on itself passes, except
     for the two RPCs that edit authority — a session may no more hand itself a grant than
     remove the controller watching it — and `decide`, which is refused outright on oneself: a
@@ -756,8 +759,8 @@ def act_gate(
         return None
     me = records.get(str(caller))
     if method == "decide" and by_permit(records, caller, params, controllers=controllers):
-        # the director seat's `permit` (§4.8, TD-642): `decide` on any unattended record of the org, without
-        # being among its controllers — an interactive one stays out of reach (§9 invariant 5)
+        # `permit` (§4.8, TD-642), the director seat's or a repo's prompts seat's: `decide` on an unattended
+        # record without being among its controllers — an interactive one stays out of reach (§9 invariant 5)
         target_id = str(params.get("id", ""))
         target = records.get(target_id)
         if target is not None and target.kind == "interactive" and not target.unattended:
