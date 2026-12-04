@@ -2,22 +2,29 @@
  "id": "TD-2595",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2595",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2595",
  "pr": 5353,
- "entered_at": "2026-12-04T20:47:36Z",
+ "entered_at": "2026-12-04T20:51:27Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d55206beb55cc51577c628b3515dcea5b5d13b44",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T20:47:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "SHIP at d55206be. Behaviour matches TD-2595's Fix and Done-when and design 4.10's read bullet; tests/test_inbox_ack.py, test_modes.py and test_link.py pass on a clone (112 passed); precheck green. One non-blocking finding: cli.py _ack catches only AgentError, but LocalClient.call lets an OSError through when the agent dies with the ack request unread (reproduced on a toy socket: ConnectionResetError), so that failed ack ends in a traceback and not exit 0 with the one stderr line. Nothing is lost: the entries stay unread. Catching OSError beside AgentError would cover it.",
+   "by": "ao-shiftlead-review-td-2595",
+   "to": "protected-read",
+   "head": "d55206beb55cc51577c628b3515dcea5b5d13b44",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2595",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T20:47:49Z",
+    "ended": "2026-12-04T20:51:27Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 870430,
+      "cache_write": 118155,
+      "input": 20,
+      "output": 7861,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7254
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:51:27Z"
   }
  ],
  "intent": null,
