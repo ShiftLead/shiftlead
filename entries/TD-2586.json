@@ -2,22 +2,29 @@
  "id": "TD-2586",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2586",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2586",
  "pr": 5326,
- "entered_at": "2026-12-04T16:12:03Z",
+ "entered_at": "2026-12-04T16:15:35Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a6f6997d496647bdc655cfb5a466e8ef42cddfe1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T16:12:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at a6f6997d4. The held tip, the span's pin and the single leased push read right; three things the entry asks for are not there. 1 (blocking). A moved offer is counted as a refusal. stage_make.offer's `except Exception` around put_entry (stage_make.py ~583) catches StateMoved and returns Made(False, \"the offer did not finish: ... moved\"), so stage_pass.step never reaches its `except StateMoved`. Reproduced in a scratch clone with put_entry raising StateMoved: the Step has moved=False and note_refusals opens a Spell for (team, TD, offer), so repeats get told to the person. \u00a74.9c and the entry's Fix say a moved act counts toward no standing refusal. The offer is the commonest write. stage_job_make._offer and stage_audit_pass._offer swallow it the same way, so the PR's \"the job and audit passes log it and choose it again\" misses their offers. Fix: let StateMoved through (still returning/ending the started session) and test it through the real offer; the new test replaces stage_pass._make, so it cannot see this. 2 (blocking). Nothing in src calls StageStore.reading() except locked(); only two tests do. Every real unspanned caller of several reads can still see two tips: team_show.call (the flow copy, entries(), then one audit() per audit), switch_preview (flow, then entries()), stage_job_tick.run (entries(), then jobs()). Done when says \"a call making several reads sees one tip though a push lands between them\", and \u00a74.9c says a caller of several takes them as one reading from the store; the mark saying it is built is removed. Wrap those callers and test one of them. 3 (blocking). _repo_team's deciding read is still outside the write's span, though the entry's Fix names it beside stage_end.call's; stage_pass._repo_team is unchanged. `kept = store.flow(team)` is read unlocked, team_flow decides `put` and the doc the pass runs from it, and team_pass later calls put_flow(put), which re-reads only to skip an identical copy. A Switch that pushes flow B between the two (current = an edited A, kept = A) is overwritten with A, and acts run on a `kept` doc no longer on the branch. The race predates this PR, but closing it is listed here and the PR body does not say it was left. 4 (not blocking). Done when asks for a live profile \"noted here before this closes\"; the PR archives TD-2586 without it and files TD-2890. It cannot be taken before a promote, and the PR says so, but the entry is closed with that line unmet. 5 (not blocking). test_put_flow_reads_the_copy_again_in_its_span_and_drop_flow_too does not tell the change apart: an identical put already wrote no commit before, and no push lands between put_flow's or drop_flow's read and write, so apart from setting the new `given` field it would hold without the new span.",
+   "by": "ao-shiftlead-review-td-2586",
+   "to": "build",
+   "head": "a6f6997d496647bdc655cfb5a466e8ef42cddfe1",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2586",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T16:13:03Z",
+    "ended": "2026-12-04T16:15:35Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1206009,
+      "cache_write": 164016,
+      "input": 24,
+      "output": 8715,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9845
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T16:15:35Z"
   }
  ],
  "intent": null,
