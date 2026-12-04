@@ -2,22 +2,29 @@
  "id": "TD-2587",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2587",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2587",
  "pr": 5342,
- "entered_at": "2026-12-04T18:50:14Z",
+ "entered_at": "2026-12-04T19:01:06Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "dcd6ce36715de4bfb8db63aebf1b4c0f6d932a7e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:50:14Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at dcd6ce36715de4bfb8db63aebf1b4c0f6d932a7e; the 1310 tests in tests/test_stage_*.py pass there. 1 (blocking) A Stop during a job's or audit's create writes the record anyway. stage_tick.second_look reads the started mark only when given an entry id (`if tid is None: return None`), and the job and audit looks (stage_tick._jobs, _audits, stage_job_tick._look_of) call it with none. So a Wind down or stop time that lands during the create (up to 480 s), after stage_start.start's own team_started check, leaves a session holding the job or run for a stopped team, and a stop time that already listed the running sessions never reaches it. Done when says 'A Stop during a create does the same ... Tests hold each, for an entry, a job and an audit'; the job and audit flow parametrize lists leave Stop out, test_the_second_look_of_an_entry_reads_a_stop asserts that a job's and audit's look ignores it, and the PR body claims it for all three. Read the started mark in the job's and audit's second look (the record's or run's team) and test both. If act 5 means the flow readings alone for jobs and audits, the design and Done when must say so instead. 2 (not blocking, worth fixing with 1) No test holds the production wiring of the second look: with `look=look` removed from _audits' AuditReach, `looks=looks` removed from _jobs' reach_for call, and the look dropped from stage_tick.run's reach(), all 1310 stage tests still pass. The offer tests inject a fake look and the tick tests call second_look directly. One pass-level test each for entry, job and audit, moving the pick or the started mark during the create, would hold it. 3 (not blocking) Where a team's turn gave no reading (team_pass read=False, or the team is in unread, e.g. its copy could not be stored or origin's branches could not be read), left has no copy for it or ANY, so that pass's job and audit offers compare the team's copy of its flow against nothing, though act 5 has the record written only where the copy has the content the offer read. Comparing with the copy _docs read, or making no offer for that team in the pass, would close it.",
+   "by": "ao-shiftlead-review-td-2587",
+   "to": "build",
+   "head": "dcd6ce36715de4bfb8db63aebf1b4c0f6d932a7e",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2587",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:54:32Z",
+    "ended": "2026-12-04T19:01:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2212314,
+      "cache_write": 168063,
+      "input": 34,
+      "output": 18411,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2989
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:01:06Z"
   }
  ],
  "intent": null,
