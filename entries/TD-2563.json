@@ -2,22 +2,29 @@
  "id": "TD-2563",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2563",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2563-acting-rpcs-test",
  "pr": 5301,
- "entered_at": "2026-12-04T11:54:31Z",
+ "entered_at": "2026-12-04T11:56:55Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b95ad4a34949dfba46b1f2d215587fe42d9b95d6",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T11:54:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at b95ad4a. Done when holds: in a scratch clone, removing set_stop or set_start from mail.ACTING_RPCS fails 2 tests each; unchanged, all 7 in tests/test_person_shell_acts.py pass. Two non-blocking findings. (1) The PR body says each name's removal failed 2 tests: only set_stop, set_start, send, create and decide fail 2, kill fails 3, and the other eight fail 1 (every one of the fourteen fails at least 1). (2) tests/test_person_shell_acts.py, test_the_acting_rpcs_are_the_ones_invariant_11_lists: the '- {\"ao\"}' and its comment do nothing, since the regex `(\\w+)` never matches `ao until`; the findall returns exactly the fourteen names.",
+   "by": "ao-shiftlead-review-td-2563",
+   "to": "protected-read",
+   "head": "b95ad4a34949dfba46b1f2d215587fe42d9b95d6",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2563",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T11:55:03Z",
+    "ended": "2026-12-04T11:56:55Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 304749,
+      "cache_write": 64193,
+      "input": 10,
+      "output": 3029,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.348
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T11:56:55Z"
   }
  ],
  "intent": null,
