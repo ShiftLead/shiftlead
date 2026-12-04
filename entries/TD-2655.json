@@ -2,17 +2,18 @@
  "id": "TD-2655",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2655",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2655",
  "pr": 5275,
- "entered_at": "2026-12-04T09:39:10Z",
+ "entered_at": "2026-12-04T09:42:17Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9d4e19f7bd7a274cf063f4089c2bf7ef5b539b40",
+   "head": "5bfb37e89bee9736ee4c1049fe0c2468b53ee956",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:39:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready at 5bfb37e89. Checked against the code: no qlive switch or bar-held/bar-live help, the Queue bar draws '\u25cf live' / 'not live \u2014 last read <age>' and is itself the role=status, and the controls table can no longer be read as having the switch. 1 minor, not blocking: in docs/design/4.5a-controls.md the Held/Live row (its first cell is 'Queue page: the bar') says the bar reads live/not live 'as *Queue page: the bar* says', which names itself; it means the row above, *Queue page: the bar, Refresh*.",
+   "by": "ao-shiftlead-first-read-td-2655",
+   "to": "second-read",
+   "head": "5bfb37e89bee9736ee4c1049fe0c2468b53ee956",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2655",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:40:42Z",
+    "ended": "2026-12-04T09:42:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 807532,
+      "cache_write": 138387,
+      "input": 16,
+      "output": 8516,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8003
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 10561,
+      "cache_read": 1337027,
+      "cache_write": 111663,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8197
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:42:17Z"
   }
  ],
  "intent": null,
