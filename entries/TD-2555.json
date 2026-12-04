@@ -2,17 +2,18 @@
  "id": "TD-2555",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2555",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2555",
  "pr": 5292,
- "entered_at": "2026-12-04T11:20:24Z",
+ "entered_at": "2026-12-04T11:22:59Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f0bb24cc69b885a53614d8be6fc568445f07f7cf",
+   "head": "a95b39635c03ae8074d2ba7f774b8748ec65e90f",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T11:20:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at a95b39635. Done when is met: all four mentions of the Due strip in \u00a74.5 now say it is not built; the new test passes at the head (tests/test_design_doc.py, 9 passed) and fails on main's text; cadence/precheck is green on the head. Two non-blocking findings. (1) Outside \u00a74.5, so outside this entry: docs/design/4.4-host-agent.md still speaks of the Due strip as present, among the readers of the repos RPC (line 2188) and among the surfaces keying on a board item's reference (line 3653). (2) TD-2860's Why and Fix describe state left by an earlier test or the environment, but its own Log reads the failure as a race after the Save at tests/test_ui_push_card.py:188; whoever takes it should follow the Log.",
+   "by": "ao-shiftlead-review-td-2555",
+   "to": "protected-read",
+   "head": "a95b39635c03ae8074d2ba7f774b8748ec65e90f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2555",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T11:21:32Z",
+    "ended": "2026-12-04T11:22:59Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 146488,
+      "cache_write": 39194,
+      "input": 6,
+      "output": 858,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1946
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 16,
+      "output": 4402,
+      "cache_read": 563796,
+      "cache_write": 70788,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.44
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T11:22:59Z"
   }
  ],
  "intent": null,
