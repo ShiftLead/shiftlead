@@ -1128,8 +1128,6 @@ def test_every_brief_that_writes_to_the_person_teaches_the_rules_its_writers_che
     ):
         text = (repo / rel).read_text(encoding="utf-8")
         assert RULES not in text and "what each answer leads to" not in text, rel
-    designer = (repo / "docs/briefs/designer-ao-1.md").read_text(encoding="utf-8")
-    assert "Go — the grinders build it | One more round — a session runs one more review round" in designer
     primer = (repo / "docs/briefs/techlead-context.md").read_text(encoding="utf-8")
     assert "*Text a person reads is checked at its writer*" in primer and "each answer leads to" not in primer
     skill = (repo / "src/shiftlead/skill.md").read_text(encoding="utf-8")
@@ -3148,9 +3146,6 @@ def test_designer_template_takes_a_designs_answer():
     text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/designer.md").read_text()
     assert "**A design's answer** among your work orders" in text
     assert "close the line `--carried-to` it in a ledger PR of its own before the round" in text
-    repo = (pathlib.Path(__file__).parents[1] / "docs/briefs/designer-ao-1.md").read_text()
-    assert "**The answered item is yours**" in repo and "in a ledger PR merged before the round" in repo
-    assert "a work order `board:<key>` in every free-pick lane" not in repo
 
 
 def test_msg_addresses_a_team_or_a_repo(monkeypatch, capsys):
@@ -3462,3 +3457,42 @@ def test_every_command_the_cli_sections_opening_names_parses():
         assert verb in subparsers.choices, command
         options = subparsers.choices[verb]._option_string_actions
         assert all(w in options for w in rest if w.startswith("-")), command
+
+
+def test_the_repos_design_stage_rules_leave_rounds_and_the_merge_to_the_flow():
+    """TD-2521 (design §4.9c *What ends a design's rounds, and what is far-reaching*, *The merge gate under a flow*):
+    the repo's designer brief is a design stage's *This repo's rules*, which win over the stage brief, so it tells the
+    session to run no review rounds, merge nothing and end only by `ao stage end`, and every design section it cites
+    by name exists."""
+    root = pathlib.Path(__file__).parents[1]
+    text = (root / "docs/briefs/designer-ao-1.md").read_text(encoding="utf-8")
+    for gone in (
+        "review_stats.py",
+        "--verdict",
+        "the judge",
+        "end-of-rounds item",
+        "check_cadence.py",
+        "ao pr held",
+        "ao progress none",
+        "fact-check-ao-1",
+        "Your lane here",
+        "Fable reads a design",
+        "Who reviews a design",
+        "merge only when",
+    ):
+        assert gone not in text, gone
+    assert "ao stage end work-pushed" in text and "never merge" in text
+    assert "your run ends with `ao stage end`, nothing else" in text
+    # Each name is looked for under the section number it is cited with (`§4.9c` → `docs/design/4.9c-*.md`), so a
+    # wrong number fails as a missing name does; `*A* and *B*` cites both under the one number.
+    cited = [
+        (number, name)
+        for number, first, more in re.findall(
+            r"design §([0-9][0-9a-z.]*)(?: screen \d+)? \*([^*]+)\*((?: and \*[^*]+\*)*)", text
+        )
+        for name in (first, *re.findall(r"\*([^*]+)\*", more))
+    ]
+    assert len(cited) >= 9, cited
+    for number, name in cited:
+        (section,) = (root / "docs/design").glob(f"{number}-*.md")
+        assert f"**{name}" in section.read_text(encoding="utf-8"), (number, name)
