@@ -240,3 +240,20 @@ async def test_a_repos_prompts_seat_reads_its_own_repos_prompts_alone(agent, tmp
         assert agent._prompt_causes(rp, records) == [], "a prompts seat of no repo reads no repo's prompts"
         for sid in (p, d, mine, theirs):
             await person.call("kill", id=sid)
+
+
+async def test_the_prompt_cause_reads_supervised_unattended_records_neither_superseded_nor_suspended(agent, tmp_path):
+    """TD-2528: §6 rule 3, §4.9b and `_prompt_causes` name the same records."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _make(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
+        ids = {n: await _make(person, tmp_path, n) for n in ("w", "solo", "old", "held")}
+        agent.sessions[ids["solo"]].supervised = False
+        agent.sessions[ids["old"]].superseded_by = "ao-x-new"
+        agent.sessions[ids["held"]].suspended = {"at": "x", "by": "person"}
+        recs = [agent.sessions[i] for i in (d, *ids.values())]
+        for r in recs[1:]:
+            _ask(r)
+        assert [c["member"] for c in agent._prompt_causes(agent.sessions[d], recs)] == [ids["w"]]
+        for sid in (*ids.values(), d):
+            await person.call("kill", id=sid)
