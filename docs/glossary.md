@@ -300,6 +300,10 @@ not mix:
   new session. — *proposed* (design §4.5a).
 - **states** — `working`, `idle`, `needs-you`, `limited`, `stalled?`, `exited`, `closed`,
   `unreachable` (design §2). — *proposed*.
+- **killed (an ending)** — of a session: its process was ended by a signal nobody in shiftlead sent (the kernel's OOM
+  killer, a stray `kill`), read from tmux's dead pane; the record is `exited` and its ending says *killed*. The
+  person is told once per incident, with the sessions whose tmux session vanished (*pane gone*). *Not:* a state, nor a Kill press, which reads
+  *killed by you* (design §4.2 *A session the machine ended*, TD-2641). — *proposed* 2026-12-03.
 - **unattended / interactive** — whether policies (run window, usage gate, stall) may act on a
   session. An interactive session is never acted on by another session (invariant 5). —
   *proposed*.
