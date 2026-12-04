@@ -2,17 +2,18 @@
  "id": "TD-2581",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2581",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2581",
  "pr": 5333,
- "entered_at": "2026-12-04T18:09:50Z",
+ "entered_at": "2026-12-04T18:15:32Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "2ddd79548795979e18621d7af12be6a949920785",
+   "head": "4bf6d98394637cf99066181bd85e08f420510944",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:09:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 4bf6d9839. FORWARDED matches what offline_refusal and wait forward; the earlier review's four findings are fixed; test_modes, test_node_no_person, test_link, test_person_shell_link: 111 passed. 1 non-blocking nit: design 4.4a's host_shot paragraph still says it is not in modes.HOME_ONLY because 'nothing is lost if a node ever forwards it', but a forwarded host_shot is now refused by the allow list; the sentence should say so.",
+   "by": "ao-shiftlead-review-td-2581",
+   "to": "protected-read",
+   "head": "4bf6d98394637cf99066181bd85e08f420510944",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2581",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:12:18Z",
+    "ended": "2026-12-04T18:15:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 428066,
+      "cache_write": 73115,
+      "input": 12,
+      "output": 3661,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4148
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 12648,
+      "cache_read": 894058,
+      "cache_write": 92252,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6743
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:15:32Z"
   }
  ],
  "intent": null,
