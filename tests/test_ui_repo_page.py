@@ -187,7 +187,9 @@ def test_a_team_given_the_repo_with_nothing_live_keeps_its_facets(tmp_path, monk
     c = client(monkeypatch, tmp_path, fake({root: reading(root)}, fleet, doing))
     from shiftlead.ui import app as ui
 
-    monkeypatch.setattr(ui, "repo_teams", lambda org, host: {str(tmp_path.joinpath("samscrape").resolve()): "grind"})
+    monkeypatch.setattr(
+        ui, "repo_teams", lambda org, host, switched=None: {str(tmp_path.joinpath("samscrape").resolve()): "grind"}
+    )
     html = c.get("/repo/samscrape").text
     assert "serviced by" in html and "no team services this repo" not in html
     assert "TDs in motion (1)" in html and "stopped for the night" in html and "Technical debt (7 open)" in html
