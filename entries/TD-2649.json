@@ -2,18 +2,19 @@
  "id": "TD-2649",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2649",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2649",
  "pr": 5266,
- "entered_at": "2026-12-04T08:06:47Z",
+ "entered_at": "2026-12-04T08:09:36Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "2207f4ad2fdeb625dac9cc854c320c984299a493",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "2207f4ad2fdeb625dac9cc854c320c984299a493",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:06:47Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 2207f4ad2. Ready. Each claim in goal 13 holds against the code and the sections it cites: the unreachable card sorting with idle (cards.host_volatile, 4.5 One order), a volatile container node's stopped container left alone (containers.decide, 4.4a), the local vscode://file form following local: true for the UI host's own directories only (uiconf.editor_link, cards.record_editor, 5), a team's host fixed once made (4.9d: a move is a new team and a delete), and no transports in hosts.yml (5). Nothing in src/ refuses a start on volatile, and no other design text still claims the refusal. One minor finding, not blocking, the same one the first read raised and still open at this head: goal 13 and the synopsis ground the no-refusal on the host picked at + New team, but a team moved at the cut-over was never made there; its host came from its definition and place:, or by default the home that registers the repo (4.9d What the cut-over's move must produce, 4.9 Where a repo's team lands). On this install the cut-over is done (cut_over 2026-11-29), so every team that existed before it is such a team, and 'only by the person's own choice' overstates the default case. The history line already says this; goal 13 could add 'or, for a team moved at the cut-over, the host its definition gave it', and the synopsis the same in plain words.",
+   "by": "ao-shiftlead-second-read-td-2649",
+   "to": "fact-check",
+   "head": "2207f4ad2fdeb625dac9cc854c320c984299a493",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2649",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:08:07Z",
+    "ended": "2026-12-04T08:09:36Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 218594,
+      "cache_write": 56065,
+      "input": 8,
+      "output": 1955,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2738
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:09:36Z"
   }
  ],
  "intent": null,
