@@ -3463,9 +3463,16 @@ def test_the_repos_design_stage_rules_leave_rounds_and_the_merge_to_the_flow():
         assert gone not in text, gone
     assert "ao stage end work-pushed" in text and "never merge" in text
     assert "your run ends with `ao stage end`, nothing else" in text
-    design = "\n".join(p.read_text(encoding="utf-8") for p in (root / "docs/design").glob("*.md"))
-    cited = re.findall(r"design §[0-9][0-9a-z.]*(?: screen \d+)? \*([^*]+)\*", text)
-    cited += re.findall(r"\* and \*([^*]+)\*\)", text)
-    assert len(cited) >= 8, cited
-    for name in cited:
-        assert f"**{name}" in design, name
+    # Each name is looked for under the section number it is cited with (`§4.9c` → `docs/design/4.9c-*.md`), so a
+    # wrong number fails as a missing name does; `*A* and *B*` cites both under the one number.
+    cited = [
+        (number, name)
+        for number, first, more in re.findall(
+            r"design §([0-9][0-9a-z.]*)(?: screen \d+)? \*([^*]+)\*((?: and \*[^*]+\*)*)", text
+        )
+        for name in (first, *re.findall(r"\*([^*]+)\*", more))
+    ]
+    assert len(cited) >= 9, cited
+    for number, name in cited:
+        (section,) = (root / "docs/design").glob(f"{number}-*.md")
+        assert f"**{name}" in section.read_text(encoding="utf-8"), (number, name)

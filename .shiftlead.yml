@@ -39,7 +39,8 @@ settle: {design-first: 10m}
 # after the cut-over, so the first-shape definition that stood here is gone.
 
 # The repo's part of each role's brief (design §4.8 `{repo}`): the designer's is a design stage's *This repo's
-# rules*, filled into the package's stage template (`stage.md`) by `stage_start.launch`.
+# rules*, filled into the package's stage template (`stage.md`) by `stage_start.launch`, and the `{repo}` part of a
+# designer session started with no stage (`ao new --role designer`), on top of the package's `designer.md`.
 roles:
   designer:
     brief: docs/briefs/designer-ao-1.md
