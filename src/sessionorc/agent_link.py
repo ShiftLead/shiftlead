@@ -205,6 +205,7 @@ class LinkMixin:
             first=link.BACKOFF_FIRST,
             top=link.BACKOFF_MAX,
             say=lambda: {"switched": logins.switched()},  # read at each dial: the window's move writes it (§4.9e)
+            hurry=lambda: self._held_calls > 0,  # a held wait wants the home back within its grace (TD-2596)
         )
 
     async def _send_snapshot(self, mux: link.Mux | None) -> None:

@@ -769,6 +769,7 @@ class HostAgent(
         self._home_greeting: dict[str, Any] | None = None
         # A node's calls in flight here, by the node's token (step 5): a `wait` the node cancels
         self._forwarded_calls: dict[str, asyncio.Task[Any]] = {}
+        self._held_calls = 0  # blocking calls held across a dropped link to the home (TD-2596)
         # Other hosts' records, at the home (§4.4a "A node's records at the home", step 3b): held
         # apart from `self.sessions` — host → id → record — so nothing that reads this host's panes
         # ever meets one. Loaded from `remote/<host>/`, so a restarted home still shows them,

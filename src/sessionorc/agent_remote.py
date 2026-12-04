@@ -48,6 +48,7 @@ from sessionorc.agent_common import (
     run_ended,
     stat_dir,
 )
+from sessionorc.client import RECONNECT_GRACE
 from sessionorc.gitinfo import WorktreeError, branch_exists, worktree_path
 from sessionorc.models import (
     PERSON,
@@ -66,6 +67,10 @@ from sessionorc.models import (
 # `modes.FORWARDED`, whose one such read is `stage_show` (`closed`); the rest (`log_tail`'s `n`, `transcript`'s `turns`,
 # …) stay so that a node's read of its own record that the home does not serve — `get`, `log_tail` — is refused as not
 # served and raises no identity alarm, as the design's own-record exception says, rather than as no person.
+# A blocking call held across a dropped link looks for the new one this often (TD-2596); the grace is the local
+# wait's (`client.RECONNECT_GRACE`), so a node's session sees a promote as a local one does.
+HOLD_STEP = 0.1
+
 OWN_READ_PARAMS = frozenset(
     {"id", "lines", "n", "pick", "before", "turns", "raw", "since", "until", "skip", "zone", "closed"}
 )
@@ -85,34 +90,77 @@ class RemoteMixin:
         caller, token}` — and answers with the home's verdict, every address in it rewritten into
         this host's form. A cancelled call (a `wait` whose client went away) is cancelled at the
         home too, by its token, so no ghost wait is charged a wake there. Never queued: a link
-        that drops while the call is out is that call's error."""
+        that drops while the call is out is that call's error — but a blocking call (`modes.BLOCKING`:
+        `wait`, `pr_wait`) is held across the drop, up to `RECONNECT_GRACE` for a new link whose
+        snapshot has landed, and sent again with the time it has left (design §4.10 *What survives a
+        restart and a dropped link*, TD-2596): a promote restarts the home under every node's wait."""
         mux = self._home_mux
         if mux is None:
             raise RpcError(f"{self.home} (home) is unreachable from {self.host}; refused, not queued (design §4.4a)")
-        token = secrets.token_hex(8)
-        # A `wait` (and `pr_wait`) is bounded by its own timeout at the home; everything else within ACT_TIMEOUT —
-        # pings keep a link up past a dispatch that hangs (review of PR #217)
-        timeout = None if name in modes.BLOCKING else ACT_TIMEOUT
-        try:
-            reply = await mux.request("forward", timeout=timeout, rpc=name, params=params, caller=caller, token=token)
-        except asyncio.CancelledError:
-            with contextlib.suppress(Exception):
-                await mux.notify("cancel", token=token)
-            raise
-        except link.LinkError as e:
-            return {"id": rid, "error": f"{self.home}: {e}"}
-        except link.LinkClosed:
-            return {"id": rid, "error": f"the link to {self.home} dropped while {name} was out: its verdict is unknown"}
-        except TimeoutError:
-            with contextlib.suppress(Exception):
-                await mux.notify("cancel", token=token)
-            return {
-                "id": rid,
-                "error": f"{self.home} did not answer {name} within {timeout:g} s: its verdict is unknown",
-            }
+        blocking = name in modes.BLOCKING
+        loop = asyncio.get_running_loop()
+        # the caller's own bound, so a resent call asks only for the time it has left
+        given = params.get("timeout") if blocking else None
+        deadline = loop.time() + float(given) if isinstance(given, int | float) else None
+        while True:
+            token = secrets.token_hex(8)
+            # A `wait` (and `pr_wait`) is bounded by its own timeout at the home; everything else within ACT_TIMEOUT —
+            # pings keep a link up past a dispatch that hangs (review of PR #217)
+            timeout = None if blocking else ACT_TIMEOUT
+            try:
+                reply = await mux.request(
+                    "forward", timeout=timeout, rpc=name, params=params, caller=caller, token=token
+                )
+            except asyncio.CancelledError:
+                with contextlib.suppress(Exception):
+                    await mux.notify("cancel", token=token)
+                raise
+            except link.LinkError as e:
+                return {"id": rid, "error": f"{self.home}: {e}"}
+            except link.LinkClosed:
+                dropped = f"the link to {self.home} dropped while {name} was out: its verdict is unknown"
+                if not blocking:
+                    return {"id": rid, "error": dropped}
+                # held: a wait is safe to send twice by its cursor, and the home that dropped it cancelled its copy
+                # (or died with it), so the resent call is the only one. A cancel while held ends it here, unsent.
+                again = await self._await_home_link(mux)
+                if again is None:
+                    return {"id": rid, "error": f"{dropped}, and no new link came within {RECONNECT_GRACE:g} s"}
+                mux = again
+                if deadline is not None:
+                    params = {**params, "timeout": max(deadline - loop.time(), 0.0)}
+                log.info("%s sent to %s again on a new link", name, self.home)
+                continue
+            except TimeoutError:
+                with contextlib.suppress(Exception):
+                    await mux.notify("cancel", token=token)
+                return {
+                    "id": rid,
+                    "error": f"{self.home} did not answer {name} within {timeout:g} s: its verdict is unknown",
+                }
+            break
         reply = reply if isinstance(reply, dict) else {}
         out = naming.readdress({k: v for k, v in reply.items() if k != "id"}, self._from_home_form)
         return {"id": rid, **out}
+
+    async def _await_home_link(self, dropped: Any) -> Any:
+        """A blocking call held across a dropped link (§4.10 *What survives a restart and a dropped link*): the new
+        link to the home once its snapshot has landed, so the home holds this node's records before the call is read
+        there, or None past `RECONNECT_GRACE`. While any call is held the dialer tries every `BACKOFF_FIRST` rather
+        than backing off (`_dial_home`'s `hurry`)."""
+        loop = asyncio.get_running_loop()
+        end = loop.time() + RECONNECT_GRACE
+        self._held_calls += 1
+        try:
+            while True:
+                mux = self._home_mux
+                if mux is not None and mux is not dropped and not mux.closed and self._snapshot_sent:
+                    return mux
+                if loop.time() >= end:
+                    return None
+                await asyncio.sleep(min(HOLD_STEP, max(end - loop.time(), 0.0)))
+        finally:
+            self._held_calls -= 1
 
     async def _forwarded(self, host: str, params: dict[str, Any]) -> dict[str, Any]:
         """The home's end: a node's call run here as that node's session — the caller is
