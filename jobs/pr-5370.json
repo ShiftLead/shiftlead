@@ -5,19 +5,26 @@
  "object": "5370",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5370",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-1991/not-clear-passer-flake",
  "pr": 5370,
- "entered_at": "2026-12-04T23:03:08Z",
+ "entered_at": "2026-12-04T23:05:46Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8c9d4bbf13f0214fdde5a14b2f9236b66a202d5e",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "8c9d4bbf13f0214fdde5a14b2f9236b66a202d5e",
    "at": "2026-12-04T23:03:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read head 8c9d4bbf13f0: ship. The diff only drops TD-1991's event gate and adds the lift's Log line; witnessed record w-20261204T215735Z-71ce is a precheck-fail naming the gated test, dated after the gate, on #5357 at 520d73d8c4a5 (status 60711749692; the same sha went green later, so a flake). Merges cleanly. One non-blocking finding: the PR body, from the generic text at src/sessionorc/gatesweep.py:541, says a reviewer re-runs the check before merging, but design \u00a74.4 says a host-log gate's lift is not re-run and stands on the Log line's evidence.",
+   "by": "ao-shiftlead-review-job-pr-5370",
+   "to": "protected-read",
+   "head": "8c9d4bbf13f0214fdde5a14b2f9236b66a202d5e",
+   "at": "2026-12-04T23:05:46Z"
   }
  ],
  "closed_at": null
