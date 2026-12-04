@@ -2,18 +2,19 @@
  "id": "TD-2621",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2621",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2621",
  "pr": 5215,
- "entered_at": "2026-12-04T13:29:10Z",
+ "entered_at": "2026-12-04T13:33:58Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "bae77e7ccd847562cb9dbf63819da580652d505e",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "bae77e7ccd847562cb9dbf63819da580652d505e",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -272,6 +278,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T13:29:10Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at bae77e7c: ship. Done when is covered (report, per-host page, acts from the home, check before launch, no pin from a profile's model, five builds each Part of TD-2621). Checked against the code: NODE_ACTS/HOST_ADDRESSED/DISK_ACTS and the routing before any handler (agent_serve.py, agent_remote.py _act_host/_route_act); login_rows gives a login models only through an account card, which tools.py makes only for a signed-in login with a key, so F147's premise holds; node_logins provisions /shiftlead/profiles/<name> (F148); rpc_login_add, _login_listed, repoll, REPORT_WRITE, FrameTooLarge, switchover's pin and _family, and the 4.5a rows the builds cite all read as the entries say. Two minor findings, neither blocking. 1: TD-2770's Fix (and 4.9d) call the second state 'signed in with no named account (account None)'; in the read that login's state is name_account, never signed_in (tools.py:256-259 gives a signed-in login with no key its own key), so a builder testing state signed_in with account None matches nothing: name the state. 2: F148's cure is the home's routing step only; ao login add with no folder run in a container node's own shell, the shell the design sends the person to for sign-in, still makes ~/.claude-<name> outside /shiftlead, which ao host rebuild removes while logins.yml names it: say so in 4.2b On a node or give the node's own verb the same folder. The first read's two minor findings stand unchanged at this head (the Sign in ending where signing in cannot suffice; rows F147-F149 name a review the Reviews table lacks). The PR body's hold stands: not merged before Paul answers 2026-12-03-9f329b48.",
+   "by": "ao-shiftlead-second-read-td-2621",
+   "to": "fact-check",
+   "head": "bae77e7ccd847562cb9dbf63819da580652d505e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2621",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T13:29:41Z",
+    "ended": "2026-12-04T13:33:58Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1584917,
+      "cache_write": 122383,
+      "input": 30,
+      "output": 10517,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.37
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T13:33:58Z"
   }
  ],
  "intent": null,
