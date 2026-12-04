@@ -2,22 +2,29 @@
  "id": "TD-2525",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2525",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2525",
  "pr": 5256,
- "entered_at": "2026-12-04T05:44:28Z",
+ "entered_at": "2026-12-04T05:46:18Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0bf8bae1b36a092e504cc67ebd1713bfc958021b",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:44:28Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 0bf8bae1b; Done when is met (no attention_snoozed_until in docs/design; snoozed map, attention_snoozed and attention_snooze match store.py and agent_inbox.py). 3 nits, none blocking: (1) docs/design/4.10-messages.md ~1692 says each snoozed value is 'the time it is snoozed until', but a restart row's Dismiss stores 'dismissed:<mark's at>' there (4.5a restart row; ui/inbox.py ~2949, agent_notify.py ~226). (2) Same sentence keys the map '<record address>|<row kind>', but promote, work, lanes, red_pr, fork_pr, ci_not_run, disk_low, memory_low and left_behind rows put a non-record id such as promote:<repo> before the bar (agent_inbox.py rpc_attention_snooze). (3) The archived ledger entry says Resolved 2026-12-04 while docs/history/TD-2525.md and the commit are dated 2026-12-03.",
+   "by": "ao-shiftlead-review-td-2525",
+   "to": "protected-read",
+   "head": "0bf8bae1b36a092e504cc67ebd1713bfc958021b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2525",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:45:29Z",
+    "ended": "2026-12-04T05:46:18Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 217439,
+      "cache_write": 62305,
+      "input": 8,
+      "output": 2245,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3152
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:46:18Z"
   }
  ],
  "intent": null,
