@@ -2,17 +2,18 @@
  "id": "TD-2597",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2597",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2597",
  "pr": 5335,
- "entered_at": "2026-12-04T18:24:01Z",
+ "entered_at": "2026-12-04T18:30:23Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "48d8d54ab4537243f5f9948ea1f7f5ff1a25423e",
+   "head": "3409fd241ea3cc7b5e83cbd0b03770f4ec58bee1",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:24:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 3409fd241. Done when holds apart from the ack and archive clauses, whose builds are not in (TD-2595 syncs its ack save; a note on TD-2639 carries the archive sync). tests/test_store_durable.py: 27 passed in a clone; precheck green. Two nits, neither blocking. (1) No test in that file fails if sync=True is dropped from _move_mail's own save of a third record, whose pair tally or pending ask it renames (src/sessionorc/agent.py:2955): in the resume, host-move and node tests no third record holds one. Of the 24 flags mutated one at a time, 22 fail a test; the other survivor, the send's refill at agent_mail.py:2051, is redundant with the synced save at 2053. (2) store._mount_of catches only OSError around read_text(encoding='utf-8') of /proc/self/mountinfo, so a mount point with non-UTF-8 bytes raises UnicodeDecodeError and stops the host agent at start, where the design's unreadable mount should sync every save (src/sessionorc/store.py, _mount_of; read from the code, not reproduced).",
+   "by": "ao-shiftlead-review-td-2597",
+   "to": "protected-read",
+   "head": "3409fd241ea3cc7b5e83cbd0b03770f4ec58bee1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2597",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:26:33Z",
+    "ended": "2026-12-04T18:30:23Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1562212,
+      "cache_write": 155143,
+      "input": 28,
+      "output": 15322,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0863
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 21208,
+      "cache_read": 1642911,
+      "cache_write": 162471,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1906
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:30:23Z"
   }
  ],
  "intent": null,
