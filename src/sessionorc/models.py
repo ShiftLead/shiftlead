@@ -609,6 +609,10 @@ class MailEntry:
     # already gone (`lifted_before`). Written only by the reply's lift road — never taken from a caller.
     lifted: str | None = None
     lifted_before: str | None = None
+    # The send's content (design §4.10 *What survives a restart and a dropped link*, TD-2592, built by TD-2541): a
+    # hash of the `msg` call's parameters as sent, every one but `again`, `nonce` and the caller, written at landing
+    # on every copy and carried onto a moved copy; a session's send matching its own outbox entry is a repeat.
+    fp: str | None = None
 
     def __post_init__(self) -> None:
         self.root = self.root or self.id  # a message replying to nothing is its own thread's root

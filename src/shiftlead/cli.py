@@ -5158,6 +5158,8 @@ def cmd_msg(args: argparse.Namespace) -> int:
         # design §4.10 *A subject on every entry* (TD-561): the entry's headline; none on mail the
         # person reads is derived by the home and said in `warnings`
         "subject": args.subject,
+        # design §4.10 *What survives a restart and a dropped link* (TD-2541): a deliberate repeat, never folded
+        "again": True if args.again else None,
     }
     if args.shot:
         # design §4.10 *A look's shots are the pushed commit's* (TD-1303): the sender's HEAD and its origin
@@ -5191,6 +5193,11 @@ def cmd_msg(args: argparse.Namespace) -> int:
             f"{e['id']} {e['kind']} → {', '.join(got['delivered'])}"
             + (f"  (bound {e['bound']})" if e.get("bound") else "")
         )
+        if got.get("repeat"):  # design §4.10 *What survives a restart and a dropped link* (TD-2541)
+            print(
+                f"folded: the same send landed as {e['id']} at {e.get('at')}, so nothing was sent again "
+                "(ao msg --again sends it once more)"
+            )
         if e.get("default"):
             print(f"unless told otherwise: {e['default']}")
         for i, a in enumerate(e.get("answers") or [], 1):  # what the reader may pick (design §4.10)
@@ -5414,6 +5421,7 @@ _WITHDRAW_ALONE = (
     ("--question", "question"),
     ("--thread", "thread"),
     ("--source", "source"),
+    ("--again", "again"),
 )
 
 
@@ -7441,6 +7449,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--source",
         metavar="WHERE",
         help="a reply answered from the record: where it is written down (one line); the person is told (§4.9b)",
+    )
+    # design §4.10 *What survives a restart and a dropped link* (TD-2541): a send matching your own within ten
+    # minutes is folded onto it as a repeat; this sends it again on purpose
+    p.add_argument(
+        "--again",
+        action="store_true",
+        help="send it even though the same send landed in the last ten minutes (else folded onto that one)",
     )
     p.set_defaults(fn=cmd_msg)
     # design §4.7 (TD-1576): every `msg` option's default, for `ao reply`'s send through `cmd_msg`

@@ -483,21 +483,23 @@ async def test_resume_carries_mail_forward_and_the_old_id_forwards(agent, hookst
             await person.call("kill", id=sid)
 
 
-async def test_a_same_nonce_retry_returns_the_original_verdict(agent, tmp_path):
-    """Design §4.4a "Delivery and time": a retry carrying the same client nonce never lands twice
-    and is not an identical repeat — it returns the first send's verdict, refusal included."""
+async def test_a_repeated_send_folds_onto_the_first_and_a_nonce_is_ignored(agent, tmp_path):
+    """Design §4.10 *What survives a restart and a dropped link* (TD-2541): a session's send repeated lands once,
+    answered as the first with `repeat`, whatever `nonce` it carries (accepted and ignored); a refused send is not
+    remembered, so its retry is refused again by its own check."""
     async with LocalClient() as person:
         mk = _mk(person, tmp_path)
         lead, worker, x = [await mk(n, unattended=True) for n in ("lead", "w", "x")]
         await person.call("set_controllers", id=worker, add=[lead])
         async with LocalClient(caller=lead) as ld:
             first = await ld.call("msg", to=worker, text="once", nonce="n1")
-            again = await ld.call("msg", to=worker, text="once", nonce="n1")
-            assert again == first and (await person.call("get", id=worker))["unread"] == 1
+            again = await ld.call("msg", to=worker, text="once", nonce="n2")
+            assert again["repeat"] is True and again["entry"] == first["entry"]
+            assert again["delivered"] == first["delivered"] and (await person.call("get", id=worker))["unread"] == 1
             with pytest.raises(AgentError, match=r"design §4\.10"):
-                await ld.call("msg", to=x, text="no", nonce="n2")
+                await ld.call("msg", to=x, text="no", nonce="n3")
             with pytest.raises(AgentError, match=r"design §4\.10"):
-                await ld.call("msg", to=x, text="no", nonce="n2")
+                await ld.call("msg", to=x, text="no", nonce="n3")
         for sid in (lead, worker, x):
             await person.call("kill", id=sid)
 
