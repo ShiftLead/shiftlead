@@ -2787,10 +2787,12 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     the process group (TERM, then KILL after a few seconds), since `pdm run test` is a grandchild, and
     only while the start time matches. A kill skips `precheck.py`'s own cleanup, so the home then
     finds the run's worktree in `git worktree list --porcelain` — `precheck.py` makes it as `head`
-    inside a `mkdtemp` directory under the temp root (`tempfile.gettempdir()` in the environment the
-    home starts it with, `TMPDIR` inherited), named by its exact prefix: `precheck-<sha7>-` for a
+    inside a `mkdtemp` directory on disk, `CADENCE_PRECHECK_DIR` in the environment the home starts it with,
+    else `/var/tmp/agent-cadence-<uid>` (agent-cadence's TD-306, TD-2626: on a tmpfs `/tmp` the tree and its
+    `.venv` were the sessions' memory), and under the temp root for a run of an older pin or the precheck's
+    fallback (`tempfile.gettempdir()`, `TMPDIR` inherited) — these are the precheck roots — named by its exact prefix: `precheck-<sha7>-` for a
     `--commit` run, `precheck-<pr>-` for a `--pr` one — so the entry at the sha whose path is
-    `<temp root>/<prefix>*/head`, a session's own run on another PR or commit never matching — removes it
+    `<precheck root>/<prefix>*/head`, a session's own run on another PR or commit never matching — removes it
     with `git worktree remove --force`, removes any **empty** directory with that prefix (a kill between `mkdtemp` and the `worktree add`
     leaves one; a non-empty one the list does not name at the sha is a session's own run, left
     alone), and then runs

@@ -873,16 +873,24 @@ def precheck_pr_bound(root: str | Path, repo: str, now: datetime) -> None:
     _past_bound(root, repo, "precheck-pr", precheck_pr_run(repo), now)
 
 
+def precheck_roots() -> list[Path]:
+    """Where agent-cadence's precheck makes its clean worktree (its TD-306, this repo's TD-2626): `CADENCE_PRECHECK_DIR`
+    in the environment the home starts it with, else `/var/tmp/agent-cadence-<uid>`; then the temp root, where a pin
+    before TD-306 made it and where the precheck falls back."""
+    first = os.environ.get("CADENCE_PRECHECK_DIR") or f"/var/tmp/agent-cadence-{os.getuid()}"
+    return list(dict.fromkeys([Path(first), Path(tempfile.gettempdir())]))
+
+
 def drop_precheck_tree(root: str | Path, sha: str, prefix: str | None = None) -> None:
     """A killed run's worktree: the `git worktree list --porcelain` entry at `sha` whose path is
-    `<temp root>/<prefix>*/head` (`precheck-<sha7>-` for a `--commit` run), removed with `git worktree
-    remove --force`; any **empty** directory with that prefix removed (a kill between `mkdtemp` and the
+    `<precheck root>/<prefix>*/head` (`precheck_roots()`; `precheck-<sha7>-` for a `--commit` run), removed with
+    `git worktree remove --force`; any **empty** directory with that prefix removed (a kill between `mkdtemp` and the
     `worktree add` leaves one; a non-empty one the list does not name is a session's own run, left
     alone); then `git worktree prune`."""
     if not SHA_RE.match(sha):
         return
     prefix = prefix or f"precheck-{sha[:7]}-"
-    tmp = Path(tempfile.gettempdir())
+    roots = precheck_roots()
     listing, _ = _git(root, "worktree", "list", "--porcelain")
     for entry in (listing or "").split("\n\n"):
         fields = dict(line.split(" ", 1) for line in entry.splitlines() if " " in line)
@@ -890,14 +898,14 @@ def drop_precheck_tree(root: str | Path, sha: str, prefix: str | None = None) ->
         if (
             fields.get("HEAD") == sha
             and path.name == "head"
-            and path.parent.parent == tmp
+            and path.parent.parent in roots
             and path.parent.name.startswith(prefix)
         ):
             _git(root, "worktree", "remove", "--force", str(path))
             if not path.exists():
                 with suppress(OSError):
                     path.parent.rmdir()
-    for d in tmp.glob(f"{prefix}*"):
+    for d in (d for r in roots for d in r.glob(f"{prefix}*")):
         with suppress(OSError):
             if d.is_dir() and not any(d.iterdir()):
                 d.rmdir()
