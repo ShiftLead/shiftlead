@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2619",
+ "holder": null,
  "branch": "design-td-2619",
  "pr": 5197,
  "entered_at": "2026-12-04T00:34:06Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -172,6 +177,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T00:34:06Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check ready at 0bba26b46. Done when is met: each Not built item in \u00a77 phases 2 and 5 says untracked or dropped. Checked at the head: Agent._get's refusal that rpc_attach raises for a node's session; the /term refusal for a machine node and docker exec for a container node; the ao --skill line in every packaged role brief but fact-checker.md, none in entry.md or work.md; TD-057 and TD-019 archived with the words cited; README Run it installs from a clone; no machine node in kmaster's hosts.yml; test_synopses and test_ledger pass (129); merge-tree against origin/main 78e47532e is clean. 1 minor, not blocking, already raised by the earlier reads and still there: docs/ledger/TD-2619.md's Log says build-changing per round '1 then 0' in the design reviews; the review record (F6, F7, F8, F15) and board item 2026-12-03-7e4f2d7e give 4 then 0. The merge still waits on the person's answer (Blocked by: decision (paul)).",
+   "by": "ao-shiftlead-fact-check-td-2619",
+   "to": "merge",
+   "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2619",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:35:59Z",
+    "ended": "2026-12-04T00:38:19Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 852923,
+      "cache_write": 105691,
+      "input": 20,
+      "output": 8898,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6824
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:38:19Z"
   }
  ],
  "intent": null,
@@ -183,5 +229,10 @@
   "ao-shiftlead-fact-check-td-2619": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
