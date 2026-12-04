@@ -16,10 +16,23 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Design": "design",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "b1611153a051",
+  "ask": "Design ended as other, what next?",
+  "context": "Fact-check findings answered and pushed at 3139e04d (F150-F156 in docs/reviews/TD-2621.md: a list login whose tool the node lacks is told apart by the report's not_ready cards and named 'not installed on <node>: ao tools install, then Check again' in 4.9d, TD-2769, TD-2770; 4.2b says a pass keeps the last full read's tool cards and bounds the synopsis's minute; TD-2769 names applyLogin, login_rows.html, team_switched.html and team_skill.md A4; the four earlier minors fixed). Diff is docs only, rebased on main, doc-bound tests pass. The precheck is red only on tests outside the diff, under xdist load: run 1 a crashed worker in test_defs_history, runs 2 and 3 tests/test_mail.py::test_a_steer_is_an_ask_for_every_other_rule (its reply's entry gone after a zero-retention sweep), which passes 3/3 run alone. Needs a re-precheck or the flaky test fixed; the hold on board item 2026-12-03-9f329b48 stands.",
+  "answers": {
+   "Back to Design \u2014 a session takes it back to this stage": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-04T17:17:00Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -485,18 +498,7 @@
    "at": "2026-12-04T17:17:00Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Design ended as other, what next?",
-  "context": "Fact-check findings answered and pushed at 3139e04d (F150-F156 in docs/reviews/TD-2621.md: a list login whose tool the node lacks is told apart by the report's not_ready cards and named 'not installed on <node>: ao tools install, then Check again' in 4.9d, TD-2769, TD-2770; 4.2b says a pass keeps the last full read's tool cards and bounds the synopsis's minute; TD-2769 names applyLogin, login_rows.html, team_switched.html and team_skill.md A4; the four earlier minors fixed). Diff is docs only, rebased on main, doc-bound tests pass. The precheck is red only on tests outside the diff, under xdist load: run 1 a crashed worker in test_defs_history, runs 2 and 3 tests/test_mail.py::test_a_steer_is_an_ask_for_every_other_rule (its reply's entry gone after a zero-retention sweep), which passes 3/3 run alone. Needs a re-precheck or the flaky test fixed; the hold on board item 2026-12-03-9f329b48 stands.",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-04T17:17:00Z",
-  "nonce": "b1611153a051",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2621": {
