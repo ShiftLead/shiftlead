@@ -117,7 +117,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      an unanswered ask addressed to it, closed held otherwise, §4.9 *Scaling with the work*; a seat's ending is its own,
      and rule 3 is the only rule that fills one, save the replay of a seat whose run never started,
      *A lost brief* below) that is `exited` by a **natural exit** — `pane` true,
-     the tool left on its own — with **no declaration** (`out_of_work` and `restart_wanted` both
+     the tool left on its own, or a signal ended it (`ended.how: signal`, §4.2 *A session the machine ended*, a crash
+     to this rule, counted toward the ceiling as any crash, so a host short of memory cannot restart a member into it
+     without bound, TD-2641) — with **no declaration** (`out_of_work` and `restart_wanted` both
      absent), **no wrap-up asked** (`wrapup_at` and `wrapup_sent_at` empty), **no stop time
      passed**, **not gated** (§6 *Usage gate*: a paused profile is not restarted into a pause)
      and **not suspended** is restarted on the next tick — but not within `RESTART_SETTLE` (60 s)
