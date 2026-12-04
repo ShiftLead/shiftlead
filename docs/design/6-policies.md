@@ -3077,7 +3077,9 @@ teams:
   down across it — is counted and starts nothing: a team starts at a reset, never at an arbitrary hour. A member on a node
   whose link is down holds the start to the next tick, the same reset, however long the link stays
   down (a held reset is never counted late), and so does a tmux server that is not the unit's (§4.1,
-  TD-2514) where a record would be replayed live on this home: nothing is written until it is. A team with anything live at the
+  TD-2514) where a record would be replayed live on this home: nothing is written until it is. The held reset
+  keeps its why on the home's record (`schedule_next.held`: `link` or `tmux`; an older record's `true` reads as
+  `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
   reset counts as fired. One with no launch
   records — never started by a person on this home, or its cards forgotten, which deletes them —

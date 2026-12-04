@@ -150,8 +150,13 @@ class Tmux:
         env: dict[str, str],
         logfile: Path | None = None,
         grid: tuple[int, int] = GRID_DEFAULT,
+        *,
+        no_start: bool = False,
     ) -> None:
-        """Create a detached session. `remain-on-exit` and the run-log `pipe-pane` are chained into
+        """Create a detached session. With `no_start` the call runs under `tmux -N` and starts no server where none
+        answers (the installed home's unit's alone, design §4.1, TD-2514): `ServerRefused` then.
+
+        `remain-on-exit` and the run-log `pipe-pane` are chained into
         the same tmux invocation: a command that exits at once still leaves a dead pane (exit status
         readable) and the log has its first byte (design §9 invariant 3) — a second invocation
         would find the pane already gone.
@@ -190,7 +195,7 @@ class Tmux:
             logfile.parent.mkdir(parents=True, exist_ok=True)
             args += [";", "pipe-pane", "-t", f"={name}:", f"cat >> '{logfile}'"]
         try:
-            cp = self.run(*args, check=False)
+            cp = self.run(*(("-N",) if no_start else ()), *args, check=False)
         except subprocess.TimeoutExpired as e:
             # a chain that timed out may have made its session: one `-P` printed before the timeout is this call's
             # and is killed, and with no id printed nothing is, since a session of that name may be another's (TD-2153)
@@ -201,6 +206,8 @@ class Tmux:
             err = cp.stderr.strip() or cp.stdout.strip()
             if "duplicate session" in err:
                 raise DuplicateSession(err)
+            if no_start and ("no server running" in err or "error connecting" in err):
+                raise ServerRefused(f"tmux new-session {name}: {err}")  # nothing made: no server, and none started
             self._kill_made(cp.stdout)
             raise TmuxError(f"tmux new-session {name}: {err}")
 

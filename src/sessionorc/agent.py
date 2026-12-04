@@ -2686,10 +2686,14 @@ class HostAgent(
         self, dir: str, name: str, repo: str | None = None, host: str | None = None
     ) -> dict[str, Any]:
         """What §4.1's name rule would do to this name, without doing it: the New session form's
-        check as you type, and the note `ao new` prints (design §4.5a, TD-030 step 4)."""
+        check as you type, and the note `ao new` prints (design §4.5a, TD-030 step 4). `refused` carries the tmux
+        server's refusal while a start here would meet it (§4.1, TD-2514), so a team's start asks it before it
+        closes anything."""
         if host and host != self.host:
             raise RpcError(f"{host} is not this host ({self.host}): a name is checked on the host it would run on")
         verdict, _ = await self._name_verdict(Path(dir).expanduser(), repo, name)
+        if why := await asyncio.to_thread(self._server_refusal):
+            verdict = {**verdict, "refused": why}
         return verdict
 
     async def _name_verdict(
@@ -3063,17 +3067,29 @@ class HostAgent(
             log.warning("create %s: start hooks: %s", name, e)
             return ""
 
-    def _ensure_server(self) -> None:
+    def _ensure_server(self) -> bool:
         """The tmux server a start runs in (design §4.1). Where the home's tmux unit is installed, the unit's alone:
         none is started, so a create while the unit is down, or while a server outside it holds the default
-        socket, is refused with the reason (TD-2514); elsewhere one is started if none runs."""
+        socket, is refused with the reason (TD-2514); elsewhere one is started if none runs. True where the unit is
+        installed: the start's `new-session` then starts no server either (`no_start`)."""
         unit = self.tmux_unit_file
         if unit is None or not unit.exists():
             self.tmux.ensure_server()
-            return
+            return False
         if why := self._server_refusal():
             raise ServerRefused(why)
         self.tmux.ensure_server(start=False)
+        return True
+
+    def _new_session(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], **kw: Any) -> None:
+        """`_ensure_server`, then the session: where the unit is installed `new-session` runs under `tmux -N`, so a
+        unit's server gone between the two makes no server outside it, and the start is refused in the refusal's
+        words (§4.1, TD-2514)."""
+        installed = self._ensure_server()
+        try:
+            self.tmux.new_session(sid, cwd, argv, env, no_start=installed, **kw)
+        except ServerRefused as e:
+            raise ServerRefused(self._server_refusal() or str(e)) from None
 
     def _server_refusal(self) -> str | None:
         """Why a start here would be refused by `_ensure_server`, read and starting nothing (design §4.1,
@@ -3114,9 +3130,8 @@ class HostAgent(
         return why
 
     def _start(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], run_log: Path) -> None:
-        self._ensure_server()
         grid = settings_mod.terminal_grid(settings_mod.load())  # read at each start (§5, TD-1919)
-        self.tmux.new_session(sid, cwd, argv, env, logfile=run_log, grid=grid)  # log from the first byte (invariant 3)
+        self._new_session(sid, cwd, argv, env, logfile=run_log, grid=grid)  # log from the first byte (invariant 3)
         self._pane_cgroup(sid)
 
     def _kill_unrecorded_pane(self, sid: str) -> None:
@@ -4668,11 +4683,8 @@ class HostAgent(
         return await asyncio.to_thread(home_call(FLOW).checked, name, doc, version)
 
     def _start_tools(self, sid: str, cwd: Path, env: dict[str, str]) -> None:
-        self._ensure_server()
         grid = settings_mod.terminal_grid(settings_mod.load())  # pinned as a session is (§4.6, TD-1919)
-        self.tmux.new_session(
-            sid, cwd, None, env, grid=grid
-        )  # no logfile: a tools shell has no run log (§9 invariant 3)
+        self._new_session(sid, cwd, None, env, grid=grid)  # no logfile: a tools shell has no run log (§9 invariant 3)
         self._pane_cgroup(sid)
 
     async def rpc_transcript(

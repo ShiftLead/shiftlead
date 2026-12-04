@@ -11,6 +11,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from test_cli_teams import world  # noqa: F401 — `world` is a fixture
 
 from sessionorc import identity
 from sessionorc.client import AgentError, LocalClient
@@ -194,7 +195,21 @@ async def test_a_schedules_reset_under_a_refusal_waits_and_fires_once_the_unit_r
     await agent._schedules(now)
     rec = ts._rec_of(agent)
     assert replays.calls == [] and "schedule_fired" not in rec, "a refused start is no start"
-    assert rec["schedule_next"]["at"] == ts._iso(past) and rec["schedule_next"]["held"] is True
+    assert rec["schedule_next"]["at"] == ts._iso(past) and rec["schedule_next"]["held"] == "tmux"
+    # the wait's why reaches both surfaces in its own words, never a node's link (§6 *Schedule*, §4.5a starts note)
+    starts = agent._schedule_starts("g", {"start": "reset", "profile": "grind", "window": "week"}, now)
+    assert starts == {"at": ts._iso(past), "held": "tmux"}
+    from shiftlead import cli
+    from shiftlead.ui import uiconf
+
+    rule = {"start": "reset", "profile": "grind", "window": "week"}
+    assert cli._schedule_words({"schedule": rule, "starts": starts}).endswith(" (held for the tmux server's unit)")
+    monkeypatch.setattr(uiconf, "_read", {"person": {}, "migrate": [], "teams": {}})
+    uiconf.set_read({"teams": {"g": {"schedule": rule, "starts": starts}}})
+    assert uiconf.team_starts("g").endswith(" · held for the tmux server's unit")
+    rec["schedule_next"]["held"] = True  # a record written before the why: a link, as it was
+    assert agent._schedule_starts("g", rule, now)["held"] == "link"
+    rec["schedule_next"]["held"] = "tmux"
     assert "work_waiting" in rec, "rule 8's mark stays while nothing started"
     await agent._schedules(now + SCHEDULE_LATE + timedelta(minutes=5))
     assert replays.calls == [] and "schedule_fired" not in ts._rec_of(agent), "a held reset is never counted late"
@@ -258,3 +273,51 @@ async def test_the_tick_says_the_refusal_once_and_no_restart_line(agent, tmp_pat
         await agent._tick_refusal()
     assert any("the server is the unit's again" in r.getMessage() for r in caplog.records)
     await asyncio.to_thread(agent.tmux.kill_session, s.id)
+
+
+def test_a_persons_start_of_a_concluded_team_is_refused_before_it_closes_anything(world):  # noqa: F811
+    """Design §4.1 (TD-2514, review finding 3): a person's Start of a concluded team asks the refusal with the
+    names (`name_check`'s `refused`), so it is refused before the concluded sessions are closed, never after."""
+    from test_busy_seat_start import _seated, _team
+
+    from shiftlead import cli, teamrun
+    from shiftlead import teams as teams_mod
+
+    tmp_path, state = world
+    state["host"] = {"host": "local"}
+    _seated(tmp_path)
+    _team(state, members="idle", seat={"state": "exited"})
+    for s in state["sessions"]:
+        v = state["verdicts"].get(s["name"], {"name": s["name"], "verdict": "free"})
+        state["verdicts"][s["name"]] = {**v, "refused": REFUSED}
+    with pytest.raises(teams_mod.TeamError, match="was not started — nothing closed or created: the tmux server's"):
+        teamrun.start(cli.call_sync, cli._org_here(), "ao-grind", "kmaster")
+    assert not [m for m, _ in state["calls"] if m in ("close", "create", "relaunch")]
+    assert {s["state"] for s in state["sessions"] if s["name"] != "techlead-ao"} >= {"idle"}
+
+
+async def test_name_check_carries_the_refusal(agent, unit, tmp_path):
+    got = await agent.rpc_name_check(dir=str(tmp_path), name="n")
+    assert "outside its unit holds the default socket" in got["refused"] and got["verdict"] == "free"
+    agent.tmux_unit_file = tmp_path / "absent.service"
+    assert "refused" not in await agent.rpc_name_check(dir=str(tmp_path), name="n")
+
+
+async def test_a_server_gone_between_the_check_and_the_create_is_not_made_again(agent, unit, tmp_path, monkeypatch):
+    """Review finding 4: `new-session` runs under `tmux -N` where the unit is installed, so a unit's server that
+    ends between `_ensure_server` and the create makes no server outside it; the create is refused in the
+    refusal's words."""
+    read = agent.proc.cgroup
+    server = await asyncio.to_thread(agent.tmux.server_pid)
+    monkeypatch.setattr(agent.proc, "cgroup", lambda pid: UNIT_CGROUP if pid == server else read(pid))
+    ensure = agent._ensure_server
+
+    def then_gone() -> bool:
+        got = ensure()  # the unit's server answers the check…
+        agent.tmux.kill_server()  # …and is gone before the create
+        return got
+
+    monkeypatch.setattr(agent, "_ensure_server", then_gone)
+    with pytest.raises(Exception, match="shiftlead-tmux.service is installed and not running"):
+        await _create("raced", tmp_path)
+    assert await asyncio.to_thread(agent.tmux.server_pid) is None, "the create started a server outside the unit"

@@ -2933,7 +2933,9 @@ def _schedule_words(t: dict[str, Any]) -> str:
         when = datetime.fromisoformat(str(starts["at"]).replace("Z", "+00:00")).astimezone()
     except ValueError:
         return f"{head} — {starts['at']}"
-    held = " (held for a node's link)" if starts.get("held") else ""
+    # the wait's why (§6 *Schedule*, TD-2514), in the team card's words (`uiconf.held_words`; ui is an extra)
+    why = "the tmux server's unit" if starts.get("held") == "tmux" else "a node's link"
+    held = f" (held for {why})" if starts.get("held") else ""
     return f"{head} — {when:%a %H:%M}{held}"
 
 
@@ -7648,8 +7650,9 @@ def _unavailable(args: argparse.Namespace, e: AgentUnavailable) -> int:
 
 def _agent_start_line() -> str:
     """How a person starts a host agent that is down (design §4.8a *With no host agent to ask*, TD-2514): on an
-    installed home its user unit, never a second agent by hand beside it; elsewhere `shiftlead-agent serve`."""
-    if (service.UNIT_DIR / "shiftlead-agent.service").exists():
+    installed home its user unit, never a second agent by hand beside it; elsewhere — no unit, or a unit that
+    serves another home than this one's (a scratch or dev home on an installed machine) — `shiftlead-agent serve`."""
+    if service.unit_home("shiftlead-agent") == paths.home().resolve():
         return "systemctl --user start shiftlead-agent"
     return "shiftlead-agent serve"
 

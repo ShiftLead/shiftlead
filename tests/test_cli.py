@@ -2097,11 +2097,20 @@ def test_exit_three_says_restarted_when_one_answers_and_never_tells_a_session_to
     assert climod._run(args) == 3
     assert "start it with: shiftlead-agent serve" in capsys.readouterr().err
     # …and on an installed home, its user unit: never a second agent by hand beside the unit's (TD-2514)
+    from sessionorc import paths
+
     (tmp_path / "units").mkdir()
-    (tmp_path / "units" / "shiftlead-agent.service").write_text("[Service]\n")
+    unit = tmp_path / "units" / "shiftlead-agent.service"
+    unit.write_text(f"[Service]\nEnvironment=PATH=/usr/bin\nEnvironment=SHIFTLEAD_HOME={paths.home()}\n")
     assert climod._run(args) == 3
     err = capsys.readouterr().err
     assert "start it with: systemctl --user start shiftlead-agent" in err and "shiftlead-agent serve" not in err
+    # …but a unit that serves another home (the live one, beside this scratch home) is not this home's to start:
+    # its start would bring up the other home's agent (design §4.8a *its* unit)
+    unit.write_text("[Service]\nEnvironment=PATH=/usr/bin\n")  # no SHIFTLEAD_HOME: the default home's
+    assert climod._run(args) == 3
+    err = capsys.readouterr().err
+    assert "start it with: shiftlead-agent serve" in err and "systemctl" not in err
 
     # (d) TD-089: the variable is gone but a process above this one was started in a session's pane
     monkeypatch.setattr(climod, "_session_by_ancestry", lambda: "ao-x-1")

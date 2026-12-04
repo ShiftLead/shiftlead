@@ -3101,7 +3101,7 @@ class TickMixin:
             rec.pop("schedule_next", None)  # acted on below; the next reading names the next reset
         if due is None or _instant(rec.get("schedule_fired")) == due:
             return None
-        held = bool(nxt.get("held")) and due == upcoming  # a reset already held for a link is never late
+        held = bool(nxt.get("held")) and due == upcoming  # a reset already held (a link, the tmux server) is never late
         if now - due > SCHEDULE_LATE and not held:
             log.info("schedule: %s's reset %s passed %s ago: counted, nothing started", team, _iso_of(due), now - due)
             rec["schedule_fired"] = _iso_of(due)
@@ -3109,10 +3109,12 @@ class TickMixin:
         return due
 
     def _schedule_fired(self, which: dict[str, str], rec: dict[str, Any], due: datetime, how: str) -> None:
-        """What a start at the reset leaves on the team's host record: `started`, `left` or `wait` (a link down)."""
-        if how == "wait":
-            # held for a link: the same reset, next tick, however long the link stays down
-            rec["schedule_next"] = {**which, "at": _iso_of(due), "held": True}
+        """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait — `wait` (a
+        member's node link down) or `wait-tmux` (the tmux server's refusal, §4.1, TD-2514)."""
+        if how in ("wait", "wait-tmux"):
+            # held, with its why: the same reset, next tick, however long the link stays down or the server is not
+            # the unit's; `held` names which, for the starts note (§6 *Schedule*; an older record's `true` is a link)
+            rec["schedule_next"] = {**which, "at": _iso_of(due), "held": "tmux" if how == "wait-tmux" else "link"}
             return
         rec["schedule_fired"] = _iso_of(due)
         if how == "started":
@@ -3121,7 +3123,8 @@ class TickMixin:
     async def _schedule_start(self, team: str, records: list[Session], now: datetime, due: str) -> str:
         """The start at a reset: `started` when records were replayed, `left` when there was nothing to
         start (a live team, one a person stopped, no launch record), `wait` while a member's node link is
-        down (the reset is tried again on the next tick)."""
+        down, `wait-tmux` while the tmux server would refuse its starts here (§4.1, TD-2514) — either wait tries the
+        reset again on the next tick."""
         if work_mod.team_wound_down(records) is None:
             log.info("schedule: %s at the reset %s is live or stopped: left alone", team, due)
             return "left"
@@ -3135,7 +3138,7 @@ class TickMixin:
             return "wait"
         if await self._team_refused(replays):
             # held as for a link: the same reset, next tick, never counted late, nothing written (§4.1, TD-2514)
-            return "wait"
+            return "wait-tmux"
         at = now_iso()
         about = {"start": at, "of": len(replays)}
         log.info("schedule: starting %s at the reset %s (%d records)", team, due, len(replays))
