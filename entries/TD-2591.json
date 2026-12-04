@@ -2,22 +2,29 @@
  "id": "TD-2591",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2591",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2591",
  "pr": 5330,
- "entered_at": "2026-12-04T16:45:07Z",
+ "entered_at": "2026-12-04T16:48:13Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "df1d5efbf10a4e6cf68b195ee9dec2760982e82e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T16:45:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at df1d5efb. The setting, its validation, the default, the write on tick/Save/hand edit/missing file, the page and doctor check follow the entry. One thing must change. 1 (blocking). Every host agent writes the user's real, shared slot directory, scratch homes included. suites.slot_dir() is CADENCE_SUITE_DIR else ~/.cache/agent-cadence/suites, whatever SHIFTLEAD_HOME is, and _suites_keep runs on every agent's every tick and on a scratch home's Save. scripts/look_home.py child_env (the prescribed way to look at a UI change) sets neither CADENCE_SUITE_DIR nor HOME; only the pytest controller (tests/conftest.py) isolates it. So any scratch agent writes its own default or its scratch setting over the machine's limit: with the live setting at 1 or 4, the two agents rewrite the file against each other each tick, a Save in a scratch Settings page changes how many real suites run, and the last value stays until the live agent's next tick. It looks to have happened already: the live limit file was written 2026-12-04 09:13:13 -0700, 49 s before this PR's first commit, while the live agent has no suites check. Cure: an agent on a non-default SHIFTLEAD_HOME writes the file only where CADENCE_SUITE_DIR is named (or look_home and the other scratch-home runs name one under the home, but a hand-run scratch serve stays exposed that way), with a test that fails today and the design saying which home writes. 2 (non-blocking). \u00a76 Suites at once says a second slot refused for memory is said 'with the numbers' by the wait line and the Settings page. The page and doctor line (suites.line, suites_card) show only holders and waiters; the wait file carries no reason. So '2 at once, running 1, waiting 1' goes unexplained, while the \u00a76 note now calls the page built. Build it, or record it as unbuilt (design note and an entry). 3 (non-blocking). The entry's Fix names 'the repo's row' (main waits for a suite slot). It is not in this PR; open #5327 (TD-2590) builds it. The archive log and PR body do not say it was left there.",
+   "by": "ao-shiftlead-review-td-2591",
+   "to": "build",
+   "head": "df1d5efbf10a4e6cf68b195ee9dec2760982e82e",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2591",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T16:46:29Z",
+    "ended": "2026-12-04T16:48:13Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 642971,
+      "cache_write": 100826,
+      "input": 16,
+      "output": 6639,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5983
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T16:48:13Z"
   }
  ],
  "intent": null,
