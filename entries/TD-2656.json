@@ -2,23 +2,30 @@
  "id": "TD-2656",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2656",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2656",
  "pr": 5280,
- "entered_at": "2026-12-04T09:20:18Z",
+ "entered_at": "2026-12-04T09:24:29Z",
  "counts": {
   "design:no-design-needed": 1,
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f8b9a91d527f1886ac85425c9cce13ef10f9e35a",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -81,6 +88,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:20:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f8b9a91d527f1886ac85425c9cce13ef10f9e35a. Ready: ledger-only archive. The \u00a74.4 precheck-fail passage matches witness.precheck_fails/description_tests, reports.precheck_statuses asks for the description, #5226 is on main and postdates the audit commit; witness description/precheck tests 28 passed, ledger check 0 errors. Non-blocking finding: TD-2817 (open, grinder build) asks for exactly this archive and the PR leaves it open; after merge its Done when is already met, so archive it here or in a follow-up, naming #5226.",
+   "by": "ao-shiftlead-review-td-2656",
+   "to": "protected-read",
+   "head": "f8b9a91d527f1886ac85425c9cce13ef10f9e35a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2656",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:23:03Z",
+    "ended": "2026-12-04T09:24:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 213684,
+      "cache_write": 63035,
+      "input": 8,
+      "output": 2712,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.322
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:24:29Z"
   }
  ],
  "intent": null,
