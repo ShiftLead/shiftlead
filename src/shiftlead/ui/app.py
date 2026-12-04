@@ -320,6 +320,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _shot_on_host,  # noqa: F401
     _shot_on_origin,  # noqa: F401
     _shot_seen,  # noqa: F401
+    _stuck_job_words,  # noqa: F401
     _stuck_reason,  # noqa: F401
     _stuck_team_words,  # noqa: F401
     _stuck_text,  # noqa: F401
