@@ -515,7 +515,7 @@ async def test_a_row_whose_hold_ends_while_a_page_is_visible_is_not_told_then_or
         await _pass(agent, t0 + timedelta(seconds=61))
         await _pass(agent, t0 + timedelta(minutes=4))
         assert sent == []
-        # once nobody looks for longer than NOTIFY_WATCHED, a new row is told
+        # once nobody looks for longer than notify.WATCHED, a new row is told
         s.state, s.pending = "idle", None
         await _pass(agent, t0 + timedelta(minutes=5))
         t1 = t0 + timedelta(minutes=6)
@@ -642,7 +642,7 @@ async def test_a_dismissed_restart_row_and_a_handed_entrys_blocked_outcome(agent
 
 
 async def test_an_ask_withdrawn_inside_the_hold_is_never_told(agent, sent, tmp_path):
-    """§4.10 *Withdrawing a question* (TD-1382): an `ask` its sender withdrew inside `NOTIFY_HOLD` is
+    """§4.10 *Withdrawing a question* (TD-1382): an `ask` its sender withdrew inside `notify.HOLD` is
     closed, so its row is gone and nothing is sent, then or later."""
     _on(link="")
     t0 = datetime.now(UTC)
