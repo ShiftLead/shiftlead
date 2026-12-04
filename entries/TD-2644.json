@@ -16,10 +16,29 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Try the merge again": {
+   "merge": true
+  },
+  "Back to Fact-check": "fact-check",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "e07a5f9967f5",
+  "ask": "The merge of this entry needs you, what next?",
+  "context": "The merge gate gave no reading for an hour:   gh pr checkout 5241 && git fetch origin main && git merge origin/main.",
+  "answers": {
+   "Try the merge again \u2014 the home runs the gate and merges": {
+    "merge": true
+   },
+   "Back to Fact-check \u2014 a session starts this stage again": "fact-check",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-04T09:03:07Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -697,21 +716,7 @@
    "at": "2026-12-04T09:03:07Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "The merge of this entry needs you, what next?",
-  "context": "The merge gate gave no reading for an hour:   gh pr checkout 5241 && git fetch origin main && git merge origin/main.",
-  "answers": {
-   "Try the merge again \u2014 the home runs the gate and merges": {
-    "merge": true
-   },
-   "Back to Fact-check \u2014 a session starts this stage again": "fact-check",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-04T09:03:07Z",
-  "nonce": "e07a5f9967f5",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2644": {
