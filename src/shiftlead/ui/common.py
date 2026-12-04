@@ -1191,13 +1191,16 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     (the Controllers tick, TD-269), its member lines by name and role, and why a member cannot be
     started from the form now — "" when the team is running (§4.9 *A member started from the form*,
     TD-1167; `/api/team_line` fills the form from one line). A definition that cannot be read leaves
-    the picker at *none*, as the strip notes it."""
+    the picker at *none*, as the strip notes it. After the cut-over every switched team is listed too (§4.9d *The
+    pages' display readings know a switched team*, TD-2584), on its setting's repo: one only `settings.yml` holds
+    has no roles, member lines or manager here, so its Role is `plain` alone."""
     org, _notes = org_here()
     here = host_name()
+    said = uiconf.switched_teams()
     out = []
     for t in org.teams.values():
         host = t.host or here
-        dirs = [str(path)] if (path := org.checkout(t.repo, host)) else []
+        dirs = [str(path)] if (path := org.checkout(said.get(t.name) or t.repo, host)) else []
         mid = teams.manager_id(org, t, host, here)
         out.append(
             {
@@ -1210,6 +1213,12 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "not_running": teamrun.not_running(t, sessions),
             }
         )
+    for name, repo in said.items():
+        if name not in org.teams:
+            dirs = [str(path)] if (path := org.checkout(repo, here)) else []
+            out.append(
+                {"name": name, "host": here, "dirs": dirs, "roles": [], "manager": "", "lines": [], "not_running": ""}
+            )
     return out
 
 

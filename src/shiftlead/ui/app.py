@@ -4399,7 +4399,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             else:
                 why_key = "card"
             org, _notes = await asyncio.to_thread(org_here)
-            team = repo_teams(org, host_name()).get(root, "")
+            # a switched team services its setting's repo with no file defining it (§4.9d, TD-2584): after the
+            # cut-over the press starts on it, `plain` and with no controller where no definition names it
+            said = uiconf.switched_teams()
+            team = repo_teams(org, host_name(), said).get(root, "")
             role = await asyncio.to_thread(entry_role, org, team, type_)
             manager, ledger, cfg_why = "", repoconfig.DEFAULT_LEDGER, ""
             try:
@@ -4438,9 +4441,9 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 url = ledger_start_form(root, name, lane, team, role_, manager, prompt, why)
                 return JSONResponse({"ok": False, "form": url, "why": why})
 
-            if t is None:  # the form's *Interactive*, not `plain`: a role pick there is a team's
+            if t is None and team not in said:  # the form's *Interactive*, not `plain`: a role pick there is a team's
                 return form(f"no team services {repo}: pick one, or start the session with no team", "")
-            if (t.host or host_name()) != host_name():
+            if t is not None and (t.host or host_name()) != host_name():
                 return form(f"{team} runs on {t.host}: this press does not cross the link")
             if cfg is None:
                 return form(cfg_why)

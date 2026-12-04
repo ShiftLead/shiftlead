@@ -1,7 +1,8 @@
 """TD-2584, design §4.9d *The pages' display readings know a switched team*: the Queue's team chips, the team its
 **Teams** picks filter a repo's rows by, and the Repo page's teams read every switched team from the settings read,
-a file defining it or not. The org the pages act on stays the definitions' (`org_here`), so no press, Settings save or
-Sessions rollup reads a team only `settings.yml` holds."""
+a file defining it or not, and so do the start-on-work row's **Start session** and New session's **Team** picker. The
+org the pages act on stays the definitions' (`org_here`), so no Settings save or Sessions rollup reads a team only
+`settings.yml` holds as defined."""
 
 from __future__ import annotations
 
@@ -101,3 +102,77 @@ def test_the_settings_teams_save_still_refuses_on_work_for_a_switched_team(world
     monkeypatch.setattr(fleet, "handle", lambda m, p: dict(answer) if m == "settings" else handle(m, p))
     got = TestClient(ui.create_app()).post("/api/settings/teams", json={"team": "lb-grind", "on_work": "ask"})
     assert got.status_code == 400 and "switched" in got.text, got.text
+
+
+# -- review of #5363 (changes-wanted at b74d1f440): each reader changed is held through its page ---------------------
+
+SAM = {"cut_over": "2026-11-28", "switched_teams": {"sam-grind": "samscrape"}}
+
+
+def _switched_world(tmp_path, monkeypatch, answer=SAM, **kw):
+    """`test_ui_inbox_ledger`'s samscrape with no team defined in `org.yml` and, after the cut-over, `sam-grind` held
+    by `settings.yml` alone on it: the host agent's `settings` answer names it switched."""
+    from test_ui_inbox_ledger import _start_world
+
+    from shiftlead.ui import app as ui
+
+    repo, c, created = _start_world(tmp_path, monkeypatch, team=False, **kw)
+    if answer.get("cut_over"):
+        (tmp_path / "home" / "settings.yml").write_text(
+            yaml.safe_dump({"cut_over": answer["cut_over"], "teams": {"sam-grind": {"repo": "samscrape"}}})
+        )
+    base = ui.LocalClient
+
+    class Fake(base):
+        async def call(self, method, **kw):
+            return dict(answer) if method == "settings" else await super().call(method, **kw)
+
+    monkeypatch.setattr(ui, "LocalClient", Fake)
+    uiconf.set_read(dict(answer))
+    return repo, c, created
+
+
+def test_a_queue_cards_ledger_row_stands_under_the_switched_team(tmp_path, monkeypatch):
+    """`Readings.ledger_view`'s team per repo: the ledger row a Queue card draws carries the switched team's badge,
+    which the **Teams** picks filter by, not *No team*."""
+    from test_queue_start import _q
+
+    _r, c, _created = _switched_world(tmp_path, monkeypatch, queue=_q(), inbox=[])
+    html = c.get("/queue").text
+    badges = re.findall(r'<button class="badge team" data-team="([^"]*)"', html)
+    assert badges and set(badges) == {"sam-grind"}, badges
+
+
+def test_the_repo_page_names_the_switched_team(tmp_path, monkeypatch):
+    """The Repo page's `named`: a repo only a settings team services says it is serviced by that team."""
+    _r, c, _created = _switched_world(tmp_path, monkeypatch)
+    html = c.get("/repo/samscrape").text
+    assert "no team services this repo" not in html and "sam-grind" in html, html[:2000]
+
+
+def test_start_session_starts_on_the_switched_team_with_no_definition(tmp_path, monkeypatch):
+    """The start-on-work row (`/api/ledger/start`): after the cut-over a repo only a settings team services starts the
+    person's session on that team — `plain`, no definition giving a role or a manager — not the form's *no team*."""
+    repo, c, created = _switched_world(tmp_path, monkeypatch)
+    r = c.post("/api/ledger/start", json={"repo": "samscrape", "id": "TD-9"})
+    assert r.status_code == 200 and r.json().get("ok") is True, r.text
+    (kw,) = created
+    assert kw["team"] == "sam-grind" and kw["role"] == "plain" and kw["controllers"] == []
+    assert kw["dir"] == str(repo.resolve()) and kw["lane"] == ["TD-9"]
+
+
+def test_before_the_cut_over_start_session_still_lands_on_the_form(tmp_path, monkeypatch):
+    _r, c, created = _switched_world(tmp_path, monkeypatch, answer={"switched_teams": SAM["switched_teams"]})
+    r = c.post("/api/ledger/start", json={"repo": "samscrape", "id": "TD-9"})
+    assert r.json()["why"].startswith("no team services samscrape") and created == []
+
+
+def test_new_sessions_team_picker_lists_the_switched_team(tmp_path, monkeypatch):
+    """`teams_for_form`: the form a refused press lands on can pick the switched team, on its repo's checkout."""
+    from shiftlead.ui.common import teams_for_form
+
+    repo, _c, _created = _switched_world(tmp_path, monkeypatch)
+    got = {t["name"]: t for t in teams_for_form([])}
+    assert got["sam-grind"]["dirs"] == [str(repo.resolve())] and got["sam-grind"]["roles"] == []
+    uiconf.set_read({})
+    assert "sam-grind" not in {t["name"] for t in teams_for_form([])}
