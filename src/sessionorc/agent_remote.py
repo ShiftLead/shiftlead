@@ -123,6 +123,11 @@ class RemoteMixin:
             # a checkout's files are read by a caller at the home, for a team start there (4b.3);
             # a node — a person or a session on it — never reads another host's files through here
             return {"id": 0, "error": f"{rpc} is not served to a call from {host}: ask at the home (design §4.4a)"}
+        if rpc not in modes.FORWARDED:
+            # an allow list (TD-2581): what a node serves itself, or never sends, read here would read or act on the
+            # home's records through a door the design does not open — and a method added later stays shut until listed
+            why = "a node serves it itself, or not at all"
+            return {"id": 0, "error": f"{rpc} is not served to a call from {host}: {why} (design §4.4a)"}
         p = naming.readdress(dict(params.get("params") or {}), lambda a: self._from_host(a, host))
         if rpc == "set_controllers":
             for key in ("add", "remove"):

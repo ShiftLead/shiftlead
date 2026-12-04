@@ -202,6 +202,97 @@ HOME_ONLY = frozenset(
         "builtins_node_cannot",
     }
 )
+# What the home serves to a call a node forwards (§4.4a *A node forwards; the home answers*, TD-2581): an allow list,
+# so a method added later is refused over the link until it is listed here. It is exactly what `offline_refusal` refuses
+# to someone at a node, which the node forwards while its link is up, and every `wait` (`BLOCKING`), less `HOME_ONLY`;
+# `tests/test_modes.py` reads the list against the methods. What is not here a node serves itself (its reads, `seen`,
+# `hook`, a person's act on its own sessions) or never sends, so one forwarded anyway is refused at the home: it
+# would read the home's records, or act on them, through a door the design does not open.
+FORWARDED = frozenset(
+    {
+        # the mailbox
+        "msg",
+        "pass_up",
+        "msg_withdraw",
+        "inbox",
+        "thread",
+        "pr_reads",
+        "inbox_delete",
+        "inbox_snooze",
+        "inbox_hand",
+        "inbox_pause",
+        "inbox_resume",
+        "inbox_go_with_it",
+        "inbox_not_clear",
+        # reports
+        "progress",
+        "finding",
+        "doing",
+        # the readings, and the blocking calls
+        "repos",
+        "doing_log",
+        "queue",
+        "shape",
+        "seats",
+        "pr_wait",
+        "briefs",
+        "stage_show",
+        "flows",
+        "flow_check",
+        "team_show",
+        "builtins_show",
+        "wait",
+        # home-owned edits (`witness_press` is `HOME_ONLY`)
+        "set_controllers",
+        "set_grants",
+        "set_stop",
+        "set_start",
+        "set_mode",
+        "keep",
+        "suspend",
+        "identity_log",
+        "promote",
+        "set_settings",
+        "set_reach",
+        "entry_add",
+        "board_reply_hand",
+        "ledger_decide",
+        "ledger_lift_reply",
+        "clear_work",
+        "work_start",
+        "clear_mark",
+        "commit_defs",
+        "restart",
+        "relaunch",
+        "notify_test",
+        "ci_rerun",
+        "brief_save",
+        "flow_save",
+        "team_set",
+        "team_new",
+        "team_delete",
+        "team_switch",
+        "team_mark",
+        "builtins_new",
+        "builtins_delete",
+        "builtins_set",
+        "repo_builtins",
+        # ids, stages, the rank
+        "td_next",
+        "td_take",
+        "stage_end",
+        "rank_move",
+        # a session's acts on another session, its `create`, and its `decide` (refused at the home too, TD-119)
+        "send",
+        "keys",
+        "kill",
+        "close",
+        "remove",
+        "create",
+        "decide",
+        "mark_wind_down",
+    }
+)
 
 
 def offline_refusal(

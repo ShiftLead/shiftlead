@@ -269,3 +269,24 @@ def test_the_designs_table_refuses_a_wait_offline():
     assert "`wait`" not in reads
     (row,) = [r for r in rows if r.startswith("| `wait`")]
     assert "refused offline" in row
+
+
+@pytest.mark.unit
+def test_what_the_home_serves_to_a_node_is_exactly_what_a_node_forwards():
+    """TD-2581 (§4.4a *A node forwards; the home answers*): `modes.FORWARDED` is an allow list, read here against the
+    agent's methods. A node forwards a call `offline_refusal` refuses to anyone at the node — a person, a session on
+    itself, a session on another — and every `wait`; the home serves those, less `HOME_ONLY`, and nothing else. A
+    method added to a set `offline_refusal` reads, or a new `wait`, fails here until it is listed, and so is refused
+    over the link until then; a listed method that is no RPC, or that a node never forwards, fails too."""
+    methods = {n.removeprefix("rpc_") for n in dir(HostAgent) if n.startswith("rpc_")}
+    forwarded = set(modes.BLOCKING)
+    for name in methods:
+        for caller, params in ((None, {"id": "o"}), ("ao-s", {"id": "ao-s"}), ("ao-s", {"id": "o"}), ("ao-s", {})):
+            if modes.offline_refusal(name, caller, params, host="laptop", home="kmaster", records={}):
+                forwarded.add(name)
+    assert methods >= modes.FORWARDED, sorted(modes.FORWARDED - methods)
+    assert not modes.FORWARDED & modes.HOME_ONLY
+    assert sorted(forwarded - modes.HOME_ONLY - modes.FORWARDED) == [], "forwarded by a node, refused at the home"
+    assert sorted(modes.FORWARDED - forwarded) == [], "listed, but a node never forwards it"
+    # what a node serves itself is never served to it at the home
+    assert not {"get", "list", "tail", "explain", "seen", "hook", "ping", "log_tail", "transcript"} & modes.FORWARDED
