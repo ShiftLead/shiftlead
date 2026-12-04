@@ -2,19 +2,20 @@
  "id": "TD-2621",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2621",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2621",
  "pr": 5215,
- "entered_at": "2026-12-04T13:33:58Z",
+ "entered_at": "2026-12-04T15:40:46Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 2,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "bae77e7ccd847562cb9dbf63819da580652d505e",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "bae77e7ccd847562cb9dbf63819da580652d505e",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -343,6 +349,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T15:35:59Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Fact-check at bae77e7c: changes wanted, 3 findings, 1 blocking. Read by refs, no tests run. The code claims in the design and builds that I sampled hold (routing before handlers, rpc_login_add's shell, login_rows, DISK_ACTS, node_logins' folder, the switch-over's pin sites). 1 (blocking). A list login whose tool is not found on the node gets a false cure. \u00a74.9d (A team on a node; A team that cannot run says why) and TD-2769/TD-2770 treat every list login the report lacks as \"not on <node>: add it there on Tools (+ Add login, or ao host up)\". But a host's tools read drops such a login: tools.read puts only installed tools in `tools`, and _login_tree does `if card is None: continue`. So a login in the node's logins.yml is absent from the report whenever its tool is not found there. containers.node_logins provisions every listed login (team lists and the repo's set) with no check that the tool is installed. Both named cures then fail: + Add login is refused (\"is a login on this host already\", logins.name_taken) and ao host up skips an entry it has. The real cure, installing the tool in the node's shell, is never named, and the node's section does not draw the login or its pin. Change: say how the home tells this case apart (the report's not_ready cards, or the report carrying such logins) and what the band and line say (the tool is not installed on <node>: ao tools install in its shell, then Check again), with a Done-when line in TD-2769/TD-2770. 2 (minor). \u00a74.2b A node's logins says of provisioning's write that the node \"sees it at its next pass's full read or its start\". The 60 s pass is tools.repoll, not a full read (agent.py _tools_poll reads in full only when the node's own write dropped the kept read). repoll does re-read logins.yml but keeps the last full read's tool cards, so a tool installed in the node's shell is not seen by any pass, only by Check again, a write or a restart. Reword, and bound the synopsis's \"a cure on the node lifts it within a minute\" accordingly. 3 (minor). TD-2769 misses sites that say the home reads no node's logins: ui/static/app.js applyLogin (the + New pick on another host hides every listed option and shows only the typed one, so changing login_options and new.html alone does not list a node's logins), ui/templates/login_rows.html (the band row's \"<where>not read here\"), and team_skill.md A4 (\"For a team on a node the home does not read the node's logins ... nothing is checked here\"), which no build names. The earlier reads' four minor findings still stand at this head (TD-2770's \"account None\" state is name_account in tools.py _login_tree; ao login add in a node's own shell makes a folder outside /shiftlead; the Sign in ending where signing in cannot suffice; rows F147-F149 name a review the table lacks); not counted here. The PR body's hold on board item 2026-12-03-9f329b48 stands.",
+   "by": "ao-shiftlead-fact-check-td-2621",
+   "to": "design",
+   "head": "bae77e7ccd847562cb9dbf63819da580652d505e",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2621",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T15:37:24Z",
+    "ended": "2026-12-04T15:40:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1903148,
+      "cache_write": 186215,
+      "input": 30,
+      "output": 22434,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3499
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T15:40:46Z"
   }
  ],
  "intent": null,
