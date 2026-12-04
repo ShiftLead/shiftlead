@@ -2,19 +2,20 @@
  "id": "TD-2655",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2655",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2655",
  "pr": 5275,
- "entered_at": "2026-12-04T10:23:25Z",
+ "entered_at": "2026-12-04T10:25:12Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "5bfb37e89bee9736ee4c1049fe0c2468b53ee956",
+   "head": "bc516fb9ba5f08b4b53ca9454488fadb70305f72",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +356,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T10:23:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at bc516fb9b. Read every mention of the switch in the design at the head: in \u00a74.5a the Held/Live row, the bar's row, gone \u2014 refresh and the promote line's 'at once in Live' clause all carry 'designed, not built, TD-2197', and in \u00a74.5 screen 12 so do the Held or Live passage and each clause outside it that names Live, the bar's \u25cf connected / not connected words or its inner role=status; no other design file names the switch. The code bears out what the marks say the page does today: queue.html's #qbar is itself role=status with Refresh inside and reads '\u25cf live \u00b7 up to date', app.js writes '\u25cf live' / 'not live' and 'the order changed \u2014 Refresh first', and there is no ao.qlive, switch, or bar-held/bar-live help. Both findings of my earlier read are fixed (the promote line's clause; the Held/Live row now names 'Queue page: the bar, Refresh'). TD-2197's Log lists all three groups of marks for its PR to drop, matching its Fix items 2 and 5. Merges cleanly onto main 6f51d3534; cadence/precheck green on the head. No new findings; I agree with the first read's note that the promote line itself is unbuilt and is TD-2645's to mark (#5250), not this entry's.",
+   "by": "ao-shiftlead-second-read-td-2655",
+   "to": "fact-check",
+   "head": "bc516fb9ba5f08b4b53ca9454488fadb70305f72",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2655",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T10:23:58Z",
+    "ended": "2026-12-04T10:25:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 21236,
+      "cache_write": 38303,
+      "input": 2,
+      "output": 566,
+      "turns": 1,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7996
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 7908,
+      "cache_read": 1058933,
+      "cache_write": 106665,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7937
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T10:25:12Z"
   }
  ],
  "intent": null,
