@@ -2744,6 +2744,13 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   - **Where the person sees it.** The Settings page's **Hosts** section: *suites at once*, the number, the default and
     what it came from, and the holders and waiters as they stand, and `ao doctor` the same line; a repo's row says
     *main waits for a suite slot* in place of *prechecking*. A suite's own wait is on its terminal or its log.
+  - **Who the killer takes** (TD-2625). The bound makes a full unit rarer; it does not decide who dies when the unit
+    still fills. A test worker and a claude session weigh about the same to the kernel's OOM killer (~250–290 MB each),
+    so a suite's processes ask to go first: this repo's pytest raises its own `/proc/self/oom_score_adj` to 1000 at
+    `pytest_configure`, in the controller and in each xdist worker, whatever the run's size, and what they start
+    inherits it; agent-cadence's precheck does the same for the command it runs (its own entry). Raising needs no
+    privilege; a write that fails (another system, no `/proc`) is ignored. Nothing lowers a session's. A worker the
+    killer takes fails its run, which is run again; a session it takes loses its conversation.
   - **Not here.** Weights per repo, an order or a priority among waiters, other repos' runs by hand, a limit across
     two users, and the suites of a container with its own home (the contractmatch node), which are counted in its own
     directory and beside the host's. A host with no room for one more session (TD-2512) and who sets the units' memory
