@@ -2,22 +2,29 @@
  "id": "TD-2619",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2619",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2619",
  "pr": 5197,
- "entered_at": "2026-12-04T00:28:07Z",
+ "entered_at": "2026-12-04T00:30:58Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -77,6 +84,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T00:28:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready at 0bba26b46. Done when is met: every Not built item in \u00a77 phases 2 and 5 says untracked or dropped; rpc_attach's node refusal, the packaged briefs' ao --skill lines and Add entry sending no role brief bear the text out. 1 minor, not blocking: docs/ledger/TD-2619.md's Log line 'Rounds ended by the stop rule' says 'build-changing per round: 1 then 0 in the design reviews' while naming Fable 3 + Sonnet 1 in round 1; the review record's table and board item 2026-12-03-7e4f2d7e say 4 then 0. The merge still waits on the person's answer to that item.",
+   "by": "ao-shiftlead-first-read-td-2619",
+   "to": "second-read",
+   "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2619",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:29:07Z",
+    "ended": "2026-12-04T00:30:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 814581,
+      "cache_write": 95785,
+      "input": 20,
+      "output": 10709,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6532
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:30:58Z"
   }
  ],
  "intent": null,
