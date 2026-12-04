@@ -215,3 +215,69 @@ async def test_the_sessions_page_in_a_session_leaves_its_mail_unread(agent, tmp_
     assert page.status_code == 200 and 'id="whonote"' in page.text
     assert [e.read_at for e in s.inbox] == [None] and s.doorbell_held == "2026-12-03T00:00:00+00:00"
     assert "look at TD-1" not in page.text
+
+
+@pytest.mark.integration
+async def test_the_persons_own_shell_draws_the_persons_mail(agent, tmp_path, monkeypatch):
+    """A UI run in the person's own shell, under `enforce` (TD-2536): `whoami` says it is the person, so no banner,
+    and its reads of the person inbox name `person`, which that shell reads as the person does (§4.8 *The person's
+    own shell is the person*), marking nothing. `/` and the Inbox draw the person's mail; the shell's own `inbox`
+    with no id is still its own."""
+    from sessionorc.models import PERSON
+    from shiftlead.ui import app as uiapp
+
+    async with LocalClient() as me:
+        shell = (await me.call("create", name="sh", dir=str(tmp_path), adapter="shell", argv=["bash", "--norc"]))["id"]
+        w = {"name": "w", "dir": str(tmp_path), "adapter": "agentshell", "argv": ["bash", "--norc"]}
+        sid = (await me.call("create", **w))["id"]
+    from sessionorc import mail
+
+    assert mail.person_shell(agent.sessions[shell])
+    async with LocalClient(caller=sid) as w:
+        await w.call("msg", to=PERSON, text="look at TD-7", kind="ask")
+    assert [e.read_at for e in agent.person_inbox] == [None]
+    # the RPC itself: `person` named from the shell is the person inbox; no id is the shell's own
+    assert (await agent.rpc_inbox(id=PERSON, caller=shell))["id"] == PERSON
+    assert (await agent.rpc_inbox(caller=shell))["id"] != PERSON
+    assert [e.read_at for e in agent.person_inbox] == [None]
+    agent.identity_mode = "enforce"
+
+    async def channel(*a, **k):
+        return identity.Channel("session", session=shell, signal="ancestry")
+
+    monkeypatch.setattr(agent, "_id_channel", channel)
+    app = uiapp.create_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ui") as c:
+        home, inbox = await c.get("/"), await c.get("/inbox")
+    assert home.status_code == inbox.status_code == 200
+    assert 'id="whonote"' not in home.text and 'id="whonote"' not in inbox.text
+    assert "look at TD-7" in inbox.text
+    assert [e.read_at for e in agent.person_inbox] == [None]
+
+
+@pytest.mark.integration
+async def test_an_answer_pressed_in_a_session_never_reads_its_mail(agent, tmp_path, monkeypatch):
+    """The Inbox's suggested-answer lookup names `person` (TD-2536): a UI the host agent classes as a session that
+    is not the person's own shell is refused it, so a pick naming an entry of that session's own inbox is not looked
+    up there, marks nothing read, and sends nothing."""
+    from shiftlead.ui import app as uiapp
+
+    async with LocalClient() as me:
+        w = {"name": "w", "dir": str(tmp_path), "adapter": "agentshell", "argv": ["bash", "--norc"]}
+        sid = (await me.call("create", **w))["id"]
+        other = (await me.call("create", name="x", dir=str(tmp_path), adapter="shell", argv=["bash", "--norc"]))["id"]
+        agent.sessions[sid].controllers = [other]
+        await me.call("msg", to=sid, text="go?", kind="ask", answers=["Go — I'll go", "Stop — I'll stop"])
+    s = agent.sessions[sid]
+    ref = s.inbox[0].id
+    agent.identity_mode = "enforce"
+
+    async def channel(*a, **k):
+        return identity.Channel("session", session=sid, signal="cgroup")
+
+    monkeypatch.setattr(agent, "_id_channel", channel)
+    app = uiapp.create_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ui") as c:
+        got = await c.post("/api/person/reply", json={"reply_to": ref, "answer": 0})
+    assert got.status_code == 400 and "inbox" in got.text
+    assert [e.read_at for e in s.inbox] == [None] and not s.sends

@@ -2796,7 +2796,8 @@ class MailMixin:
         that read — and nothing else — sets `read_at` (lifecycle stage 2: delivered into a turn).
         A person (no caller) reads any session's inbox, as the Inbox panel does, and sets nothing:
         a person is not the session. A person naming no session reads the org's person inbox, and
-        that read sets nothing either. Each entry says whether its sender is one of the reader's
+        that read sets nothing either. The person's own shell naming `person` reads it too (TD-2536); naming no
+        id it reads its own, as any session does. Each entry says whether its sender is one of the reader's
         controllers, a person, or neither — the rule stated where the mail is read.
 
         `sent` (design §4.9b, TD-075 step 4) reads the **outbox** instead — a session's own, and a
@@ -2806,11 +2807,14 @@ class MailMixin:
         `watching` (§4.10 *Told on Telegram*, *Looking*; TD-319): the person's read from a page whose
         document is visible, which the home keeps the time of — a row whose hold ends soon after is
         not told. A session's read never says so."""
-        if watching and mail.is_person(caller):
+        # the person's own shell names `person` and reads the person inbox as the person does, marking
+        # nothing (§4.8 *The person's own shell is the person*, TD-2536): a UI run in it reads `id=person`
+        person_box = id == PERSON and mail.as_person(caller, self._graph())
+        if watching and (mail.is_person(caller) or person_box):
             self._notify_watching(datetime.now(UTC))
         if sent:
             return self._sent(id, caller)
-        if mail.is_person(caller):
+        if mail.is_person(caller) or person_box:
             if not id or id == PERSON:
                 held = [e for e in self.person_inbox if not (unread and e.read_at)]
                 # a handed entry still owed → its addressee, whose own open question on the thread
