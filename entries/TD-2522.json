@@ -2,42 +2,21 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-03T15:09:59Z",
+ "entered_at": "2026-12-04T18:08:45Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Carry on": {
-   "blocked": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "b47b96589a79",
-  "ask": "First read ended as changes wanted, what next?",
-  "context": "Fourth first read of #5081 at a7658c32b. Changes wanted: 2 blocking, 1 smaller. The four findings of the third read are taken. F1 (blocking) A design stage cannot wait out its look. \u00a74.10 \"A design stage's look is waited on, not orphaned\" (and TD-2531 step 6, the synopsis) has the designer send a steer, end its turn, and end the stage only once the answer or the default at the bound has come. The stage's claim ends that wait first. The home writes a declared claim when it offers the stage (stage_start.claim). It lasts LEASE_TTL, 12 h, and only claiming again renews it (\u00a74.9c: \"nothing else refreshes one\"). A holder whose lease lapsed with no outcome is lost (stage_read._lapsed, stage_acts.Holder.lost), and lost does not look at `waiting`: an open steer protects only from silent. This repo's designer rule is a steer bound never under 43200 s (designer-ao-1.md, \"How much Paul sees\"), which is the whole lease, and the claim is taken before the steer is sent. So an unanswered look always outlives the claim: the next pass that may start a session offers the entry again and ends the designer, the look is orphaned, and the design stage is redone (a second loss goes to the person). That is the road the text calls rare and accepted. An idle session cannot re-claim. Say what holds the claim through the wait (for example, a holder with an open question of its own is not lost by its lease, with a build), or change the wait or its bound. F2 (blocking) The new `stage` kind does not survive a replay, so a moved or restarted builder's look takes the old road. TD-2562 step 1 carries `stage` through StageLaunch.create_params, `create` and the Session record. A replay builds `create` from the launch record, which keeps LAUNCH_KEYS alone (src/sessionorc/agent_common.py:789), and `stage` is not among them; that file is not in the entry's Location and no step or test names a replay. A stage's session is replayed by a login move (agent_tick._movable / _move_login, and _take_login_move for a node, whose docstring names the stage's session) and by a person's Restart (agent.rpc_restart). The new record would read stage \"\", _asker_gone would not stamp `build: true`, and the answer to its look would be the open line no job reads, the hole the second read blocked on. Every test step 8 lists, and the Done when, would still pass. Keep `stage` in the launch record (and say so in \u00a74.10), with a test that a replayed build stage's orphaned look is still stamped. F3 The build entries describe a .shiftlead.yml that main no longer has. #5122 (ccdbaca2e, 2026-12-02, in this head's base) removed the `teams:` block. TD-2531 step 5 still says to drop every `brief:` key under `teams:`, that the block goes with TD-2056, and that \"the techlead: line's context: stays\"; the note this pull request adds to TD-2056 says the same (\"the techlead line's context: goes with the block\"). There is no block and no techlead line. The rebase of 2026-12-03 carried the text over unchanged. Correct step 5 and the TD-2056 note.",
-  "answers": {
-   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T15:16:40Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Carry on",
  "verdicts": {
   "first-read": {
    "head": "a7658c32b5a626ebc3624bb891c99e85bd4b5f33",
@@ -546,6 +525,15 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T15:16:40Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Carry on",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-04T18:08:45Z"
   }
  ],
  "intent": null,
