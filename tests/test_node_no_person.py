@@ -28,6 +28,11 @@ def test_the_flag_is_the_homes_and_only_false_takes_the_person_away(tmp_path, mo
     _nodes("  laptop: {}\n  box: {person: false}\n  odd: {person: 'false'}\n  cm: {container: {devcontainer: /x}}\n")
     assert hosts.node_person("laptop") and hosts.node_person("odd") and hosts.node_person("cm")
     assert not hosts.node_person("box")
+    # a name the file has no entry for is no person: an entry removed while its link is up (review of #5262)
+    assert not hosts.node_person("gone")
+    # and a file that does not parse names nobody, so no node is taken as the person while it is broken
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop\n")
+    assert not hosts.node_person("laptop")
 
 
 def _record(rid: str) -> dict:
@@ -57,6 +62,26 @@ async def test_the_home_refuses_a_caller_less_call_from_a_node_that_carries_no_p
     # a never-gated read of that node's own record is served
     got = await agent._forwarded("laptop", {"rpc": "get", "params": {"id": "ao-w"}, "caller": None})
     assert "error" not in got and got["result"]["id"] == "ao-w@laptop", got
+    # a read that takes no id, given a stray one, or an id that names no record of the node's, or a param that reaches
+    # past the record, is no read of the node's own records (review of #5262)
+    for rpc, params in (
+        ("queue", {"id": "ao-w"}),
+        ("list", {"id": "ao-w"}),
+        ("identity", {"id": "ao-w"}),
+        ("doctor", {"id": "ao-w"}),
+        ("seats", {"id": "ao-w"}),
+        ("repos", {"id": "ao-w"}),
+        ("get", {"id": "ao-nothing"}),
+        ("list", {"id": "ao-nothing"}),
+        ("transcript", {"id": "ao-w", "dir": "/home"}),
+        ("paths", {"id": "ao-w", "repo": "shiftlead"}),
+    ):
+        got = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": None})
+        assert got.get("error") == NO_PERSON, (rpc, params, got)
+    assert ("link laptop", "", "repos") in {(a["channel"], a["claimed"], a["rpc"]) for a in agent.identity_alarms}
+    # a read of the node's own record with params that only shape it is served
+    got = await agent._forwarded("laptop", {"rpc": "log_tail", "params": {"id": "ao-w", "n": 5}, "caller": None})
+    assert got.get("error") != NO_PERSON, got
     # a session's call from the same link is that session's, judged by the gates as ever
     got = await agent._forwarded("laptop", {"rpc": "get", "params": {"id": f"ao-h@{agent.host}"}, "caller": "ao-w"})
     assert "error" not in got, got

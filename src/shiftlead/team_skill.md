@@ -112,7 +112,7 @@ For a container node, in `~/.shiftlead/hosts.yml`:
 
 ```yaml
 nodes:
-  contractmatch: {container: {devcontainer: ~/contractmatch}}
+  contractmatch: {container: {devcontainer: ~/contractmatch}, person: false}   # person: is required
 ```
 
 then bring it up and check it:

@@ -1062,6 +1062,7 @@ async def test_a_forwarded_wait_blocks_at_the_home_as_the_nodes_session_and_its_
         await task
     assert not agent._waits and not agent._forwarded_calls
     # a person's forwarded call is a person here, and a node session's is `id@node`
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")  # no entry is no person (§4.4a)
     resp = await agent._forwarded("laptop", {"rpc": "inbox", "params": {}, "caller": None, "token": ""})
     assert resp["result"]["id"] == "person"
     resp = await agent._forwarded("laptop", {"rpc": "inbox", "params": {}, "caller": "ao-x-w", "token": ""})
@@ -1073,6 +1074,7 @@ async def test_a_node_session_says_its_own_word_at_the_home_and_nobody_else_says
     its record's id is bare, so `doing` and `progress none` are its own; another session, the same id
     at another host, and the person are still refused."""
     agent._take_records("laptop", [record(kind="interactive", unattended=True)], whole=True)
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")  # no entry is no person (§4.4a)
 
     async def fwd(rpc, caller, host="laptop", **params):
         return await agent._forwarded(host, {"rpc": rpc, "params": {"id": "ao-x-w", **params}, "caller": caller})
