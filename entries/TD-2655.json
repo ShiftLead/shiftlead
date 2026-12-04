@@ -2,19 +2,19 @@
  "id": "TD-2655",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2655",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2655",
  "pr": 5275,
- "entered_at": "2026-12-04T10:18:57Z",
+ "entered_at": "2026-12-04T10:23:25Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5bfb37e89bee9736ee4c1049fe0c2468b53ee956",
+   "head": "bc516fb9ba5f08b4b53ca9454488fadb70305f72",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T10:18:57Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready at bc516fb9b. The Held/Live row and the Queue bar's words and status element are marked designed, not built (TD-2197), and the code bears that out: no ao.qlive or switch, the bar draws '\u25cf live' / 'not live \u2014 last read <age>' and is itself the role=status. The second read's two findings are fixed: the promote line's 'at once in Live' clause is marked, and the Held/Live row names 'Queue page: the bar, Refresh'. Merges cleanly onto main 6f51d3534, cadence/precheck is green on the head, and a doc-bound subset I ran passed (213). 1 minor, not blocking, nothing to change for this entry: the new interim clause in \u00a74.5a 'Queue page, Recently completed: promote line' ('until then, by Refresh alone') and the synopsis ('until the switch is built it moves when you press Refresh') read as if that line is on the page today, but it is not built either (TD-2400/TD-2406 open; no promote line in queue_part.html). TD-2645 (open PR #5250, now conflicting) is what marks it; whichever merges second should keep both marks on that row.",
+   "by": "ao-shiftlead-first-read-td-2655",
+   "to": "second-read",
+   "head": "bc516fb9ba5f08b4b53ca9454488fadb70305f72",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2655",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T10:20:01Z",
+    "ended": "2026-12-04T10:23:25Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1199471,
+      "cache_write": 99270,
+      "input": 26,
+      "output": 7955,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7166
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 50,
+      "output": 19635,
+      "cache_read": 2473975,
+      "cache_write": 251588,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6976
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T10:23:25Z"
   }
  ],
  "intent": null,
