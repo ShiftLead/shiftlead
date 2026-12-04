@@ -2,22 +2,29 @@
  "id": "TD-2506",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2506",
+ "stage": "build",
+ "holder": null,
  "branch": "td2506-stop-grace-test",
  "pr": 5234,
- "entered_at": "2026-12-04T03:11:32Z",
+ "entered_at": "2026-12-04T03:14:29Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "caeda99c34cb9b452b34b63de84ee6a08fc84ada",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T03:11:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at caeda99c34cb9b452b34b63de84ee6a08fc84ada. The TD-2506 test fix is good: at head the test passes 3x and tests/test_agent.py -k stop passes (5); with only the _observe patch removed it fails with 'asked, not stopped', and it meets the entry's Done when. One blocking finding, in the new docs/ledger/TD-2821.md: its cause, half its Fix and its Done when are not borne out by the code. (a) Why says the fixture's tick loop probably keeps putting new tasks in _bg, but the named test already calls park_ticks(agent) as its first line (tests/test_defs_history.py:122, same at 0dbf0c61ce4d), so no tick loop is running. (b) Fix offers 'or park the tick loop (park_ticks)', which is already done. (c) Done when asks that a task added to _bg on every drain pass makes the run fail on the test's own bound or pass: the unchanged drain loop under asyncio.wait_for already does that (checked with a standalone script with a self-refilling set: wait_for fired at its bound), so the entry could be closed with no change while the hang stays. Wanted: rewrite Why, Fix and Done when through ledger.py: say ticks were parked and the cause is unknown; the open question is why the 15 s wait_for did not end the test before the suite's 120 s timeout (possibly, unconfirmed, a task in _bg that does not finish when cancelled, which wait_for waits on, or a blocked event loop; read the precheck's stack dump), and make Done when turn on that.",
+   "by": "ao-shiftlead-review-td-2506",
+   "to": "build",
+   "head": "caeda99c34cb9b452b34b63de84ee6a08fc84ada",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2506",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T03:12:47Z",
+    "ended": "2026-12-04T03:14:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 529335,
+      "cache_write": 67627,
+      "input": 16,
+      "output": 5950,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4359
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T03:14:29Z"
   }
  ],
  "intent": null,
