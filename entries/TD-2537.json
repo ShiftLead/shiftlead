@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2537",
+ "holder": null,
  "branch": "build-td-2537",
  "pr": 5262,
  "entered_at": "2026-12-04T08:17:02Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "3bb1ea67a70ba585aa4abab0326a450a42442e92",
+   "head": "d7d85353bc496e327052dbbe9873e6fbfb7e175b",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -457,6 +457,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:17:02Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "SHIP at d7d85353b (protected read, second reading). TD-2537's Done when is met: the home refuses a caller-less call from a person:false node's link in _forwarded (own-record reads aside, alarm on channel \"link <host>\"), the node refuses on its own socket through both dispatch call sites (plain calls and wait), and ao host up|rebuild refuse an unsaid container entry before anything runs; the supervisor leaves an unsaid, never-provisioned entry alone. Read by refs; ran test_node_no_person, test_containers, test_link, test_person_shell_link at the head: 150 passed; cadence/precheck is green. Checked and found sound: is_person is strict (a caller of \"\" or 0 is a session, never the person), no provisioning step calls ao inside the container, home-to-node calls carry no peer so the node never refuses the person's own acts, and the only other link methods are reports. Four non-blocking findings, each checked against the code: 1. whoami on a person:false node with identity off answers person: null, not false: rpc_whoami (agent_identity.py:502) never reads carries_person, only _id_whoami does, while the \u00a74.4a text this PR adds says whoami \"says person: false for every connection\"; the test covers observe only. Probe at the head: {'channel': None, 'person': None, 'mode': 'off'}. 2. docs/history/TD-2537.md has one heading, \"## \u00a74.4a\", though \u00a74.8a and \u00a79 change too and the entry's Fix asks for a line under each: scripts/history.py 4.8a and 9 show no TD-2537 line (counted 1, 0, 0). 3. containers.node()'s hint (containers.py:172) \"add nodes: {name: {container: {devcontainer: <checkout>}}}\" still omits person:, so an entry added as it says is refused by ao host up. 4. hosts.person_flag warns on every read of a non-boolean person: value, and container_nodes() runs on every supervisor tick and node_person on every caller-less forwarded call, so one quoted 'false' writes a warning line per tick for as long as it stands (probe: 6 warnings in 3 reads of each); warn once per value. The TD-2839 gap (a node record shaped as the person's shell) is filed and named in \u00a74.4a, \u00a74.8a and \u00a79.",
+   "by": "ao-shiftlead-protected-read-td-2537",
+   "to": "merge",
+   "head": "d7d85353bc496e327052dbbe9873e6fbfb7e175b",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:17:57Z",
+    "ended": "2026-12-04T08:24:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2570697,
+      "cache_write": 116410,
+      "input": 50,
+      "output": 16065,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7746
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 46,
+      "output": 25801,
+      "cache_read": 3454088,
+      "cache_write": 182647,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.807
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:24:35Z"
   }
  ],
  "intent": null,
@@ -503,5 +556,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d7d85353bc496e327052dbbe9873e6fbfb7e175b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
