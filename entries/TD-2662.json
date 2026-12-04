@@ -2,20 +2,21 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2662",
+ "stage": "design",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T18:52:45Z",
+ "entered_at": "2026-12-04T18:56:49Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
   "second-read:changes-wanted": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -31,6 +32,11 @@
    "head": "022948679672a9c7904358052801a64adb310651",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "022948679672a9c7904358052801a64adb310651",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -511,6 +517,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:52:45Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Fact-check of PR #5300 at 022948679672a9c7904358052801a64adb310651, by refs; no test or code run (docs only). The tarball list, TRACKED_DIRS, TD-2865's fit with backup_store and _let_in, and the merge rules match the code. 5 findings, 2 blocking. F1 (blocking) \u00a74.4a Restoring: the remedy for the team marks does not work for one case the paragraph itself names. A team the tarball reads as not started, with no `stopped` record (or one stopped by its stop time), that the person has wound down since, starts at its schedule's next reset. The text says to press Wind down 'where it is not what they last chose'. Its mark already reads not started, and Wind down on a team that is not started writes nothing (rpc_team_mark in agent_settings.py; teamstore.mark_stopped; \u00a74.9d '`stopped` is written only when a set mark is cleared'), so _schedule_switched still starts it. Say what does work (Start then Wind down, which writes stopped by person, or clear its schedule before the reset). Name the stopped-by-stop-time record beside 'no stopped record'. Fix the same sentence in docs/synopses/TD-2662.md. F2 (blocking) \u00a74.4a 'The tarball lies under the home': 'with those the tarballs go too, and the nodes' replicas, on other machines, are all that is left' is false for a container node. It runs on the home's machine and its store is <home>/nodes/<name>/home, bind-mounted from node_dir (containers.py: node_dir, the INSIDE mount, SHIFTLEAD_HOME), so a lost home directory or disk takes its replica too. The same PR's Moving the home says a container node runs on the home's machine. Say that only machine nodes' replicas survive. F3 (non-blocking, second read's F1, confirmed) 'the replicas carry every home-owned field but the mailbox': INTENT_FIELDS also leaves out superseded_by and mode_at, mode_by, mode_via. F4 (non-blocking, second read's F2) Restoring: unpacking over a home that still stands replaces only the files the tarball holds; files made since stay and files deleted since come back. Say so, or say the carried directories are emptied first. F5 (non-blocking, second read's F3, confirmed) docs/reviews/TD-2662.md's Design line leaves out 4.9d, which the PR changes; the PR body says BACKUP_MEMBERS gains 'the four' where TD-2865 names six.",
+   "by": "ao-shiftlead-fact-check-td-2662",
+   "to": "design",
+   "head": "022948679672a9c7904358052801a64adb310651",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:55:00Z",
+    "ended": "2026-12-04T18:56:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 511719,
+      "cache_write": 99505,
+      "input": 14,
+      "output": 4595,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5463
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:56:49Z"
   }
  ],
  "intent": null,
