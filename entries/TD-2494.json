@@ -2,22 +2,29 @@
  "id": "TD-2494",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2494",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2494",
  "pr": 5200,
- "entered_at": "2026-12-04T00:19:23Z",
+ "entered_at": "2026-12-04T00:22:44Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e3286e70e372dcdc48d160223a15e1a127bc3ebb",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T00:19:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read #5200 at e3286e70e (main efd22062b). The test itself is right: 19 pass in a clone, and removing '\"[gone]\" in track' or 'upstream == ctx.base' from branchsweep._upstream_why, each alone, fails the new test, so Done when is met. (1) BLOCKING: the PR conflicts with main (GitHub CONFLICTING/DIRTY) in tests/test_branch_sweep.py: #5198 (TD-2493, 797c7454e) added test_a_branch_used_again_after_its_merge_is_kept_while_the_merged_prs_head_is_not_its_tip at the same spot. Rebase on main, keep both tests, re-run the module and the precheck. (2) Non-blocking, docs/ledger/TD-2752.md Why: it says 'settle.mark_waits's gate read in ledgerboard reads the clock'. mark_waits takes now as an argument (the test passes its import-time NOW); the later clock read is in sessionorc.ledger.entries, which calls lb.pickable(today=datetime.now(UTC).date()). The failure it describes and its Done when hold; correct the name with ledger.py in the same push.",
+   "by": "ao-shiftlead-review-td-2494",
+   "to": "build",
+   "head": "e3286e70e372dcdc48d160223a15e1a127bc3ebb",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2494",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:21:19Z",
+    "ended": "2026-12-04T00:22:44Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 717787,
+      "cache_write": 69727,
+      "input": 20,
+      "output": 5148,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.474
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:22:44Z"
   }
  ],
  "intent": null,
