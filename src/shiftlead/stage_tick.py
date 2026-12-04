@@ -45,6 +45,7 @@ from shiftlead import org as orgmod
 from shiftlead.stage_fetch import (
     TeamFlow,
     carries_branch,
+    entry_on,
     flow_doc_of,
     ledger_read,
     protected_at,
@@ -55,7 +56,7 @@ from shiftlead.stage_fetch import (
     with_merging,
 )
 from shiftlead.stage_pass import Reach, RepoPass, RepoState
-from shiftlead.stagerecord import StageStore, StateError
+from shiftlead.stagerecord import ANY, StageStore, StateError
 
 log = logging.getLogger(__name__)
 
@@ -110,6 +111,50 @@ def flow_now(root: Path | str, name: Any) -> tuple[str | None, tuple[str, ...]]:
     return text, tuple(checked.problems)
 
 
+Flow = tuple[str | None, tuple[str, ...]]  # a team's flow as `flow_now` reads it: its text and its check's problems
+
+
+def second_look(
+    root: Path,
+    team: str,
+    pick: Any,
+    flow: Flow,
+    call: Callable[..., Any],
+    ref: str,
+    *,
+    store: StageStore | None = None,
+    copy: str | None | object = ANY,
+    settings: Callable[[], Mapping[str, Any] | None] | None = None,
+) -> Callable[[str | None], str | None]:
+    """The readings an offer's second look takes again, under the repo's lock, once its session is created (§4.9c act
+    5, TD-2587): what moved of them since the pass read them, or None. Every offer reads the team's flow pick (its
+    `flow` in `settings.yml`, `pick` as the pass read it) and the flow as read now (`flow_now`, `flow` as the pass read
+    it); with `store`, the team's copy of its flow, against `copy` (a job's and an audit's: what the team's turn left);
+    and given an entry `tid`, that the team is started (`host`, asked again) and that the entry stands open under that
+    id in the ledger at `ref` as the checkout now holds it."""
+
+    def look(tid: str | None = None) -> str | None:
+        teams = ((settings or settings_mod.read)() or {}).get("teams")
+        entry = teams.get(team) if isinstance(teams, Mapping) else None
+        if not isinstance(entry, Mapping) or entry.get("flow") != pick:
+            return f"team {team}'s flow pick moved"
+        if flow_now(root, pick) != flow:
+            return f"team {team}'s flow {pick} moved"
+        if store is not None and copy is not ANY and store.flow(team) != copy:
+            return f"team {team}'s copy of its flow moved"
+        if tid is None:
+            return None
+        if not stage_start.team_started((call("host") or {}).get("team_marks"), team):
+            return f"team {team} is not started"
+        read = ledger_read(root, ledger.ledger_path(root), ref)
+        standing = entry_on(root, ref, read, tid).ledger if read is not None else None
+        if standing is None or standing.entry != "open":
+            return f"{tid} does not stand open under that id in the ledger at {ref}"
+        return None
+
+    return look
+
+
 def _reach(
     call: Callable[..., Any],
     root: Path,
@@ -119,6 +164,7 @@ def _reach(
     team: str,
     org: Callable[[], orgmod.Org | None],
     doc: Mapping[str, Any],
+    look: Callable[[str | None], str | None] | None = None,
 ) -> Reach:
     """`team`'s `Reach`: the repo's one gate and land, kept between passes, and the session half through the host
     agent's `call`, launching from `doc`, the flow the pass runs — the last good copy while the team's flow fails its
@@ -143,9 +189,10 @@ def _reach(
     host = str(entry.get("host") or local)
     at = flow_file(root, str(entry.get("flow") or ""))
     place, flow_dir = (at[1], at[0].parent) if at is not None else ("package", None)
-    return stage_pass.reach_for(
+    got = stage_pass.reach_for(
         call, read, teamdef, dict(doc), gate, land, host=host, here=local, place=place, flow_dir=flow_dir
     )
+    return dataclasses.replace(got, look=look) if look is not None else got
 
 
 def run(
@@ -249,7 +296,9 @@ def run(
         return held[0]
 
     def reach(team: str, doc: Mapping[str, Any]) -> Reach:
-        return _reach(call, root, teams.get(team) or {}, local, kept, team, org, doc)
+        entry = teams.get(team) or {}
+        look = second_look(root, team, entry.get("flow"), flows[team], call, ref) if team in flows else None
+        return _reach(call, root, entry, local, kept, team, org, doc, look)
 
     store = StageStore(root)
     try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)
@@ -257,9 +306,12 @@ def run(
     except StateError:  # every read that must ask raises in its turn, as each did before
         log.warning("the stage pass of %s: origin's state branch could not be read", root, exc_info=True)
     got = stage_pass.repo_pass(store, kept.state, flows, facts, sessions, reach, local=local, now=now)
+    # each team's copy of its flow as its turn left it, which a job's and an audit's second look compare (§4.9c act 5)
+    left = {t: tp.left for t, tp in got.teams.items()}
     try:
         got = dataclasses.replace(
-            got, audits=_audits(store, root, ref, teams, flows, sessions, local, call, org, now, host_teams)
+            got,
+            audits=_audits(store, root, ref, teams, flows, sessions, local, call, org, now, host_teams, left=left),
         )
     except Exception:  # noqa: BLE001 — the audits' pass failing is a log line and never the teams' pass
         log.exception("the audit pass of %s failed", root)
@@ -309,6 +361,8 @@ def run(
             gate_land=kept.gate_land,
             host_teams=host_teams,
             waits=waits,
+            left=left,
+            ref=ref,
         )
         # records that were not read keep the home's last reading (None), never an empty one
         return dataclasses.replace(got, jobs=jobs, board_waits=waits[0] if waits else None)
@@ -337,6 +391,8 @@ def _jobs(
     gate_land: tuple[stage_merge.Gate, stage_merge.Land],
     host_teams: Mapping[str, Any] | None = None,
     waits: list[dict[str, dict[str, Any]] | None] | None = None,
+    left: Mapping[str, Any] | None = None,
+    ref: str = "",
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -359,7 +415,14 @@ def _jobs(
     for t, e in teams.items():
         at = flow_file(root, str(e.get("flow") or ""))
         flows_at[t] = (at[1], at[0].parent) if at is not None else ("package", None)
-    reach = stage_job_tick.reach_for(call, org, root, repo, local=local, hosts=hosts, docs=docs, flows_at=flows_at)
+    looks = {
+        t: second_look(root, t, e.get("flow"), flows[t], call, ref, store=store, copy=(left or {}).get(t, ANY))
+        for t, e in teams.items()
+        if t in flows
+    }
+    reach = stage_job_tick.reach_for(
+        call, org, root, repo, local=local, hosts=hosts, docs=docs, flows_at=flows_at, looks=looks
+    )
     return stage_job_tick.run(
         store,
         reach,
@@ -464,6 +527,8 @@ def _audits(
     org: Callable[[], orgmod.Org | None],
     now: datetime,
     host_teams: Mapping[str, Any] | None = None,
+    *,
+    left: Mapping[str, Any] | None = None,
 ) -> tuple[stage_audit_pass.AuditStep, ...]:
     """Act 6 over the started teams' audits. A run's session launches on its team's host from the flow in force, its
     own brief read from the flow's directory as `_reach` reads a stage's; the head and the count are read at `ref`. No
@@ -500,8 +565,21 @@ def _audits(
         made = stage_start.start(call, got_org, teamdef, got)
         return stage_start.holder_of(got, made) if made else None
 
+    looks = {
+        t: second_look(
+            root, t, (teams.get(t) or {}).get("flow"), flows[t], call, ref, store=store, copy=(left or {}).get(t, ANY)
+        )
+        for t in started
+        if t in flows
+    }
+
+    def look(team: str) -> str | None:
+        got = looks.get(team)
+        return got() if got is not None else f"team {team}'s flow was not read this pass"
+
     reach = stage_audit_pass.AuditReach(
         start=start,
+        look=look,
         claim=lambda holder, lease: stage_start.claim(call, holder, lease),
         end=lambda holder: stage_start.end(call, holder, "its audit's run record no longer names it"),
         head=stage_audit_pass.head_of(root, ref),

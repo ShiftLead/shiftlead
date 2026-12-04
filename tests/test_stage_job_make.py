@@ -323,3 +323,101 @@ def test_a_review_offer_on_a_record_still_at_its_review_stage_starts_that_sessio
     w = World()
     got = make(store, JobAct("offer", "review"), JobReading(may_start=True, at_job_stage=False, job_stage="build"), w)
     assert got.made and store.job(KEY)["holder"] == "s-1" and store.job(KEY)["stage"] == "review"
+
+
+# -- the repo's lock is not held while a job's session is created (§4.9c act 5, TD-2587) -----------------------------
+
+
+class Creating(World):
+    """A world whose create runs `during()` from another thread, as another call would, and whose second look says
+    `moved`."""
+
+    def __init__(self, during, moved=None, **kw):
+        super().__init__(**kw)
+        self.during, self.moved, self.done, self.looked = during, moved, [], []
+
+    def reach(self) -> stage_job_make.JobReach:
+        import threading
+
+        base = super().reach()
+
+        def start(record, came):
+            t = threading.Thread(target=lambda: self.done.append(self.during()), daemon=True)
+            t.start()
+            t.join(20)
+            assert not t.is_alive(), "the call made during the create waited on the repo's lock"
+            return base.start(record, came)
+
+        def look(record):
+            self.looked.append(record["id"])
+            return self.moved
+
+        return replace(base, start=start, look=look)
+
+
+def _end_another_job(store):
+    with store.locked():
+        store.put_job({**stage_job.new_job("board-answers", "9e9e9e9e", "t", "2026-11-24"), "holder": None}, "ended")
+    return "ended"
+
+
+def test_a_job_end_of_another_is_answered_while_a_jobs_session_is_created(store):
+    w = Creating(lambda: _end_another_job(store))
+    got = make(store, JobAct("offer", "new"), GO, w)
+    assert w.done == ["ended"] and got.made and w.looked == [KEY]
+    assert store.job(KEY)["holder"] == "s-1"
+
+
+def test_a_job_record_that_moved_during_the_create_ends_the_new_session_and_writes_nothing(store):
+    w = Creating(lambda: put(store, holder="other", offers=1))
+    got = make(store, JobAct("offer", "new"), GO, w)
+    assert not got.made and got.moved and got.end == "s-1" and "its record moved" in got.why
+    assert store.job(KEY)["holder"] == "other"
+
+
+@pytest.mark.parametrize(
+    "why", ["team t's flow pick moved", "team t's copy of its flow moved", "team t's flow x moved"]
+)
+def test_a_jobs_flow_that_moved_during_the_create_ends_the_new_session(store, why):
+    w = Creating(lambda: None, moved=why)
+    got = make(store, JobAct("offer", "new"), GO, w)
+    assert not got.made and got.moved and got.end == "s-1" and why in got.why
+    assert store.job(KEY) is None
+
+
+def test_a_jobs_offer_again_ends_the_old_holder_before_the_lock_is_let_go(store):
+    put(store, holder="s-0", offers=1)
+    s = JobReading(may_start=True, holder=Holder(lease_lapsed=True))
+    act = stage_job.choose(store.job(KEY), s)
+    held_at_end: list[bool] = []
+    w = Creating(lambda: None, holder="s-2")
+    reach = w.reach()
+
+    def end(holder):
+        import threading
+
+        t = threading.Thread(target=lambda: held_at_end.append(not store._shared.lock.acquire(timeout=0.2)))
+        t.start()
+        t.join(5)
+        w.ended.append(holder)
+
+    got = stage_job_make.make(
+        store, KEY, act, s, replace(reach, end=end), seat="board-answers", obj="1a2b3c4d", team="t", opened_at="x"
+    )
+    assert got.made and w.ended == ["s-0"] and held_at_end == [True]
+    assert store.job(KEY)["holder"] == "s-2"
+
+
+def test_a_job_end_by_the_old_holder_during_an_offer_agains_create_ends_the_new_session(store):
+    put(store, holder="s-0", offers=1)
+    s = JobReading(may_start=True, holder=Holder(lease_lapsed=True))
+    act = stage_job.choose(store.job(KEY), s)
+    w = Creating(lambda: put(store, holder=None, offers=1, waits="person"), holder="s-2")
+    got = make(store, act, s, w)
+    assert not got.made and got.moved and got.end == "s-2"
+    assert store.job(KEY)["waits"] == "person"
+
+
+def test_a_jobs_claim_refused_after_the_create_ends_the_new_session(store):
+    got = make(store, JobAct("offer", "new"), GO, Creating(lambda: None, refused="claimed by another"))
+    assert not got.made and got.end == "s-1" and store.job(KEY) is None

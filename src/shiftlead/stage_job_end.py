@@ -36,12 +36,14 @@ from shiftlead import flow3, stage_job
 from shiftlead.stage_end import (
     CLOSED_UNMERGED,
     NEEDS_NO_REASON,
+    NOT_RECORDED,
     PR_JOB_ALONE,
     PullRequest,
     Refused,
     _check_read,
     _review_body,
     destination,
+    unheld,
 )
 from shiftlead.stage_job_start import job_stage, lane_of
 from shiftlead.stagerecord import StageStore, _now
@@ -167,13 +169,15 @@ def end_job(
     *,
     board: str = BOARD_DIR,
     review_counts: tuple[int, int] | None = None,
+    leased: bool = False,
 ) -> dict[str, Any]:
     """Check a job session's `outcome` and write its move: `{entry, outcome, went, repeat}`, `entry` the job's
     reference, or `Refused` with nothing written. `line(record, reason)` writes the home's plain board line for a job
     sent to the person and returns its id; `board` is the board's directory (`board_dir`). The line is written before
     the record, so a record that then fails to be written leaves a line the retry writes again.
     `review_counts` is a review stage's `(n, m)` (`stage_end.counts`): `n` is posted on its comment, and no row of a
-    job's record carries it."""
+    job's record carries it. `leased`: the caller holds the job's live lease, so an end on a record absent, or open with
+    no holder and waiting on nothing, is refused with *run it again* (§4.9c act 5, `stage_end.end`)."""
     key = key_of_ref(ref)
     if outcome == CLOSED_UNMERGED and not ref.startswith(workorders.PR_PREFIX):
         raise Refused(PR_JOB_ALONE)
@@ -181,7 +185,7 @@ def end_job(
     with store.locked():
         found = store.job(key)
         if found is None:
-            raise Refused(f"{ref} has no job record")
+            raise Refused(NOT_RECORDED if leased else f"{ref} has no job record")
         record = dict(found)
         last = (record.get("history") or [None])[-1]
         if record.get("holder") != caller or record.get("closed_at"):
@@ -189,6 +193,8 @@ def end_job(
                 return {"entry": ref, "outcome": outcome, "went": last.get("to"), "repeat": True}
             if outcome == CLOSED_UNMERGED and record.get("closed_at") and record.get("closed_holder") == caller:
                 return {"entry": ref, "outcome": outcome, "went": CLOSED, "repeat": True, "said": "the job is closed"}
+            if leased and unheld(record):
+                raise Refused(NOT_RECORDED)
             raise Refused("the job is closed" if record.get("closed_at") else "this job is not yours")
         here = job_stage(doc)
         stage = _stage(doc, here)

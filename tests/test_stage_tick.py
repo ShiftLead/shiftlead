@@ -734,3 +734,73 @@ def test_a_failed_fetch_after_a_merge_is_logged_with_its_why(
         got = stage_tick._merging_read(root, "main", {"open": [{"number": 5, "state": "open"}], "recent": []}, {})
     assert got == (None, {})
     assert "origin is away" in caplog.text
+
+
+# -- an offer's second look (§4.9c act 5, TD-2587) -------------------------------------------------------------------
+
+
+def _look(root: Path, *, settings: Any = None, marks: Any = None, copy: Any = None, store: Any = None) -> Any:
+    from shiftlead.stagerecord import ANY
+
+    teams = {"teams": {"t": TEAM}} if settings is None else settings
+    started = {"t": {"started": {"since": "2026-12-04T10:00:00Z", "by": "person"}}} if marks is None else marks
+    return stage_tick.second_look(
+        root,
+        "t",
+        "build",
+        flow_now(root, "build"),
+        lambda method, **_k: {"team_marks": started} if method == "host" else never(),
+        "origin/main",
+        store=store,
+        copy=ANY if copy is None else copy,
+        settings=lambda: teams,
+    )
+
+
+@pytest.mark.unit
+def test_the_second_look_finds_nothing_moved_where_every_reading_stands(root: Path) -> None:
+    git(root, "fetch", "-q", "origin")
+    look = _look(root)
+    assert look() is None and look("TD-7") is None
+
+
+@pytest.mark.unit
+def test_the_second_look_reads_a_switch_of_the_flow_pick(root: Path) -> None:
+    look = _look(root, settings={"teams": {"t": {**TEAM, "flow": "build-review"}}})
+    assert look() == "team t's flow pick moved"
+    assert _look(root, settings={"teams": {}})() == "team t's flow pick moved"
+
+
+@pytest.mark.unit
+def test_the_second_look_reads_the_flow_as_read_now(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    look = _look(root)
+    monkeypatch.setattr(stage_tick, "flow_now", lambda _root, _name: ("format: 3\nname: build\n", ()))
+    assert look() == "team t's flow build moved"
+
+
+@pytest.mark.unit
+def test_the_second_look_reads_the_teams_copy_where_it_is_given(root: Path) -> None:
+    store = StageStore(root)
+    store.put_flow("t", "name: build\n")
+    assert _look(root, store=store, copy="name: build\n")() is None
+    store.put_flow("t", "name: build  # its stage renamed\n")
+    assert _look(root, store=store, copy="name: build\n")() == "team t's copy of its flow moved"
+
+
+@pytest.mark.unit
+def test_the_second_look_of_an_entry_reads_a_stop(root: Path) -> None:
+    git(root, "fetch", "-q", "origin")
+    look = _look(root, marks={"t": {"stopped": "2026-12-04T11:00:00Z"}})
+    assert look() is None  # a job's and an audit's read the flow alone
+    assert look("TD-7") == "team t is not started"
+
+
+@pytest.mark.unit
+def test_the_second_look_of_an_entry_reads_it_in_the_ledger_as_the_checkout_holds_it(root: Path) -> None:
+    git(root, "fetch", "-q", "origin")
+    assert _look(root)("TD-9") == "TD-9 does not stand open under that id in the ledger at origin/main"
+    (root / "docs/ledger/archive").mkdir()
+    git(root, "mv", "docs/ledger/TD-7.md", "docs/ledger/archive/TD-7.md")
+    git(root, "commit", "-qm", "archive TD-7")
+    git(root, "push", "-q", "origin", "main")  # the checkout's origin/main moves with its push
+    assert _look(root)("TD-7") == "TD-7 does not stand open under that id in the ledger at origin/main"

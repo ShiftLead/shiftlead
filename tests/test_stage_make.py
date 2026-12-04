@@ -1162,3 +1162,102 @@ def test_the_homes_rows_tell_a_fresh_session_nothing(store):
     store.put_entry(record, "an ask row as well")
     got, started, _ = offer_it(store, replace(READY, work=None))
     assert got.made and started[0][1].came == "the merge gate failed on ci (`refused` at `review`)"
+
+
+# -- the repo's lock is not held while the session is created (§4.9c act 5, TD-2587) ----------------------------------
+
+
+def _offer_during(store: StageStore, during: Any, *, copy: Any = None, look: Any = None, holder: str = "s9") -> Any:
+    """Offer TID, running `during()` while its session is created, from another thread as another call would."""
+    import threading
+
+    from shiftlead.stagerecord import ANY
+
+    done: list[Any] = []
+
+    def start(_key: str, _work: Work) -> str | None:
+        t = threading.Thread(target=lambda: done.append(during()), daemon=True)
+        t.start()
+        t.join(20)
+        assert not t.is_alive(), "the call made during the create waited on the repo's lock"
+        return holder
+
+    act = choose(store.entry(TID), READY)
+    got = offer(
+        store, TID, act, READY, FLOW, start, lambda *_a: None, team="t", copy=ANY if copy is None else copy, look=look
+    )
+    return got, done
+
+
+def _end_another(store: StageStore) -> Any:
+    """An `ao stage end`'s write on another entry, in a span of the repo's lock of its own."""
+    with store.locked():
+        store.put_entry({**new_record("TD-8", "new-flow", "build", holder="s8"), "holder": None}, "TD-8 ended")
+    return "ended"
+
+
+def test_an_end_of_another_entry_is_answered_while_a_session_is_created(store):
+    got, done = _offer_during(store, lambda: _end_another(store))
+    assert done == ["ended"] and got.made  # whatever else moved on the branch, the offer's own readings stand
+    assert store.entry(TID)["holder"] == "s9" and store.entry("TD-8")["holder"] is None
+
+
+def test_a_record_that_moved_during_the_create_ends_the_new_session_and_writes_nothing(store):
+    put(store, stage="build", offers=1)
+
+    def moved() -> None:
+        with store.locked():
+            store.put_entry({**store.entry(TID), "waits": "person"}, "a question landed")
+
+    got, _ = _offer_during(store, moved)
+    assert not got.made and got.moved and got.end == "s9" and "its record moved" in got.why
+    assert store.entry(TID)["holder"] is None and store.entry(TID)["waits"] == "person"
+
+
+def test_a_record_written_during_a_first_offers_create_ends_the_new_session(store):
+    got, _ = _offer_during(store, lambda: put(store, holder="other"))
+    assert not got.made and got.moved and got.end == "s9"
+    assert store.entry(TID)["holder"] == "other"
+
+
+def test_a_rename_of_its_stage_during_a_first_offers_create_ends_the_new_session(store):
+    store.put_flow("t", "name: new-flow  # stage build\n")
+    got, _ = _offer_during(
+        store, lambda: store.put_flow("t", "name: new-flow  # stage make\n"), copy="name: new-flow  # stage build\n"
+    )
+    assert not got.made and got.moved and got.end == "s9" and "copy of its flow moved" in got.why
+    assert store.entry(TID) is None
+
+
+@pytest.mark.parametrize("why", ["team t's flow pick moved", "team t's flow x moved", "team t is not started"])
+def test_a_flow_pick_flow_or_stop_that_moved_during_the_create_ends_the_new_session(store, why):
+    looked: list[str] = []
+
+    def look() -> str | None:
+        looked.append("x")
+        return why
+
+    got, _ = _offer_during(store, lambda: None, look=look)
+    assert not got.made and got.moved and got.end == "s9" and why in got.why and looked == ["x"]
+    assert store.entry(TID) is None
+
+
+def test_the_second_look_is_taken_under_the_lock_after_the_create(store):
+    import threading
+
+    seen: list[bool] = []
+
+    def look() -> None:
+        t = threading.Thread(target=lambda: seen.append(store._shared.lock.acquire(timeout=0.2)), daemon=True)
+        t.start()
+        t.join(5)
+        return None
+
+    got, _ = _offer_during(store, lambda: None, look=look)
+    assert got.made and seen == [False]  # another thread could not take the lock while the second look ran
+
+
+def test_a_record_push_that_raises_after_the_create_ends_the_new_session(store, monkeypatch):
+    monkeypatch.setattr(store, "put_entry", lambda *_a, **_k: (_ for _ in ()).throw(OSError("push timed out")))
+    got, _ = _offer_during(store, lambda: None)
+    assert not got.made and got.end == "s9" and "push timed out" in got.why

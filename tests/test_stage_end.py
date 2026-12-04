@@ -535,6 +535,12 @@ class _Session:
     person_asks = 2
 
 
+@pytest.fixture(autouse=True)
+def _origin(monkeypatch):
+    """Every checkout these agents place an end in reads as one origin (`_stage_end_pool`)."""
+    monkeypatch.setattr(agent_stage.gatesweep, "origin_url", lambda _root: "git@github.com:o/r.git")
+
+
 class _Agent(agent_stage.StageMixin):
     host = "here"
 
@@ -1076,3 +1082,166 @@ def test_ao_stage_show_closed_names_the_entry_and_asks_for_its_copies(monkeypatc
     assert json.loads(capsys.readouterr().out) == {"entry": "TD-7", "closed": []}
     assert cli.main(["stage", "show", "--closed"]) == 2 and len(calls) == 1
     assert cli.main(["stage", "show"]) == 0 and calls[-1] == ("stage_show", {"id": ME, "entry": None})
+
+
+# -- an end between an offer's create and its record (§4.9c act 5, TD-2587) -------------------------------------------
+
+
+def _leased(store, outcome="work-pushed", caller=ME, leased=True):
+    return end(store, "TD-7", caller, outcome, "", FLOW, Fake(_pr()), "paul", leased=leased)
+
+
+@pytest.mark.parametrize("record", [None, new_record("TD-7", "t", "build")], ids=["absent", "open-holderless"])
+def test_an_end_by_the_session_being_created_is_told_to_run_it_again(record):
+    store = Store(record)
+    with pytest.raises(Refused, match="your start is not recorded yet, run it again"):
+        _leased(store)
+    assert store.writes == 0
+
+
+@pytest.mark.parametrize("record", [None, new_record("TD-7", "t", "build")], ids=["absent", "open-holderless"])
+def test_an_end_by_a_session_holding_no_live_lease_is_refused_as_today(record):
+    with pytest.raises(Refused, match="has no stage record|this entry is not yours") as e:
+        _leased(Store(record), leased=False)  # another session, or one whose claim lapsed
+    assert "run it again" not in str(e.value)
+
+
+@pytest.mark.parametrize(
+    "kw", [{"waits": "person"}, {"waits": "merging"}, {"closed_at": "2026-11-01T00:00:00Z"}, {"holder": "other"}]
+)
+def test_an_end_on_a_record_that_waits_is_closed_or_is_held_is_refused_as_today(kw):
+    store = Store({**new_record("TD-7", "t", "build"), **kw})
+    with pytest.raises(Refused, match="this entry is not yours"):
+        _leased(store)
+    assert store.writes == 0
+
+
+def test_a_repeat_of_an_end_already_taken_on_a_holderless_record_answers_as_a_repeat():
+    store = _store()
+    _end(store, "work-pushed")
+    assert store.record["holder"] is None and not store.record.get("waits")  # holderless, waiting on nothing
+    got = _leased(store)
+    assert got["repeat"] is True and got["went"] == "review" and store.writes == 1
+
+
+def test_the_call_hands_the_lease_to_each_route(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake(_store, tid, *_a, leased=False, **_k):
+        seen[tid] = leased
+        return {"entry": tid}
+
+    from shiftlead import stage_audit_end, stage_job_end
+
+    monkeypatch.setattr(stage_end, "end", fake)
+    monkeypatch.setattr(stage_job_end, "end_job", fake)
+    monkeypatch.setattr(stage_audit_end, "end_audit", fake)
+    monkeypatch.setattr(stage_end, "_person_of", lambda _root: "paul")
+    monkeypatch.setattr(stage_end.StageStore, "flow", lambda _self, _team: "format: 3\nname: t\nstages: []\n")
+    for tid in ("TD-7", "board:1a2b3c4d", "audit:t/docs"):
+        got = stage_end.call(
+            root=str(tmp_path),
+            directory=str(tmp_path),
+            team="t",
+            tid=tid,
+            caller=ME,
+            outcome="other",
+            reason="r",
+            leased=True,
+        )
+        assert got == {"entry": tid}, got
+    assert seen == {"TD-7": True, "board:1a2b3c4d": True, "audit:t/docs": True}
+
+
+def test_the_host_agent_reads_the_callers_own_live_declared_lease():
+    now = agent_stage.datetime(2026, 12, 4, 12, 0, tzinfo=agent_stage.UTC)
+    fresh, old = "2026-12-04T11:00:00Z", "2026-12-03T23:00:00Z"
+    s = _Session()
+
+    def holds(*rows):
+        s.progress = [SimpleNamespace(ref=r, status=st, source=so, at=a) for r, st, so, a in rows]
+        return agent_stage.own_lease(s, "TD-7", now)
+
+    assert holds(("TD-7", "claimed", "declared", fresh))
+    assert not holds(("TD-7", "claimed", "declared", old))  # lapsed: past its twelve hours
+    assert not holds(("TD-7", "done", "declared", fresh))
+    assert not holds(("TD-7", "claimed", "derived", fresh))
+    assert not holds(("TD-8", "claimed", "declared", fresh))
+
+
+def test_the_host_agent_hands_the_body_its_lease(monkeypatch):
+    got = {}
+    body = SimpleNamespace(call=lambda **kw: got.update(kw) or {"entry": "TD-7", "went": "build"})
+    monkeypatch.setattr(agent_stage, "stage_calls", lambda: body)
+    monkeypatch.setattr(agent_stage, "own_lease", lambda s, ref: ref == "TD-7")
+    asyncio.run(_Agent().rpc_stage_end(ME, "work-pushed", caller=ME))
+    assert got["leased"] is True
+
+
+def test_an_end_runs_on_a_thread_of_its_origins_own_and_never_on_the_default_pool(monkeypatch):
+    import threading
+
+    names = []
+
+    def body(**_kw):
+        names.append(threading.current_thread().name)
+        return {"entry": "TD-7", "went": "build"}
+
+    monkeypatch.setattr(agent_stage, "stage_calls", lambda: SimpleNamespace(call=body))
+    agent = _Agent()
+
+    async def run():
+        await agent.rpc_stage_end(ME, "work-pushed", caller=ME)
+        one = await agent._stage_end_pool("/repo")
+        same = await agent._stage_end_pool("/repo")
+        return one, same
+
+    one, same = asyncio.run(run())
+    assert names and names[0].startswith("stage-end") and one is same
+
+
+def test_ends_of_two_origins_take_two_threads_and_one_origins_are_taken_one_after_another(monkeypatch):
+    urls = {"/a": "git@github.com:o/a.git", "/a2": "https://github.com/o/a", "/b": "git@github.com:o/b.git"}
+    monkeypatch.setattr(agent_stage.gatesweep, "origin_url", lambda root: urls[root])
+    agent = _Agent()
+
+    async def pools():
+        return [await agent._stage_end_pool(r) for r in ("/a", "/a2", "/b")]
+
+    a, a2, b = asyncio.run(pools())
+    assert a is a2 and a is not b and a._max_workers == 1  # ssh and https of one origin are one key
+
+
+def test_an_end_the_home_cannot_place_is_refused_with_the_reason(monkeypatch):
+    monkeypatch.setattr(agent_stage.gatesweep, "origin_url", lambda _root: "")
+    monkeypatch.setattr(agent_stage, "stage_calls", lambda: SimpleNamespace(call=lambda **_: pytest.fail("reached")))
+    with pytest.raises(RpcError, match="cannot place this end: /repo has no origin"):
+        asyncio.run(_Agent().rpc_stage_end(ME, "work-pushed", caller=ME))
+
+
+def test_many_ends_waiting_on_one_repos_lock_leave_the_default_pool_free(monkeypatch):
+    """More ends waiting than the default pool has threads: a create's call on the default pool still goes on."""
+    import threading
+
+    gate = threading.Event()
+    waiting = []
+
+    def body(**_kw):
+        waiting.append(1)
+        gate.wait(10)  # as an end waits for the repo's lock while a create holds the pass
+        return {"entry": "TD-7", "went": "build"}
+
+    monkeypatch.setattr(agent_stage, "stage_calls", lambda: SimpleNamespace(call=body))
+    agent = _Agent()
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        loop.set_default_executor(__import__("concurrent.futures").futures.ThreadPoolExecutor(2))
+        ends = [asyncio.create_task(agent.rpc_stage_end(ME, "work-pushed", caller=ME)) for _ in range(6)]
+        await asyncio.sleep(0.2)
+        created = await asyncio.wait_for(asyncio.to_thread(lambda: "created"), 5)  # the default pool is free
+        gate.set()
+        await asyncio.gather(*ends)
+        return created
+
+    assert asyncio.run(run()) == "created"

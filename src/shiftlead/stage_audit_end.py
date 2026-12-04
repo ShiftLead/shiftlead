@@ -23,7 +23,7 @@ from typing import Any
 
 from shiftlead import stage_audit
 from shiftlead.stage_audit import LEASE_PREFIX
-from shiftlead.stage_end import CLOSED_UNMERGED, PR_JOB_ALONE, Refused
+from shiftlead.stage_end import CLOSED_UNMERGED, NOT_RECORDED, PR_JOB_ALONE, Refused
 from shiftlead.stagerecord import StageStore
 
 TID = re.compile(r"\bTD-[1-9]\d*\b")
@@ -94,6 +94,7 @@ def end_audit(
     given: Callable[[], Iterable[Mapping[str, Any]]],
     line: Callable[[str], str | None],
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    leased: bool = False,
 ) -> dict[str, Any]:
     """Check an audit session's `outcome` and write the run's end: `{entry, outcome, went, repeat}`, `entry` the run's
     lease, or `Refused` with nothing written. `team` is the calling session's; `given()` the home's handed-out ids of
@@ -111,12 +112,14 @@ def end_audit(
     with store.locked():
         run = store.audit(owner, key)
         if run is None:
-            raise Refused(f"{ref} has no run record")
+            raise Refused(NOT_RECORDED if leased else f"{ref} has no run record")
         ended = run.get("ended") or {}
         if run.get("holder") != caller:
             if not run.get("holder") and ended.get("by") == caller and ended.get("outcome") == outcome:
                 went = PERSON if outcome == "other" else DONE
                 return {"entry": ref, "outcome": outcome, "went": went, "repeat": True}
+            if leased and not run.get("holder"):  # a run being started: its record is still to be written (§4.9c)
+                raise Refused(NOT_RECORDED)
             raise Refused("this run is not yours" if run.get("holder") else "the run is over")
         filed = named(said) if outcome == "findings-filed" else []
         if refused := stage_audit.end_refusal(outcome, said, filed):

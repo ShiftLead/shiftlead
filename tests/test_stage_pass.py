@@ -1180,3 +1180,19 @@ def test_the_session_fields_are_what_ao_stage_end_hands_its_row() -> None:
     s = stage_session()
     s.model, s.tool_version, s.person_asks = "opus", "2.1", 3
     assert session_fields(s) == _run_fields(s)
+
+
+def test_an_offer_compares_the_teams_copy_with_what_its_turn_left(store, read_as_given, monkeypatch):
+    """§4.9c act 5 (TD-2587): the text the team's turn stored, else the one it read; the copy moved during a create
+    writes nothing."""
+    got = stage_pass.team_pass(store, repo_facts(store, row()), no_sessions(), World().reach, local="home", put="a\n")
+    assert got.left == "a\n" and store.entry(TID)["holder"] == "s2"
+    assert (
+        stage_pass.team_pass(store, repo_facts(store), no_sessions(), World().reach, local="h", kept="a\n").left
+        == "a\n"
+    )
+    seen = []
+    real = stage_pass.stage_make.offer
+    monkeypatch.setattr(stage_pass.stage_make, "offer", lambda *a, **k: seen.append(k["copy"]) or real(*a, **k))
+    stage_pass.team_pass(store, repo_facts(store, row("TD-9")), no_sessions(), World().reach, local="h", kept="a\n")
+    assert seen and set(seen) == {"a\n"}

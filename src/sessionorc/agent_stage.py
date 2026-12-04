@@ -7,18 +7,21 @@ session holds, a thread for the blocking work, and the claim released once the m
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
+import functools
 import re
 import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import hosts, naming, seams, seats, teamstore, workorders
+from sessionorc import gatesweep, hosts, naming, seams, seats, teamstore, workorders
 from sessionorc import settings as settings_mod
-from sessionorc.agent_common import ACT_TIMEOUT, RpcError, log
+from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.mail import PERSON
@@ -133,6 +136,19 @@ def rested_words(step: Any) -> str:
     )
 
 
+def own_lease(s: Session, ref: str, now: datetime | None = None) -> bool:
+    """Whether `s` holds a live declared claim on `ref`, read as `_lease_holder` reads another's (§4.8 *A claim is a
+    lease*): its own `claimed` row, declared, younger than `LEASE_TTL`. `ao stage end` hands it down, so an end between
+    an offer's create and its record is told to run it again (§4.9c act 5, TD-2587)."""
+    at = now or datetime.now(UTC)
+    for e in s.progress:
+        if e.ref == ref and e.status == "claimed" and getattr(e, "source", None) == "declared":
+            with contextlib.suppress(ValueError, TypeError, AttributeError):
+                if at - _parse(e.at) < LEASE_TTL:
+                    return True
+    return False
+
+
 def home_call(name: str) -> Any:
     """The module the group names `name`, or a refusal naming the install that lacks it."""
     for ep in entry_points(group=GROUP):
@@ -209,8 +225,9 @@ class StageMixin:
         tid = self._stage_entry(s, jobs=True)
         calls = stage_calls()
         root, seen = await self._stage_place(s)
+        pool = await self._stage_end_pool(root)
         address = self._address(s)  # type: ignore[attr-defined]
-        got = await asyncio.to_thread(
+        body = functools.partial(
             calls.call,
             root=root,
             directory=s.dir,
@@ -224,12 +241,32 @@ class StageMixin:
             spent=lambda: seats.record_reading(self._seats, s.id)["models"],  # type: ignore[attr-defined]
             findings=findings,
             blocking=blocking,
+            leased=own_lease(s, tid),
         )
+        # on its origin's own thread, so ends waiting for one repo's lock hold no thread a create or another repo needs
+        got = await asyncio.get_running_loop().run_in_executor(pool, body)
         if "refused" in got:
             raise RpcError(str(got["refused"]))
         if any(e.ref == tid and e.status == "claimed" for e in s.progress):
             await self.rpc_progress(address, ref=tid, status="done", caller=caller)  # type: ignore[attr-defined]
         return got
+
+    async def _stage_end_pool(self, root: str) -> ThreadPoolExecutor:
+        """The one thread an origin's `ao stage end` calls are taken on, one after another (§4.9c act 5, TD-2587). The
+        origin's key is found once for each checkout's path (`origin_key`, its git read on the default pool) and kept;
+        a path whose origin cannot be read refuses the end with the reason."""
+        keys: dict[str, str] = self.__dict__.setdefault("_stage_end_keys", {})
+        key = keys.get(root)
+        if key is None:
+            url = await asyncio.to_thread(gatesweep.origin_url, root)
+            if not url:
+                raise RpcError(f"the home cannot place this end: {root} has no origin it can read, so it has no repo")
+            key = keys[root] = origin_key(url)
+        pools: dict[str, ThreadPoolExecutor] = self.__dict__.setdefault("_stage_end_pools", {})
+        pool = pools.get(key)
+        if pool is None:
+            pool = pools[key] = ThreadPoolExecutor(1, thread_name_prefix="stage-end")
+        return pool
 
     async def _stage_place(self, s: Any) -> tuple[str, dict[str, Any] | None]:
         """`(the home's checkout of s's repo, s's worktree as its node read it)`; for a session here, its own repo and

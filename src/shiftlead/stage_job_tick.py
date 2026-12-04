@@ -83,12 +83,15 @@ def reach_for(
     flows_at: Mapping[str, tuple[str, Path | None]] | None = None,
     settings: Callable[[], Mapping[str, Any] | None] = settings_mod.read,
     today: Callable[[], str] = lambda: date.today().isoformat(),
+    looks: Mapping[str, Callable[[], str | None]] | None = None,
 ) -> JobReach:
     """A `JobReach` through the host agent's `call`. A job's session launches on the host of its record's team
     (`hosts`, each team's `host`, the home where none), from that team's flow (`docs`), on the seat's model from the
     built-in set the repo uses; a record standing at one of the flow's review stages starts that stage's session
     instead, on the stage's model, its own brief read from the flow's place and directory (`flows_at`, by team; a
-    standard brief alone where none is given). A team the org does not define starts nothing."""
+    standard brief alone where none is given). A team the org does not define starts nothing. `looks` is each team's
+    second look (`stage_tick.second_look`), which a job's offer takes once its session is created (§4.9c act 5); a team
+    with none reads as moved, so nothing is written for it, and with no `looks` at all no second look is taken."""
 
     def start(record: Mapping[str, Any], came: str | None) -> str | None:
         read = org()
@@ -122,7 +125,19 @@ def reach_for(
         line=home_line(root, today),
         close_line=close_line,
         end=lambda holder: stage_start.end(call, holder, "its job record no longer names it"),
+        look=_look_of(looks) if looks is not None else None,
     )
+
+
+def _look_of(looks: Mapping[str, Callable[[], str | None]]) -> Callable[[Mapping[str, Any]], str | None]:
+    """A job's second look, by its record's team (§4.9c act 5)."""
+
+    def look(record: Mapping[str, Any]) -> str | None:
+        team = str(record.get("team") or "")
+        got = looks.get(team)
+        return got() if got is not None else f"team {team}'s flow was not read this pass"
+
+    return look
 
 
 def board_waits(
