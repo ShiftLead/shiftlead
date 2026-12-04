@@ -51,9 +51,21 @@ def test_login_rows_carry_the_accounts_models_and_state():
             "pin": None,
             "asks": False,
             "models": ["opus", "fable"],
+            "models_unread": False,
             "at_reserve": False,
         }
     }
+
+
+def test_a_login_whose_accounts_model_table_was_not_read_is_marked_unread():
+    """TD-2582: an account whose `models` reading failed (no families, unconfirmed) is told apart from one that offers
+    none, so a node's pick waits on it rather than refusing *no login offers*."""
+    read = _read()
+    read["tools"][0]["accounts"][0]["models"] = {"families": [], "default": None, "unconfirmed": True}
+    assert ts.login_rows(read, {}, now=NOW)["claude:a"]["models_unread"] is True
+    rows = ts.login_rows(read, {}, now=NOW)
+    assert ts.models_unread(["claude:a"], rows) == ["claude:a"]
+    assert ts.models_unread(["claude:a"], {"claude:a": {**rows["claude:a"], "state": "limited"}}) == []
 
 
 def test_the_teams_reserve_is_added_to_the_line():

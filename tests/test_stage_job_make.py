@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import subprocess
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 from shiftlead import stage_job, stage_job_make
 from shiftlead.stage_acts import Holder
 from shiftlead.stage_job import JobAct, JobReading
+from shiftlead.stage_start import NotStarted
 from shiftlead.stagerecord import StageStore
 
 pytestmark = pytest.mark.unit
@@ -98,6 +100,21 @@ def test_a_pull_requests_job_claims_its_pr_order(store):
 def test_no_session_started_writes_nothing(store):
     got = make(store, JobAct("offer", "new"), GO, World(holder=None))
     assert not got.made and store.job(KEY) is None
+
+
+def test_a_start_held_back_by_a_node_names_the_nodes_reason(store):
+    """TD-2582: a job's start the node's refusal holds back is refused with the node's words, which the note of a
+    refusal that stands then names."""
+    w = World()
+    base = w.reach()
+
+    def held(_record, _came):
+        raise NotStarted("built-in set c's board-answers cannot run sonnet on n: no login in its list offers sonnet")
+
+    reach = dataclasses.replace(base, start=held)
+    got = make(store, JobAct("offer", "new"), GO, type("W", (), {"reach": lambda _self: reach})())
+    words = "built-in set c's board-answers cannot run sonnet on n: no login in its list offers sonnet"
+    assert not got.made and store.job(KEY) is None and got.why == f"no session was started: {words}"
 
 
 def test_a_refused_claim_writes_nothing_and_names_the_session_to_end(store):

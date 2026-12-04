@@ -637,6 +637,56 @@ def test_builtins_node_cannot_marks_a_sets_seat_on_a_node_and_is_the_homes_own(a
     asyncio.run(go())
 
 
+def test_a_launch_the_node_takes_removes_the_marks_naming_its_model_alone(agent, monkeypatch):
+    """TD-2582: `clear` removes a team's mark, or a set's seat's mark on that node, where it names the model the node
+    took a launch on; a mark naming another model, another node's, and no mark at all are left as they are."""
+    a = _agent_on(monkeypatch, SimpleNamespace())
+    a.mode, a.host, a.home = "home", "home", "home"
+    seat = {"set": "default", "seat": "sweeper", "model": "haiku"}
+
+    async def go():
+        assert (await a.rpc_team_node_cannot(team="a", model="opus", clear=True))["cleared"] is False, "no mark"
+        await a.rpc_team_node_cannot(team="a", model="opus", logins=["claude-code:x"], flow="build")
+        assert (await a.rpc_team_node_cannot(team="a", model="sonnet", clear=True))["cleared"] is False
+        assert "node_cannot_run" in a._host_rec["teams"]["a"]
+        assert (await a.rpc_team_node_cannot(team="a", model="opus", clear=True))["cleared"] is True
+        assert "node_cannot_run" not in a._host_rec["teams"]["a"]
+        assert "node_cannot_run" not in a.host_saves[-1]["teams"]["a"], "saved"
+        for host in ("n", "m"):
+            await a.rpc_builtins_node_cannot(**seat, host=host, logins=["claude-code:x"])
+        assert (await a.rpc_builtins_node_cannot(**{**seat, "model": "opus"}, host="n", clear=True))["cleared"] is False
+        assert (await a.rpc_builtins_node_cannot(**seat, host="n", clear=True))["cleared"] is True
+        assert list(a._host_rec["builtins"]["default"]["node_cannot_run"]["sweeper"]) == ["m"], "the other node's stays"
+        with pytest.raises(RpcError, match="never a session's"):
+            await a.rpc_team_node_cannot(team="a", model="opus", clear=True, caller="s-1")
+
+    asyncio.run(go())
+
+
+def test_a_nodes_pick_waits_on_a_usable_login_whose_model_table_was_not_read(agent, monkeypatch):
+    """TD-2582: a node's own pick refuses as *no login usable*, a wait, where a usable login of the list has not had
+    its account's models read; *no login offers <model>* only once they are read and offer none."""
+    a = _agent_on(monkeypatch, SimpleNamespace())
+    account = {"key": "acct", "models": {"families": [], "default": None, "unconfirmed": True}}
+    login = {"name": "x", "account": "acct", "state": "signed_in"}
+    read = {"tools": [{"adapter": "claude-code", "accounts": [account], "logins": [login]}]}
+
+    async def tools():
+        return read
+
+    async def gate():
+        return {"accounts": {}}
+
+    a.rpc_tools, a.rpc_gate, a.host, a._usage, a._usage_acct = tools, gate, "n", {}, {}
+    with pytest.raises(RpcError, match=r"no login usable on .* for opus: claude-code:x: its models are not read"):
+        asyncio.run(a._pick_here(["claude-code:x"], "opus"))
+    account["models"] = {"families": ["sonnet"], "default": "sonnet"}
+    with pytest.raises(RpcError, match="no login offers opus"):
+        asyncio.run(a._pick_here(["claude-code:x"], "opus"))
+    account["models"] = {"families": ["opus"], "default": "opus"}
+    assert asyncio.run(a._pick_here(["claude-code:x"], "opus")) == "claude-code:x"
+
+
 def test_builtins_node_cannot_puts_the_record_back_on_a_failed_save_and_waits_for_the_cut_over(agent, monkeypatch):
     a = _agent_on(monkeypatch, SimpleNamespace())
     a.mode, a.host, a.home = "home", "home", "home"
