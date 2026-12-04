@@ -166,11 +166,15 @@ whole suite, which main's own precheck runs (design §6 *The precheck on main*).
 hand), and its precheck runs a stranger's code here, so it is Paul's alone, after reading the diff and
 seeing that run green, with `--fork-ok`. A session never prechecks a fork's PR, and ShiftLead never
 hands it one as a work order. Self-authored PRs get an independent cheaper-model review before merge; doc-only PRs get a
-fact-check against the repo. A PR that `ao pr held <n>` says is held waits for its reader only once
-the author asks: when it is green, post its review, then send `ao msg --kind ask --pr <n> <reader> "…"`
-(design §4.9b *How the reader hears of a PR*) — nothing else sends the first ask. The Repo page and
-`ao repo` tag such a PR *unasked* by the repo's `held:` (else its running teams' members') whoever wrote it; a
-session with no `review` on its record (its `ao pr held` says so) merges on the cadence and lets the tag stand.
+fact-check against the repo. **A protected change** — a PR touching a path in `.shiftlead.yml`'s `held:` — is read, where
+its flow's route has one, by a review stage with `only-when: protected-files`, never by an ask (design §4.9c *A review that runs only sometimes*).
+Since the switch-over (design §4.9e) nobody asks a reader and `ao pr held` answers that no PR is held, for every PR:
+that is no leave to merge one. A stage's session never merges; `merge` is the home's, after the flow's review stages
+(§4.9c *The merge gate under a flow*). Flow by flow: `design-wise` reads it on its build route (*Build* → *Review* →
+*Protected read*); its design route, `build-review` and `build` have no such stage, so there it merges after the
+route's own reads (on `build`, its builder's independent review) with no further one. **Interim, until TD-2869 is
+answered**, since the design does not say: a session that holds no stage (one the person started, which otherwise
+merges on the cadence) merges a protected change only once the person has read it or said Go.
 
 ## If you are a cloud session (claude.ai/code)
 

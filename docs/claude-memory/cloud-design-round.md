@@ -48,7 +48,8 @@ round, told what earlier rounds verified) until READY, recording each round in t
 entry ([[design-review-loop-with-sonnet]]); round 1 usually finds the one hole that matters.
 For every PR, run a Sonnet fact-check against the repo and post it on the PR as the evidence
 comment, first line `cadence-review: SHIP|FIXED|BLOCK · claude-sonnet · docs · n findings`, the
-findings verbatim with what was done. The techlead reads and merges from kmaster.
+findings verbatim with what was done. A kmaster session runs the cadence check and merges; a protected
+change as AGENTS.md (*Session Hygiene*) says.
 
 **One branch.** The session pushes only its own `claude/*` branch; after a merge, restart it from
 `origin/main` (`git checkout -B <branch> origin/main`). A new round on the same branch joins the

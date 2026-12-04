@@ -21,7 +21,7 @@
 - [pdm run fmt sweeps other sessions' files](pdm-run-fmt-sweeps-other-sessions-files.md) — it formats the whole repo; `git add -A` after it steals a sibling's merged files into your PR
 - [gh comment bodies go in a file](gh-comment-bodies-go-in-a-file.md) — `--body "…"` lets bash run its backticks; use `--body-file`
 - [Dates are local, PR numbers are real](dates-and-pr-numbers-are-local-and-real.md) — `date` before a dated ledger edit (kmaster is local time); PR numbers: cadence §2.8
-- [Read inbox before merging](read-inbox-before-merging.md) — merge rights change by mail; a held-path PR (`ao pr held N`) is handed over: its author sends the techlead seat the `ask --pr` once green, or it sits unasked (#1842)
+- [Read inbox before merging](read-inbox-before-merging.md) — merge rights change by mail; a stage's session never merges; a session with no stage merges a protected change only after the person's read or Go (interim, TD-2869), never after an ask (AGENTS.md)
 - [Gate a merge on the check's exit code](gate-a-merge-on-the-checks-exit-code.md) — merge only through cadence step 5's line, whose `&&` is the gate; any other gate captures the check's own exit, never through `| head`
 - [Reviewer prompts keep out of the anchor](reviewer-prompts-keep-out-of-the-anchor.md) — cadence §4.8: refs or its own worktree; name the anchor path only for `git fetch`
 - [A reviewer can detach your HEAD](reviewer-can-detach-your-head.md) — tell it never to checkout; after a push compare HEAD with origin's branch (#3793, 2026-11-13)
@@ -34,7 +34,7 @@
 - [Delete only your own branches, by name](delete-only-your-own-branches-by-name.md) — `git branch` is every session's; never loop a delete over it (2026-09-27 incident, refs/recovered)
 - [Designer run lessons 2026-09-28](designer-run-lessons-2026-09-28.md) — `ao msg`'s id is `.entry.id` and a warning is not a refusal; run test_ledger.py; a renumber's id from `ao td reserve`; the host agent never moves the person's checkout
 - [Gate everything after a merge on its state](gate-everything-after-a-merge-on-its-state.md) — cadence §1.4: `MERGED` before deleting or reporting; a closed PR comes back by pushing the same sha and reopening
-- [The primer is a held path](primer-is-a-held-path.md) — docs/briefs/techlead-context.md is under docs/briefs/**; a design PR leaves it to the build entry's briefs slice
+- [The primer is a held path](primer-is-a-held-path.md) — docs/briefs/techlead-context.md is under docs/briefs/**; a design PR leaves it to the build entry's briefs slice, read on the build route
 - [ao msg: read the whole reply](ao-msg-options-before-recipients.md) — a send piped through `tail` hid a usage error (options-first is retired since TD-1001); read `delivered`
 - [A designed entry's builds name it in Part of](designed-entry-needs-blocked-by.md) — cadence §2.4: pickable is derived, no Pickable line; each build carries `Part of: TD-n`, the design's Blocked by names no build
 - [Steer replies land on the board](steer-replies-land-on-the-board.md) — Paul's Reply to a steer reaches main's board via the anchor, not a new run's inbox; grep the board for each open steer id before merging at a bound
