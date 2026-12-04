@@ -325,6 +325,125 @@ def test_the_homes_own_run_on_main_names_its_failed_tests_and_no_other_status_do
         assert all(len(t.split()) == 4 for _, t, _ in witness.precheck_fails("shiftlead@main", SHA, statuses, other))
 
 
+def _red(sid, desc, state="failure", at="2026-11-04T10:00:00Z"):
+    return {**_st(sid, state, at), "description": desc}
+
+
+_LONG = "tests/test_first_prompt.py::test_a_composer_that_never_reads_empty_is_marked_at_the_bound"
+
+
+@pytest.mark.parametrize(
+    ("desc", "names"),
+    [
+        (f"exit 1 in 1137s on gen11: {_LONG}; find /var/tmp -maxdept…", [_LONG]),  # whole name, cut command
+        (
+            "exit 1 in 1137s on gen11: tests/test_first_prompt.py::test_a, tests/test_first_prompt.py::test_b_cu…",
+            ["tests/test_first_prompt.py::test_a", "…"],
+        ),  # two names, the second cut
+        ("exit 1 in 5s: tests/a.py::t; cmd", ["tests/a.py::t"]),  # no host
+        ("exit 1 in 12s: find /var/tmp -maxdept…", []),  # pre-TD-227
+        ("exit 1 in 12s: scripts/check.py", []),  # an uncut command that is one `.py` token
+        ("--fork-ok, a fork's head: exit 1 in 5s: tests/a.py::t; cmd", []),  # a fork's
+        ("exit -9 in 600s on gen11: tests/a.py::t; cmd", ["tests/a.py::t"]),  # killed by a signal
+        ("exit 1 in 5s: tests/a.py::t, other; cmd", ["tests/a.py::t"]),  # a mixed list
+        ("exit 1 in 5s: tests/test_first_prompt.py::test_a_compo…", []),  # the first name itself cut
+        ("exit 1 in 5s: tests/a.py::t;…", ["tests/a.py::t"]),  # a cut just past the `; `
+        ("exit 1 in 5s: tests/a.py::t,…", []),  # a cut just past a `, `
+        ("exit 1 in 5s: tests/a.py::a, tests/a.py::b,…", ["tests/a.py::a", "…"]),
+        ("exit 1 in 5s: tests/a.py::t[x;…", []),  # a cut inside a bracket
+        ("exit 1 in 5s: tests/a.py::t[a; b]; cmd", []),  # a `; ` inside a bracket, uncut
+        ("exit 1 in 5s: tests/a.py::x, tests/a.py::t[a; b…", ["tests/a.py::x"]),  # a `; ` inside a cut bracket
+        ("exit 1 in 5s: tests/a.py::x, tests/a.py::t[p, q…", ["tests/a.py::x", "…"]),  # a `, ` inside one
+        ("exit 1 in 5s: tests/a.py::t[a, b.py, c]; cmd", []),  # a `, ` inside an uncut bracket
+        ("exit 1 in 5s: tests/a.py::t[1-2], tests/b.py; cmd", ["tests/a.py::t[1-2]", "tests/b.py"]),
+        ("exit 1 in 5s: unit, e2e; ./run_tests.sh", []),  # a `run_tests.sh` run's suites are no node ids
+        ("precheck failed", []),
+        ("", []),
+        (None, []),
+    ],
+)
+def test_a_red_statuss_description_names_its_whole_failing_tests(desc, names):
+    assert witness.description_tests(desc) == names
+    got = witness.precheck_fails("shiftlead#7", SHA, [_red(12, desc)])
+    assert [t for _, t, _ in got] == [" ".join(["shiftlead#7 a1b2c3d4e5f6 status 12", *names])]
+
+
+def test_an_error_status_names_its_tests_beside_a_failure(tmp_path):
+    statuses = [
+        _red(1, "exit 1 in 5s: tests/x.py::test_a; cmd", "failure"),
+        _red(2, "exit 2 in 9s on gen11: tests/x.py::test_b; cmd", "error", "2026-11-04T10:10:00Z"),
+        _red(3, "exit 1 in 5s: tests/x.py::test_c; cmd", "success", "2026-11-04T10:20:00Z"),
+    ]
+    assert [t for _, t, _ in witness.precheck_fails("shiftlead#7", SHA, statuses)] == [
+        "shiftlead#7 a1b2c3d4e5f6 status 1 tests/x.py::test_a",
+        "shiftlead#7 a1b2c3d4e5f6 status 2 tests/x.py::test_b",
+    ]
+
+
+def test_the_own_runs_log_reads_error_lines_and_skips_a_name_that_is_not_whole(tmp_path):
+    log = tmp_path / "precheck.log"
+    log.write_text(
+        "FAILED tests/x.py::t[a b] - msg\n  \x1b[31mERROR tests/x.py::t\x1b[0m  \nERROR retrying\n"
+        "FAILED tests/x.py::u[1] - boom\n"
+    )
+    assert witness.failing_tests(log) == ["tests/x.py::t", "tests/x.py::u[1]"]
+
+
+def test_the_own_run_falls_back_to_the_description_where_its_log_names_none(tmp_path):
+    desc = "exit 1 in 700s on kmaster: tests/x.py::test_a; pdm run test"
+    statuses = [_red(1, desc, at="2026-11-04T10:20:00Z")]
+    unnamed = tmp_path / "unnamed.log"
+    unnamed.write_text("... 1 failed\n")
+    bracket = tmp_path / "bracket.log"
+    bracket.write_text("FAILED tests/x.py::t[a b] - msg\n")
+    named = tmp_path / "named.log"
+    named.write_text("FAILED tests/x.py::test_a - msg\nFAILED tests/x.py::test_z - msg\n")
+    run = {"sha": SHA, "at": "2026-11-04T10:05:00Z", "exit": 1}
+    for log, tests in (
+        (unnamed, "tests/x.py::test_a"),
+        (bracket, "tests/x.py::test_a"),
+        (tmp_path / "gone.log", "tests/x.py::test_a"),
+        (named, "tests/x.py::test_a tests/x.py::test_z"),
+    ):
+        got = witness.precheck_fails("shiftlead@main", SHA, statuses, {**run, "log": str(log)})
+        assert [t for _, t, _ in got] == [f"shiftlead@main a1b2c3d4e5f6 status 1 {tests}"], log.name
+    elsewhere = [_red(9, desc, at="2026-11-04T10:00:00Z")]  # main's status set by a run elsewhere, before the home's
+    got = witness.precheck_fails("shiftlead@main", SHA, elsewhere, {**run, "log": str(named)})
+    assert [t for _, t, _ in got] == ["shiftlead@main a1b2c3d4e5f6 status 9 tests/x.py::test_a"]
+
+
+def test_a_prs_red_status_writes_a_record_a_host_log_gate_counts(tmp_path):
+    """Done when: a PR's red status naming `tests/x.py::test_a` writes a record naming it; a cut name never."""
+    d = tmp_path / "w"
+    witness.ensure_start(datetime(2026, 10, 1, tzinfo=UTC), root=d)
+    statuses = [
+        _red(41, "exit 1 in 1137s on gen11: tests/x.py::test_a, tests/x.py::test_long_name_that_was_c…"),
+    ]
+    for at, text, sid in witness.precheck_fails("shiftlead#7", SHA, statuses):
+        assert witness.append_precheck_fail("shiftlead/shiftlead", text, sid, at, now=T0, root=d)
+    (r,) = witness.records(d)
+    assert r["kind"] == "precheck-fail" and r["text"] == "shiftlead#7 a1b2c3d4e5f6 status 41 tests/x.py::test_a …"
+    assert "tests/x.py::test_a" in r["text"] and "test_long_name_that_was_c" not in r["text"]
+
+
+def test_the_status_list_read_asks_for_the_description(tmp_path, monkeypatch):
+    import subprocess
+
+    from sessionorc import reports
+
+    seen: list = []
+
+    def run(argv, **kw):
+        seen.append(argv)
+        out = json.dumps({**_red(3, "exit 1 in 5s: tests/a.py::t; cmd")})
+        return subprocess.CompletedProcess(argv, 0, out + "\n", "")
+
+    monkeypatch.setattr(reports.subprocess, "run", run)
+    got = reports.precheck_statuses(tmp_path, SHA)
+    assert "description" in seen[0][seen[0].index("--jq") + 1]
+    assert got[0]["description"] == "exit 1 in 5s: tests/a.py::t; cmd"
+
+
 def _open_pr(n, head, state, started):
     roll = [{"__typename": "StatusContext", "context": "cadence/precheck", "state": state, "startedAt": started}]
     return {
