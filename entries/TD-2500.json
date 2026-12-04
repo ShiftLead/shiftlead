@@ -2,17 +2,18 @@
  "id": "TD-2500",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2500",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2500",
  "pr": 5230,
- "entered_at": "2026-12-04T04:26:21Z",
+ "entered_at": "2026-12-04T04:44:11Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e4e89cec60d14a60f2fa0170fab3cdb3655e13ea",
+   "head": "bd80e596b7a20970e453306a53adefadd631c962",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T04:26:21Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at bd80e596b. The Done when is met: the 43 tests in the five events test files pass; with main's src and a stand-in for the branch-only drawn() helper, the Focus and Sessions slow-agent cases fail and the Inbox case times out. Two non-blocking findings. (1) The refresh docstring says a failed background read keeps the last, and design 4.4 and history/TD-2500 say it is logged; for the waits, spend and home readings (app.py person_waits, team_spend, home_reading) the failure is suppressed and an empty reading stored with no log, and the new moved() redraw then actively redraws waiting records without their mark until the next read. The empty-on-failure behaviour predates this PR; the claim does not hold. (2) In a redraw of every record, app.py's redraw step also calls fan_kin per record, so a Focus page on a lead or member is sent its own record once more for each related record (closed ones included): redundant work, since that record gets its own redraw step.",
+   "by": "ao-shiftlead-review-td-2500",
+   "to": "protected-read",
+   "head": "bd80e596b7a20970e453306a53adefadd631c962",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2500",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T04:26:59Z",
+    "ended": "2026-12-04T04:44:11Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3528848,
+      "cache_write": 186715,
+      "input": 48,
+      "output": 29174,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7444
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 88,
+      "output": 44657,
+      "cache_read": 4623942,
+      "cache_write": 369930,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8513
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T04:44:11Z"
   }
  ],
  "intent": null,
