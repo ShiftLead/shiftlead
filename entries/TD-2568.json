@@ -2,17 +2,17 @@
  "id": "TD-2568",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2568",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2568",
  "pr": 5308,
- "entered_at": "2026-12-04T15:19:17Z",
+ "entered_at": "2026-12-04T15:21:51Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "9590c2d794bd5f86cfa595c51916a6c49eea19c9",
+   "head": "2a2e6b3e84c54bc198057ed174f3f24c9d6eaa0a",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T15:19:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2a2e6b3e84c54bc198057ed174f3f24c9d6eaa0a, against origin/main d26dc754b. The code and test meet Done-when, and both findings of the 9590c2d review are fixed: Restart now makes its seen call on both its paths and design 4.2 and the history say why, and the drift test reads the route by AST. tests/test_ui_action_seen.py and tests/test_ledger.py pass (38) in a clone at this head; cadence/precheck is green on it. 1 (blocking) The PR cannot merge: GitHub reports CONFLICTING, and git merge-tree gives a content conflict in docs/ledger/TD-2194.md (main gained #5312's note at the same place as this branch's #5308 note). Rebase, take main's copy of the entry, re-run the ledger.py note for #5308 so both lines stand, and precheck the new head. 2 (non-blocking, fix in the same push) The Log line of docs/ledger/archive/TD-2568.md still says 'restart and start have none, said in the test', written at 9590c2d. At this head Restart has a seen call with two cases; the two actions with none are remove and start. Add a ledger.py note saying so.",
+   "by": "ao-shiftlead-review-td-2568",
+   "to": "build",
+   "head": "2a2e6b3e84c54bc198057ed174f3f24c9d6eaa0a",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2568",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T15:20:12Z",
+    "ended": "2026-12-04T15:21:51Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 297044,
+      "cache_write": 70483,
+      "input": 10,
+      "output": 2836,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3697
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 7459,
+      "cache_read": 655384,
+      "cache_write": 81892,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5333
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T15:21:51Z"
   }
  ],
  "intent": null,
