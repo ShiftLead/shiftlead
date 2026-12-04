@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2587",
+ "holder": null,
  "branch": "build-td-2587",
  "pr": 5342,
  "entered_at": "2026-12-04T19:58:07Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "fd6cd0951a78c753e62b72d925fc3d99c371b956",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "fd6cd0951a78c753e62b72d925fc3d99c371b956",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:58:07Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at fd6cd0951a78c753e62b72d925fc3d99c371b956, by refs; I ran no tests myself (cadence/precheck is green on this head). The three offers (stage_make.offer, stage_job_make, stage_audit_pass) choose under the lock, create and claim with it let go, and write only after the second look; a job's and an audit's old holder is ended before the lock goes; the second look's open-in-ledger test agrees with choose, which never offers an archived entry; own_lease reads the claim as _lease_holder does and the home's claim is written declared, so run-it-again is reachable; the repeat check runs before it in all three ends; the six-ends test fails on the old default-pool code. Design act 5 and the history match the code, and no not-built mark for TD-2578 is left. 1 finding, not blocking, the same one the review raised: Done when asks for a test of a record push that raises after the create for an audit too, and tests/test_stage_audit_pass.py has none making put_audit raise (an entry and a job have theirs); the code path is right, _offer's except returns end=holder.",
+   "by": "ao-shiftlead-protected-read-td-2587",
+   "to": "merge",
+   "head": "fd6cd0951a78c753e62b72d925fc3d99c371b956",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2587",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:58:31Z",
+    "ended": "2026-12-04T20:01:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1099294,
+      "cache_write": 107095,
+      "input": 24,
+      "output": 7922,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8131
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:01:16Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2587": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "fd6cd0951a78c753e62b72d925fc3d99c371b956",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
