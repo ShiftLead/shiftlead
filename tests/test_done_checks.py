@@ -379,12 +379,11 @@ async def test_an_ask_with_a_pr_is_refused_on_failed_and_on_pending_and_sends_no
     ):
         await w.call("msg", to=["person"], text="read #842", kind="ask", pr=842, nonce="n-1")
     assert rec.outbox == [] and agent.person_inbox == []
-    # green now: a fresh send goes, where the refused nonce answers as it did
+    # green now: the same send retried lands — a refused send is never remembered (§4.10, TD-2541), and the nonce
+    # it carries is accepted and ignored
     views[842] = _view(_run("test"))
-    with pytest.raises(AgentError, match="still running"):
-        await w.call("msg", to=["person"], text="read #842", kind="ask", pr=842, nonce="n-1")
-    got = await w.call("msg", to=["person"], text="read #842", kind="ask", pr=842, nonce="n-2")
-    assert got["entry"]["pr"] == 842 and "checks_said" not in got
+    got = await w.call("msg", to=["person"], text="read #842", kind="ask", pr=842, nonce="n-1")
+    assert got["entry"]["pr"] == 842 and "checks_said" not in got and not got.get("repeat")
     assert [e.pr for e in agent.person_inbox] == [842]
 
 

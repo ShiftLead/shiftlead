@@ -29,7 +29,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections import OrderedDict, defaultdict
+from collections import defaultdict
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -825,10 +825,6 @@ class HostAgent(
             if _migrate_made(s, self.host):
                 self.store.save(s)
         self._tell_set_aside()
-        # (sender, client nonce) → the verdict its first send got (design §4.4a "Delivery and
-        # time"): a retry after a reconnect never lands twice and is not an identical repeat —
-        # it returns the original verdict. Bounded, oldest out, in memory only.
-        self._nonces: OrderedDict[tuple[str, str], tuple[dict[str, Any] | None, RpcError | None]] = OrderedDict()
         self._dir_locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         # subscriber → what it was last sent, per session (TD-009: a new tab gets its own snapshot
         # without every other tab being re-sent everything)
