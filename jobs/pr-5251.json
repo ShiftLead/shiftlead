@@ -5,19 +5,26 @@
  "object": "5251",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5251",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
- "entered_at": "2026-12-04T12:49:00Z",
+ "entered_at": "2026-12-04T12:52:12Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "63bbb6c35e39fc95ad72e13d02ee79ef3bec41f1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "63bbb6c35e39fc95ad72e13d02ee79ef3bec41f1",
    "at": "2026-12-04T12:49:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5251 at 63bbb6c35. The flow-by-flow statement matches flows3/*/flow.yml, and 'ao pr held' answering that no PR is held matches cli.cmd_pr. 1 (blocking) docs/claude-memory/primer-is-a-held-path.md: 'Under design-wise the design route has no protected-files stage, so the primer would merge unread' is false. That route is Design -> First read -> Second read -> Fact-check -> merge (src/shiftlead/flows3/design-wise/flow.yml), three review stages. Say it gets no protected-files read, only the design route's own reads. 2 (blocking) AGENTS.md Session Hygiene, last sentence: 'a session that holds no stage ... merges a protected change only once the person has read it or said Go' is written as a settled rule, but the design does not say it. The PR body calls it the builder's proposed default, put to the tech lead (m-3ee6e25d8260) and unanswered; the old text let a person-started session with no review merge on the cadence. Neither AGENTS.md nor the archived TD-2523 (nor any other open entry or board item I found by grep) records that it is open, so after the merge the question lives only in the PR body and mail. Either write the tech lead's answer, or mark the sentence provisional in AGENTS.md and hold the question in a ledger entry or board item. 3 (minor) read-inbox-before-merging.md and its MEMORY.md line say flatly that a protected change is read by a review stage, though the note is for a session that merges, which has no such stage; add the person's read/Go (or whatever finding 2 settles on) rather than only pointing to AGENTS.md.",
+   "by": "ao-shiftlead-review-job-pr-5251",
+   "to": "build",
+   "head": "63bbb6c35e39fc95ad72e13d02ee79ef3bec41f1",
+   "at": "2026-12-04T12:52:12Z"
   }
  ],
  "closed_at": null
