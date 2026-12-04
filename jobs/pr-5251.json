@@ -6,10 +6,10 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5251",
+ "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
- "entered_at": "2026-12-04T14:59:37Z",
+ "entered_at": "2026-12-04T15:04:11Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
@@ -17,8 +17,8 @@
   "protected-read:refused": 1
  },
  "moves": 7,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
+   "head": "0b2a3900585c3af1490b05cb5409744e2fa496a4",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -104,8 +104,21 @@
    "to": "protected-read",
    "head": "0b2a3900585c3af1490b05cb5409744e2fa496a4",
    "at": "2026-12-04T14:59:37Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 0b2a3900. Ready. AGENTS.md's flow-by-flow text matches src/shiftlead/flows3/*/flow.yml and design \u00a74.9c (A review that runs only sometimes, The merge gate under a flow, The built-in flows); 'ao pr held' answers as cli.cmd_pr does once the first shape is off (\u00a74.9e). TD-2523's Done when is met: no file under docs/claude-memory nor AGENTS.md tells a session to read 'ao pr held', send a reader an ask or wait for the tech lead's read. TD-2778's is met by the rewritten sentence in cloud-design-round.md. TD-2869 and its board item agree on the question, answers and lifts, and the interim rule is marked interim in AGENTS.md, the memory note and its index line. cadence/precheck is success on this head and check_cadence --structural passes every row (ledger, board, gates among them). 2 findings, neither blocking: (1) docs/claude-memory/read-inbox-before-merging.md, How to apply, still has a semicolon followed by a capital ('which is no leave to merge one; A session that merges holds no stage'); (2) the PR body's ledger line is behind the branch: it names TD-2523 archived and TD-2869 filed, and leaves out TD-2778's archive and the board item 2026-12-04-29067924 the fifth commit added.",
+   "by": "ao-shiftlead-protected-read-job-pr-5251",
+   "to": "merge",
+   "head": "0b2a3900585c3af1490b05cb5409744e2fa496a4",
+   "at": "2026-12-04T15:04:11Z"
   }
  ],
  "closed_at": null,
- "merging": null
+ "merging": {
+  "head": "0b2a3900585c3af1490b05cb5409744e2fa496a4",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
