@@ -291,7 +291,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 .ghead .stopsnote { flex-basis: 100%; }  /* **stops** (§4.5a, TD-337): the team's stop time, its own line */
 .ghead .scaleline { flex-basis: 100%; }  /* the **td-max** members line (§4.5a, §4.9 *What the person sees*, TD-1548): a scaling line or seat, its own line */
 .ghead .flowcannot { flex-basis: 100%; white-space: normal; color: var(--needs-fg); }  /* *cannot be followed* (§4.5a, §4.9c): its own line */
-.ghead .flowchip { text-decoration: none; cursor: pointer; }  /* the **flow chip** (§4.5a, TD-418): its press the team's Settings card */
+.ghead .flowchip { text-decoration: none; cursor: pointer; }  /* the **flow chip** (§4.5a, TD-418): its press the team's page */
 .ghead .flowchanged { color: var(--needs-fg); }  /* *flow changed* beside its Apply (§4.5a, TD-309) */
 .helppanel ul.whofor { margin: 0 0 .5em; padding-left: 1.4em; }
 .helppanel p { margin: 0 0 .5em; } .helppanel p:last-child { margin-bottom: 0; }
