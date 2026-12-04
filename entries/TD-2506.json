@@ -2,17 +2,18 @@
  "id": "TD-2506",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2506",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td2506-stop-grace-test",
  "pr": 5234,
- "entered_at": "2026-12-04T04:20:26Z",
+ "entered_at": "2026-12-04T04:23:36Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c1c79ac8cd8c2750c4face9d376459f1fecf0fdf",
+   "head": "144e6fd3dbafc11a58c76c134a4d91d3b8561fb6",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T04:20:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 144e6fd3d: ready. The test passed 3x alone and all of tests/test_agent.py passed (70). With the _observe pass-by removed and the forced read kept, it fails with 'asked, not stopped', so the Done when is met and checked. 1 finding, non-blocking: the new docstring in tests/test_agent.py (and the PR body) says the tick's scrape 'once stopped the session at the first step'. The code does not bear that out. In _enforce_stop_times the first step submits the wrap-up, sets wrapup_sent_at and continues, so it cannot stop the session there. In the reproduced failure, after the first step the state is idle, the record's pane is True and the tmux pane is still listed. The assertion failed on the state; nothing was stopped (the message 'asked, not stopped' is the assertion's label for what it wants). Suggested wording: the scrape read the record idle during the send, so the first step's assertion of working failed, and a later step would have stopped it as settled.",
+   "by": "ao-shiftlead-review-td-2506",
+   "to": "protected-read",
+   "head": "144e6fd3dbafc11a58c76c134a4d91d3b8561fb6",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2506",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T04:21:27Z",
+    "ended": "2026-12-04T04:23:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 434491,
+      "cache_write": 58177,
+      "input": 14,
+      "output": 5346,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3731
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 40,
+      "output": 15154,
+      "cache_read": 1488074,
+      "cache_write": 153204,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.062
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T04:23:36Z"
   }
  ],
  "intent": null,
