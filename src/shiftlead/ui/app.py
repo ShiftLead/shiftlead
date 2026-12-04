@@ -1563,6 +1563,9 @@ def not_own_shell(rec: dict[str, Any], name: str, directory: str) -> str | None:
 # long-lived request never holds a stale one.
 _REPOS_MEMO: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("repos_memo", default=None)
 REPOS_MEMO_TTL = 2.0
+# a burst of `usage` events (a session's report, the poll, a profile gone) is read once this long after the
+# first: one `usage` and one `gate` for the burst, never a pair per event (TD-2509)
+USAGE_SETTLE = 0.5
 LANES_WAIT = 5.0  # seconds a team's lanes reading waits on one RPC from its worker thread (TD-781)
 
 # What a page leaves out of the `repos` reading (the RPC's `omit`, design §4.4 *Repo facts*, TD-746):
@@ -7138,7 +7141,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             for name, acc in usage_accounts(await call("usage")).items():
                 for p in acc["profiles"]:
                     acct_of[p["name"]] = name
-        return SimpleNamespace(known=known, repos=repos, doing=doing, acct_of=acct_of)
+        return SimpleNamespace(known=known, repos=repos, doing=doing, acct_of=acct_of, usage_profiles=set())
 
     async def fan_regroup(st: SimpleNamespace) -> dict[str, Any]:
         return await heads(st.known, st.repos, st.doing)
@@ -7177,7 +7180,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     async def fan_step(run: Any, ev: dict[str, Any]) -> None:
         st = run.state
-        known, repos, doing, acct_of = st.known, st.repos, st.doing, st.acct_of
+        known, repos, doing = st.known, st.repos, st.doing
         if ev.get("event") == "session":
             s = ev["session"]
             was = known.get(s["id"]) or {}
@@ -7270,23 +7273,33 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     await fan_kin(run, gone_rec, gone_rec)
         elif ev.get("event") == "usage":
             # The agent pushes a profile's reading; the page draws **one chip per account** (§4.5a
-            # **usage**, TD-122), with the lowest line among the account's profiles and each profile's
-            # sessions on hover — so the account is regrouped here from the whole reading, the gate's
-            # lines and the fleet this run already keeps. A profile that went (`usage: null`) redraws
-            # the account it was on, or takes its chip off.
-            prof = str(ev.get("profile"))
-            was_on = acct_of.pop(prof, prof)
-            readings: dict[str, Any] = {}
-            with contextlib.suppress(Exception):
-                readings = await call("usage")
-            with contextlib.suppress(Exception):
-                readings = with_lines(readings, await call("gate"))
-            grouped = usage_accounts(readings, list(known.values()))
+            # **usage**, TD-122), regrouped from the whole reading and the gate's lines — so a burst of
+            # events is read once, off the subscription's path (`usage_redraw`, TD-2509).
+            st.usage_profiles.add(str(ev.get("profile")))
+            run.soon("usage", lambda: usage_redraw(run), USAGE_SETTLE)
+
+    async def usage_redraw(run: Any) -> None:
+        """The account chips the profiles told of since the last read: `usage` and `gate` read once, then,
+        under the run's lock, each account a told profile was on or is now on sent again, with the lowest
+        line among the account's profiles and each profile's sessions on hover, grouped from the fleet
+        this run keeps. A profile that went (`usage: null`) redraws the account it was on, or takes its
+        chip off."""
+        st = run.state
+        profs, st.usage_profiles = st.usage_profiles, set()
+        readings: dict[str, Any] = {}
+        with contextlib.suppress(Exception):
+            readings = await call("usage")
+        with contextlib.suppress(Exception):
+            readings = with_lines(readings, await call("gate"))
+        async with run.lock:
+            acct_of = st.acct_of
+            was_on = {acct_of.pop(p, p) for p in profs}
+            grouped = usage_accounts(readings, list(st.known.values()))
             for name, acc in grouped.items():
                 for p in acc["profiles"]:
                     acct_of[p["name"]] = name
-            now_on = acct_of.get(prof)
-            for name in {was_on, now_on} - {None}:
+            now_on = {acct_of.get(p) for p in profs}
+            for name in sorted((was_on | now_on) - {None}):
                 run.to_all(run.live, {"event": "usage", "account": name, "usage": grouped.get(name)})
 
     # the run keeps the reading the Org, the Repo page and a card draw, so it is sent what they read (TD-754)
