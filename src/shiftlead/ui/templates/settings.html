@@ -130,7 +130,7 @@
   </section>
 
   {# **Teams** (§4.5a *Settings page: Teams*) #}
-  {% set info_teams = "What you move for a team without redefining it: its schedule, its stop time — every live member and seat stops there, and the ones a start creates — its reserve priority, an extra reserve on top of the profile's for this team's sessions, so two teams on one profile pause at different lines, what happens when it has wound down and its lanes gain entries, and its balance: the lines over which its members take no new claim. The stop time takes 06:00, +8h or an ISO time, in this host's clock. Written to settings.yml's teams: through set_settings; the team itself is org.yml's, by hand." %}
+  {% set info_teams = "Which flow each team follows: a pick of the team's flows, written to settings.yml's teams: on Save and nothing more — the running team moves on its card's Apply. What you move for a running team — when it starts and stops, what happens when work appears, its reserve priority and what holds new work — is on its team page. The team itself is org.yml's, by hand." %}
   <section class="isec" id="sec-teams">
     <div class="row gap sechead"><span class="h2">Teams</span>{{ imark("teams", "Teams", info_teams) }}</div>
     {{ panel("teams", info_teams) }}
