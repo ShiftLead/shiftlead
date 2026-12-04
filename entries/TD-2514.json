@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-2514",
  "branch": "td-2514-tmux-unit-only",
  "pr": 5239,
  "entered_at": "2026-12-04T05:10:51Z",
@@ -12,7 +12,7 @@
   "review:changes-wanted": 3
  },
  "moves": 7,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -376,14 +376,14 @@
   },
   "ao-shiftlead-review-td-2514": {
    "claude-sonnet-5-5": {
-    "input": 62,
-    "output": 27076,
-    "cache_read": 3409322,
-    "cache_write": 254973,
-    "turns": 31,
+    "input": 96,
+    "output": 44501,
+    "cache_read": 5434545,
+    "cache_write": 405177,
+    "turns": 48,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 1.9726
+     "\u2248$": 3.1528
     }
    }
   }
