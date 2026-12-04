@@ -329,6 +329,7 @@ async def test_two_origins_at_once_keep_each_others_record(home, gh, tmp_path):
 @pytest.mark.integration
 async def test_a_persons_call_forwarded_from_a_node_is_served_at_the_home(home, gh, tmp_path):
     _one(tmp_path, gh)
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")  # no entry is no person (§4.4a)
     resp = await home._forwarded("laptop", {"rpc": "td_next", "params": {"repo": "shiftlead"}, "caller": None})
     assert resp["result"]["ids"] == ["TD-001"], resp
     assert json.loads(paths.ids_file().read_text())["shiftlead/shiftlead"]["given"][0]["by"] == "person"

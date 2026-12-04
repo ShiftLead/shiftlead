@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from conftest import park_ticks
 
-from sessionorc import modes
+from sessionorc import modes, paths
 from sessionorc.models import Session
 
 SHELL = {"adapter": "shell", "argv": ["bash", "--norc", "--noprofile"]}
@@ -190,6 +190,7 @@ async def test_a_shell_at_a_node_is_bound_to_its_node_as_a_person_there_is(agent
         [_record("ao-x-sh"), _record("ao-x-w", unattended=True), _record("ao-x-a", adapter="claude-code")],
         whole=True,
     )
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")  # no entry is no person (§4.4a)
     node = Node()
     _linked(agent, node)
     try:

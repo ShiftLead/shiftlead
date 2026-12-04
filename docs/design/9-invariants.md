@@ -101,7 +101,8 @@
     it arrived on, never a field it carries — between hosts the link and its key (§4.4a), and
     on one host the connecting process's pane (§4.8a): *no caller* is a person only from outside
     every pane, and only on a host that carries one. Inside one OS account that is
-    tamper-evidence, and the design says so; the wall is a node that carries no person. While a
+    tamper-evidence, and the design says so; the wall is a node that carries no person (one gap open: a
+    record the node shapes as the person's shell, TD-2839). While a
     node's link is down its sessions neither send mail, act on another session nor create one —
     refused, visibly — its stopping policies keep running, and a person at that host may still
     act through it.

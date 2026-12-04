@@ -660,6 +660,9 @@ class HostAgent(
         # connections by class and deciding signal since start — what `ao identity` prints, and what
         # turning a host from `observe` to `enforce` is decided on.
         self.identity_mode = identity.mode_of(identity_mode or hosts.local_host().identity)
+        # `local: {person: false}` (§4.4a *A node that carries no person*, TD-2537): this socket refuses a caller-less
+        # request, reads aside, as a first line; the home's check over the link is the one that counts
+        self.carries_person = hosts.local_host().person
         self.proc: identity.ProcReader = proc or identity.LinuxProc()
         self._id_panes: list[identity.Pane] = []
         # A record's pane that left the list, and when (monotonic): a hook of its ending process may

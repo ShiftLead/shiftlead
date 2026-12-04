@@ -6269,6 +6269,8 @@ def cmd_host(args: argparse.Namespace) -> int:
 
     try:
         ended: list[dict[str, Any]] | None = None
+        if args.action in ("up", "rebuild") and (unsaid := containers.person_unsaid(args.name)):
+            return fail(args, unsaid, 2)  # before a rebuild ends anything on the node
         if args.action in ("rebuild", "forget"):
             ended, refused = _clear_node(args)
             if refused is not None:

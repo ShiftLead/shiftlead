@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import json
 import secrets
 from pathlib import Path
@@ -17,6 +18,7 @@ from sessionorc import (
     agent_common,
     containers,
     hosts,
+    identity,
     link,
     mail,
     modes,
@@ -56,6 +58,13 @@ from sessionorc.models import (
     apply_node,
     has_control,
     now_iso,
+)
+
+# What a never-gated read of one record may carry beside its `id` and still read that record alone (§4.4a *A node that
+# carries no person*): how much of it, and which slice. A param that names another place — a `dir`, a `repo`, a `host`,
+# a `profile`, an `entry` — reaches past the record and is not in this set.
+OWN_READ_PARAMS = frozenset(
+    {"id", "lines", "n", "pick", "before", "turns", "raw", "since", "until", "skip", "zone", "closed"}
 )
 
 
@@ -122,6 +131,15 @@ class RemoteMixin:
         if rpc == "create":
             p.setdefault("host", host)
         caller = params.get("caller")
+        # §4.4a *A node that carries no person* (TD-2537): the home's flag, read from the home's file. A never-gated
+        # read of that node's own records is served; anything else caller-less is refused, with an alarm.
+        if (
+            caller is None
+            and not hosts.node_person(host)
+            and not self._node_own_read(rpc, p, host)
+            and (refused := self._no_person({"id": 0, "method": rpc}, f"link {host}", host))
+        ):
+            return refused
         if caller is None or mail.as_person(self._caller_address(caller, host), self._graph()):
             # A person at a node — or the person's own shell there, read from the home's copy of its
             # record (§4.8 *The person's own shell is the person*, TD-801) — acts only on that node's
@@ -158,6 +176,53 @@ class RemoteMixin:
                 self._forwarded_calls.pop(token, None)
             if not task.done():
                 task.cancel()
+
+    def _node_own_read(self, rpc: str, p: dict[str, Any], host: str) -> bool:
+        """The home's one exception to *A node that carries no person* (design §4.4a, review of #5262): a never-gated
+        read (§4.8a) whose method takes `id`, whose `id` names a record the home holds for `host`, and whose other
+        params only shape that record's read. A stray `id` on a read that takes none (`queue`, `list`, `doctor`), an
+        `id` that names no record of `host`'s, or a param that reaches past the record (`disk`'s `host`,
+        `transcript`'s `dir`) is no read of the node's own records, and is refused with the rest."""
+        method = getattr(self, f"rpc_{rpc}", None)
+        if rpc not in identity.READS or method is None or "id" not in inspect.signature(method).parameters:
+            return False
+        if not set(p) <= OWN_READ_PARAMS:
+            return False
+        rid, where = naming.split_address(str(p.get("id") or ""))
+        return bool(rid) and where == host and rid in self.remote.get(host, {})  # type: ignore[attr-defined]
+
+    def _no_person(self, req: dict[str, Any], channel: str, host: str | None = None) -> dict[str, Any] | None:
+        """A caller-less request where no person is (design §4.4a *A node that carries no person*): refused, reads
+        aside, with an identity alarm about no record (§4.8a) — at the home for a node's link, and at the node itself
+        on its own socket. None when the request has a caller, or is a never-gated read the caller decides nothing
+        on."""
+        rpc = str(req.get("method") or "")
+        if req.get("caller") is not None or (host is None and rpc in identity.READS):
+            return None
+        self._id_alarm({"channel": channel, "claimed": "", "rpc": rpc}, None)
+        return {"id": req.get("id"), "error": hosts.NO_PERSON.format(host=host or self.host)}
+
+    async def _no_person_socket(
+        self, req: dict[str, Any], peer: int, conn: Any = None, peer_uid: int | None = None
+    ) -> dict[str, Any] | None:
+        """The node's own first line (design §4.4a *A node that carries no person*): its `hosts.yml` says
+        `local: {person: false}`, so a caller-less request on its socket is never the person. A session's own tooling
+        still calls with no caller and is let through: a `hook` names its session in `params` and never runs as the
+        person (identity binds it to its pane, §4.8a), and any other caller-less call from under a pane runs as that
+        pane's session, whatever the identity mode — a read too, so one the node forwards to the home goes with its
+        caller (review of #5262). A caller-less call from anywhere else is refused, reads aside."""
+        rpc = str(req.get("method") or "")
+        if req.get("caller") is not None or rpc == "hook":
+            return None
+        ch = self._id_conns.get(conn) if conn is not None else None
+        if ch is None:
+            ch = await self._id_channel(peer, peer_uid)
+        if ch.kind == "session" and ch.session:
+            req["caller"] = ch.session
+            return None
+        if rpc in identity.READS:
+            return None
+        return self._no_person(req, f"socket {self.host}")
 
     def _cancel_forwarded(self, token: str) -> None:
         task = self._forwarded_calls.pop(str(token), None)

@@ -114,6 +114,9 @@ class LinkMixin:
         why = state.get("why", "")
         stale = bool(state.get("up") and state.get("stale"))  # linked, and behind this home's build
         action, doing = containers.decide(cstate, alive, str(why), volatile=n.volatile, stale=stale)
+        if action != "wait" and containers.unsaid_and_new(n):
+            # §4.4a: the choice is the person's, made by `ao host up`; the home never brings such an entry up
+            action, doing = "wait", containers.UNSAID_LEFT
         if action == "wait":
             # nothing to mend — the agent is dialing, or the person stopped a volatile container:
             # give it the grace, then look again
