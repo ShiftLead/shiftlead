@@ -345,9 +345,10 @@ class StageMixin:
             if isinstance(e, Mapping)
         }
         names = {PurePath(str(r)).name: str(r) for r in roots}
-        for name in list(self._board_waits):  # type: ignore[attr-defined]
+        kept: dict[str, Any] = self.__dict__.setdefault("_board_waits", {})
+        for name in list(kept):
             if name not in names or (name in named and name not in by_repo):
-                del self._board_waits[name]  # type: ignore[attr-defined]
+                del kept[name]
         read = getattr(calls, "unteamed_waits", None)
         if not self._first_shape_off or read is None:  # type: ignore[attr-defined]
             return
@@ -363,7 +364,7 @@ class StageMixin:
                 log.exception("rule 13's reading of %s failed", root)
                 continue
             if isinstance(got, Mapping):
-                self._board_waits[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}  # type: ignore[attr-defined]
+                kept[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
 
     async def _stage_nodes(
         self, name: str, graph: Mapping[str, Session], registries: dict[str, list[str]] | None = None
@@ -403,7 +404,7 @@ class StageMixin:
             return
         waits = getattr(got, "board_waits", None)
         if isinstance(waits, Mapping):  # rule 13's reading of the lines' jobs (§4.9e *Rule 13*, TD-2539)
-            self._board_waits[PurePath(root).name] = {
+            self.__dict__.setdefault("_board_waits", {})[PurePath(root).name] = {
                 str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
             }  # type: ignore[attr-defined]
         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
