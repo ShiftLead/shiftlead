@@ -1070,11 +1070,11 @@ async def test_a_forwarded_wait_blocks_at_the_home_as_the_nodes_session_and_its_
 
 
 async def test_the_home_serves_a_node_only_the_calls_a_node_forwards(agent, monkeypatch):
-    from sessionorc.models import Session
-
     """TD-2581 (§4.4a *A node forwards; the home answers*): what a node serves itself — a read, `seen`, `hook` — or
     never sends is refused at the home over its link, whoever the caller and whatever the record, before any dispatch:
     a `get` of the home's own record from a node's session is no door into it. A listed call still runs."""
+    from sessionorc.models import Session
+
     agent._take_records("laptop", [record(kind="interactive", unattended=True)], whole=True)
     (paths.home() / "hosts.yml").write_text("nodes:\n  laptop: {}\n")
     home_rec = Session(id="ao-h", name="h", kind="interactive", adapter="shell", dir="/tmp", host=agent.host)

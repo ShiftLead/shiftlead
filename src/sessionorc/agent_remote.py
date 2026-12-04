@@ -62,7 +62,10 @@ from sessionorc.models import (
 
 # What a never-gated read of one record may carry beside its `id` and still read that record alone (§4.4a *A node that
 # carries no person*): how much of it, and which slice. A param that names another place — a `dir`, a `repo`, a `host`,
-# a `profile`, an `entry` — reaches past the record and is not in this set.
+# a `profile`, an `entry` — reaches past the record and is not in this set. Since TD-2581 the home serves a node only
+# `modes.FORWARDED`, whose one such read is `stage_show` (`closed`); the rest (`log_tail`'s `n`, `transcript`'s `turns`,
+# …) stay so that a node's read of its own record that the home does not serve — `get`, `log_tail` — is refused as not
+# served and raises no identity alarm, as the design's own-record exception says, rather than as no person.
 OWN_READ_PARAMS = frozenset(
     {"id", "lines", "n", "pick", "before", "turns", "raw", "since", "until", "skip", "zone", "closed"}
 )
@@ -123,11 +126,6 @@ class RemoteMixin:
             # a checkout's files are read by a caller at the home, for a team start there (4b.3);
             # a node — a person or a session on it — never reads another host's files through here
             return {"id": 0, "error": f"{rpc} is not served to a call from {host}: ask at the home (design §4.4a)"}
-        if rpc not in modes.FORWARDED:
-            # an allow list (TD-2581): what a node serves itself, or never sends, read here would read or act on the
-            # home's records through a door the design does not open — and a method added later stays shut until listed
-            why = "a node serves it itself, or not at all"
-            return {"id": 0, "error": f"{rpc} is not served to a call from {host}: {why} (design §4.4a)"}
         p = naming.readdress(dict(params.get("params") or {}), lambda a: self._from_host(a, host))
         if rpc == "set_controllers":
             for key in ("add", "remove"):
@@ -145,6 +143,12 @@ class RemoteMixin:
             and (refused := self._no_person({"id": 0, "method": rpc}, f"link {host}", host))
         ):
             return refused
+        if rpc not in modes.FORWARDED:
+            # an allow list (TD-2581): what a node serves itself, or never sends, read here would read or act on the
+            # home's records through a door the design does not open — and a method added later stays shut until listed.
+            # After the no-person check, so a caller-less call from a node that carries no person still raises its alarm
+            why = "a node serves it itself, or not at all"
+            return {"id": 0, "error": f"{rpc} is not served to a call from {host}: {why} (design §4.4a)"}
         if caller is None or mail.as_person(self._caller_address(caller, host), self._graph()):
             # A person at a node — or the person's own shell there, read from the home's copy of its
             # record (§4.8 *The person's own shell is the person*, TD-801) — acts only on that node's
@@ -186,8 +190,10 @@ class RemoteMixin:
         """The home's one exception to *A node that carries no person* (design §4.4a, review of #5262): a never-gated
         read (§4.8a) whose method takes `id`, whose `id` names a record the home holds for `host`, and whose other
         params only shape that record's read. A stray `id` on a read that takes none (`queue`, `list`, `doctor`), an
-        `id` that names no record of `host`'s, or a param that reaches past the record (`disk`'s `host`,
-        `transcript`'s `dir`) is no read of the node's own records, and is refused with the rest."""
+        `id` that names no record of `host`'s, or a param that reaches past the record (`stage_show`'s `repo`,
+        `transcript`'s `dir`) is no read of the node's own records, and is refused with the rest. Of the calls the home
+        serves a node (`modes.FORWARDED`, TD-2581) only `stage_show` is such a read; another read of the node's own
+        record (`get`, `log_tail`) passes here and is then refused as not served, with no alarm."""
         method = getattr(self, f"rpc_{rpc}", None)
         if rpc not in identity.READS or method is None or "id" not in inspect.signature(method).parameters:
             return False

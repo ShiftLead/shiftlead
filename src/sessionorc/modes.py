@@ -173,11 +173,10 @@ NODE_ACTS = frozenset({"send", "keys", "kill", "close", "remove", "create", "see
 # would otherwise be readable from any laptop, where its `get` is not) and a `wait`, which is
 # scoped to the node's host. A person may still message anyone. Checked at the home, in `_forwarded`.
 # `NODE_ACTS` is in the set as a second line only: a person's act on a pane never leaves the node.
-# `identity_ack` joins the bound list rather than `NODE_ACTS`: it is a person's act and no
-# session's, so nothing about it belongs in "what a session may do to itself offline" — but a
-# person at a node may no more clear a home record's alarms than delete its mail (§4.8a, §4.4a).
-# Today a node refuses a home record itself (it is *no session here*, as a `kill` of one is) and
-# the call never reaches this check; it is listed so the bound holds if it ever does.
+# `identity_ack` is in the set too: a person at a node may no more clear a home record's alarms than
+# delete its mail (§4.8a, §4.4a). Neither it nor `seen` can reach this check any more: both are
+# outside `FORWARDED` (TD-2581), so the home refuses them over a link before the bound is read, and
+# the node refuses a home record itself (it is *no session here*, as a `kill` of one is).
 PERSON_NODE_BOUND = (HOME_EDITS | NODE_ACTS | frozenset({"inbox", "inbox_delete", "identity_ack"})) - frozenset(
     {"hook"}
 )

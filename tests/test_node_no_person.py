@@ -75,10 +75,26 @@ async def test_the_home_refuses_a_caller_less_call_from_a_node_that_carries_no_p
         got = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": None})
         assert got.get("error") == NO_PERSON, (rpc, params, got)
     assert ("link laptop", "", "repos") in {(a["channel"], a["claimed"], a["rpc"]) for a in agent.identity_alarms}
-    # what a node serves itself is never served to it here, whoever calls (TD-2581): not the node's own record either
-    for rpc, params in (("get", {"id": "ao-w"}), ("log_tail", {"id": "ao-w", "n": 5}), ("list", {"id": "ao-w"})):
+    # a caller-less call the home does not serve a node (TD-2581) is still refused as no person, with its alarm: the
+    # allow list is read after the no-person check, so a node not behaving as built is not let off its alarm
+    for rpc, params in (
+        ("get", {"id": f"ao-h@{agent.host}"}),
+        ("list", {}),
+        ("list", {"id": "ao-w"}),
+        ("identity_ack", {"id": "ao-w"}),
+        ("seen", {"id": "ao-w"}),
+        ("no_such_method", {}),
+    ):
+        got = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": None})
+        assert got.get("error") == NO_PERSON, (rpc, params, got)
+    alarms = {a["rpc"] for a in agent.identity_alarms if a["channel"] == "link laptop" and a["claimed"] == ""}
+    assert {"get", "list", "identity_ack", "seen", "no_such_method"} <= alarms
+    # a read of the node's own record that the home does not serve is refused as not served, and raises no alarm
+    before = len(agent.identity_alarms)
+    for rpc, params in (("get", {"id": "ao-w"}), ("log_tail", {"id": "ao-w", "n": 5})):
         got = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": None})
         assert f"{rpc} is not served to a call from laptop" in got.get("error", ""), (rpc, got)
+    assert len(agent.identity_alarms) == before
     # a session's call from the same link is that session's, judged by the gates as ever
     got = await agent._forwarded("laptop", {"rpc": "queue", "params": {}, "caller": "ao-w"})
     assert "error" not in got, got
