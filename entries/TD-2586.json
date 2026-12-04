@@ -2,17 +2,18 @@
  "id": "TD-2586",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2586",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2586",
  "pr": 5326,
- "entered_at": "2026-12-04T17:34:56Z",
+ "entered_at": "2026-12-04T17:45:15Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "a6f6997d496647bdc655cfb5a466e8ef42cddfe1",
+   "head": "563f686adda16724c8f9c6a0202689cf1448ed93",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:34:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 563f686ad. Ready. The first review's moved-offer, several-reads, flow-copy and put_flow-test findings are fixed: 1406 stage, team and flow tests pass in a scratch clone, and with the three except-StateMoved clauses, the kept check and team_show's reading() taken out, five of the new tests fail. cadence/precheck is green on this head. Two findings, neither blocking. (1) stage_audit_pass.audit_pass is a caller of several reads left outside a reading: it reads store.entries() and then stage_size.room reads each audit's run per team, so a push between them (an ao stage end) counts a team's room over two tips. As far as I can see the only concurrent writes release holders, so the worst case is one start waiting a pass; wrap it in store.reading() with a later change. (2) TD-2586's Done when asks for a live profile noted before it closes; the PR archives it and files TD-2890. It cannot be taken before a promote, but TD-2890 has no Blocked by, so it can be picked up before #5326 is live; its Fix text is the only thing that says to wait.",
+   "by": "ao-shiftlead-review-td-2586",
+   "to": "protected-read",
+   "head": "563f686adda16724c8f9c6a0202689cf1448ed93",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2586",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:38:33Z",
+    "ended": "2026-12-04T17:45:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1863231,
+      "cache_write": 147886,
+      "input": 32,
+      "output": 17583,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1401
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 15534,
+      "cache_read": 1768363,
+      "cache_write": 172609,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1995
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T17:45:15Z"
   }
  ],
  "intent": null,
