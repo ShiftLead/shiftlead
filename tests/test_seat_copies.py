@@ -50,10 +50,10 @@ def _release(root, home, now: float, **kw) -> list[tuple[str, str]]:
     return scratch.release_copies(root, home, kw.pop("troots", []), now, kw.pop("tally", None), **kw)
 
 
-def _reclaim(root, home, now: float):
+def _reclaim(root, home, now: float, troots: list[Path] | None = None):
     """A reclaim at `now`, the seat named by a live record, so rule 2 leaves the seat itself alone."""
     named = {str(p): ("ao-x", None) for p in scratch._seats(root, home)}
-    return scratch.reclaim(root, home, named, lambda _p: True, [], lambda: 0.1, now, threading.Lock())
+    return scratch.reclaim(root, home, named, lambda _p: True, troots or [], lambda: 0.1, now, threading.Lock())
 
 
 @pytest.mark.unit
@@ -205,6 +205,37 @@ def test_a_transcript_store_is_skipped(seat, no_holds):
     c = _copy(s, "review")
     _release(root, home, time.time() + DAY + 60, troots=[c / "pkg"])
     assert c.exists()
+
+
+@pytest.mark.unit
+def test_under_pressure_a_quiet_copy_holding_a_transcript_store_is_kept(seat, no_holds):
+    """TD-2565: rule 4 of the reclaim skips a copy that overlaps a store (§9 invariant 16), however quiet."""
+    root, home, s = seat
+    c = _copy(s, "review")
+    _reclaim(root, home, time.time() + 2 * 3600 + 60, troots=[c / "pkg"])
+    assert (c / "pkg" / "a.py").exists()
+    other = _copy(s, "other")
+    _reclaim(root, home, time.time() + 2 * 3600 + 60, troots=[c / "pkg"])
+    assert not other.exists(), "a quiet copy holding no store still goes"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("pass_", ["release", "reclaim"])
+def test_a_gone_copy_holding_a_transcript_store_is_left(seat, no_holds, pass_):
+    """TD-2565: a `.gone-*` left behind is finished with no age test, except one that overlaps a store."""
+    root, home, s = seat
+    copies = s / scratch.COPIES_DIR
+    held, free = copies / f"{scratch.GONE}held", copies / f"{scratch.GONE}free"
+    for g in (held, free):
+        (g / "store").mkdir(parents=True)
+        (g / "store" / "t.jsonl").write_text("x")
+    troots = [held / "store"]
+    if pass_ == "release":
+        _release(root, home, time.time(), troots=troots)
+    else:
+        _reclaim(root, home, time.time(), troots=troots)
+    assert (held / "store" / "t.jsonl").exists()
+    assert not free.exists(), "a .gone-* holding no store is still finished"
 
 
 @pytest.mark.unit
