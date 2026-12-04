@@ -104,6 +104,23 @@ def test_the_repo_page_says_each_warning_and_each_lack_with_its_cure_as_code():
     assert missing_seams(repo("n", seam_reading(lacks=[("ledger", bad)])))["unserved"] == [[(bad, False)]]
 
 
+def test_the_designs_repos_line_names_only_code_that_exists_and_where_the_page_takes_its_words():
+    """TD-2524: §4.7's **repos** line names where the Repo page's warning words come from, and every
+    `shiftlead.…` name it gives resolves (it once named a `SEAM_WORDS` the code no longer had)."""
+    import importlib
+    import re
+
+    text = (Path(__file__).resolve().parents[1] / "docs/design/4.7-cli.md").read_text()
+    line = next(x for x in text.splitlines() if "The words are `shiftlead.doctor.repos`" in x)
+    tail = line[line.index("The words are") :]
+    assert "SEAM_WORDS" not in tail
+    names = re.findall(r"`(shiftlead\.[\w.]+)`", tail)
+    assert {"shiftlead.doctor.missing_seams", "shiftlead.doctor.lacks", "shiftlead.ui.repo.missing_seams"} <= set(names)
+    for name in names:
+        mod, _, attr = name.rpartition(".")
+        assert callable(getattr(importlib.import_module(mod), attr)), name
+
+
 def test_init_is_read_as_a_repo_name(monkeypatch, capsys):
     """TD-1011, design §4.7: `ao repo` has no `init` word — a repo's ledger comes from agent-cadence's seeds —
     so `init` is a repo's name like any word but `add`, and `--repo` is no option of `ao repo`."""
