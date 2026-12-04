@@ -2,17 +2,18 @@
  "id": "TD-2653",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2653",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2653",
  "pr": 5269,
- "entered_at": "2026-12-04T08:45:05Z",
+ "entered_at": "2026-12-04T08:48:26Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8e1c22091015eb0ac35e33fb25a1728d09fab3fd",
+   "head": "79fc6a7cc5ca562f4358aff54c43bb5b966daa35",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:45:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ship at 79fc6a7cc, 0 blocking, 3 minor. Every passage on the shedding that I found says it is not built; the today claims I checked (_check_person_depth, _keep, app.js opening FYI on a risen count, no inbox_old/fold/archive) hold against src, and the four earlier findings are answered. 1. docs/design/4.10-messages.md:684-685 (What bounds it): 'a system FYI ... is outside both counts and bounded on its own' is marked TD-2638 only, but 'bounded on its own' is the 300 cap, TD-2639. TD-2638's Log has its build remove that mark, so if it lands first the cap clause reads as built. 2. Fold wording sits under marks naming TD-2639 alone: docs/glossary.md:354-357 (archive: 'and what a fold ... moves out'), 4.7-cli.md ao inbox --old (why: fold), 4.10 rule 3 (a folded one's newest, why fold, a fold's older id, a fold not in n). TD-2640 is blocked by TD-2639, so TD-2639 always lands first and, per its Log, removes the glossary and 4.7 marks while no note folds yet. 3. The PR body and docs/synopses/TD-2653.md say each mark says what happens today; several name only the build: 4.4a-home-and-nodes.md:152, 4.5-ui.md:942, 4.5a-controls.md:283 (both marks) and the Dismiss all fold mark at :281, 4.7-cli.md:1122, 4.10-messages.md:2842, glossary.md:353 and :357. The entry's Done when needs only built-or-not, so this is the claim's wording.",
+   "by": "ao-shiftlead-first-read-td-2653",
+   "to": "second-read",
+   "head": "79fc6a7cc5ca562f4358aff54c43bb5b966daa35",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2653",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:46:02Z",
+    "ended": "2026-12-04T08:48:26Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1025706,
+      "cache_write": 131081,
+      "input": 20,
+      "output": 9249,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.822
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 12102,
+      "cache_read": 803337,
+      "cache_write": 127634,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7923
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:48:26Z"
   }
  ],
  "intent": null,
