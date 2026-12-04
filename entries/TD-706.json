@@ -3,24 +3,79 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-706",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-706",
+ "pr": 5213,
  "entered_at": "2026-12-04T00:23:35Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "No member renamed in any team's definition yet (read 2026-12-03, live 97bd5e0); noted on TD-706 and gated until 2026-12-18 in #5213",
+   "by": "ao-shiftlead-build-td-706",
+   "to": "merge",
+   "head": "813dc6d0d705269d331c0bd77479313f2a051d9d",
+   "run": {
+    "session": "ao-shiftlead-build-td-706",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:23:35Z",
+    "ended": "2026-12-04T00:30:23Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1171875,
+      "cache_write": 58698,
+      "input": 38,
+      "output": 6137,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8268
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 200448,
+      "cache_write": 38652,
+      "input": 10,
+      "output": 2579,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2205
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:30:23Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-706": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": 5213,
+ "merging": {
+  "head": "813dc6d0d705269d331c0bd77479313f2a051d9d",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
