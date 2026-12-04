@@ -2,22 +2,29 @@
  "id": "TD-2541",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2541",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2541",
  "pr": 5348,
- "entered_at": "2026-12-04T19:27:34Z",
+ "entered_at": "2026-12-04T19:32:48Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7fbb1935419384c8ee6873400c997ea52f9c886a",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:27:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 7fbb1935: ready. The fold, the write order and the three move roads match design \u00a74.10 and TD-2541; 171 tests pass (test_mail_fold, test_mail, test_done_checks, test_handed_entry); cadence/precheck is green. Three non-blocking findings. (1) For a scaled seat, a repeat's read_when (_repeat) is keyed by the record id that took the mail, without the seat's fill or wait words, while the first answer keys it by the seat's own id (seat_of) with them. (2) rpc_msg's docstring says a send folds onto 'an open entry'; the rule is 'not closed' (MailEntry.open is false for every note and reply, which do fold). (3) By code reading, an ask on the question-seat edge killed between the seat's save and the sender's is refused on retry ('its question m-\u2026 is still open', mail.py message gate), not landed: nothing is lost or doubled, but tests/test_mail_fold.py's docstring and the design's 'lands the retry again' do not allow for it, and no test covers it.",
+   "by": "ao-shiftlead-review-td-2541",
+   "to": "protected-read",
+   "head": "7fbb1935419384c8ee6873400c997ea52f9c886a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2541",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:28:49Z",
+    "ended": "2026-12-04T19:32:48Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1230343,
+      "cache_write": 134261,
+      "input": 24,
+      "output": 18131,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9645
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:32:48Z"
   }
  ],
  "intent": null,
