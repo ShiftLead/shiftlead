@@ -2,22 +2,29 @@
  "id": "TD-2655",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2655",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2655",
  "pr": 5275,
- "entered_at": "2026-12-04T09:07:24Z",
+ "entered_at": "2026-12-04T09:10:03Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "9d4e19f7bd7a274cf063f4089c2bf7ef5b539b40",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:07:24Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9d4e19f7bd7a274cf063f4089c2bf7ef5b539b40. The marks added are right (no switch, no ao.qlive in app.js, no bar-held/bar-live help). One unbuilt part of the same design is still stated as current. 1. BLOCKING. TD-2182's rename of the Queue bar's connection words is unbuilt and unmarked. The design says the bar reads \"\u25cf connected \u00b7 up to date\" and \"not connected \u2014 last read <age>\": \u00a74.5a row \"Queue page: the bar, Refresh\" (4.5a-controls.md:162), and \u00a74.5 screen 12 \"A reading that fails is not a reading\" (4.5-ui.md:2260-2261), \"Places wait\" (2288, a line this PR edits) and the floating clause (\"page is connected\", about 2302-2304). The page draws \"\u25cf live\" and \"not live\": templates/queue.html:14, and app.js initQueue's drawBar (~6941) and notLive (~6958). Commit 672404e73 (TD-2182) changed the words from \"\u25cf live\" so that \"live\" names the switch alone, and TD-2197 Fix item 2 is the build of that rename. So the new mark's \"every Queue page is the held page above\" is not what the code bears out, and a reader of the controls table, in a row this PR edits, takes words for the page that it never shows. Mark those clauses designed, not built (TD-2197), saying the bar reads \"\u25cf live\" / \"not live\" until then (the card's page keeps those words either way), and add them to the history line and to TD-2197's Log list of marks its PR drops. 2. Not blocking. The same bar's markup: screen 12 \"Places wait\" (4.5-ui.md:2285-2286) says the bar's words are in a role=\"status\" element inside it, but queue.html:14 puts role=\"status\" on #qbar itself, Refresh inside it. Moving it is TD-2197 Fix item 5 (it makes room for the switch outside the status). Mark it with the rest.",
+   "by": "ao-shiftlead-first-read-td-2655",
+   "to": "design",
+   "head": "9d4e19f7bd7a274cf063f4089c2bf7ef5b539b40",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2655",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:08:10Z",
+    "ended": "2026-12-04T09:10:03Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 722433,
+      "cache_write": 84953,
+      "input": 20,
+      "output": 5191,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5363
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:10:03Z"
   }
  ],
  "intent": null,
