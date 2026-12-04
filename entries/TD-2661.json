@@ -2,19 +2,20 @@
  "id": "TD-2661",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2661",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2661",
  "pr": 5287,
- "entered_at": "2026-12-04T14:53:02Z",
+ "entered_at": "2026-12-04T14:58:43Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "31d4522f3d5397d132340f00d1b296ad9a466742",
+   "head": "e1b1cc8c4dda4f3e486ac8f462abfa0953427b91",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -559,6 +560,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T14:53:02Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5287 at e1b1cc8c4dda4f3e486ac8f462abfa0953427b91: ready. Read against the code at that head: the create stamps its log before the start hooks (agent.py:2215, hooks bounded at START_HOOKS_LAUNCH_TIMEOUT 60, start_hooks.py:33); every record a create makes carries run_log, a scheduled or held record gets a pane only under _starting, and the tools shell is log=False, so the pass's candidates are the adopted records alone; _observe reads last_output from the log's mtime; _prune_runs_by_size keeps a file only by the pass-start live set or an mtime after now, and log_live_now is defined below its call and the keep<=0 return, as TD-2855 step 5 says. The stop, failure and dead-pane cases in 4.1 hold as written. 2 findings, neither blocking, both minor. 1: 4.6 states the sweep's read order the wrong way round. Its run-logs bullet says both rules read 'the live records' logs and the tick's attempts in flight again just before each removal, in that order', which is records first; 4.1 ('the paths of the attempts in flight and then the run_log of every record ..., in that order') and TD-2855 step 5 (copy _log_paths first, then the records) say the opposite and say why the other order can miss both, and docs/history/TD-2661.md's 4.6 line claims 4.6 says attempts first. Swap the two in 4.6; TD-2855's build can carry it when it drops the marks, and its step 5 is the one a builder follows. 2: TD-2855 step 3 creates <log>.part exclusively but never makes runs/. paths.runs_dir() only names the directory; today it is made by Tmux.new_session and pipe_pane when given a logfile. On a home whose runs/ does not exist yet (only hand-made panes so far, and the first listed test's fresh home) the create raises FileNotFoundError, counted as a failure and retried each minute for good. Say mkdir(parents, exist_ok) before the create; the first listed test would catch it. The first read's three at this head stand (the size-rule test's mtime order, the alternate screen's saved rows, the hook-delayed bullet's wording).",
+   "by": "ao-shiftlead-second-read-td-2661",
+   "to": "fact-check",
+   "head": "e1b1cc8c4dda4f3e486ac8f462abfa0953427b91",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2661",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T14:54:25Z",
+    "ended": "2026-12-04T14:58:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 983651,
+      "cache_write": 109251,
+      "input": 22,
+      "output": 18416,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3519
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 26,
+      "output": 18768,
+      "cache_read": 1233781,
+      "cache_write": 117059,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5883
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T14:58:43Z"
   }
  ],
  "intent": null,
