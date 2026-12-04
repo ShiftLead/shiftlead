@@ -2,22 +2,29 @@
  "id": "TD-2523",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2523",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
- "entered_at": "2026-12-04T12:47:36Z",
+ "entered_at": "2026-12-04T12:51:17Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "63bbb6c35e39fc95ad72e13d02ee79ef3bec41f1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T12:47:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 63bbb6c35. The flow-by-flow facts match the built-in flow files and design 4.9c, and `ao pr held`'s answer matches cli.py. 3 findings, 1 blocking. 1 (blocking). The open question is lost at merge, and AGENTS.md states the unanswered default as a settled rule. The new last sentence (\"A session that holds no stage ... merges a protected change only once the person has read it or said Go\") is in no design section I found. The entry's Fix says to ask the tech lead where the design does not say. The builder asked (m-3ee6e25d8260), got no answer and ended its stage; the tech lead seat shows closed with that ask still open. The PR archives TD-2523 as Resolved and adds no entry, Log line or board item, so after the squash only the PR body says this is the builder's proposal, and nobody holds the \"follow-up change\" it promises. It is also a new limit on how the person's own sessions merge src/sessionorc/** and docs/briefs/**, while the body says \"Docs only; no behaviour change\". Change: on this branch, put the question where it will be answered (a board decide item or a ledger entry held on it, written through the helpers, citing m-3ee6e25d8260) and mark the AGENTS.md sentence as the interim rule naming that id; or get the answer first and write it. Correct the body's \"no behaviour change\". 2 (not blocking). docs/claude-memory/cloud-design-round.md:51 still says \"The techlead reads and merges from kmaster\". That is the same stale road the entry removes (design 4.9c: the tech lead's reading of protected files is a review stage now), in a memory note outside the entry's Location list. 3 (not blocking). read-inbox-before-merging.md's description, its MEMORY.md line and the first sentence of the AGENTS.md passage say a protected change \"is read by a review stage\". Only design-wise's build route has such a stage; on its design route, build-review and build there is no protected-files read (build-review's Review reads everything; build has the builder's own review). AGENTS.md says so two sentences on, but the index line alone reads as if every protected change gets that read, which is the hazard the entry's Why names. Say \"where the flow's route has one\".",
+   "by": "ao-shiftlead-review-td-2523",
+   "to": "build",
+   "head": "63bbb6c35e39fc95ad72e13d02ee79ef3bec41f1",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2523",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T12:48:34Z",
+    "ended": "2026-12-04T12:51:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 844438,
+      "cache_write": 110495,
+      "input": 20,
+      "output": 7177,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6827
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T12:51:17Z"
   }
  ],
  "intent": null,
