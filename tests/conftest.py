@@ -405,6 +405,28 @@ def _mark_run(config: pytest.Config, base: Path) -> None:
         return
 
 
+OOM_SCORE_ADJ = 1000  # the most a process may ask: the OOM killer takes it before any session (design §6, TD-2625)
+
+
+def raise_oom_score(path: str = "/proc/self/oom_score_adj") -> bool:
+    """Ask the kernel's OOM killer to take this process first (design §6 *Suites at once*, *Who the killer takes*,
+    TD-2625). Raising needs no privilege, and what the process starts inherits it. A write that fails (no `/proc`, a
+    system without it) is ignored. True when the score was written."""
+    try:
+        with open(path, "w") as f:
+            f.write(f"{OOM_SCORE_ADJ}\n")
+    except OSError:
+        return False
+    return True
+
+
+@pytest.hookimpl(tryfirst=True)  # in the controller before xdist starts its workers, and in each worker
+def pytest_configure(config: pytest.Config) -> None:
+    """A test run's processes go before a session when the sessions' unit fills (TD-2625): the controller and each
+    xdist worker raise their own OOM score, whatever the run's size."""
+    raise_oom_score()
+
+
 SUITE_WORKERS = 4  # a run of this many workers or more is a suite (design §6 *Suites at once*, TD-2590)
 
 
