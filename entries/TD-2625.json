@@ -2,22 +2,29 @@
  "id": "TD-2625",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2625",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2625-oom-score",
  "pr": 5354,
- "entered_at": "2026-12-04T20:07:02Z",
+ "entered_at": "2026-12-04T20:09:28Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a8b083942c9b25863923fc9b17fbe5d7a0cba48d",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T20:07:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at a8b08394: the conftest hook does what the entry says; its tests pass at head (-n 2) and 3 fail with the call removed from a score-0 shell. Non-blocking: (1) tests/test_oom_score.py: with the call removed, all 4 pass when the run starts at 1000 (inheritance), verified; once agent-cadence TD-307 makes precheck raise its command's score, the precheck no longer holds the hook. Cure: run the assertion from a child that first writes 0 (allowed unprivileged). (2) docs/design/6-policies.md *Who the killer takes* and docs/history/TD-2625.md say agent-cadence's precheck does the same, but the pinned precheck.py writes no score; TD-307 there is only filed. Word it as not yet built, naming TD-307.",
+   "by": "ao-shiftlead-review-td-2625",
+   "to": "protected-read",
+   "head": "a8b083942c9b25863923fc9b17fbe5d7a0cba48d",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2625",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T20:07:59Z",
+    "ended": "2026-12-04T20:09:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 142935,
+      "cache_write": 57584,
+      "input": 6,
+      "output": 1660,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2755
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:09:28Z"
   }
  ],
  "intent": null,
