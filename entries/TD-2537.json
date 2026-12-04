@@ -2,19 +2,19 @@
  "id": "TD-2537",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2537",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2537",
  "pr": 5262,
- "entered_at": "2026-12-04T08:10:29Z",
+ "entered_at": "2026-12-04T08:17:02Z",
  "counts": {
   "build:work-pushed": 4,
   "review:changes-wanted": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3bb1ea67a70ba585aa4abab0326a450a42442e92",
+   "head": "d7d85353bc496e327052dbbe9873e6fbfb7e175b",
    "stage": "review",
    "outcome": "ship"
   },
@@ -404,6 +404,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:10:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "SHIP at d7d85353b. TD-2537's Done when is met: the home refuses a caller-less call from a person:false node's link (own-record reads aside) with an alarm, the node refuses on its own socket, and ao host up|rebuild refuse an unsaid entry. The known gap (a node record shaped as the person's shell) is filed as TD-2839. Ran test_node_no_person, test_containers, test_link, test_person_shell_link, test_td_next and test_identity*: 270 passed. cadence/precheck is green. Three non-blocking findings: 1. whoami on a person:false node with identity off answers person: null, not false. rpc_whoami (agent_identity.py) never reads carries_person; only _id_whoami does. The \u00a74.4a text this PR adds says \"whoami there says person: false for every connection\", and the test covers observe only. Confirmed by a probe: {'channel': None, 'person': None, 'mode': 'off'}. 2. docs/history/TD-2537.md has only a \"## \u00a74.4a\" heading, though the PR also changes \u00a74.8a and \u00a79 and the entry's Fix asked for a dated line under each section changed, so scripts/history.py 4.8a and 9 do not show it. 3. containers.node()'s \"is not a container node: add nodes: {name: {container: {devcontainer: <checkout>}}}\" hint still omits person:, so an entry added as it says is then refused by ao host up.",
+   "by": "ao-shiftlead-review-td-2537",
+   "to": "protected-read",
+   "head": "d7d85353bc496e327052dbbe9873e6fbfb7e175b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:11:35Z",
+    "ended": "2026-12-04T08:17:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1651144,
+      "cache_write": 144385,
+      "input": 28,
+      "output": 12990,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0377
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 106,
+      "output": 45586,
+      "cache_read": 6474238,
+      "cache_write": 411766,
+      "turns": 53,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.398
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:17:02Z"
   }
  ],
  "intent": null,
