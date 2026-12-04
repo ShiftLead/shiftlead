@@ -2,22 +2,29 @@
  "id": "TD-2500",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2500",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2500",
  "pr": 5230,
- "entered_at": "2026-12-04T02:14:44Z",
+ "entered_at": "2026-12-04T02:20:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "2a4470694987dfafa95514d232b78cd253195e03",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T02:14:44Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 2a4470694987dfafa95514d232b78cd253195e03. The 31 tests in the four touched test files pass, but two defects remain. Changes wanted. 1. BLOCKING: a busy record can be starved, so the Done when ('whatever the event rate') is not met. Folded.put (ui/fanout.py) pops the key and re-inserts it at the BACK. A record pushed again before the items ahead of it drain goes behind them every time. Reproduced on Folded alone: one record pushed every 30 ms, ten others every 300 ms, a 50 ms step, 10 s: the hot record was drawn 1 time (its first), the others 5 to 33 times. A Take over on a working session under backlog may never be drawn. The same loop with put assigning in place (self._evs[key] = ev, the older's place) drew the hot record 22 times, the others 17 to 18. Keep the older's place (the design text 'a newer event taking an older's place' reads that way), fix the docstring and the order test, and add a test that holds a hot record under a backlog. The slow-agent test pushes only two records, so it cannot see this. 2. BLOCKING: a delta is drawn from a stale reading and nothing redraws it when the fresh one lands. In the events run, refresh() returns the last value and reads beside the step, but a finished background read neither re-sends the record nor sets run.dirty. On a quiet fleet every cached reading is past its time, so the next delta draws from a reading as old as the quiet spell, and it stays until that record moves again. Reproduced on a Focus stream with a fast fake agent and DEFS_TTL 0.5: one delta, 1.5 s quiet, the person inbox gains an ask from the record, one more delta, 5 s wait: the question is never in any message at head, and is drawn on main (7e49dc26). A session that asks and then sits idle would not read waiting on its Focus page or card. The same path covers defs, the host work/waiting/balance/team marks, spend and lanes in headers (flush draws the last, and nothing marks dirty after the read). Redraw when a background read changes what it holds (mark dirty, and resend the records whose waits or defs moved), or wait on a reading older than some bound; add a test. 3. fan_step still awaits call('settings') inline under the run lock when a team member's run_until moves and differs from the team's (app.py, the 'moved' branch, TD-337). On a slow agent that holds every delta for one read or more, against the new design sentence that settings are read beside the steps. 4. usage_redraw runs as a task nobody awaits, and it clears usage_due before drawing: an exception in usage_accounts or the send is no longer logged as 'an event could not be drawn' (only asyncio's never-retrieved notice, if any), and neither it nor the _reading tasks are cancelled or held to the run's end. Catch and log in the task. 5. The ledger archive dates TD-2500 'Resolved 2026-12-04' (and both new log lines), but the commits are 2026-12-03 19:02 local and the history file says 2026-12-03; the log line itself says 'on 2026-12-03 the agent held 214 records'.",
+   "by": "ao-shiftlead-review-td-2500",
+   "to": "build",
+   "head": "2a4470694987dfafa95514d232b78cd253195e03",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2500",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T02:15:14Z",
+    "ended": "2026-12-04T02:20:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 901914,
+      "cache_write": 108183,
+      "input": 20,
+      "output": 10794,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7211
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T02:20:39Z"
   }
  ],
  "intent": null,
