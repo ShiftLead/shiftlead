@@ -2,17 +2,17 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2522",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-04T20:38:35Z",
+ "entered_at": "2026-12-04T20:42:34Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e7de372954f676896c81b6d8b2000b48717f5dc5",
+   "head": "5ffedbaa6006b2822ca3ec3619f0c35b019f577f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -686,6 +686,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T20:38:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Sixth first read of #5081 at 5ffedbaa6. Changes wanted: 1 blocking. The four findings of the fifth read are taken for sessions on the home; the close instants match _lapse_or_expire and _close_entry, and the sender copy is kept 12 h from the close. F1 (blocking) A node-hosted builder look is never orphaned, so the new road never runs for it. \u00a74.9c act 5 \"a build stage look aside\", \u00a74.10 \"A build stage look is read by a job\" (whatever team it was; a node move among them) and \u00a74.9b say the finished close orphans the look and marks it. The mark and the orphaning are written only by _asker_gone, which runs on the home from its own _close, _cancel_start and _forget. A close of a node record is routed (agent_remote._route_act) and runs _close on the node, where the person inbox is empty; neither the home close branch, _take_records nor _forget_remote orphans anything. Reproduced at this head with tests/test_link.py fixtures: a node session sends an ask to the person --about TD-1, the home closes it, and 8 s later the home copy reads state closed while the ask reads orphaned=None, closed_reason=None. Stage sessions do run on nodes (stage_start.start passes host; stranded closes id@node). Today such a builder is spared while its look is open and so receives the answer; TD-2562 step 3 makes the home close it, leaving the look an ordinary open row under a closed asker: no orphaned.build, no decided line, no job, no orphaned-row Send to reviewer. TD-2562 has no step for this, agent_remote.py is not in its Location, and its tests (a node replay is only a login move) and Done when would all pass. Fix: have the home orphan a node asker questions when it takes that close (the routed close, and a closed or forgotten replica reported by the node), with a build step, Location and a node test; or limit the rest exception to a session on the home and say so in \u00a74.9c act 5, \u00a74.10 and \u00a74.9b.",
+   "by": "ao-shiftlead-first-read-td-2522",
+   "to": "design",
+   "head": "5ffedbaa6006b2822ca3ec3619f0c35b019f577f",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T20:39:34Z",
+    "ended": "2026-12-04T20:42:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3004833,
+      "cache_write": 156578,
+      "input": 44,
+      "output": 14003,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3674
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 366,
+      "output": 190823,
+      "cache_read": 37011793,
+      "cache_write": 1349143,
+      "turns": 183,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 14.7079
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:42:34Z"
   }
  ],
  "intent": null,
