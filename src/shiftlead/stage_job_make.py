@@ -18,6 +18,7 @@ from shiftlead import stage_job
 from shiftlead.stage_job import JobAct, JobReading
 from shiftlead.stage_job_start import lane_of
 from shiftlead.stage_make import Made, _came
+from shiftlead.stage_start import NotStarted
 from shiftlead.stagerecord import StageStore
 
 LOST_TWICE = "two job sessions in a row were lost or went silent"
@@ -47,6 +48,8 @@ def _offer(store: StageStore, record: dict[str, Any], act: JobAct, reach: JobRea
     came = _came(record, str(stage))[0] if stage else None  # a job sent back by a review is told why
     try:
         holder = reach.start(record, came)
+    except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
+        return Made(False, f"no session was started: {e}")
     except Exception as e:  # noqa: BLE001 — one job's failure is that job's
         return Made(False, f"the session could not be started: {e}")
     if holder is None:

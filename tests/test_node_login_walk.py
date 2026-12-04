@@ -100,7 +100,7 @@ def _got(pick=None):
 async def _start(home, tmp_path, hookstub, got, name="build-td-1", read=None):
     """`stage_start.start`'s own steps past its started mark: the node's params from the home's reading (`on_node` or
     `on_set_node`), the create on the node, and its refusal read as `_node_refused` reads it. The created record, None
-    where nothing was sent, or the refusal's words where the node refused for its list."""
+    where nothing was sent, or the refusal's words where the node refused for its list (`NotStarted`)."""
     call = _call(home)
     login = await asyncio.to_thread(read or stage_start.on_node, call, "t", got)
     if login is None:
@@ -111,7 +111,8 @@ async def _start(home, tmp_path, hookstub, got, name="build-td-1", read=None):
     try:
         return await asyncio.to_thread(call, "create", supervised=True, prompt="the stage's words", **params, **login)
     except AgentError as e:
-        assert await asyncio.to_thread(stage_start._node_refused, call, "t", got, login, e), e
+        with pytest.raises(stage_start.NotStarted):
+            await asyncio.to_thread(stage_start._node_refused, call, "t", got, login, e)
         return str(e)
 
 
@@ -157,8 +158,8 @@ async def test_a_nodes_team_starts_on_its_first_usable_login_and_moves_down_the_
 async def test_a_node_none_of_whose_logins_offers_the_model_starts_nothing_and_the_team_cannot_run(
     home, hookstub, launched, tmp_path, monkeypatch
 ):
-    """The node answers that no login of the list offers the model; the home starts nothing, marks the team *cannot
-    run* naming the model, the team's page says so, and the next start sends nothing to the node."""
+    """The node answers that no login of the list offers the model; the home starts nothing, holds that model back for
+    the team on that node (TD-2582), marks the team *cannot run* naming the model, and the team's page says so."""
     (tmp_path / "laptop").mkdir()
     (tmp_path / "laptop" / "logins.yml").write_text(yaml.safe_dump(LOGINS))
     _rows(monkeypatch, **{k.replace(":", "__"): {"models": ["sonnet"]} for k in ORDER})
@@ -166,12 +167,16 @@ async def test_a_node_none_of_whose_logins_offers_the_model_starts_nothing_and_t
         assert await wait_for(
             lambda: node.home_reachable() and (node._home_greeting or {}).get("cut_over"), timeout=15.0, step=0.05
         ), node.home_link
-        words = await _start(home, tmp_path, hookstub, _got())
+        got = _got(pick=("stages", "build"))
+        words = await _start(home, tmp_path, hookstub, got)
         assert "no login offers opus on laptop" in words
         assert not node.sessions and not launched, "refused before anything is made"
         shown = await asyncio.to_thread(_call(home), "team_show", team="t", entries=False)
         assert shown["cannot_run"] == "t cannot run build: no login in its list offers opus on laptop"
-        assert await _start(home, tmp_path, hookstub, _got()) is None, "the mark stands: nothing is sent"
+        held = teamstore.NODE_HOLDS.held(*stage_start.node_hold(got, "t"))
+        assert held == "t cannot run opus on laptop: no login in its list offers opus", (
+            "held: the next start sends nothing"
+        )
         assert not node.sessions
     for _ in range(100):  # the node gone, its link goes down: the home keeps its earlier report (§4.9e step 2)
         link = (await home.host_rpc())["links"]["laptop"]
@@ -184,8 +189,9 @@ async def test_a_node_none_of_whose_logins_offers_the_model_starts_nothing_and_t
 async def test_a_tech_lead_of_a_set_on_a_node_none_of_whose_logins_offers_its_model_marks_the_set(
     home, hookstub, launched, tmp_path, monkeypatch
 ):
-    """The same for a built-in seat: the set's list goes as names with the seat's model, and the node's answer marks
-    the set *cannot run* that seat on that node, which the Built-in seats page reads and the next fill obeys."""
+    """The same for a built-in seat: the set's list goes as names with the seat's model, and the node's answer holds the
+    seat's model back on that node (TD-2582) and marks the set *cannot run* that seat there, which the Built-in seats
+    page reads."""
     (tmp_path / "laptop").mkdir()
     (tmp_path / "laptop" / "logins.yml").write_text(yaml.safe_dump(LOGINS))
     _rows(monkeypatch, **{k.replace(":", "__"): {"models": ["sonnet"]} for k in ORDER})
@@ -205,5 +211,6 @@ async def test_a_tech_lead_of_a_set_on_a_node_none_of_whose_logins_offers_its_mo
         assert row["node_cannot_run"] == {
             "laptop": "default cannot run the tech lead: no login in its list offers opus on laptop"
         }
-        assert await _start(home, tmp_path, hookstub, got, name="tech-lead", read=read) is None
+        held = teamstore.NODE_HOLDS.held(*stage_start.node_hold(got, "t"))
+        assert held == "built-in set default's tech-lead cannot run opus on laptop: no login in its list offers opus"
         assert not node.sessions

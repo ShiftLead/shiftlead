@@ -12,6 +12,7 @@ from sessionorc.models import ProgressEntry, Session
 from shiftlead import stage_audit, stage_audit_pass, stage_tick
 from shiftlead.stage_audit_pass import AuditFacts, AuditReach
 from shiftlead.stage_fetch import SessionsRead
+from shiftlead.stage_start import NotStarted
 from shiftlead.stagerecord import StageStore
 
 pytestmark = pytest.mark.unit
@@ -341,6 +342,21 @@ def test_the_audits_share_what_is_left_under_the_limit_and_another_teams_session
     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits({}, 2)})
     got = stage_audit_pass.audit_pass(store, f, w.reach())
     assert [(s.audit, s.act.name if s.act else None) for s in got] == [("docs", "start"), ("code", None)]
+
+
+def test_an_audit_held_back_by_a_node_names_the_nodes_reason(store):
+    """TD-2582: an audit's start the node's refusal holds back is refused with the node's words, no run written."""
+    w = World()
+    base = w.reach()
+
+    def held(_team, _key, _base, _came):
+        raise NotStarted("t cannot run sonnet on n: no login in its list offers sonnet")
+
+    (got,) = stage_audit_pass.audit_pass(
+        store, facts(), AuditReach(held, base.claim, base.end, base.head, base.merged_since)
+    )
+    assert got.act.name == "start" and not got.made.made and store.audit("t", "docs") is None
+    assert got.made.why == "no session was started: t cannot run sonnet on n: no login in its list offers sonnet"
 
 
 def test_an_audit_whose_start_fails_takes_no_room_from_the_next(store):

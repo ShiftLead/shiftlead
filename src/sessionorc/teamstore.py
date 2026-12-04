@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sessionorc import adapters, logins
@@ -298,8 +300,9 @@ def login_rows(
     read: Mapping[str, Any], accounts: Mapping[str, Any], extra: int = 0, now: datetime | None = None
 ) -> dict[str, dict[str, Any]]:
     """`pick`'s rows from the host's `tools` read and the `gate` reply's `accounts`, by login key: each login's
-    `state`, `account`, `pin`, `asks` (its `unattended_args` leave its prompts on), its account's model `models`, and
-    `at_reserve` with the team's `extra` added."""
+    `state`, `account`, `pin`, `asks` (its `unattended_args` leave its prompts on), its account's model `models`,
+    `models_unread` where the account's model table was not read (no families, marked unconfirmed), and `at_reserve`
+    with the team's `extra` added."""
     when = now or datetime.now(UTC)
     out: dict[str, dict[str, Any]] = {}
     for card in read.get("tools") or ():
@@ -314,6 +317,9 @@ def login_rows(
                 "pin": lg.get("pin"),
                 "asks": asks(str(card.get("adapter")), (lg.get("settings") or {}).get("unattended_args")),
                 "models": list((held.get("models") or {}).get("families") or ()),
+                "models_unread": bool(account)
+                and not (held.get("models") or {}).get("families")
+                and bool((held.get("models") or {}).get("unconfirmed", True)),
                 "at_reserve": bool(account)
                 and _at_reserve(
                     accounts.get(str(account)),
@@ -380,6 +386,107 @@ def reasons(order: Iterable[str], rows: Mapping[str, Mapping[str, Any]]) -> dict
 # the two refusals of a create that picks on its own host (§4.9e *A team on a node*): the home reads which by the words
 NO_LOGIN_USABLE = "no login usable"
 NO_LOGIN_OFFERS = "no login offers"
+
+
+def models_unread(order: Iterable[str], rows: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """The usable logins of `order` whose account's model table was not read (§4.9d *A team on a node*, TD-2582): a
+    pick that finds no login offering a model while one of these stands waits, never *no login offers*."""
+    return [lk for lk, why in reasons(order, rows).items() if why is None and (rows.get(lk) or {}).get("models_unread")]
+
+
+HOLD_FIRST = timedelta(minutes=10)  # a node's refusal holds its model back this long (§4.9d *A team on a node*)
+HOLD_MOST = timedelta(hours=2)  # and twice as long after each refusal that follows, up to this
+
+
+@dataclass
+class Hold:
+    """One model held back on one node (`NodeHolds`): the node's words, how many refusals in a row, and till when."""
+
+    words: str
+    refusals: int
+    until: datetime
+
+
+class NodeHolds:
+    """The home's memory of a node's *no login offers <model>* (§4.9d *A team on a node*, *Where a seat's session
+    launches*, TD-2582): per owner (a team, or a built-in set's seat), node and model, held back with a back-off —
+    `HOLD_FIRST`, doubled after each refusal that follows, up to `HOLD_MOST` — and ended by a launch the node takes.
+    Kept in memory alone, so a restart of the home starts with none. The stage pass and the tick's fill both read it,
+    from their own threads, so every read and write takes the lock."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._held: dict[tuple[str, str, str], Hold] = {}
+
+    def held(self, owner: str, host: str, model: str, now: datetime | None = None) -> str | None:
+        """The node's words while the hold stands, else None (none, or its back-off lapsed: ask the node again)."""
+        with self._lock:
+            got = self._held.get((owner, host, model))
+            return got.words if got is not None and (now or datetime.now(UTC)) < got.until else None
+
+    def refuse(self, owner: str, host: str, model: str, words: str, now: datetime | None = None) -> Hold:
+        """Hold `model` back for `owner` on `host` after the node's refusal, for twice as long as the last."""
+        when = now or datetime.now(UTC)
+        with self._lock:
+            n = (got.refusals if (got := self._held.get((owner, host, model))) is not None else 0) + 1
+            span = min(HOLD_FIRST * (2 ** min(n - 1, 16)), HOLD_MOST)
+            hold = self._held[(owner, host, model)] = Hold(words, n, when + span)
+            return hold
+
+    def drop(self, owner: str) -> int:
+        """End every hold of `owner` on every node and model: its list changed, so the node is asked afresh."""
+        with self._lock:
+            gone = [k for k in self._held if k[0] == owner]
+            for k in gone:
+                del self._held[k]
+            return len(gone)
+
+    def clear(self, owner: str, host: str, model: str) -> bool:
+        """End the hold: the node took a launch on `model`. Whether one stood."""
+        with self._lock:
+            return self._held.pop((owner, host, model), None) is not None
+
+
+NODE_HOLDS = NodeHolds()  # the home's one memory of them, the stage pass's and the tick's
+
+
+def team_owner(team: str) -> str:
+    """A team's key in `NODE_HOLDS`."""
+    return f"team:{team}"
+
+
+def seat_owner(set_name: str, seat: str) -> str:
+    """A built-in set's seat's key in `NODE_HOLDS`."""
+    return f"set:{set_name}/{seat}"
+
+
+def drop_changed_holds(before: Mapping[str, Any], doc: Mapping[str, Any]) -> list[str]:
+    """End the holds of each team, and each built-in set's seats, whose login list a settings write changed (or
+    removed), so the node is asked afresh with the new list (TD-2582). The owners whose holds went."""
+    gone: list[str] = []
+
+    def lists(d: Mapping[str, Any], key: str) -> dict[str, Any]:
+        got = d.get(key)
+        return {str(n): (e or {}).get("logins") for n, e in got.items()} if isinstance(got, Mapping) else {}
+
+    old, new = lists(before, "teams"), lists(doc, "teams")
+    for name in old.keys() | new.keys():
+        if old.get(name) != new.get(name) and NODE_HOLDS.drop(team_owner(name)):
+            gone.append(team_owner(name))
+    old, new = lists(before, "builtins"), lists(doc, "builtins")
+    for name in old.keys() | new.keys():
+        if old.get(name) != new.get(name):
+            for seat in builtins_seat_keys():
+                if NODE_HOLDS.drop(seat_owner(name, seat)):
+                    gone.append(seat_owner(name, seat))
+    return gone
+
+
+def builtins_seat_keys() -> tuple[str, ...]:
+    """The built-in seats' keys, read late: `builtinstore` imports this module."""
+    from sessionorc import builtinstore
+
+    return tuple(builtinstore.SEAT_KEYS)
 
 
 def pick(

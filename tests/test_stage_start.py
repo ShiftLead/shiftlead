@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -380,19 +381,21 @@ def _on_node(world):
 def test_a_team_on_a_node_sends_its_list_as_names_and_the_model_and_no_login(world, monkeypatch):
     """§4.9e *A team on a node*: the home does not read a node's logins, so the node's own pick takes the login."""
     made_, calls = _start(world, monkeypatch, _shown(_rows()), _on_node(world))
-    create = calls[-1][1]
-    assert made_ == {"id": "new"} and calls[-1][0] == "create" and create["host"] == "n"
+    create = calls[-2][1]
+    assert made_ == {"id": "new"} and calls[-2][0] == "create" and create["host"] == "n"
     assert (create["seat_model"], create["login_list"], create["profile"]) == ("opus", ORDER, "")
     assert "login" not in create
+    assert calls[-1] == ("team_node_cannot", {"team": "t", "model": "opus", "clear": True})
 
 
-def test_a_team_on_a_node_the_home_marked_cannot_run_or_with_no_list_starts_nothing(world, monkeypatch):
-    for shown in (
-        {**_shown(_rows()), "cannot_run": "t cannot run f: no login in its list offers opus on n"},
-        {**_shown(_rows()), "logins": []},
+def test_a_team_on_a_node_the_home_marked_cannot_run_starts_and_one_with_no_list_starts_nothing(world, monkeypatch):
+    """TD-2582: the team's *cannot run* mark is the page's alone and holds no launch back."""
+    for shown, starts in (
+        ({**_shown(_rows()), "cannot_run": "t cannot run f: no login in its list offers opus on n"}, True),
+        ({**_shown(_rows()), "logins": []}, False),
     ):
         made_, calls = _start(world, monkeypatch, shown, _on_node(world))
-        assert made_ is None and "create" not in [m for m, _ in calls]
+        assert (made_ is not None) is starts and ("create" in [m for m, _ in calls]) is starts
 
 
 @pytest.mark.parametrize(
@@ -403,11 +406,12 @@ def test_a_team_on_a_node_the_home_marked_cannot_run_or_with_no_list_starts_noth
     ],
     ids=["waits", "none-offers"],
 )
-def test_a_nodes_refusal_for_its_list_starts_nothing_and_none_offering_marks_the_team(
+def test_a_nodes_refusal_for_its_list_starts_nothing_and_none_offering_holds_the_model_and_marks_the_team(
     world, monkeypatch, words, marked
 ):
-    """*No login usable* is a wait, the next pass asking again; *no login offers <model>* marks the team *cannot run* at
-    the home, naming the model, with the list and the flow it was read against."""
+    """*No login usable* is a wait, the next pass asking again; *no login offers <model>* holds that model back for the
+    team on that node (TD-2582) and marks the team *cannot run* at the home, naming the model, with the list and the
+    flow it was read against. Either way no session is started, and the refusal names the node's reason."""
     org, team, _ = world
     monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
     shown = {**_shown(_rows()), "flow": {**_shown(_rows())["flow"], "name": "f"}}
@@ -419,9 +423,88 @@ def test_a_nodes_refusal_for_its_list_starts_nothing_and_none_offering_marks_the
             raise AgentError(words)
         return {"name_check": {"verdict": "free"}, "team_show": shown}.get(method, {})
 
-    assert stage_start.start(call, org, team, _on_node(world)) is None
+    with pytest.raises(stage_start.NotStarted) as why:
+        stage_start.start(call, org, team, _on_node(world))
     marks = [kw for m, kw in calls if m == "team_node_cannot"]
     assert marks == ([{"team": "t", "model": "opus", "logins": ORDER, "flow": "f"}] if marked else [])
+    held = teamstore.NODE_HOLDS.held(teamstore.team_owner("t"), "n", "opus")
+    if marked:
+        assert str(why.value) == "t cannot run opus on n: no login in its list offers opus" == held
+    else:
+        assert str(why.value).startswith("n holds the launch waiting: ") and "limited" in str(why.value)
+        assert held is None, "a wait holds nothing back"
+
+
+def _refusing(model_refused: str):
+    """A `call` whose node refuses `model_refused` as *no login offers* and takes any other model."""
+    calls: list[tuple[str, dict]] = []
+
+    def call(method, **kw):
+        calls.append((method, kw))
+        if method == "create" and kw.get("seat_model") == model_refused:
+            raise AgentError(f"n: no login offers {model_refused} on n (design §4.9e)")
+        return {"name_check": {"verdict": "free"}, "team_show": _shown(_rows())}.get(method, {"id": "new"})
+
+    return call, calls
+
+
+def test_a_refusal_for_one_model_holds_back_that_model_alone_with_no_call_while_it_stands(world, monkeypatch):
+    """TD-2582: the node's *no login offers opus* holds opus back for the team on that node; the next opus launch is
+    refused with the same words and makes no call at all, while a sonnet launch of the same team goes to the node."""
+    org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    call, calls = _refusing("opus")
+    opus = _on_node(world)
+    with pytest.raises(stage_start.NotStarted) as first:
+        stage_start.start(call, org, team, opus)
+    calls.clear()
+    with pytest.raises(stage_start.NotStarted) as again:
+        stage_start.start(call, org, team, opus)
+    assert str(again.value) == str(first.value) and [m for m, _ in calls] == ["host"], (
+        "held: the same reason, nothing asked past the started mark"
+    )
+    sonnet = replace(opus, model="sonnet")
+    assert stage_start.start(call, org, team, sonnet) == {"id": "new"}, "another model is not held"
+    assert any(m == "create" and kw["seat_model"] == "sonnet" for m, kw in calls)
+    other = replace(opus, launch=replace(opus.launch, host="m"))
+    calls.clear()
+    with pytest.raises(stage_start.NotStarted):  # another node is asked: it refuses opus too, on its own
+        stage_start.start(call, org, team, other)
+    assert "create" in [m for m, _ in calls], "a hold on one node holds back no other node"
+
+
+def test_a_held_model_is_asked_again_after_its_back_off_and_a_launch_the_node_takes_ends_it(world, monkeypatch):
+    """TD-2582: once the back-off lapses the node is asked again; a refusal then holds twice as long, and a launch
+    the node takes ends the hold and removes the page's mark naming that model."""
+    org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    owner, then = teamstore.team_owner("t"), datetime.now(UTC) - timedelta(minutes=11)
+    first = teamstore.NODE_HOLDS.refuse(owner, "n", "opus", "words", now=then)
+    assert first.until - then == teamstore.HOLD_FIRST and teamstore.NODE_HOLDS.held(owner, "n", "opus") is None
+    call, calls = _refusing("opus")
+    with pytest.raises(stage_start.NotStarted):
+        stage_start.start(call, org, team, _on_node(world))
+    assert "create" in [m for m, _ in calls], "lapsed: the node is asked again"
+    second = teamstore.NODE_HOLDS._held[(owner, "n", "opus")]
+    assert second.refusals == 2 and second.until - datetime.now(UTC) > timedelta(minutes=19)
+    call, calls = _refusing("fable")  # the node's cause is cleared: it now takes opus
+    teamstore.NODE_HOLDS.refuse(owner, "n", "opus", "words", now=datetime.now(UTC) - timedelta(hours=3))
+    assert stage_start.start(call, org, team, _on_node(world)) == {"id": "new"}
+    assert (
+        teamstore.NODE_HOLDS.held(owner, "n", "opus") is None and (owner, "n", "opus") not in teamstore.NODE_HOLDS._held
+    )
+    assert calls[-1] == ("team_node_cannot", {"team": "t", "model": "opus", "clear": True})
+
+
+def test_the_back_off_doubles_up_to_its_ceiling():
+    holds, now = teamstore.NodeHolds(), datetime(2026, 12, 1, tzinfo=UTC)
+    spans = [holds.refuse("team:t", "n", "opus", "w", now=now).until - now for _ in range(6)]
+    assert spans == [timedelta(minutes=m) for m in (10, 20, 40, 80, 120, 120)]
+    assert holds.held("team:t", "n", "opus", now=now + timedelta(minutes=119)) == "w"
+    assert holds.held("team:t", "n", "opus", now=now + timedelta(minutes=120)) is None
+    assert holds.held("team:t", "n", "sonnet", now=now) is None and holds.held("team:u", "n", "opus", now=now) is None
+    assert holds.clear("team:t", "n", "opus") and not holds.clear("team:t", "n", "opus")
+    assert holds.refuse("team:t", "n", "opus", "w", now=now).refusals == 1, "a launch taken starts the back-off afresh"
 
 
 def test_any_other_refusal_of_a_nodes_create_is_raised(world, monkeypatch):

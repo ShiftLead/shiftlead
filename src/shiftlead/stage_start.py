@@ -326,14 +326,14 @@ def on_login(call: Any, team: str, got: StageLaunch) -> dict[str, Any] | None:
 def on_node(call: Any, team: str, got: StageLaunch) -> dict[str, Any] | None:
     """A team on a node (§4.9e *A team on a node*, TD-2068): the launch goes with the team's list as names and the
     model, and the node's own pick takes the login (`create` with no login). `{}` for a team the home's reading does
-    not show switched, None for one the home has marked *cannot run* (the node found no login of this list offering
-    a model, `team_node_cannot`) or whose list is empty."""
+    not show switched, None for one whose list is empty. The team's *cannot run* mark is the page's alone, and holds
+    back no launch: a model the node refused is held back in the home's memory instead (`NODE_HOLDS`, TD-2582)."""
     shown = call("team_show", team=team, entries=False) or {}
     if not shown.get("switched"):
         return {}
     listed = [str(r["login"]) for r in shown.get("logins") or () if r.get("login")]
-    if shown.get("cannot_run") or not listed:
-        log.info("team %s: nothing starts on its node — %s", team, shown.get("cannot_run") or "its list is empty")
+    if not listed:
+        log.info("team %s: nothing starts on its node — its list is empty", team)
         return None
     return {"profile": "", "seat_model": got.model, "login_list": listed}
 
@@ -341,8 +341,9 @@ def on_node(call: Any, team: str, got: StageLaunch) -> dict[str, Any] | None:
 def on_set_node(call: Any, got: StageLaunch, seat: str) -> dict[str, Any] | None:
     """A job's session on a node (§4.9e *A team on a node*, §4.9d *Where a seat's session launches*, TD-2068): the
     launch goes with the built-in set's list as names and the seat's model, and the node's own pick takes the login.
-    `{}` before the cut-over, None while the home's mark says the set cannot run the seat on that node
-    (`builtins_node_cannot`), or where the set's list is empty or its reading names no such seat."""
+    `{}` before the cut-over, None where the set's list is empty or its reading names no such seat. The set's mark
+    for the seat on that node is the page's alone (`builtins_node_cannot`): a refused model is held back in the
+    home's memory (`NODE_HOLDS`, TD-2582)."""
     name = got.on_set or builtinstore.DEFAULT
     shown = call("builtins_show", set=name) or {}
     if not shown.get("cut_over"):
@@ -350,60 +351,114 @@ def on_set_node(call: Any, got: StageLaunch, seat: str) -> dict[str, Any] | None
     host = got.launch.host
     row = next((r for r in shown.get("seats") or () if r.get("key") == seat), None)
     listed = [str(lk) for lk in shown.get("order") or ()]
-    marked = ((row or {}).get("node_cannot_run") or {}).get(host)
-    if row is None or marked or not listed:
-        why = marked or ("its list is empty" if row is not None else f"its reading names no seat {seat!r}")
+    if row is None or not listed:
+        why = "its list is empty" if row is not None else f"its reading names no seat {seat!r}"
         log.info("built-in set %s: nothing starts for %s on %s — %s", name, seat, host, why)
         return None
     return {"profile": "", "seat_model": got.model, "login_list": listed}
 
 
-def _node_refused(call: Any, team: str, got: StageLaunch, sent: Mapping[str, Any], e: AgentError) -> bool:
-    """Whether a node's `create` was refused for its list (§4.9e *A team on a node*): *no login usable* is a wait, and
-    *no login offers <model>* marks the team *cannot run* at the home, naming the model, until its list or its flow
-    changes — for a job, the built-in set *cannot run* its seat on that node, until the set's list or the seat's
-    model changes. Nothing else is: the caller raises it."""
-    words = str(e)
+class NotStarted(Exception):  # noqa: N818 — a reason, not an error: the pass's refusal names it
+    """No session was started, for the reason it carries, which the act's refusal names and so the note of a refusal
+    that stands (§4.9c *A refusal that stands*, TD-2582)."""
+
+
+def node_hold(got: StageLaunch, team: str) -> tuple[str, str, str] | None:
+    """Where a launch sent to a node as a list is held back after the node's *no login offers* (`NODE_HOLDS`): the
+    owner (the team, or the built-in set's seat), the node and the model. None for a launch that reads no list or
+    goes to the home's own host."""
+    if not got.launch.host or got.pick is None or not got.model:
+        return None
+    kind, key = got.pick
+    owner = teamstore.seat_owner(got.on_set or builtinstore.DEFAULT, key) if kind == "builtins" else None
+    return owner or teamstore.team_owner(team), got.launch.host, got.model
+
+
+def _who(got: StageLaunch, team: str) -> str:
+    """What cannot run, in the note's words: the team, or the built-in set's seat."""
+    if got.pick is not None and got.pick[0] == "builtins":
+        return f"built-in set {got.on_set or builtinstore.DEFAULT}'s {got.pick[1]}"
+    return team
+
+
+def _node_refused(call: Any, team: str, got: StageLaunch, sent: Mapping[str, Any], e: AgentError) -> None:
+    """A node's `create` refused for its list (§4.9e *A team on a node*) raises `NotStarted` with its reason: *no login
+    usable* is a wait; *no login offers <model>* holds that model back for the team, or the built-in set's seat, on
+    that node with a back-off (`NODE_HOLDS`, TD-2582), and writes the mark the page draws — a mark not written leaves
+    the hold. Anything else is not one, and returns for the caller to raise it."""
+    words, host = str(e), got.launch.host
     if teamstore.NO_LOGIN_USABLE in words:
         log.info("team %s: its node holds the launch waiting — %s", team, words)
-        return True
+        raise NotStarted(f"{host} holds the launch waiting: {words}")
     if teamstore.NO_LOGIN_OFFERS not in words:
-        return False
-    if got.pick is not None and got.pick[0] == "builtins":
-        name, seat, host = got.on_set or builtinstore.DEFAULT, got.pick[1], got.launch.host
-        call("builtins_node_cannot", set=name, seat=seat, host=host, model=got.model, logins=list(sent["login_list"]))
-        log.warning("built-in set %s cannot run %s on %s: %s", name, seat, host, words)
-        return True
-    shown = call("team_show", team=team, entries=False) or {}
-    flow = str((shown.get("flow") or {}).get("name") or "")
-    call("team_node_cannot", team=team, model=got.model, logins=list(sent["login_list"]), flow=flow)
-    log.warning("team %s cannot run %s on its node: %s", team, flow, words)
-    return True
+        return
+    held = node_hold(got, team)
+    because = f"{_who(got, team)} cannot run {got.model} on {host}: no login in its list offers {got.model}"
+    if held is not None:
+        hold = teamstore.NODE_HOLDS.refuse(*held, because)
+        log.warning("%s; asked again after %s (refusal %d in a row)", because, hold.until.isoformat(), hold.refusals)
+    try:
+        if got.pick is not None and got.pick[0] == "builtins":
+            name, seat = got.on_set or builtinstore.DEFAULT, got.pick[1]
+            call(
+                "builtins_node_cannot", set=name, seat=seat, host=host, model=got.model, logins=list(sent["login_list"])
+            )
+        else:
+            shown = call("team_show", team=team, entries=False) or {}
+            flow = str((shown.get("flow") or {}).get("name") or "")
+            call("team_node_cannot", team=team, model=got.model, logins=list(sent["login_list"]), flow=flow)
+    except AgentUnavailable:
+        raise
+    except AgentError as err:  # the page's mark alone is lost: the hold stands all the same
+        log.warning("%s: the page's mark was not written: %s", because, err)
+    raise NotStarted(because)
+
+
+def _node_took(call: Any, team: str, got: StageLaunch) -> None:
+    """The node took a launch sent as a list: the hold on its model ends, and so does the page's mark naming that
+    model (TD-2582). A mark the home would not remove is logged, and the launch stands."""
+    held = node_hold(got, team)
+    if held is None:
+        return
+    if teamstore.NODE_HOLDS.clear(*held):
+        log.info("%s: %s took a launch on %s, so the model is no longer held back", _who(got, team), held[1], held[2])
+    try:
+        if got.pick is not None and got.pick[0] == "builtins":
+            name, seat = got.on_set or builtinstore.DEFAULT, got.pick[1]
+            call("builtins_node_cannot", set=name, seat=seat, host=held[1], model=got.model, clear=True)
+        else:
+            call("team_node_cannot", team=team, model=got.model, clear=True)
+    except AgentError as err:  # the launch is made: a failure here, the home's link among them, never undoes it
+        log.warning("%s: the page's mark on %s was not removed: %s", _who(got, team), held[1], err)
 
 
 def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) -> dict[str, Any] | None:
     """Create the stage's session, or None: the team is not started, a live session holds the name, or no login of
     the team's list can start it now (`on_login`). The started mark is read from the home just before the create, so
-    a Wind down during the pass starts nothing after it."""
+    a Wind down during the pass starts nothing after it. A launch to a node whose model the node refused raises
+    `NotStarted` with the node's words while the hold stands, asking nothing past the started mark (TD-2582), and so
+    does the node's own refusal of the list."""
     if not team_started((call("host") or {}).get("team_marks"), team.name):
         return None
+    held = node_hold(got, team.name)
+    if held is not None and (words := teamstore.NODE_HOLDS.held(*held)):
+        raise NotStarted(words)
     x = got.launch
     on = {"host": x.host} if x.host else {}
     if call("name_check", dir=str(x.dir), name=x.name, repo=str(x.dir), **on).get("verdict") in ("live", "suspended"):
         return None
     if (login := on_login(call, team.name, got)) is None:
         return None
+    listed = bool(x.host and login.get("login_list") and not login.get("login"))
     try:
-        return call("create", **{**got.create_params([]), **login})
+        made = call("create", **{**got.create_params([]), **login})
     except AgentError as e:
-        if (
-            x.host
-            and login.get("login_list")
-            and not login.get("login")
-            and _node_refused(call, team.name, got, login, e)
-        ):
-            return None
+        if listed:
+            _node_refused(call, team.name, got, login, e)
         raise
+    if listed:
+        _node_took(call, team.name, got)
+    return made
 
 
 def holder_of(got: StageLaunch, created: dict[str, Any]) -> str:

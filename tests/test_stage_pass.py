@@ -842,6 +842,28 @@ def test_a_refusal_stands_after_three_passes_over_ten_minutes_and_is_told_once()
     assert stage_pass.note_refusals(state, "t", [no], at[4]) == [], "told once"
 
 
+def test_an_offer_a_node_refused_is_told_with_the_nodes_reason(store) -> None:
+    """TD-2582 (§4.9c *A refusal that stands*, §4.9d *A team on a node*): a start held back by a node's refusal is
+    refused with the node's words, the same on every pass while the hold stands, so the note that tells it names
+    them rather than saying only that no session was started."""
+    from datetime import timedelta
+
+    words = "t cannot run opus on n: no login in its list offers opus"
+
+    def held(_key: str, _work: Any) -> str | None:
+        raise stage_start.NotStarted(words)
+
+    reach = replace(World().reach, start=held)
+    state = stage_pass.RepoState()
+    told = []
+    for minutes in (0, 5, 11):
+        got = step(store, put(store, holder=None), facts(may_start=True, within_size=True), reach)
+        assert got.act.name == "offer" and got.made == Made(False, f"no session was started: {words}")
+        told += stage_pass.note_refusals(state, "t", [got], NOW + timedelta(minutes=minutes))
+    assert [(r.tid, r.why) for r in told] == [(TID, f"no session was started: {words}")]
+    assert store.entry(TID)["holder"] is None
+
+
 def test_a_made_act_another_reason_or_an_entry_not_turned_to_ends_the_spell() -> None:
     from datetime import timedelta
 

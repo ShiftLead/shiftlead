@@ -61,6 +61,15 @@ def _agentshell(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_node_holds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test starts with the home's memory of a node's refusals empty (`teamstore.NODE_HOLDS`, TD-2582), as a
+    restart of the home does: a hold one test leaves never holds back another's launch."""
+    from sessionorc import teamstore
+
+    monkeypatch.setattr(teamstore, "NODE_HOLDS", teamstore.NodeHolds())
+
+
+@pytest.fixture(autouse=True)
 def _identity_off(monkeypatch: pytest.MonkeyPatch) -> None:
     """Design §4.8a *Tests*: the suite drives the socket from the pytest process — under no pane —
     and passes `caller=<id>` to stand for a session, which is exactly what the rule table calls a

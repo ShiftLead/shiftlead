@@ -699,8 +699,10 @@ class SettingsMixin:
         return out
 
     async def _team_store_saved(self, before: dict[str, Any], doc: dict[str, Any]) -> None:
-        """A team-store write's tail, as `set_settings`': the file, the nodes' replica, and a detached commit."""
+        """A team-store write's tail, as `set_settings`': the file, the nodes' replica, and a detached commit. A team's
+        or a set's changed list ends the holds a node's refusal left on it (TD-2582)."""
         settings_mod.save(doc)
+        teamstore.drop_changed_holds(before, doc)
         await self._push_settings()
         task = asyncio.create_task(self._commit_defs(defs.settings_message(before, doc), ("settings.yml",)))
         self._bg.add(task)
@@ -1231,8 +1233,8 @@ class SettingsMixin:
         """The login a create given a list and a model but no login runs on (§4.9e *A team on a node*, TD-2068): the
         first usable login of `order` on this host that offers `model`, by the same pick the home makes, `team`'s
         reserve added where this host's settings hold one. Refused, before anything is made, as *no login usable*
-        (only unusable logins offer it: the caller waits) or as *no login offers <model>* (the caller cannot run it);
-        the caller reads which from the words."""
+        (only unusable logins offer it, or a usable one's model table was not read: the caller waits, TD-2582) or as
+        *no login offers <model>* (the caller cannot run it); the caller reads which from the words."""
         doc = settings_mod.load()
         read, gate = await self.rpc_tools(), await self.rpc_gate()
         now = datetime.now(UTC)
@@ -1243,6 +1245,9 @@ class SettingsMixin:
             return str(got["login"])
         if got["state"] == "waits":
             raise RpcError(f"{teamstore.NO_LOGIN_USABLE} on {self.host} for {model}: {got['why']} (design §4.9e)")
+        if unread := teamstore.models_unread(order, rows):
+            why = "; ".join(f"{lk}: its models are not read" for lk in unread)
+            raise RpcError(f"{teamstore.NO_LOGIN_USABLE} on {self.host} for {model}: {why} (design §4.9e)")
         raise RpcError(f"{teamstore.NO_LOGIN_OFFERS} {model} on {self.host} (design §4.9e)")
 
     async def rpc_team_show(self, team: str = "", entries: bool = True, caller: Any = None) -> dict[str, Any]:
@@ -1269,13 +1274,20 @@ class SettingsMixin:
         )
 
     async def rpc_team_node_cannot(
-        self, team: str = "", model: str = "", logins: Any = None, flow: str = "", caller: Any = None
+        self,
+        team: str = "",
+        model: str = "",
+        logins: Any = None,
+        flow: str = "",
+        clear: bool = False,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """A node reported that no login of a team's list offers `model` (§4.9d *A team on a node*, §4.9e, TD-2068):
         the home marks the team *cannot run*, naming the model, on its host record beside its started mark, with the
         list and the flow it was read against; `team_show` reads it while both are unchanged (`node_cannot_run`). The
         home's stage pass's own call: refused at a node, from a session, before the cut-over and for a team not
-        switched."""
+        switched. With `clear`, the node took a launch on `model`: a mark naming that model is removed, and the page
+        and no launch reads it (TD-2582); one naming another model is left."""
         rule = "(design §4.9d A team on a node)"
         if self.mode != "home":
             raise RpcError(f"{self.host} is a node of {self.home}: team_node_cannot is the home's {rule}")
@@ -1287,10 +1299,23 @@ class SettingsMixin:
             raise RpcError(f"no switched team {name!r} {rule}")
         if not isinstance(model, str) or not model.strip():
             raise RpcError(f"team_node_cannot names the model no login offers {rule}")
+        teams = self._host_rec.setdefault("teams", {})
+        if clear:
+            held = (teams.get(name) or {}).get("node_cannot_run")
+            if not isinstance(held, dict) or held.get("model") != model:
+                return {"team": name, "cleared": False}
+            before = copy.deepcopy(teams.get(name))
+            del teams[name]["node_cannot_run"]
+            try:
+                self.host_store.save(self._host_rec)
+            except OSError:
+                teams[name] = before
+                raise
+            log.info("team %s: its node took a launch on %s, so its cannot-run mark is removed", name, model)
+            return {"team": name, "cleared": True}
         if not isinstance(logins, list) or not all(isinstance(x, str) for x in logins):
             raise RpcError(f"team_node_cannot takes the list it was read against, as login keys {rule}")
         mark = {"model": model, "logins": list(logins), "flow": str(flow or ""), "at": now_iso()}
-        teams = self._host_rec.setdefault("teams", {})
         before = copy.deepcopy(teams.get(name))
         teams.setdefault(name, {})["node_cannot_run"] = mark
         try:
@@ -1311,13 +1336,15 @@ class SettingsMixin:
         host: str = "",
         model: str = "",
         logins: Any = None,
+        clear: bool = False,
         caller: Any = None,
     ) -> dict[str, Any]:
         """A node reported that no login of a built-in set's list offers a seat's `model` (§4.9d *Where a seat's
         session launches*, §4.9e *A team on a node*, TD-2068): the home marks the set *cannot run* that seat on that
         node, on its host record's `builtins` entry, with the list it was read against; `builtins_show` reads it while
         the list and the seat's model are unchanged. The home's stage pass's own call: refused at a node, from a
-        session, before the cut-over, and for a set or a seat of no such name."""
+        session, before the cut-over, and for a set or a seat of no such name. With `clear`, the node took a launch of
+        the seat on `model`: that node's mark for the seat is removed where it names that model (TD-2582)."""
         rule = "(design §4.9d Where a seat's session launches)"
         if self.mode != "home":
             raise RpcError(f"{self.host} is a node of {self.home}: builtins_node_cannot is the home's {rule}")
@@ -1335,10 +1362,24 @@ class SettingsMixin:
             raise RpcError(f"builtins_node_cannot names the node whose logins offer none {rule}")
         if not isinstance(model, str) or not model.strip():
             raise RpcError(f"builtins_node_cannot names the model no login offers {rule}")
+        sets_rec = self._host_rec.setdefault("builtins", {})
+        if clear:
+            seat_marks = ((sets_rec.get(name) or {}).get("node_cannot_run") or {}).get(key)
+            held = seat_marks.get(where) if isinstance(seat_marks, dict) else None
+            if not isinstance(held, dict) or held.get("model") != model:
+                return {"set": name, "seat": key, "host": where, "cleared": False}
+            before = copy.deepcopy(sets_rec.get(name))
+            del seat_marks[where]
+            try:
+                self.host_store.save(self._host_rec)
+            except OSError:
+                sets_rec[name] = before
+                raise
+            log.info("built-in set %s: %s took a launch of %s on %s, so its mark is removed", name, where, key, model)
+            return {"set": name, "seat": key, "host": where, "cleared": True}
         if not isinstance(logins, list) or not all(isinstance(x, str) for x in logins):
             raise RpcError(f"builtins_node_cannot takes the list it was read against, as login keys {rule}")
         mark = {"model": model, "logins": list(logins), "at": now_iso()}
-        sets_rec = self._host_rec.setdefault("builtins", {})
         before = copy.deepcopy(sets_rec.get(name))
         sets_rec.setdefault(name, {}).setdefault("node_cannot_run", {}).setdefault(key, {})[where] = mark
         try:

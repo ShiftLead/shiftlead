@@ -4645,6 +4645,8 @@ class TickMixin:
             self._save(s)
             await self._push_changes()
             return
+        if why in NODE_LIST_REPLAYS:
+            await self._node_list_took(s, params)
         rid, _h = naming.split_address(str((view or {}).get("id") or ""))
         new = self.sessions.get(rid) if s.host == self.host else self.remote.get(s.host, {}).get(rid)
         if new is not None and renamed and s.host != self.host:
@@ -5320,30 +5322,19 @@ class TickMixin:
         """A built-in seat's or the director's fill on a node (§4.9d *Where a seat's session launches*, §4.9e *A team
         on a node*, TD-2068): the `create` arguments that send the list as names and the seat's model with no login,
         so the node's own launch takes its first usable login offering the model. None, `unfillable` *cannot run*,
-        where the list is empty, the record names no model, or the home's mark says the set cannot run the seat on
-        that node (`builtins_node_cannot`, read while the set's list and the seat's model are the ones it names). A
-        replay's check passes `sent`, its launch record, whose list and model are what it sends and so what a mark
-        is read against."""
+        where the list is empty, the record names no model, or the home holds the seat's model back on that node
+        after the node's *no login offers* (`teamstore.NODE_HOLDS`, with its back-off, TD-2582; the set's mark,
+        `builtins_node_cannot`, is the page's alone). A replay's check passes `sent`, its launch record, whose list
+        and model are what it sends."""
         if _director(s):
             order, held, where, marked = list(s.login_list or ()), str(s.seat_model or ""), "the director's list", None
         else:
-            doc = settings_mod.load()
-            root = str(s.repo or "")
-            repo = str((self._repos.get(root) or {}).get("name") or Path(root).name)
-            name, key = builtinstore.repo_set(doc, repo), BUILTIN_SEAT_KEYS[str(s.builtin)]
-            entry = builtinstore.sets(doc)[name]
+            name, key = self._seat_set(s)
+            entry = builtinstore.sets(settings_mod.load())[name]
             order, held, where = list(entry["logins"]), builtinstore.model(entry, key), f"built-in set {name}"
             if sent is not None:
                 order, held = [str(x) for x in sent.get("login_list") or ()], str(sent.get("seat_model") or "")
-            sets_rec = self._host_rec.get("builtins") if isinstance(self._host_rec.get("builtins"), dict) else {}
-            marks = ((sets_rec.get(name) or {}).get("node_cannot_run") or {}).get(key) or {}
-            mark = marks.get(s.host) if isinstance(marks, dict) else None
-            stands = (
-                isinstance(mark, dict)
-                and mark.get("model") == held
-                and [str(x) for x in mark.get("logins") or ()] == order
-            )
-            marked = f"no login in its list offers {held} on {s.host}" if stands else None
+            marked = teamstore.NODE_HOLDS.held(teamstore.seat_owner(name, key), str(s.host), held) if held else None
         if marked or not order or not held:
             self.unfillable[s.id] = "cannot run"
             why = marked or ("its list is empty" if not order else "its record names no model")
@@ -5352,12 +5343,35 @@ class TickMixin:
         # `login` None: a login a launch record kept from an earlier launch is never sent with the list
         return {"profile": "", "login": None, "seat_model": held, "login_list": order}
 
+    def _seat_set(self, s: Session) -> tuple[str, str]:
+        """The built-in set a seat's record fills from, by its repo, and its seat key."""
+        root = str(s.repo or "")
+        repo = str((self._repos.get(root) or {}).get("name") or Path(root).name)
+        return builtinstore.repo_set(settings_mod.load(), repo), BUILTIN_SEAT_KEYS[str(s.builtin)]
+
+    async def _node_list_took(self, s: Session, params: Mapping[str, Any]) -> None:
+        """A node took a built-in seat's fill or replay sent as a list: the hold on the seat's model there ends, and
+        so does the set's mark naming that model (TD-2582). A mark not removed is logged; the fill stands."""
+        if s.host == self.host or not self._on_set_login(s) or _director(s):
+            return
+        if params.get("login") or not params.get("login_list") or not params.get("seat_model"):
+            return
+        name, key = self._seat_set(s)
+        model = str(params["seat_model"])
+        if teamstore.NODE_HOLDS.clear(teamstore.seat_owner(name, key), str(s.host), model):
+            log.info("%s: %s took it on %s, so the model is no longer held back", s.id, s.host, model)
+        try:
+            await self.rpc_builtins_node_cannot(set=name, seat=key, host=s.host, model=model, clear=True)
+        except (RpcError, OSError) as err:
+            log.warning("%s: the set's mark for %s was not removed: %s", s.id, s.host, err)
+
     async def _node_list_refused(self, s: Session, params: Mapping[str, Any], e: Exception) -> bool:
         """Whether a node refused a built-in seat's or the director's fill, or its lost-brief replay, for its
         list (§4.9d *How each one runs*, §4.9e *A team on a node*, TD-2068): before anything is made, as *no login
-        usable* (a wait) or *no login offers <model>* (*cannot run*, and for a set's seat the home's mark that the set
-        cannot run it on that node). Such a refusal is no fill and no restart: the seat is unfillable with the node's
-        words, and nothing is counted. Any other failure is not one, and the caller counts it as before; so is any
+        usable* (a wait) or *no login offers <model>* (*cannot run*, and for a set's seat the model held back on that
+        node with a back-off, `teamstore.NODE_HOLDS`, TD-2582, and the page's mark that the set cannot run it there).
+        Such a refusal is no fill and no restart: the seat is unfillable with the node's words, and nothing is
+        counted. Any other failure is not one, and the caller counts it as before; so is any
         refusal of a record that is no built-in seat's or the director's."""
         if s.host == self.host or not self._on_set_login(s) or params.get("login") or not params.get("login_list"):
             return False
@@ -5367,15 +5381,17 @@ class TickMixin:
         elif teamstore.NO_LOGIN_OFFERS in words:
             self.unfillable[s.id] = "cannot run"
             if not _director(s):  # the director has no set to mark
-                doc = settings_mod.load()
-                root = str(s.repo or "")
-                repo = str((self._repos.get(root) or {}).get("name") or Path(root).name)
+                name, key = self._seat_set(s)
+                model = str(params.get("seat_model") or "")
+                if model:
+                    words = f"no login in its list offers {model} on {s.host}"
+                    teamstore.NODE_HOLDS.refuse(teamstore.seat_owner(name, key), str(s.host), model, words)
                 try:
                     await self.rpc_builtins_node_cannot(
-                        set=builtinstore.repo_set(doc, repo),
-                        seat=BUILTIN_SEAT_KEYS[str(s.builtin)],
+                        set=name,
+                        seat=key,
                         host=s.host,
-                        model=str(params.get("seat_model") or ""),
+                        model=model,
                         logins=list(params["login_list"]),
                     )
                 except (RpcError, OSError) as err:  # unmarked, the next fill is refused as this one was
