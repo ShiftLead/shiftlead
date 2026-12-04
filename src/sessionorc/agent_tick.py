@@ -7273,6 +7273,8 @@ class TickMixin:
             live = self.sessions.get(s.id)
             if live is None:
                 continue  # forgotten while git ran: no side-table key outlives it (TD-463)
+            if live.state == "closed":
+                continue  # closed while git ran: a closed record is read no more, a late read writes nothing (TD-2518)
             info = infos.get(s.id)
             new = info.to_dict() if info else None
             changed = new != live.git
