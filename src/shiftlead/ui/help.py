@@ -441,16 +441,6 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
-        "switch-profile",
-        "Switch profile…",
-        "a `limited` card",
-        (
-            "Re-launches this session under another profile with its conversation carried over. Press it when "
-            "the account it runs on is capped and another is not. It is a new process on the same record; "
-            "Wait leaves the session where it is until the account resets."
-        ),
-    ),
-    Help(
         "promote",
         "Promote",
         "Inbox row: promote",
@@ -1149,7 +1139,6 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "close",
             "message",
             "who-for-what",
-            "switch-profile",
         ),
     ),
     (

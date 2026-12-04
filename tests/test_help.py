@@ -99,3 +99,18 @@ def test_the_help_page_carries_every_paragraph_once(subprocess_agent):
     assert 'id="org"' in page.text and 'id="focus"' in page.text
     body = page.text.split('class="page helppage"')[1]
     assert "<button" not in body and "data-act" not in body  # nothing on it is a control
+
+
+def test_no_paragraph_tells_the_person_to_press_an_unbuilt_control():
+    """TD-2542: a control §4.5a's table marks *designed, not built* in its own row has no help paragraph, so
+    neither the Help page nor a mark's panel tells the person to press a button no page draws. Its build
+    adds the row's paragraph to the list and `help.py` together (§4.5a *The help text*)."""
+    from shiftlead.ui.help import HELP
+
+    unbuilt = {
+        name
+        for name, rest in re.findall(r"^\| [^|]+ \| \*\*([^*|]+)\*\* \| (.*)$", section("4.5a"), re.M)
+        if rest.startswith("(*designed, not built*")
+    }
+    assert {"Switch profile…", "Wait"} <= unbuilt, unbuilt
+    assert not unbuilt & {h.name for h in HELP}, unbuilt & {h.name for h in HELP}
