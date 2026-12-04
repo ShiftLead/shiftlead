@@ -2,22 +2,29 @@
  "id": "TD-2504",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2504",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2504",
  "pr": 5228,
- "entered_at": "2026-12-04T02:21:39Z",
+ "entered_at": "2026-12-04T02:24:29Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9bc5054db07b9b0b6be99efd4fcf7ee7b22d3205",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T02:21:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9bc5054db07b9b0b6be99efd4fcf7ee7b22d3205. 3 findings, 2 blocking. All are in docs/briefs/techlead-context.md. 1. BLOCKING. \u00a74, last sentences of \"How a run ends\": \"\u00a76 rule 1 restarts such a session's exit without a word inside a ceiling\", said of a session outside a flow. This is false after the cut-over. Design \u00a74.9e (What decides which shape runs): rules 1, 4 and 5 act on no member, and only built-in seats and the director are still ruled. In code, agent_tick._keep_running calls _crash_restart only where _rules_reach(s) holds (a `builtin` record or a `prompt` seat), and _crashed excludes any record with a seat, so rule 1's crash restart restarts no such session. A tech lead reading this would expect a crashed unattended session to come back, and it will not. `ao progress restart` from such a session is accepted but rule 2 runs on nobody either, so say what, if anything, acts on that word (a controller or a person). The entry's Fix asks which rules still hold for other sessions. \u00a72's \"\u00a76 rules 1 to 5 never act on a stage's or an audit's session\" should not leave the reader thinking they still act on other sessions (rule 3, for the built-in seats and the director, is what stays). 2. BLOCKING. The two job seats are described wrongly. \u00a72 says \"The built-in seats (you among them) and the director are filled by the tick when work waits for them (\u00a76 rule 3 ...)\", and \u00a74 says \"A built-in seat makes no ending declaration\". Of the five built-in seats, board answers and pull requests nobody holds are not seats of rule 3: design \u00a74.9e says each is a job with a record of its own, run by \u00a74.9c's acts, and \u00a74.9d \"three are seats, two are jobs\". A job session is offered by the home's tick while a team of the repo is started, ends by `ao stage end work-pushed|other` (also `closed-unmerged` for a pull request's job), is Lost/Silent under \u00a74.9c, and has `ao progress restart` refused (agent_stage._holds_stage covers job work orders; shiftlead/stage_job_start.py). The primer's two lists (stage and audit sessions; seats) leave jobs out and give the opposite answer for them. Name the three rule-3 seats (tech lead, sweeper, prompts) plus the director, and put jobs with the stage and audit sessions for both start and end (pointer to \u00a74.9d \"How each one runs\"). tests/test_primer.py should hold that pointer. 3. Minor. \u00a72: a lost or silent session is \"offered again once by the home and then sent to the person\". For an audit's run, \u00a74.9c act 4 says that at the second loss the audit waits for its next clock and the person is told. It is not moved to the person as an entry is. Otherwise: no `on_work` is cited, the cited headings exist, and the head's cadence/precheck is green.",
+   "by": "ao-shiftlead-review-td-2504",
+   "to": "build",
+   "head": "9bc5054db07b9b0b6be99efd4fcf7ee7b22d3205",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2504",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T02:22:40Z",
+    "ended": "2026-12-04T02:24:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 815236,
+      "cache_write": 118360,
+      "input": 18,
+      "output": 6029,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6968
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T02:24:29Z"
   }
  ],
  "intent": null,
