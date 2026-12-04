@@ -2,22 +2,29 @@
  "id": "TD-2537",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2537",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2537",
  "pr": 5262,
- "entered_at": "2026-12-04T06:24:56Z",
+ "entered_at": "2026-12-04T06:27:49Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "852be6c02523a44ef64d03036f1f25d322c1982e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T06:24:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5262 at 852be6c0: changes wanted. 3 findings, 1 blocking. 1 (blocking). A node with `local: {person: false}` refuses every hook event from its own sessions. The new check in `agent_serve._dispatch` refuses any socket request with no `caller` unless the method is in `identity.READS` (`agent_remote._no_person`). The hook adapters send `hook` with no envelope caller and name the session in `params.session` (`claude_code/hook.py` `call_agent(params, ...)` at lines 639 and 649; gemini and grok hooks use the same function). `hook` is not a read. Under `enforce` it is still caller-less: `identity.judge` returns `Verdict(claimed)` = None for a pane's own hook and `_identify` pops the caller. Reproduced at this head: with `agent.carries_person = False`, a `hook` call over the socket answers \"no person is at <host>: this node carries agents only\" and raises a `socket <host>` identity alarm naming `hook`. So on the very node the flag is for, no session reports its state, permission requests never reach shiftlead, a refused event is not queued (`Refused` only prints), and the alarm list fills. Following the new board item and setting `person: false` on contractmatch would do this live. Needed: the node's first line lets a session's own `hook` through (identity still binds it to its pane under enforce), and so does any other caller-less call a session's own tooling makes; \u00a74.4a and the history line say so; a test sends a hook the way the adapter does (no caller) to a node that carries no person, and fails without the fix. 2 (not blocking). The wall at the home covers only an absent `caller`. A call from a `person: false` link whose caller is a record shaped as the person's own shell (shell adapter, interactive, no role, no controllers, as that node reports it) is still the person through `mail.as_person`. Reproduced: `_forwarded` with `caller: None` is refused for `inbox` and `msg`, the same calls with `caller: \"ao-s\"` for such a pushed record are served. The node supplies both the record and the caller, while \u00a74.4a says a node cannot grant itself a person. This is the TD-801 exception and the paragraph's literal text is \"no caller\", so it need not hold this PR, but the design should decide it (no person shell on a `person: false` link, or say it stays), as a line there or a ledger entry. 3 (not blocking). No test covers the node reading its own flag: both socket tests assign `agent.carries_person` directly, so replacing `self.carries_person = hosts.local_host().person` in `agent.py` with `True` would pass them. Start an agent on a `hosts.yml` with `local: {person: false}`, or assert the attribute from such a file. The rest read as the entry says: the home's refusal and its served own-record reads, the alarm about no record, `ao host up|rebuild` refusing an entry that says neither (before a rebuild ends anything), and `person: false` written at provision. The 5 tests in tests/test_node_no_person.py pass here.",
+   "by": "ao-shiftlead-review-td-2537",
+   "to": "build",
+   "head": "852be6c02523a44ef64d03036f1f25d322c1982e",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T06:26:04Z",
+    "ended": "2026-12-04T06:27:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 604549,
+      "cache_write": 92480,
+      "input": 16,
+      "output": 4856,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5394
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T06:27:49Z"
   }
  ],
  "intent": null,
