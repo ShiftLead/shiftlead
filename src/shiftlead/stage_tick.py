@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import builtinstore, gitinfo, ledger, paths, reports
+from sessionorc import builtinstore, gitinfo, ledger, paths, reports, workorders
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
@@ -52,6 +52,7 @@ from shiftlead.stage_fetch import (
     rows_of,
     sessions_read,
     team_flow,
+    with_merging,
 )
 from shiftlead.stage_pass import Reach, RepoPass, RepoState
 from shiftlead.stagerecord import StageStore, StateError
@@ -172,7 +173,9 @@ def run(
     root = Path(root)
     now = now or datetime.now(UTC)
     try:
-        ref = f"origin/{gitinfo.default_branch(root)}"
+        branch = gitinfo.default_branch(root)
+        ref = f"origin/{branch}"
+        prs = _merging_read(root, branch, prs)
         read = ledger_read(root, ledger.ledger_path(root), ref)
         if read is None:
             log.warning("the stage pass of %s: its ledger could not be read at %s", root, ref)
@@ -366,6 +369,23 @@ def _jobs(
         gate_land=gate_land,
         waits=waits,
         cannot=lambda: board_cannot_run(call, repo),
+    )
+
+
+def _merging_read(root: Path, branch: str, prs: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+    """The pass's pull request reading with each `merging` record's pull request read by its number, entries' and
+    jobs' alike, and the default branch fetched where one has merged (`with_merging`, TD-2579). Records that cannot be
+    read leave the reading as it is: the pass then reads none of them either."""
+    store = StageStore(root)
+    try:
+        records = [*store.entries().values(), *store.jobs().values()]
+    except (StateError, ValueError):
+        return prs
+    return with_merging(
+        prs,
+        records,
+        lambda n: reports.pr_state_row(root, n),
+        lambda: workorders.fetch_origin(root, branch).ok,
     )
 
 

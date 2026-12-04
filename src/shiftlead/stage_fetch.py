@@ -157,6 +157,50 @@ def rows_of(
     return rows_for(([r for r in recent if r.get("state") != "open"], opened, recent), wanted, read_one)
 
 
+def merging_prs(records: Iterable[Any]) -> list[int]:
+    """The pull requests of the open records, an entry's or a job's, that wait on the home's merge, in order."""
+    return sorted(
+        {
+            r["pr"]
+            for r in records
+            if isinstance(r, Mapping)
+            and not r.get("closed_at")
+            and r.get("waits") == "merging"
+            and isinstance(r.get("pr"), int)
+            and not isinstance(r["pr"], bool)
+        }
+    )
+
+
+def with_merging(
+    prs: Mapping[str, Any] | None,
+    records: Iterable[Any],
+    read_one: Callable[[int], Mapping[str, Any] | None],
+    fetch: Callable[[], bool],
+) -> Mapping[str, Any] | None:
+    """The repo's pull request reading with each `merging` record's pull request read again by its number (TD-2579).
+    The reading can be minutes old, so a pull request the home merged on an earlier pass would still read open and
+    its gate run again, failing on its `worktree` row. A row read merged or closed goes ahead of the reading's, so
+    Reconcile sees it before the gate is asked, and the default branch is fetched (`fetch`) so the ledger is read with
+    that merge in it, never as an entry its merge left open. A row read open, or one not read, leaves the reading as
+    it was. None: the fetch failed, so the pass has no reading of the repo's pull requests."""
+    if not isinstance(prs, Mapping) or "error" in prs:
+        return prs
+    fresh = []
+    for number in merging_prs(records):
+        row = read_one(number)
+        if row is not None and row.get("number") == number and row.get("state") in ("merged", "closed"):
+            fresh.append(dict(row))
+    if not fresh:
+        return prs
+    if not fetch():
+        return None
+    numbers = {r["number"] for r in fresh}
+    recent = [r for r in prs.get("recent") or [] if r.get("number") not in numbers]
+    opened = [r for r in prs.get("open") or [] if r.get("number") not in numbers]
+    return {**prs, "open": opened, "recent": [*fresh, *recent]}
+
+
 def teams_on(read: LedgerRead) -> tuple[str, ...]:
     """`RepoFacts.teams`: the teams the repo's ledger declares on its `Fields:` line, which is what an entry's `Team:`
     line is read against (design §4.9d). A repo with one team declares none, so no entry of it can read as moved."""

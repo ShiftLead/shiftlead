@@ -546,3 +546,92 @@ def test_a_director_record_that_cannot_be_written_never_fails_the_pass(
     monkeypatch.setattr(stage_tick.stage_seats, "write_director", boom)
     got = a_pass(root, Kept(), orders=[], pr_orders=[], boards={"boards": []})
     assert got is not None and got.jobs is not None
+
+
+def _merged_on_origin(root: Path, tmp: Path) -> None:
+    """The home's merge as origin has it: the entry archived by its pull request, not yet fetched into `root`."""
+    other = tmp / "other"
+    subprocess.run(["git", "clone", "-q", git(root, "remote", "get-url", "origin").strip(), str(other)], check=True)
+    git(other, "config", "user.email", "t@example.com")
+    git(other, "config", "user.name", "t")
+    (other / "docs/ledger/archive").mkdir()
+    git(other, "mv", "docs/ledger/TD-7.md", "docs/ledger/archive/TD-7.md")
+    git(other, "commit", "-qm", "TD-7: the build (#5)")
+    git(other, "push", "-q", "origin", "main")
+
+
+def _gate_kept(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, str]]:
+    gated: list[tuple[int, str]] = []
+
+    def gate(pr: int, head: str) -> dict[str, Any]:
+        gated.append((pr, head))
+        return {"verdict": "fail", "failed": ["worktree"]}
+
+    def land(_pr: int, _head: str) -> None:
+        raise AssertionError("a merged pull request is never merged again")
+
+    monkeypatch.setattr(stage_end, "_person_of", lambda _root: "paul")
+    monkeypatch.setattr(stage_merge, "gate_and_land", lambda _where: (gate, land))
+    return gated
+
+
+@pytest.mark.integration
+def test_an_entry_the_home_merged_is_closed_and_never_gated_again(
+    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TD-2579: the kept reading still shows the merged pull request open; the pass reads it by its number, fetches
+    the archive, and Reconcile closes the record, with no gate run and no refusal counted."""
+    from shiftlead.stagerecord import new_record
+
+    gated = _gate_kept(monkeypatch)
+    head = "f" * 40
+    store = StageStore(root)
+    record = {
+        **new_record("TD-7", "build", "build", team="t"),
+        "pr": 5,
+        "waits": "merging",
+        "merging": {"head": head, "stage": "build", "outcome": "work-pushed"},
+    }
+    store.put_entry(record, "test: merging")
+    _merged_on_origin(root, tmp_path)
+    monkeypatch.setattr(
+        stage_tick.reports, "pr_state_row", lambda _r, n: {"number": n, "title": "x", "state": "merged"}
+    )
+    stale = {"open": [{"number": 5, "state": "open", "head": head, "branch": "build-td-7"}], "recent": []}
+    a_pass(root, Kept(), prs=stale)
+    got = StageStore(root).entry("TD-7")
+    assert gated == [], "a merge the home made is never gated again"
+    assert got["closed_at"] and not got.get("counts"), "closed as merged, no refusal counted"
+    assert all(h.get("outcome") != "refused" for h in got.get("history") or [])
+
+
+@pytest.mark.integration
+def test_a_job_the_home_merged_is_never_gated_again(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TD-2579, for a job: a pull request's job is closed as its object gone, and a board answer's, whose line still
+    reads open, waits `merging` with no gate run."""
+    from shiftlead import stage_job
+
+    gated = _gate_kept(monkeypatch)
+    head = "f" * 40
+    store = StageStore(root)
+    merging = {
+        "waits": "merging",
+        "stage": "build",
+        "merging": {"head": head, "stage": "build", "outcome": "work-pushed"},
+    }
+    store.put_job(
+        {**stage_job.new_job("unheld-pull-requests", 4, "t", "2026-11-20T00:00:00Z"), "pr": 4, **merging}, "t"
+    )
+    store.put_job({**stage_job.new_job("board-answers", "1a2b3c4d", "t", "2026-11-20"), "pr": 6, **merging}, "t")
+    monkeypatch.setattr(
+        stage_tick.reports, "pr_state_row", lambda _r, n: {"number": n, "title": "x", "state": "merged"}
+    )
+    real = stage_tick.stage_pass.repo_pass  # the teams' pass over no team, as the job test above
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", lambda s, st, _flows, *a, **k: real(s, st, {}, *a, **k))
+    stale = [{"number": n, "state": "open", "head": head} for n in (4, 6)]
+    orders = [{"id": "board:1a2b3c4d", "decided": {"date": "2026-11-20"}}]
+    a_pass(root, Kept(), orders=orders, pr_orders=[], boards={"boards": []}, prs={"open": stale, "recent": []})
+    assert gated == [], "a merge the home made is never gated again"
+    pr_job, line_job = StageStore(root).job("pr-4"), StageStore(root).job("board-1a2b3c4d")
+    assert pr_job["closed_at"] and not pr_job.get("counts")
+    assert line_job["waits"] == "merging" and not line_job.get("counts") and not line_job["closed_at"]
