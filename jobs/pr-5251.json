@@ -5,19 +5,19 @@
  "object": "5251",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-5251",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
- "entered_at": "2026-12-04T13:15:56Z",
+ "entered_at": "2026-12-04T14:55:47Z",
  "counts": {
-  "build:work-pushed": 2,
+  "build:work-pushed": 3,
   "review:changes-wanted": 1,
   "review:ship": 1,
   "protected-read:refused": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -86,6 +86,15 @@
    "to": "build",
    "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
    "at": "2026-12-04T13:15:56Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Added the board decide item for TD-2869 (the failed gates row), archived TD-2778 as done by this PR, merged main; precheck green on 0b2a3900",
+   "by": "ao-shiftlead-job-pr-5251",
+   "to": "review",
+   "head": "0b2a3900585c3af1490b05cb5409744e2fa496a4",
+   "at": "2026-12-04T14:55:47Z"
   }
  ],
  "closed_at": null,
