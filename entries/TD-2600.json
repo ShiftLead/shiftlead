@@ -2,22 +2,29 @@
  "id": "TD-2600",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2600",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2600",
  "pr": 5364,
- "entered_at": "2026-12-04T21:39:20Z",
+ "entered_at": "2026-12-04T21:42:16Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "636013492df0f5e361f56a513efc225412aeb6b8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T21:39:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 636013492. Done-when met, test would fail on the old gather; 101 tests in the three touched files pass, precheck green. Three nits, none blocking: (1) docs/design/4.9d-teams.md *A switch is recorded before it is made* still says the switch waits out only 'a pass already running'; since a pass no longer waits for its repo threads, it should name the team's repo thread too, as 4.9c now does. (2) _stage_pass still awaits _unteamed_waits inline before handing out any repo: an unteamed repo with a slow origin (ls-remote/fetch, 60 s timeout each, repos read in turn) still delays every repo's pass; pre-existing, worth a ledger line. (3) A slow _stage_repo ending after a later pass's _unteamed_waits dropped its repo's _board_waits (team switching or gone) writes the older reading back; the next pass drops or rereads it, so it lasts about a minute.",
+   "by": "ao-shiftlead-review-td-2600",
+   "to": "protected-read",
+   "head": "636013492df0f5e361f56a513efc225412aeb6b8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T21:40:00Z",
+    "ended": "2026-12-04T21:42:16Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 300213,
+      "cache_write": 76184,
+      "input": 10,
+      "output": 6520,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.43
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T21:42:16Z"
   }
  ],
  "intent": null,
