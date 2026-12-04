@@ -2,22 +2,29 @@
  "id": "TD-2566",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2566",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2566",
  "pr": 5304,
- "entered_at": "2026-12-04T12:27:25Z",
+ "entered_at": "2026-12-04T12:30:29Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "3c702cf45bb8225a88f6e1cf00725efc09fdf8d4",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T12:27:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3c702cf45: with the abspath pair removed from overlaps the new test fails, restored it passes. One non-blocking finding: tests/test_scratch.py:409 lacks @pytest.mark.unit, which its neighbours carry, so pdm run test-fast (-m unit) skips it; the full suite still runs it.",
+   "by": "ao-shiftlead-review-td-2566",
+   "to": "protected-read",
+   "head": "3c702cf45bb8225a88f6e1cf00725efc09fdf8d4",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2566",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T12:28:41Z",
+    "ended": "2026-12-04T12:30:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 202632,
+      "cache_write": 44017,
+      "input": 8,
+      "output": 2059,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2372
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T12:30:29Z"
   }
  ],
  "intent": null,
