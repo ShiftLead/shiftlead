@@ -2,20 +2,20 @@
  "id": "TD-2644",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2644",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2644",
  "pr": 5241,
- "entered_at": "2026-12-04T06:52:27Z",
+ "entered_at": "2026-12-04T06:56:57Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
+   "head": "d417a77f7e77ccb07fc139e9bc7cfa4d95a3ad99",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
@@ -404,6 +404,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T06:52:27Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d417a77f7e77ccb07fc139e9bc7cfa4d95a3ad99. The four fact-check answers made at b7ef865a are in place, the marks I checked name open builds, precheck is green. 2 findings, 1 blocking. BLOCKING 1: docs/design/4.9b-techlead.md 'Acting by delegation', rewritten at b7ef865a: the third delegation 'decide' is now 'designed, not built' and names no build. No design of it exists and no build is filed: director.delegate in \u00a75, the work grant in \u00a74.8 and TD-1934 to TD-1938 have merge and direct only, and TD-1910's Log of 2026-11-19 says decide still needs a write the home makes or an agent-cadence change, since the board writer refuses a seat's delegated decide that lifts a gate (docs/reviews/TD-1911.md F3). The old text said it is added later, once ledgerboard's half was released; that is now vendored, so the text should not read as designed and waiting on a build. Fix: say decide is not yet designed (ledgerboard records delegated answers, v3.4; the write for a lifting one is still open), keep the same sense in \u00a74.4 'A delegated answer', the two history lines on it and the synopsis, and record the open piece where it will be picked up (a Log note on TD-1910, or an entry). MINOR 2: the new Log line on TD-663 (docs/ledger/TD-663.md, same wording on TD-1934 to TD-1938) tells the build to take its marks off and lists \u00a74.9b, \u00a76, \u00a74.5a, \u00a74.5, \u00a74.10, \u00a75, \u00a74.4 and the glossary, but TD-663's marks are also in \u00a74.9 (two, docs/design/4.9-org-team-project.md: groom proposal, proposal waiting at the home) and \u00a74.8 (Accept, docs/design/4.8-capabilities-roles.md); add \u00a74.8 and \u00a74.9 to TD-663's line.",
+   "by": "ao-shiftlead-first-read-td-2644",
+   "to": "design",
+   "head": "d417a77f7e77ccb07fc139e9bc7cfa4d95a3ad99",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2644",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T06:53:35Z",
+    "ended": "2026-12-04T06:56:57Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3006477,
+      "cache_write": 199221,
+      "input": 40,
+      "output": 22732,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6255
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 54,
+      "output": 28441,
+      "cache_read": 3192443,
+      "cache_write": 295212,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1039
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T06:56:57Z"
   }
  ],
  "intent": null,
