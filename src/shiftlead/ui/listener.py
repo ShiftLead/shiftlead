@@ -214,8 +214,9 @@ class Gate:
                 "check": "reach",
                 "why": "no route is set (`reach:` in settings.yml is absent or not valid)",
                 "cure": [
-                    "write reach: in settings.yml by hand — route: tailscale, url: https://<home>.<tailnet>.ts.net, "
-                    "allow: [<your login>] (ao connect, TD-648, writes it once it is built)"
+                    "run ao connect tailscale on the home: it writes reach: and serves the route port",
+                    "or write reach: in settings.yml by hand — route: tailscale, url: https://<home>.<tailnet>.ts.net, "
+                    "allow: [<your login>]",
                 ],
             }, ""
         want = urlsplit(reach["url"]).hostname or ""
@@ -263,8 +264,8 @@ class Gate:
             "cure": [
                 "tailscale serve --https=443 off",
                 f"tailscale serve --bg --https=443 http://127.0.0.1:{p}",
-                "and write reach: in settings.yml (route: tailscale, url, allow) — ao connect tailscale "
-                "does both once it is built (TD-648)",
+                "and write reach: in settings.yml (route: tailscale, url, allow) — or run ao connect tailscale "
+                "on the home, which does both",
             ],
         }
 
