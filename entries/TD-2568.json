@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -24,6 +24,10 @@
    "head": "c62e1c3ae9a0accb1b083ba2db88023f85126f65",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c62e1c3ae9a0accb1b083ba2db88023f85126f65",
+   "passed": true
   }
  },
  "history": [
@@ -308,6 +312,15 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T15:42:12Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "c62e1c3ae9a0accb1b083ba2db88023f85126f65",
+   "at": "2026-12-04T15:44:18Z"
   }
  ],
  "intent": null,
@@ -341,5 +354,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c62e1c3ae9a0accb1b083ba2db88023f85126f65",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
