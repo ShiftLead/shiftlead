@@ -1660,8 +1660,13 @@ def cmd_team_list(args: argparse.Namespace) -> int:
     marks: dict[str, dict[str, Any]] = {}
     with contextlib.suppress(AgentError, AgentUnavailable):
         marks = teamrun.balance_marks(call_sync("repos"), home)
+    # …on a live team, and on a started switched team with or without a live session, whose mark holds new entries
+    # from it (§4.9d *Holds new work*, TD-2540)
+    held_doc = settings_mod.read() or {}
     for r in rows:
-        r["balance"] = marks.get(r["name"]) if r["live"] else None
+        started = teamstore.started(home.get("team_marks"), r["name"])
+        on = r["live"] or (teamstore.switched(held_doc, r["name"]) and started)
+        r["balance"] = marks.get(r["name"]) if on else None
     # the team's flows (§4.9c *What is shown*, TD-309 slice 6): each listed flow, the current one, its
     # strip and why the team cannot follow it, and `entries.feature` as the current flow fills it
     for r in rows:

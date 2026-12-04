@@ -2531,6 +2531,27 @@ def test_team_list_and_repo_say_a_team_is_over_its_line(world, capsys):
     assert teamrun.balance_note(both) == "over its line: oldest PR 3d, line 2d, review waiting 5h, bound 2h"
 
 
+def test_team_list_says_a_started_switched_team_with_no_session_is_over_its_line(world, capsys):
+    """§6 *Balance* *What a person sees*, §4.9d *Holds new work* (TD-2540): a switched team a file still defines carries
+    its mark with no live session while it is started, so `ao team list` says it; stopped, it says nothing."""
+    tmp_path, state = world
+    root = str(tmp_path / "shiftlead")
+    mark = {"since": "", "repo": root, "crossed": [{"line": "prs", "value": 9, "limit": 8}]}
+    reading = {"name": "shiftlead", "root": root, "prs": {"open": []}, "ledger": {"entries": []}, "at": ""}
+    state["repos"] = {root: {**reading, "balance": {"ao-grind": mark}}}
+    (tmp_path / "home" / "settings.yml").write_text(
+        yaml.safe_dump({"cut_over": "2026-12-01", "teams": {"ao-grind": {"repo": "shiftlead", "balance": {"prs": 8}}}})
+    )
+    state["host"] = {"team_marks": {"ao-grind": {"started": {"since": "2026-12-01T06:00:00Z", "by": "person"}}}}
+    assert cli.main(["team", "list"]) == 0
+    assert "over its line: 9 open PRs, line 8" in capsys.readouterr().out
+    assert cli.main(["--json", "team", "list"]) == 0
+    assert json.loads(capsys.readouterr().out)["teams"][0]["balance"] == mark
+    state["host"] = {"team_marks": {"ao-grind": {"stopped": {"at": "2026-12-01T07:00:00Z", "by": "person"}}}}
+    assert cli.main(["team", "list"]) == 0
+    assert "over its line" not in capsys.readouterr().out
+
+
 def test_balance_now_reads_the_numbers_as_the_tick_gathers_them():
     now = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
     repos = {

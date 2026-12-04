@@ -128,19 +128,25 @@ def crossed_words(mark: dict[str, Any]) -> str:
     return _lines(mark)
 
 
-def crossing(team: str, mark: dict[str, Any]) -> str:
+def crossing(team: str, mark: dict[str, Any], switched: bool = False) -> str:
     """The `system` note a crossing sends the team's manager and the person (design §6 *Balance*):
-    what crossed, in the mark's numbers, and what it means — neither crashed nor finished."""
+    what crossed, in the mark's numbers, and what it means — neither crashed nor finished. A switched team's
+    (after the cut-over, TD-2540) says what the mark does there: the home offers it no new entry."""
     since = _since(mark)
+    head = f"{team} is over its line{f' since {since}' if since else ''}: {_lines(mark)}"
+    if switched:
+        return f"{head} — no new entry is offered to it until it clears; entries in hand go on (design §6 *Balance*)"
     return (
-        f"{team} is over its line{f' since {since}' if since else ''}: {_lines(mark)} — its members take no new "
+        f"{head} — its members take no new "
         "claim until it clears; work in hand goes on, and nobody is crashed or finished (design §6 *Balance*)"
     )
 
 
-def clearing(team: str, mark: dict[str, Any] | None) -> str:
+def clearing(team: str, mark: dict[str, Any] | None, switched: bool = False) -> str:
     """The note the clearing sends the same two: the line is clear, and since when it was over."""
     over = f" (over since {since})" if (since := _since(mark or {})) else ""
+    if switched:
+        return f"{team} is under its line again{over}: new entries are offered to it again"
     return f"{team} is under its line again{over}: its members claim as their lanes say"
 
 

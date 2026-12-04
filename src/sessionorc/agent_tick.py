@@ -5823,11 +5823,15 @@ class TickMixin:
         and the reader's queue on its seats, and its mark — `balance: {since, repo, crossed}` on the
         home's `host` record under the team's name — is written, kept (its `since` with it) or removed.
         A reading that cannot be told leaves the mark as it stands; a team with no key, or with no live
-        member, has none. A change is saved, and pushed as a `repos` event for each repo it touches;
-        one team's surprise costs that team's reading this tick, never another's or the save."""
+        member, has none. After the cut-over a switched team is read against its `repo` key while it is
+        started, with or without a live session, and without the `review` line; a stopped one has none
+        (§4.9d *Holds new work*, TD-2540). A change
+        is saved, and pushed as a `repos` event for each repo it touches; one team's surprise costs that
+        team's reading this tick, never another's or the save."""
         teams = self._host_rec.setdefault("teams", {})
         try:
-            settings = settings_mod.teams(settings_mod.load())
+            doc = settings_mod.load()
+            settings = settings_mod.teams(doc)
         except Exception:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
             log.exception("reading the teams' settings for the balance failed")
             return
@@ -5844,12 +5848,19 @@ class TickMixin:
                 rec = teams.get(team) or {}
                 old = rec.get("balance")
                 members = live.get(team) or []
-                new = self._balance_mark(old, (settings.get(team) or {}).get("balance"), members, now)
+                bal = (settings.get(team) or {}).get("balance")
+                repo = str(((doc.get("teams") or {}).get(team) or {}).get("repo") or "").strip()
+                switched = bool(self._first_shape_off and repo)
+                started = teamstore.started(teams, team)
+                if switched:
+                    new = self._balance_switched(old, bal, repo, now) if started else None
+                else:
+                    new = self._balance_mark(old, bal, members, now)
                 if new is ...:
                     continue  # could not look: the mark stands as it was, or stays absent
                 if new is None:
                     self._balance_ring(team)
-                told = self._balance_tell(team, rec, new, members, now)
+                told = self._balance_tell(team, rec, new, members, now, switched=switched, started=started)
                 if new == old and not told:
                     continue
                 dirty = True
@@ -5874,16 +5885,25 @@ class TickMixin:
             await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
 
     def _balance_tell(
-        self, team: str, rec: dict[str, Any], mark: dict[str, Any] | None, members: list[Session], now: datetime
+        self,
+        team: str,
+        rec: dict[str, Any],
+        mark: dict[str, Any] | None,
+        members: list[Session],
+        now: datetime,
+        switched: bool = False,
+        started: bool = True,
     ) -> bool:
         """Design §6 *Balance*, *Who is told*: one `system` note to the team's manager and one to the
         person on a crossing, and the same pair when it clears. What was last told is kept on the team's
         `host` record (`balance_told: {state, at, since}`, `at` the last note of either kind), so a restart
         tells nothing twice; a crossing inside `FLAP` of the last note waits until it is that far from
         it, so a mark that comes and goes tells one pair. A team that wound down loses its mark with
-        nobody to tell, and its memory with it. True when `rec` changed."""
+        nobody to tell, and its memory with it; a switched team's mark outlives its sessions, so it is told
+        with none, the person alone where no manager is read from them, in its own words, while it is started; one
+        that stopped loses its mark told nothing, as a team that wound down does (TD-2540). True when `rec` changed."""
         told = rec.get("balance_told") if isinstance(rec.get("balance_told"), dict) else {}
-        if not members:
+        if (not members and not switched) or (switched and not started):
             return rec.pop("balance_told", None) is not None
         at = _parse(told["at"]) if told.get("at") else None  # when the last note was sent, either kind
         sent = now.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")  # the tick's clock
@@ -5891,11 +5911,11 @@ class TickMixin:
             if told.get("state") == "over" or (at is not None and now - at < balance_mod.FLAP):
                 return False
             text, told = (
-                balance_mod.crossing(team, mark),
+                balance_mod.crossing(team, mark, switched),
                 {"state": "over", "at": sent, "since": mark.get("since")},
             )
         elif told.get("state") == "over":
-            text, told = balance_mod.clearing(team, told), {**told, "state": "clear", "at": sent}
+            text, told = balance_mod.clearing(team, told, switched), {**told, "state": "clear", "at": sent}
         elif told and (at is None or now - at >= balance_mod.FLAP):
             return rec.pop("balance_told", None) is not None  # the flap window is over: nothing left to hold
         else:
@@ -5927,6 +5947,24 @@ class TickMixin:
                 self._save(s)
                 continue
             self._system_note(self._address(s), balance_mod.CLEAR)  # saves the record
+
+    def _balance_switched(self, old: Any, bal: dict[str, Any] | None, repo: str, now: datetime) -> Any:
+        """A switched team's mark (§6 *Balance*, after the cut-over; §4.9d *Holds new work*, TD-2540): its repo is its
+        `repo` key, the registry root of that name, read whether or not the team has a live session, and its lines are
+        `prs` and `oldest` alone — `review` has no seat to read after the cut-over, so a key left in the file is not
+        read. A repo the registry does not list crosses nothing."""
+        bal = {k: v for k, v in (bal or {}).items() if k != "review"}
+        if not bal:
+            return None
+        root = queue_mod.repo_roots(self._repos).get(repo)
+        got = balance_mod.crossed(bal, [root] if root else [], self._repos, None, balance_mod.REVIEW_BOUND, now)
+        if got is None:
+            return ...
+        crossed, where = got
+        if not crossed:
+            return None
+        since = old["since"] if isinstance(old, dict) and old.get("since") else now_iso()
+        return {"since": since, "repo": where, "crossed": crossed}
 
     def _balance_mark(
         self, old: Any, bal: dict[str, Any] | None, members: list[Session], now: datetime

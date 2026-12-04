@@ -914,8 +914,10 @@ def team_groups(
                 "lanes_hold": (row.get("lanes_hold") or 0) if not live and not row.get("records") else 0,
                 "lanes_line": row.get("lanes_line") or "",
                 "work_started": work_started(crew) if live and team != NO_TEAM else None,
-                # §4.5a team card **over its line** note (§6 *Balance*, TD-239): the home's mark, display only
-                "balance_note": teamrun.balance_note(marks[team]) if live and team in marks else "",
+                # §4.5a team card **over its line** note (§6 *Balance*, TD-239): the home's mark, display only;
+                # a started switched team's with no live session too, which the mark holds new entries from (TD-2540)
+                "balance_note": teamrun.balance_note(marks[team]) if (live or run) and team in marks else "",
+                "balance_switched": run is not None,
                 # §4.5a team card **stops** note (§6 *Team stop time*, TD-337): the team's own setting,
                 # on a live team alone — a team with nothing live has the *starts* note's slot
                 "stops_note": stop_note({"run_until": until}) if live and (until := uiconf.team_until(team)) else "",
