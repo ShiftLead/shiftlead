@@ -2,16 +2,17 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2522",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-04T19:36:05Z",
+ "entered_at": "2026-12-04T19:40:35Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a7658c32b5a626ebc3624bb891c99e85bd4b5f33",
+   "head": "e7de372954f676896c81b6d8b2000b48717f5dc5",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -583,6 +584,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:36:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Fifth first read of #5081 at e7de37295. Changes wanted: 3 blocking, 1 smaller. F1 (blocking) A builder that sends a look does not end before its merge. \u00a74.9b \"Under a format-3 flow\", \u00a74.10 \"A build stage's look is read by a job\", \u00a74.5a \"Inbox row: orphaned question\" (\"orphaned moments after it is sent\") and TD-2562's Why all assume it does. But the home never closes a finished stage session while it has a question of its own open: \u00a74.9c act 5 \"It rests while it reads idle ... and has no question of its own open\" (TD-2574); stage_fetch.stranded (`address not in read.open_asks`, any open outbox entry); tests/test_stage_fetch.py test_a_finished_session_with_a_question_of_its_own_open_is_spared. So after work-pushed the builder stays live and idle until the look is answered or lapses, and an `ask` look has no bound. (a) The answer normally reaches that live session, not TD-2562's job road, which is left for a kill, crash or Stop; Send to reviewer's orphaned case likewise. (b) It holds the name build-td-n: if a review ends changes-wanted, stage_start.start reads name_check `live` and returns None, so the build cannot be offered until the person answers. \"A look holds nothing\" and \"A build that comes back to the stage takes up the look still open, its record being under the same name\" are then false. TD-2532 would turn looks on into this. Say how a builder with an open look ends (for example, a build stage's look does not count against the rest, so the close orphans it), with a build and test that TD-2532 waits on, or rewrite the road around a session that stays. F2 (blocking) \u00a74.9c \"Lost\" and TD-2898 say a lapse writes `expired_at`. A steer's lapse writes `closed_at` (closed_reason lapsed) and never `expired_at`: _close_entry sets expired_at only for reason `expired` (an ask's expiry); _lapse_or_expire's docstring and tests/test_mail.py:1145 say so. TD-2898 step 1 reads \"closed_at, or its expired_at where it lapsed\", and its tests build \"a steer ... that expired 1 hour ago\", a state the product never writes. Built as written, a lapsed steer gives no claim instant and the lease lapses at the very moment the default arrives, with the listed tests passing. Say closed_at for an answer, a withdrawal or a steer's lapse and expired_at for an ask's expiry, and have the test lapse a steer as the sweep does. F3 (blocking) The waiting designer can still be lost, as silent. Once the steer closes it has no open question (Holder.waiting false), and idle_for, from max(work_at, turn_at, created), is the whole wait, far over SILENT_AFTER (2 h). Until the wake's prompt hook sets work_at (the doorbell types after the close, later if the composer is not empty), a stage pass (every 60 s) reads it silent and offers the entry again, ending the designer. TD-2898 changes _lapsed alone and its holder_on test covers only the open steer. \u00a74.9c \"the answer or the default wakes it with the whole lease to work it in\" needs the close to count for the silent clock too, with a test of a just-closed steer under a turn 12 h old. F4 TD-2562 step 1 names no kind for an audit's launch, which is a StageLaunch too (stage_audit_start.py) and sends stage: True today, so it reads its tool's version (agent.create `seat or stage`). \"Every other session none\" would end that read, and no listed test names an audit or a job. Also \"a job's launch, a review stage's, review\" fits only a job's review (review_launch): the job's own session is built by stage_job_start.launch in the build role. Say what each of the two sends.",
+   "by": "ao-shiftlead-first-read-td-2522",
+   "to": "design",
+   "head": "e7de372954f676896c81b6d8b2000b48717f5dc5",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:37:02Z",
+    "ended": "2026-12-04T19:40:35Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2760536,
+      "cache_write": 170429,
+      "input": 42,
+      "output": 15351,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3874
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 314,
+      "output": 169904,
+      "cache_read": 33242340,
+      "cache_write": 1160238,
+      "turns": 157,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.9891
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:40:35Z"
   }
  ],
  "intent": null,
