@@ -914,12 +914,13 @@ class SettingsMixin:
                 teams[name] = before
             raise
 
-    async def _stage_quiet(self) -> None:
-        """Wait out a stage pass already running (TD-2051's), which read the team before its switch was marked."""
-        task = getattr(self, "_stage_task", None)
-        if task is not None and not task.done():
-            with contextlib.suppress(Exception):
-                await asyncio.shield(task)
+    async def _stage_quiet(self, repo: str) -> None:
+        """Wait out a stage pass already running (TD-2051's), which read the team before its switch was marked, then
+        the pass of the team's repo `repo` it began, which runs apart from it (TD-2600); no other repo's is awaited."""
+        for task in (getattr(self, "_stage_task", None), self.__dict__.get("_stage_repos", {}).get(repo)):
+            if task is not None and not task.done():
+                with contextlib.suppress(Exception):
+                    await asyncio.shield(task)
 
     async def _on_node(self, body: Any, name: str, doc: dict[str, Any], here: str, roots: Any) -> Any:
         """For a team on a node, which of its repo's flows the node's checkout holds, `{name: held}`, asked of the
@@ -1009,7 +1010,7 @@ class SettingsMixin:
         except OSError as e:
             raise RpcError(f"{name} was not switched: the home's record could not be written ({e})") from None
         try:
-            await self._stage_quiet()
+            await self._stage_quiet(str(doc["teams"][name].get("repo") or "").strip())
             words = await self._switch_finish(name, want, doc, rows, check=True)
         except BaseException:
             try:

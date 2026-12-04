@@ -310,13 +310,17 @@ class StageMixin:
         return got
 
     # the stage pass (§4.9c *The home acts only where no session will*, TD-2051): one detached pass at the home after
-    # the cut-over, at most once a minute, a thread for each repo with switched teams, and never two passes at once
+    # the cut-over, at most once a minute, never two at once; it hands each repo with switched teams to a thread of
+    # its own and does not wait for it, so one repo's slow act holds back no other's, and a repo whose last thread has
+    # not ended is left out until it has (TD-2600)
     _stage_task: asyncio.Task[None] | None = None
     _stage_at = float("-inf")
 
     def _stage_due(self) -> None:
         """The tick's start of the stage pass: the home's, after the cut-over, once `STAGE_EVERY` has passed since the
-        last began and that one has ended, so no repo is ever in two passes at once."""
+        last began and that one has ended. The pass ends once it has handed out each repo's thread, never waiting for
+        one (`_stage_running`), so this clock is the repos' own: a repo is begun again at the first pass after its
+        last thread ended."""
         if self.mode != "home" or not self._first_shape_off:  # type: ignore[attr-defined]
             return
         if self._stage_task is not None and not self._stage_task.done():
@@ -327,11 +331,13 @@ class StageMixin:
         self._stage_task = asyncio.create_task(self._stage_pass())
 
     async def _stage_pass(self) -> None:
-        """One pass over every repo with switched teams, each in a thread of its own (`shiftlead.stage_tick.run`, whose
-        gate can take as long as the cadence check). What only the home holds is read here, on the loop, and handed
-        over as copies: the repo facts of `_refresh_repos`' last reading (a repo not read yet waits for it), the graph,
-        the nodes whose snapshot has arrived, every node's checkouts of the repo and the `host` record's teams, and what
-        the built-in seats' jobs read of it (`job_readings`)."""
+        """One pass over every repo with switched teams, each handed to a task of its own (`_stage_repo`) that runs
+        `shiftlead.stage_tick.run` in a thread, whose gate can take as long as the cadence check. The pass does not
+        wait for those tasks: a repo whose last task is still running is left out of this pass (TD-2600), so no repo is
+        ever in two passes at once and one repo's slow pass delays no other's. What only the home holds is read here,
+        on the loop, and handed over as copies: the repo facts of `_refresh_repos`' last reading (a repo not read yet
+        waits for it), the graph, the nodes whose snapshot has arrived, every node's checkouts of the repo and the
+        `host` record's teams, and what the built-in seats' jobs read of it (`job_readings`)."""
         try:
             doc = await asyncio.to_thread(settings_mod.read)
             host_teams = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
@@ -347,8 +353,10 @@ class StageMixin:
             snapshotted = frozenset(self._intent_sent)  # type: ignore[attr-defined]
             kept: dict[str, Any] = self.__dict__.setdefault("_stage_kept", {})
             call = self._stage_call(asyncio.get_running_loop())
-            jobs = []
+            running = self._stage_running()
             for name, teams in sorted(by_repo.items()):
+                if name in running:
+                    continue  # its last pass has not ended: begun again at the first pass after it has
                 local = [r for r in roots if _named(r, name)]
                 if not local:
                     log.warning("the stage pass: no registered checkout is %s, named by %s", name, ", ".join(teams))
@@ -374,10 +382,16 @@ class StageMixin:
                     "kept": kept.setdefault(root, calls.Kept()),
                     **job_readings(reading),
                 }
-                jobs.append(self._stage_repo(calls, root, args))
-            await asyncio.gather(*jobs)
+                running[name] = asyncio.create_task(self._stage_repo(calls, root, args), name=f"stage-pass-{name}")
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
             log.exception("the stage pass failed")
+
+    def _stage_running(self) -> dict[str, asyncio.Task[None]]:
+        """Each repo's stage pass still running, by the repo's name; one that has ended is dropped here."""
+        tasks: dict[str, asyncio.Task[None]] = self.__dict__.setdefault("_stage_repos", {})
+        for name in [n for n, t in tasks.items() if t.done()]:
+            del tasks[name]
+        return tasks
 
     async def _unteamed_waits(
         self, calls: Any, doc: Mapping[str, Any], by_repo: Mapping[str, Any], roots: list[Any]

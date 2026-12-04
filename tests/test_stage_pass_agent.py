@@ -1,6 +1,7 @@
 """The host agent's half of the stage pass (design §4.9c *The home acts only where no session will*, TD-2051): the
 home starts one detached pass a minute after the cut-over, hands each repo with switched teams to
-`shiftlead.stage_tick` in a thread of its own with what only it holds, and tells the person once of a failing flow."""
+`shiftlead.stage_tick` in a thread of its own with what only it holds, without waiting for it (TD-2600), and tells the
+person once of a failing flow."""
 
 from __future__ import annotations
 
@@ -78,6 +79,16 @@ class _Agent(StageMixin):
         return {"id": req["id"], **self.answer}
 
 
+def run_pass(agent: _Agent) -> None:
+    """One stage pass, and the repos' threads it handed out run to their ends (they are not the pass's, TD-2600)."""
+
+    async def go() -> None:
+        await agent._stage_pass()
+        await asyncio.gather(*agent.__dict__.get("_stage_repos", {}).values())
+
+    asyncio.run(go())
+
+
 @pytest.fixture
 def body(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """`stage_tick` as a module that records each repo's arguments and tells of team `build-r` once."""
@@ -97,7 +108,7 @@ def body(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 def test_a_repo_read_is_passed_with_what_only_the_home_holds(body: list[dict[str, Any]]) -> None:
     agent = _Agent(roster=["/n/r", "/n/q"])
-    asyncio.run(agent._stage_pass())
+    run_pass(agent)
     assert [c["root"] for c in body] == ["/c/r"], "a repo the home has not read yet waits for its reading"
     got = body[0]
     assert sorted(got["teams"]) == ["build-r", "other-r"]
@@ -109,13 +120,13 @@ def test_a_repo_read_is_passed_with_what_only_the_home_holds(body: list[dict[str
     assert got["host_teams"] == agent._host_rec["teams"] and got["host_teams"] is not agent._host_rec["teams"]
     assert set(got["graph"]) == {"w1", "w2@n", "w3@n"}
     kept = got["kept"]
-    asyncio.run(agent._stage_pass())
+    run_pass(agent)
     assert body[1]["kept"] is kept, "one Kept per repo, held between passes"
     assert agent.notes == [("person", told("build-r", ("flow build is not found",)), "build-r")] * 2
 
 
 def test_a_node_whose_roster_gave_nothing_is_named_with_its_sessions_repos(body: list[dict[str, Any]]) -> None:
-    asyncio.run(_Agent(roster=[])._stage_pass())
+    run_pass(_Agent(roster=[]))
     assert body[0]["checkouts"]["n"] == ["/n/r"]
     assert body[0]["registries"] == {}, "no registry answer: the sessions' repos alone name the node's checkout"
 
@@ -123,7 +134,7 @@ def test_a_node_whose_roster_gave_nothing_is_named_with_its_sessions_repos(body:
 def test_a_node_with_no_checkout_of_the_repo_is_left_out(body: list[dict[str, Any]]) -> None:
     agent = _Agent(roster=["/n/q"])
     agent._graph = lambda: {"w3@n": SimpleNamespace(repo="/n/q", outbox=[])}  # type: ignore[method-assign]
-    asyncio.run(agent._stage_pass())
+    run_pass(agent)
     assert body[0]["checkouts"] == {"here": ["/c/r"]}
 
 
@@ -139,7 +150,7 @@ def test_one_repos_failure_never_stops_the_pass(monkeypatch: pytest.MonkeyPatch,
         return None
 
     monkeypatch.setattr(agent_stage, "home_call", lambda _name: SimpleNamespace(call=call, Kept=object))
-    asyncio.run(agent._stage_pass())
+    run_pass(agent)
     assert sorted(seen) == ["/c/r", "/c/s"] and agent.notes == []
 
 
@@ -211,7 +222,7 @@ def test_the_arguments_handed_over_are_the_ones_stage_tick_run_takes(body: list[
 
     from shiftlead import stage_tick
 
-    asyncio.run(_Agent(roster=["/n/r"])._stage_pass())
+    run_pass(_Agent(roster=["/n/r"]))
     inspect.signature(stage_tick.run).bind(**body[0])
 
 
@@ -253,7 +264,7 @@ def test_an_entry_whose_refusal_stands_is_told_to_the_person_once_by_its_team(
     module = SimpleNamespace(call=lambda **kw: SimpleNamespace(tell={}, refused=(r,)), Kept=lambda: None)
     monkeypatch.setattr(agent_stage, "home_call", lambda name: module)
     agent = _Agent()
-    asyncio.run(agent._stage_pass())
+    run_pass(agent)
     assert agent.notes == [("person", refused_words(r), "build-r")]
     text = refused_words(r)
     assert text.startswith("The home cannot move TD-7 (team build-r): its reconcile (merged) step was refused")
@@ -268,7 +279,7 @@ def test_an_audit_that_rested_is_told_to_the_person_once_by_its_team(monkeypatch
     module = SimpleNamespace(call=lambda **kw: SimpleNamespace(tell={}, audits=(started, rested)), Kept=lambda: None)
     monkeypatch.setattr(agent_stage, "home_call", lambda name: module)
     agent = _Agent()
-    asyncio.run(agent._stage_pass())
+    run_pass(agent)
     assert agent.notes == [("person", rested_words(rested), "build-r")]
     assert rested_words(rested).startswith(
         "The audit docs of team build-r lost its run twice (the second time, its session went silent)"
@@ -295,7 +306,7 @@ def _jobs_reading() -> dict[str, Any]:
 def test_the_jobs_readings_are_handed_over_as_copies(body: list[dict[str, Any]]) -> None:
     agent = _Agent(roster=["/n/r"])
     agent._repos["/c/r"] = _jobs_reading()
-    asyncio.run(agent._stage_pass())
+    run_pass(agent)
     got = body[0]
     assert got["orders"] == [{"id": "board:0123abcd", "kind": "decided"}], "an order with no id is no job's"
     assert got["pr_orders"] == [{"id": "pr:12", "kind": "red"}]
@@ -347,3 +358,51 @@ def test_a_repo_never_red_has_no_pr_orders_and_still_its_jobs() -> None:
     reading.pop("pr_orders")
     got = agent_stage.job_readings(reading)
     assert got["pr_orders"] == [] and got["orders"] == [{"id": "board:0123abcd", "kind": "decided"}]
+
+
+def test_a_slow_repos_pass_holds_back_no_other_repos(monkeypatch: pytest.MonkeyPatch, body: list) -> None:
+    """TD-2600: a repo whose pass takes ten minutes (here, until released) is left out of the passes that come while
+    it runs, and every other repo is passed again each time; once it ends, the next pass begins it again."""
+    import threading
+
+    release = threading.Event()
+    seen: list[str] = []
+
+    def call(**kw: Any) -> Any:
+        seen.append(kw["root"])
+        if kw["root"] == "/c/r" and seen.count("/c/r") == 1:
+            assert release.wait(10), "the slow pass was never released"
+        return None
+
+    monkeypatch.setattr(agent_stage, "home_call", lambda _name: SimpleNamespace(call=call, Kept=object))
+
+    async def go() -> None:
+        agent = _Agent()
+        agent._repos["/c/s"] = agent._repos["/c/r"]
+
+        async def passed(root: str, times: int) -> None:
+            for _ in range(500):
+                if seen.count(root) >= times:
+                    return
+                await asyncio.sleep(0.01)
+            pytest.fail(f"{root} was not passed {times} times: {seen}")
+
+        await asyncio.wait_for(agent._stage_pass(), 5)
+        await passed("/c/s", 1)
+        await passed("/c/r", 1)
+        for n in (2, 3):  # two more minutes' passes, each ending while /c/r's first still runs
+            await asyncio.wait_for(agent._stage_pass(), 5)
+            await passed("/c/s", n)
+        assert seen.count("/c/r") == 1, "never in two passes at once"
+        assert set(agent._stage_running()) == {"r"}
+        release.set()
+        await agent._stage_running()["r"]
+        assert agent._stage_running() == {}
+        await agent._stage_pass()
+        await asyncio.gather(*agent._stage_running().values())
+        assert seen.count("/c/r") == 2 and seen.count("/c/s") == 4, "begun again at the first pass after it ended"
+
+    try:
+        asyncio.run(go())
+    finally:
+        release.set()

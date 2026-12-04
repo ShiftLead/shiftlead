@@ -439,6 +439,27 @@ def test_a_switch_waits_out_a_stage_pass_already_running(agent):
     assert order == ["pass ended", "push"]
 
 
+def test_a_switch_waits_out_its_own_repos_pass_and_no_other(agent):
+    """TD-2600: a repo's pass runs apart from the pass that began it; a switch waits for its team's repo's alone."""
+    order = []
+    a = agent(SimpleNamespace(switch_push=lambda **_kw: order.append("push") or ["build"], node_flow_paths=HERE))
+
+    async def go():
+        other = asyncio.Event()
+
+        async def own():
+            await asyncio.sleep(0.05)
+            order.append("own repo's pass ended")
+
+        a._stage_repos = {"shiftlead": asyncio.create_task(own()), "elsewhere": asyncio.create_task(other.wait())}
+        await a.rpc_team_switch(team="t", flow="lean", version=ts.version(settings_mod.load(), "t"))
+        assert not a._stage_repos["elsewhere"].done()
+        other.set()
+
+    asyncio.run(go())
+    assert order == ["own repo's pass ended", "push"]
+
+
 def test_a_restart_finishes_a_recorded_switch_and_clears_a_spent_mark(agent):
     seen = []
     a = agent(_body([], seen=seen))
