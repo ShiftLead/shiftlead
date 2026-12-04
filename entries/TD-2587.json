@@ -2,17 +2,18 @@
  "id": "TD-2587",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2587",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2587",
  "pr": 5342,
- "entered_at": "2026-12-04T19:52:35Z",
+ "entered_at": "2026-12-04T19:58:07Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "dcd6ce36715de4bfb8db63aebf1b4c0f6d932a7e",
+   "head": "fd6cd0951a78c753e62b72d925fc3d99c371b956",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:52:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at fd6cd0951a78c753e62b72d925fc3d99c371b956; the 1324 tests in tests/test_stage_*.py pass there, and ruff check and format --check on src and tests are clean. The three findings of the review at dcd6ce367 are addressed: a job's and an audit's second look now reads the started mark, a pass-level test holds the look's wiring for an entry, a job and an audit, and a job's and an audit's copy is the one _docs read. 1 finding, not blocking: Done when asks for tests of a record push that raises after the create for an entry, a job and an audit. An entry has one (test_a_record_push_that_raises_after_the_create_ends_the_new_session) and so has a job (test_an_offer_that_fails_after_its_session_started_names_that_session_to_end, 'record'), but tests/test_stage_audit_pass.py covers only the refused claim, with nothing making put_audit raise. The code is right: stage_audit_pass._offer's except returns end=holder.",
+   "by": "ao-shiftlead-review-td-2587",
+   "to": "protected-read",
+   "head": "fd6cd0951a78c753e62b72d925fc3d99c371b956",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2587",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:53:26Z",
+    "ended": "2026-12-04T19:58:07Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2132192,
+      "cache_write": 177941,
+      "input": 34,
+      "output": 23138,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3697
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 36,
+      "output": 18725,
+      "cache_read": 2401612,
+      "cache_write": 169200,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3444
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:58:07Z"
   }
  ],
  "intent": null,
