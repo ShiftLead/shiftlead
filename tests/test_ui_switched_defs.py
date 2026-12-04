@@ -1,105 +1,103 @@
-"""TD-2584, design §4.9d *A switched team is its setting*: the pages read a team only `settings.yml` holds as a team.
-`org_here` defines every switched team from its setting (`org.with_home`), so the Queue's chips, a repo's team where
-one is asked (Add entry's hand-to default, the start-on-work row), Back to design's refusal and the Sessions and Repo
-cards all have it, with no file defining it."""
+"""TD-2584, design §4.9d *The pages' display readings know a switched team*: the Queue's team chips, the team its
+**Teams** picks filter a repo's rows by, and the Repo page's teams read every switched team from the settings read,
+a file defining it or not. The org the pages act on stays the definitions' (`org_here`), so no press, Settings save or
+Sessions rollup reads a team only `settings.yml` holds."""
 
 from __future__ import annotations
 
-from pathlib import Path
+import re
 
 import pytest
 import yaml
-from test_ui_org import sess
+from test_ui_queue import client, fake, queue
 from test_ui_teams import world  # noqa: F401 — the fixture
 
-from shiftlead import org as orgmod
 from shiftlead.ui import uiconf
-from shiftlead.ui.app import repo_teams, road_refusal, team_groups, templates
+from shiftlead.ui.app import repo_teams
 from shiftlead.ui.common import org_here
-from shiftlead.ui.queue import filter_chips
 
 pytestmark = pytest.mark.unit
 
 HOST = "kmaster"
+CUT = {"cut_over": "2026-11-28", "switched_teams": {"lb-grind": "s"}}
 
 
-def settings(tmp_path: Path, teams: dict) -> None:
-    (tmp_path / "home" / "settings.yml").write_text(yaml.safe_dump({"cut_over": "2026-11-28", "teams": teams}))
-
-
-@pytest.fixture
-def held(world, monkeypatch):  # noqa: F811
-    """`world`'s home with `lb-grind` switched on the registered `ao-api`, which no file defines."""
-    tmp_path, _fleet = world
-    settings(tmp_path, {"lb-grind": {"repo": "ao-api", "flow": "build"}})
-    monkeypatch.setattr("shiftlead.ui.app.teamstore.first_shape_off", lambda: False)
-    return tmp_path
-
-
-def test_a_team_only_the_settings_hold_is_defined_with_its_repos_checkout(held):
-    org, _notes = org_here()
-    t = org.teams["lb-grind"]
-    assert (t.repo, t.flow, t.members, t.source) == ("ao-api", "build", [], None)
-    assert org.checkout("ao-api", HOST) == (held / "ao-api").resolve(), "the registry's checkout, as with_repos gave it"
-
-
-def test_a_team_a_file_defines_keeps_its_lines_and_takes_repo_and_flow_from_the_setting(held):
-    before = org_here()[0]
-    name, team = next((n, t) for n, t in before.teams.items() if t.members)
-    settings(held, {name: {"repo": "ao-api", "flow": "build"}})
-    t = org_here()[0].teams[name]
-    assert (t.repo, t.flow, t.members, t.source) == ("ao-api", "build", team.members, team.source)
-
-
-def test_a_team_not_switched_is_read_as_before(world):  # noqa: F811
-    tmp_path, _fleet = world
-    before = org_here()[0].teams
-    settings(tmp_path, {"lb-grind": {"flow": "td"}})
-    assert org_here()[0].teams.keys() == before.keys(), "a flow alone is the first shape's key, not a team"
-    assert "lb-grind" not in before and str((tmp_path / "ao-api").resolve()) not in repo_teams(org_here()[0], HOST)
-
-
-def test_the_queue_has_its_chip_and_a_repo_names_it_where_its_team_is_asked(held):
-    org = org_here()[0]
-    teams = {n: t.repo for n, t in org.teams.items() if t.repo}  # the Queue's reading (`queue_reading`)
-    assert "lb-grind" in filter_chips(teams, ["ao-api"], [])["team"]
-    named = repo_teams(org, HOST)
-    root = str((held / "ao-api").resolve())
-    assert root in named, "Add entry's hand-to default and the start-on-work row name a team for the repo"
-    assert road_refusal(org, root, "done", HOST) == "", "a team services the repo, so Done… is not refused"
-
-
-def test_back_to_designs_refusal_names_the_switched_team(held):
-    org = org_here()[0]
-    root = str((held / "ao-api").resolve())
-    why = road_refusal(org, root, "design", HOST)
-    assert "no team services" not in why and "lb-grind" in why, why
-
-
-def test_with_home_reads_the_settings_once_for_both(tmp_path, monkeypatch):
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
-    (tmp_path / "settings.yml").write_text(yaml.safe_dump({"teams": {"t": {"repo": "r", "host": "n", "flow": "f"}}}))
-    org = orgmod.Org(path=tmp_path / "org.yml", checkouts={"r": {"h": Path("/r")}})
-    got = orgmod.with_home(org, "h")
-    assert (got.teams["t"].repo, got.teams["t"].host, got.teams["t"].flow) == ("r", "n", "f")
-    assert got.checkouts == {"r": {"h": Path("/r")}}, "no root: the checkout stands as the org holds it"
-    assert org.teams == {}, "a copy"
-
-
-@pytest.fixture
-def cut_over():
-    uiconf.set_read({"cut_over": "2026-11-28", "switched_teams": {"lb-grind": "ao-api"}})
+@pytest.fixture(autouse=True)
+def forget_the_read():
     yield
     uiconf.set_read({})
 
 
-def test_the_sessions_card_of_a_team_no_file_defines_draws_no_files_definition_line(cut_over):
-    rows = [{"name": "lb-grind", "manager": "person", "members": 0, "repo": "ao-api", "source": None}]
-    (g,) = [g for g in team_groups([], rows, team_marks={}) or () if g["team"] == "lb-grind"]
-    assert g["defined"] is False and g["run"] is False
-    head = templates.get_template("group_head.html").render(g=g)
-    assert ".shiftlead.yml" not in head and "Members…" not in head and 'data-team-act="start"' in head
-    filed = [{**rows[0], "source": "/home/org.yml"}]
-    views = [sess("ao-b", "b", team="lb-grind")]
-    (g,) = [g for g in team_groups(views, filed, team_marks={}) or () if g["team"] == "lb-grind"]
-    assert g["defined"] is True, "a switched team a file defines still has its Definition line"
+def switched_fake(q: dict, answer: dict):
+    base = fake(q)
+
+    class Fake(base):
+        async def call(self, method, **kw):
+            return dict(answer) if method == "settings" else await super().call(method, **kw)
+
+    return Fake
+
+
+def test_the_queue_draws_a_chip_for_a_team_only_the_settings_hold(tmp_path, monkeypatch):
+    html = client(monkeypatch, tmp_path, switched_fake(queue(), CUT)).get("/queue").text
+    row = html[html.index('id="qfilters"') : html.index('id="qcompleted"')]
+    assert re.search(r'class="qf[^"]*" data-k="team" data-v="lb-grind" href="/queue\?team=lb-grind"', row), row
+    assert 'class="qf qfrepo" data-k="team" data-v="s"' not in row, "its repo no longer stands under no team"
+
+
+def test_before_the_cut_over_the_queue_reads_as_before(tmp_path, monkeypatch):
+    before = {k: v for k, v in CUT.items() if k != "cut_over"}
+    html = client(monkeypatch, tmp_path, switched_fake(queue(), before)).get("/queue").text
+    row = html[html.index('id="qfilters"') : html.index('id="qcompleted"')]
+    assert 'data-v="lb-grind"' not in row and 'class="qf qfrepo" data-k="team" data-v="s"' in row
+
+
+def test_its_chip_narrows_to_its_repo(tmp_path, monkeypatch):
+    html = client(monkeypatch, tmp_path, switched_fake(queue(repo2=True), CUT)).get("/queue?team=lb-grind").text
+    upnext = html[html.index('id="qupnext"') :]
+    assert re.search(r'data-v="lb-grind" href="[^"]*" aria-pressed="true"', html)
+    assert 'data-card="s#TD-20"' in upnext and 'data-card="db#TD-5"' in upnext  # drawn, the other one hidden
+    off = re.search(r'class="qcard [^"]*" data-card="db#TD-5"', upnext).group(0)
+    on = re.search(r'class="qcard [^"]*" data-card="s#TD-20"', upnext).group(0)
+    assert " qoff" in off and " qoff" not in on, (off, on)
+
+
+def test_a_repo_names_a_switched_team_where_the_display_asks_and_the_org_keeps_none(world):  # noqa: F811
+    tmp_path, _fleet = world
+    org = org_here()[0]
+    root = str((tmp_path / "ao-api").resolve())
+    assert "lb-grind" not in org.teams, "the org the pages act on is the definitions'"
+    assert root not in repo_teams(org, HOST), "a press reads the definitions' team alone"
+    assert repo_teams(org, HOST, {"lb-grind": "ao-api"})[root] == "lb-grind"
+    assert repo_teams(org, HOST, {"lb-grind": "nowhere"}) == repo_teams(org, HOST), "no checkout here: nothing named"
+
+
+def test_a_definitions_team_keeps_its_checkout_and_a_switched_one_moves_with_its_setting(world):  # noqa: F811
+    tmp_path, _fleet = world
+    org = org_here()[0]
+    plain = repo_teams(org, HOST)
+    root, name = next(iter(plain.items()))
+    # a team settings.yml alone holds on the same repo comes after the definitions' team
+    assert repo_teams(org, HOST, {"lb-grind": org.teams[name].repo})[root] == name
+    # the definitions' team switched onto ao-api is read on ao-api
+    ao_api = str((tmp_path / "ao-api").resolve())
+    moved = repo_teams(org, HOST, {name: "ao-api"})
+    assert moved[ao_api] == name and (root not in moved or moved[root] != name or root == ao_api)
+
+
+def test_the_settings_teams_save_still_refuses_on_work_for_a_switched_team(world, monkeypatch):  # noqa: F811
+    """Review of #5363, finding 1: a team only the settings hold is not in the pages' org, so the save's refusal of
+    `on_work` for a switched team (decided from the settings read) still stands."""
+    tmp_path, fleet = world
+    from fastapi.testclient import TestClient
+
+    from shiftlead.ui import app as ui
+
+    (tmp_path / "home" / "settings.yml").write_text(
+        yaml.safe_dump({"cut_over": "2026-11-28", "teams": {"lb-grind": {"repo": "ao-api", "flow": "build"}}})
+    )
+    handle = fleet.handle
+    answer = {"cut_over": "2026-11-28", "switched_teams": {"lb-grind": "ao-api"}}
+    monkeypatch.setattr(fleet, "handle", lambda m, p: dict(answer) if m == "settings" else handle(m, p))
+    got = TestClient(ui.create_app()).post("/api/settings/teams", json={"team": "lb-grind", "on_work": "ask"})
+    assert got.status_code == 400 and "switched" in got.text, got.text

@@ -585,14 +585,20 @@ def _passer_names(e: Mapping[str, Any], names: Mapping[Any, Any]) -> dict[str, s
     return {by: str(names.get(by, by)) for by in bys}
 
 
-def repo_teams(org: orgmod.Org, host: str) -> dict[str, str]:
+def repo_teams(org: orgmod.Org, host: str, switched: Mapping[str, str] | None = None) -> dict[str, str]:
     """Each checkout on `host` → the first team whose `repo:` is it, in definition order (design §4.9
     *Teams*): a repo has any number of teams, and where one must be named — Add entry's hand-to
     default, the start-on-work row — it is the first. A board row names its repo instead
-    (`repo_boards`, TD-741)."""
+    (`repo_boards`, TD-741). `switched` (`uiconf.switched_teams()`, team → repo), for the pages' display readings
+    alone (the Queue's team per repo, the Repo page's teams; §4.9d *A switched team is its setting*, TD-2584):
+    a switched team's repo is its setting's, and a team only `settings.yml` holds names a checkout no definition
+    names, after the definitions' teams."""
     out: dict[str, str] = {}
-    for tname, t in org.teams.items():
-        if path := org.checkout(t.repo, host):
+    said = dict(switched or {})
+    pairs = [(n, said.get(n) or t.repo) for n, t in org.teams.items()]
+    pairs += [(n, r) for n, r in said.items() if n not in org.teams]
+    for tname, repo in pairs:
+        if path := org.checkout(repo, host):
             out.setdefault(str(Path(path).expanduser().resolve()), tname)
     return out
 
@@ -2034,7 +2040,8 @@ class Readings:
         with contextlib.suppress(Exception):
             repos = await self.repos()
         with contextlib.suppress(Exception):
-            named = repo_teams(await self.defs(), host_name())
+            # a switched team's too: the Queue's Teams picks filter by it (§4.9d, TD-2584)
+            named = repo_teams(await self.defs(), host_name(), uiconf.switched_teams())
         return ledger_for_you(repos, fleet, named, None, inbox, handed=handed)
 
     async def card(self, id: str, words: bool) -> dict[str, Any] | None:
@@ -2703,7 +2710,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             items = repo_items(org_layout(groups, repos, defs.projects.values(), vs, now), name)
         serving = [g for g in items if g["kind"] == "team"]
         here_root = str(Path(str(r.get("root") or "")).resolve())
-        named = repo_teams(org, host_name()).get(here_root, "")
+        named = repo_teams(org, host_name(), uiconf.switched_teams()).get(here_root, "")
         teams = list(dict.fromkeys([*(g["team"] for g in serving), *([named] if named else [])]))
         members = [m for g in serving for m in g["members"]]
         motion = [x for g in serving for x in (g.get("summary") or {}).get("motion") or []]
@@ -5298,6 +5305,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         teams: dict[str, str] = {}
         with contextlib.suppress(Exception):
             teams = {n: t.repo for n, t in (await h.defs()).teams.items() if t.repo}
+        # every switched team, a file defining it or not, on its setting's repo: its chip (§4.9d, TD-2584)
+        teams.update(uiconf.switched_teams())
         # the promote reading, read once: the completed lines' live mark (TD-904) and the top bar's build chip
         info: dict[str, Any] | None = None
         if not agent_down:
