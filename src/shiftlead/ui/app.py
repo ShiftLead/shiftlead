@@ -439,6 +439,7 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     _chip_of_role,  # noqa: F401
     _holders_width,  # noqa: F401
     _https,  # noqa: F401
+    _KindBars,  # noqa: F401
     _own_stop,  # noqa: F401
     _pr_states,  # noqa: F401
     _reading_of,  # noqa: F401
@@ -549,6 +550,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     entry_hand,
     entry_line,
     entry_role,
+    entry_servicing,  # noqa: F401
     entry_teams,
     flow_head,  # noqa: F401
     fork_title,  # noqa: F401
