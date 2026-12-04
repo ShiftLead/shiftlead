@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5207",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-04T00:07:21.295338+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-1000 was re-gated to until 2026-12-18 on main by #5218; the until 2026-12-04 gate this lifts is gone",
+   "by": "ao-shiftlead-job-pr-5207",
+   "to": "closed",
+   "head": "737b07af3c6c7ce75dd133d90cfb62266b6d4782",
+   "at": "2026-12-04T01:12:58Z"
+  }
+ ],
+ "closed_at": "2026-12-04T01:12:58Z",
+ "closed_holder": "ao-shiftlead-job-pr-5207"
 }
