@@ -2,22 +2,29 @@
  "id": "TD-2545",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2545",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2545",
  "pr": 5276,
- "entered_at": "2026-12-04T09:13:46Z",
+ "entered_at": "2026-12-04T09:16:31Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c2a9c41b04c5d667aac6bda7c2dd5caac82b480c",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:13:46Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready to merge at c2a9c41b0. Rule 13 and open_asks now state one rule, and the stuck pass reads the director alone (stuck.ask_actors). 1 finding, non-blocking: the passed-up ask keeps its original 'at' as the stuck open time (stuck.judge: since = max(figure, open_at)), so an ask already over STUCK_ASK_AFTER when passed to a live director idle since before it, copy unread, reads stuck on the pass's own tick (_stuck_pass runs before _ring_doorbells), with no 60 min for the director. Until now the passer, as an actor, gave a newer since. It clears once the rung director reads as working; worth flooring the director's clock at the pass time (passes[-1].at), in the design and code, as a follow-up. Read by refs; no tests run here (cadence/precheck is green on this head).",
+   "by": "ao-shiftlead-review-td-2545",
+   "to": "protected-read",
+   "head": "c2a9c41b04c5d667aac6bda7c2dd5caac82b480c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2545",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:14:23Z",
+    "ended": "2026-12-04T09:16:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 477173,
+      "cache_write": 92258,
+      "input": 14,
+      "output": 5144,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5159
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:16:31Z"
   }
  ],
  "intent": null,
