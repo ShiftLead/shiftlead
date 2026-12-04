@@ -115,7 +115,7 @@ async def test_a_forgotten_hosts_records_close_as_the_ticks_and_keep_their_end(a
 async def test_a_failed_last_tick_write_is_never_a_failed_tick(agent, monkeypatch):
     tried = []
 
-    def refuse(rec):
+    def refuse(rec, *, quiet=False):
         tried.append(rec["last_tick"])
         raise OSError("read-only")
 

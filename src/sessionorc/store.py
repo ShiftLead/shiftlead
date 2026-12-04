@@ -139,13 +139,16 @@ def set_aside(path: Path) -> Path:
 class SessionStore:
     """The session records, one `<id>.json` each. `set_aside` lists the records `load_all` found there and could
     not read, each renamed `<id>.json.unreadable-<UTC time>` and kept (design §4.10, TD-2597). `sync_every` is
-    whether every save syncs, read once from the directory's mount (`syncs_every_save`)."""
+    whether every save syncs, read once from the directory's mount (`syncs_every_save`). `on_save` is told each
+    record written, after its file: how the host agent marks the records a push builds (design §4.4 *A push builds
+    the records that changed*, TD-2588), the home's and each node's copies alike, from whatever thread saved it."""
 
     def __init__(self, root: Path | None = None):
         self.root = root or paths.sessions_dir()
         self.root.mkdir(parents=True, exist_ok=True)
         self.set_aside: list[Path] = []
         self.sync_every = syncs_every_save(self.root)
+        self.on_save: Callable[[Session], None] | None = None
 
     def path(self, session_id: str) -> Path:
         return self.root / f"{session_id}.json"
@@ -185,6 +188,8 @@ class SessionStore:
     def save(self, session: Session, *, sync: bool = False) -> None:
         """`sync` where the save lands, moves or marks mail (design §4.10 *A save is on disk before it is answered*)."""
         _atomic_write(self.path(session.id), json.dumps(session.to_dict(), indent=1), sync=sync or self.sync_every)
+        if self.on_save is not None:
+            self.on_save(session)
 
     def delete(self, session_id: str) -> None:
         self.path(session_id).unlink(missing_ok=True)
@@ -321,6 +326,9 @@ class HostStore:
     def __init__(self, path: Path | None = None):
         self.path = path or paths.host_file()
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        # the host agent's own store sets it (design §4.4 *A push builds the records that changed*, TD-2588): told
+        # after each save that is not `quiet`, from whatever thread saved; a switch-over's stores set none
+        self.on_save: Callable[[], None] | None = None
 
     def load(self) -> dict[str, Any]:
         try:
@@ -352,8 +360,11 @@ class HostStore:
                 rec[name] = kept
         return rec
 
-    def save(self, record: dict[str, Any]) -> None:
+    def save(self, record: dict[str, Any], *, quiet: bool = False) -> None:
+        """The record written whole; `quiet` tells `on_save` nothing (the tick's save of `last_tick` alone)."""
         _atomic_write(self.path, json.dumps(record, indent=1))
+        if not quiet and self.on_save is not None:
+            self.on_save()
 
 
 def _instant(at: Any) -> datetime | None:

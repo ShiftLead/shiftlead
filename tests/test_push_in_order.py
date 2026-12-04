@@ -44,6 +44,12 @@ def views(agent, monkeypatch, box: dict) -> None:
     monkeypatch.setattr(agent, "_views", lambda: [{"id": "s1", "n": box["n"]}])
 
 
+def whole(agent):
+    """The next push builds every record (`_views`), as the tick's end does (TD-2588)."""
+    agent._mark_whole()
+    return agent._push_changes()
+
+
 async def test_a_push_held_by_a_slow_subscriber_never_lands_over_a_newer_one(agent, monkeypatch):
     await park_ticks(agent)
     box = {"n": 1}
@@ -51,10 +57,10 @@ async def test_a_push_held_by_a_slow_subscriber_never_lands_over_a_newer_one(age
     slow, quick = Writer(), Writer()
     slow.hold.clear()
     agent._subscribers = {slow: {}, quick: {}}
-    first = asyncio.create_task(agent._push_changes())
+    first = asyncio.create_task(whole(agent))
     assert await wait_for(lambda: slow.waiting == 1)
     box["n"] = 2
-    second = asyncio.create_task(agent._push_changes())
+    second = asyncio.create_task(whole(agent))
     await asyncio.sleep(0.05)
     slow.hold.set()
     await asyncio.gather(first, second)
@@ -70,7 +76,7 @@ async def test_a_subscriber_that_takes_nothing_is_let_go_and_holds_nobody_back(a
     stuck, quick = Writer(), Writer()
     stuck.hold.clear()
     agent._subscribers = {stuck: {}, quick: {}}
-    await asyncio.wait_for(agent._push_changes(), 5)
+    await asyncio.wait_for(whole(agent), 5)
     assert stuck.aborted and list(agent._subscribers) == [quick]
     assert [x["session"]["n"] for x in quick.lines] == [1]
 
@@ -87,7 +93,7 @@ async def test_a_subscriber_that_takes_an_event_now_and_then_is_let_go_too(agent
 
     slow, quick = Trickle(), Writer()
     agent._subscribers = {slow: {}, quick: {}}
-    await asyncio.wait_for(agent._push_changes(), 10)
+    await asyncio.wait_for(whole(agent), 10)
     assert slow.aborted and 0 < len(slow.lines) < 50
     assert list(agent._subscribers) == [quick] and len(quick.lines) == 50
 
@@ -99,14 +105,14 @@ async def test_a_push_cut_off_tells_what_it_had_taken_on_the_next(agent, monkeyp
     w.hold.clear()
     agent._subscribers = {w: {}}
     agent._gone = ["old"]
-    push = asyncio.create_task(agent._push_changes())
+    push = asyncio.create_task(whole(agent))
     assert await wait_for(lambda: w.waiting == 1)
     push.cancel()
     with pytest.raises(asyncio.CancelledError):
         await push
     assert agent._gone == ["old"] and agent._subscribers[w] == {}
     w.lines.clear()
-    await asyncio.wait_for(agent._push_changes(), 5)
+    await asyncio.wait_for(whole(agent), 5)
     assert [x["event"] for x in w.lines] == ["session", "gone"] and agent._gone == []
 
 
