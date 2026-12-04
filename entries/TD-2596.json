@@ -2,22 +2,29 @@
  "id": "TD-2596",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2596",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2596",
  "pr": 5355,
- "entered_at": "2026-12-04T20:13:33Z",
+ "entered_at": "2026-12-04T20:17:49Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0b510eb5b46814a30c63d221f326f2a760cd164d",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T20:13:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 0b510eb5: the node bullet is built as designed; tests/test_link_held_wait.py + the timeout probe ran locally; cadence/precheck green. 3 non-blocking findings. (1) agent_remote.py _forward/_await_home_link: a wait whose own timeout runs out while held is still held for the full RECONNECT_GRACE and then answers the link error; the local blocking_rpc returns 'nothing changed' at the deadline. Reproduced: timeout 0.5 with grace 3 answered the error after 3.05 s. At real values that is up to 30 s late. The design does not say what happens here. (2) Test gap: deleting the hurry=lambda line in agent_link.py _dial_home leaves tests/test_link_held_wait.py and tests/test_link.py all passing (84 passed), so nothing holds the wiring: the 20 s test drives link.dial with its own lambda, and the restart test brings the home back inside the plain backoff. (3) Nit: the new HOLD_STEP constant and its comment sit between OWN_READ_PARAMS's comment block and OWN_READ_PARAMS in agent_remote.py.",
+   "by": "ao-shiftlead-review-td-2596",
+   "to": "protected-read",
+   "head": "0b510eb5b46814a30c63d221f326f2a760cd164d",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2596",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T20:14:02Z",
+    "ended": "2026-12-04T20:17:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 777240,
+      "cache_write": 109440,
+      "input": 18,
+      "output": 10208,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6953
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:17:49Z"
   }
  ],
  "intent": null,
