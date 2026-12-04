@@ -4598,6 +4598,10 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             s = await call("restart", id=sid)
             # a seat at its fill ceiling comes back as itself, cleared, and the toast says so (TD-1422)
             seat = (s.get("name") or s.get("id") or sid) if s.get("seat") is not None else None
+            # the press is a look as any card control is (§4.2 *Unseen*, TD-2568): after a replay it finds the
+            # new record, which has ended no turn, and on a seat cleared at its ceiling it records its turn
+            with contextlib.suppress(HTTPException):
+                await call("seen", id=sid)
             return JSONResponse(
                 {"ok": True, "id": s.get("id") or sid, "unattended": bool(s.get("unattended")), "seat": seat}
             )
