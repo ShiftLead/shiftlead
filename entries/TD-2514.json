@@ -2,17 +2,18 @@
  "id": "TD-2514",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2514",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2514-tmux-unit-only",
  "pr": 5239,
- "entered_at": "2026-12-04T05:10:51Z",
+ "entered_at": "2026-12-04T05:15:45Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "6d056d940d2b0341c01dd5068b0a3a561666e715",
+   "head": "99918d2e9e4eacdeee79b95525b24ee0753f57b6",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:10:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 99918d2e (precheck green, mergeable). Done-when holds, each case tested; the third review's four findings are fixed (held reset says the tmux unit, start hint checks the unit's home, team Start asks before closing, new-session under -N). Ran in a clone: the new test file, doctor, schedule, work-start (95 passed); test_cli, ui work row, service (151 passed, 1 failed: the clone's missing home_calls entry point).",
+   "by": "ao-shiftlead-review-td-2514",
+   "to": "protected-read",
+   "head": "99918d2e9e4eacdeee79b95525b24ee0753f57b6",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2514",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:11:47Z",
+    "ended": "2026-12-04T05:15:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 992725,
+      "cache_write": 139754,
+      "input": 20,
+      "output": 8007,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8377
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 96,
+      "output": 44501,
+      "cache_read": 5434545,
+      "cache_write": 405177,
+      "turns": 48,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1528
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:15:45Z"
   }
  ],
  "intent": null,
