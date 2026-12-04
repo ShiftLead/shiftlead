@@ -55,7 +55,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import hosts, paths, yamltext
+from sessionorc import hosts, paths, teamstore, yamltext
 from sessionorc import settings as settings_mod
 from sessionorc.models import GRANTS
 from sessionorc.seats import INTERACTIVE, OUTSIDE
@@ -673,6 +673,7 @@ def with_repos(
     *,
     repos_of: ReposOf | None = None,
     stand_in: Mapping[str, Path] | None = None,
+    first_shape_off: bool | None = None,
 ) -> tuple[Org, list[str]]:
     """The org a client sees (design §4.9 *The org is an aggregate*, TD-229): `org` — the org file —
     plus the `teams:` of every checkout in `roots` (the host's repos registry), as each is checked
@@ -691,7 +692,12 @@ def with_repos(
 
     `stand_in` maps a registry entry, as written, to the directory read in its place (`ao org check
     --root <dir>`, §4.7, TD-942): its `.shiftlead.yml` is the one at `<dir>`, under the registered
-    checkout's name, and its checkout on this host is `<dir>`."""
+    checkout's name, and its checkout on this host is `<dir>`.
+
+    After the cut-over (§4.9e *What decides which shape runs*, TD-2604) a repo file's `teams:` block is not
+    read, so no repo adds a team, and a `place:` naming a team no repo defines is no note: a team's host is
+    then `settings.yml`'s `host`. `first_shape_off` None reads the marker (`teamstore.first_shape_off`)."""
+    off = teamstore.first_shape_off() if first_shape_off is None else first_shape_off
     notes: list[str] = []
     file_org = org
     stand_in = stand_in or {}
@@ -711,7 +717,7 @@ def with_repos(
         except (OSError, ValueError) as e:
             notes.append(f"{at if at is not None else root}: {str(e).strip(chr(34))}")
             continue
-        if cfg.teams and cfg.root:
+        if cfg.teams and cfg.root and not off:  # left from before the switch-over: `ao org check` names it
             found.append((cfg, dict(cfg.teams), where if at is not None else None))
     by_name: dict[str, list[Path]] = {}
     for cfg, teams, _ in found:
@@ -747,7 +753,7 @@ def with_repos(
     notes.extend(org.unlanded.values())
     notes.extend(v for v in org.refused.values() if v not in notes)
     for tname, host in org.place.items():  # a mistyped name would otherwise place nothing, silently
-        if tname not in org.teams and tname not in org.refused:
+        if not off and tname not in org.teams and tname not in org.refused:
             notes.append(f"place.{tname}: no registered repo defines a team {tname!r} — nothing is placed on {host}")
     return org, notes
 

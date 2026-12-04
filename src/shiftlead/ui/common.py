@@ -1302,12 +1302,26 @@ def _aged(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def teams_view(sessions: list[dict[str, Any]], waiting: teamrun.Waiting | None = None) -> dict[str, Any]:
     """The **Teams** strip's contents (design §4.5a): every definition with its source, repo, project,
     member count and live count — `teamrun.rows`, the very rows `ao team list` prints. `waiting` is
-    the `host` reading's (TD-274), without which no member reads as waiting on the person."""
+    the `host` reading's (TD-274), without which no member reads as waiting on the person.
+
+    `none` says whether the strip draws its *none defined* line: before the cut-over where no definition is
+    read; after it (`cut_over`, §4.9e) where `settings.yml` holds no switched team (`uiconf.switched_teams`),
+    the line then naming the team page as the place a team is made (TD-2604). `switched` is their names."""
     org, notes = org_here()
     rows = _aged(teamrun.rows(org, sessions, waiting))
     # on a node the one note is where the org is, not a definition that failed to read
     elsewhere = notes[0] if hosts.is_node() and notes else ""
-    return {"teams": rows, "source": str(org.path or ""), "notes": [] if elsewhere else notes, "elsewhere": elsewhere}
+    off = teamstore.first_shape_off()
+    switched = sorted(uiconf.switched_teams()) if off else []
+    return {
+        "teams": rows,
+        "source": str(org.path or ""),
+        "notes": [] if elsewhere else notes,
+        "elsewhere": elsewhere,
+        "cut_over": off,
+        "switched": switched,
+        "none": not switched if off else not rows,
+    }
 
 
 def vscode_url(directory: str) -> str:

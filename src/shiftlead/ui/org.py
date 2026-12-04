@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from sessionorc import ledger, work, workorders
+from sessionorc import ledger, teamstore, work, workorders
 from sessionorc.models import open_prompts, pr_marks, stop_note
 from sessionorc.reports import branch_ref
 from shiftlead import flowdefs, teamrun
@@ -72,7 +72,19 @@ KIND_BARS = (
     ("evaluation", "evaluation"),
     ("other", "other"),
 )
-templates.env.globals["kind_bars"] = KIND_BARS  # the legend under the bar names them in its order
+
+
+class _KindBars:
+    """`KIND_BARS` as the legend and the rollup draw it: after the cut-over without *no lane*, which nothing is
+    marked then (§4.4 *An entry no lane takes is marked*, §4.9e, TD-2604). Read on each draw, so the marker's
+    write is drawn at the next render; the constant stays whole for its importers."""
+
+    def __iter__(self):
+        off = teamstore.first_shape_off()
+        return iter([b for b in KIND_BARS if not (off and b[0] == ledger.NO_LANE_KIND)])
+
+
+templates.env.globals["kind_bars"] = _KindBars()  # the legend under the bar names them in its order
 
 
 def _https(remote: str) -> str:

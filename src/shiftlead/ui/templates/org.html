@@ -26,10 +26,13 @@
   {% if restart_note %}<div class="warn" id="restartnote">⚠ <b>{{ host }}</b>: {{ restart_note }}</div>{% endif %}
   {# design §4.5a: what is left of the **Teams** strip (retired 2026-09-18 — Start is on the team's
      card): one line, only when there is something to say about the definitions themselves. #}
-  {% if strip.elsewhere or strip.notes or not strip.teams or identity_note or editor_note or migrate_note %}
+  {% set none_line = strip.none if strip.none is defined else not strip.teams %}
+  {% if strip.elsewhere or strip.notes or none_line or identity_note or editor_note or migrate_note %}
   <div class="strip" id="teams" data-source="{{ strip.source }}">
     {% if strip.elsewhere %}<span class="meta">Teams: {{ strip.elsewhere }}</span>
-    {% elif not strip.teams %}<span class="meta">Teams: none defined{% if strip.source %} in {{ strip.source }}{% endif %} — a team is <code>teams:</code> there, or in a repo's <code>.shiftlead.yml</code></span>{% endif %}
+    {# after the cut-over a team is settings.yml's, made on its team page (§4.9d, §4.9e, TD-2604) #}
+    {% elif none_line and strip.cut_over %}<span class="meta">Teams: none yet — a team is made on the <a href="/teams">team page</a></span>
+    {% elif none_line %}<span class="meta">Teams: none defined{% if strip.source %} in {{ strip.source }}{% endif %} — a team is <code>teams:</code> there, or in a repo's <code>.shiftlead.yml</code></span>{% endif %}
     {% for n in strip.notes %}<span class="meta warnish" title="{{ n }}">⚠ a definition could not be read</span>{% endfor %}
     {# design §4.8a: which mode this host is in, said here and by `ao status -v` — and said only
        when it is not `enforce`, because a host that is not enforcing is not yet protected. #}
