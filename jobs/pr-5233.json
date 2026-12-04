@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5233",
+ "holder": null,
  "branch": "lift/TD-2737/live",
  "pr": 5233,
- "entered_at": "2026-12-04T02:48:05Z",
+ "entered_at": "2026-12-04T02:51:29Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "4282977d95f057f5c841d28cf339444ede26926c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4282977d95f057f5c841d28cf339444ede26926c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "4282977d95f057f5c841d28cf339444ede26926c",
    "at": "2026-12-04T02:48:05Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read 4282977: the diff is one file, docs/ledger/TD-2737.md, dropping the Blocked by: event (live) line and adding the tool's gate-lifted Log line; the Event section stays. Re-ran event_checks.py: TD-2737 live passed, evidence shiftlead@65582d6, matching the Log line. By refs: promote/live is 65582d6 and holds the entry with its Event section; TD-2490's merge efd22062 (#5192, MERGED) is its ancestor; ao doctor reads live 65582d6. cadence/precheck is success on the head; mergeable.",
+   "by": "ao-shiftlead-protected-read-job-pr-5233",
+   "to": "merge",
+   "head": "4282977d95f057f5c841d28cf339444ede26926c",
+   "at": "2026-12-04T02:51:29Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "4282977d95f057f5c841d28cf339444ede26926c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
