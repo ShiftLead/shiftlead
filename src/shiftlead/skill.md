@@ -23,7 +23,7 @@ Print this text again with `ao --skill`.
 |---|---|---|
 | `working` | a turn is running | wait; a `send` queues behind the turn |
 | `idle` | at the composer, waiting for a prompt | send the next prompt |
-| `needs-you` | `pending.kind` is `permission` or `question`, `pending.text` says what | permission: `ao allow <id> [reason]` / `ao deny <id> reason` — only for a session you were asked to supervise. question or menu: a human answers in the terminal; never type a choice |
+| `needs-you` | `pending.kind` is `permission` or `question`, `pending.text` says what | permission: `ao allow <id> [reason]` / `ao deny <id> reason` — only for a session you were asked to supervise, or under `permit` (below). question or menu: a human answers in the terminal; never type a choice |
 | `limited` | usage cap; the record carries the reset time | wait for the reset; never retry into it |
 | `stalled?` | working with no output past the adapter's stall window | `ao tail` / `ao explain`; report, do not send to it |
 | `exited` / `closed` | the process ended / the person closed it | `ao new … --resume <adapter_id>` if it is yours to resume |
@@ -63,20 +63,20 @@ Mutating — each one is a decision, so check the state first:
   pending. Every send confirms the text left the composer and errors `prompt-stuck` if it did
   not (TD-027). `--wait` returns the record once *this* prompt's turn has settled; errors
   `prompt-stalled` (nothing started), `timeout`, `removed`.
-- `ao allow|deny <id> [reason]` — the pending permission, through the hook channel.
+- `ao allow|deny <id> [reason]` — the pending permission, through the hook channel (under `permit` the reason is required).
 - `ao mode <id> unattended|interactive`; `ao kill <id>` (worktree kept); `ao close <id>`.
 - Acting on a session other than your own (`send`, `keys`, `allow`, `deny`, `kill`, `close`, `mode`, `new`) needs
-  **two** things (design §4.8): the `control` grant on your record, and your id in *that
-  session's* `controllers` (`ao status --json` → `capabilities` and `controllers`). The refusals
-  differ — "needs the control grant", or "not in its controllers" saying whether the list is
-  empty or who holds it — so read which one you got. You cannot grant yourself or edit your own
-  `controllers`: a person, or one of its current controllers, does it with `ao grant <id>
-  control` and `ao control <controller> add|remove <session>…`. Sessions you create list you as a
-  controller from birth. `ao status -v` prints `under:` (who may act on a session) and `members:`
-  (what a manager may act on). A third refusal has no cure on your side: an interactive
-  session (`unattended: false` — a person's own, or a worker they took over with `ao mode`) is
-  out of every session's reach, `ao control … add` included, and the host agent names §9 invariant 5.
-  A worker you start without `--unattended` is such a session.
+  **two** things (design §4.8): the `control` grant on your record, and your id in *that session's* `controllers`
+  (`ao status --json` → `capabilities` and `controllers`). The refusals differ — "needs the control grant", or
+  "not in its controllers" saying whether the list is empty or who holds it — so read which one you got. You cannot
+  grant yourself or edit your own `controllers`: a person, or one of its current controllers, does it with
+  `ao grant <id> control` and `ao control <controller> add|remove <session>…`. Sessions you create list you as a
+  controller from birth. `ao status -v` prints `under:` (who may act on a session) and `members:` (what a manager may
+  act on). A third refusal has no cure on your side: an interactive session (`unattended: false` — a person's own, or a
+  worker they took over with `ao mode`) is out of every session's reach, `ao control … add` included, and the host agent
+  names §9 invariant 5. A worker you start without `--unattended` is such a session. The one exception: the `permit`
+  grant, held by the director seat or a repo's prompts seat (that repo's records alone), may `allow` or `deny` any
+  unattended session's prompt, supervised or not, without either, with a reason, and nothing else.
 - `ao progress claim|done|drop <ref> [--pr N] [--why "…"]`, `ao finding <ref> [--priority low]` — the
   report channels (§4.8). **Declare a claim before your first edit and the result before the next
   reference**; a reference is a ledger id (`TD-027`), a PR number or a board line, never prose. On
@@ -103,7 +103,7 @@ state to change before concluding anything.
 
 - Never run `tmux` against an `ao-*` session yourself (§9 invariant 1): `ao` is the only writer.
 - Never answer another session's question, menu, or trust dialog (§9 invariant 6). Permissions
-  only through `ao allow`/`ao deny`, only when that session is your member.
+  only through `ao allow`/`ao deny`, only when that session is your member or you hold `permit` (above).
 - Never `send`, `kill`, or `close` a session you did not start unless your brief names it; the session in a repo's main checkout is the person's anchor — leave it alone.
 - Never send to, pause, or kill an interactive session (§9 invariant 5), including "are you done?";
   the host agent refuses it, so a refusal naming invariant 5 means stop, not retry.

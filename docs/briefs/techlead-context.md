@@ -90,7 +90,10 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
 
 - **The control graph** (§4.8): a record's `controllers` lists the sessions that may act on it.
   **Acting** — send, kill, close, create, edit controllers or grants — needs the `control` grant
-  **and** membership in the target's `controllers` (§9 invariant 11). Reads are never gated.
+  **and** membership in the target's `controllers` (§9 invariant 11). Reads are never gated. The one
+  exception is the `permit` grant's `decide` (`ao allow` / `ao deny`) on an unattended record's prompt,
+  without `control` or membership, held by the director seat or a repo's prompts seat (its own repo's
+  records alone).
   *Create adds the creator*, and a child's grants are a subset of its creator's.
 - **Nothing keys on a role, a team or a project** (§9 invariant 9). They are badges. The one
   exception is the mail gate: its sideways edge admits a session that shares the `team` badge, and
