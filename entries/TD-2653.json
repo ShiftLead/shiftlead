@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2653",
+ "holder": null,
  "branch": "design-td-2653",
  "pr": 5269,
  "entered_at": "2026-12-04T08:52:46Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "79fc6a7cc5ca562f4358aff54c43bb5b966daa35",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "79fc6a7cc5ca562f4358aff54c43bb5b966daa35",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:52:46Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ship at 79fc6a7cc, 0 blocking, 4 minor. Checked against src at the head: the 'today' claims hold (_check_person_depth counts system notes; _keep keeps an entry with no closing time; _sweep_mail prunes closed questions and the trail; app.js opens FYI on a risen count; _system_note takes no fold and MailEntry has none; the stage pass tells a refusal by a plain _system_note; no inbox_old, --old, person_archive or the three constants). tests/test_person_only.py passes (11), and its \u00a74.8 list test counts only existing RPCs, as the history says; precheck green; merges clean with main. Minor 1 (new): docs/reviews/TD-2653.md 'Reach: not far-reaching' is not a value review_stats.py reads (routine | far-reaching): '--verdict TD-2653' warns and reads it as far-reaching, the opposite of what it says; 'routine \u2014 \u2026' fixes it. Minor 2-4 are the first read's, confirmed: (2) 4.10 What bounds it, 'bounded on its own' (the cap, TD-2639) sits under a TD-2638-only mark; (3) fold wording sits under TD-2639-only marks (glossary archive, 4.7 ao inbox --old, 4.10 rule 3); (4) the PR body and synopsis say each mark says what happens today, and several name only the build. None fails Done when.",
+   "by": "ao-shiftlead-fact-check-td-2653",
+   "to": "merge",
+   "head": "79fc6a7cc5ca562f4358aff54c43bb5b966daa35",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2653",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:53:53Z",
+    "ended": "2026-12-04T08:56:19Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1330522,
+      "cache_write": 128399,
+      "input": 26,
+      "output": 10804,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8878
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:56:19Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-2653": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "79fc6a7cc5ca562f4358aff54c43bb5b966daa35",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
