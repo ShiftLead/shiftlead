@@ -262,10 +262,12 @@ async def _own_the_pass(agent) -> None:
     one written to `_board_waits` (a tick's own pass reads the real home and races it)."""
     await park_ticks(agent)
     task = getattr(agent, "_stage_task", None)
-    for t in (task, *agent.__dict__.get("_stage_repos", {}).values()):  # and the repos' threads it began (TD-2600)
-        if t is not None:
-            with contextlib.suppress(Exception):
-                await t
+    if task is not None:
+        with contextlib.suppress(Exception):
+            await task
+    for t in list(agent.__dict__.get("_stage_repos", {}).values()):  # and the repos' threads it began (TD-2600)
+        with contextlib.suppress(Exception):
+            await t
 
 
 class _Unteamed:

@@ -917,7 +917,11 @@ class SettingsMixin:
     async def _stage_quiet(self, repo: str) -> None:
         """Wait out a stage pass already running (TD-2051's), which read the team before its switch was marked, then
         the pass of the team's repo `repo` it began, which runs apart from it (TD-2600); no other repo's is awaited."""
-        for task in (getattr(self, "_stage_task", None), self.__dict__.get("_stage_repos", {}).get(repo)):
+        for read in (
+            lambda: getattr(self, "_stage_task", None),
+            lambda: self.__dict__.get("_stage_repos", {}).get(repo),
+        ):
+            task = read()  # the repo's is read once the pass has ended, since the pass is what begins it
             if task is not None and not task.done():
                 with contextlib.suppress(Exception):
                     await asyncio.shield(task)
