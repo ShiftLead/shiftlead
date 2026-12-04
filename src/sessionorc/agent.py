@@ -824,6 +824,7 @@ class HostAgent(
                 self.store.save(s)
             if _migrate_made(s, self.host):
                 self.store.save(s)
+        self._tell_set_aside()
         # (sender, client nonce) → the verdict its first send got (design §4.4a "Delivery and
         # time"): a retry after a reconnect never lands twice and is not an identical repeat —
         # it returns the original verdict. Bounded, oldest out, in memory only.
@@ -2362,7 +2363,7 @@ class HostAgent(
                 # the seat's mail, to the seat's next holder (§4.9b); a scheduled record's, to the
                 # session it becomes (§6 *Start time*): mail sent to it before the instant is its own
                 self._move_mail(holder, s)
-                self.store.save(s)
+                self.store.save(s, sync=True)
             if succeeding is not None:
                 self._succeed(succeeding, s)
             self._adopt_orphans(self._address(s))  # its name's orphaned questions are its own again (§4.10)
@@ -2474,7 +2475,7 @@ class HostAgent(
             self._settle_owed(self._address(holder))
         if given.get("succeeding") is not None:  # a held seat renamed: the record rule 3 fills is the new name's
             self._succeed(given["succeeding"], s)
-        self.store.save(s)
+        self.store.save(s, sync=True)
         self._remember_dir(directory)
         if self.mode != "node":
             self._write_launch(s.id, s, launch_params(given))
@@ -2632,8 +2633,8 @@ class HostAgent(
         self._move_mail(a, b)
         a.superseded_by = now_at
         self._drop_launch(was)
-        self._save(a)
-        self._save(b)
+        self._save(a, sync=True)
+        self._save(b, sync=True)
         log.info("%s moved host: %s supersedes %s, its mail moved", a.name, now_at, was)
         return {"old": was, "new": now_at}
 
@@ -2654,8 +2655,8 @@ class HostAgent(
         old.superseded_by = self._address(new)
         if self.mode != "node":
             self._carry(old, new)
-        self._save(old)
-        self._save(new)
+        self._save(old, sync=True)
+        self._save(new, sync=True)
         log.info("%s succeeds %s across names", self._address(new), self._address(old))
 
     def _carry(self, old: Session, new: Session) -> None:
@@ -2896,11 +2897,11 @@ class HostAgent(
                     self._move_mail(other, new)
                     new.supersedes.append({"id": other.id, "mail": True, "at": new.created})
                     new.worktree_made = bool(new.worktree_made) or _inherits_made(new, other)
-                self.store.save(other)
+                self.store.save(other, sync=True)
         if replaced is not None and new is not None and replaced.id == new_sid and replaced.adapter_id == adapter_id:
             self._move_mail(replaced, new)
         if new is not None:
-            self.store.save(new)
+            self.store.save(new, sync=True)
 
     def _move_mail(self, old: Session, new: Session) -> None:
         # The row the old record was showing ends here, and the trail says *resumed* — which is
@@ -2951,7 +2952,7 @@ class HostAgent(
                 self._rename(pending, a, b)
                 touched = True
             if touched:
-                self._save(r)
+                self._save(r, sync=True)
 
     @staticmethod
     def _rename(entries: list[MailEntry], old: str, new: str) -> list[MailEntry]:
@@ -5764,8 +5765,30 @@ class HostAgent(
                 raise RpcError(f"no session {sid}") from None
         return self._get(rid)
 
-    def _save(self, s: Session) -> None:
-        (self.store if s.host == self.host else self._remote_store(s.host)).save(s)
+    def _save(self, s: Session, *, sync: bool = False) -> None:
+        """`sync` where the save lands, moves or marks mail (design §4.10 *A save is on disk before it is answered*,
+        TD-2597); a wake's, a tick's and a hook's saves stay unsynced."""
+        (self.store if s.host == self.host else self._remote_store(s.host)).save(s, sync=sync)
+
+    def _tell_set_aside(self) -> None:
+        """The files the start set aside as unreadable (design §4.10, TD-2597), each logged, and at the home the
+        person told in one `system` note naming them all. Run once, after the stores are loaded and before the
+        first tick and any call; the next start finds none of them, since no aside name ends `.json`."""
+        aside = [*self.store.set_aside, *(p for st in self._remote_stores.values() for p in st.set_aside)]
+        if self.person_store.set_aside is not None:
+            aside.insert(0, self.person_store.set_aside)
+        if not aside:
+            return
+        for p in aside:
+            log.warning("unreadable at start, set aside and kept: %s", p)
+        if self.mode == "home":
+            names = "; ".join(str(p) for p in aside)
+            self._system_note(
+                PERSON,
+                f"{len(aside)} file{'s' if len(aside) != 1 else ''} could not be read at start and "
+                f"{'were' if len(aside) != 1 else 'was'} set aside, kept as they were: {names}. "
+                "Mail in them is not shown until it is put back by hand.",
+            )
 
     def _remote_store(self, host: str) -> SessionStore:
         if host not in self._remote_stores:

@@ -728,8 +728,8 @@ class MailMixin:
         if to is not r:
             r.inbox = [x for x in r.inbox if x is not e]
             to.inbox.append(e)
-            self._save(r)
-            self._save(to)
+            self._save(r, sync=True)
+            self._save(to, sync=True)
             seat_ids = {own.id, *(x.id for x in seat_send.extras_in_place(own, records.values()))}
             self._mark(e.id, to=[*(x for x in e.to if x not in seat_ids), choice.to])  # other addressees kept
             log.info("%s: unread ask %s moved to %s (§4.9 Mail to a scaled seat)", r.id, e.id, choice.to)
@@ -847,7 +847,7 @@ class MailMixin:
                     me.outbox.append(self._copy(moved))
                     touched[sender] = me
         for r in touched.values():
-            self._save(r)
+            self._save(r, sync=True)
         if person_changed:
             self.person_store.save(self.person_inbox)
         if touched or person_changed:
@@ -2048,9 +2048,9 @@ class MailMixin:
         if sender == PERSON:
             for sid in named:  # a person's message, reply or not, refills each addressee's budget
                 if sid != PERSON:
-                    self._refill(records[sid])
+                    self._refill(records[sid], sync=True)
         for r in touched:
-            self._save(r)
+            self._save(r, sync=True)
         await self._push_changes()
         now = datetime.now(UTC)
         away = {sid for sid in (*named, *landed) if sid != PERSON and self._away(records[sid])}
@@ -2221,8 +2221,8 @@ class MailMixin:
             return
         extra.inbox = [e for e in extra.inbox if e.read_at]
         own.inbox.extend(back)
-        self._save(extra)
-        self._save(own)
+        self._save(extra, sync=True)
+        self._save(own, sync=True)
         for e in back:
             self._mark(e.id, to=[own_id])
         log.info("%s: the send's fill failed: %d unread back on %s", extra.id, len(back), own_id)
@@ -2493,7 +2493,7 @@ class MailMixin:
                             e.pending.append(v)
                     else:
                         setattr(e, k, v)
-            self._save(r)
+            self._save(r, sync=True)
         mine = [e for e in self.person_inbox if e.id == msg_id]
         for e in mine:
             for k, v in fields.items():
@@ -2594,9 +2594,9 @@ class MailMixin:
         entry.to = [sid]
         r.inbox.append(entry)
         if wake == "person":
-            self._refill(r)  # saves the record and pokes the waits
+            self._refill(r, sync=True)  # saves the record and pokes the waits
         else:
-            self._save(r)
+            self._save(r, sync=True)
             self._poke_waits()
 
     async def rpc_pass_up(
@@ -2720,7 +2720,7 @@ class MailMixin:
                 e.to = [*e.to, one["to"]]
         for r in self._graph().values():
             if r.holds(msg):
-                self._save(r)
+                self._save(r, sync=True)
         if any(e.id == msg for e in self.person_inbox):
             self.person_store.save(self.person_inbox)
 
@@ -2740,7 +2740,7 @@ class MailMixin:
             mine.read_at = None
             mine.answers = picks
             d.inbox.append(mine)
-        self._save(d)
+        self._save(d, sync=True)
         self._poke_waits()
         await self._push_changes()
         return {"id": director, "msg": e.id, "passed_up": at, "recommend": rec, "answers": picks}
@@ -2876,7 +2876,7 @@ class MailMixin:
             for e in entries:
                 e.read_at = e.read_at or at
             self._bell_cleared(s)  # a read answers the bell (§4.10, TD-347)
-            self._save(s)
+            self._save(s, sync=True)
             await self._push_changes()
         who = self._address(s)
         return {

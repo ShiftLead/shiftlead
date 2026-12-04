@@ -8,6 +8,7 @@ next tick, so a hook never blocks on the agent and no state transition is lost.
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import os
 import tempfile
@@ -32,10 +33,23 @@ def _read_umask() -> int:
 _UMASK = _read_umask()
 
 
-def _atomic_write(path: Path, text: str, *, mode: int | None = None) -> None:
+def _fsync_dir(path: Path) -> None:
+    """The directory holding a rename synced, so the rename itself survives a crash of the machine."""
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _atomic_write(path: Path, text: str, *, mode: int | None = None, sync: bool = False) -> None:
     """`text` to `path` through a temporary file of its own in the same directory, then one rename.
     Each write's temporary is unique (TD-643): two saves of one path on two threads once shared a
-    fixed `<name>.tmp`, and the second rename found it already moved (*No such file or directory*)."""
+    fixed `<name>.tmp`, and the second rename found it already moved (*No such file or directory*).
+
+    `sync` (design §4.10 *A save is on disk before it is answered*, TD-2597): the temporary is synced
+    before the rename and the directory after it, so what the caller answers as landed survives a crash
+    of the machine, not only of the process."""
     fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
         # A file whose contents are evidence is created with its mode, never chmod'ed after: a
@@ -43,17 +57,95 @@ def _atomic_write(path: Path, text: str, *, mode: int | None = None) -> None:
         os.fchmod(fd, mode if mode is not None else 0o666 & ~_UMASK)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
+            if sync:
+                f.flush()
+                os.fsync(f.fileno())
         os.replace(name, path)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(name)
         raise
+    if sync:
+        _fsync_dir(path.parent)
+
+
+def _mount_of(path: Path) -> tuple[str, set[str]] | None:
+    """The file system type and the mount's options (both its own and the super block's) of the mount
+    holding `path`, from `/proc/self/mountinfo`; None where that cannot be read."""
+    try:
+        lines = Path("/proc/self/mountinfo").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    target = os.path.realpath(path)
+    best: tuple[int, str, set[str]] | None = None
+    for line in lines:
+        head, sep, tail = line.partition(" - ")
+        fields, rest = head.split(), tail.split()
+        if not sep or len(fields) < 6 or len(rest) < 3:
+            continue
+        point = fields[4].replace("\\040", " ")
+        if target != point and not target.startswith(point.rstrip("/") + "/"):
+            continue
+        if best is None or len(point) >= best[0]:
+            best = (len(point), rest[0], {*fields[5].split(","), *rest[2].split(",")})
+    return None if best is None else (best[1], best[2])
+
+
+@functools.cache
+def syncs_every_save(root: Path) -> bool:
+    """Whether every save under `root` is synced (design §4.10 *A save is on disk before it is answered*, TD-2597):
+    the unsynced saves rely on ext4's default `auto_da_alloc`, which writes a renamed-over file's data before the
+    rename, so a crash leaves the old copy or the new one, never a short one. On another file system, on ext4
+    mounted `noauto_da_alloc` or `data=writeback`, or where the mount cannot be read, every save syncs. Read once
+    per directory, at the store's start."""
+    mount = _mount_of(root)
+    if mount is None:
+        return True
+    fstype, opts = mount
+    return fstype != "ext4" or "noauto_da_alloc" in opts or "data=writeback" in opts
+
+
+def _aside_name(path: Path) -> Path:
+    """`<file name>.unreadable-<UTC time>` beside `path`, a name of its own if that is taken; none ends `.json`."""
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    base = path.with_name(f"{path.name}.unreadable-{stamp}")
+    n, out = 1, base
+    while out.exists():
+        n += 1
+        out = base.with_name(f"{base.name}-{n}")
+    return out
+
+
+def set_aside(path: Path) -> Path:
+    """An unreadable store file renamed out of the way and kept (design §4.10, TD-2597), so no later save
+    writes over it and no later start reads it as a store. A hard link then an unlink, so a name taken
+    between the look and the move is never written over. Raises where it cannot be moved: a store that
+    can neither be read nor set aside must not be written over."""
+    while True:
+        to = _aside_name(path)
+        try:
+            os.link(path, to)
+        except FileExistsError:
+            continue
+        except OSError:
+            os.rename(path, to)  # a file system with no hard links
+            return to
+        os.unlink(path)
+        with contextlib.suppress(OSError):
+            _fsync_dir(path.parent)
+        return to
 
 
 class SessionStore:
+    """The session records, one `<id>.json` each. `set_aside` lists the records `load_all` found there and could
+    not read, each renamed `<id>.json.unreadable-<UTC time>` and kept (design §4.10, TD-2597). `sync_every` is
+    whether every save syncs, read once from the directory's mount (`syncs_every_save`)."""
+
     def __init__(self, root: Path | None = None):
         self.root = root or paths.sessions_dir()
         self.root.mkdir(parents=True, exist_ok=True)
+        self.set_aside: list[Path] = []
+        self.sync_every = syncs_every_save(self.root)
 
     def path(self, session_id: str) -> Path:
         return self.root / f"{session_id}.json"
@@ -65,25 +157,32 @@ class SessionStore:
         return Session.from_dict(json.loads(p.read_text(encoding="utf-8")))
 
     def load_all(self) -> dict[str, Session]:
+        """Every record. One that is there and will not load is set aside, never skipped (TD-2597): skipped, a
+        pane still alive under its id would be adopted as a shell and saved over it, mail and all."""
         out: dict[str, Session] = {}
         for p in sorted(self.root.glob("*.json")):
             try:
                 s = Session.from_dict(json.loads(p.read_text(encoding="utf-8")))
-            except (OSError, ValueError, KeyError, TypeError):
-                continue  # a half-written or foreign file never takes the agent down
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                if p.is_file():  # a half-written or foreign file never takes the agent down, and is kept
+                    self.set_aside.append(set_aside(p))
+                continue
             out[s.id] = s
         return out
 
-    def save(self, session: Session) -> None:
-        _atomic_write(self.path(session.id), json.dumps(session.to_dict(), indent=1))
+    def save(self, session: Session, *, sync: bool = False) -> None:
+        """`sync` where the save lands, moves or marks mail (design §4.10 *A save is on disk before it is answered*)."""
+        _atomic_write(self.path(session.id), json.dumps(session.to_dict(), indent=1), sync=sync or self.sync_every)
 
     def delete(self, session_id: str) -> None:
         self.path(session_id).unlink(missing_ok=True)
 
 
 class PersonInboxStore:
-    """The person inbox's file (design §4.10): a list of entries, written whole on every change and
-    reloaded on restart. A missing or unreadable file is an empty inbox, never a crash.
+    """The person inbox's file (design §4.10): a list of entries, written whole and synced on every change
+    and reloaded on restart. A missing file is an empty inbox; one that is there and will not read or parse
+    is set aside under `person_inbox.json.unreadable-<UTC time>` and kept (`set_aside`), and the inbox
+    starts empty, never written over it (TD-2597).
 
     `rev` is the inbox's revision (design §4.4 *Each reading has one owner*, TD-616): bumped by every
     save, and `on_save` told it, which is how the host agent pushes `inbox` on every change without
@@ -95,16 +194,20 @@ class PersonInboxStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.rev = time.time_ns() // 1_000_000
         self.on_save: Callable[[int], None] | None = None
+        self.set_aside: Path | None = None
 
     def load(self) -> list[MailEntry]:
+        if not self.path.exists():
+            return []
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
             return [MailEntry.from_dict(d) for d in raw.get("entries", [])]
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            self.set_aside = set_aside(self.path)
             return []
 
     def save(self, entries: list[MailEntry]) -> None:
-        _atomic_write(self.path, json.dumps({"entries": [e.to_dict() for e in entries]}, indent=1))
+        _atomic_write(self.path, json.dumps({"entries": [e.to_dict() for e in entries]}, indent=1), sync=True)
         self.rev += 1
         if self.on_save is not None:
             self.on_save(self.rev)
