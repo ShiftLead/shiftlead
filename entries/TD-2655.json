@@ -2,18 +2,19 @@
  "id": "TD-2655",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2655",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2655",
  "pr": 5275,
- "entered_at": "2026-12-04T09:42:17Z",
+ "entered_at": "2026-12-04T09:46:01Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "5bfb37e89bee9736ee4c1049fe0c2468b53ee956",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "5bfb37e89bee9736ee4c1049fe0c2468b53ee956",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T09:42:17Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5bfb37e89. The marks that are there are right against the code: no switch and no ao.qlive in app.js or queue.html, no bar-held/bar-live help, the Queue bar draws '\u25cf live' / 'not live \u2014 last read <age>' and #qbar is itself the role=status with Refresh inside; TD-2197's Fix items 2 and 5 are what the first-read marks name. 1. BLOCKING: one Live clause in the controls table is left unmarked. docs/design/4.5a-controls.md:218, row 'Queue page, Recently completed | promote line, Promote <sha7>' (TD-2400), says the line's 'arrival and its leaving are place changes of the group (Refresh in Held, at once in Live)', in the present tense with no mark and no pointer to the Held, Live row. It is the only mention of Live or Held-as-a-mode in \u00a74.5a outside rows 162, 163 and 165 (grep 'in Live|in Held|\\*\\*Live\\*\\*'; \u00a74.5-ui.md has none outside the marked ones). The entry's Fix names 'the clauses in neighbouring rows that depend on Live' and its Done when is that a reader of the controls table cannot take the switch for one on the page; a reader of this row is told the page has a Live mode. The synopsis's 'every sentence nearby that describes how the page behaves in Live' is not borne out either. Mark it as the others are (e.g. 'at once in Live, *designed, not built*, TD-2197: until then, by Refresh'), and add the row to docs/history/TD-2655.md's \u00a74.5a line, the entry's Log and TD-2197's Log list of marks its PR drops. 2. Not blocking (the first read's, confirmed): 4.5a-controls.md:163, the Held, Live row, whose own first cell is 'Queue page: the bar', says the bar reads live/not live 'as *Queue page: the bar* says'; it means the row above, *Queue page: the bar, Refresh*.",
+   "by": "ao-shiftlead-second-read-td-2655",
+   "to": "design",
+   "head": "5bfb37e89bee9736ee4c1049fe0c2468b53ee956",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2655",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T09:44:05Z",
+    "ended": "2026-12-04T09:46:01Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 570109,
+      "cache_write": 98061,
+      "input": 14,
+      "output": 4656,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3367
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T09:46:01Z"
   }
  ],
  "intent": null,
