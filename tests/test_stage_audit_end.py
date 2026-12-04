@@ -215,7 +215,7 @@ def test_the_call_routes_an_audit_reference_to_the_audit_end(monkeypatch, tmp_pa
         def flow(self, team):
             return "format: 3\nname: t\nstages: []\n"
 
-    def fake_end_audit(store, ref, caller, outcome, reason, *, team, given, line):
+    def fake_end_audit(store, ref, caller, outcome, reason, *, team, given, line, leased=False):
         seen.update(ref=ref, caller=caller, outcome=outcome, team=team, given=callable(given), line=callable(line))
         return {"entry": ref, "outcome": outcome, "went": "done", "repeat": False}
 
@@ -275,3 +275,50 @@ def test_closed_unmerged_is_refused_from_an_audits_session():
     with pytest.raises(Refused, match="closed-unmerged ends a pull request's job alone"):
         _end(store, "closed-unmerged", "closed it")
     assert store.writes == []
+
+
+# -- an end between an audit start's create and its run record (§4.9c act 5, TD-2587) ---------------------------------
+
+
+def _leased(store, leased=True, outcome="nothing-found"):
+    return end_audit(
+        store,
+        REF,
+        ME,
+        outcome,
+        "looked",
+        team="core",
+        given=lambda: [],
+        line=lambda _t: "1",
+        now=lambda: NOW,
+        leased=leased,
+    )
+
+
+ENDED = run(holder=None, ended={"outcome": "nothing-found", "reason": "x", "at": START, "by": "ao-repo-older"})
+
+
+@pytest.mark.parametrize("record", [None, ENDED], ids=["absent", "holderless"])
+def test_an_audit_end_by_the_session_being_created_is_told_to_run_it_again(record):
+    store = Store(record)
+    with pytest.raises(Refused, match="your start is not recorded yet, run it again"):
+        _leased(store)
+    assert store.writes == []
+
+
+@pytest.mark.parametrize("record", [None, ENDED], ids=["absent", "holderless"])
+def test_an_audit_end_by_a_session_holding_no_live_lease_is_refused_as_today(record):
+    with pytest.raises(Refused, match="has no run record|the run is over"):
+        _leased(Store(record), leased=False)
+
+
+def test_an_audit_end_on_a_run_another_holds_is_refused_as_today():
+    with pytest.raises(Refused, match="this run is not yours"):
+        _leased(Store(run(holder="ao-repo-other")))
+
+
+def test_a_repeat_of_an_audit_end_on_its_holderless_run_answers_as_a_repeat():
+    store = Store(run())
+    _leased(store)
+    got = _leased(store)
+    assert got["repeat"] and got["went"] == "done" and len(store.writes) == 1

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sessionorc import builtinstore, logins, teamstore
+from sessionorc import builtinstore, logins, naming, teamstore
 from sessionorc.client import AgentError, AgentUnavailable
 from shiftlead import flow3, repoconfig, teams
 from shiftlead import org as orgmod
@@ -384,7 +384,9 @@ def _node_refused(call: Any, team: str, got: StageLaunch, sent: Mapping[str, Any
 def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) -> dict[str, Any] | None:
     """Create the stage's session, or None: the team is not started, a live session holds the name, or no login of
     the team's list can start it now (`on_login`). The started mark is read from the home just before the create, so
-    a Wind down during the pass starts nothing after it."""
+    a Wind down during the pass starts nothing after it. A create that does not answer (`AgentUnavailable`) may have
+    brought the session up, so the session its name claims is ended before the error is raised (§4.9c act 5); one
+    that came up after that close is the stranded close's."""
     if not team_started((call("host") or {}).get("team_marks"), team.name):
         return None
     x = got.launch
@@ -395,6 +397,9 @@ def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) ->
         return None
     try:
         return call("create", **{**got.create_params([]), **login})
+    except AgentUnavailable:
+        _end_unanswered(call, got)
+        raise
     except AgentError as e:
         if (
             x.host
@@ -404,6 +409,22 @@ def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) ->
         ):
             return None
         raise
+
+
+UNANSWERED = "its create did not answer"
+
+
+def _end_unanswered(call: Any, got: StageLaunch) -> None:
+    """End the session a create that did not answer may have made: the id its name claims (`naming.base_id`, the
+    create's `dir` and `repo`), on its node in the home's form. Its failure is logged, never raised over the
+    create's."""
+    x = got.launch
+    sid = naming.base_id(x.dir, str(x.dir), x.name)
+    address = f"{sid}@{x.host}" if x.host else sid
+    try:
+        end(call, address, UNANSWERED)
+    except Exception:  # noqa: BLE001 — the create's own error is the one raised
+        log.warning("%s: the session of a create that did not answer could not be ended", address, exc_info=True)
 
 
 def holder_of(got: StageLaunch, created: dict[str, Any]) -> str:

@@ -500,3 +500,46 @@ def test_a_stage_is_told_once_which_of_the_persons_and_the_repos_rules_wins(worl
     composes from."""
     person = with_person(monkeypatch, world[2])
     assert_told_which_wins(made(world, builtin(flow), key).launch.prompt, person)
+
+
+def test_a_create_that_does_not_answer_ends_the_session_its_name_claims(world, monkeypatch):
+    """§4.9c act 5 (TD-2587): a create that raises once the session may have come up ends it, and its error stands."""
+    from sessionorc import naming
+    from sessionorc.client import AgentUnavailable
+
+    org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    got = made(world, builtin("build"), "build")
+    closed = []
+
+    def call(method, **kw):
+        if method == "create":
+            raise AgentUnavailable("the home did not answer create within 480s")
+        if method == "close":
+            closed.append(kw)
+            return {}
+        return {"verdict": "free"} if method == "name_check" else {}
+
+    with pytest.raises(AgentUnavailable):
+        stage_start.start(call, org, team, got)
+    x = got.launch
+    assert closed == [
+        {"id": naming.base_id(x.dir, str(x.dir), x.name), "closer": {"by": "tick", "why": stage_start.UNANSWERED}}
+    ]
+
+
+def test_a_create_refused_ends_nothing(world, monkeypatch):
+    org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    got = made(world, builtin("build"), "build")
+    methods = []
+
+    def call(method, **kw):
+        methods.append(method)
+        if method == "create":
+            raise AgentError("bad params")
+        return {"verdict": "free"} if method == "name_check" else {}
+
+    with pytest.raises(AgentError, match="bad params"):
+        stage_start.start(call, org, team, got)
+    assert "close" not in methods

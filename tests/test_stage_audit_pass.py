@@ -330,9 +330,10 @@ def test_the_tick_starts_a_started_teams_audit_on_its_host_through_the_launch(st
         return {}
 
     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, _t: True)
-    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: {"t": flow()})
+    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
     monkeypatch.setattr(stage_tick.stage_audit_start, "launch", launch)
     monkeypatch.setattr(stage_tick.stage_start, "start", lambda _c, _o, _t, _g: {"id": "s-1"})
+    monkeypatch.setattr(stage_tick, "second_look", lambda *_a, **_k: lambda _tid=None: None)  # nothing moved
     read = SessionsRead({}, frozenset(), frozenset())
     got = stage_tick._audits(
         store, root, "HEAD", {"t": {"flow": "x", "host": "n2"}}, {"t": ("", ())}, read, "here", call, lambda: org, NOW
@@ -409,9 +410,85 @@ def test_the_tick_hands_the_audits_each_started_teams_numbers(store, root, monke
     org = type("Org", (), {"teams": {"t": object(), "u": object()}})()
     seen: list[AuditFacts] = []
     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, t: t == "t")
-    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: {"t": flow()})
+    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
     monkeypatch.setattr(stage_tick.stage_audit_pass, "audit_pass", lambda _s, f, _r: seen.append(f) or ())
     teams = {"t": {"flow": "x", "most": 3, "at_once": {"build": 2}}, "u": {"flow": "x", "most": 1}}
     read = SessionsRead({}, frozenset(), frozenset())
     stage_tick._audits(store, root, "HEAD", teams, {"t": ("", ()), "u": ("", ())}, read, "here", None, lambda: org, NOW)
     assert [f.limits for f in seen] == [{"t": stage_audit_pass.Limits({"build": 2}, 3)}]
+
+
+# -- the repo's lock is not held while an audit's session is created (§4.9c act 5, TD-2587) ---------------------------
+
+
+class Creating(World):
+    """A world whose create runs `during()` from another thread, as another call would, and whose second look says
+    `moved`."""
+
+    def __init__(self, during, moved=None, **kw) -> None:
+        super().__init__(**kw)
+        self.during, self.moved, self.done, self.looked = during, moved, [], []
+
+    def reach(self) -> AuditReach:
+        import threading
+
+        base = super().reach()
+
+        def start(*a):
+            t = threading.Thread(target=lambda: self.done.append(self.during()), daemon=True)
+            t.start()
+            t.join(20)
+            assert not t.is_alive(), "the call made during the create waited on the repo's lock"
+            return base.start(*a)
+
+        def look(team):
+            self.looked.append(team)
+            return self.moved
+
+        return replace(base, start=start, look=look)
+
+
+def _end_another_run(store):
+    with store.locked():
+        store.put_audit("t", "other", {**stage_audit.started("s-7", "beef", NOW), "holder": None})
+    return "ended"
+
+
+def test_an_end_of_another_run_is_answered_while_an_audits_session_is_created(store):
+    w = Creating(lambda: _end_another_run(store))
+    got = one(store, facts(), w)
+    assert w.done == ["ended"] and got.made.made and w.looked == ["t"]
+    assert store.audit("t", "docs")["holder"] == "s-1"
+
+
+def test_a_run_record_that_moved_during_the_create_ends_the_new_session_and_writes_nothing(store):
+    w = Creating(lambda: store.put_audit("t", "docs", stage_audit.started("s-8", "beef", NOW)))
+    got = one(store, facts(), w)
+    assert not got.made.made and got.made.moved and w.ended == ["s-1"] and "its run record moved" in got.made.why
+    assert store.audit("t", "docs")["holder"] == "s-8"
+
+
+@pytest.mark.parametrize(
+    "why",
+    ["team t's flow pick moved", "team t's copy of its flow moved", "team t's flow x moved", "team t is not started"],
+)
+def test_an_audits_flow_or_stop_that_moved_during_the_create_ends_the_new_session(store, why):
+    w = Creating(lambda: None, moved=why)
+    got = one(store, facts(), w)
+    assert not got.made.made and got.made.moved and w.ended == ["s-1"] and why in got.made.why
+    assert store.audit("t", "docs") is None
+
+
+def test_an_end_by_the_old_holder_during_an_offer_agains_create_ends_the_new_session(store):
+    store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=1)))
+    ended = {**stage_audit.started("s-9", "beef", NOW), "holder": None, "ended": {"outcome": "other", "by": "s-9"}}
+    w = Creating(lambda: store.put_audit("t", "docs", ended))  # taken under the old holder's name
+    got = one(store, facts(), w)
+    assert (got.act.name, got.made.made, got.made.moved) == ("offer-again", False, True) and w.ended == ["s-1"]
+    assert store.audit("t", "docs")["ended"]["by"] == "s-9"
+
+
+def test_an_audits_claim_refused_after_the_create_ends_the_new_session(store):
+    w = Creating(lambda: None, refuse="claimed by another")
+    got = one(store, facts(), w)
+    assert not got.made.made and w.ended == ["s-1"] and store.audit("t", "docs") is None

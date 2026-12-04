@@ -57,6 +57,9 @@ class Reach:
     spent: Callable[[str], Any] | None = None  # a session id's `models` sums, for the offer's `spent_before` (§4.9c)
     briefs: Callable[[Mapping[str, Any]], list[dict[str, str]]] | None = None  # each stage's resolved brief, to hash
     finish: Callable[[str, str], Any] | None = None  # closes a finished session rested at a stamp; None: closes none
+    # an offer's second look (§4.9c act 5): what moved of the flow pick, the flow as read now, the team's started mark
+    # and the entry `tid` in the ledger since the pass read them, or None; None reads nothing
+    look: Callable[[str], str | None] | None = None
 
 
 def reach_for(
@@ -103,14 +106,28 @@ class Step:
     moved: bool = False
 
 
-def _make(store: StageStore, act: Act, s: Reading, f: EntryFacts, reach: Reach) -> Made:
+def _make(
+    store: StageStore, act: Act, s: Reading, f: EntryFacts, reach: Reach, copy: str | None | object = ANY
+) -> Made:
     doc = dict(f.doc)
     if act == stage_merge.MERGING:
         return stage_merge.run(store, f.tid, act, s, doc, f.person, reach.gate, reach.land, f.now)
     if act.name == "offer":
         version = _version(f, doc, reach)
+        look = reach.look
         return stage_make.offer(
-            store, f.tid, act, s, doc, reach.start, reach.claim, team=f.team, spent=reach.spent, version=version
+            store,
+            f.tid,
+            act,
+            s,
+            doc,
+            reach.start,
+            reach.claim,
+            team=f.team,
+            spent=reach.spent,
+            version=version,
+            copy=copy,
+            look=(lambda: look(f.tid)) if look is not None else None,
         )
     session = session_fields(f.session) if f.session is not None else None
     return stage_make.make(store, f.tid, act, s, doc, f.person, session=session, spent=reach.spent)
@@ -142,9 +159,12 @@ def step(
     f: EntryFacts,
     reach: Reach,
     room: stage_size.Room | None = None,
+    *,
+    copy: str | None | object = ANY,
 ) -> Step:
     """Take `f.tid`'s one act this pass, if it has one. With `room`, whether an offer is within the team's size is read
-    from it for the stage the offer would start in, and an offer made is taken from it (§4.9d *Sessions at once*)."""
+    from it for the stage the offer would start in, and an offer made is taken from it (§4.9d *Sessions at once*).
+    `copy` is the team's copy of its flow as its turn left it, which an offer's second look compares (§4.9c act 5)."""
     s = reading_on(record, f)
     if s is None:
         return Step(f.tid, read=False)
@@ -156,7 +176,7 @@ def step(
     if act is None:
         return Step(f.tid)
     try:
-        made = _make(store, act, s, f, reach)
+        made = _make(store, act, s, f, reach, copy)
     except StateMoved:
         log.info(
             "the stage act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, f.tid
@@ -194,6 +214,9 @@ class TeamPass:
     flow_unstored: bool = False
     read: bool = True
     finished: Mapping[str, str] = field(default_factory=dict)  # the next pass's `rested`
+    left: str | None | object = (
+        ANY  # the team's copy of its flow as its turn left it: the text stored, else the one read
+    )
 
 
 def _rank_order(e: Mapping[str, Any]) -> tuple[int, int, int]:
@@ -285,6 +308,7 @@ def team_pass(
             return TeamPass(
                 seen=found.seen, finished=found.finished, unended=tuple(unended), flow_unstored=True, read=False
             )
+    left = put if put is not None else kept  # what an offer's second look compares the team's copy with (§4.9c act 5)
     waiting = {ledgerboard._num(str(read.sessions[a].lane[0])) for a in found.seen}
     steps = []
     for tid in targets(records, repo.entries, repo.team):
@@ -293,11 +317,11 @@ def team_pass(
             continue
         try:
             f = facts_on(repo, tid, record)
-            steps.append(step(store, record, f, reach, room) if f is not None else Step(tid, read=False))
+            steps.append(step(store, record, f, reach, room, copy=left) if f is not None else Step(tid, read=False))
         except Exception:  # noqa: BLE001 — a failed read is no reading of this entry and never stops the pass
             log.exception("reading the stage entry %s failed", tid)
             steps.append(Step(tid, read=False))
-    return TeamPass(tuple(steps), found.seen, tuple(unended), finished=found.finished)
+    return TeamPass(tuple(steps), found.seen, tuple(unended), finished=found.finished, left=left)
 
 
 def addressed(read: SessionsRead, local: str) -> SessionsRead:

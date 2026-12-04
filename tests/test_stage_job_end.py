@@ -362,7 +362,7 @@ def test_the_call_routes_a_job_reference_to_the_job_end(monkeypatch, tmp_path):
         def flow(self, team):
             return "format: 3\nname: t\nstages: []\n"
 
-    def fake_end_job(store, ref, caller, outcome, reason, doc, facts, line, *, board, review_counts):
+    def fake_end_job(store, ref, caller, outcome, reason, doc, facts, line, *, board, review_counts, leased=False):
         seen.update(ref=ref, caller=caller, outcome=outcome, doc=doc, line=callable(line), board=board)
         seen.update(review_counts=review_counts)
         return {"entry": ref, "outcome": outcome, "went": "review", "repeat": False}
@@ -509,3 +509,45 @@ def test_a_repeated_stage_end_prints_the_home_s_own_words(monkeypatch, capsys, s
     monkeypatch.setenv("SHIFTLEAD_SESSION", "ao-r-job")
     assert cli.main(["stage", "end", "closed-unmerged", "--reason", "closed"]) == 0
     assert capsys.readouterr().out.strip() == line
+
+
+# -- an end between a job offer's create and its record (§4.9c act 5, TD-2587) ----------------------------------------
+
+
+def _leased(store, leased=True):
+    return end_job(store, f"board:{ITEM}", ME, "work-pushed", "", flow(), Fake(_pr()), Lines(), leased=leased)
+
+
+@pytest.mark.parametrize("record", [None, _record(holder=None)], ids=["absent", "open-holderless"])
+def test_a_job_end_by_the_session_being_created_is_told_to_run_it_again(record):
+    store = Store(record)
+    with pytest.raises(Refused, match="your start is not recorded yet, run it again"):
+        _leased(store)
+    assert store.writes == []
+
+
+@pytest.mark.parametrize("record", [None, _record(holder=None)], ids=["absent", "open-holderless"])
+def test_a_job_end_by_a_session_holding_no_live_lease_is_refused_as_today(record):
+    with pytest.raises(Refused, match="has no job record|this job is not yours"):
+        _leased(Store(record), leased=False)
+
+
+@pytest.mark.parametrize(
+    ("kw", "words"),
+    [
+        ({"holder": None, "waits": "person"}, "this job is not yours"),
+        ({"holder": None, "closed_at": "2026-11-21T00:00:00Z"}, "the job is closed"),
+        ({"holder": "ao-repo-job-other"}, "this job is not yours"),
+    ],
+)
+def test_a_job_end_on_a_record_that_waits_is_closed_or_is_held_is_refused_as_today(kw, words):
+    with pytest.raises(Refused, match=words):
+        _leased(Store(_record(**kw)))
+
+
+def test_a_repeat_of_a_job_end_on_a_holderless_record_answers_as_a_repeat():
+    store = Store(_record())
+    _end(store)
+    assert store.record["holder"] is None and not store.record.get("waits")
+    got = _leased(store)
+    assert got["repeat"] and got["went"] == "review" and len(store.writes) == 1

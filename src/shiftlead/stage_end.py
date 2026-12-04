@@ -34,6 +34,8 @@ FILES_CAP = 100  # what `gh pr view --json files` returns at most
 NEEDS_NO_REASON = ("work-pushed", "ship")
 CHECK_WAITS_LIMIT = 3  # a live check's refused merges back to its stage, on the stage's one `refused` count
 AUDIT_OUTCOMES = ("findings-filed", "nothing-found")
+# an end between its session's create and the record that names it (§4.9c act 5, TD-2587)
+NOT_RECORDED = "your start is not recorded yet, run it again"
 CLOSED_UNMERGED = "closed-unmerged"  # a pull request's job alone, never a stage's (§4.9c's table, TD-2165)
 PR_JOB_ALONE = f"{CLOSED_UNMERGED} ends a pull request's job alone"
 CARRY_ON = "Carry on — a session takes the move that was stopped, and its counts start again"
@@ -514,8 +516,12 @@ def end(
     session: Mapping[str, Any] | None = None,
     spent: Callable[[], Any] | None = None,
     review_counts: tuple[int, int] | None = None,
+    leased: bool = False,
 ) -> dict[str, Any]:
     """Check `outcome` and write its move: `{entry, outcome, went, repeat}`, or `Refused` with nothing written.
+    `leased`: the caller holds the entry's live lease, as the host agent read it, so an end on a record that is absent,
+    or open with no holder and waiting on nothing, is its session's while the offer's record is still to be written,
+    and is refused with *run it again* once no repeat is found (§4.9c act 5).
     `session` is the calling session record's fields (`stagerecord.SESSION_FIELDS`), `spent` reads its id's `models`
     sums for the row's `run` (§4.9c); a reading that raises, or none, leaves the row's `models` null.
     `review_counts` is a review's `(n, m)` as `counts` read them, (0, 0) where none was given."""
@@ -525,11 +531,13 @@ def end(
     with store.locked():
         record = store.entry(tid)
         if record is None:
-            raise Refused(f"{tid} has no stage record")
+            raise Refused(NOT_RECORDED if leased else f"{tid} has no stage record")
         tid = str(record.get("id") or tid)  # the ledger's spelling, where the lane's normalized ref found it (TD-2422)
         if record.get("holder") != caller:
             if _repeat(record, caller, outcome, session):
                 return {"entry": tid, "outcome": outcome, "went": where_now(record), "repeat": True}
+            if leased and unheld(record):
+                raise Refused(NOT_RECORDED)
             raise Refused("this entry is not yours")
         key = str(record["stage"])
         stage = _stage_or_none(doc, key)
@@ -563,6 +571,11 @@ def end(
         run = run_of(record, caller, session, _reading(spent, tid))
         went = _apply(store, record, doc, stage, key, outcome, said, where, head, person, caller, run, found)
     return {"entry": tid, "outcome": outcome, "went": went, "repeat": False}
+
+
+def unheld(record: Mapping[str, Any]) -> bool:
+    """Open, with no holder and waiting on nothing: a record an offer may be writing a holder on (§4.9c act 5)."""
+    return not record.get("closed_at") and not record.get("holder") and not record.get("waits")
 
 
 def _repeat(record: dict[str, Any], caller: str, outcome: str, session: Mapping[str, Any] | None) -> bool:
@@ -623,6 +636,7 @@ def call(
     spent: Callable[[], Any] | None = None,
     findings: int | None = None,
     blocking: int | None = None,
+    leased: bool = False,
 ) -> dict:
     """The `stage_end` RPC's body, in a thread of the host agent: a refusal is `{refused: <the fact>}`. `seen` is a
     node session's worktree as its node read it; `root` is then the home's checkout of that repo. `tid` is the entry the
@@ -630,13 +644,28 @@ def call(
     an audit run's lease (`audit:<team>/<audit>`), whose outcomes `stage_audit_end` takes. `session` and `spent` are the
     caller's record fields and the reader of its spend, for an entry's row's `run` alone (§4.9c): an audit's and a job's
     rows carry none. `findings` and `blocking` are a review's counts (§4.9c *A review counts its findings*), checked
-    here before any route, so an entry's, a job's and an audit's call refuse them alike."""
+    here before any route, so an entry's, a job's and an audit's call refuse them alike. `leased`: the caller holds a
+    live lease on `tid`, as the host agent read its claims (`_lease_holder`'s reading), for *run it again* (§4.9c act
+    5)."""
 
     store = StageStore(root)
     try:
         with store.locked():  # the flow's copy and the record read in the span of the end's write (§4.9c)
             return _call(
-                store, root, directory, team, tid, caller, outcome, reason, seen, session, spent, findings, blocking
+                store,
+                root,
+                directory,
+                team,
+                tid,
+                caller,
+                outcome,
+                reason,
+                seen,
+                session,
+                spent,
+                findings,
+                blocking,
+                leased,
             )
     except StateMoved as e:
         return {"refused": f"{e}: run `ao stage end` again"}
@@ -658,6 +687,7 @@ def _call(
     spent: Callable[[], Any] | None,
     findings: int | None,
     blocking: int | None,
+    leased: bool = False,
 ) -> dict:
     from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
 
@@ -672,6 +702,7 @@ def _call(
             team=team,
             given=lambda: _given(Path(root)),
             line=lambda text: _home_line(Path(root), text),
+            leased=leased,
         )
     text = store.flow(team) if team else None
     if text is None:
@@ -693,6 +724,7 @@ def _call(
             stage_job_tick.home_line(Path(root)),
             board=stage_job_end.board_dir(root),
             review_counts=found,
+            leased=leased,
         )
     return end(
         store,
@@ -707,6 +739,7 @@ def _call(
         session=session,
         spent=spent,
         review_counts=found,
+        leased=leased,
     )
 
 

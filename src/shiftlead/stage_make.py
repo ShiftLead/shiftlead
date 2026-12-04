@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -32,6 +33,7 @@ from shiftlead.stage_acts import Act, Reading, choose, closed_expired
 from shiftlead.stage_end import ARCHIVE, _apply, _stage_or_none, destination
 from shiftlead.stage_start import Work
 from shiftlead.stagerecord import (
+    ANY,
     HOME,
     HOME_ROWS,
     StageStore,
@@ -543,20 +545,29 @@ def offer(
     team: str,
     spent: Callable[[str], Any] | None = None,
     version: tuple[str, str] | None = None,
+    copy: str | None | object = ANY,
+    look: Callable[[], str | None] | None = None,
 ) -> Made:
     """Act 5: a fresh session of the stage holds the entry, with its claim, and the record says so. `start` returns the
-    holder's address or None; `claim` returns why it was refused or None. The lock is held throughout, so an entry is
-    never offered twice. A session whose claim or record could not be written is named in `Made.end` for the caller to
-    end, and the next pass offers afresh. `team` is the team whose flow `doc` is, written on a new record. `spent` reads
-    a session id's `models` sums, kept in the record's `spent_before` under the holder's bare id, so the row that ends
-    it counts only its own run (§4.9c *Each holder leaves a `run`*); none, or one that raises, drops the id's value.
-    `version` is the flow's canonical text and its hash (`stagerecord.flow_version`), written as the record's
-    `flow_hash`, the text kept under `flows/versions/` in the same commit where the branch keeps none for it; None
-    writes `flow_hash` null and keeps nothing (§4.9c *The flow's content hash*)."""
+    holder's address or None; `claim` returns why it was refused or None. **The repo's lock is not held while the
+    session is created** (§4.9c act 5, TD-2587): under it the offer is chosen; it is let go, the session is created and
+    takes its claim; it is taken again for the second look, and the record is written only where the record has the
+    content the offer read (or is absent, as then), the team's copy of its flow is `copy` (what the team's turn left;
+    `ANY` reads none) and `look` (the flow pick, the flow as read now, the team's started mark and the entry in the
+    ledger, against what the pass read) finds nothing moved. Else nothing is written and the new session is named in
+    `Made.end`, with `moved`, so it is ended and the next pass chooses again. A session whose claim or record could not
+    be written is named in `Made.end` for the caller to end, and the next pass offers afresh. `team` is the team whose
+    flow `doc` is, written on a new record. `spent` reads a session id's `models` sums, kept in the record's
+    `spent_before` under the holder's bare id, so the row that ends it counts only its own run (§4.9c *Each holder
+    leaves a `run`*); none, or one that raises, drops the id's value. `version` is the flow's canonical text and its
+    hash (`stagerecord.flow_version`), written as the record's `flow_hash`, the text kept under `flows/versions/` in
+    the same commit where the branch keeps none for it; None writes `flow_hash` null and keeps nothing (§4.9c *The
+    flow's content hash*)."""
     with store.locked():
         record = store.entry(tid)
         if act.name != "offer" or choose(record, s) != act:
             return Made(False, "the record moved since it was read")
+        was = deepcopy(record)  # the content the second look compares
         name = doc.get("name")
         first = record is None or bool(record.get("closed_at"))
         reopened = record is not None and first  # its closed record is copied in the offer's commit (§4.9c)
@@ -572,13 +583,17 @@ def offer(
         if key is None or not name:
             return Made(False, "the flow has no stage that takes this entry")
         came, answer = _came(record, key) if record is not None and not first else (None, None)
-        holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
-        if holder is None:
-            return Made(False, "no session was started")
-        sums = _spent_at_offer(spent, holder, tid)
-        try:
-            if refused := claim(holder, tid):
-                return Made(False, f"the claim was refused: {refused}", end=holder)
+    # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
+    holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
+    if holder is None:
+        return Made(False, "no session was started")
+    sums = _spent_at_offer(spent, holder, tid)
+    try:
+        if refused := claim(holder, tid):
+            return Made(False, f"the claim was refused: {refused}", end=holder)
+        with store.locked():  # the second look: each reading has the content the offer read, else nothing is written
+            if moved := _second_look(store, store.entry(tid) != was, team, copy, look):
+                return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)
             if record is None or first:
                 record = {**new_record(tid, str(name), key, team=team, holder=holder), "branch": branch, "pr": pr}
             else:  # a count a loss left stands, so the next loss is the second
@@ -594,11 +609,31 @@ def offer(
             if version is not None and store.version(version[1]) is None:
                 kept[store.version_path(version[1])] = version[0]
             store.put_entry(record, f"offered at {key} to {holder}", also=kept)
-        except StateMoved:  # no refusal: the started session is ended and the act chosen again (§4.9c)
-            return Made(False, MOVED, end=holder, moved=True)
-        except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
-            return Made(False, f"the offer did not finish: {e}", end=holder)
-        return Made(True)
+    except StateMoved:  # no refusal: the started session is ended and the act chosen again (§4.9c)
+        return Made(False, MOVED, end=holder, moved=True)
+    except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
+        return Made(False, f"the offer did not finish: {e}", end=holder)
+    return Made(True)
+
+
+CREATE_MOVED = "what the offer read moved while its session was created; nothing was written, and it is chosen again"
+
+
+def _second_look(
+    store: StageStore,
+    record_moved: bool,
+    team: str | None,
+    copy: str | None | object,
+    look: Callable[[], str | None] | None,
+) -> str | None:
+    """What moved while an offer's session was created (§4.9c act 5), under the repo's lock: its record, the team's
+    copy of its flow (against `copy`, what the team's turn left; `ANY` reads none) or what `look` reads again (the flow
+    pick, the flow as read now, and for an entry its team's started mark and its ledger entry). None: nothing did."""
+    if record_moved:
+        return "its record moved"
+    if copy is not ANY and team and store.flow(team) != copy:
+        return f"team {team}'s copy of its flow moved"
+    return look() if look is not None else None
 
 
 def _spent_now(spent: Callable[[str], Any] | None, holder: Any, tid: str) -> Any:

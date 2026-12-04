@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Collection, Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -35,7 +36,7 @@ from sessionorc import gitinfo
 from sessionorc.models import Session
 from shiftlead import flow3, stage_audit, stage_size
 from shiftlead.stage_audit import AuditAct, AuditReading
-from shiftlead.stage_make import MOVED, Made
+from shiftlead.stage_make import CREATE_MOVED, MOVED, Made
 from shiftlead.stage_read import holder_on
 from shiftlead.stage_size import Limits, Room
 from shiftlead.stagerecord import StageStore, StateError, StateMoved
@@ -50,13 +51,16 @@ class AuditReach:
     """How an audit's act reaches the world. `start(team, audit, base, came)` starts the run's session and returns its
     address, or None; `claim(holder, ref)` writes the holder's claim on the run's lease and returns why it was refused,
     or None; `end(holder)` ends a session; `head()` is the default branch's head (None: not read); `merged_since(base)`
-    the pull requests merged since `base` (None: not read)."""
+    the pull requests merged since `base` (None: not read); `look(team)`, a start's second look once its session is
+    created, says what moved of the team's flow pick, its flow as read now and its copy of its flow, or None (§4.9c
+    act 5); None reads none."""
 
     start: Callable[[str, str, str | None, str | None], str | None]
     claim: Callable[[str, str], str | None]
     end: Callable[[str], None]
     head: Callable[[], str | None]
     merged_since: Callable[[str], int | None]
+    look: Callable[[str], str | None] | None = None
 
 
 @dataclass(frozen=True)
@@ -148,10 +152,21 @@ def reading_on(
 
 
 def _offer(
-    store: StageStore, team: str, key: str, run: Mapping[str, Any] | None, act: AuditAct, f: AuditFacts, r: AuditReach
+    store: StageStore,
+    team: str,
+    key: str,
+    run: Mapping[str, Any] | None,
+    act: AuditAct,
+    f: AuditFacts,
+    r: AuditReach,
+    was: Mapping[str, Any] | None,
 ) -> Made:
-    """A start or an offer again: a session holds the run, with its claim, and the record says so. A session whose
-    claim or record could not be written is named for the caller to end; the next pass offers afresh."""
+    """A start or an offer again: a session holds the run, with its claim, and the record says so. Called with the
+    repo's lock let go (§4.9c act 5): once the session is created and claimed, the lock is taken again and the run is
+    written only where its record still has the content `run` the act read (or is absent, as then) and the reach's
+    second look finds nothing moved; else nothing is written and the session is named, with `moved`, for the caller
+    to end. A session whose claim or record could not be written is named for the caller to end; the next pass offers
+    afresh."""
     if run is None or act.name == "start":
         base = r.head()
         if not base:
@@ -167,12 +182,16 @@ def _offer(
     try:
         if refused := r.claim(holder, stage_audit.lease_ref(team, key)):
             return Made(False, f"the claim was refused: {refused}", end=holder)
-        record = (
-            stage_audit.started(holder, str(base), f.now)
-            if run is None or act.name == "start"
-            else stage_audit.again(run, holder, act)
-        )
-        store.put_audit(team, key, record)
+        with store.locked():  # the second look (§4.9c act 5)
+            moved = "its run record moved" if store.audit(team, key) != was else None
+            if moved or (r.look is not None and (moved := r.look(team))):
+                return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)
+            record = (
+                stage_audit.started(holder, str(base), f.now)
+                if run is None or act.name == "start"
+                else stage_audit.again(run, holder, act)
+            )
+            store.put_audit(team, key, record)
     except StateMoved:  # no refusal: the started session is ended and the run chosen again (§4.9c)
         return Made(False, MOVED, end=holder, moved=True)
     except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
@@ -194,7 +213,8 @@ def make(
 ) -> Made:
     """Write `act` on the audit `key` of `team`, if a fresh read under the lock still chooses it and names the holder
     `was` that `s` read. A holder still running (silent, or its lease lapsed) is ended before anything starts, since
-    the run's session takes the same name; one already gone is not ended again."""
+    the run's session takes the same name; one already gone is not ended again. A start's session is created with the
+    lock let go (§4.9c act 5), the holder ended before it is let go."""
     with store.locked():
         run = store.audit(team, key)
         held = str(run.get("holder") or "") if run else ""
@@ -213,9 +233,11 @@ def make(
         if act.name == "rest":
             store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now))
             return Made(True)
-        if act.name in ("start", "offer-again"):
-            return _offer(store, team, key, None if act.name == "start" else run, act, f, reach)
-        return Made(False, f"{act.name} is no audit's act")
+        if act.name not in ("start", "offer-again"):
+            return Made(False, f"{act.name} is no audit's act")
+        was = deepcopy(run)
+    # the lock is let go while the session is created (§4.9c act 5)
+    return _offer(store, team, key, None if act.name == "start" else run, act, f, reach, was)
 
 
 def step(
