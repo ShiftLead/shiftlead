@@ -7047,6 +7047,7 @@ class TickMixin:
                             tallies["scratch"],
                             dry=dry,
                             deadline=deadline,
+                            size_live=True,  # `keep_alive` walks the pools alone, so a live twin is sized here
                         )
                     for root in roots:  # §4.6 *A live seat's rebuildable copies*, part 3
                         kept += scratch_mod.release(

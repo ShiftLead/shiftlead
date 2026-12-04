@@ -2815,7 +2815,8 @@ class HostAgent(
         else a new one, an `unattended` run's under `seat_root` where set (*Temporary space is a pool of its
         own*, TD-2082). A carried path in a pool that cannot be used fails only a run that belongs in that
         pool; any other gets a new directory in its own. Either way it gets its `copies` link to a twin under
-        `copies_root` where it has none (*A seat's copies lie on disk*, TD-2626), which never fails the run. Off the
+        `copies_root`, the twin made again where it is gone and a link to another root dropped (*A seat's copies lie
+        on disk*, TD-2626), which never fails the run. Off the
         loop: it touches the disk."""
         root, seat, home = _scratch_root(), _seat_root(), paths.home()
         pool = seat if unattended and seat else root
@@ -2833,7 +2834,7 @@ class HostAgent(
         except (scratch_mod.ScratchError, OSError) as e:
             raise RpcError(f"no scratch directory for the run: {e}") from None
         copies = _copies_root()
-        linked = copies and scratch_mod.link_copies(path, copies, record, home)
+        linked = scratch_mod.link_copies(path, copies, record, home)  # off: drops a link to a root left behind
         if copies and not linked and not os.path.lexists(os.path.join(path, scratch_mod.COPIES_DIR)):
             log.warning("no copies link for %s under copies_root %r", path, copies)
         return path

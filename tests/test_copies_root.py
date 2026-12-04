@@ -9,12 +9,13 @@ import importlib.util
 import os
 import threading
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from conftest import park_ticks
 
-from sessionorc import hosts, paths, scratch
+from sessionorc import diskbook, hosts, paths, scratch
 from sessionorc.agent import HostAgent
 from sessionorc.models import Session
 from shiftlead.ui import settings_page
@@ -243,3 +244,78 @@ def test_look_home_puts_a_scratch_home_under_the_runs_copies_and_its_sessions_ro
     finally:
         sroot.rmdir()
     assert lh.sessions_root(Path("/tmp/aolook-1")) is None
+
+
+@pytest.mark.unit
+def test_a_kept_scratch_whose_twin_went_gets_its_twin_again(roots):
+    """Review of #5357, finding 1: the hourly pass weighs a scratch and its twin apart, so a scratch kept for its git
+    work can outlive its twin, its `copies` link left dangling; a restart or a Resume that keeps it makes the twin
+    again, so `$SHIFTLEAD_SCRATCH/copies/<name>` is usable."""
+    root, copies, home = roots
+    path = Path(_run())
+    twin = scratch.twin_of(path, copies)
+    scratch._remove(twin)  # the twin sweep took it, the scratch kept
+    link = path / scratch.COPIES_DIR
+    assert link.is_symlink() and not link.exists()
+    assert _run(str(path)) == str(path)
+    assert os.readlink(link) == str(twin / scratch.COPIES_DIR) and link.is_dir()
+    assert scratch.owner(twin) == {"id": "ao-x", "home": str(home)}
+    (link / "review").mkdir()
+    assert scratch._copies(path) == twin / scratch.COPIES_DIR
+    # a twin there that is another record's is never used: the link goes, so the seat makes a real copies/
+    scratch.write_owner(twin, "ao-other", home)
+    assert _run(str(path)) == str(path) and not os.path.lexists(link)
+
+
+@pytest.mark.unit
+def test_a_link_to_a_root_left_behind_is_dropped_and_a_link_not_made_here_is_kept(roots, short):
+    """Review of #5357, finding 4: once `copies_root` moves, a kept scratch's link follows the new root; once it is
+    `''`, the link goes and the seat's copies stay in scratch. A link of another shape is never touched."""
+    root, copies, home = roots
+    path = Path(_run())
+    link = path / scratch.COPIES_DIR
+    moved = short / "d"
+    (home / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n  copies_root: {moved}\n")
+    assert _run(str(path)) == str(path)
+    assert os.readlink(link) == str(scratch.twin_of(path, moved) / scratch.COPIES_DIR)
+    (home / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n  copies_root: ''\n")
+    assert _run(str(path)) == str(path) and not os.path.lexists(link)
+    mine = short / "mine"
+    mine.mkdir()
+    os.symlink(mine, link)  # a seat's own link: not the host agent's shape
+    (home / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n  copies_root: {copies}\n")
+    assert _run(str(path)) == str(path) and os.readlink(link) == str(mine)
+
+
+@pytest.mark.integration
+async def test_the_hourly_pass_sizes_a_live_twin_and_takes_twins_by_their_runs_records(
+    agent, short, tmp_path, monkeypatch
+):
+    """Review of #5357, findings 2 and 3, through `_prune_rules`' own wiring: a live run's twin is sized, so the
+    reading is not *partial*; the twin sweep's `live_now` keeps the twin of a run the snapshot read as ended but the
+    records now hold live; an ended run's twin goes with its scratch."""
+    await park_ticks(agent)
+    sroot, croot = short / "r", short / "c"
+    monkeypatch.setattr(hosts, "DEFAULT_SCRATCH_ROOT", str(sroot))
+    monkeypatch.setattr(hosts, "DEFAULT_COPIES_ROOT", str(croot))
+    one = await agent.rpc_create(name="a", dir=str(tmp_path), adapter="shell")
+    two = await agent.rpc_create(name="b", dir=str(tmp_path), adapter="shell")
+    try:
+        p1, p2 = Path(agent.sessions[one["id"]].scratch), Path(agent.sessions[two["id"]].scratch)
+        (p1 / scratch.COPIES_DIR / "review").mkdir()
+        (p1 / scratch.COPIES_DIR / "review" / "a.py").write_bytes(b"x" * 5000)
+        gone = Path(scratch.make(sroot, "ao-gone-3", paths.home()))
+        scratch.link_copies(gone, croot, "ao-gone-3", paths.home())
+        t1, t2, t3 = (scratch.twin_of(p, croot) for p in (p1, p2, gone))
+        assert t3.is_dir()
+        old = time.time() - 48 * 3600
+        named = {str(p1): (one["id"], None), str(p2): (two["id"], old), str(gone): ("ao-gone-3", old)}
+        live = {one["id"]: str(p1), two["id"]: str(p2)}
+        got = agent._prune_runs(datetime.now(UTC), set(), set(), live, named)["scratch"]
+        assert not got["partial"]
+        assert got["held"] >= diskbook.size_of(t1) + diskbook.size_of(p1)
+        assert {"path": str(t2), "why": "live record"} in got["kept"]  # the lambda read the records again
+        assert t1.is_dir() and t2.is_dir() and not t3.exists() and not gone.exists()
+    finally:
+        for rid in (one["id"], two["id"]):
+            await agent.rpc_kill(rid)

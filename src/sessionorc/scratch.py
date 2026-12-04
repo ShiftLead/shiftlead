@@ -635,6 +635,7 @@ def sweep(
     dry: bool = False,
     deadline: float | None = None,
     stop: Callable[[], bool] | None = None,
+    size_live: bool = False,
 ) -> list[tuple[str, str]]:
     """The hourly sweep's scratch rule for directories no live record holds (§4.6 *The disk sweep*). `named` maps
     a directory to the record naming it in the snapshot and when that record ended (None: live). A directory
@@ -649,7 +650,8 @@ def sweep(
     directory it would remove counted as gone in `tally`; past `deadline` (monotonic) it stops, the tally *partial*
     (a dry run's, §4.6 *The sweep's reading*, TD-1946). `stop` is the pressure pass's rule 2 (§4.6 *The pressure
     pass*): directories go longest-ended first, its answer is read before each, and a test run's fixture repos are
-    not weighed as git work."""
+    not weighed as git work. `size_live` measures a live record's directory each pass, where `keep_alive` walks none
+    (the twin sweep's, §4.6 *A seat's copies lie on disk*)."""
     import logging
     import shutil
 
@@ -700,7 +702,11 @@ def sweep(
                 tally.list(path)
             if rid is not None:
                 if ended is None or now_s - ended < keep_hours * 3600:
-                    _measure_once(weigh, path, ended is None)
+                    if ended is None and size_live:  # a twin: no `keep_alive` walk sizes it (TD-2626)
+                        if weigh is not None:
+                            weigh.measure(path, deadline=diskbook.deadline())
+                    else:
+                        _measure_once(weigh, path, ended is None)
                     continue
             elif now_s - _newest_write(path, now_s) < UNNAMED_AFTER_S:
                 _measure_once(weigh, path, False)
@@ -1119,36 +1125,68 @@ def twin_of(scratch_path: str | Path, copies_root: str | Path) -> Path:
     return parent(copies_root) / Path(scratch_path).name
 
 
+def _own_link(seat: Path, link: Path) -> str | None:
+    """The target of a seat's `copies` where it is a link of the host agent's own shape, whatever root it names:
+    absolute, normalised, `<root>/shiftlead-<uid>/<the seat's token>/copies`; None for a directory, nothing, or any
+    other link (§4.6 *A seat's copies lie on disk*, TD-2626)."""
+    try:
+        if not stat.S_ISLNK(link.lstat().st_mode):
+            return None
+        target = os.readlink(link)
+    except OSError:
+        return None
+    t = Path(target)
+    if not t.is_absolute() or os.path.normpath(target) != target or t.name != COPIES_DIR:
+        return None
+    if t.parent.name != seat.name or t.parent.parent.name != f"shiftlead-{os.getuid()}":
+        return None
+    return target
+
+
 def link_copies(scratch_path: str | Path, copies_root: str | Path, record: str, home: str | Path) -> str | None:
     """Give a run's scratch its `copies` link to a twin on disk (§4.6 *A seat's copies lie on disk*, TD-2626): the
     twin `0700` with the scratch's `owner.json` and an empty `copies/`, then `$SHIFTLEAD_SCRATCH/copies` a symlink
-    to it. A `copies` already there, a link or a directory, is left as it is; a twin there whose `owner.json` names
-    another record or home is never used. Returns the twin's `copies/`, or None where nothing was linked (no
-    `copies_root`, or one that cannot be used): a failure never fails the run, whose seat then makes a real
-    `copies/` itself."""
-    if not copies_root:
+    to it. A real `copies/`, or a link of any shape but the host agent's own, is left as it is. The host agent's own
+    link is kept where it names this `copies_root`'s twin, which is made again where it is gone (the hourly pass
+    weighs a twin and its scratch apart, so a kept scratch can outlive its twin); one naming another root, or any
+    while `copies_root` is off, is dropped first, so new copies land by the current rule. A twin there whose
+    `owner.json` names another record or home is never used. Returns the twin's `copies/`, or None where nothing is
+    linked (no `copies_root`, or one that cannot be used): a failure never fails the run, and drops the host agent's
+    own link, so its seat can make a real `copies/` itself."""
+    seat = Path(scratch_path)
+    link = seat / COPIES_DIR
+    own = _own_link(seat, link)
+    if own is None and os.path.lexists(link):
         return None
-    link = Path(scratch_path) / COPIES_DIR
-    if os.path.lexists(link):
+    if own is not None and (not copies_root or own != str(twin_of(seat, copies_root) / COPIES_DIR)):
+        with contextlib.suppress(OSError):
+            os.unlink(link)
+        own = None
+    if not copies_root:
         return None
     try:
         p = ensure_parent(copies_root)
-        twin = p / Path(scratch_path).name
+        twin = p / seat.name
         try:
             twin.mkdir(mode=0o700)
             write_owner(twin, record, home)
         except FileExistsError:
             st = twin.lstat()
             if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
-                return None
-            got = owner(twin)
-            if got != {"id": record, "home": str(home)}:
-                return None
+                raise ScratchError(f"{twin} is not a directory of this uid") from None
+            if owner(twin) != {"id": record, "home": str(home)}:
+                raise ScratchError(f"{twin} is another record's") from None
         target = twin / COPIES_DIR
         with contextlib.suppress(FileExistsError):
             target.mkdir(mode=0o700)
-        os.symlink(target, link)
+        if not stat.S_ISDIR(target.lstat().st_mode):
+            raise ScratchError(f"{target} is not a directory")
+        if own is None:
+            os.symlink(target, link)
     except (ScratchError, OSError):
+        if own is not None:
+            with contextlib.suppress(OSError):
+                os.unlink(link)
         return None
     return str(target)
 
