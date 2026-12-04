@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-job-pr-5206",
  "branch": "lift/TD-905/until-2026-12-04",
  "pr": 5206,
  "entered_at": "2026-12-04T00:56:39Z",
@@ -15,7 +15,7 @@
   "review:ship": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
