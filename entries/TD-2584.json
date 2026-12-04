@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2584",
+ "holder": null,
  "branch": "build-td-2584",
  "pr": 5363,
  "entered_at": "2026-12-04T23:54:11Z",
@@ -14,7 +14,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "ec367eb506c542189e136ad2e3fb97cb89ea221f",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ec367eb506c542189e136ad2e3fb97cb89ea221f",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +415,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T23:54:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at ec367eb50: ready. The held path's change (src/sessionorc/agent_settings.py, the person-only settings answer gains switched_hosts: each switched team's teams.<team>.host, '' where none) is seven lines that add a key and change no other, read by uiconf only after the cut-over, and test_settle_pages holds it. The pages' readers do what \u00a74.9d and the \u00a74.5a row now say: chips, the Queue's team per repo, the Repo page, board rows, the start-on-work press and the picker read the switched teams, the pages' org unchanged. 98 tests pass in a clone (switched-defs, settle, repo page, inbox ledger, queue start, the doc-bound suites); the live settings' six teams name hosts that compare with this host's name (five kmaster, cm-grind on contractmatch, which the press refuses into the form as designed). Not blocking, both the review's, confirmed in the code: (1) the press and teams_for_form fall back to a defined team's file host where its setting names none, while the home's pass reads setting-or-local (stage_seats), and no test holds the fallback; no live team is defined in a file, so nothing reads it today. (2) the picker's 'its checkout there' holds only where org.checkouts has it: Org.checkout reads org.checkouts alone, which org_here fills from this host's registry and a defined placed team's, so a settings-only team on a node gets dirs [].",
+   "by": "ao-shiftlead-protected-read-td-2584",
+   "to": "merge",
+   "head": "ec367eb506c542189e136ad2e3fb97cb89ea221f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2584",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T23:54:42Z",
+    "ended": "2026-12-04T23:56:39Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 715758,
+      "cache_write": 90252,
+      "input": 18,
+      "output": 5978,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2831
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T23:56:39Z"
   }
  ],
  "intent": null,
@@ -444,5 +490,10 @@
   "ao-shiftlead-protected-read-td-2584": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ec367eb506c542189e136ad2e3fb97cb89ea221f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
