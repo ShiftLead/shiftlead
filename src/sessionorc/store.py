@@ -20,7 +20,7 @@ from typing import Any
 
 from sessionorc import paths
 from sessionorc import stuck as stuck_mod
-from sessionorc.models import MailEntry, Session
+from sessionorc.models import MailEntry, Session, now_iso
 
 
 def _read_umask() -> int:
@@ -154,7 +154,7 @@ class SessionStore:
         p = self.path(session_id)
         if not p.is_file():
             return None
-        return Session.from_dict(json.loads(p.read_text(encoding="utf-8")))
+        return self._seeded(json.loads(p.read_text(encoding="utf-8")))
 
     def load_all(self) -> dict[str, Session]:
         """Every record. One that is there and will not load is set aside, never skipped (TD-2597): skipped, a
@@ -162,13 +162,25 @@ class SessionStore:
         out: dict[str, Session] = {}
         for p in sorted(self.root.glob("*.json")):
             try:
-                s = Session.from_dict(json.loads(p.read_text(encoding="utf-8")))
+                s = self._seeded(json.loads(p.read_text(encoding="utf-8")))
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 if p.is_file():  # a half-written or foreign file never takes the agent down, and is kept
                     self.set_aside.append(set_aside(p))
                 continue
             out[s.id] = s
         return out
+
+    def _seeded(self, raw: dict[str, Any]) -> Session:
+        """A stored record, its `last_read_at` seeded once where the file has no such key at all — written before
+        the build that writes it on every record (design §4.10 *What survives a restart and a dropped link*,
+        TD-2592): the load's time, saved, so the doorbell's run is forgotten once and no seat is held for rings
+        from before the build. A key that is there, null included, is kept as it stands."""
+        s = Session.from_dict(raw)
+        if "last_read_at" not in raw:
+            s.last_read_at = now_iso()
+            with contextlib.suppress(OSError):  # unsaved, it is seeded again at the next load: never set aside for it
+                self.save(s)
+        return s
 
     def save(self, session: Session, *, sync: bool = False) -> None:
         """`sync` where the save lands, moves or marks mail (design §4.10 *A save is on disk before it is answered*)."""

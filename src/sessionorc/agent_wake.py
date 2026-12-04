@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import secrets
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -146,8 +147,10 @@ class WakeMixin:
     def _ring_doorbells(self) -> None:
         """Each tick: start a ring for every session the doorbell may ring. A ring is its own task,
         since a submit takes seconds and the tick must not wait on it; one per session at a time.
-        One ring per idle stretch; a failed one is tried once more in the same stretch, then
-        recorded, and nothing more is typed until the session's state next changes.
+        One ring per idle stretch; a failed one is tried once more in the same stretch, then recorded,
+        and tried again one try at a time every `DOORBELL_RETRY` after the home's own last try while the
+        stretch lasts (§4.10 *What survives a restart and a dropped link*, TD-2592) — a restart, which
+        forgets that time, tries at once.
 
         A node's record is rung by the same decision through its node (§4.4a *The doorbell rings a node's
         session through its node*, TD-1079): every record in the graph whose link is up, each keyed by its
@@ -169,10 +172,26 @@ class WakeMixin:
                 bell = None
             if not s.unread() or self._bell_blocked(s, now):
                 continue
-            if bell is not None and (bell["rung"] or bell["failures"] >= DOORBELL_TRIES):
+            if bell is not None and (bell["rung"] or not self._bell_due(bell)):
                 continue
             ring = self._ring(s.id, retry=bell is not None) if here else self._ring_node(s, retry=bell is not None)
             self._ringing[addr] = asyncio.create_task(ring)
+
+    @staticmethod
+    def _bell_due(bell: dict[str, Any]) -> bool:
+        """A bell of this stretch that has not rung may be tried now: its second try, or — both tries failed —
+        once `DOORBELL_RETRY` has passed since the home's own last try (§4.10, TD-2592)."""
+        if bell["failures"] < DOORBELL_TRIES:
+            return True
+        return time.monotonic() - bell["tried"] >= agent_common.DOORBELL_RETRY
+
+    def _bell_for(self, addr: str, stretch: Any) -> dict[str, Any]:
+        """This stretch's bell, kept from a try that was made (typed or failed), its try's time stamped."""
+        bell = self._bells.get(addr)
+        if bell is None or bell["rev"] != stretch:
+            bell = self._bells[addr] = {"rev": stretch, "rung": False, "failures": 0, "tried": 0.0}
+        bell["tried"] = time.monotonic()
+        return bell
 
     async def _ring(self, sid: str, *, retry: bool) -> None:
         try:
@@ -184,14 +203,13 @@ class WakeMixin:
 
     async def _ring_once(self, sid: str, *, retry: bool) -> None:
         """One ring: the composer must read empty — a person's half-typed words would otherwise be
-        submitted with the line appended — then the wake decision (the budget, and mail no wake has
-        covered or a ring answered with nothing read, TD-1488), then the fixed line through `_type`. A
-        retry was decided and charged by the first try, so it takes no second decision; it rings
-        only into an empty composer, since a stuck first try may have left the line there. All of
-        it holds the pane's typing lock, and a pane a `send` is typing into is left to the next
-        tick: read before that send's paste shows, the composer is empty, and a ring decided then
-        would paste into the middle of it — one submitted line, and mail the watermark had already
-        passed, so it was never rung again (TD-094)."""
+        submitted with the line appended — then the weigh (the hold, the budget, mail no wake has
+        covered or a ring again, §4.10 *A ring counts once it is typed*, TD-2592), then the fixed line
+        through `_type`, and only then the commit. Every try weighs again, a retry too, since a failed
+        try charged nothing; a retry rings only into an empty composer, since a stuck earlier try may
+        have left the line there. All of it holds the pane's typing lock, and a pane a `send` is typing
+        into is left to the next tick: read before that send's paste shows, the composer is empty, and a
+        ring decided then would paste into the middle of it (TD-094)."""
         s = self.sessions.get(sid)
         if s is None:
             return
@@ -212,35 +230,30 @@ class WakeMixin:
         composer = adapter.composer(tail)
         if composer is None or (composer and not retry):
             return  # a dialog, or someone's words: wait for the next tick
-        if retry:
-            bell = self._bells[sid]
-            if composer:  # the first try's own line is still there: nothing more is typed
-                self._bell_failed(s, bell, "prompt-stuck: the line is still in the composer")
-                return
-        elif self._decide_wake(s, member_change=False, via="doorbell", again=self._ring_again(s, sid)) is None:
-            return  # nothing new since the last wake, or the budget is spent: the mail waits
-        else:
-            # only a decided ring has a stretch to keep: an undecided tick is taken again next tick,
-            # which is how a refilled budget rings for mail that landed while it was spent
-            bell = self._bells[sid] = {"rev": rev, "rung": False, "failures": 0}
-            if await self._cache_restart(s, datetime.now(UTC)):
-                # a lapsed cache (§4.10, TD-467): the restart is the ring — the wake decided and charged, nothing
-                # typed and no ring to judge at a Stop. The replay's create scrubs this bell and the new record is
-                # a new stretch, its wakes and watermark carried; the mark holds only if the replay failed
-                bell["rung"] = True
-                await self._push_changes()
-                return
-        # judged at its turn's Stop (TD-347); set before typing, since the tool's UserPromptSubmit can
-        # land before the submit confirmation does
-        self._rang[sid] = {"count": s.unread(), "turned": False}
+        if composer:  # a retry: an earlier try's own line is still there, and nothing more is typed
+            self._bell_failed(s, self._bell_for(sid, rev), "prompt-stuck: the line is still in the composer")
+            return
+        weighed = self._weigh_ring(s)
+        if weighed is None:
+            return  # nothing new and no ring again, the budget spent, or held: the mail waits, no bell kept
+        bell = self._bell_for(sid, rev)
+        # a lapsed cache (§4.10, TD-467): the restart is the ring — its wake committed at the restart, before the
+        # replay, counted in the run like any ring, and nothing typed. The replay's create scrubs this bell and the
+        # new record is a new stretch, its wakes and watermark carried; the mark holds only if the replay failed
+        if await self._cache_restart(s, datetime.now(UTC), before_replay=lambda: self._commit_ring(s, weighed)):
+            bell["rung"] = True
+            await self._push_changes()
+            return
         try:
             await self._type(sid, adapter, mail.unread_line(s.unread()))  # the lock is held already
         except Exception as e:  # noqa: BLE001 — `prompt-stuck`, or tmux refusing the paste: both a failed ring
-            self._rang.pop(sid, None)
-            if s.id in self.sessions:
+            if self.sessions.get(sid) is s:
                 self._bell_failed(s, bell, str(e) or type(e).__name__)
             return
         bell["rung"] = True
+        if self.sessions.get(sid) is not s:
+            return  # forgotten, or its name taken by a new record, while it typed
+        self._commit_ring(s, weighed)  # typed: the wake, its charge and the watermark (§4.10, TD-2592)
         if s.doorbell_failed:
             s.doorbell_failed = None
             self._save(s)
@@ -258,41 +271,35 @@ class WakeMixin:
             self._ringing.pop(addr, None)
 
     async def _ring_node_once(self, s: Session, addr: str, *, retry: bool) -> None:
-        """One ring of a node's record, decided here and typed there. The budget and the watermark (or an unread ring to
-        repeat, TD-1488) are checked first and charged nothing; the `ring` act carries the line built here, the record's
-        `since` and a fresh token; the decision is recorded on `typed` alone. `busy` keeps no bell and is looked at
-        again next tick; `typed` and `failed` keep the bell for the stretch, a failure retried once (the node writes
-        `doorbell_failed` when the retry fails); no verdict is nothing at all."""
-        fresh, again = mail.undecided_mail(s), self._ring_again(s, addr)
-        if not (fresh or again) or (
-            not any(e.uncharged for e in fresh) and mail.wake_budget_spent(s, datetime.now(UTC))
-        ):
-            return  # nothing new since the last wake and no unread ring to repeat, or the budget is spent
-        since, token = s.since, secrets.token_hex(6)
-        self._rang.pop(addr, None)  # a new ring: a judgement still pending for an older one drops uncounted
-        dispatched = datetime.now(UTC).replace(microsecond=0)  # `read_at` is whole seconds: the window favours a read
-        act = {"id": s.id, "retry": retry, "since": since, "line": mail.unread_line(s.unread()), "token": token}
+        """One ring of a node's record, weighed here and typed there, in the home's two halves (§4.10 *A ring
+        counts once it is typed*, TD-2592): the weigh just before the `ring` act — its time the act's dispatch —
+        writing nothing but a hold; the commit on `typed` alone. `busy` keeps no bell and is looked at again next
+        tick; `typed` and `failed` keep the bell for the stretch, a failure retried once (the node writes
+        `doorbell_failed` when the retry fails) and then every `DOORBELL_RETRY`; no verdict is nothing at all."""
+        weighed = self._weigh_ring(s)
+        if weighed is None:
+            return  # nothing new and no ring again, the budget spent, or held
+        since = s.since
+        act = {"id": s.id, "retry": retry, "since": since, "line": mail.unread_line(s.unread())}
         verdict = await self._route_ring(s.host, act)
         if verdict is None or verdict == "busy" or self._graph().get(addr) is not s:
             return  # no verdict, or the next tick looks again: nothing charged, nothing kept
-        bell = self._bells.get(addr)
-        if bell is None or bell["rev"] != since:
-            bell = self._bells[addr] = {"rev": since, "rung": False, "failures": 0}
+        bell = self._bell_for(addr, since)
         if verdict == "failed":
             bell["failures"] += 1
             log.warning("doorbell for %s did not submit (%d of %d)", addr, bell["failures"], DOORBELL_TRIES)
             return
-        self._decide_wake(s, member_change=False, via="doorbell", again=again)  # as decided before the await
+        self._commit_ring(s, weighed)
         bell["rung"] = True
-        self._rang[addr] = {"token": token, "dispatched": dispatched}  # judged from the report bringing its Stop
         await self._push_changes()
 
     async def _ring_here(self, p: dict[str, Any]) -> dict[str, Any]:
-        """The home's `ring` act, on the node that holds the pane (§4.4a, TD-1079): `{id, retry, since, line,
-        token}`. `busy` when the state moved since the home's copy (`since`), a send is typing, a dialog is
-        up or the composer holds words; on a retry those words are the first try's line, which is `failed`
-        (*prompt-stuck*). The line is the home's, typed verbatim — only ever the unread line. `ring_seen`
-        is written before typing, since the tool's prompt hook can land before the submit confirmation."""
+        """The home's `ring` act, on the node that holds the pane (§4.4a, TD-1079): `{id, retry, since, line}`
+        (a `token` from an older home is ignored). `busy` when the state moved since the home's copy (`since`),
+        a send is typing, a dialog is up or the composer holds words; on a retry those words are an earlier
+        try's line, which is `failed` (*prompt-stuck*). The line is the home's, typed verbatim — only ever the
+        unread line. The node records nothing of the ring but `doorbell_failed`: the home judges it from its
+        own record (§4.10, TD-2592)."""
         line = str(p.get("line") or "")
         if line != mail.unread_line(int("".join(c for c in line if c.isdigit()) or 0)):
             raise RpcError("a ring types the unread line and nothing else")
@@ -320,59 +327,26 @@ class WakeMixin:
         composer = reader(tail)
         if composer is None or (composer and not retry):
             return "busy"  # a dialog, or someone's words
-        if composer:  # the first try's own line is still there: nothing more is typed
+        if composer:  # an earlier try's own line is still there: nothing more is typed
             return self._ring_here_failed(s, "prompt-stuck: the line is still in the composer", retry=retry)
-        was, s.ring_seen = s.ring_seen, {"token": str(p.get("token") or ""), "at": now_iso()}
         try:
             await self._type(sid, adapter, line)  # the lock is held already
         except Exception as e:  # noqa: BLE001 — `prompt-stuck`, or tmux refusing the paste: both a failed ring
             if self.sessions.get(sid) is not s:
                 return "failed"
-            s.ring_seen = was
             return self._ring_here_failed(s, str(e) or type(e).__name__, retry=retry)
-        s.doorbell_failed = None
-        self._save(s)
-        await self._push_changes()
+        if s.doorbell_failed:
+            s.doorbell_failed = None
+            self._save(s)
+            await self._push_changes()
         return "typed"
 
     def _ring_here_failed(self, s: Session, error: str, *, retry: bool) -> str:
-        log.warning("doorbell for %s did not submit (%s): %s", s.id, "the retry" if retry else "the first try", error)
+        log.warning("doorbell for %s did not submit (%s): %s", s.id, "a retry" if retry else "the first try", error)
         if retry:
             s.doorbell_failed = {"at": now_iso(), "error": error}
             self._save(s)
         return "failed"
-
-    @staticmethod
-    def _stamp_ring_seen(s: Session, event: dict[str, Any]) -> None:
-        """On the node, a rung record's hooks stamp its `ring_seen`: `turned` at the next prompt, `stopped`
-        at the Stop after it — the fields the home judges the ring from, since it hears no hook (TD-1079)."""
-        seen = s.ring_seen
-        if not seen or seen.get("stopped"):
-            return
-        if event.get("prompt"):
-            if not seen.get("turned"):
-                s.ring_seen = {**seen, "turned": now_iso()}
-        elif event.get("state") == "idle" and seen.get("turned"):
-            s.ring_seen = {**seen, "stopped": now_iso()}
-
-    def _judge_ring_seen(self, addr: str, s: Session) -> None:
-        """A node's report, judged against the home's ring of that record (TD-1079), as `_bell_answered`
-        judges one host's: once, when a report first brings the Stop's stamp, on this home's clock — an
-        entry of its mailbox read between the ring's dispatch and now ends the run. A `ring_seen` of
-        another token (a newer ring, or lost to a node restart) drops the pending judgement uncounted."""
-        rang = self._rang.get(addr)
-        if rang is None:
-            return
-        seen = s.ring_seen or {}
-        if seen.get("token") != rang["token"]:
-            del self._rang[addr]
-            return
-        if not (seen.get("turned") and seen.get("stopped")):
-            return
-        del self._rang[addr]
-        now = datetime.now(UTC)
-        read = any(e.read_at and rang["dispatched"] <= _parse(e.read_at) <= now for e in s.inbox)
-        self._ring_judged(s, addr, read=read)
 
     # -- the brief typed at the composer (design §4.1 *No prose in the argv*, TD-339) ------------------
 
@@ -545,12 +519,10 @@ class WakeMixin:
             s.doorbell_failed = {"at": now_iso(), "error": error}
             self._save(s)
 
-    def _decide_wake(
-        self, s: Session, *, member_change: bool, via: str = "wait", again: bool = False
-    ) -> dict[str, Any] | None:
-        """The one wake decision (design §4.10), taken when `s` is reachable — blocked in `wait`
-        here; step 7's doorbell calls it at a hook-confirmed `idle`. Looks at the unread mail past
-        the `mail_decided` watermark:
+    def _decide_wake(self, s: Session, *, member_change: bool, via: str = "wait") -> dict[str, Any] | None:
+        """The wake decision a `wait` takes (design §4.10), when `s` is blocked in it here: weighed and
+        recorded at once, since the reply is the wake. The doorbell weighs and commits in two halves instead
+        (`_weigh_ring`, `_commit_ring`). Looks at the unread mail past the `mail_decided` watermark:
 
         - none, or `s` is a person's session (never woken by mail) → None, nothing recorded;
         - a member's change is waking it anyway → a **free** wake: recorded `charged: False`,
@@ -563,16 +535,13 @@ class WakeMixin:
         - the budget holds → one unit spent however many entries it covers, `charged: True`,
           watermark advanced;
         - the budget is spent → None: the mail has landed, nothing wakes, **the watermark stays**,
-          so the same mail is still undecided when the window refills;
-        - nothing past the watermark, but `again` — the doorbell's last ring was answered by a turn that
-          read none of its mail (TD-1488) → the same mail is rung again, charged like any ring,
-          `covered: 0`, the watermark where it was.
+          so the same mail is still undecided when the window refills.
 
         Returns the decision as recorded, plus the `entries` it covered."""
         if not mail.mail_wakes(s):
             return None
         fresh = mail.undecided_mail(s)
-        if not fresh and not again:
+        if not fresh:
             return None
         now = datetime.now(UTC)
         free = member_change or any(e.uncharged for e in fresh)
@@ -586,54 +555,64 @@ class WakeMixin:
             "via": via,
         }
         s.wakes = (s.wakes + [decision])[-mail.WAKES_KEEP :]
-        if fresh:
-            s.mail_decided = {"id": fresh[-1].id, "at": fresh[-1].at}
+        s.mail_decided = {"id": fresh[-1].id, "at": fresh[-1].at}
         self._save(s)
         return {**decision, "entries": fresh}
 
-    def _bell_answered(self, s: Session, event: dict[str, Any]) -> None:
-        """A rung session's hook, judged against the ring (design §4.10 *A ring is answered by a read,
-        or the bell stops*, TD-347). The ring's turn starts with its prompt (`UserPromptSubmit`); at
-        that turn's `Stop` — the next hook `idle` — an unread count no lower than the ring's is one
-        more unread ring, a lower one ends the run. `DOORBELL_HELD` in a row set `doorbell_held`."""
-        if self.mode == "node":
-            self._stamp_ring_seen(s, event)  # the home judges this node's rings from its report (TD-1079)
-            return
-        rang = self._rang.get(s.id)
-        if rang is None:
-            return
-        if event.get("prompt"):
-            rang["turned"] = True
-            return
-        if event.get("state") != "idle" or not rang["turned"]:
-            return
-        del self._rang[s.id]
-        self._ring_judged(s, s.id, read=s.unread() < rang["count"])
+    def _weigh_ring(self, s: Session) -> dict[str, Any] | None:
+        """The doorbell's weigh (design §4.10 *A ring counts once it is typed*, TD-2592), for the home's ring and
+        a node's alike: the hold first, then the budget, the mail past the `mail_decided` watermark, a ring
+        again. It writes nothing but the hold — `doorbell_held`, saved, once `DOORBELL_HELD` doorbell wakes stand
+        later than the record's last read and last refill — and returns None there and wherever nothing is to
+        ring; otherwise the weigh: its time `at`, the `fresh` entries it covers (none for a ring again), and
+        whether it is `free` (a lapsed steer's note among them)."""
+        if not mail.mail_wakes(s):
+            return None
+        now = datetime.now(UTC)
+        run = mail.doorbell_run(s)
+        if len(run) >= mail.DOORBELL_HELD:
+            if not s.doorbell_held:
+                s.doorbell_held = {"at": now_iso(), "rings": len(run)}
+                log.info("%s: doorbell held after %d rings with nothing read", self._address(s), len(run))
+                self._save(s)
+            return None
+        fresh = mail.undecided_mail(s)
+        if not fresh and not mail.ring_again_due(s):
+            return None
+        free = any(e.uncharged for e in fresh)
+        if not free and mail.wake_budget_spent(s, now):
+            return None
+        return {"at": now, "fresh": fresh, "free": free}
 
-    def _ring_judged(self, s: Session, key: str, *, read: bool) -> None:
-        """A ring's turn ended: a read ends the run; nothing read is one more unread ring, and
-        `DOORBELL_HELD` in a row set `doorbell_held`. `key` is the record's address."""
-        if read:
-            self._unread_rings.pop(key, None)  # it read: the run ends
-            return
-        run = self._unread_rings[key] = self._unread_rings.get(key, 0) + 1
-        if run >= mail.DOORBELL_HELD and not s.doorbell_held:
-            s.doorbell_held = {"at": now_iso(), "rings": run}
-            log.info("%s: doorbell held after %d rings answered with nothing read", key, run)
-
-    def _ring_again(self, s: Session, key: str) -> bool:
-        """The doorbell's last ring was answered by a turn that read none of its mail, and the bell is not
-        held: the same mail is rung again in the next idle stretch, though no new mail has risen past the
-        watermark (design §4.10, TD-1488). Without it a turn whose read failed — a tool's permission
-        check refusing `ao inbox` — left its mail covered and unrung until new mail landed, hours later.
-        `DOORBELL_HELD` unread rings in a row still hold the bell."""
-        return self._unread_rings.get(key, 0) > 0 and not s.doorbell_held
+    def _commit_ring(self, s: Session, weighed: dict[str, Any]) -> bool:
+        """The doorbell's commit, once the line is typed (or a lapsed cache's restart taken): the wake stamped
+        with the weigh's time, its charge, and the watermark moved to the weigh's last covered entry, never
+        past it, so mail that landed while the line typed is left for the next ring (§4.10 *The commit's two
+        cases*, TD-2592). A weigh covering new mail records nothing where a `wait` has since moved the
+        watermark to or past that entry; a ring again records nothing where a read or a refill has come after
+        the weigh's time. True when a wake was recorded."""
+        at, fresh = weighed["at"], weighed["fresh"]
+        if fresh and mail.decided_through(s, fresh[-1]):
+            return False  # a `wait` took this mail while the line typed: charged once, by it
+        if not fresh and not mail.after_read_and_refill(s, at):
+            return False  # read, or refilled, while the line typed: the ring again was answered
+        decision = {
+            "at": at.isoformat(timespec="microseconds"),
+            "cause": "mail",
+            "charged": not weighed["free"],
+            "covered": len(fresh),
+            "via": "doorbell",
+        }
+        s.wakes = (s.wakes + [decision])[-mail.WAKES_KEEP :]  # out of time order beside a `wait`'s: read by time
+        if fresh:
+            s.mail_decided = {"id": fresh[-1].id, "at": fresh[-1].at}
+        self._save(s)
+        return True
 
     def _bell_cleared(self, s: Session) -> bool:
-        """A read, or a person's act toward it, ends the run and lifts `doorbell_held` (TD-347).
-        True when the record changed, for the caller to save."""
-        self._rang.pop(self._address(s), None)
-        self._unread_rings.pop(self._address(s), None)
+        """A read, or a person's act toward it, lifts `doorbell_held` (TD-347); the run itself ends by the
+        `last_read_at` or `wake_refilled_at` the caller writes. True when the record changed, for the caller
+        to save."""
         if not s.doorbell_held:
             return False
         s.doorbell_held = None
