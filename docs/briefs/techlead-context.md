@@ -39,14 +39,17 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
 - **The host agent** (§4.4, `src/sessionorc/agent.py`): one per host, the only thing that
   creates, kills or types into an `ao-*` tmux session (§9 invariant 1). It serves RPCs on a unix
   socket, ticks, keeps each session's **record** (`src/sessionorc/models.py`) and its run log.
-  **It starts nothing new by itself and does not read `org.yml`**: a start is a person's act or
-  a controller's, or a person's standing word — `teams.<team>.on_work: start` (§6 rule 8), under
-  which the home starts a wound-down team whose lanes gained work by replaying its members' launch
-  records; a team start at a usage window's reset (§6 *Schedule*) and a session's start time
-  (§6 *Start time*) are built. **A restart is not a start** (§6 *Keeping
-  a team running*): for a *supervised* session its tick restarts a crash, carries out a wanted
-  restart and fills a seat, each by replaying the session's launch record, and sends one fixed
-  nudge to a member idle with work open.
+  **What starts a session depends on what it is, and nothing reads `org.yml` for it.** A stage's
+  session and an audit's run are started by the home's tick, when an entry is ready for a stage or an
+  audit's clock comes, and only while the team is started and not held by the usage gate (§4.9c
+  *The home acts only where no session will*); a team is started by a person's Start or
+  `ao team start`, or by its schedule at a usage window's reset, and since the cut-over nothing else
+  starts it, work appearing included (§4.9d *When it runs*). The built-in seats — you among them —
+  and the director are filled by the tick when work waits for them (§6 rule 3, as §4.9e *What decides
+  which shape runs* keeps it); any other session is a person's act or a controller's. **A restart is
+  not a start, and §6 rules 1 to 5 never act on a stage's or an audit's session** (§4.9e): one that
+  exits or goes quiet is §4.9c's *Lost* or *Silent*, offered again once by the home and then sent to
+  the person, never restarted as a crash.
 - **Home and nodes** (§4.4a): one host is the **home** and owns the org's graph, intent and mail
   (§9 invariant 15); other hosts — a laptop, a devcontainer — are **nodes** that own what they
   observe (state, tail, alarms) and forward the rest over a link. Which RPC is served where is
@@ -113,11 +116,14 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
 - **One agent per directory** (§9 invariant 2): every unattended session works in its own
   worktree under `.claude/worktrees/<name>`; the first session in the checkout is the **anchor**
   and only the anchor promotes the live install.
-- **A run ends by the session's own word** (§4.9a; §9 invariant 14): `ao progress none --why` — I
-  searched and there is nothing I may pick — or `ao progress restart --why` — my run is over and
-  my lane is not. *Declared, never inferred*: a summary on a screen is not a declaration, quiet
-  is not empty, and an exit without a word is a crash, which the host agent's tick restarts
-  inside a ceiling (three of one session in two hours, then the person's Inbox; §6 rule 1).
+- **How a run ends depends on what the session is.** A stage's session and an audit's run end by
+  **`ao stage end <outcome>`** (§4.9c *An outcome is the session's word, checked*): the home checks
+  the outcome against the facts and refuses one they contradict; its `ao progress restart` is refused,
+  *a stage's session ends its stage*, and an exit or a quiet holder without an outcome is §4.9c's
+  *Lost* or *Silent*, never a crash restart (§4.9e). A built-in seat makes no ending declaration
+  (below). Only a session outside a flow that still holds a run of its own ends it by its own word
+  (§4.9a; §9 invariant 14): `ao progress none --why` or `ao progress restart --why`; quiet is not
+  empty, and §6 rule 1 restarts such a session's exit without a word inside a ceiling.
 - **A techlead's seat is empty or filled, never finished** (§4.9b): it makes no ending
   declaration; the tick fills it when a question waits (`seat_due`, from `asks_waiting`) with its
   mail kept, and closes it once it sits idle with nothing due (§6 rule 3).

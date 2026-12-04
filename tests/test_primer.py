@@ -62,3 +62,23 @@ def test_the_primer_points_at_where_teams_and_held_paths_are_defined_today():
     assert "every session is" not in text.lower(), "audits, jobs and seats hold no stage"
     assert "`only-when: protected-files`" in text, "`held:` alone decides no read; the flow's stages do"
     assert "What is the repo's: `held:`" in section("4.9c"), "the heading the primer cites has moved"
+
+
+def test_the_primer_says_what_starts_and_ends_a_stage_session_today():
+    """TD-2504: after the cut-over the home's tick starts a stage's session (§4.9c) and nothing
+    starts a team on work appearing (§4.9d *When it runs*); a stage's session ends by `ao stage end`,
+    with rules 1 to 5 never acting on it (§4.9e). The primer points there and cites no `on_work`."""
+    text = " ".join(_text().split())
+    assert "on_work" not in text, "the primer cites the first shape's on-work start"
+    assert "starts nothing new by itself" not in text
+    assert "A stage's session and an audit's run are started by the home's tick" in text
+    assert "(§4.9c *The home acts only where no session will*)" in text
+    assert "(§4.9d *When it runs*)" in text
+    assert "§6 rules 1 to 5 never act on a stage's or an audit's session** (§4.9e)" in text
+    assert "**`ao stage end <outcome>`** (§4.9c *An outcome is the session's word, checked*)" in text
+    assert "*Lost* or *Silent*" in text
+    flows, switch, teams = section("4.9c"), section("4.9e"), section("4.9d")
+    assert "**The home acts only where no session will.**" in flows, "the paragraph the primer cites has moved"
+    assert "**An outcome is the session's word, checked.**" in flows, "the paragraph the primer cites has moved"
+    assert "#### When it runs" in teams, "the heading the primer cites has moved"
+    assert "A stage's and an audit's session is ruled by §4.9c alone" in switch
