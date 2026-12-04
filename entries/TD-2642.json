@@ -2,22 +2,29 @@
  "id": "TD-2642",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2642",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2642",
  "pr": 5358,
- "entered_at": "2026-12-04T20:54:19Z",
+ "entered_at": "2026-12-04T20:58:51Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "20f1976b8dbf7739e5d00982aa95e53fc85475a8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T20:54:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 20f1976b8dbf; the three stage test files pass there (345). Ready: Done when is met for a typed, unsubmitted brief, and the uncounted restart is bounded to once a stage. Two non-blocking findings. (1) stage_read._never_took's 'work <= sent' drops the brief's own prompt hook: both stamps are whole seconds, and where that hook lands during _type, agent_wake.py:490 then overwrites first_prompt_sent_at with a later-or-equal time. So a session that did submit reads never_took until its first tool call or turn end; one lost in that window is rowed never-took and spends no offer. It is not ended as stuck there, since it reads working. No test covers the host agent's real stamp order. (2) stage_make.py:472: a second never-took in a stage at offers 2 now reaches the person from a live, idle, 10-minute-old holder, but the ask still says the sessions 'ended or went silent twice'.",
+   "by": "ao-shiftlead-review-td-2642",
+   "to": "protected-read",
+   "head": "20f1976b8dbf7739e5d00982aa95e53fc85475a8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2642",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T20:55:23Z",
+    "ended": "2026-12-04T20:58:51Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1653718,
+      "cache_write": 145681,
+      "input": 30,
+      "output": 16815,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0817
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:58:51Z"
   }
  ],
  "intent": null,
