@@ -2,18 +2,19 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2662",
+ "stage": "design",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T12:36:26Z",
+ "entered_at": "2026-12-04T12:42:31Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "81156169296ba2240bdbe97f27745cd31d57bb7e",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "81156169296ba2240bdbe97f27745cd31d57bb7e",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T12:36:26Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of PR #5300 at 81156169296ba2240bdbe97f27745cd31d57bb7e. Changes wanted: 4 findings, 2 blocking. The core is sound and I checked it against the code: backup_store takes a directory member and a nested file member, TRACKED_DIRS reaches the ignore lines and the commits, the cut-over marker is in settings.yml (carried), and a lost ids.json is covered by the counter on origin. No code or test was run. F1 (blocking) The tarball lies under the home it backs up. \u00a74.4a *When the home is lost* now says what the person wrote at the home is held by no replica, \"so these come back from the backup alone, and the backup carries every one of them\". backup_store writes to paths.backups_dir(), which is `<home>/backups/`, and the design names no other place. So in the section's own case, the directory or its disk lost, the tarball goes with it and the flows, roles, briefs, roster and answers do not come back; the nodes' replicas, on other machines, are then all that is left. This is the entry's own complaint (the design does not say they are lost with the home). Say that the tarball is under the home, so it covers a damaged or mistaken store and not a lost directory or disk, and that a copy off the machine is the person's, as the text already says of the git history. F2 (blocking) A team's started mark and the person's Wind down are lost in a restore, and the design does not say so. They live in `host.json` (\u00a74.9d *Started is a mark the home keeps*; teamstore.mark_started and mark_stopped), which BACKUP_MEMBERS and the new list leave out and no replica holds. *What the backup does not carry* lists the lost state as run logs, readings, the spend ledgers and push.json. After a restore every switched team reads as not started, and one the person wound down has no `stopped` record, so `_schedule_switched` (agent_tick.py) starts it at its schedule's next reset: the rule is \"not started and either has no stopped record or was stopped by its stop time\". The entry's Fix asks which other files under the home cannot be rebuilt; this is one, and its loss starts unattended sessions against the person's stop. Either the tarball takes `host.json` (and TD-2865 with it), or *Restoring* says the marks are lost and what the person does about a wound-down team that has a schedule. F3 (non-blocking) The switch-over's `journal.json` and its `before/` backup (switchover_move.journal_file, backup_dir) are under `switch-over/`, of which the tarball takes only `answers.yml`. A home restored after a window therefore has no `ao switch-over undo` (\u00a74.9e *Going back* puts back the backup's files and reads the journal). Name it among what is lost. F4 (non-blocking) The first read's three findings stand at this head, which is the commit it read, and I agree with each: \"Lost with the home's store and only that\" is contradicted by the text added after it, and the person inbox is in the tarball; *Restoring* leaves out that the grow-only fields merge (models._overlay, GROWS) and that a record superseded under its id is taken whole (_take_supersession, _take_records); and the new present-tense claims carry no *designed, not built*, TD-2865 mark while BACKUP_MEMBERS holds none of the new members.",
+   "by": "ao-shiftlead-second-read-td-2662",
+   "to": "design",
+   "head": "81156169296ba2240bdbe97f27745cd31d57bb7e",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T12:37:43Z",
+    "ended": "2026-12-04T12:42:31Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2451160,
+      "cache_write": 113122,
+      "input": 50,
+      "output": 17717,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7616
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T12:42:31Z"
   }
  ],
  "intent": null,
