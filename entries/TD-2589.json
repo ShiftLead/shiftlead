@@ -2,17 +2,18 @@
  "id": "TD-2589",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2589",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2589-queue-every",
  "pr": 5322,
- "entered_at": "2026-12-04T16:11:47Z",
+ "entered_at": "2026-12-04T16:18:38Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f1e2ba8e7a4bcb248d2ac0c3198244c46a8da73a",
+   "head": "d7298c24a8c1e19488ccae72b0b54143dca37541",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -185,6 +186,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T16:11:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d7298c24a. The gate, press, claim, inbox, repo-replaced, raise-retry and bare-event behaviour matches TD-2589's Done when; queue and rank tests pass (521), precheck green. One non-blocking finding: a reading held back for an unread archive (agent_tick.py _queue_pass, held=True) is not counted a success, so the tick reads the Queue every tick in that window; a code comment and a test say so, but design 4.4 'One owner' lists when the reading is derived without this case.",
+   "by": "ao-shiftlead-review-td-2589",
+   "to": "protected-read",
+   "head": "d7298c24a8c1e19488ccae72b0b54143dca37541",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2589",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T16:16:01Z",
+    "ended": "2026-12-04T16:18:38Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 508893,
+      "cache_write": 90886,
+      "input": 14,
+      "output": 7494,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5403
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 14869,
+      "cache_read": 1341178,
+      "cache_write": 118502,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.891
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T16:18:38Z"
   }
  ],
  "intent": null,
