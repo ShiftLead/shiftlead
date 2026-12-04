@@ -5,19 +5,20 @@
  "object": "5251",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
+ "stage": "build",
  "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
- "entered_at": "2026-12-04T13:14:51Z",
+ "entered_at": "2026-12-04T13:15:56Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:refused": 1
  },
- "moves": 4,
+ "moves": 5,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
@@ -76,12 +77,17 @@
    "to": "merge",
    "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
    "at": "2026-12-04T13:14:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "refused",
+   "reason": "the merge gate failed on gates",
+   "by": "home",
+   "to": "build",
+   "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
+   "at": "2026-12-04T13:15:56Z"
   }
  ],
  "closed_at": null,
- "merging": {
-  "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
-  "stage": "protected-read",
-  "outcome": "ship"
- }
+ "merging": null
 }
