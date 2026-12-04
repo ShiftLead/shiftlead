@@ -1162,7 +1162,7 @@ def ci_not_run_rows(spells: Mapping[str, Any] | None, now: datetime | None = Non
 def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
     """A stuck row's *<reason>* (§6 rule 13 *Stuck work*, §4.5a *Queue card / Inbox: stuck row*): rule 13's own words
     for `stalled`, `restart` (*waits on your Restart: <word>*, TD-1924), `idle`, `unfillable` (its `why` as is) and
-    `no_lane`; any other state the actor's `unanswered`
+    `no_lane`, and a decided line's job (`job`, TD-2539); any other state the actor's `unanswered`
     stamp, in `unanswered.words`' fixed words, its closing stop dropped (the row's sentence goes on)."""
     s = reason.get("state")
     if s == "stalled":
@@ -1179,7 +1179,21 @@ def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
         return "no lane takes it"
     if s == "team":
         return _stuck_team_words(reason, at)
+    if s == "job":
+        return _stuck_job_words(reason)
     return unanswered_mod.words({**reason, "name": reason.get("name") or name}, at).rstrip(".")
+
+
+def _stuck_job_words(reason: Mapping[str, Any]) -> str:
+    """A decided line's job after the cut-over (§4.9e *Rule 13*, TD-2539): why nobody holds it, in rule 13's words."""
+    why = reason.get("why")
+    if why == "no_team":
+        return f"no team of {reason.get('repo') or 'its repo'} is started"
+    if why == "cannot_run":
+        return str(reason.get("words") or "its built-in set cannot run board answers")
+    if why == "merging":
+        return "its pull request waits on the home's merge"
+    return "board answers has not started on it"
 
 
 def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:

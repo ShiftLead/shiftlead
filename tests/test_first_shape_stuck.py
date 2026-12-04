@@ -1,5 +1,6 @@
-"""After the switch-over's marker rule 13 reads no lane and no first-shape member, a team's schedule replays nobody and
-the page draws no *concluded* (design §4.9e *What decides which shape runs*, TD-2076); before it each runs as it did."""
+"""After the switch-over's marker rule 13 reads no lane and no first-shape member, and reads a decided line nobody
+holds against its job (TD-2539); a team's schedule replays nobody and the page draws no *concluded* (design §4.9e *What
+decides which shape runs*, TD-2076); before it each runs as it did."""
 
 from __future__ import annotations
 
@@ -148,3 +149,79 @@ async def test_an_open_ask_to_a_first_shape_seat_is_not_reported_after_the_marke
         agent.sessions[rv].builtin = builtin
         await agent._stuck_pass(datetime.now(UTC) + mail.STUCK_ASK_AFTER + timedelta(minutes=1))
         assert (f"ask:{mid}" in (agent._host_rec.get("stuck") or {})) is reported
+
+
+# after the cut-over a line nobody holds is read against its job (§4.9e *Rule 13*, TD-2539)
+
+
+def _job(agent, why: dict | None, graph: dict | None = None, opened: timedelta = timedelta(hours=3)):
+    _mark()
+    agent._read_cut_over()
+    if why is not None:
+        agent._board_waits = {"r": {"abcdef12": why}}
+    order = {"id": "board:abcdef12", "entry": {}}
+    return agent._stuck_order(graph or {}, {}, "/r", order, [], NOW - opened, NOW, repo="r")
+
+
+@pytest.mark.parametrize(
+    ("why", "reason"),
+    [
+        ({"why": "no_team"}, {"state": "job", "why": "no_team", "repo": "r"}),
+        (
+            {"why": "cannot_run", "words": "default cannot run board answers: x"},
+            {"state": "job", "why": "cannot_run", "words": "default cannot run board answers: x"},
+        ),
+        ({"why": "merging"}, {"state": "job", "why": "merging"}),
+        ({"why": "next"}, {"state": "job", "why": "next"}),
+    ],
+    ids=["no team started", "set cannot run", "merging", "not started"],
+)
+def test_a_line_nobody_holds_is_reported_with_its_jobs_reason(agent, why, reason):
+    got = _job(agent, why)
+    assert got is not None
+    assert got[0]["reason"] == reason and "actor" not in got[0]  # the reason is the job's, naming no session
+
+
+def test_a_line_whose_job_waits_on_the_person_or_no_pass_read_is_not_reported(agent):
+    assert _job(agent, {"why": "person"}) is None
+    assert _job(agent, None) is None  # no stage pass has read the repo yet
+
+
+def test_a_line_nobody_holds_is_not_reported_inside_the_wait(agent):
+    assert _job(agent, {"why": "no_team"}, opened=timedelta(minutes=30)) is None
+
+
+@pytest.mark.parametrize("why", ["held", "busy"])
+def test_a_line_waiting_on_a_job_session_reads_that_sessions_state(agent, why):
+    idle = _rec(id="ao-job", name="job-board-00000001", team=None, builtin=None)
+    got = _job(agent, {"why": why, "holder": "ao-job"}, {"ao-job": idle})
+    assert got is not None and got[0]["actor"]["id"] == "ao-job"
+
+
+def test_the_inbox_words_each_job_reason():
+    from shiftlead.ui.inbox import _stuck_reason
+
+    at = NOW
+    assert _stuck_reason({"state": "job", "why": "no_team", "repo": "r"}, "r", at) == "no team of r is started"
+    words = "default cannot run board answers: no login in its list offers sonnet"
+    assert _stuck_reason({"state": "job", "why": "cannot_run", "words": words}, "r", at) == words
+    assert _stuck_reason({"state": "job", "why": "merging"}, "r", at) == "its pull request waits on the home's merge"
+    assert _stuck_reason({"state": "job", "why": "next"}, "r", at) == "board answers has not started on it"
+
+
+async def test_the_stage_pass_keeps_each_repos_reading_for_rule_13(agent):
+    class Calls:
+        def __init__(self, waits):
+            self.waits = waits
+
+        def call(self, **_kw):
+            from shiftlead.stage_pass import RepoPass
+
+            return RepoPass(board_waits=self.waits)
+
+    await agent._stage_repo(Calls({"abcdef12": {"why": "no_team"}}), "/x/r", {})
+    assert agent._board_waits == {"r": {"abcdef12": {"why": "no_team"}}}
+    await agent._stage_repo(Calls(None), "/x/r", {})  # a pass whose jobs were not read keeps the last reading
+    assert agent._board_waits == {"r": {"abcdef12": {"why": "no_team"}}}
+    await agent._stage_repo(Calls({}), "/x/r", {})  # a pass that read none clears it
+    assert agent._board_waits == {"r": {}}

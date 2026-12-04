@@ -352,7 +352,8 @@ class StageMixin:
 
     async def _stage_repo(self, calls: Any, root: str, args: dict[str, Any]) -> None:
         """One repo's pass in a thread, then the person told once of each team whose flow newly fails its check, of
-        each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss."""
+        each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss. What
+        its jobs' pass read of each decided line's job is kept for rule 13 (`_board_waits`, by the root's name)."""
         try:
             pool = self.__dict__.get("_stage_pool")
             if pool is None:
@@ -361,6 +362,11 @@ class StageMixin:
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's pass
             log.exception("the stage pass of %s failed", root)
             return
+        waits = getattr(got, "board_waits", None)
+        if isinstance(waits, Mapping):  # rule 13's reading of the lines' jobs (§4.9e *Rule 13*, TD-2539)
+            self._board_waits[PurePath(root).name] = {
+                str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
+            }  # type: ignore[attr-defined]
         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
             try:
                 self._system_note(PERSON, told(team, problems), team=team)  # type: ignore[attr-defined]

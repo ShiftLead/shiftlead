@@ -125,6 +125,54 @@ def reach_for(
     )
 
 
+def board_waits(
+    records: Mapping[str, Mapping[str, Any]],
+    orders: Iterable[Mapping[str, Any]],
+    f: JobFacts,
+    *,
+    local: str,
+    cannot: Callable[[], str | None],
+) -> dict[str, dict[str, Any]]:
+    """What each open decided line's job waits on, for rule 13 (design §4.9e *Rule 13*, TD-2539), by the line's eight
+    hex digits: `{why: person}` for a record that waits on the person (not reported), `{why: held, holder}` for one
+    whose holder is named, `{why: merging}` for one that waits on the home's merge; for a line with no record, or one
+    with no holder that waits on nothing, the first of `{why: no_team}` (no team of the repo is started),
+    `{why: cannot_run, words}` (`cannot`, read only here: the set's *cannot run board answers* words, or None),
+    `{why: busy, holder}` (the seat's one running job session) and `{why: next}`. A holder is the graph's address:
+    the home's own bare, a node's `id@<node>`."""
+
+    def address(holder: str) -> str:
+        sid, at, node = holder.partition("@")
+        return sid if at and node == local else holder
+
+    seat = {str(k): r for k, r in records.items() if r.get("seat") == "board-answers" and not r.get("closed_at")}
+    busy = next((str(r["holder"]) for r in seat.values() if stage_job_pass.busy(r, f)), None)
+    said: list[str | None] = []
+    out: dict[str, dict[str, Any]] = {}
+    for o in orders:
+        oid = str(o.get("id") or "")
+        if not oid.startswith(workorders.PREFIX):
+            continue
+        line = oid[len(workorders.PREFIX) :]
+        r = seat.get(f"board-{line}") or {}
+        if r.get("waits") in ("person", "merging"):
+            out[line] = {"why": r["waits"]}
+        elif r.get("holder"):
+            out[line] = {"why": "held", "holder": address(str(r["holder"]))}
+        elif not f.started:
+            out[line] = {"why": "no_team"}
+        else:
+            if not said:
+                said.append(cannot())
+            if said[0]:
+                out[line] = {"why": "cannot_run", "words": said[0]}
+            elif busy:
+                out[line] = {"why": "busy", "holder": address(busy)}
+            else:
+                out[line] = {"why": "next"}
+    return out
+
+
 def run(
     store: StageStore,
     reach: JobReach,
@@ -142,11 +190,15 @@ def run(
     docs: Mapping[str, Mapping[str, Any]],
     may_start: bool,
     gate_land: tuple[Gate, Land] | None = None,
+    waits: dict[str, dict[str, Any]] | None = None,
+    cannot: Callable[[], str | None] = lambda: None,
 ) -> dict[str, tuple[JobStep, ...] | None]:
     """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
     records could not be read is None; with the stage records unread, neither seat's trigger can be told, so neither
-    runs."""
+    runs. `waits`, where given, is filled once the passes are done with what each open decided line's job waits on
+    (`board_waits`, `cannot` its *cannot run* words), from the records as the passes left them; records that cannot
+    be read then leave it empty."""
     rows = tuple(rows)
     orders, pr_orders = list(orders), list(pr_orders)
     try:
@@ -189,6 +241,11 @@ def run(
         for seat, steps in merges(store, rows, docs, gate_land, reach).items():
             if out.get(seat) is not None:
                 out[seat] = (*(out[seat] or ()), *steps)
+    if waits is not None:
+        try:
+            waits.update(board_waits(store.jobs(), orders, f, local=local, cannot=cannot))
+        except (StateError, ValueError):
+            log.exception("the job records could not be read for rule 13")
     return out
 
 

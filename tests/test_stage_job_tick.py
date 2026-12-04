@@ -293,3 +293,81 @@ def test_a_seat_whose_pass_failed_gets_no_merge_steps(store, monkeypatch):
     assert landed == [(4, "f" * 40)], "the merge still runs"
     assert got["unheld-pull-requests"] is None, "a seat whose pass failed stays None, its merge steps not added"
     assert got["board-answers"] is not None
+
+
+# rule 13's reading of each decided line's job (design §4.9e *Rule 13*, TD-2539)
+
+LINE = {"id": "board:1a2b3c4d"}
+
+
+def facts(**over: Any) -> Any:
+    from shiftlead.stage_job_pass import JobFacts
+
+    return JobFacts(
+        **{"now": NOW, "live": frozenset({"board-1a2b3c4d"}), "started": ("t",), "docs": {"t": FLOW}, **over}
+    )
+
+
+def rec(line: str = "1a2b3c4d", **over: Any) -> dict[str, Any]:
+    return {**stage_job.new_job("board-answers", line, "t", "2026-11-24"), **over}
+
+
+def waits(records: dict[str, Any], f: Any = None, cannot: Any = None, orders: Any = (LINE,)) -> dict[str, Any]:
+    asked: list[int] = []
+
+    def said() -> str | None:
+        asked.append(1)
+        return cannot
+
+    got = stage_job_tick.board_waits(records, orders, f or facts(), local="h", cannot=said)
+    return {"got": got, "asked": len(asked)}
+
+
+def test_a_line_with_no_record_and_no_started_team_waits_on_a_team():
+    got = waits({}, facts(started=()))
+    assert got == {"got": {"1a2b3c4d": {"why": "no_team"}}, "asked": 0}
+
+
+def test_a_line_whose_set_cannot_run_board_answers_says_so_in_the_pages_words():
+    words = "default cannot run board answers: no login in its list offers sonnet"
+    got = waits({}, cannot=words, orders=(LINE, {"id": "board:00000001"}, {"id": "TD-9"}))
+    assert got["got"] == {
+        "1a2b3c4d": {"why": "cannot_run", "words": words},
+        "00000001": {"why": "cannot_run", "words": words},
+    }
+    assert got["asked"] == 1  # the set is read once a pass, and only where a line needs it
+
+
+def test_a_line_waiting_behind_the_seats_running_job_names_that_session():
+    from sessionorc.models import Session
+
+    other = rec("00000001", holder="ao-job@h")
+    s = Session(id="ao-job", name="job-board-00000001", kind="agent", adapter="shell", dir="/r", state="working")
+    f = facts(sessions={"ao-job@h": s})
+    got = waits({"board-00000001": other}, f)["got"]
+    assert got == {"1a2b3c4d": {"why": "busy", "holder": "ao-job"}}  # the home's own, by its bare id
+
+
+def test_a_line_with_nothing_in_its_way_has_not_been_started():
+    assert waits({})["got"] == {"1a2b3c4d": {"why": "next"}}
+
+
+@pytest.mark.parametrize(
+    ("over", "expected"),
+    [
+        ({"waits": "person", "person_line": "aaaa0001"}, {"why": "person"}),
+        ({"waits": "merging"}, {"why": "merging"}),
+        ({"holder": "ao-x@node"}, {"why": "held", "holder": "ao-x@node"}),
+        ({"closed_at": "2026-11-25T00:00:00Z"}, {"why": "next"}),
+    ],
+    ids=["on the person", "merging", "held on a node", "closed: no record"],
+)
+def test_a_lines_record_says_what_its_job_waits_on(over, expected):
+    assert waits({"board-1a2b3c4d": rec(**over)}, facts(started=("t",)))["got"] == {"1a2b3c4d": expected}
+
+
+def test_the_run_fills_the_waits_from_the_records_the_passes_left(store):
+    made: list[str] = []
+    out: dict[str, Any] = {}
+    a_run(store, made, waits=out, started=[], may_start=False)
+    assert out == {"1a2b3c4d": {"why": "no_team"}}
