@@ -328,3 +328,65 @@ async def test_work_beside_the_steps_is_logged_when_it_fails_and_ends_with_the_r
     assert await wait_for(lambda: held.done(), timeout=3.0, step=0.01)
     assert held.cancelled()
     t.cancel()
+
+
+async def test_a_backlog_of_steps_yields_the_loop_between_them():
+    """A step that awaits only cached readings never yields, nor does a `get` with events waiting: the run yields
+    between steps, so a redraw of every record, or any backlog, never holds the UI's loop for the whole of it, the
+    terminals among it (review of PR #5230)."""
+    f, events, _, stepped = hub()
+    ((s, _, t),) = joined(f, 1)
+    run = f.run
+    assert await wait_for(lambda: run.state is not None, timeout=3.0, step=0.01)
+    ticks: list[int] = []
+    for n in range(200):
+        run.waiting.put({"event": "doing", "n": n})  # a backlog, each its own
+
+    async def ticker() -> None:
+        while len(stepped) < 200:
+            ticks.append(len(stepped))
+            await asyncio.sleep(0)
+
+    await asyncio.wait_for(ticker(), 5.0)
+    assert len(set(ticks)) > 100, "the loop ran nothing else while the backlog was stepped"
+    f.leave(s)
+    t.cancel()
+
+
+async def test_a_redraw_of_every_record_is_one_step_a_record_and_folds():
+    """`reading_moved(None)` waits as one redraw of every record; a record's own redraw folds with the next of the
+    same record, so a reading that moves twice before its step draws each record once."""
+    run = a_run()
+    run.reading_moved(None)
+    run.reading_moved(None)
+    run.reading_moved({"a"})
+    run.reading_moved({"a", "b"})
+    run.waiting.close()
+    got = []
+    while (ev := await run.waiting.get()) is not None:
+        got.append(ev)
+    assert got == [
+        {"event": "redraw", "ids": None},
+        {"event": "redraw", "ids": ["a"]},
+        {"event": "redraw", "ids": ["b"]},
+    ]
+
+
+async def test_a_settings_read_anywhere_that_moves_them_redraws_every_record(monkeypatch):
+    """The settings are read by more than the run — a page's request, the team save, the Settings page: any read
+    that changes what was last read tells every live run to redraw every record, and one that changes nothing, or
+    the first, tells none (review of PR #5230)."""
+    from shiftlead.ui import uiconf
+
+    run = a_run()
+    monkeypatch.setattr(fan_mod, "_RUNS", {run})
+    monkeypatch.setattr(uiconf, "_had", False)
+    monkeypatch.setattr(uiconf, "_read", {"person": {}, "migrate": [], "teams": {}, "switched": {}})
+    uiconf.set_read({"teams": {}})  # the first: nothing was drawn from one
+    uiconf.set_read({"teams": {}})  # the same
+    uiconf.set_read(None)  # the agent down keeps the last
+    assert not run.dirty.is_set() and not len(run.waiting)
+    uiconf.set_read({"teams": {"grind": {"until": "2099-01-01T00:00:00Z"}}})
+    assert run.dirty.is_set()
+    run.waiting.close()
+    assert await run.waiting.get() == {"event": "redraw", "ids": None}

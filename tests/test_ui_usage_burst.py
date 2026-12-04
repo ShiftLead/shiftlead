@@ -134,7 +134,7 @@ async def test_soon_runs_once_for_a_burst_and_once_more_for_a_call_during_the_ru
     # a run that ends cancels what is still waiting
     await events.put({"event": "usage"})
     run = f.run
-    assert await wait_for(lambda: run._soon_tasks, timeout=2.0, step=0.01)
+    assert await wait_for(lambda: run._beside, timeout=2.0, step=0.01)
     f.leave(s)
-    assert await wait_for(lambda: run.task.done() and not run._soon_tasks, timeout=2.0, step=0.01)
+    assert await wait_for(lambda: run.task.done() and not run._beside, timeout=2.0, step=0.01)
     assert ran == [0, 1]
