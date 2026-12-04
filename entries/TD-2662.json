@@ -2,19 +2,19 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2662",
+ "stage": "first-read",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T15:42:32Z",
+ "entered_at": "2026-12-04T18:42:08Z",
  "counts": {
-  "design:work-pushed": 3,
+  "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -355,6 +355,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T15:42:32Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "Third read answered at 0229486: F1 \u2014 \u00a74.4a When the home is lost says the replicas carry every home-owned field but the mailbox (inbox, outbox, threads, wakes, mail_decided, never sent by the intent push), and the mailbox comes back only as the tarball's day has it; the 'All but' exception is dropped. F2 \u2014 the synopsis says the record of what was typed into a session and when it was looked at merges. History line added; rebased on main; precheck green.",
+   "by": "ao-shiftlead-design-td-2662",
+   "to": "first-read",
+   "head": "022948679672a9c7904358052801a64adb310651",
+   "run": {
+    "session": "ao-shiftlead-design-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:43:12Z",
+    "ended": "2026-12-04T18:42:08Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2754318,
+      "cache_write": 63785,
+      "input": 80,
+      "output": 9084,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2431
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 242,
+      "output": 51093,
+      "cache_read": 10402722,
+      "cache_write": 266403,
+      "turns": 113,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.2346
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:42:08Z"
   }
  ],
  "intent": null,
