@@ -62,7 +62,7 @@ not mix:
   runs*, TD-1976): a lost or silent session is the home's to notice, a question the techlead's, and a
   permission prompt the director's or the **prompts seat**'s — a built-in seat, one per repo, written only
   where the org has no director. A **job** is what the two built-in seats *board answers* and *pull requests
-  nobody holds* run: one decided board line or one pull request, with a record and a holder as an entry in a
+  nobody holds* run: one decided board item or one pull request, with a record and a holder as an entry in a
   stage has.
 - **techlead** — the technical go-between of TD-075: a session that answers technical
   questions for a team's workers before they reach a person. Shown as *Tech Lead*. A team's
