@@ -2,17 +2,17 @@
  "id": "TD-2584",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2584",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2584",
  "pr": 5363,
- "entered_at": "2026-12-04T22:34:42Z",
+ "entered_at": "2026-12-04T22:38:48Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f0d3086371d9ea45318e34e5dc67e88ac0c4e313",
+   "head": "b74d1f44037cb29b7054d368ea4b9ca30a8f8b86",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T22:34:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b74d1f440. Chips and the Queue's team per repo work (checked against copies of the live org.yml, settings.yml and repos.json: all six switched teams resolve to their checkouts), but: (1) The start-on-work row, which TD-2584 names, still does not know a switched team, and the new text says no press reads one. /api/ledger/start (src/shiftlead/ui/app.py ~4402) calls repo_teams(org, host) without switched and has no cut-over guard. Reproduced: after the cut-over, with sam-grind only in settings.yml on repo samscrape, pressing Start session on TD-9 creates nothing and answers a New session form with 'no team services samscrape: pick one, or start the session with no team'. The live org defines no team, so every repo does this, under a Queue chip naming the team; New session's Team picker (teams_for_form, org_here) has none to pick either. So \u00a74.9d's new sentence 'after the cut-over no press reads a repo's team' is false, and the entry is archived Resolved against 'named where a repo's team is asked'. Either make that press (and its form words) know the switched team without defining it in the pages' org, or, if that wants a design answer, correct the sentence and the Resolved note and file the remaining reader as its own entry. (2) 'A test holds each reader changed' is not met: dropping uiconf.switched_teams() from Readings.ledger_view (app.py ~2044) leaves 168 tests passing (test_ui_switched_defs, repo_page, queue, inbox_ledger, teams), and so does dropping it from the Repo page's named (~2713). The edit in test_ui_repo_page.py only widens a stub's signature. Add a test through the Queue for a ledger row's team on a repo only a settings team holds, and one through /repo/<name> showing that team named.",
+   "by": "ao-shiftlead-review-td-2584",
+   "to": "build",
+   "head": "b74d1f44037cb29b7054d368ea4b9ca30a8f8b86",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2584",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T22:35:34Z",
+    "ended": "2026-12-04T22:38:48Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1812623,
+      "cache_write": 126660,
+      "input": 34,
+      "output": 12360,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9928
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 32,
+      "output": 18760,
+      "cache_read": 2111508,
+      "cache_write": 183628,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3445
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T22:38:48Z"
   }
  ],
  "intent": null,
