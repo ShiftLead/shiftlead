@@ -2,18 +2,19 @@
  "id": "TD-2537",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2537",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2537",
  "pr": 5262,
- "entered_at": "2026-12-04T07:30:36Z",
+ "entered_at": "2026-12-04T07:37:21Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 2,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "3bb1ea67a70ba585aa4abab0326a450a42442e92",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3bb1ea67a70ba585aa4abab0326a450a42442e92",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -308,6 +314,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:30:36Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3bb1ea67a. The refusals themselves hold: only an absent caller is the person (mail.is_person), the home's check in _forwarded and the node's in _dispatch refuse as \u00a74.4a says, the read exception is bounded to the node's own records, ao host up|rebuild refuse before anything is ended, and a provision writes the flag and restarts the agent on a changed config. One thing I would not ship with, five I would. BLOCKING (1) The home brings up a container entry that says neither, unasked, and takes it as carrying the person. \u00a74.4a as this PR writes it says a container entry \"must say which\", the choice \"made once, in the open\", and exempts only \"the home's own mending of a container it already runs\". The code does not make that distinction: agent_link._supervise_containers walks every container_nodes() entry whose link is down, containers.decide(None, ...) answers \"up\" for a container that never existed, and containers.act runs host_up whole, with no person_unsaid check; hosts.node_person then reads the entry as person: true. So a person who writes a new non-volatile container entry without the key never needs ao host up: the next tick brings it up as a node that carries them, which is the default the rule exists to stop. The PR's own tree shows it: tests/test_containers.py's container_home fixture has no person: key and test_the_home_brings_a_gone_container_back_and_says_so_on_the_card passes on it. Cure, either: the supervisor's \"up\" leaves an entry that says neither alone when the node was never provisioned (no node_dir/home/hosts.yml), saying so on the overlay, which keeps a live node such as contractmatch mending; or \u00a74.4a says plainly that the home brings any container entry up and that only the two commands ask. With a test. Not blocking: (2) TD-2839 (filed here, Medium) means a node can still make itself a person: it pushes a shell-shaped record and names it as caller, and as_person passes it. Until that is decided, \u00a74.4a's \"a node cannot grant itself a person\" and \u00a74.8a/\u00a79's \"the wall is a node that carries no person\" say more than the code does, and nothing in the design says so. (3) agent_serve._dispatch calls _no_person_socket outside the guard that wraps _identify (\"a bug in the check must never take the socket down\"). On a person: false node a classification that raises (_id_channel) drops the connection with no reply instead of a refusal. It fails closed; hooks and reads return before the channel is read. (4) Still stands from the review stage: on a person: false node under observe or off, a caller-less home-only read (repos, queue, shape, seats, doing_log, stage_show, pr_wait) passes _no_person_socket as a read before the pane rewrite, is forwarded with no caller and refused at the home with an alarm, so \"every never-gated read served\" is not true of those. (5) Still stands: whoami is answered inside _identify, before the new check, and _id_whoami says person: true for an outside connection whose every act is refused. (6) Still stands: only a YAML boolean counts. A quoted person: 'false' on a machine node's entry is read as carrying a person with no warning (the new test pins it: odd: {person: 'false'} is a person).",
+   "by": "ao-shiftlead-protected-read-td-2537",
+   "to": "build",
+   "head": "3bb1ea67a70ba585aa4abab0326a450a42442e92",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:31:56Z",
+    "ended": "2026-12-04T07:37:21Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3054898,
+      "cache_write": 177714,
+      "input": 42,
+      "output": 21486,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.3927
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:37:21Z"
   }
  ],
  "intent": null,
