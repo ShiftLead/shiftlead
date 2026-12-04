@@ -2,22 +2,29 @@
  "id": "TD-2521",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2521",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2521",
  "pr": 5254,
- "entered_at": "2026-12-04T05:33:58Z",
+ "entered_at": "2026-12-04T05:36:46Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a9a59f73f3bce297158cdf690cc7565ecd100bdf",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:33:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at a9a59f73f. The cut of docs/briefs/designer-ao-1.md meets the entry's Done when for a design stage, and every design section it cites resolves under the number cited. 5 findings, 2 blocking. F1 (blocking): TD-2348 can no longer be built as written, and only a Log line says so. Its Fix items 1 and 4 and its Done when still require the departure mark in designer-ao-1.md (\"twice in each designer brief\"), a round-ending clause there that says \"raises the end-of-rounds item again\", a test that both designer briefs hold `ledger.py archive TD-<round>`, and a green suite. This PR removes the sentences those attach to, and its new test forbids \"end-of-rounds item\" in that brief. A Go on its gate hands a grinder a contradiction. Fix: rewrite TD-2348's Fix and Done when (including the fixed-not-reviewed notes F49 and F51 that point at that brief) with `ledger.py edit`, leaving the package designer and grinder parts. F2 (blocking): the design still says in the present tense that this brief says things the PR removes. \u00a74.4 (4.4-host-agent.md about line 2592): the end-of-rounds item form \"is written so ... and so is this repo's designer brief's\". \u00a74.4 (about line 2611): a One more round or Hold files a Part-of entry \"in this repo (its designer brief, docs/briefs/designer-ao-1.md ...)\". \u00a74.9a *A design's answer* (about lines 569 and 586): unread fixes go into the builds \"as the repo's designer brief says\", and the designer runs the round \"as the repo's designer brief says\". \u00a74.9b *The fact-check* (*Who, and how long*, *A second model on trial*): the trial covers the designer's doc-only PRs, \"with the rule in the repo's own briefs\", and the author asks both seats. \u00a74.9c *The designer records its PR*, which the entry's Fix named to be read in this change, still describes bought-round and Hold PRs unmarked (the new first-shape mark covers only the two paragraphs before it). Fix: reword or mark each as the first shape's, or as no longer the designer's under a flow, with the history line. F3 (minor): the brief is not only a design stage's. roles.designer.brief is the repo part of every composed designer session (Role.compose with no supplement: `ao new --role designer`, the New session form's role), there on top of designer.md and with no stage. Such a session now reads \"the stage brief around it\", \"never merge\" and \"your run ends with ao stage end, nothing else\", and holds no stage to end, so it has no way to land. Say what applies when no stage is held; the new .shiftlead.yml comment names only the stage use. F4 (minor): \"you run no review of your own\" collides with \u00a74.9c *The merge gate under a flow*: where a design stage can reach merge with no review stage, the home adds the independent review and its cadence-review comment \"whatever brief the stage picks\", and the repo part is said to win over the rest. No built-in flow has that route for design, so only a custom flow hits it (the review row would then fail). Add \"unless your stage's own text asks for one\". F5 (minor): the new test checks only that each cited italic name is bold somewhere in some design file, not under the cited section number, so a wrong section number passes it.",
+   "by": "ao-shiftlead-review-td-2521",
+   "to": "build",
+   "head": "a9a59f73f3bce297158cdf690cc7565ecd100bdf",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2521",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:34:14Z",
+    "ended": "2026-12-04T05:36:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1266482,
+      "cache_write": 117793,
+      "input": 26,
+      "output": 15554,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8801
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:36:46Z"
   }
  ],
  "intent": null,
