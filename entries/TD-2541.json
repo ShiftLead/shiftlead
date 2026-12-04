@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2541",
+ "holder": null,
  "branch": "build-td-2541",
  "pr": 5348,
  "entered_at": "2026-12-04T19:32:48Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "7fbb1935419384c8ee6873400c997ea52f9c886a",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "7fbb1935419384c8ee6873400c997ea52f9c886a",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:32:48Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 7fbb1935: ready. Read src/sessionorc (the held path) against design \u00a74.10 *What survives a restart and a dropped link* and TD-2541's Done when. The fp is taken from the call as sent, before any default; the fold runs for a session only, at the top of rpc_msg and again after _record_repo, with no await from there to the landing; _msg saves addressees and copies, then the person inbox, then marks and closes, the sender's outbox copy last, and nothing mutates a saved record afterwards without its own save; each of the three moves gives the moved copy a new id, saves the target, closes the original, then saves the sender. No internal _msg caller folds; the msg RPC's only session client is ao msg, which reads a repeat's reply with .get; the outbox keeps an unclosed entry 12 hours, past the 600 s window. cadence/precheck is green on this head. Two non-blocking findings. (1) Done when asks that a different --for, --team, verdict or outcome lands twice; tests/test_mail_fold.py shows those only as a different send_fp (unit), and lands only a different text and reply_to twice, so the PR body's \"a test for each item\" holds by inference for those four. (2) Confirmed in code (mail.py message gate, \"its question \u2026 is still open\"): an ask on the question-seat edge killed between the seat's save and the sender's is refused on retry, not landed; nothing is lost or doubled, but the design's \"lands the retry again\" and the test file's docstring do not allow for it and no test covers it. The review stage's other two notes (a scaled seat's read_when key on a repeat; rpc_msg's docstring saying \"open\" for \"not closed\") also stand as non-blocking.",
+   "by": "ao-shiftlead-protected-read-td-2541",
+   "to": "merge",
+   "head": "7fbb1935419384c8ee6873400c997ea52f9c886a",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2541",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:34:02Z",
+    "ended": "2026-12-04T19:38:42Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2008236,
+      "cache_write": 171266,
+      "input": 32,
+      "output": 14654,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6604
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:38:42Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-2541": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7fbb1935419384c8ee6873400c997ea52f9c886a",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
