@@ -2,17 +2,18 @@
  "id": "TD-2521",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2521",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2521",
  "pr": 5254,
- "entered_at": "2026-12-04T05:55:59Z",
+ "entered_at": "2026-12-04T06:00:43Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "a9a59f73f3bce297158cdf690cc7565ecd100bdf",
+   "head": "185b35811e3496626bf324f9de20e94919320c1d",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:55:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 185b35811. The entry's Done when is met: the repo's design stage rules ask for no review rounds, no merge and no end other than ao stage end, and the cited design sections resolve under their numbers. The five findings of the first read are addressed. 424 tests pass in the brief-reading and doc-bound files I ran; the one failure (test_a_switched_team_no_file_defines_takes_its_running_settings) is the missing shiftlead.home_calls entry point the PR body names, and cadence/precheck is green on this head. 3 minor findings, none blocking. F1: design 4.9a *A design's answer* now says that rounds ending with no item put their unread fixes into the builds' Fix 'as the package's designer brief (designer.md) says under the first shape', but designer.md says that only of the PR that raises the item and nothing of rounds with no item; the sentence was in this repo's old brief, so say it was, or drop the attribution. F2: the PR drops '(TD-120 step 2)' from the brief's Never line, which open TD-2487 (and TD-2435's Location notes) quote as the text to replace; TD-2487's replacement no longer matches literally, though its grep step would find the line. F3: TD-2348 Fix item 1 still says 'After the second mark, the same clause in words that brief defines', but the earlier clause it referred to went with the removed repo-brief item; the clause is quoted in full, so it can still be built.",
+   "by": "ao-shiftlead-review-td-2521",
+   "to": "protected-read",
+   "head": "185b35811e3496626bf324f9de20e94919320c1d",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2521",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:56:47Z",
+    "ended": "2026-12-04T06:00:43Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1091076,
+      "cache_write": 135859,
+      "input": 22,
+      "output": 9249,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8541
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 16021,
+      "cache_read": 1405510,
+      "cache_write": 122495,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9314
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T06:00:43Z"
   }
  ],
  "intent": null,
