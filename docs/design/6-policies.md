@@ -251,10 +251,12 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      *The director seat*, TD-636, **a prompt a cause by its own id** — the due and its `seat_filled` entry carry
      `prompt`, the hook's `tool_use_id` (the prompt's text where it gave none), beside `member`, one for each open permission
      the record holds, so a second prompt a member raises before any tick saw the first answered fills the seat afresh; the director's seat is also due by `asks` while a question passed
-     up to it is open in its inbox, and by **`groom`** once `director.groom` has passed since its last
+     up to it is open in its inbox, and by **`groom`** (*designed, not built*, TD-663: no fill is raised by it yet) once `director.groom` has passed since its last
      groom pass concluded (with none concluded, at once) or at a press of **Groom now**, never while
      its proposal stands, §4.9b *The director answers what is passed
-     up to it*, TD-657; and, with `director.work` on, by **`watch`** once `director.watch` has passed since its
+     up to it*, TD-657; and, with `director.work` on, by **`watch`** (*designed, not built*: TD-1934, its wakes on a *File it* and on a
+     person's session's note among it, its wake on a ready PR TD-1936; `director.work` and `watch_seen` do not exist
+     yet) once `director.watch` has passed since its
      last watch fill's close (`seat_filled.at`, as `swept`'s; with none, at once) and the `repos` or `boards`
      reading or its inbox has changed since (`watch_seen`, a digest over the fields §4.9b names, left as it
      was by a fill whose send to the person was refused for its depth), at once on the person's answer to one
