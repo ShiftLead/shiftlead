@@ -99,7 +99,8 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
   exception is the mail gate: its sideways edge admits a session that shares the `team` badge, and
   its cross-team edge one that shares the `project` badge (§4.10, TD-582). It gates mail only. If an
   answer would make code branch on a role's name, it is the wrong answer.
-- **Roles** (§4.8): `grinder`, `hunter`, `manager`, `techlead`, `auditor`, `plain`. `manager` was
+- **Roles** (§4.8): the built-in ones are listed in the glossary's *role* entry (`docs/glossary.md`; `ao roles`
+  prints them), and a repo or the org may define more. `manager` was
   `lead` until 2026-09-20 and `orchestrator` before that; both old words are unknown roles now;
   **bare `lead` is never given a new meaning** (§4.8 *The names*, TD-076). A role has a display
   `label:`; nothing keys on it.

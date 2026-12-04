@@ -152,8 +152,9 @@ not mix:
   nothing sits out under a format-3 flow, where a session is started for an entry (design §4.9c *What this replaces*). — *proposed* 2026-10-04.
 - **role** — a skillset preset an agent is started from: brief template, lane shape, grants,
   profile, and a **kind** (`worker`, `seat`, `manager`, `plain`) — the one fact a flow asks of it
-  (design §4.9c, TD-307). Nothing keys on it at runtime (invariant 9). Built-in: `grinder`, `hunter`, `designer`, `techlead`, `auditor`, `sweeper`, `manager`,
-  `plain` (`manager` was `lead` until 2026-09-20, TD-076, and `orchestrator` until 2026-09-17, TD-055 step 2; neither old name resolves, TD-107). A role may carry a display `label:` — what the badge shows; nothing keys on it. *Not:* type. — *proposed*; the `orchestrator` → `lead` rename is **decided**.
+  (design §4.9c, TD-307). Nothing keys on it at runtime (invariant 9). Built-in, the whole list (the package's `PRESETS`, which `ao roles` prints, each a row of design §4.8's
+  preset table): `grinder`, `hunter`, `manager`, `techlead`, `auditor`, `sweeper`, `fact-checker`, `designer`,
+  `reviewer`, `plain`; `manager` was `lead` until 2026-09-20, TD-076, and `orchestrator` until 2026-09-17, TD-055 step 2; neither old name resolves, TD-107. A role may carry a display `label:` — what the badge shows; nothing keys on it. *Not:* type. — *proposed*; the `orchestrator` → `lead` rename is **decided**.
 - **form (answer)** — an offered answer with a slot for the person's words, `<head>:` alone or `<head>: <…>`:
   `Hold: <note>` on a design's end-of-rounds item, a look's `Not right: <what>`. Drawn as **<head>…**, it opens
   the word box begun with its head and is never sent as written; words that start with its head fill it, and
