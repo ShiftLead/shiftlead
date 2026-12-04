@@ -2,17 +2,18 @@
  "id": "TD-2540",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2540",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2540",
  "pr": 5267,
- "entered_at": "2026-12-04T08:37:36Z",
+ "entered_at": "2026-12-04T08:41:29Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d0fdc9cd55880db2ae3e88266cb503f6647eb4f0",
+   "head": "bd2ce4e76a574b13e3115c4de1fb668222fbffc3",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:37:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship. Read at bd2ce4e76. Done-when is met: after the cut-over a started switched team is read against its `repo` key with no live session, `over_line` then holds new offers, and design and code agree that `review` is dropped (the move strips it, the tick ignores a hand-written one). tests/test_balance.py, test_cli_teams.py, test_switchover_move.py and test_ui_switched_card.py: 285 passed in a clone at this head; cadence/precheck passes. Two findings, neither blocking: 1. src/shiftlead/cli.py:3268 (`cmd_team_balance`): for a switched team (`repo is not None`) the mark line still ends \"its members take no new claim until it clears\". The mark now stands there with zero sessions, and what it does is hold new entries; the PR reworded the system notes and the card tooltip for this but not this verb. Fix: branch on `repo is not None` (\"no new entry is offered to it until it clears\"); the no-line message at :3260 (\"its members claim whatever the numbers\") has the same first-shape wording. 2. src/sessionorc/agent_tick.py:576-581 (narrow race): a stopped team carries no mark and `rpc_team_mark` computes none, so a Start that lands during the awaits between `_balance_marks` and `_stage_due` in one tick (`_red_prs`, `_queue_pass`, `_rank_pass`, `_shape_tick`) lets a stage pass due in that tick see the team started with no mark and offer a new entry over the line. The next tick marks it. Computing the mark at Start, or just before the stage pass, would close it.",
+   "by": "ao-shiftlead-review-td-2540",
+   "to": "protected-read",
+   "head": "bd2ce4e76a574b13e3115c4de1fb668222fbffc3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2540",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:38:20Z",
+    "ended": "2026-12-04T08:41:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1224270,
+      "cache_write": 147074,
+      "input": 22,
+      "output": 11673,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.95
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 8105,
+      "cache_read": 986797,
+      "cache_write": 101697,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6852
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:41:29Z"
   }
  ],
  "intent": null,
