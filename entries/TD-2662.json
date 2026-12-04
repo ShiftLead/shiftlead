@@ -2,19 +2,20 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2662",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T18:47:45Z",
+ "entered_at": "2026-12-04T18:52:45Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "81156169296ba2240bdbe97f27745cd31d57bb7e",
+   "head": "022948679672a9c7904358052801a64adb310651",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -457,6 +458,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:47:45Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read of PR #5300 at 022948679672a9c7904358052801a64adb310651, by refs. Ready. TD-2662's Done when is met by the design: \u00a74.4a says what a restore keeps and loses, and TD-2865 names the build. Checked against the code at that head: BACKUP_MEMBERS holds none of the six new members and backup_store already takes a directory's files and a nested file member under its home-relative name, regular files only; TRACKED_DIRS is flows and roles, and _let_in adds a new directory's ignore lines at the next commit; apply_node overlays node-owned fields and merges sends, seen_at and wake_refilled_at (GROWS); the team marks, switching and the balance mark are in host.json; the schedule's start rule matches \u00a74.9d; answers.yml, journal.json and before/ are where the text says; repos.txt and repos_registry read as \u00a75 says. Every 'designed, not built' mark TD-2865 lists is in the text (six). The head merges cleanly into origin/main (025a71256) and its latest cadence/precheck is green. No test run by this reader: the PR changes no code. 3 findings, none blocking. F1 (the first read's, confirmed): \u00a74.4a says the replicas carry every home-owned field but the mailbox; INTENT_FIELDS also leaves out superseded_by, which the home writes for itself, and mode_at, mode_by, mode_via, stamped on the home's copy alone, so those are not rebuilt from a replica either. Name them, or say 'every home-owned field a policy reads there'. F2: Restoring is 'unpack the newest tarball into the home', and the text then says what comes back is the tarball's day and that the home's own host's records stand as the tarball has them. An unpack over a home that still stands replaces only the files the tarball holds: a record, flow, role or brief made since the tarball stays, and one deleted since comes back. Say so, or say the carried directories are emptied first. I did not check what the host agent does with a record that comes back this way. F3: docs/reviews/TD-2662.md's Design line names 4.4a, 4.9, 4.9c and 4.9e and leaves out 4.9d (Started is a mark the home keeps), which the PR changes; the PR's body still says BACKUP_MEMBERS gains 'the four' where TD-2865 names six.",
+   "by": "ao-shiftlead-second-read-td-2662",
+   "to": "fact-check",
+   "head": "022948679672a9c7904358052801a64adb310651",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:49:38Z",
+    "ended": "2026-12-04T18:52:45Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1010591,
+      "cache_write": 86299,
+      "input": 24,
+      "output": 8914,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4246
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 54,
+      "output": 20126,
+      "cache_read": 2723924,
+      "cache_write": 119034,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0685
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:52:45Z"
   }
  ],
  "intent": null,
