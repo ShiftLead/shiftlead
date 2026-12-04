@@ -2,18 +2,19 @@
  "id": "TD-2644",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2644",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2644",
  "pr": 5241,
- "entered_at": "2026-12-04T05:43:53Z",
+ "entered_at": "2026-12-04T05:50:52Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -239,6 +245,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:43:53Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at bb1ac13604f07bf57613240fe23fa46f365fab86. Every mark names the right open build (TD-663; TD-1934 to TD-1938, checked against each entry's Fix) and agrees with \u00a74.8's work grant. The statements about today hold in src/: the settings reader keeps level and groom and drops the rest (DIRECTOR_KEYS, _fields with drop), nothing reads director.groom but ao prefs and the Director card, ao prefs has no subcommand, no reply carries remember, no groom or watch cause exists, the clone's not pushed / behind reading is read without a fetch, and ALL_GRANTS has no work. \u00a74.5a rows keep their first cells. \u00a74.7 is TD-2610's, which names those commands. Precheck is green. 3 findings, none blocking. 1 (merge): the PR still conflicts with origin/main (c5c7c3e4e) in docs/design/4.5a-controls.md, the one hunk where main changed the 'Queue page: filters, find' row beside the three director rows; rebase keeping main's filters row and this PR's three rows. 2 (minor): docs/design/4.9-org-team-project.md, 'What is left at the home has a history' (line 110), still says 'a proposal waiting at the home is state' with no mark, though TD-663's Location names that passage; add 'designed, not built: TD-663'. 3 (minor): docs/design/4.8-capabilities-roles.md, 'The person's own additions' (line 629), lists **Accept** among the reads with no repo in the present tense; Accept is prefs_accept, unbuilt (TD-663), and the second list of those readers a few lines on rightly leaves it out; mark it or drop it. Both minor ones are passing mentions and can go in with the rebase.",
+   "by": "ao-shiftlead-second-read-td-2644",
+   "to": "fact-check",
+   "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2644",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:44:23Z",
+    "ended": "2026-12-04T05:50:52Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1359042,
+      "cache_write": 146792,
+      "input": 24,
+      "output": 10224,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.787
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:50:52Z"
   }
  ],
  "intent": null,
