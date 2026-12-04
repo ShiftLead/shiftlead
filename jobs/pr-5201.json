@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5201",
+ "holder": null,
  "branch": "lift/TD-052/until-2026-12-04",
  "pr": 5201,
- "entered_at": "2026-12-04T00:11:59Z",
+ "entered_at": "2026-12-04T00:14:04Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "5cae1c1ec8f92f1444615d4511e6d84612642b2a",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5cae1c1ec8f92f1444615d4511e6d84612642b2a",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "5cae1c1ec8f92f1444615d4511e6d84612642b2a",
    "at": "2026-12-04T00:11:59Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5cae1c1e. One file, docs/ledger/TD-052.md: drops 'Blocked by: until 2026-12-04' and adds the Log line 'gate lifted: until 2026-12-04 \u2014 by kmaster; date reached'. Re-ran the check: the gate is a UTC day (design \u00a74.4), the commit was made 2026-12-04 00:01 UTC and it is now past that, so the date is reached; the gate was the entry's only blocker, added 2026-11-20 after the look, and main still carries it. Nothing else changes; precheck green.",
+   "by": "ao-shiftlead-protected-read-job-pr-5201",
+   "to": "merge",
+   "head": "5cae1c1ec8f92f1444615d4511e6d84612642b2a",
+   "at": "2026-12-04T00:14:04Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "5cae1c1ec8f92f1444615d4511e6d84612642b2a",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
