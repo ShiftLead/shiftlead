@@ -2,18 +2,19 @@
  "id": "TD-2661",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2661",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2661",
  "pr": 5287,
- "entered_at": "2026-12-04T12:05:26Z",
+ "entered_at": "2026-12-04T12:10:03Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "31d4522f3d5397d132340f00d1b296ad9a466742",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "31d4522f3d5397d132340f00d1b296ad9a466742",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -308,6 +314,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T12:05:26Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #5287 at 31d4522f3d5397d132340f00d1b296ad9a466742: changes wanted. 3 findings, 1 blocking. The design itself reads true against the code (the create stamps the log before the start hooks, agent.py:2215; main_panes against capture_tail's active pane; _observe's last_output from the mtime; a refused pipe-pane keeps the old pipe). What is wrong is what the text leaves out. 1 (blocking) The first read's sweep finding is confirmed in the code and nothing at this head carries its cure. _prune_runs_by_size (agent_tick.py) passes over a log only if it is in the pass-start live set or its mtime is after the pass's now, and re-reads the records for folders alone; the seeded log's mtime is set back to #{window_activity}, so a log made while a sweep pass runs, for a live pane silent since before the pass, can be removed as an ended run's when runs are past runs_keep_mb, after run_log is set. The record then has a run_log naming no file and is never a candidate again, against \u00a74.6 'a live run's never go' and invariant 3. The first read sent this to TD-2855, but TD-2855's Fix says build \u00a74.1 'as written' and lists neither the re-check nor its test, and TD-2855 is pickable once this merges, so the build would not make it. Fix in this PR: one sentence in \u00a74.1 (the sweep never removes a log an attempt in flight is making or a live record names, read again just before the removal, in the size rule as the age rule does), and in TD-2855 the step (the size rule re-checks a file against current records and the in-flight paths; agent_tick.py's sweep added to Location) and a test. Say there too whether a dead pane's capture, backdated past runs_keep_days, is meant to go at the next sweep. 2 (minor) The first read's other finding is likewise not in TD-2855: no listed test pins 'a name already there is skipped, never written, never unlinked' deterministically. Add the test with a file pre-made at a frozen adoption stamp: bytes unchanged, file kept, no run_log that tick. 3 (minor) \u00a74.1 lists 'one whose host agent stopped before the run_log was saved' as covered, which holds only once pipe-pane has run. A host agent that stops between the exclusive create and pipe-pane (a promote restarts it) leaves a file stamped inside the found window that nothing feeds; if that pane already piped elsewhere (the new case's 'a pipe with no such file'), the next run's found case records the orphan and leaves the pipe alone, for good. The 'failed attempt leaves nothing behind' rule does not reach a stop. Either seed under a name the found rule does not read and rename it to the .log name just before pipe-pane, or add it to 'What the found case cannot tell'.",
+   "by": "ao-shiftlead-second-read-td-2661",
+   "to": "design",
+   "head": "31d4522f3d5397d132340f00d1b296ad9a466742",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2661",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T12:06:11Z",
+    "ended": "2026-12-04T12:10:03Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 976030,
+      "cache_write": 101165,
+      "input": 22,
+      "output": 15313,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0332
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T12:10:03Z"
   }
  ],
  "intent": null,
