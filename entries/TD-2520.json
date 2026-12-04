@@ -2,17 +2,18 @@
  "id": "TD-2520",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2520",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2520",
  "pr": 5248,
- "entered_at": "2026-12-04T05:19:47Z",
+ "entered_at": "2026-12-04T05:23:44Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0cff62de787c236292d79e7e0d5832517a4be076",
+   "head": "41291e1b55a5a62ca410cca4c00dc55c1ea64c41",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T05:19:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 41291e1b5. Ready: the five places name permit's decide as design 4.8 Grants does, and both points of the 0cff62d review are fixed (needs-you row, Never line, reason required), matching act_gate, by_permit, permit_repo_refusal and agent.py _gate. skill.md is 125 lines; merge with main is clean. Tests reading the skill text plus ledger and briefs layout pass in a clone except test_a_switched_team_no_file_defines_takes_its_running_settings, the known failure under a PYTHONPATH run; cadence/precheck on this head is green. 1 non-blocking: src/shiftlead/skill.md's exception sentence says permit may allow or deny any unattended session's prompt, but the home refuses its allow of a prompt kept for the person (design 4.8 Grants; a deny stands). briefs/director.md already says so and the refusal is explicit, so no change is needed to ship.",
+   "by": "ao-shiftlead-review-td-2520",
+   "to": "protected-read",
+   "head": "41291e1b55a5a62ca410cca4c00dc55c1ea64c41",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2520",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T05:20:46Z",
+    "ended": "2026-12-04T05:23:44Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 473411,
+      "cache_write": 66097,
+      "input": 14,
+      "output": 3387,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.393
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 16,
+      "output": 6696,
+      "cache_read": 591880,
+      "cache_write": 78320,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4986
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T05:23:44Z"
   }
  ],
  "intent": null,
