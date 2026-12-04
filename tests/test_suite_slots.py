@@ -188,3 +188,50 @@ def test_a_main_run_waiting_for_a_slot_past_two_hours_is_a_standing_wait_told(sl
     why = "checks on main are pending: main waits for a suite slot"
     assert told == [(122, f"auto promote of `r` has waited 2h 2m — {why}")]
     assert promote.stale_words(r["stale"], clock["now"]).endswith(f"— {why}")
+
+
+def test_a_main_run_waiting_for_a_slot_while_main_moves_is_told_with_its_reason(slots, monkeypatch):
+    """Merges land while main's run waits for a slot, so the run's commit is soon not main's head: the reading still
+    says the slot (not *no cadence/precheck*), through the hour's restart on the new head, and the wait is told once,
+    naming the slot (review of #5327)."""
+    monkeypatch.setattr(promote, "PRECHECK_GRACE", 0.2)
+    monkeypatch.setattr(promote, "drop_precheck_tree", lambda *a, **k: None)
+    t0 = NOW - timedelta(minutes=125)
+    clock = {"now": t0}
+
+    def started(at: datetime, sha: str) -> dict:
+        f = {**slots["run"](), "sha": sha, "at": at.isoformat()}
+        promote._write(promote.repo_dir("r") / "precheck.json", f)
+        slots["record"](f"wait-{f['pid']}", f, at.timestamp())  # it waits for a slot at once
+        return f
+
+    monkeypatch.setattr(promote, "start_precheck", lambda root, repo, sha: (started(clock["now"], sha), None))
+    started(t0, "a" * 40)
+    told = []
+    for i, minutes in enumerate((0, 30, 61, 62, 90, 122, 123)):
+        clock["now"] = t0 + timedelta(minutes=minutes)
+        r = _main_reading(auto=True, main="0123456789abcdef"[i + 1] * 40)  # main moves on every pass
+        promote.precheck_on_main("/nonexistent", "r", r, clock["now"])
+        assert (r["checks"], r["checks_why"], r["suite_wait"]) == ("pending", "main waits for a suite slot", True), (
+            minutes
+        )
+        r["acts"] = promote.acts(r, clock["now"])
+        assert promote.acts_words(r["acts"]) == "main waits for a suite slot — promotes when green", minutes
+        if text := promote._tell_stale("r", r, clock["now"]):
+            told.append((minutes, text))
+    why = "checks on main are pending: main waits for a suite slot"
+    assert told == [(122, f"auto promote of `r` has waited 2h 2m — {why}")]
+
+
+def test_a_main_run_on_an_older_commit_that_runs_keeps_the_one_at_a_time_reading(slots):
+    f = {**slots["run"](), "at": _at(5)}
+    promote._write(promote.repo_dir("r") / "precheck.json", f)
+    slots["record"]("slot-0", f, NOW.timestamp())
+    r = _main_reading(auto=True, main="c" * 40, checks_why="no cadence/precheck on ccccccc")
+    promote.precheck_on_main("/nonexistent", "r", r, NOW)
+    assert (r["checks"], r["checks_why"], r["suite_wait"], r["prechecking"]) == (
+        "unknown",
+        "no cadence/precheck on ccccccc",
+        False,
+        None,
+    )

@@ -924,8 +924,9 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     (`tree` None), (3) holds, no hold stands and neither file shows a run going — where the checkout is the
     one thing in the way, the reading is `unknown`, *precheck waits: <the tree's why>* — the caller holds
     the agent's promote lock. A `pid: null` file is started again while its sha is main's head, dropped once not. Sets
-    `prechecking` (the sha) while main's run goes on its head — `suite_wait` True, and the checks' why
-    *main waits for a suite slot*, while that run waits for one (§6 *Suites at once*) —
+    `prechecking` (the sha) while main's run goes on its head — `suite_wait` True, and the checks `pending`,
+    *main waits for a suite slot*, while main's run waits for one, on the head or an older commit (§6 *Suites at
+    once*) —
     and `precheck_failed` `{sha, log, tail}` while a failed status stands on main's head."""
     r["prechecking"], r["precheck_failed"], r["suite_wait"] = None, None, False
     pre, sha = r.get("precheck"), r.get("main")
@@ -962,6 +963,11 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
         elif f.get("why"):
             why += f" ({f['why']})"
         r["checks"], r["checks_why"] = "unknown", why
+        return
+    if _going(f) and bound_state(f, now)[0] == "waiting":
+        # main's own run on an older commit (main moved under it) waits for a suite slot: the reading says so as
+        # on the head, so a wait that stands keeps its reason while merges land (§6 *Suites at once*)
+        r["checks"], r["checks_why"], r["suite_wait"] = "pending", SUITE_WAIT_WORDS, True
         return
     if _going(f) or _going(precheck_pr_run(repo)):
         return  # one at a time per repo: main's reading stays `unknown`, *no cadence/precheck on <sha7>*
@@ -1056,9 +1062,10 @@ def acts(r: dict[str, Any], now: datetime) -> dict[str, Any] | None:
     u = unmet(r)
     if u is not None and u[0] != "checks":
         return None
+    if u is not None and r.get("suite_wait"):
+        return {"suite_wait": True}  # main's run waits for a suite slot, on its head or an older commit (TD-2590)
     if u is not None and r.get("prechecking") == r.get("main"):
-        a = {"prechecking": str(r["main"])[:7]}  # the home's own precheck runs on main's head (TD-1038)
-        return {**a, "suite_wait": True} if r.get("suite_wait") else a
+        return {"prechecking": str(r["main"])[:7]}  # the home's own precheck runs on main's head (TD-1038)
     if u is not None:
         return {"checks": str(r.get("checks") or "unknown")}
     left = [
@@ -1166,9 +1173,10 @@ def acts_words(a: Any) -> str:
         return f"settles in {max(1, -(-int(a['settles_in']) // 60))} min"
     if a.get("at"):
         return "promotes at the next tick"
+    if a.get("suite_wait"):
+        return f"{SUITE_WAIT_WORDS} — promotes when green"
     if a.get("prechecking"):
-        what = SUITE_WAIT_WORDS if a.get("suite_wait") else f"prechecking {a['prechecking']}"
-        return f"{what} — promotes when green"
+        return f"prechecking {a['prechecking']} — promotes when green"
     if a.get("checks"):
         return f"checks {a['checks']} — promotes when green"
     if a.get("waiting"):

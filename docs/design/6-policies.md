@@ -2022,7 +2022,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   reading then `unknown` with that why, as §4.8's *checks unknown*) — the rules below key on it, never on the
   `why` text. The rule is main's head's alone: a rollback's commit (`read_checks`' `keep=False`) is
   read as before, since an old commit never carries one. With none it reads `unknown`, *no cadence/precheck on <sha7>*, or `pending`, *prechecking <sha7>*, while
-  the home's own run on it is going (*The precheck on main*, below), as agent-cadence's `ci` row reads
+  the home's own run on it is going (*The precheck on main*, below), or `pending`, *main waits for a suite slot*,
+  while the home's own run, on it or an older commit, waits for one (*Suites at once*), as agent-cadence's `ci` row reads
   an open PR's head. *When main moved*
   is its head's committer time (a squash merge stamps it), so the settle and the row's age survive a
   restart of the home; the readings are held in memory and re-read at start, and what must survive
@@ -2732,7 +2733,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     the run's file, so the run is started again, since a main run that ended and recorded nothing is never run again
     on its commit. While a main run waits, its reading's checks read `pending`, *main waits for a suite slot*, in
     place of *prechecking <sha7>* (`suite_wait` on the reading; the Inbox row's *· main waits for a suite slot — promotes
-    when green*), the run started again after an hour reading the same, so a wait that stands is told as any is (*A wait
+    when green*), a run on an older commit, which main moved past while it waited, and the run started again after an
+    hour reading the same, so a wait that stands is told as any is (*A wait
     that stands is told*), its `why` *checks on main are pending: main waits for a suite slot*, and an hour on the row is
     never unnoticed. The home's runs take slots as any precheck does; each has a limit of its own (TD-2577), and where no
     scope can be made it reads the host agent's unit's instead, so it may get only `slot-0`, accepted. A run of 45
@@ -2767,7 +2769,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     (TD-2314). Only when the checkout is the one thing in the way — status `absent`, no run file on the
     sha with a pid, no precheck of the repo going (main's or a PR's), live not main, nothing in flight, no hold, no failure blocking — is main's
     reading `unknown`, *precheck waits: <the tree's why>*, so a standing wait (*A wait that stands is
-    told*) names the checkout; any other reason keeps the reading it would have had (*prechecking <sha7>* while main's own run goes, *main waits for a suite slot* while it waits for one (*Suites at once*), *no cadence/precheck on <sha7>* while a PR's precheck goes, a hold's). It does not wait for the settle: a run takes minutes, and the settle runs beside it.
+    told*) names the checkout; any other reason keeps the reading it would have had (*prechecking <sha7>* while main's own run goes, *main waits for a suite slot* while it, or its run on an older commit, waits for one (*Suites at once*), *no cadence/precheck on <sha7>* while a PR's precheck goes or main's run on an older commit runs, a hold's). It does not wait for the settle: a run takes minutes, and the settle runs beside it.
     **One at a time per repo**, the sync pass's run included (*Sync* step 4): a run starts only when
     neither the repo's `precheck.json` nor its `precheck-pr.json` shows a live one, the check and the
     start made under the agent's promote lock so the readings pass and the sync pass never both start;
