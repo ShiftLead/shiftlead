@@ -114,3 +114,30 @@ def test_what_a_run_starts_gets_a_slot_directory_of_its_own():
     real = os.path.join(os.environ["SHIFTLEAD_TEST_REAL_HOME"], ".cache", "agent-cadence", "suites")
     d = os.environ["CADENCE_SUITE_DIR"]
     assert d.endswith("suites") and os.path.normpath(d) != os.path.normpath(real)
+
+
+def test_a_killed_runs_tree_is_dropped_from_the_precheck_dir(tmp_path, monkeypatch):
+    """TD-2626: since agent-cadence's TD-306 the precheck makes its tree in `CADENCE_PRECHECK_DIR`, else
+    `/var/tmp/agent-cadence-<uid>`; the home's kill cleanup finds it there, and still under the temp root."""
+    repo, pre, tmp = tmp_path / "repo", tmp_path / "pre", tmp_path / "tmp"
+    pre.mkdir()
+    tmp.mkdir()
+    monkeypatch.setenv("CADENCE_PRECHECK_DIR", str(pre))
+    monkeypatch.setattr(promote.tempfile, "tempdir", str(tmp))
+    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(repo)]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run([*g, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    sha = subprocess.run([*g, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    trees = []
+    for base in (pre, tmp):
+        head = base / f"precheck-{sha[:7]}-abc" / "head"
+        subprocess.run([*g, "worktree", "add", "-q", "--detach", str(head), sha], check=True)
+        trees.append(head.parent)
+    (pre / f"precheck-{sha[:7]}-empty").mkdir()
+    keep = pre / "precheck-5-other" / "head"
+    keep.mkdir(parents=True)
+    assert promote.precheck_roots() == [pre, tmp]
+    promote.drop_precheck_tree(repo, sha)
+    assert not any(t.exists() for t in trees) and not (pre / f"precheck-{sha[:7]}-empty").exists() and keep.exists()
+    listed = subprocess.run([*g, "worktree", "list"], capture_output=True, text=True).stdout
+    assert "precheck-" not in listed
