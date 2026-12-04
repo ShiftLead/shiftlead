@@ -2,22 +2,29 @@
  "id": "TD-2644",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2644",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2644",
  "pr": 5241,
- "entered_at": "2026-12-04T04:43:56Z",
+ "entered_at": "2026-12-04T04:49:58Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "ffe13c80098132ff6d4d0838b5e66be48956f74e",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T04:43:56Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at ffe13c800. 4 findings, 1 blocking. The marks the diff adds match the open builds, and precheck is green. BLOCKING 1. docs/design/4.5a-controls.md:247, row 'Inbox row: passed up', is untouched and still says in the present tense that a pass by the director adds Remember this to the reply's compose, sent as remember: true, and that Overrule on 'answered for you' carries the same tick. Neither is built (the PR's own 4.9b mark says no reply carries remember yet), and TD-663's Location names this row. Done when asks that every row describing the groom pass says whether it is built. Mark that sentence designed, not built (TD-663), keeping the row's first cells, and cover it in the 4.5a history line. NOT BLOCKING 2. docs/design/4.4-host-agent.md:3534 (A delegated answer) still says a seat writes a delegated answer only under TD-1910's decide delegation, unmarked; that delegation is not built, and per 4.9b is only added once ledgerboard TD-132's build is released. NOT BLOCKING 3. Two smaller mentions read as if the proposal exists: 4.5a-controls.md:130 (Settings page Open file: the 'Inbox row: preferences proposed' Open file, TD-657) and 4.9-org-team-project.md:589 (the director is the single writer of its groom proposal); mark them TD-663 too. NOT BLOCKING 4. 4.9b 'Grown and groomed' says director.groom is a setting the card saves and 'nothing reads', and 5 and the 4.5a Director card row say 'read by nothing'; ao prefs prints it (src/shiftlead/cli.py:3567) and the Settings card draws it back (ui/settings_page.py:1105). Say nothing acts on it.",
+   "by": "ao-shiftlead-first-read-td-2644",
+   "to": "design",
+   "head": "ffe13c80098132ff6d4d0838b5e66be48956f74e",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2644",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T04:47:37Z",
+    "ended": "2026-12-04T04:49:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 709004,
+      "cache_write": 126383,
+      "input": 16,
+      "output": 6705,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7144
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T04:49:58Z"
   }
  ],
  "intent": null,
