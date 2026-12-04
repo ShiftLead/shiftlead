@@ -2,22 +2,29 @@
  "id": "TD-2584",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2584",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2584",
  "pr": 5363,
- "entered_at": "2026-12-04T21:48:21Z",
+ "entered_at": "2026-12-04T21:53:01Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f0d3086371d9ea45318e34e5dc67e88ac0c4e313",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T21:48:21Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #5363, read at f0d3086. The chips work, but readers of org.teams now get a TeamDef with default fields that they were not checked against (the entry's Fix asks for that check). Probes ran in a clone with a settings.yml holding cut_over and lb-grind only; the first two were compared with main. BLOCKING 1. ui/app.py settings_teams (about line 6288): `held = {} if team in defined else ...settings...`. A settings-only team is now in `defined`, so `held` is empty and the switched-team refusal of on_work is skipped. POST /api/settings/teams {team: lb-grind, on_work: ask}: main answers 400 \"lb-grind is switched: when work appears went with the cut-over\"; the head answers 200 and calls set_settings with on_work. Decide \"switched\" from the settings read, not from absence in org.teams, and add a test. 2. with_switched makes a settings-only team with the default ManagerDef (role manager, name \"\"), so the pages now see a nameless manager. team_brief_ids (New session with that team) gives {manager} = \"ao-ao-api-x\", an id no session has, where the brief read none before. The Sessions rollup draws an empty member stub (stubs [''], title \" \u00b7 no session\"). The Settings page Org card reads \"manager \u00b7 manager\". teams.plan, through lanes and flow readings, builds a Launch with name ''. A team with no manager line needs to read as having none on the pages, with a test. 3. The design paragraph, PR body and test docstring say Add entry's hand-to default and the Done\u2026 / Back to design\u2026 refusals now name the switched team. A team is switched after the cut-over, and then road_refusal returns \"\" first thing and entry_plan_cfg sets team \"\" (built-in tech leads only), as on main. The `held` fixture writes cut_over yet forces first_shape_off False, a state that does not occur; with it True, test_back_to_designs_refusal_names_the_switched_team fails, and the Done\u2026 assert passes with or without the change. Correct the text and have the tests hold the readers that really change under the cut-over. NOT BLOCKING 4. New session's Team picker now offers a settings-only team with roles [] , and app.js teamRoles() then hides every role but plain. 5. Settings page Teams and Org sections now list settings-only teams as org-defined (\"The team itself is org.yml's, by hand\"; \"The teams the org defines\"). Neither the design paragraph nor a test covers it. 6. with_home passes no registries and with_repos' landing does not run for these teams, so a settings-only team whose host is a node has no checkout there (New session dirs empty, no checkout for a press), against \"named wherever a repo's team is asked\". 7. The ledger row's start-on-work press (ungated by the cut-over) now names the team and takes entry_role: \"techlead\" for a feature too, since flows is [] and the setting's flow (design-wise) is never read for its design stage. On main it read plain and opened the form. 8. test_with_home_reads_the_settings_once_for_both counts no reads, so two reads would pass it.",
+   "by": "ao-shiftlead-review-td-2584",
+   "to": "build",
+   "head": "f0d3086371d9ea45318e34e5dc67e88ac0c4e313",
+   "findings": {
+    "all": 8,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2584",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T21:49:08Z",
+    "ended": "2026-12-04T21:53:01Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1329109,
+      "cache_write": 165768,
+      "input": 24,
+      "output": 13578,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0647
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T21:53:01Z"
   }
  ],
  "intent": null,
