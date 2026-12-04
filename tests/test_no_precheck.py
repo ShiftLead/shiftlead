@@ -4,6 +4,7 @@ no precheck says so*, §4.9e *Blockers*)."""
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -105,6 +106,9 @@ class _Store:
 
     def entries(self):
         return {}
+
+    def reading(self):
+        return contextlib.nullcontext()
 
 
 @pytest.mark.parametrize(("toml", "said"), [(None, True), ("precheck = 'pdm run test'\n", False)])
