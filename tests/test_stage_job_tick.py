@@ -368,9 +368,40 @@ def test_a_lines_record_says_what_its_job_waits_on(over, expected):
 
 def test_the_run_fills_the_waits_from_the_records_the_passes_left(store):
     made: list[str] = []
-    out: dict[str, Any] = {}
+    out: list[Any] = []
     a_run(store, made, waits=out, started=[], may_start=False)
-    assert out == {"1a2b3c4d": {"why": "no_team"}}
+    assert out == [{"1a2b3c4d": {"why": "no_team"}}]
+
+
+def test_a_run_that_cannot_read_the_job_records_gives_no_reading_never_an_empty_one(store, monkeypatch):
+    """Rule 13 keeps its last reading where the records cannot be read (§4.9e *Rule 13*): None, not `{}`."""
+    from shiftlead.stagerecord import StateError
+
+    reads: list[int] = []
+    jobs = store.jobs
+
+    def flaky() -> Any:
+        reads.append(1)
+        if len(reads) > 1:  # the passes' own read goes through; the reading's after them fails
+            raise StateError("origin could not be read")
+        return jobs()
+
+    monkeypatch.setattr(store, "jobs", flaky)
+    out: list[Any] = []
+    a_run(store, [], waits=out, started=[], may_start=False)
+    assert out == [None]
+
+
+def test_a_record_at_a_review_stage_is_read_neither_against_the_set_nor_the_seats_running_job():
+    """A review's session is never held back by the seat's one job and runs on its stage's own model."""
+    from sessionorc.models import Session
+
+    other = rec("00000001", holder="ao-job@h")
+    s = Session(id="ao-job", name="job-board-00000001", kind="agent", adapter="shell", dir="/r", state="working")
+    f = facts(sessions={"ao-job@h": s})
+    got = waits({"board-00000001": other, "board-1a2b3c4d": rec(stage="review")}, f, cannot="x cannot run")
+    assert got == {"got": {"1a2b3c4d": {"why": "review"}}, "asked": 0}
+    assert waits({"board-1a2b3c4d": rec(stage="review")}, facts(started=()))["got"] == {"1a2b3c4d": {"why": "no_team"}}
 
 
 @pytest.mark.parametrize(

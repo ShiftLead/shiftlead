@@ -1193,6 +1193,8 @@ def _stuck_job_words(reason: Mapping[str, Any]) -> str:
         return str(reason.get("words") or "its built-in set cannot run board answers")
     if why == "merging":
         return "its pull request waits on the home's merge"
+    if why == "review":
+        return "its review has not started"
     return "board answers has not started on it"
 
 

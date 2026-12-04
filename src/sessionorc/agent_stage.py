@@ -285,11 +285,14 @@ class StageMixin:
         try:
             doc = await asyncio.to_thread(settings_mod.read)
             host_teams = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            by_repo = stage_teams(doc, host_teams) if doc is not None else {}
-            if not by_repo:
+            if doc is None:
                 return
+            by_repo = stage_teams(doc, host_teams)
             calls = home_call(TICK)
             roots = await asyncio.to_thread(lambda: hosts.local_host().repos())
+            await self._unteamed_waits(calls, doc, by_repo, roots)
+            if not by_repo:
+                return
             graph = copy.deepcopy(self._graph())  # type: ignore[attr-defined]
             snapshotted = frozenset(self._intent_sent)  # type: ignore[attr-defined]
             kept: dict[str, Any] = self.__dict__.setdefault("_stage_kept", {})
@@ -325,6 +328,42 @@ class StageMixin:
             await asyncio.gather(*jobs)
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
             log.exception("the stage pass failed")
+
+    async def _unteamed_waits(
+        self, calls: Any, doc: Mapping[str, Any], by_repo: Mapping[str, Any], roots: list[Any]
+    ) -> None:
+        """Rule 13's reading of the decided lines' jobs (`_board_waits`) where the stage pass does not read it (§4.9e
+        *Rule 13*, TD-2539). A repo that left the roster drops its reading, and so does one a team names that the pass
+        does not read this minute (a switch under way, a team not switched): it reports none of its lines until a pass
+        reads it. After the cut-over a registered repo that no team names at all is read here, its job records with no
+        team started (`stage_tick.unteamed_waits`), so each line no record says otherwise of reads *no team of <repo>
+        is started*; one whose orders or records cannot be read keeps its last reading."""
+        teams = doc.get("teams")
+        named = {
+            str(e.get("repo") or "").strip()
+            for e in (teams.values() if isinstance(teams, Mapping) else ())
+            if isinstance(e, Mapping)
+        }
+        names = {PurePath(str(r)).name: str(r) for r in roots}
+        for name in list(self._board_waits):  # type: ignore[attr-defined]
+            if name not in names or (name in named and name not in by_repo):
+                del self._board_waits[name]  # type: ignore[attr-defined]
+        read = getattr(calls, "unteamed_waits", None)
+        if not self._first_shape_off or read is None:  # type: ignore[attr-defined]
+            return
+        for name, root in sorted(names.items()):
+            if name in named:
+                continue
+            orders = job_readings(self._repos.get(root) or {}).get("orders")  # type: ignore[attr-defined]
+            if orders is None:
+                continue  # an unread or unserved reading: the last reading stands
+            try:
+                got = await asyncio.to_thread(read, root, orders, local=self.host)  # type: ignore[attr-defined]
+            except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
+                log.exception("rule 13's reading of %s failed", root)
+                continue
+            if isinstance(got, Mapping):
+                self._board_waits[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}  # type: ignore[attr-defined]
 
     async def _stage_nodes(
         self, name: str, graph: Mapping[str, Session], registries: dict[str, list[str]] | None = None

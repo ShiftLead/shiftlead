@@ -134,20 +134,21 @@ def board_waits(
     cannot: Callable[[], str | None],
 ) -> dict[str, dict[str, Any]]:
     """What each open decided line's job waits on, for rule 13 (design §4.9e *Rule 13*, TD-2539), by the line's eight
-    hex digits: `{why: person}` for a record that waits on the person (not reported), `{why: held, holder}` for one
-    whose holder is named, `{why: merging}` for one that waits on the home's merge; for a line with no record, or one
+    hex digits: `{why: person}` for a record that waits on the person (not reported), `{why: merging}` for one that
+    waits on the home's merge, `{why: held, holder}` for one whose holder is named; for a line with no record, or one
     with no holder that waits on nothing, the first of `{why: no_team}` (no team of the repo is started),
-    `{why: cannot_run, words}` (`cannot`, read only here: the set's *cannot run board answers* words, or None),
-    `{why: busy, holder}` (the seat's one running job session) and `{why: next}`. A holder is the graph's address:
-    the home's own bare, a node's `id@<node>`."""
+    `{why: review}` (a record at a later stage of its team's flow, a review's, which the seat's one job never holds
+    back and which runs on that stage's own model), `{why: cannot_run, words}` (`cannot`, read only here: the set's
+    *cannot run board answers* words, or None), `{why: busy, holder}` (the seat's one running job session) and
+    `{why: next}`. A holder is the graph's address: the home's own bare, a node's `id@<node>`."""
 
     def address(holder: str) -> str:
         sid, at, node = holder.partition("@")
         return sid if at and node == local else holder
 
     seat = {str(k): r for k, r in records.items() if r.get("seat") == "board-answers" and not r.get("closed_at")}
-    busy = next((str(r["holder"]) for r in seat.values() if stage_job_pass.busy(r, f)), None)
     said: list[str | None] = []
+    running: list[str | None] = []  # the seat's one running job session, read once and only where a line needs it
     out: dict[str, dict[str, Any]] = {}
     for o in orders:
         oid = str(o.get("id") or "")
@@ -161,16 +162,27 @@ def board_waits(
             out[line] = {"why": "held", "holder": address(str(r["holder"]))}
         elif not f.started:
             out[line] = {"why": "no_team"}
+        elif _past_job_stage(r, f):
+            out[line] = {"why": "review"}
         else:
             if not said:
                 said.append(cannot())
+            if not said[0] and not running:
+                running.append(next((str(x["holder"]) for x in seat.values() if stage_job_pass.busy(x, f)), None))
             if said[0]:
                 out[line] = {"why": "cannot_run", "words": said[0]}
-            elif busy:
-                out[line] = {"why": "busy", "holder": address(busy)}
+            elif running[0]:
+                out[line] = {"why": "busy", "holder": address(running[0])}
             else:
                 out[line] = {"why": "next"}
     return out
+
+
+def _past_job_stage(record: Mapping[str, Any], f: JobFacts) -> bool:
+    """Whether `record` stands at a stage of its team's flow other than the job's own (a review's): its session is
+    that stage's, never held back by the seat's one job nor run on the seat's model (`stage_job_pass.busy`)."""
+    doc = f.docs.get(str(record.get("team")))
+    return record.get("stage") is not None and doc is not None and record["stage"] != stage_job_start.job_stage(doc)
 
 
 def run(
@@ -190,15 +202,15 @@ def run(
     docs: Mapping[str, Mapping[str, Any]],
     may_start: bool,
     gate_land: tuple[Gate, Land] | None = None,
-    waits: dict[str, dict[str, Any]] | None = None,
+    waits: list[dict[str, dict[str, Any]] | None] | None = None,
     cannot: Callable[[], str | None] = lambda: None,
 ) -> dict[str, tuple[JobStep, ...] | None]:
     """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
     records could not be read is None; with the stage records unread, neither seat's trigger can be told, so neither
-    runs. `waits`, where given, is filled once the passes are done with what each open decided line's job waits on
-    (`board_waits`, `cannot` its *cannot run* words), from the records as the passes left them; records that cannot
-    be read then leave it empty."""
+    runs. `waits`, where given, gains once the passes are done what each open decided line's job waits on
+    (`board_waits`, `cannot` its *cannot run* words), from the records as the passes left them, or None where they
+    cannot be read: rule 13 then keeps its last reading, never an empty one."""
     rows = tuple(rows)
     orders, pr_orders = list(orders), list(pr_orders)
     try:
@@ -243,9 +255,10 @@ def run(
                 out[seat] = (*(out[seat] or ()), *steps)
     if waits is not None:
         try:
-            waits.update(board_waits(store.jobs(), orders, f, local=local, cannot=cannot))
+            waits.append(board_waits(store.jobs(), orders, f, local=local, cannot=cannot))
         except (StateError, ValueError):
             log.exception("the job records could not be read for rule 13")
+            waits.append(None)
     return out
 
 

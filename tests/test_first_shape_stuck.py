@@ -9,6 +9,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 from conftest import park_ticks
+from test_stuck import KEY as SKEY
+from test_stuck import NOW as SNOW
+from test_stuck import board as sboard
+from test_stuck import home, put  # noqa: F401 — fixtures
 from test_ui_teams import badged, client, org_doc, world, write_org  # noqa: F401 — fixtures
 
 from sessionorc import mail, paths, stuck
@@ -172,9 +176,10 @@ def _job(agent, why: dict | None, graph: dict | None = None, opened: timedelta =
             {"state": "job", "why": "cannot_run", "words": "default cannot run board answers: x"},
         ),
         ({"why": "merging"}, {"state": "job", "why": "merging"}),
+        ({"why": "review"}, {"state": "job", "why": "review"}),
         ({"why": "next"}, {"state": "job", "why": "next"}),
     ],
-    ids=["no team started", "set cannot run", "merging", "not started"],
+    ids=["no team started", "set cannot run", "merging", "review", "not started"],
 )
 def test_a_line_nobody_holds_is_reported_with_its_jobs_reason(agent, why, reason):
     got = _job(agent, why)
@@ -206,6 +211,7 @@ def test_the_inbox_words_each_job_reason():
     words = "default cannot run board answers: no login in its list offers sonnet"
     assert _stuck_reason({"state": "job", "why": "cannot_run", "words": words}, "r", at) == words
     assert _stuck_reason({"state": "job", "why": "merging"}, "r", at) == "its pull request waits on the home's merge"
+    assert _stuck_reason({"state": "job", "why": "review"}, "r", at) == "its review has not started"
     assert _stuck_reason({"state": "job", "why": "next"}, "r", at) == "board answers has not started on it"
 
 
@@ -230,3 +236,69 @@ async def test_the_stage_pass_keeps_each_repos_reading_for_rule_13(agent):
 def test_a_job_session_the_reading_does_not_name_still_reports_the_line(agent):
     got = _job(agent, {"why": "held", "holder": ""})
     assert got is not None and got[0]["reason"] == {"state": "job", "why": "next"}
+
+
+@pytest.mark.integration
+async def test_the_stuck_pass_reports_a_line_nobody_holds_from_the_stage_pass_reading(home):  # noqa: F811
+    """Through the tick's own pass, not `_stuck_order` alone: the repo's name reaches the job reading."""
+    _mark()
+    home._read_cut_over()
+    put(home)
+    since = SNOW - timedelta(hours=2)
+    home._host_rec["stuck_open"] = {SKEY: {"at": since.strftime("%Y-%m-%dT%H:%M:%SZ"), "repo": "fx"}}
+    await home._stuck_pass(SNOW)
+    assert "stuck" not in home._host_rec, "no pass has read the repo yet"
+    home._board_waits = {"fx": {SKEY.removeprefix("board:"): {"why": "no_team"}}}
+    await home._stuck_pass(SNOW)
+    row = home._host_rec["stuck"][SKEY]
+    assert row["reason"] == {"state": "job", "why": "no_team", "repo": "fx"} and row["repo"] == "fx"
+
+
+class _Unteamed:
+    """The stage tick's module as the home calls it: `unteamed_waits` recorded, every line read as no team."""
+
+    def __init__(self) -> None:
+        self.read: list[str] = []
+
+    def unteamed_waits(self, root, orders, *, local):
+        self.read.append(root)
+        return {o["id"].removeprefix("board:"): {"why": "no_team"} for o in orders}
+
+
+def _reading() -> dict:
+    return {**sboard(), "prs": {"open": [], "recent": []}}
+
+
+@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+async def test_a_repo_no_team_names_is_read_and_stale_readings_drop(agent, monkeypatch, marked):
+    if marked:
+        _mark()
+    agent._read_cut_over()
+    calls = _Unteamed()
+    agent._repos = {"/x/free": _reading(), "/x/named": _reading(), "/x/switching": _reading()}
+    agent._board_waits = {"gone": {"1": {}}, "named": {"2": {}}, "switching": {"3": {}}, "free": {"4": {}}}
+    doc = {"teams": {"a": {"repo": "named"}, "b": {"repo": "switching"}}}
+    by_repo = {"named": {"a": {}}}  # `switching`'s one team is mid-switch, so the pass leaves it out
+    await agent._unteamed_waits(calls, doc, by_repo, ["/x/free", "/x/named", "/x/switching"])
+    assert set(agent._board_waits) == {"named", "free"}, "a repo off the roster, or not read this pass, drops"
+    if marked:
+        assert calls.read == ["/x/free"]
+        assert agent._board_waits["free"] == {SKEY.removeprefix("board:"): {"why": "no_team"}}
+    else:
+        assert calls.read == [] and agent._board_waits["free"] == {"4": {}}, "read only after the cut-over"
+
+
+async def test_the_stage_pass_reads_a_repo_when_no_team_is_switched_at_all(agent, monkeypatch):
+    """The plainest *no team of <repo> is started*: `settings.yml` has no team, so no repo has a switched team."""
+    from sessionorc import agent_stage, hosts
+
+    _mark()
+    agent._read_cut_over()
+    calls = _Unteamed()
+    monkeypatch.setattr(agent_stage, "home_call", lambda _name: calls)
+    monkeypatch.setattr(hosts.Host, "repos", lambda self: ["/x/free"])
+    agent._repos = {"/x/free": _reading()}
+    await agent._stage_pass()
+    assert calls.read == ["/x/free"] and agent._board_waits == {
+        "free": {SKEY.removeprefix("board:"): {"why": "no_team"}}
+    }
