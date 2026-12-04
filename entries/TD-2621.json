@@ -2,17 +2,18 @@
  "id": "TD-2621",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2621",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2621",
  "pr": 5215,
- "entered_at": "2026-12-04T13:26:27Z",
+ "entered_at": "2026-12-04T13:29:10Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "bb0781c7846eb8f9df4d67b18550c9d1dd250679",
+   "head": "bae77e7ccd847562cb9dbf63819da580652d505e",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -218,6 +219,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T13:26:27Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at bae77e7c. F147-F149 answer the earlier first read's three findings and agree with the code; Done when is covered; precheck passes. Two minor findings. 1: \u00a74.9d's new Sign in ending (TD-2770) replaces the add-a-login words even where the home already knows signing in cannot suffice: a not-signed-in login pinned to another family (offers() can never be true until the pin is cleared, and the pin goes unnamed), or a login of another tool in a mixed list (a gemini login named for a missing claude model). The next read after the sign-in names the cure left, so it self-corrects. 2: docs/reviews/TD-2621.md rows F147-F149 name review 'first-read', which its Reviews table lacks; agent-cadence run review_stats.py --verdict TD-2621 warns on all three.",
+   "by": "ao-shiftlead-first-read-td-2621",
+   "to": "second-read",
+   "head": "bae77e7ccd847562cb9dbf63819da580652d505e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2621",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T13:26:54Z",
+    "ended": "2026-12-04T13:29:10Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 833367,
+      "cache_write": 104832,
+      "input": 20,
+      "output": 9340,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6794
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 36,
+      "output": 23686,
+      "cache_read": 2858306,
+      "cache_write": 218420,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6823
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T13:29:10Z"
   }
  ],
  "intent": null,
