@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5203",
+ "holder": null,
  "branch": "lift/TD-706/until-2026-12-04",
  "pr": 5203,
- "entered_at": "2026-12-04T00:45:36Z",
+ "entered_at": "2026-12-04T00:47:58Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
    "at": "2026-12-04T00:45:36Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship at 73253d55b. Read by refs against origin/main 4693cc7c9: the diff is one file, docs/ledger/TD-706.md, dropping only '**Blocked by:** until 2026-12-04' and adding the Log line 'gate lifted: until 2026-12-04 \u2014 by kmaster; date reached'. Re-ran the check: an until gate is judged by the UTC day (cadence.md \u00a72.14, ledger.py _today), date -u reads 2026-12-04, and the date matches the entry's 2026-11-20 'gate added' line; main's copy of TD-706 is unchanged since the branch point, so it merges clean; cadence/precheck is green on this head. Finding (non-blocking, confirmed): open PR #5213 (head 813dc6d0d, precheck green) rewrites the same line to until 2026-12-18 after a look that found no rename, so the two conflict. If #5203 merges first, #5213 redoes its note and gate on main's copy; if #5213 merges first, close #5203 rather than resolve it, so the newer gate is not dropped. Until #5213 lands, TD-706 reads unblocked on main.",
+   "by": "ao-shiftlead-protected-read-job-pr-5203",
+   "to": "merge",
+   "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
+   "at": "2026-12-04T00:47:58Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
