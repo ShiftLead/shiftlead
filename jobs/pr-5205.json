@@ -5,19 +5,26 @@
  "object": "5205",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5205",
+ "stage": "build",
+ "holder": null,
  "branch": "lift/TD-836/until-2026-12-04",
  "pr": 5205,
- "entered_at": "2026-12-04T00:50:01Z",
+ "entered_at": "2026-12-04T00:52:23Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "563637c4f232f49d12b4833749728371da154480",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "563637c4f232f49d12b4833749728371da154480",
    "at": "2026-12-04T00:50:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Do not merge #5205 (head 563637c4): #5216 supersedes it. The diff itself is correct (2026-12-04 UTC reached at 00:02Z, only the gate line and a Log line, precheck green). But #5216 (head c1ae1b8, opened 00:43Z, precheck green, SHIP comment) already did the look this lift releases: the event has not come, and it moves the gate to until 2026-12-18. The two conflict in docs/ledger/TD-836.md (git merge-tree). Merging #5205 first would leave TD-836 ungated for a look already done and force #5216 to be redone. What to do: merge #5216 first, then close #5205 unmerged (the entry no longer carries the 12-04 gate by then). No edit to #5205 is wanted.",
+   "by": "ao-shiftlead-review-job-pr-5205",
+   "to": "build",
+   "head": "563637c4f232f49d12b4833749728371da154480",
+   "at": "2026-12-04T00:52:23Z"
   }
  ],
  "closed_at": null
