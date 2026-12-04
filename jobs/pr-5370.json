@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5370",
+ "holder": null,
  "branch": "lift/TD-1991/not-clear-passer-flake",
  "pr": 5370,
- "entered_at": "2026-12-04T23:05:46Z",
+ "entered_at": "2026-12-04T23:07:29Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "8c9d4bbf13f0214fdde5a14b2f9236b66a202d5e",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8c9d4bbf13f0214fdde5a14b2f9236b66a202d5e",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "8c9d4bbf13f0214fdde5a14b2f9236b66a202d5e",
    "at": "2026-12-04T23:05:46Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read head 8c9d4bbf13f0: ship. One file, docs/ledger/TD-1991.md: the Blocked by line for event (not-clear-passer-flake) goes and the lift's Log line is added; the Event section stays, as cadence \u00a72.14 says. origin/main's entry still carries the gate, its check a host-log one, so by design \u00a74.4 the lift is not re-run and stands on the Log line's evidence. That evidence holds: ~/.shiftlead/witnessed/2026-12.jsonl has w-20261204T215735Z-71ce, a precheck-fail for shiftlead/shiftlead naming the gated test whole, on #5357 at 520d73d8c4a5 (status 60711749692), dated after the gate's 2026-11-19 add and the oldest such record; the same sha went green ten minutes later and the test failed again on #5300 and #5366, so a flake, not a break. Mergeable, cadence/precheck green. One non-blocking finding: the PR body (generic text, src/sessionorc/gatesweep.py:541) says a reviewer re-runs the check before merging, which \u00a74.4 says is not done for a host-log gate.",
+   "by": "ao-shiftlead-protected-read-job-pr-5370",
+   "to": "merge",
+   "head": "8c9d4bbf13f0214fdde5a14b2f9236b66a202d5e",
+   "at": "2026-12-04T23:07:29Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "8c9d4bbf13f0214fdde5a14b2f9236b66a202d5e",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
