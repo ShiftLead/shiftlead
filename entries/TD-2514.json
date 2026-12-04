@@ -2,17 +2,17 @@
  "id": "TD-2514",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2514",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2514-tmux-unit-only",
  "pr": 5239,
- "entered_at": "2026-12-04T04:02:04Z",
+ "entered_at": "2026-12-04T04:06:22Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "22132077cf334ba2678d1bc776115ca195291d5d",
+   "head": "673896be4381ecfd16209f6a6e5d9d6fb977aceb",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T04:02:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5239 at 673896be4381ecfd16209f6a6e5d9d6fb977aceb: changes wanted. The create, person's restart, per-record tick restarts, doctor and CLI hint read right (the new tests, test_cli_doctor and test_cli: 152 passed; the 1 failure is my clone's missing entry point). But two team-level starts do not honour the refusal: design 4.1 as added here says the tick's refused attempt \"counts toward no ceiling, and it is taken again once the server is the unit's\". Both confirmed by a probe with the unit installed and the server killed. 1 (blocking). A schedule's start at a reset is lost. `_schedule_start` (agent_tick.py, ~3117) loops over `_replay`, which now returns silently on a refusal, and still returns \"started\". `_schedule_fired` then writes `schedule_fired` and pops `work_waiting`. Probe: how == \"started\", schedule_fired set, both records still closed, restarts == []. The reset is never tried again, even once the unit is back, and leaves no restarts entry or error saying why. Cure: ask `_server_refusal` before the loop and hold the reset as the link-down case does (\"wait\", which also keeps it from being counted late), with a test. 2 (blocking). Rule 8's start is counted though nothing starts. `_work_start` (agent_tick.py, ~3490 on) appends the instant to `work_started`, runs `_reconcile_extras`, replays (each returns silently) and returns None, so the mark goes. Probe: after `_work_marks`, work_started has one instant, both records closed, restarts == []. The start is never \"worked\", so it counts against WORK_STARTS_DAY (3); WORK_EARLY (30 min) spaces them, so a unit down about an hour leaves the team's rule 8 held \"day\" after the unit returns. Held seats (held=True skips the test) are still written, so part of a team can be replayed. Cure: test the refusal before `work_started` is written and keep the mark (a held reason, or the mark unchanged), with a test. 3 (not blocking). Under a stray or a down unit, `_crash_restart`, `_scheduled_start`, `_fill` and `_scale_fill` still log \"restarting it (n in the window)\" / \"starting it\" / \"filling it\" before `_replay` declines, and `_start_refused` adds its own info line, on every tick for as long as the fault lasts. The first lines say something happens that does not. Ask the refusal before them, or log it once per change.",
+   "by": "ao-shiftlead-review-td-2514",
+   "to": "build",
+   "head": "673896be4381ecfd16209f6a6e5d9d6fb977aceb",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2514",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T04:03:18Z",
+    "ended": "2026-12-04T04:06:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1471160,
+      "cache_write": 133795,
+      "input": 26,
+      "output": 11627,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9458
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 32,
+      "output": 12400,
+      "cache_read": 1616777,
+      "cache_write": 116226,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9123
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T04:06:22Z"
   }
  ],
  "intent": null,
