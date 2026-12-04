@@ -3,24 +3,79 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-836",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "td836-looked-2026-12-03",
+ "pr": 5216,
  "entered_at": "2026-12-04T00:42:40Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Live 97bd5e0 holds #2048, but no member idle over its bound has been told to carry waiting claims (no context_sent_at on 193 records, all 117 restarts are why: fill). The look is noted and the entry waits on until 2026-12-18 (PR #5216, precheck green, Sonnet review SHIP).",
+   "by": "ao-shiftlead-build-td-836",
+   "to": "merge",
+   "head": "c1ae1b8b83c6241bf2fe4191fbc04a00d3a8e93e",
+   "run": {
+    "session": "ao-shiftlead-build-td-836",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T00:42:40Z",
+    "ended": "2026-12-04T00:47:47Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2158668,
+      "cache_write": 73880,
+      "input": 62,
+      "output": 8245,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1879
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 186731,
+      "cache_write": 34816,
+      "input": 12,
+      "output": 2342,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2001
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T00:47:47Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-836": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": 5216,
+ "merging": {
+  "head": "c1ae1b8b83c6241bf2fe4191fbc04a00d3a8e93e",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
