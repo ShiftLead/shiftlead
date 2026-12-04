@@ -2,22 +2,29 @@
  "id": "TD-2437",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2437",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2437",
  "pr": 5035,
- "entered_at": "2026-12-04T18:51:05Z",
+ "entered_at": "2026-12-04T18:53:21Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4d38f4ac3e33dd16e4b50e5146ea9537ecbea5bb",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -113,6 +120,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:51:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4d38f4a. What the PR edits is right: the glossary names all ten PRESETS, the two new \u00a74.8 rows match PRESETS and their templates, the primer and \u00a74.5a Role row point at the glossary, tests/test_role_lists.py passes (3) and would fail on the old text, precheck green, merges cleanly with main. But Done when (\"No document lists the built-in roles with one of PRESETS missing\") is not met, and the PR archives the entry as Resolved. 1 (blocking) docs/design/4.8-capabilities-roles.md, \"A role says when to message it\" (~l.760-766): \"The built-ins carry defaults\" then lists manager, techlead, grinder, hunter, auditor, plain, designer. sweeper, fact-checker and reviewer are missing, though each has a message: in PRESETS (ao roles prints them). Add the three, or stop enumerating and point at ao roles / PRESETS; a dated history line, and ideally the test holds it. 2 (blocking) same file, \"Role presets\" (~l.574): \"The built-ins carry manager: flag, grinder: wrench, hunter: search.\" PRESETS also gives techlead book, auditor eye, sweeper shield, fact-checker eye, reviewer eye. The new reviewer row's \"icon eye\" sits in the same section as a sentence that leaves it out. Complete it or point at PRESETS. 3 (non-blocking) \u00a74.8 ~l.808 and docs/design/6-policies.md ~l.616 name \"the built-in worker presets\" carrying 300k as grinder, hunter, auditor; reviewer is kind worker in PRESETS with WORKER_CONTEXT and is left out (designer, also kind worker, takes it by default). Pre-existing; fix here or file it.",
+   "by": "ao-shiftlead-review-td-2437",
+   "to": "build",
+   "head": "4d38f4ac3e33dd16e4b50e5146ea9537ecbea5bb",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2437",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:52:03Z",
+    "ended": "2026-12-04T18:53:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 376378,
+      "cache_write": 72378,
+      "input": 12,
+      "output": 3291,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3977
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:53:21Z"
   }
  ],
  "intent": null,
