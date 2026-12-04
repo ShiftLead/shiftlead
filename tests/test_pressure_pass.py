@@ -20,8 +20,6 @@ from sessionorc import diskbook, hosts, scratch
 from sessionorc.agent import HostAgent
 from shiftlead import cli
 
-NOW = time.time()
-
 
 @pytest.fixture
 def dead_pid():
@@ -42,8 +40,10 @@ def _seat(root: Path, home: Path, token: str = "aaaaaaaa", rid: str = "ao-x") ->
     return p
 
 
-def _age(path: Path, seconds: float) -> None:
-    at = NOW - seconds
+def _age(path: Path, seconds: float, now: float | None = None) -> None:
+    """Date `path` and all under it `seconds` before `now`, the clock at this call by default: a time read at import
+    is minutes stale by the time a full suite reaches the pass, which takes a run aged 60 s here as quiet (TD-2561)."""
+    at = (time.time() if now is None else now) - seconds
     for d, subdirs, files in os.walk(path, topdown=False):
         for name in files + subdirs:
             os.utime(os.path.join(d, name), (at, at), follow_symlinks=False)
@@ -81,6 +81,7 @@ def test_rule_one_takes_finished_and_dead_runs_and_keeps_the_rest(pool, dead_pid
     clone = seat / "clone" / "pytest-of-me" / "pytest-9"
     clone.mkdir(parents=True)
     _age(seat / "clone", 3600)
+    assert time.time() - recent.stat().st_mtime < scratch.RUN_QUIET_S / 2  # recent however late the suite reaches here
     _reclaim(root, home)
     assert not finished.exists() and not dead.exists() and not marked.exists()
     assert recent.exists() and empty.exists() and live.exists() and current.exists() and clone.exists()
@@ -121,8 +122,8 @@ def test_a_time_just_past_now_is_a_write_and_one_past_the_day_is_not(tmp_path):
     d = tmp_path / "tree"
     d.mkdir()
     (d / "f").write_text("x")
-    _age(d, 3600)
-    now = NOW
+    now = time.time()
+    _age(d, 3600, now)
     assert scratch._quiet(d, now, 600) and scratch._newest_write(d, now) == pytest.approx(now - 3600)
     for ahead, counts in ((5, True), (scratch.FUTURE_AFTER_S, True), (scratch.FUTURE_AFTER_S + 1, False)):
         os.utime(d / "f", (now + ahead, now + ahead))
