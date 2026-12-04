@@ -341,6 +341,9 @@ def test_a_merging_job_is_landed_through_the_repos_gate_and_land(root: Path, mon
         "merging": {"head": "f" * 40, "stage": "build", "outcome": "work-pushed"},
     }
     StageStore(root).put_job(record, "test: merging")
+    # read open by its number (TD-2579): a merging pull request that cannot be read so has no head, and no gate
+    open_row = {"number": 4, "title": "x", "state": "open", "head": "f" * 40}
+    monkeypatch.setattr(stage_tick.reports, "pr_state_row", lambda _r, _n: open_row)
     real = stage_tick.stage_pass.repo_pass  # the teams' pass over no team, so it makes no gate and land of its own
     monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", lambda s, st, _flows, *a, **k: real(s, st, {}, *a, **k))
     kept = Kept()
@@ -570,3 +573,164 @@ def test_a_director_record_that_cannot_be_written_never_fails_the_pass(
     monkeypatch.setattr(stage_tick.stage_seats, "write_director", boom)
     got = a_pass(root, Kept(), orders=[], pr_orders=[], boards={"boards": []})
     assert got is not None and got.jobs is not None
+
+
+def _merged_on_origin(root: Path, tmp: Path) -> None:
+    """The home's merge as origin has it: the entry archived by its pull request, not yet fetched into `root`."""
+    other = tmp / "other"
+    subprocess.run(["git", "clone", "-q", git(root, "remote", "get-url", "origin").strip(), str(other)], check=True)
+    git(other, "config", "user.email", "t@example.com")
+    git(other, "config", "user.name", "t")
+    (other / "docs/ledger/archive").mkdir()
+    git(other, "mv", "docs/ledger/TD-7.md", "docs/ledger/archive/TD-7.md")
+    git(other, "commit", "-qm", "TD-7: the build (#5)")
+    git(other, "push", "-q", "origin", "main")
+
+
+def _gate_kept(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, str]]:
+    gated: list[tuple[int, str]] = []
+
+    def gate(pr: int, head: str) -> dict[str, Any]:
+        gated.append((pr, head))
+        return {"verdict": "fail", "failed": ["worktree"]}
+
+    def land(_pr: int, _head: str) -> None:
+        raise AssertionError("a merged pull request is never merged again")
+
+    monkeypatch.setattr(stage_end, "_person_of", lambda _root: "paul")
+    monkeypatch.setattr(stage_merge, "gate_and_land", lambda _where: (gate, land))
+    return gated
+
+
+@pytest.mark.integration
+def test_an_entry_the_home_merged_is_closed_and_never_gated_again(
+    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TD-2579: the kept reading still shows the merged pull request open; the pass reads it by its number, fetches
+    the archive, and Reconcile closes the record, with no gate run and no refusal counted."""
+    from shiftlead.stagerecord import new_record
+
+    gated = _gate_kept(monkeypatch)
+    head = "f" * 40
+    store = StageStore(root)
+    record = {
+        **new_record("TD-7", "build", "build", team="t"),
+        "pr": 5,
+        "waits": "merging",
+        "merging": {"head": head, "stage": "build", "outcome": "work-pushed"},
+    }
+    store.put_entry(record, "test: merging")
+    _merged_on_origin(root, tmp_path)
+    monkeypatch.setattr(
+        stage_tick.reports, "pr_state_row", lambda _r, n: {"number": n, "title": "x", "state": "merged"}
+    )
+    stale = {"open": [{"number": 5, "state": "open", "head": head, "branch": "build-td-7"}], "recent": []}
+    kept = Kept()
+    a_pass(root, kept, prs=stale)
+    got = StageStore(root).entry("TD-7")
+    assert gated == [], "a merge the home made is never gated again"
+    assert got["closed_at"] and not got.get("counts"), "closed as merged, no refusal counted"
+    assert all(h.get("outcome") != "refused" for h in got.get("history") or [])
+
+    # the next pass, on the same stale reading and with the team started: the record is closed, so nothing is read
+    # by its number, and the kept merged row still stands ahead of the reading, so nothing is offered again
+    def unread(_r: Any, n: int) -> None:
+        raise AssertionError(f"#{n} is read again by its number")
+
+    monkeypatch.setattr(stage_tick.reports, "pr_state_row", unread)
+    seen: list[Any] = []
+    real = stage_tick.stage_pass.repo_facts
+
+    def facts(*a: Any, **k: Any) -> Any:
+        seen.append(k["prs"])
+        return real(*a, **{**k, "started": True, "within_size": True, "limits": None})
+
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_facts", facts)
+    again = a_pass(root, kept, prs=stale)
+    assert [(r["number"], r["state"]) for r in stage_tick.rows_of(seen[0], [5], unread)] == [(5, "merged")]
+    assert all(st.act is None for t in again.teams.values() for st in t.steps), "nothing is offered on the merge"
+    assert StageStore(root).entry("TD-7") == got, "the closed record is left as it was"
+
+
+@pytest.mark.integration
+def test_a_job_the_home_merged_is_never_gated_again(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TD-2579, for a job: a pull request's job is closed as its object gone, and a board answer's, whose line still
+    reads open, waits `merging` with no gate run; a second pass on the same stale reading, with the team started,
+    offers the merged pull request no new job."""
+    from shiftlead import stage_job, stage_job_make
+
+    FLOW = {"stages": [{"name": "build", "takes": "other"}, {"name": "review", "takes": "none"}]}
+
+    gated = _gate_kept(monkeypatch)
+    head = "f" * 40
+    store = StageStore(root)
+    merging = {
+        "waits": "merging",
+        "stage": "build",
+        "merging": {"head": head, "stage": "build", "outcome": "work-pushed"},
+    }
+    store.put_job(
+        {**stage_job.new_job("unheld-pull-requests", 4, "t", "2026-11-20T00:00:00Z"), "pr": 4, **merging}, "t"
+    )
+    store.put_job({**stage_job.new_job("board-answers", "1a2b3c4d", "t", "2026-11-20"), "pr": 6, **merging}, "t")
+    monkeypatch.setattr(
+        stage_tick.reports, "pr_state_row", lambda _r, n: {"number": n, "title": "x", "state": "merged"}
+    )
+    real = stage_tick.stage_pass.repo_pass  # the teams' pass over no team, as the job test above
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", lambda s, st, _flows, *a, **k: real(s, st, {}, *a, **k))
+    stale = [{"number": n, "state": "open", "head": head} for n in (4, 6)]
+    orders = [{"id": "board:1a2b3c4d", "decided": {"date": "2026-11-20"}}]
+    pr_orders = [{"id": "pr:4", "pr": 4, "pr_order": True, "red_since": "2026-11-20"}]
+    started: list[str] = []
+    real_run = stage_tick.stage_job_tick.run
+
+    def job_run(store: StageStore, _reach: Any, **k: Any) -> Any:  # the team started, its sessions recorded
+        def start(record: Any, _came: Any) -> str:
+            started.append(record["id"])
+            return f"s-{len(started)}"
+
+        made = stage_job_make.JobReach(
+            start, lambda h, r: None, lambda r, why: "aaaa0001", lambda i: None, lambda h: None
+        )
+        return real_run(store, made, **{**k, "started": ["t"], "docs": {"t": FLOW}, "may_start": True})
+
+    monkeypatch.setattr(stage_tick.stage_job_tick, "run", job_run)
+    kept = Kept()
+    reading = {"open": stale, "recent": []}
+    a_pass(root, kept, orders=orders, pr_orders=pr_orders, boards={"boards": []}, prs=reading)
+    assert gated == [], "a merge the home made is never gated again"
+    pr_job, line_job = StageStore(root).job("pr-4"), StageStore(root).job("board-1a2b3c4d")
+    assert pr_job["closed_at"] and not pr_job.get("counts")
+    assert line_job["waits"] == "merging" and not line_job.get("counts") and not line_job["closed_at"]
+    assert started == []
+
+    # the next pass, on the same stale reading and the same orders: the pull request's record is closed, so it is not
+    # read by its number; the kept merged row and the dropped order keep it from being offered as a new job
+    a_pass(root, kept, orders=orders, pr_orders=pr_orders, boards={"boards": []}, prs=reading)
+    assert started == [], "a merged pull request is never a new job"
+    assert gated == []
+    assert StageStore(root).job("pr-4") == pr_job
+    assert StageStore(root).job("board-1a2b3c4d")["waits"] == "merging"
+
+    # once the reading has caught up, the kept row goes
+    caught_up = {"open": [], "recent": [{"number": n, "state": "merged"} for n in (4, 6)]}
+    a_pass(root, kept, orders=orders, pr_orders=[], boards={"boards": []}, prs=caught_up)
+    assert kept.shut == {} and started == []
+
+
+@pytest.mark.integration
+def test_a_failed_fetch_after_a_merge_is_logged_with_its_why(
+    root: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """TD-2579: a fetch that fails leaves the pass with no reading of the repo's pull requests, and says why."""
+    from sessionorc import workorders
+    from shiftlead.stagerecord import new_record
+
+    store = StageStore(root)
+    store.put_entry({**new_record("TD-7", "build", "build", team="t"), "pr": 5, "waits": "merging"}, "test: merging")
+    monkeypatch.setattr(stage_tick.reports, "pr_state_row", lambda _r, n: {"number": n, "state": "merged"})
+    monkeypatch.setattr(workorders, "fetch_origin", lambda _r, b: workorders.Fetched(False, b, why="origin is away"))
+    with caplog.at_level("WARNING", logger=stage_tick.log.name):
+        got = stage_tick._merging_read(root, "main", {"open": [{"number": 5, "state": "open"}], "recent": []}, {})
+    assert got == (None, {})
+    assert "origin is away" in caplog.text

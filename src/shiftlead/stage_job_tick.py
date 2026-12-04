@@ -275,9 +275,12 @@ def merges(
 ) -> dict[str, tuple[JobStep, ...]]:
     """Each job waiting `merging` has its merge made, by seat. Its head is its pull request's as `rows` read it (an
     open one's `head`), and its flow its team's (`docs`); a job whose team's flow is not read this pass is left as it
-    is. One job's failure is that job's."""
+    is. One whose pull request `rows` read merged or closed is never gated again (TD-2579): it waits for Reconcile to
+    read its object gone. One job's failure is that job's."""
     gate, land = gate_land
+    rows = tuple(rows)
     heads = {r.get("number"): r.get("head") for r in rows if r.get("state") == "open"}
+    shut = {r.get("number") for r in rows if r.get("state") in ("merged", "closed")}
     out: dict[str, list[JobStep]] = {}
     try:
         with store.reading():
@@ -292,7 +295,8 @@ def merges(
         if doc is None:
             continue
         try:
-            made = stage_job_merge.run(store, key, heads.get(record.get("pr")), doc, gate, land, reach.line)
+            pr = record.get("pr")
+            made = stage_job_merge.run(store, key, heads.get(pr), doc, gate, land, reach.line, shut=pr in shut)
         except Exception:  # noqa: BLE001 — one job's merge failing is that job's
             log.exception("the merge of job %s failed", key)
             continue

@@ -807,3 +807,83 @@ def test_a_stage_session_of_an_unpadded_entry_is_read_by_its_lanes_normalized_re
     assert strand({"a": staged("build-td-7", lane=("TD-007",))}) == ("a",)
     assert strand({"a": staged("build-td-007", lane=("TD-007",))}) == ("a",)
     assert strand({"a": staged("build-td-8", lane=("TD-007",))}) == ()
+
+
+def _merging(pr: int, **over: Any) -> dict[str, Any]:
+    return {"pr": pr, "waits": "merging", "closed_at": None, **over}
+
+
+@pytest.mark.unit
+def test_a_merging_records_pull_request_read_merged_stands_ahead_of_the_kept_reading() -> None:
+    """TD-2579: a kept reading still shows open the pull request the home merged; the row read by its number wins,
+    the default branch is fetched once, so the ledger is read with that merge in it, and the row is kept."""
+    kept = {"open": [{"number": 4, "state": "open", "head": "a" * 40}, {"number": 9, "state": "open"}], "recent": []}
+    asked: list[int] = []
+    fetched: list[bool] = []
+
+    def read_one(n: int) -> dict[str, Any]:
+        asked.append(n)
+        return {"number": n, "title": "x", "state": "merged"}
+
+    got, shut = stage_fetch.with_merging(kept, [_merging(4), {"pr": 9}], read_one, lambda: fetched.append(True) or True)
+    assert asked == [4] and fetched == [True]
+    assert shut == {4: {"number": 4, "title": "x", "state": "merged"}}
+    rows = rows_of(got, [4, 9], lambda _n: None)
+    assert [(r["number"], r["state"]) for r in rows] == [(4, "merged"), (9, "open")]
+
+
+@pytest.mark.unit
+def test_a_kept_merged_row_outlasts_the_record_until_the_reading_no_longer_shows_it_open() -> None:
+    """TD-2579: once Reconcile has closed the record no read by number is made; the kept row still stands ahead of
+    a reading that shows the pull request open, and goes once the reading has caught up."""
+    stale = {"open": [{"number": 4, "state": "open", "head": "a" * 40}], "recent": []}
+    shut = {4: {"number": 4, "title": "x", "state": "merged"}}
+
+    def never(*_a: Any) -> Any:
+        raise AssertionError("nothing is read or fetched again")
+
+    got, again = stage_fetch.with_merging(stale, [_merging(4, closed_at="2026-12-04")], never, never, shut)
+    assert again == shut
+    assert [(r["number"], r["state"]) for r in rows_of(got, [4], never)] == [(4, "merged")]
+    caught_up = {"open": [], "recent": [{"number": 4, "state": "merged"}]}
+    assert stage_fetch.with_merging(caught_up, [], never, never, shut) == (caught_up, {})
+    unread = {"error": "x"}
+    assert stage_fetch.with_merging(unread, [], never, never, shut) == (unread, shut), "an unread reading keeps them"
+
+
+@pytest.mark.unit
+def test_a_merging_pull_request_read_open_leaves_the_reading_and_fetches_nothing() -> None:
+    kept = {"open": [{"number": 4, "state": "open", "head": "a" * 40}], "recent": []}
+
+    def fetch() -> bool:
+        raise AssertionError("nothing merged, so nothing is fetched")
+
+    assert stage_fetch.with_merging(
+        kept, [_merging(4)], lambda _n: {"number": 4, "state": "open", "head": "b" * 40}, fetch
+    ) == (kept, {})
+    closed = [_merging(4, closed_at="2026-12-01"), _merging(4, waits="person"), _merging(True)]
+    assert stage_fetch.with_merging(kept, closed, lambda _n: {"number": 4, "state": "merged"}, fetch) == (kept, {})
+
+
+@pytest.mark.unit
+def test_a_merging_pull_request_that_could_not_be_read_has_no_head_this_pass() -> None:
+    """TD-2579: a by-number read that fails (a forge error, a GitLab merge request `locked`) leaves the stale open
+    row with no head, so the merge has no reading this pass, never a gate on a pull request that may have merged."""
+    kept = {"open": [{"number": 4, "state": "open", "head": "a" * 40}, {"number": 9, "state": "open", "head": "c"}]}
+
+    def fetch() -> bool:
+        raise AssertionError("nothing read merged, so nothing is fetched")
+
+    for row in (None, {"number": 5, "state": "merged"}):
+        got, shut = stage_fetch.with_merging(kept, [_merging(4)], lambda _n, row=row: row, fetch)
+        assert shut == {}
+        assert [(r["number"], r["head"]) for r in rows_of(got, [4, 9], fetch)] == [(4, None), (9, "c")]
+
+
+@pytest.mark.unit
+def test_a_failed_fetch_is_no_reading_of_the_pull_requests_and_keeps_nothing_new() -> None:
+    kept = {"open": [{"number": 4, "state": "open"}], "recent": []}
+    got = stage_fetch.with_merging(kept, [_merging(4)], lambda _n: {"number": 4, "state": "closed"}, lambda: False)
+    assert got == (None, {})
+    unread = {"error": "x"}
+    assert stage_fetch.with_merging(unread, [_merging(4)], lambda _n: None, lambda: False) == (unread, {})

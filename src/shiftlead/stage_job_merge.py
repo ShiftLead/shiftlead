@@ -154,9 +154,13 @@ def run(
     land: Land,
     line: Line,
     now: datetime | None = None,
+    *,
+    shut: bool = False,
 ) -> Made:
     """Run the gate on the job's head and take the one way it ended. `head_now` is its pull request's head as the
-    pass read it (None: not read), and `doc` the flow of the job's team."""
+    pass read it (None: not read), and `doc` the flow of the job's team. `shut`: the pass read its pull request merged
+    or closed, so no gate runs and the record stays `merging` until Reconcile reads its object gone (TD-2579), the
+    hour's bound of no reading sending it to the person should that never come."""
     at = now or datetime.now(UTC)
     with store.locked():
         record = store.job(key)
@@ -169,6 +173,8 @@ def run(
 
     if not pr or not head:
         return unread("the record names no pull request or head to merge")
+    if shut:
+        return unread("its pull request is no longer open, and its object has not yet read gone")
     if not head_now:
         return unread("the pull request's head was not read")
     if head_now != head:
