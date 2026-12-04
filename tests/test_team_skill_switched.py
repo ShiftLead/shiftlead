@@ -260,3 +260,18 @@ def test_the_agent_rules_name_ao_team_list_on_either_home():
     rules = text[text.index("## For an agent session told to do this") :]
     assert "`ao team list`, on either home, lists the teams there are" in rules
     assert "before it, `ao team list` and `ao roles`" not in rules
+
+
+def test_no_text_names_gate_as_a_key_that_is_read():
+    """TD-2611: the gate is no key (§5 *The seams*, TD-1011), so neither the recipe's step 0c nor §4.7's definition
+    at `<dir>` names `gate` among what `.shiftlead.yml` is read for; the recipe says a `gate:` is read by nothing."""
+    from shiftlead import repoconfig
+
+    text = " ".join(team_skill_text().split())
+    step = text[text.index("## 0c. What the repo's own file takes") : text.index("## 0d.")]
+    assert "`gate` (the merge gate's command" not in step
+    assert "and `gate`, `worktree_setup`" not in step
+    assert "a `gate:` left in the file is read by nothing, and `ao org check` names it" in step
+    design = (Path(cli.__file__).parents[2] / "docs" / "design" / "4.7-cli.md").read_text(encoding="utf-8")
+    assert "`gate` and `held` are the file's at `<dir>`" not in " ".join(design.split())
+    assert repoconfig.load_text("gate: 'true'\n", "/x/r").gone == ["gate"]  # accepted, read by nothing
