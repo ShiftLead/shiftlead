@@ -207,10 +207,7 @@ def test_a_home_that_ignored_hold_stamped_already_so_no_ack_is_sent(as_session, 
 def test_a_closed_stdout_sends_no_ack(as_session, monkeypatch):
     fake = as_session(_Fake())
 
-    class Closed(io.StringIO):
-        def write(self, s):
-            raise BrokenPipeError
-
+    class Closed(io.StringIO):  # the write buffers; the flush before the ack finds the pipe closed
         def flush(self):
             raise BrokenPipeError
 
