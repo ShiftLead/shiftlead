@@ -12,9 +12,11 @@ import logging
 import os
 import stat
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import NamedTuple
 
 import pytest
 from conftest import kill_private_server, park_ticks, private_socket_name, wait_for
@@ -279,23 +281,41 @@ async def test_a_create_under_an_unreadable_records_id_writes_beside_it(tmp_path
 # --- which saves sync -----------------------------------------------------------------------------------------------
 
 
+class Write(NamedTuple):
+    """One store write: its file's name, whether it was synced, and the function that asked for the save (the first
+    caller past `save`/`_save`), so a road's own save is told from a later one of the same file (`_mark`'s)."""
+
+    name: str
+    sync: bool
+    by: str
+
+
+def _asker() -> str:
+    f = sys._getframe(2)  # past `record` and the store's `save`
+    while f is not None and f.f_code.co_name in ("save", "_save"):
+        f = f.f_back
+    return f.f_code.co_name if f is not None else "?"
+
+
 @pytest.fixture
 def writes(monkeypatch, agent):
-    """Every store write as `(file name, synced)`, on a store whose mount relies on `auto_da_alloc`."""
-    seen: list[tuple[str, bool]] = []
+    """Every store write as a `Write`, on stores whose mount relies on `auto_da_alloc` (a node's records' too)."""
+    seen: list[Write] = []
     real = store_mod._atomic_write
 
     def record(path, text, *, mode=None, sync=False):
-        seen.append((Path(path).name, sync))
+        seen.append(Write(Path(path).name, sync, _asker()))
         real(path, text, mode=mode, sync=sync)
 
     monkeypatch.setattr(store_mod, "_atomic_write", record)
+    monkeypatch.setattr(store_mod, "syncs_every_save", lambda root: False)
     agent.store.sync_every = False
     return seen
 
 
-def _synced(writes, *names: str) -> bool:
-    return all(any(n == f"{x}.json" and s for n, s in writes) for x in names)
+def _synced(writes, *names: str, by: str | None = None) -> bool:
+    """Each named record has a synced write — made by `by`'s own save, where given."""
+    return all(any(w.name == f"{x}.json" and w.sync and by in (None, w.by) for w in writes) for x in names)
 
 
 async def _mk(person, tmp_path, n: str, **kw) -> str:
@@ -320,7 +340,7 @@ async def test_a_send_and_a_read_sync_the_records_and_the_person_inbox(agent, tm
     writes.clear()
     async with LocalClient(caller=a) as c:
         await c.call("msg", to=PERSON, text="Should the report keep last week's figures?", kind="ask")
-    assert ("person_inbox.json", True) in writes
+    assert any(w.name == "person_inbox.json" and w.sync for w in writes), writes
     writes.clear()
     async with LocalClient(caller=b) as c:
         await c.call("inbox")
@@ -340,11 +360,11 @@ async def test_the_moves_a_note_and_a_mark_sync_and_a_hook_does_not(agent, tmp_p
     e = next(x for x in recs[b].inbox if x.id == sent["id"])
     monkeypatch_pick(agent, to=c)
     assert agent._seat_move_one(recs, recs[b], recs[b], e)
-    assert _synced(writes, b, c), writes
+    assert _synced(writes, b, c, by="_seat_move_one"), writes  # its own saves, not `_mark`'s after them
     # a failed fill's move back
     writes.clear()
     agent._send_fill_failed(recs[c], b)
-    assert _synced(writes, b, c), writes
+    assert _synced(writes, b, c, by="_send_fill_failed"), writes
     # a mark, a `system` note
     writes.clear()
     agent._mark(sent["id"], pending="x")
@@ -360,14 +380,14 @@ async def test_the_moves_a_note_and_a_mark_sync_and_a_hook_does_not(agent, tmp_p
     entry = next(x for x in recs[b].inbox if x.id == sent["id"])
     await agent._pass_to_director(entry, b, c, "I would keep them", [])
     assert _synced(writes, b, c), writes
-    # a resume's carry (a succession across names)
+    # a succession across names carries the mail too
     writes.clear()
     agent._succeed(recs[a], recs[c])
-    assert _synced(writes, a, c), writes
+    assert _synced(writes, a, c, by="_succeed"), writes
     # a hook's save is not synced
     writes.clear()
     await agent.rpc_hook(b, state="working")
-    assert writes and not any(s for n, s in writes if n == f"{b}.json"), writes
+    assert writes and not any(w.sync for w in writes if w.name == f"{b}.json"), writes
 
 
 @pytest.mark.integration
@@ -396,9 +416,101 @@ async def test_a_ticks_save_is_synced_only_where_the_mount_wants_every_save(agen
         agent.sessions[a].state = "working"  # the tick reads the pane again and saves what it finds
         writes.clear()
         await agent.tick()
-        mine = [s for n, s in writes if n == f"{a}.json"]
+        mine = [w.sync for w in writes if w.name == f"{a}.json"]
         assert mine and all(s is every for s in mine), (every, writes)
 
 
 def monkeypatch_pick(agent, *, to: str) -> None:
     agent._seat_pick = lambda *a, **k: SimpleNamespace(to=to, fill=None)
+
+
+# --- the roads that carry mail to a new record (`_move_mail`'s callers) ---------------------------------------------
+
+
+def _ids(s: Session) -> list[str]:
+    return [e.id for e in s.inbox]
+
+
+@pytest.mark.integration
+async def test_a_resume_syncs_the_saves_that_carry_its_mail(agent, tmp_path, writes):
+    """A resume under another id closes the exited record and moves its mail to the new one; a resume under the same
+    id moves the mail of the record the name rule replaced in place (`_supersede`). Each save is synced."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        a, b, c = [await _mk(person, tmp_path, n) for n in ("a", "b", "c")]
+    async with LocalClient(caller=b) as cl:
+        sent = (await cl.call("msg", to=a, text="is this figure right?", kind="ask"))["entry"]["id"]
+    recs = agent.sessions
+    recs[a].state, recs[a].adapter_id, recs[c].adapter_id = "exited", "conv-1", "conv-1"
+    writes.clear()
+    await agent._supersede("conv-1", c)
+    assert sent in _ids(recs[c]) and recs[a].superseded_by == c
+    assert _synced(writes, a, c, by="_supersede"), writes
+    # the same id: the record the name rule replaced holds the mail, the new record at its id takes it
+    replaced = Session.from_dict(recs[c].to_dict())
+    recs[c] = Session.from_dict({**recs[c].to_dict(), "inbox": []})
+    writes.clear()
+    await agent._supersede("conv-1", c, replaced=replaced)
+    assert sent in _ids(recs[c])
+    assert _synced(writes, c, by="_supersede"), writes
+
+
+@pytest.mark.integration
+async def test_a_start_that_keeps_the_mail_syncs_the_record_it_carries_it_to(agent, tmp_path, writes):
+    """`create(keep_mail=true)` under a closed record's name, and a held seat's record written with `keep_mail` (the
+    scheduled road, `_schedule`): the new record holds the old one's mail, and its save is synced."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        w = await _mk(person, tmp_path, "w", team="ao-grind")
+        await person.call("msg", to=w, text="the figures are in", kind="note")
+        await person.call("close", id=w)
+        writes.clear()
+        w2 = await _mk(person, tmp_path, "w", team="ao-grind", keep_mail=True)
+        assert agent.sessions[w2].inbox and _synced(writes, w2, by="rpc_create"), writes
+        seat = {"trigger": "asks", "pool": "qa", "rank": 2}
+        s1 = await _mk(person, tmp_path, "qa", team="ao-grind", seat=seat, held=True)
+        await person.call("msg", to=s1, text="is this figure right?", kind="ask")
+        writes.clear()
+        s2 = await _mk(person, tmp_path, "qa", team="ao-grind", seat=seat, held=True, keep_mail=True)
+        assert agent.sessions[s2].inbox and _synced(writes, s2, by="_schedule"), writes
+
+
+@pytest.mark.integration
+async def test_a_seats_move_of_host_syncs_both_records(agent, writes):
+    """`rpc_seat_moved`: the old record marked superseded and its mail moved to the new host's record, both synced
+    (the new one in the node's store at the home)."""
+    base = dict(id="ao-r-techlead-t", name="techlead-t", kind="interactive", adapter="claude-code", dir="/r", team="t")
+    base.update(builtin="techlead", state="closed", unattended=True, seat={"trigger": "asks"})
+    old, new = Session(**base, host=agent.host), Session(**base, host="node")
+    old.inbox = [MailEntry(id="m-1", from_=PERSON, to=[old.id], at="2026-12-04T10:00:00Z", kind="ask", text="?")]
+    agent.sessions[old.id], agent.remote["node"] = old, {new.id: new}
+    writes.clear()
+    await agent.rpc_seat_moved(old=old.id, new=f"{new.id}@node")
+    assert _ids(new) == ["m-1"]
+    mine = [w for w in writes if w.by == "rpc_seat_moved"]
+    assert len(mine) == 2 and all(w.sync for w in mine), writes
+
+
+@pytest.mark.integration
+async def test_the_home_syncs_a_nodes_supersession_it_takes(agent, writes):
+    """A node reports a resume under another name: the home moves its own copy's mail to the successor
+    (`_take_supersession`) and saves both synced; a report that carries nothing is not."""
+
+    def rec(rid, **kw):
+        base = dict(id=rid, name="w", kind="agent", adapter="claude-code", dir="/tmp/x", host="laptop", state="working")
+        return Session(**{**base, **kw}).to_dict()
+
+    agent._take_records("laptop", [rec("ao-x-w", state="exited", created="2026-12-01T00:00:00Z")], whole=True)
+    held = agent.remote["laptop"]["ao-x-w"]
+    held.inbox.append(
+        MailEntry(id="m-1", from_=PERSON, to=["ao-x-w@laptop"], at="2026-12-01T01:00:00Z", kind="note", text="hi")
+    )
+    new = rec("ao-x-w2", name="w2", created="2026-12-02T00:00:00Z",
+              supersedes=[{"id": "ao-x-w", "mail": True, "at": "2026-12-02T00:00:00Z"}])  # fmt: skip
+    writes.clear()
+    agent._take_records("laptop", [new], whole=False)
+    assert _ids(agent.remote["laptop"]["ao-x-w2"]) == ["m-1"]
+    assert _synced(writes, "ao-x-w", by="_take_supersession") and _synced(writes, "ao-x-w2", by="_take_records")
+    writes.clear()
+    agent._take_records("laptop", [{**new, "state": "idle"}], whole=False)
+    assert not any(w.sync for w in writes if w.name == "ao-x-w2.json"), writes
