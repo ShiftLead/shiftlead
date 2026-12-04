@@ -46,14 +46,18 @@ other field takes its default. A malformed file is the same as no file: never a 
 from __future__ import annotations
 
 import functools
+import logging
 import os
 import socket
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 from sessionorc import paths, yamltext
+
+log = logging.getLogger(__name__)
 
 AGENT_CADENCE_ROSTER = "~/.config/agent-cadence/repos.txt"
 DEFAULT_RUNS_KEEP_DAYS = 30
@@ -190,6 +194,17 @@ def nodes() -> dict[str, dict]:
 NO_PERSON = "no person is at {host}: this node carries agents only (design §4.4a)"
 
 
+def person_flag(value: Any, where: str) -> bool:
+    """A `person:` key's value (design §4.4a *A node that carries no person*): absent or `true` carries the person,
+    `false` does not, and anything else — a quoted `'false'`, a word, a number — carries none, with a warning: a value
+    that is no YAML boolean never hands a node the person (review of #5262)."""
+    if value is None or value is True:
+        return True
+    if value is not False:
+        log.warning("%s: person: %r is no true or false — read as false, no person (design §4.4a)", where, value)
+    return False
+
+
 def node_person(name: str) -> bool:
     """Whether the home takes a caller-less request from `name`'s link as the person (design §4.4a *A node that
     carries no person*, TD-2537): false where the home's own `nodes:` entry says `person: false` — the flag is the
@@ -198,7 +213,7 @@ def node_person(name: str) -> bool:
     `person: false` node the person (review of #5262). A container entry that says neither is refused by `ao host
     up`; read here, as every other entry with no `person:` key, it is true."""
     flags = nodes().get(name)
-    return flags is not None and flags.get("person") is not False
+    return flags is not None and person_flag(flags.get("person"), f"nodes: {name}")
 
 
 # What keeps an unattended dialer from hanging on a prompt, and notices a dead peer within a minute.
@@ -290,5 +305,5 @@ def local_host() -> Host:
         worktree_keep_days=_days(data.get("worktree_keep_days"), DEFAULT_WORKTREE_KEEP_DAYS),
         cache_keep_days=_days(data.get("cache_keep_days"), DEFAULT_CACHE_KEEP_DAYS),
         identity=str(data.get("identity") or ""),
-        person=data.get("person") is not False,
+        person=person_flag(data.get("person"), "local"),
     )

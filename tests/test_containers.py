@@ -854,7 +854,7 @@ def container_home(tmp_path, monkeypatch):
     (checkout / ".devcontainer").mkdir(parents=True)
     (checkout / ".devcontainer" / "devcontainer.json").write_text('{"image": "python:3.12", "remoteUser": "developer"}')
     (h / "hosts.yml").write_text(
-        f"local:\n  name: kmaster\nnodes:\n  cm:\n    container: {{devcontainer: {checkout}}}\n"
+        f"local:\n  name: kmaster\nnodes:\n  cm:\n    person: true\n    container: {{devcontainer: {checkout}}}\n"
     )
     (h / "wheels").mkdir()
     (h / "wheels" / "shiftlead-0.0.1-py3-none-any.whl").write_bytes(b"wheel")

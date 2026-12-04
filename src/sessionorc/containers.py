@@ -160,7 +160,7 @@ def container_nodes() -> dict[str, ContainerNode]:
                 Path(c["devcontainer"].strip()).expanduser().resolve(),
                 volatile=hosts._flag(flags.get("volatile")),
                 identity=str(flags.get("identity") or "").strip().lower(),
-                person=flags["person"] if isinstance(flags.get("person"), bool) else None,
+                person=None if flags.get("person") is None else hosts.person_flag(flags["person"], f"nodes: {name}"),
             )
     return out
 
@@ -909,6 +909,17 @@ def person_unsaid(name: str) -> str | None:
         f"`nodes: {{{name}: {{person: false, container: …}}}}` for a node that holds only agents, so a call there "
         "with no caller is refused rather than taken as you (design §4.4a *A node that carries no person*)"
     )
+
+
+UNSAID_LEFT = "entry says neither `person: false` nor `person: true`, never provisioned — left alone until `ao host up`"
+
+
+def unsaid_and_new(n: ContainerNode) -> bool:
+    """Whether the home's supervisor leaves `n` alone (design §4.4a *A node that carries no person*, review of #5262):
+    its entry says neither `person: false` nor `person: true`, and the home never provisioned it — no `hosts.yml` under
+    its node directory. Such an entry is brought up only by the person's `ao host up`, which asks; a node the home
+    already runs is mended as before."""
+    return n.person is None and not (n.node_dir / "home" / "hosts.yml").is_file()
 
 
 def host_up(name: str, r: Runner | None = None, *, rebuild: bool = False) -> dict[str, Any]:

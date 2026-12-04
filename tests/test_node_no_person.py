@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 import yaml
 from conftest import park_ticks
-from test_containers import Fake, home  # noqa: F401 — the fixture, by name
+from test_containers import Fake, container_home, home  # noqa: F401 — the fixtures, by name
 
 from sessionorc import containers, hosts, paths
 from sessionorc.client import AgentError, LocalClient
@@ -26,8 +26,9 @@ def _nodes(text: str) -> None:
 def test_the_flag_is_the_homes_and_only_false_takes_the_person_away(tmp_path, monkeypatch):
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     _nodes("  laptop: {}\n  box: {person: false}\n  odd: {person: 'false'}\n  cm: {container: {devcontainer: /x}}\n")
-    assert hosts.node_person("laptop") and hosts.node_person("odd") and hosts.node_person("cm")
-    assert not hosts.node_person("box")
+    assert hosts.node_person("laptop") and hosts.node_person("cm")
+    # only a YAML boolean says true: a quoted 'false' carries no person (review of #5262)
+    assert not hosts.node_person("box") and not hosts.node_person("odd")
     # a name the file has no entry for is no person: an entry removed while its link is up (review of #5262)
     assert not hosts.node_person("gone")
     # and a file that does not parse names nobody, so no node is taken as the person while it is broken
@@ -136,7 +137,8 @@ async def test_a_node_that_carries_no_person_takes_its_sessions_own_caller_less_
     monkeypatch.setattr(agent, "_id_channel", lambda *a, **k: _ready(identity.Channel("session", sid, "sid")))
     async with LocalClient() as me:
         await me.call("inbox")
-    assert ("inbox", sid) in seen and agent.identity_alarms == []
+        await me.call("list")  # a read too: one the node forwards goes to the home with its caller
+    assert ("inbox", sid) in seen and ("list", sid) in seen and agent.identity_alarms == []
 
 
 async def _ready(value):
@@ -182,3 +184,60 @@ def test_host_up_writes_person_false_into_the_nodes_own_hosts_yml(home):  # noqa
     (home / "hosts.yml").write_text(text.replace("person: true", "person: false"))
     containers.host_up("contractmatch", Fake())
     assert yaml.safe_load((n.node_dir / "home" / "hosts.yml").read_text())["local"]["person"] is False
+
+
+async def test_a_failing_no_person_check_refuses_rather_than_drops_the_connection(agent, monkeypatch):
+    """The no-person check sits inside the same guard as identity's (review of #5262): a bug in it never takes the
+    socket down, and since no person is here it refuses what it could not place, a read aside."""
+    from sessionorc import identity
+
+    await park_ticks(agent)
+    agent.carries_person = False
+
+    async def broken(*a, **k):
+        raise RuntimeError("a bug in the check")
+
+    monkeypatch.setattr(agent, "_no_person_socket", broken)
+    async with LocalClient() as me:
+        with pytest.raises(AgentError, match=identity.CHECK_FAILED[:30]):
+            await me.call("inbox")
+        assert isinstance(await me.call("list"), list)  # the same connection, still served
+
+
+async def test_whoami_on_a_node_that_carries_no_person_says_no_person(agent):
+    """`whoami` is answered before the no-person check (review of #5262): an outside connection there is not the
+    person, and it says so."""
+    await park_ticks(agent)
+    agent.identity_mode = "observe"
+    async with LocalClient() as me:
+        assert (await me.call("whoami"))["person"] is True
+    agent.carries_person = False
+    async with LocalClient() as me:
+        assert (await me.call("whoami"))["person"] is False
+
+
+@pytest.fixture
+def unsaid_home(container_home, tmp_path):  # noqa: F811
+    """`container_home` with an entry that says neither `person: false` nor `person: true` — before the `agent`
+    fixture's first tick."""
+    hosts_yml = tmp_path / "home" / "hosts.yml"
+    hosts_yml.write_text(hosts_yml.read_text().replace("    person: true\n", ""))
+    return container_home
+
+
+@pytest.mark.integration
+async def test_the_home_never_brings_up_an_unsaid_entry_it_never_provisioned(unsaid_home, agent):
+    """Blocking finding of the review of #5262: the supervisor's mending is not a way round `ao host up`'s question.
+    An entry that says neither, never provisioned, is left alone and the card says why; a node the home already
+    runs (its `hosts.yml` written by a provision) is mended as before."""
+    from conftest import wait_for
+
+    fakes = unsaid_home["fakes"]  # the default fake: the container is gone
+    assert await wait_for(lambda: agent.supervision.get("cm", {}).get("doing") == containers.UNSAID_LEFT, timeout=5.0)
+    assert not any(c[0] == f.cli and c[1] == "up" for f in fakes for c in f.calls)  # no host_up
+    assert not containers.node("cm").config.is_file()
+    # a node the home already runs: mended
+    n = containers.node("cm")
+    (n.node_dir / "home").mkdir(parents=True, exist_ok=True)
+    (n.node_dir / "home" / "hosts.yml").write_text("local:\n  name: cm\n")
+    assert await wait_for(lambda: "done, waiting" in agent.supervision["cm"]["doing"], timeout=5.0, step=0.05)

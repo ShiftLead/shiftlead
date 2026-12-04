@@ -209,15 +209,18 @@ class RemoteMixin:
         `local: {person: false}`, so a caller-less request on its socket is never the person. A session's own tooling
         still calls with no caller and is let through: a `hook` names its session in `params` and never runs as the
         person (identity binds it to its pane, §4.8a), and any other caller-less call from under a pane runs as that
-        pane's session, whatever the identity mode. A caller-less call from anywhere else is refused, reads aside."""
+        pane's session, whatever the identity mode — a read too, so one the node forwards to the home goes with its
+        caller (review of #5262). A caller-less call from anywhere else is refused, reads aside."""
         rpc = str(req.get("method") or "")
-        if req.get("caller") is not None or rpc == "hook" or rpc in identity.READS:
+        if req.get("caller") is not None or rpc == "hook":
             return None
         ch = self._id_conns.get(conn) if conn is not None else None
         if ch is None:
             ch = await self._id_channel(peer, peer_uid)
         if ch.kind == "session" and ch.session:
             req["caller"] = ch.session
+            return None
+        if rpc in identity.READS:
             return None
         return self._no_person(req, f"socket {self.host}")
 

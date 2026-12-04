@@ -509,6 +509,8 @@ class IdentityMixin:
         it, whether its requests are the person's — *outside* every pane, or under the person's own shell
         (`mail.person_shell`, read from the record now) — and the host's mode, which says what follows."""
         person = ch.kind == "outside" or (ch.kind == "session" and mail.person_shell(self.sessions.get(ch.session)))
+        # §4.4a *A node that carries no person*: no connection here is the person's, whatever its channel
+        person = person and getattr(self, "carries_person", True)
         return {
             "channel": ch.kind,
             "session": ch.session,

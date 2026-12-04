@@ -548,13 +548,17 @@ class ServeMixin:
                     refused = {"id": req.get("id"), "error": identity.CHECK_FAILED}
             if refused is not None:
                 return refused
-        if (
-            peer is not None
-            and link_host is None
-            and not self.carries_person
-            and (refused := await self._no_person_socket(req, peer, conn, peer_uid)) is not None
-        ):
-            return refused
+        if peer is not None and link_host is None and not self.carries_person:
+            try:
+                refused = await self._no_person_socket(req, peer, conn, peer_uid)
+            except Exception:  # noqa: BLE001 — as above: a bug in the check must never take the socket down
+                # §4.4a: no person is here, so a check that fails refuses what it could not place, reads aside
+                log.exception("no-person check failed on %s", req.get("method"))
+                refused = None
+                if req.get("caller") is None and str(req.get("method") or "") not in identity.READS:
+                    refused = {"id": req.get("id"), "error": identity.CHECK_FAILED}
+            if refused is not None:
+                return refused
         resp = await self._dispatch_inner(req, link_host=link_host)
         via_home = resp.pop("_via_home", False)
         caller = req.get("caller")
