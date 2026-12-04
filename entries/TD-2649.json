@@ -2,22 +2,29 @@
  "id": "TD-2649",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2649",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2649",
  "pr": 5266,
- "entered_at": "2026-12-04T07:28:28Z",
+ "entered_at": "2026-12-04T07:31:29Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "fc08f4e456758185cc156b524cb0c6dcc8bf96fa",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:28:28Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #5266 at fc08f4e. 1 (blocking): goal 13's reason for building no refusal is false after the cut-over: 'a team works on a node only where the org file's place: puts it (\u00a74.9 Where a repo's team lands)'. \u00a74.9d holds a team's host as teams.<team>.host in settings.yml, picked at + New team (team.html Host select; agent_settings.rpc_team_new, which defaults to the home) and never changed, and says nothing of a team is in org.yml or a repo file after the cut-over; the live home has cut_over: 2026-11-29. place: is the first shape's, which TD-2056 removes (\u00a74.9 ~l.155), and even there an org.yml team is placed by its own host:, with place: refused for it (org.py ~l.516). Fix: say the person picks the team's host (\u00a74.9d), naming place:/host: only as before-cut-over if at all, in goal 13, docs/history/TD-2649.md, the synopsis and the PR body. 2 (non-blocking): 'VS Code links take the local vscode://file/ form where the UI's own host is marked local: true' is unqualified, in a goal about a laptop that may be a node: only a record on the UI's own host takes that form (and only under the default open_in); a container node's record takes the attach-to-container link and any other node's record has no link (cards.record_editor, uiconf.editor_link, \u00a74.4a Reach). Say 'links for the UI host's own directories'. The rest checked out: unreachable volatile sorts with idle (cards.py), containers.decide leaves a non-running volatile container and still starts a missing agent, no start in src refuses on volatile.",
+   "by": "ao-shiftlead-first-read-td-2649",
+   "to": "design",
+   "head": "fc08f4e456758185cc156b524cb0c6dcc8bf96fa",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2649",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:29:48Z",
+    "ended": "2026-12-04T07:31:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 456131,
+      "cache_write": 71339,
+      "input": 14,
+      "output": 3813,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4147
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:31:29Z"
   }
  ],
  "intent": null,
