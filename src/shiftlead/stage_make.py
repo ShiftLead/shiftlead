@@ -32,7 +32,7 @@ from sessionorc import board
 from shiftlead import flow3
 from shiftlead.stage_acts import Act, Reading, choose, closed_expired
 from shiftlead.stage_end import ARCHIVE, _apply, _stage_or_none, destination
-from shiftlead.stage_start import Work
+from shiftlead.stage_start import NotStarted, Work
 from shiftlead.stagerecord import (
     ANY,
     HOME,
@@ -597,7 +597,10 @@ def offer(
             return Made(False, "the flow has no stage that takes this entry")
         came, answer = _came(record, key) if record is not None and not first else (None, None)
     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
-    holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
+    try:
+        holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
+    except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
+        return Made(False, f"no session was started: {e}")
     if holder is None:
         return Made(False, "no session was started")
     sums = _spent_at_offer(spent, holder, tid)
