@@ -21,8 +21,10 @@ no `Blocked by:`, merged it at Paul's word, and started a Fable review of the pr
 
 **Why:** a `design-first` entry with nothing in `Blocked by:` is in the designer's lane once it
 settles, and the builds a design PR files are in the grinders' lanes at once (a `build` settles 0
-minutes). Holding an entry is the person's own act and only works while it is settling (`ao td
-hold`), so a session can't stop the lane once it has merged.
+minutes). ShiftLead keeps no hold of its own: an entry is held by `**Blocked by:** decision (paul)`
+with an `**Ask:**` saying what lets it go, written through `ledger.py` in a PR (design §4.4 *Holding an
+entry is a decision on it*). A session can add that gate to a merged entry too, but a lane can pick the
+entry before that PR merges, so file the entry held from the start.
 
 **How to apply:**
 - An entry filed for a design conversation still going on lands with
