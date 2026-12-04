@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -64,9 +64,31 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T00:21:26Z"
+  },
+  {
+   "from": "build",
+   "to": "person",
+   "outcome": "ask",
+   "by": "home",
+   "reason": "merge-unread",
+   "at": "2026-12-04T01:24:39Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "The merge of this entry needs you, what next?",
+  "context": "The merge gate gave no reading for an hour:   gh pr checkout 5210 && git fetch origin main && git merge origin/main.",
+  "answers": {
+   "Try the merge again \u2014 the home runs the gate and merges": {
+    "merge": true
+   },
+   "Back to Build \u2014 a session starts this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-04T01:24:39Z",
+  "nonce": "7927a2e5d598",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-052": {}
@@ -78,5 +100,6 @@
   "stage": "build",
   "outcome": "check-waits",
   "unread_since": "2026-12-04T00:22:34Z"
- }
+ },
+ "gate_after_merge": false
 }
