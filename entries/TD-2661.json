@@ -2,17 +2,18 @@
  "id": "TD-2661",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2661",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2661",
  "pr": 5287,
- "entered_at": "2026-12-04T12:02:01Z",
+ "entered_at": "2026-12-04T12:05:26Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ae95db19fb825fc66469381475a0dedc990f8c22",
+   "head": "31d4522f3d5397d132340f00d1b296ad9a466742",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T12:02:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "First read of #5287 at 31d4522f3d5397d132340f00d1b296ad9a466742: ready. The earlier two reads' findings are answered. 2 findings, neither blocking, both for TD-2855. 1 (minor) Backdating the seeded log's mtime to #{window_activity} (new at this head) defeats the sweep's guard for files newer than its snapshot. _prune_runs_by_size (agent_tick.py) skips a log only if it is in the pass-start 'live' set or its mtime is after the snapshot, and re-checks liveness for folders alone, not files. A log made while a pass is running, for a live adopted pane silent since before that pass began, can therefore be listed as an ended run's, oldest first, and removed when runs are over runs_keep_mb, even after run_log is set. The record then never gets another log, since it has a run_log, against 4.6 'a live run's never go' and invariant 3. The age rule re-checks log_live_now, so only the instant between the utime and the run_log save is open there. Fix in TD-2855: have the size rule re-check a file against current records and in-flight adoption paths before removing it, with a test. Relatedly, a dead pane silent past runs_keep_days has its fresh capture pruned at the next sweep; say so if that is intended. 2 (minor) TD-2855 requires that a log name already present is skipped and that a failed exclusive create never unlinks a file the attempt did not make, but no listed test pins either deterministically: the gone-pipe test collides only if the tick lands in the creation's second. Add a test with a file pre-made at a frozen adoption stamp: bytes unchanged, file kept, no run_log that tick.",
+   "by": "ao-shiftlead-first-read-td-2661",
+   "to": "second-read",
+   "head": "31d4522f3d5397d132340f00d1b296ad9a466742",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2661",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T12:03:30Z",
+    "ended": "2026-12-04T12:05:26Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 671980,
+      "cache_write": 103477,
+      "input": 16,
+      "output": 9958,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6479
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 40,
+      "output": 25353,
+      "cache_read": 1871507,
+      "cache_write": 228003,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5399
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T12:05:26Z"
   }
  ],
  "intent": null,
