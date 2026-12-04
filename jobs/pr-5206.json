@@ -16,8 +16,8 @@
  },
  "moves": 2,
  "offers": 0,
- "waits": "merging",
- "person_line": null,
+ "waits": "person",
+ "person_line": "963824bc",
  "verdicts": {
   "review": {
    "head": "921e9f8648204352c20bbe2bfe8e99272caddbcb",
@@ -57,13 +57,17 @@
    "to": "merge",
    "head": "921e9f8648204352c20bbe2bfe8e99272caddbcb",
    "at": "2026-12-04T00:58:17Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "refused",
+   "reason": "the merge gate gave no reading for an hour:   gh pr checkout 5206 && git fetch origin main && git merge origin/main",
+   "by": "home",
+   "to": "person",
+   "head": "921e9f8648204352c20bbe2bfe8e99272caddbcb",
+   "at": "2026-12-04T02:01:17Z"
   }
  ],
  "closed_at": null,
- "merging": {
-  "head": "921e9f8648204352c20bbe2bfe8e99272caddbcb",
-  "stage": "protected-read",
-  "outcome": "ship",
-  "unread_since": "2026-12-04T01:00:42Z"
- }
+ "merging": null
 }
