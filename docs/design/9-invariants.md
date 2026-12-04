@@ -8,7 +8,7 @@
    still pipes to a log shiftlead opened for it, which it keeps (§4.1 *An adopted session has a run
    log from its adoption*; *designed, not built*, TD-2855: today an adopted record has none). Until
    the tick has given an adopted session its log, and while that tick's capture or pipe fails, it
-   has none; the tick tries again at each pass. The one exception is a Tools page's tools shell
+   has none, and a failed attempt leaves no file; the tick tries again a minute later. The one exception is a Tools page's tools shell
    (§4.2b), which has none: a sign-in prints an account's email, links and codes.
 4. A state shown as `hook` came from a hook; `scraped` is visible in the UI.
 5. Interactive sessions (`kind: interactive`, `unattended: false`) are never paused, killed, or
