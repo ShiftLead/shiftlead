@@ -239,6 +239,17 @@ class ServeMixin:
             for s in (*self.sessions.values(), *(r for h in self.remote.values() for r in h.values()))
         ]
 
+    def _marked_views(self, marks: set[tuple[str, str]]) -> list[dict[str, Any]]:
+        """The views of the marked records alone (design §4.4 *A push builds the records that changed*, TD-2588): a
+        mark of a record gone is skipped, and one replaced builds the record that holds its id now."""
+        graph = self._graph()
+        out = []
+        for host, sid in sorted(marks):
+            s = self.sessions.get(sid) if host == self.host else self.remote.get(host, {}).get(sid)
+            if s is not None:
+                out.append(self._view(s, graph=graph))
+        return out
+
     def _remember_dir(self, directory: Path) -> None:
         p = paths.recent_dirs_file()
         lines = p.read_text().splitlines() if p.is_file() else []
@@ -259,24 +270,68 @@ class ServeMixin:
     # -- streaming -------------------------------------------------------------------------------
 
     async def _push_changes(self) -> None:
-        """Send each subscriber what changed since *it* was last told. One payload per session is
-        serialised once; the per-subscriber comparison is a string compare."""
+        """Send each subscriber what changed since *it* was last told: the records marked since the last push, or
+        every record when a whole push is due (`_mark_whole`; design §4.4 *A push builds the records that changed*,
+        TD-2588). One payload per session is serialised once; the per-subscriber comparison is a string compare."""
         self._poke_waits()
         await self._report_home()  # a node tells its home, whether or not a browser is watching
         if self._intent_sent:
             await self._push_intent()  # and the home tells each node what it holds of its records
         # one push at a time from the reading to the last send: a push that waited on a slow subscriber would otherwise
-        # send the payload it built before a later push's newer one, over it (TD-2575)
+        # send the payload it built before a later push's newer one, over it (TD-2575). The marks are taken inside it,
+        # so a call whose mark another push took replies after that push has sent it.
         async with self._push_lock:
             await self._push_records()
 
+    def _mark_record(self, host: str, sid: str) -> None:
+        """The record `sid` of `host` is built by the next push (TD-2588), from any thread."""
+        with self._marks_lock:
+            self._marks.add((host, sid))
+
+    def _mark_saved(self, s: Session) -> None:
+        """This host's store wrote `s`'s file: the next push builds it (TD-2588)."""
+        self._mark_record(self.host, s.id)
+
+    def _mark_whole(self) -> None:
+        """The next push builds every record (TD-2588): set by the tick's end, a subscribe and a link's change, and
+        from any thread by a save of the host record or of the settings file."""
+        with self._marks_lock:
+            self._whole_due = True
+
+    def _take_marks(self) -> tuple[bool, set[tuple[str, str]]]:
+        """The marks and the whole flag, taken and cleared together (TD-2588)."""
+        with self._marks_lock:
+            whole, marks = self._whole_due, self._marks
+            self._whole_due, self._marks = False, set()
+        return whole, marks
+
+    def _put_marks_back(self, whole: bool, marks: set[tuple[str, str]]) -> None:
+        """A push cancelled or failed: what it took is the next push's (TD-2588)."""
+        with self._marks_lock:
+            self._whole_due = self._whole_due or whole
+            self._marks |= marks
+
     async def _push_records(self) -> None:
-        """`_push_changes`' records: each subscriber what changed since it was last told, under `_push_lock`."""
+        """`_push_changes`' records: each subscriber what changed since it was last told, under `_push_lock`. With
+        nothing subscribed the marks are dropped, since a subscribe's push is whole."""
         gone, self._gone = self._gone, []
+        whole, marks = self._take_marks()
         if not self._subscribers:
             return
+        try:
+            await self._push_built(whole, marks, gone)
+        except BaseException:  # cancelled or failed: the gone and the marks it had taken are still to tell
+            self._gone = [*gone, *self._gone]
+            self._put_marks_back(whole, marks)
+            raise
+
+    async def _push_built(self, whole: bool, marks: set[tuple[str, str]], gone: list[str]) -> None:
+        """`_push_records`' build and sends: every record when `whole`, else the marked ones alone."""
+        if not whole and not marks and not gone:
+            return  # nothing marked and nothing gone builds nothing
+        views = self._views() if whole else self._marked_views(marks)
         # sort_keys: the payload is the comparison key too (the UI reads fields by name, never order)
-        payloads = {v["id"]: json.dumps(v, sort_keys=True) for v in self._views()}
+        payloads = {v["id"]: json.dumps(v, sort_keys=True) for v in views}
         # A push is a line like a reply, and one past the limit ends every open subscription at
         # once — every tab, not just the card that grew (TD-066). One card is dropped from the
         # stream instead, and named in the log; `last` is left untouched, so the card returns to
@@ -287,18 +342,15 @@ class ServeMixin:
             log.error("the view of %s is past the %d-byte line limit: not pushed", sid, link.FRAME_LIMIT)
         for sid in self._oversize & (payloads.keys() - big):
             log.info("the view of %s fits again: pushing", sid)
-        self._oversize = big  # so a record that has gone leaves the set with its view
+        # remembered per record built: a whole push's set is its own, so a record that has gone leaves it with its view
+        self._oversize = big if whole else (self._oversize - payloads.keys() - set(gone)) | big
         payloads = {sid: payload for sid, payload in payloads.items() if sid not in big}
-        try:
-            for w, last in list(self._subscribers.items()):
-                try:  # one subscriber's whole push has one bound: one that takes an event now and then is let go too
-                    async with asyncio.timeout(agent_common.PUSH_WRITE):
-                        await self._push_to(w, last, payloads, gone)
-                except TimeoutError:
-                    self._let_go(w)
-        except asyncio.CancelledError:  # a handler cancelled mid-push: the gone it had taken are still to tell
-            self._gone = [*gone, *self._gone]
-            raise
+        for w, last in list(self._subscribers.items()):
+            try:  # one subscriber's whole push has one bound: one that takes an event now and then is let go too
+                async with asyncio.timeout(agent_common.PUSH_WRITE):
+                    await self._push_to(w, last, payloads, gone)
+            except TimeoutError:
+                self._let_go(w)
 
     async def _push_to(self, w: Any, last: dict[str, str], payloads: dict[str, str], gone: list[str]) -> None:
         """One subscriber's part of a push: what changed since it was last told, then what went. `last` is written only
@@ -384,6 +436,7 @@ class ServeMixin:
                     for root in list(self._repos):  # the repo facts, as a change would push them, marks and all
                         ev = {"event": "repos", "root": root, "repo": self._repo_view(root)}
                         await self._send(writer, json.dumps(self._omitted(ev, self._sub_omit.get(writer, ()))))
+                    self._mark_whole()  # a subscribe's first push is whole (TD-2588)
                     await self._push_changes()
                     continue
                 if not await self._answer(req, writer):

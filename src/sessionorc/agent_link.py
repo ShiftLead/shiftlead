@@ -145,7 +145,8 @@ class LinkMixin:
         self._note_link(name)
 
     def _note_link(self, name: str) -> None:
-        """The overlay changed for that host's cards: push it."""
+        """The overlay changed for that host's cards: push it, whole (design §4.4, TD-2588)."""
+        self._mark_whole()
         task = asyncio.ensure_future(self._push_changes())
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
@@ -170,6 +171,7 @@ class LinkMixin:
             mux.close("the host was forgotten")
         self.links.pop(host, None)
         self._stop_supervising(host)  # `ao host forget` removed the `nodes:` entry: nothing to mend
+        self._mark_whole()
         await self._push_changes()
         return {"host": host, "closed": closed, "kept": len(self.remote.get(host, {}))}
 
@@ -186,6 +188,7 @@ class LinkMixin:
             if up != self.home_link["up"] or why != self.home_link["why"]:
                 (log.info if up else log.warning)("link to %s: %s", self.home, why)
             self.home_link = {"up": up, "since": now_iso(), "why": why}
+            self._mark_whole()  # the link's change is on every card: the next push builds them all (TD-2588)
             self._home_mux = mux
             self._snapshot_sent = False
             self._spend_link.clear()  # the first `spend` on a new link reads the home's cursors again
