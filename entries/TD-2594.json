@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2594",
+ "holder": null,
  "branch": "td-2594-doorbell-restart",
  "pr": 5349,
  "entered_at": "2026-12-04T19:38:00Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "a5ee0fb9102ac3cf63276840edec1f79cfc1c23b",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a5ee0fb9102ac3cf63276840edec1f79cfc1c23b",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T19:38:00Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at a5ee0fb91: ready, 2 non-blocking findings, both the Review stage's, confirmed against the code; none new. Read every src/sessionorc change against design \u00a74.10's ring bullet, \u00a74.4a's node judgement and the entry's Done when; each Done-when clause has a test that fails without the change; merge-tree with origin/main (8ccadbb11) is clean, cadence/precheck green. Checked and sound: the weigh writes only the hold; the commit follows _type or the node's typed, and a cache restart's commit precedes the replay; last_read_at is written at the one place read_at is stamped (rpc_inbox), carried by _move_mail (the node's supersession too), kept from INTENT_FIELDS, always written by to_dict so the load seed runs once; an old record's ring_seen key is dropped by from_dict, never set aside. 1. mail.decided_through's fallback (watermark entry gone from the inbox) uses >= as undecided_mail's does, so an unread sibling from the watermark's second is weighed as fresh and its commit refused every time: the line is typed each idle stretch with no wake, charge, watermark move or hold, until a read or newer mail. It needs the watermark entry deleted, moved or pruned while a same-second sibling stays unread (retention keeps an open ask) and a seat that does not read. Cure: > in that fallback, with a test. 2. _bell_failed and _ring_node_once log '(3 of 2)' and on once DOORBELL_RETRY tries pass DOORBELL_TRIES; wording only.",
+   "by": "ao-shiftlead-protected-read-td-2594",
+   "to": "merge",
+   "head": "a5ee0fb9102ac3cf63276840edec1f79cfc1c23b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2594",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T19:39:34Z",
+    "ended": "2026-12-04T19:43:13Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1048310,
+      "cache_write": 103662,
+      "input": 24,
+      "output": 12257,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9484
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T19:43:13Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-2594": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a5ee0fb9102ac3cf63276840edec1f79cfc1c23b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
