@@ -2,21 +2,21 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2662",
+ "stage": "design",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T21:27:05Z",
+ "entered_at": "2026-12-04T21:30:14Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:changes-wanted": 2,
+  "first-read:changes-wanted": 3,
   "first-read:ship": 2,
   "second-read:changes-wanted": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 12,
- "offers": 1,
+ "moves": 13,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,9 +24,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "022948679672a9c7904358052801a64adb310651",
+   "head": "f76b19f132819b787edd76acb55979b0c862f32f",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "022948679672a9c7904358052801a64adb310651",
@@ -607,6 +607,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T21:27:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5300 at f76b19f13 against TD-2662's Done when and \u00a74.4a. The decision meets Done when (the design says the tarball carries flows/, roles/, briefs/, marked designed-not-built with TD-2865, and TD-2865's Fix matches backup_store and defs.py). One thing must change before it ships; three smaller ones should go in the same pass. 1. BLOCKING. \u00a74.4a *Restoring* says to unpack \"the newest tarball\". The same paragraph block says the tarball's use is a damaged or mistaken store: a file cut short, a definition deleted, a bad hand edit. The home writes a tarball on the first tick of each local date (agent_tick.py:561-564; the live ones are stamped 00:00), so any damage done before the last midnight is already in the newest one. A flow deleted yesterday and noticed today is not in today's tarball, and following the text restores the damaged state while moving the current one aside. It must say: the newest tarball taken before the damage (seven are kept; check it holds the file, e.g. tar -tzf), and the \"What comes back is the tarball's day\" sentences then read for that one. 2. \u00a74.4a *When the home is lost*, new text: \"The push never sends the mailbox (inbox, outbox, threads, wakes, mail_decided), sends, superseded_by, nor mode_at/mode_by/mode_via\". It also never sends last_read_at: INTENT_FIELDS (agent_common.py:342-357) excludes it, and HOME_OWNED - INTENT_FIELDS is exactly that list plus last_read_at. So \"every home-owned field the intent push sends\" is followed by an incomplete list of the rest; the history line and the PR body (\"all named\") repeat it. Add last_read_at (the existing *The home's intent, pushed* bullet omits it too, and the mode stamps). 3. *What the backup does not carry* gives consequences that the *Restoring* procedure does not produce. Restoring moves aside only what the tarball carries and unpacks into the same home, so nodes/<name>/env, switch-over/journal.json and before/, and push.json stay where they are: the env need not be rewritten, `ao switch-over undo` is not gone, and devices need not turn push on again. \"So a home restored after a window has no ao switch-over undo\" is true only when the tarball is unpacked into an empty home (a copy taken off the machine, the directory lost). Say which case; docs/synopses/TD-2662.md repeats the claim. 4. *Restoring* says to move aside \"each directory and file its list above names\". The list now names flows/, roles/, briefs/, repos.txt, switch-over/answers.yml and host.json, which no tarball carries until TD-2865 (today's holds none; checked), and for up to seven days after the build the older ones still lack them. Following the parenthesis moves the person's flows and team marks aside and unpacks nothing in their place. Say: move aside only what the chosen tarball actually holds.",
+   "by": "ao-shiftlead-first-read-td-2662",
+   "to": "design",
+   "head": "f76b19f132819b787edd76acb55979b0c862f32f",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T21:27:38Z",
+    "ended": "2026-12-04T21:30:14Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1224807,
+      "cache_write": 143484,
+      "input": 24,
+      "output": 11239,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9314
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 100,
+      "output": 47319,
+      "cache_read": 4931567,
+      "cache_write": 469434,
+      "turns": 50,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3374
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T21:30:14Z"
   }
  ],
  "intent": null,
