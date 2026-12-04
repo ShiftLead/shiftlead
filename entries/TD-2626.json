@@ -2,17 +2,18 @@
  "id": "TD-2626",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2626",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2626-copies",
  "pr": 5357,
- "entered_at": "2026-12-04T22:08:02Z",
+ "entered_at": "2026-12-04T22:12:11Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "80c0e055df883a34e032e8eb2e4e5b5d186156ed",
+   "head": "520d73d8c4a56da6fde248a101f175f0c9c46da6",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T22:08:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship, read at 520d73d8. All four findings of the second review are fixed in the code and each blocking one has a test; the first review's fixes still stand. In a clone of that head, tests/test_copies_root.py with the scratch/disk/look/hosts/settings tests: 326 passed, 2 failed, and both failures (adapter transcript-roots tests) also fail on origin/main; cadence/precheck on the head is green after one earlier red run. Two non-blocking findings. 1: \u00a74.6 *A seat's copies lie on disk* says a scratch made again gets its link again, but that holds only through a create: keep_alive remakes a live record's gone scratch with owner.json and no copies link (probed: remade True, link False, twin still there), so until a restart or Resume that seat's new copies land on the tmpfs unless it relinks, and its old twin is kept as a live record's and not aged by part 4. It needs a scratch removed under a live seat, which is rare; call link_copies there or narrow the sentence. 2: TD-2911 says fourteen role briefs name /var/tmp/pc.*; thirteen under src/shiftlead/briefs/ do.",
+   "by": "ao-shiftlead-review-td-2626",
+   "to": "protected-read",
+   "head": "520d73d8c4a56da6fde248a101f175f0c9c46da6",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T22:08:41Z",
+    "ended": "2026-12-04T22:12:11Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 836882,
+      "cache_write": 123061,
+      "input": 18,
+      "output": 7879,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7384
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 72,
+      "output": 32472,
+      "cache_read": 4166046,
+      "cache_write": 260849,
+      "turns": 35,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2015
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T22:12:11Z"
   }
  ],
  "intent": null,
