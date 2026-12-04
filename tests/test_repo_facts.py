@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from conftest import park_ticks, repo_ledger
+from conftest import park_ticks, repo_ledger, wait_for
 
 from sessionorc import hosts, ledger, modes, paths, reports
 from sessionorc import ledgerboard as lb
@@ -360,8 +360,9 @@ async def test_the_home_reads_every_registered_checkout_and_keeps_the_last_readi
 
         import asyncio
 
+        before = len(agent._subscribers)
         listener = asyncio.create_task(listen())
-        await asyncio.sleep(0.2)
+        assert await wait_for(lambda: len(agent._subscribers) > before, timeout=10.0, step=0.02), "never subscribed"
         await agent._refresh_repos()
         got = await person.call("repos")
         r = got[str(repo)]
@@ -369,8 +370,11 @@ async def test_the_home_reads_every_registered_checkout_and_keeps_the_last_readi
         assert [e["id"] for e in r["ledger"]["entries"]] == ["TD-002"]
         assert r["ledger"]["windows"]["day"]["opened"] == 1
         assert json.loads(paths.repos_file().read_text())[str(repo)]["name"] == "r"
-        await asyncio.sleep(0.2)
-        assert events and events[-1]["root"] == str(repo) and events[-1]["repo"]["name"] == "r"
+        assert await wait_for(
+            lambda: events and events[-1]["root"] == str(repo) and (events[-1]["repo"] or {}).get("name") == "r",
+            timeout=10.0,
+            step=0.02,
+        ), events
 
         # not due: the ledger's mtime alone moves a re-read, and the PRs are not asked again
         n = len(asked)
@@ -395,8 +399,8 @@ async def test_the_home_reads_every_registered_checkout_and_keeps_the_last_readi
         _register()
         await agent._refresh_repos()
         assert await person.call("repos") == {}
-        await asyncio.sleep(0.2)
-        assert events[-1] == {"event": "repos", "root": str(repo), "repo": None}
+        gone = {"event": "repos", "root": str(repo), "repo": None}
+        assert await wait_for(lambda: events and events[-1] == gone, timeout=10.0, step=0.02), events
         listener.cancel()
 
 
@@ -940,8 +944,9 @@ async def test_a_team_members_doing_calls_are_logged_pushed_and_read(agent, tmp_
                     if ev.get("event") == "doing":
                         events.append(ev)
 
+        before = len(agent._subscribers)
         listener = asyncio.create_task(listen())
-        await asyncio.sleep(0.2)
+        assert await wait_for(lambda: len(agent._subscribers) > before, timeout=10.0, step=0.02), "never subscribed"
         async with LocalClient(caller=s["id"]) as me:
             await me.call("doing", id=s["id"], text="reading the ledger")
             await me.call("doing", id=s["id"], text="pushing the branch")
@@ -957,8 +962,8 @@ async def test_a_team_members_doing_calls_are_logged_pushed_and_read(agent, tmp_
             "reading the ledger",
             "pushing the branch",
         ]
-        await asyncio.sleep(0.2)
-        assert [e["entry"]["text"] for e in events] == ["reading the ledger", "pushing the branch"]
+        said = ["reading the ledger", "pushing the branch"]
+        assert await wait_for(lambda: [e["entry"]["text"] for e in events] == said, timeout=10.0, step=0.02), events
         assert events[0]["team"] == "grind"
         listener.cancel()
 
