@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2644",
+ "holder": null,
  "branch": "design-td-2644",
  "pr": 5241,
  "entered_at": "2026-12-04T07:57:33Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
+   "head": "9d069920ce17d0395eefecb5bd8fa56b96669c22",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -634,6 +634,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:57:33Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 9d069920ce17d0395eefecb5bd8fa56b96669c22: ready. Checked against that commit's src/: no director.work, watch_seen, prefs_propose/accept/discard or reply 'remember'; ALL_GRANTS is control and permit; the settings reader keeps director's level and groom and drops the rest; 'suggested by', the recommends line and the answered level the passed-up and answered rows call built are there. Merges cleanly with origin/main 10dbcbc3a; precheck green. 3 minor findings, none blocking: (1) docs/design/4.6-transport.md:626 lists 'TD-657's two Open file buttons' as covered controls, but preferences proposed's is unbuilt (TD-663) and unmarked there. (2) docs/history/TD-2644.md \u00a74.4, first line still says the decide delegation is unbuilt 'until ledgerboard TD-132's build is released', which the next line corrects. (3) the undesigned decide delegation is held only by a Log note on TD-1910, whose Done when does not name it, though \u00a74.9b and \u00a74.4 say it is open there; add it to that Done when or file it.",
+   "by": "ao-shiftlead-fact-check-td-2644",
+   "to": "merge",
+   "head": "9d069920ce17d0395eefecb5bd8fa56b96669c22",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2644",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:58:11Z",
+    "ended": "2026-12-04T08:00:51Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1535974,
+      "cache_write": 128966,
+      "input": 30,
+      "output": 15028,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9734
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 12437,
+      "cache_read": 1861802,
+      "cache_write": 151202,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1016
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:00:51Z"
   }
  ],
  "intent": null,
@@ -704,5 +757,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9d069920ce17d0395eefecb5bd8fa56b96669c22",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
