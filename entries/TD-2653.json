@@ -2,18 +2,19 @@
  "id": "TD-2653",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2653",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2653",
  "pr": 5269,
- "entered_at": "2026-12-04T08:48:26Z",
+ "entered_at": "2026-12-04T08:52:46Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "79fc6a7cc5ca562f4358aff54c43bb5b966daa35",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "79fc6a7cc5ca562f4358aff54c43bb5b966daa35",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T08:48:26Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship at 79fc6a7cc, 0 blocking, 3 minor, none new. I compared the marks with every line TD-2593's design commit (4d33c62cb) added to docs/design and the glossary: each is marked or sits under its section's or row's mark. The today claims hold in src at the head: _check_person_depth counts every not-open entry, system ones included; _keep keeps a person-inbox entry with no closing time, and _sweep_mail prunes closed questions and the trail on MAIL_RETENTION; app.js opens FYI when fyi_n rose above inboxfyiseen; _system_note takes no fold and MailEntry has none; src has no inbox_old, --old, person_archive or the three constants; agent_stage tells a standing refusal by a plain _system_note, so a restart adds a row. The Log notes on TD-2638, TD-2639 and TD-2640 match the marks naming each. cadence/precheck is green on the head. The first read's three minors stand as it wrote them: 1. 4.10-messages.md:684-685, the cap clause (bounded on its own) sits under a TD-2638-only mark that TD-2638's build removes. 2. Fold wording under TD-2639-only marks (glossary archive, 4.7 ao inbox --old why: fold, 4.10 rule 3), which TD-2639 removes while no note folds. 3. The PR body and synopsis say each mark says what happens today; several name only the build (4.4a:152, 4.5:942, 4.5a:283, 4.7:1122, 4.10:2842, glossary). None fails Done when, which asks only built-or-not.",
+   "by": "ao-shiftlead-second-read-td-2653",
+   "to": "fact-check",
+   "head": "79fc6a7cc5ca562f4358aff54c43bb5b966daa35",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2653",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T08:49:34Z",
+    "ended": "2026-12-04T08:52:46Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1358500,
+      "cache_write": 115544,
+      "input": 30,
+      "output": 8657,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0837
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T08:52:46Z"
   }
  ],
  "intent": null,
