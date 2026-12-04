@@ -2,19 +2,19 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2662",
+ "stage": "design",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-04T15:38:38Z",
+ "entered_at": "2026-12-04T15:42:32Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "81156169296ba2240bdbe97f27745cd31d57bb7e",
+   "head": "699989f5bcf5ee0c5f70257d436a8c3afdc1fdba",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "81156169296ba2240bdbe97f27745cd31d57bb7e",
@@ -302,6 +302,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T15:38:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read of PR #5300 at 699989f5bcf5ee0c5f70257d436a8c3afdc1fdba, by refs. The earlier reads' findings are answered at this head, the entry's Done when is met by the design, and TD-2865's Fix fits backup_store and defs.py. 2 findings, 1 blocking. No test run here; cadence/precheck on this head is green. F1 (blocking) \u00a74.4a *When the home is lost* says mail, thread tallies and wake budgets are held by no replica and lost with the store, then: \"All but mail, tallies and wake budgets come back from the nightly backup alone\". That is false. The tarball carries sessions/ and remote/ (BACKUP_MEMBERS), and the store writes each record whole (SessionStore.save -> Session.to_dict, which writes inbox, outbox, threads, and wakes). The live home's session records hold inboxes and tallies now. So a restore brings back the tarball day's mail, open asks and owed outcomes, thread tallies and wake budgets, as the same section's *Restoring* implies (\"its other home-owned fields ... stand as the tarball has them\"). A person following the first sentence would not expect day-old mail to return. Say that no replica holds them, so they come back only as the tarball's day has them (invariant 13 still declares them not durable), and drop the \"All but\" exception. In the same paragraph, \"the nodes' replicas, which carry every home-owned field\" needs \"but the mailbox\": the intent push never sends inbox, outbox, threads, wakes or mail_decided (INTENT_FIELDS in agent_common.py; \u00a74.4a *The home's intent, pushed*). F2 (non-blocking) docs/synopses/TD-2662.md says \"the record of who messaged and was seen merges\". The merged fields are GROWS (models.py): sends (the prompts and keys sent into a session, not mail messages), seen_at and wake_refilled_at. Mail does not merge from a replica, which holds none. Say \"the record of what was typed into a session and when it was looked at\".",
+   "by": "ao-shiftlead-first-read-td-2662",
+   "to": "design",
+   "head": "699989f5bcf5ee0c5f70257d436a8c3afdc1fdba",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T15:40:28Z",
+    "ended": "2026-12-04T15:42:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 714987,
+      "cache_write": 108301,
+      "input": 18,
+      "output": 5328,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6296
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 56,
+      "output": 28464,
+      "cache_read": 2941938,
+      "cache_write": 250049,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8733
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T15:42:32Z"
   }
  ],
  "intent": null,
