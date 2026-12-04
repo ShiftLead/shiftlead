@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2588",
+ "holder": null,
  "branch": "build-td-2588",
  "pr": 5323,
  "entered_at": "2026-12-04T17:16:12Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "146f3220a0b570f223896f3071967f5be1aa7dd7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "146f3220a0b570f223896f3071967f5be1aa7dd7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:16:12Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship at 146f3220a, read by refs against design 4.4 and TD-2588's Done when. Marks: SessionStore.on_save on the home's store and each node's copy, and every add or replace of a record (create, resume, the tick's adoption, the tools shell and a node's report through their saves) is marked. Whole: the tick's end, a subscribe (the subscriber is in the map before the flag is set, and no await lies between taking the flag and listing subscribers), every assignment of a link's state (up, down, refused hello, reach, forgotten, the supervisor's word, a node's home link), the host agent's own HostStore but the quiet last_tick save, and settings.save's weak hook; team_mark and team_switch save the host record before their push. Take, put-back on cancel or failure, drop with nothing subscribed, a gone record's skip and the per-record oversize set are as the design says. Each test in tests/test_push_marked.py fails without the mark it names (ticks parked, nothing else marked). I ran no code: the earlier read ran both test files at this head and cadence/precheck is green on it. main's TD-2589 (#5322) changes only the Queue's reading and event, nothing a push of records reads. Findings, neither blocking: (1) the PR conflicts with main in docs/ledger/TD-2194.md alone (a trial merge: both sides added a Log line); keep both, redone through ledger.py on main's copy, then re-precheck before the merge. (2) src/sessionorc/agent_serve.py:233, the comment in _views still says it runs on nearly every RPC through _push_changes; it now runs only on a whole push.",
+   "by": "ao-shiftlead-protected-read-td-2588",
+   "to": "merge",
+   "head": "146f3220a0b570f223896f3071967f5be1aa7dd7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2588",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:16:30Z",
+    "ended": "2026-12-04T17:19:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1879321,
+      "cache_write": 102964,
+      "input": 40,
+      "output": 10380,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0485
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T17:19:47Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2588": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "146f3220a0b570f223896f3071967f5be1aa7dd7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
