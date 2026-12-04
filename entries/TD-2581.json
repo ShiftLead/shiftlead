@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2581",
+ "holder": null,
  "branch": "build-td-2581",
  "pr": 5333,
  "entered_at": "2026-12-04T18:15:32Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "4bf6d98394637cf99066181bd85e08f420510944",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4bf6d98394637cf99066181bd85e08f420510944",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T18:15:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 4bf6d9839. modes.FORWARDED is exactly what a node sends: offline_refusal's refusals and every wait, less HOME_ONLY, and _forward has no other caller than the node's dispatch and board_reply_hand (listed). _forwarded refuses any other call before dispatch, after the no-person check, so that alarm still rises; design 4.4a says both. The tests fail without the change (test_modes reads the list both ways against the rpc_ methods; test_link asserts no dispatch). Ran test_modes, test_node_no_person, test_link, test_person_shell_link in a clone: 111 passed; cadence/precheck is green on this head. 1 non-blocking finding, the earlier review's, confirmed: design 4.4a's host_shot paragraph still says it is left out of modes.HOME_ONLY because nothing is lost if a node ever forwards it, but a forwarded host_shot is now refused as not served; the sentence should say so.",
+   "by": "ao-shiftlead-protected-read-td-2581",
+   "to": "merge",
+   "head": "4bf6d98394637cf99066181bd85e08f420510944",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2581",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:18:41Z",
+    "ended": "2026-12-04T18:23:13Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 601483,
+      "cache_write": 81565,
+      "input": 16,
+      "output": 5765,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0701
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:23:13Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2581": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "4bf6d98394637cf99066181bd85e08f420510944",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
