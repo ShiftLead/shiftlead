@@ -51,7 +51,7 @@ async def test_the_home_refuses_a_caller_less_call_from_a_node_that_carries_no_p
         ("msg", {"to": "ao-h", "text": "hi"}),
         ("inbox", {}),
         ("set_grants", {"id": "ao-w", "add": ["control"]}),
-        ("get", {"id": f"ao-h@{agent.host}"}),  # a read, but of the home's record
+        ("stage_show", {"id": f"ao-h@{agent.host}"}),  # a read, but of the home's record
         ("queue", {}),
     ):
         got = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": None})
@@ -60,31 +60,43 @@ async def test_the_home_refuses_a_caller_less_call_from_a_node_that_carries_no_p
     alarms = {(a["channel"], a["claimed"], a["rpc"]) for a in agent.identity_alarms}
     assert ("link laptop", "", "msg") in alarms and ("link laptop", "", "queue") in alarms
     assert home_rec.identity_alarms == []
-    # a never-gated read of that node's own record is served
-    got = await agent._forwarded("laptop", {"rpc": "get", "params": {"id": "ao-w"}, "caller": None})
-    assert "error" not in got and got["result"]["id"] == "ao-w@laptop", got
+    # a never-gated read of that node's own record, of those a node forwards, is served (it has no stage to show)
+    got = await agent._forwarded("laptop", {"rpc": "stage_show", "params": {"id": "ao-w"}, "caller": None})
+    assert got.get("error") != NO_PERSON and "not served" not in got.get("error", ""), got
     # a read that takes no id, given a stray one, or an id that names no record of the node's, or a param that reaches
     # past the record, is no read of the node's own records (review of #5262)
     for rpc, params in (
         ("queue", {"id": "ao-w"}),
-        ("list", {"id": "ao-w"}),
-        ("identity", {"id": "ao-w"}),
-        ("doctor", {"id": "ao-w"}),
         ("seats", {"id": "ao-w"}),
         ("repos", {"id": "ao-w"}),
-        ("get", {"id": "ao-nothing"}),
-        ("list", {"id": "ao-nothing"}),
-        ("transcript", {"id": "ao-w", "dir": "/home"}),
-        ("paths", {"id": "ao-w", "repo": "shiftlead"}),
+        ("stage_show", {"id": "ao-nothing"}),
+        ("stage_show", {"id": "ao-w", "repo": "shiftlead"}),
     ):
         got = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": None})
         assert got.get("error") == NO_PERSON, (rpc, params, got)
     assert ("link laptop", "", "repos") in {(a["channel"], a["claimed"], a["rpc"]) for a in agent.identity_alarms}
-    # a read of the node's own record with params that only shape it is served
-    got = await agent._forwarded("laptop", {"rpc": "log_tail", "params": {"id": "ao-w", "n": 5}, "caller": None})
-    assert got.get("error") != NO_PERSON, got
+    # a caller-less call the home does not serve a node (TD-2581) is still refused as no person, with its alarm: the
+    # allow list is read after the no-person check, so a node not behaving as built is not let off its alarm
+    for rpc, params in (
+        ("get", {"id": f"ao-h@{agent.host}"}),
+        ("list", {}),
+        ("list", {"id": "ao-w"}),
+        ("identity_ack", {"id": "ao-w"}),
+        ("seen", {"id": "ao-w"}),
+        ("no_such_method", {}),
+    ):
+        got = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": None})
+        assert got.get("error") == NO_PERSON, (rpc, params, got)
+    alarms = {a["rpc"] for a in agent.identity_alarms if a["channel"] == "link laptop" and a["claimed"] == ""}
+    assert {"get", "list", "identity_ack", "seen", "no_such_method"} <= alarms
+    # a read of the node's own record that the home does not serve is refused as not served, and raises no alarm
+    before = len(agent.identity_alarms)
+    for rpc, params in (("get", {"id": "ao-w"}), ("log_tail", {"id": "ao-w", "n": 5})):
+        got = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": None})
+        assert f"{rpc} is not served to a call from laptop" in got.get("error", ""), (rpc, got)
+    assert len(agent.identity_alarms) == before
     # a session's call from the same link is that session's, judged by the gates as ever
-    got = await agent._forwarded("laptop", {"rpc": "get", "params": {"id": f"ao-h@{agent.host}"}, "caller": "ao-w"})
+    got = await agent._forwarded("laptop", {"rpc": "queue", "params": {}, "caller": "ao-w"})
     assert "error" not in got, got
     # where the home's entry carries a person, the same call is the person's, bound to the node as before
     _nodes("  laptop: {}\n")

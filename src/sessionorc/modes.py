@@ -173,11 +173,10 @@ NODE_ACTS = frozenset({"send", "keys", "kill", "close", "remove", "create", "see
 # would otherwise be readable from any laptop, where its `get` is not) and a `wait`, which is
 # scoped to the node's host. A person may still message anyone. Checked at the home, in `_forwarded`.
 # `NODE_ACTS` is in the set as a second line only: a person's act on a pane never leaves the node.
-# `identity_ack` joins the bound list rather than `NODE_ACTS`: it is a person's act and no
-# session's, so nothing about it belongs in "what a session may do to itself offline" — but a
-# person at a node may no more clear a home record's alarms than delete its mail (§4.8a, §4.4a).
-# Today a node refuses a home record itself (it is *no session here*, as a `kill` of one is) and
-# the call never reaches this check; it is listed so the bound holds if it ever does.
+# `identity_ack` is in the set too: a person at a node may no more clear a home record's alarms than
+# delete its mail (§4.8a, §4.4a). Neither it nor `seen` can reach this check any more: both are
+# outside `FORWARDED` (TD-2581), so the home refuses them over a link before the bound is read, and
+# the node refuses a home record itself (it is *no session here*, as a `kill` of one is).
 PERSON_NODE_BOUND = (HOME_EDITS | NODE_ACTS | frozenset({"inbox", "inbox_delete", "identity_ack"})) - frozenset(
     {"hook"}
 )
@@ -200,6 +199,97 @@ HOME_ONLY = frozenset(
         "seat_moved",
         "team_node_cannot",
         "builtins_node_cannot",
+    }
+)
+# What the home serves to a call a node forwards (§4.4a *A node forwards; the home answers*, TD-2581): an allow list,
+# so a method added later is refused over the link until it is listed here. It is exactly what `offline_refusal` refuses
+# to someone at a node, which the node forwards while its link is up, and every `wait` (`BLOCKING`), less `HOME_ONLY`;
+# `tests/test_modes.py` reads the list against the methods. What is not here a node serves itself (its reads, `seen`,
+# `hook`, a person's act on its own sessions) or never sends, so one forwarded anyway is refused at the home: it
+# would read the home's records, or act on them, through a door the design does not open.
+FORWARDED = frozenset(
+    {
+        # the mailbox
+        "msg",
+        "pass_up",
+        "msg_withdraw",
+        "inbox",
+        "thread",
+        "pr_reads",
+        "inbox_delete",
+        "inbox_snooze",
+        "inbox_hand",
+        "inbox_pause",
+        "inbox_resume",
+        "inbox_go_with_it",
+        "inbox_not_clear",
+        # reports
+        "progress",
+        "finding",
+        "doing",
+        # the readings, and the blocking calls
+        "repos",
+        "doing_log",
+        "queue",
+        "shape",
+        "seats",
+        "pr_wait",
+        "briefs",
+        "stage_show",
+        "flows",
+        "flow_check",
+        "team_show",
+        "builtins_show",
+        "wait",
+        # home-owned edits (`witness_press` is `HOME_ONLY`)
+        "set_controllers",
+        "set_grants",
+        "set_stop",
+        "set_start",
+        "set_mode",
+        "keep",
+        "suspend",
+        "identity_log",
+        "promote",
+        "set_settings",
+        "set_reach",
+        "entry_add",
+        "board_reply_hand",
+        "ledger_decide",
+        "ledger_lift_reply",
+        "clear_work",
+        "work_start",
+        "clear_mark",
+        "commit_defs",
+        "restart",
+        "relaunch",
+        "notify_test",
+        "ci_rerun",
+        "brief_save",
+        "flow_save",
+        "team_set",
+        "team_new",
+        "team_delete",
+        "team_switch",
+        "team_mark",
+        "builtins_new",
+        "builtins_delete",
+        "builtins_set",
+        "repo_builtins",
+        # ids, stages, the rank
+        "td_next",
+        "td_take",
+        "stage_end",
+        "rank_move",
+        # a session's acts on another session, its `create`, and its `decide` (refused at the home too, TD-119)
+        "send",
+        "keys",
+        "kill",
+        "close",
+        "remove",
+        "create",
+        "decide",
+        "mark_wind_down",
     }
 )
 

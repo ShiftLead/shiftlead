@@ -1069,6 +1069,41 @@ async def test_a_forwarded_wait_blocks_at_the_home_as_the_nodes_session_and_its_
     assert resp["result"]["id"] == "ao-x-w@laptop"
 
 
+async def test_the_home_serves_a_node_only_the_calls_a_node_forwards(agent, monkeypatch):
+    """TD-2581 (§4.4a *A node forwards; the home answers*): what a node serves itself — a read, `seen`, `hook` — or
+    never sends is refused at the home over its link, whoever the caller and whatever the record, before any dispatch:
+    a `get` of the home's own record from a node's session is no door into it. A listed call still runs."""
+    from sessionorc.models import Session
+
+    agent._take_records("laptop", [record(kind="interactive", unattended=True)], whole=True)
+    (paths.home() / "hosts.yml").write_text("nodes:\n  laptop: {}\n")
+    home_rec = Session(id="ao-h", name="h", kind="interactive", adapter="shell", dir="/tmp", host=agent.host)
+    agent.sessions["ao-h"] = home_rec
+    ran: list[str] = []
+    real = agent._dispatch
+
+    async def dispatch(req, **kw):
+        ran.append(req["method"])
+        return await real(req, **kw)
+
+    monkeypatch.setattr(agent, "_dispatch", dispatch)
+    for rpc, params in (
+        ("get", {"id": f"ao-h@{agent.host}"}),
+        ("list", {}),
+        ("tail", {"id": f"ao-h@{agent.host}"}),
+        ("seen", {"id": f"ao-h@{agent.host}"}),
+        ("hook", {"id": f"ao-h@{agent.host}", "event": "Stop"}),
+        ("no_such_method", {}),
+    ):
+        for caller in (None, "ao-x-w"):
+            resp = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": caller, "token": ""})
+            assert f"{rpc} is not served to a call from laptop" in resp.get("error", ""), (rpc, caller, resp)
+    assert ran == [] and home_rec.seen_at is None
+    resp = await agent._forwarded("laptop", {"rpc": "queue", "params": {}, "caller": "ao-x-w", "token": ""})
+    assert "error" not in resp, resp
+    assert ran == ["queue"]
+
+
 async def test_a_node_session_says_its_own_word_at_the_home_and_nobody_else_says_it(agent):
     """§9 invariant 14 across the link (TD-302): a node's session calls the home as `id@node` while
     its record's id is bare, so `doing` and `progress none` are its own; another session, the same id
