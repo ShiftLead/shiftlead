@@ -2,22 +2,29 @@
  "id": "TD-2597",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2597",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2597",
  "pr": 5335,
- "entered_at": "2026-12-04T17:48:29Z",
+ "entered_at": "2026-12-04T17:56:35Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "48d8d54ab4537243f5f9948ea1f7f5ff1a25423e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T17:48:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Reviewed PR #5335 at 48d8d54ab4537243f5f9948ea1f7f5ff1a25423e. tests/test_store_durable.py passes there (23 passed). I found no defect in the production code. One Done-when clause has no test. 3 findings, 1 blocking. 1. BLOCKING: no test observes a resume's synced saves. Done when says tests hold \"the saves of ... a resume ... are synced (the sync call observed)\", and the PR archives the entry as Resolved. The only step labelled \"a resume's carry\" (tests/test_store_durable.py:363-366) calls agent._succeed, the succession across names. Nothing in the file resumes, passes keep_mail, schedules, calls seat_moved or takes a node's report. So the file would stay green with sync=True removed from _supersede (agent.py:2900, 2904), create's kept mail (agent.py:2366), the scheduled record's kept road (2478), rpc_seat_moved (2636-2637) and the home's take of a node's supersession (agent_remote.py:1105, 1155). Wanted: a test that resumes a record holding mail (a same-id resume or a resume under another id, through _supersede) and observes the synced saves. The other carry roads named in Fix 1 are worth the same test while there. 2. Minor: two of the observed-sync assertions are partly masked. After the mover and after a failed fill, _mark saves every holder of the moved id, which includes the destination, and _synced() accepts any synced write of the file. Dropping sync=True from self._save(to) (agent_mail.py:732) or self._save(own) (agent_mail.py:2225) leaves the test green. Cure: assert on the writes made before _mark, e.g. with _mark stubbed. 3. Minor: the archive append's sync obligation is thin once this entry is archived. This build landed first, so TD-2639 must sync the append (file and directory). TD-2639's Fix item 2 describes PersonArchive.append with no sync, and its item 7 tests none. Only the design's \"is synced too ... (designed, not built, TD-2639)\" mark carries it, and that build removes the mark. A ledger.py note on TD-2639 saying so would cure it.",
+   "by": "ao-shiftlead-review-td-2597",
+   "to": "build",
+   "head": "48d8d54ab4537243f5f9948ea1f7f5ff1a25423e",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2597",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T17:53:04Z",
+    "ended": "2026-12-04T17:56:35Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1280493,
+      "cache_write": 158429,
+      "input": 24,
+      "output": 19774,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0876
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T17:56:35Z"
   }
  ],
  "intent": null,
