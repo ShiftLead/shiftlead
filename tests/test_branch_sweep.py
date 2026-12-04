@@ -161,6 +161,22 @@ def test_a_branch_used_again_after_its_merge_is_kept_while_the_merged_prs_head_i
     assert not got.deleted and exists(repo, "again") and git(repo, "rev-parse", "again") == later
 
 
+def test_a_landed_branch_whose_upstream_is_gone_or_the_default_is_deleted(repo, forge):
+    """Step 4: an upstream marked `[gone]` keeps nothing, and neither does `origin/<default>` (TD-2494)."""
+    head = branch(repo, "gone", "g")
+    git(repo, "push", "-q", "-u", "origin", "gone")
+    forge["gone"] = [pr(10, head, land_squash(repo, "gone"))]
+    git(repo, "push", "-q", "origin", "--delete", "gone")
+    git(repo, "fetch", "-q", "--prune", "origin")
+    assert git(repo, "for-each-ref", "--format=%(upstream:track)", "refs/heads/gone") == "[gone]"
+    on = git(repo, "rev-parse", "origin/main")
+    git(repo, "branch", "--track", "on-default", "origin/main")
+    assert git(repo, "for-each-ref", "--format=%(upstream)", "refs/heads/on-default") == "refs/remotes/origin/main"
+    got = run(repo)
+    assert {(b, c, p) for _r, b, c, p in got.deleted} == {("gone", head, "PR #10"), ("on-default", on, "on main")}
+    assert not kept(got) and not exists(repo, "gone") and not exists(repo, "on-default")
+
+
 def test_a_squash_merged_head_with_a_commit_only_in_its_reflog_is_kept(repo, forge):
     git(repo, "checkout", "-q", "--no-track", "-b", "amended", "origin/main")
     commit(repo, "a")
