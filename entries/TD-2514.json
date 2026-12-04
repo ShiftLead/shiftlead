@@ -2,17 +2,17 @@
  "id": "TD-2514",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2514",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2514-tmux-unit-only",
  "pr": 5239,
- "entered_at": "2026-12-04T04:41:36Z",
+ "entered_at": "2026-12-04T04:48:49Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "673896be4381ecfd16209f6a6e5d9d6fb977aceb",
+   "head": "6d056d940d2b0341c01dd5068b0a3a561666e715",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T04:41:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6d056d940. The create refusal and the local restart paths hold; precheck is green. 4 findings, 1 blocking. 1 (blocking). A schedule's reset held for the tmux refusal is reported as held for a node's link. _schedule_start returns 'wait' for the refusal (agent_tick.py, _team_refused), _schedule_fired writes schedule_next.held: true with no why, agent_settings.py:430 passes that boolean on, and cli.py:2936 (ao schedule: ' (held for a node's link)') and ui/uiconf.py:139 (team card starts note: ' \u00b7 held for a node's link') print it. On a one-host home under a stray or a down unit the person is sent after a link that does not exist. Cure: carry the why (as rule 8's held: {why: tmux} does), word it on both surfaces, update design 4.5a 'team card: starts note', 4.7 (starts, near line 1712) and the comment in _schedule_fired, and assert the words in a test (test_a_schedules_reset_under_a_refusal_waits only asserts held is True). 2 (not blocking). cli.py _agent_start_line looks only for ~/.config/systemd/user/shiftlead-agent.service, whatever SHIFTLEAD_HOME says: a person on a scratch or dev home on an installed machine, whose own agent is down, is now told systemctl --user start shiftlead-agent, which starts the live home's agent, not theirs. Design 4.8a says 'its' unit; check the unit's home against paths.home(). 3 (not blocking). A person's Start on a concluded team still closes before it is refused: teamrun.py _close_concluded closes every concluded session (line ~1204), then each create is refused under a stray. Design 4.1 says the refusal is asked before anything is touched and names only the schedule's and rule 8's team starts; ask it there too, or say this case in the design. 4 (not blocking, narrow race). _start calls _ensure_server and then tmux new-session, which itself starts a server if the unit's has gone in between, so one can still be made outside the unit. tmux -N on new-session where the unit is installed closes it.",
+   "by": "ao-shiftlead-review-td-2514",
+   "to": "build",
+   "head": "6d056d940d2b0341c01dd5068b0a3a561666e715",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2514",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T04:45:10Z",
+    "ended": "2026-12-04T04:48:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1180328,
+      "cache_write": 136198,
+      "input": 24,
+      "output": 11660,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8975
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 62,
+      "output": 27076,
+      "cache_read": 3409322,
+      "cache_write": 254973,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9726
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T04:48:49Z"
   }
  ],
  "intent": null,
