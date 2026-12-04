@@ -284,11 +284,14 @@ async def dial(
     first: float = BACKOFF_FIRST,
     top: float = BACKOFF_MAX,
     say: Callable[[], dict[str, Any]] | None = None,
+    hurry: Callable[[], bool] | None = None,
 ) -> None:
     """Keep a link to the home up, forever: open `target` (run a command, or connect to a socket),
     say `hello`, ping, and when it ends say why and try again. `on_state(up, why, mux)` is called
     on every change. `say()` gives what else `hello` carries, read at each dial (a node's `switched`, §4.9e), and
-    the home's answer is kept on the mux as `greeting`. Runs until cancelled."""
+    the home's answer is kept on the mux as `greeting`. While `hurry()` is true (a node holding a blocking call
+    across a drop, design §4.10 *What survives a restart and a dropped link*) each retry waits `first`, never the
+    backoff. Runs until cancelled."""
     delays = backoff_delays(first, top)
     while True:
         try:
@@ -304,7 +307,7 @@ async def dial(
             delays = backoff_delays(first, top)
             why = f"the link dropped: {why}"
         on_state(False, why, None)
-        await asyncio.sleep(next(delays))
+        await asyncio.sleep(first if hurry is not None and hurry() else next(delays))
 
 
 async def _dial_once(
