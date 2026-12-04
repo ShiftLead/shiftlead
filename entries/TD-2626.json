@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2626",
+ "holder": null,
  "branch": "td-2626-copies",
  "pr": 5357,
  "entered_at": "2026-12-04T22:12:11Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "520d73d8c4a56da6fde248a101f175f0c9c46da6",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "520d73d8c4a56da6fde248a101f175f0c9c46da6",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T22:12:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship, read at 520d73d8. The code does what TD-2626's Done when and \u00a74.6 *A seat's copies lie on disk* say: read src/sessionorc (scratch.py, agent.py, agent_tick.py, hosts.py) in full for the change. In a clone of the head: tests/test_copies_root.py and tests/test_look_home.py pass (21); three mutations (the twin's owner not written at create, rule 4 following the link, files' change times read) each fail exactly the test written for them; look_home's end-to-end test also passes with $SHIFTLEAD_SCRATCH/copies a symlink, the home and its aols- root both removed. cadence/precheck on the head is green. No blocking finding; three small ones of mine. 1: TD-2912 is filed Kind: build, but it is a dated reading of the live host with no code to change; the ledger's vocabulary has live-check for that. 2: A live twin's skeleton (owner.json, copies/) is kept from /var/tmp's thirty-day ageing only by the hourly twin sweep reading it, which moves access times under relatime (kmaster's /var/tmp is ext4 relatime, tmp.conf 30d); on a copies_root mounted noatime a run past thirty days with no create would lose owner.json, so part 4 stops following the link, or lose copies/, so the link dangles. \u00a74.6 says keep_alive touches nothing in a twin; say this limit or touch the skeleton. 3: Part 4's text and the thirteen briefs still say a copy may go after two quiet hours under pressure; for a linked copies/ rule 4 now says it does not. Harmless (a copy lives longer than told); TD-2911's brief pass can take it. The stage review's two non-blocking findings still stand unfixed and unfiled: keep_alive remakes a live record's gone scratch with no copies link (confirmed in scratch.keep_alive), and TD-2911 says fourteen briefs where thirteen name /var/tmp/pc.*.",
+   "by": "ao-shiftlead-protected-read-td-2626",
+   "to": "merge",
+   "head": "520d73d8c4a56da6fde248a101f175f0c9c46da6",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T22:12:42Z",
+    "ended": "2026-12-04T22:19:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2104516,
+      "cache_write": 168889,
+      "input": 32,
+      "output": 23873,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0979
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T22:19:12Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-2626": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "520d73d8c4a56da6fde248a101f175f0c9c46da6",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
