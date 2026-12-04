@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2596",
+ "holder": null,
  "branch": "build-td-2596",
  "pr": 5355,
  "entered_at": "2026-12-04T20:17:49Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "0b510eb5b46814a30c63d221f326f2a760cd164d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0b510eb5b46814a30c63d221f326f2a760cd164d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T20:17:49Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 0b510eb5: ready. The held path (src/sessionorc/agent_remote.py _forward, _await_home_link; link.dial's hurry; agent_link._dial_home) does what design \u00a74.10's node bullet and \u00a74.4a say: only modes.BLOCKING is held, the resend goes under a new token with the time left, waits for a new link whose snapshot landed, a cancel while held sends nothing, every other call keeps its refusal. The resent call is gated at the home again under the same caller, so the hold opens no door; a new hello closes the host's older link at the home (_serve_link), so the old wait is cancelled before the resent one is read. cadence/precheck is green at this head. 3 non-blocking findings, each checked in the code. (1) _await_home_link has no check of the call's own deadline: a wait whose timeout runs out while held stays held up to RECONNECT_GRACE (30 s) and then answers the link error, where the local blocking_rpc returns 'nothing changed' at the deadline; the design does not say which. (2) Nothing tests that _dial_home passes hurry: the 20 s test calls link.dial with its own lambda, and the end-to-end test runs under node_agent's BACKOFF_MAX of 0.2 s, so the plain backoff reaches the restarted home too. (3) Nit: HOLD_STEP and its comment sit between OWN_READ_PARAMS's comment block and the constant in agent_remote.py.",
+   "by": "ao-shiftlead-protected-read-td-2596",
+   "to": "merge",
+   "head": "0b510eb5b46814a30c63d221f326f2a760cd164d",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2596",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T20:18:08Z",
+    "ended": "2026-12-04T20:21:03Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1108434,
+      "cache_write": 90465,
+      "input": 26,
+      "output": 10460,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6097
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:21:03Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2596": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "0b510eb5b46814a30c63d221f326f2a760cd164d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
