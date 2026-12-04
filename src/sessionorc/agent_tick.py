@@ -4818,10 +4818,12 @@ class TickMixin:
     def _prompt_causes(self, s: Session, records: list[Session]) -> list[dict[str, Any]]:
         """What the director seat is filled for (§6 rule 3, §4.9b *The director seat*, TD-642), in this order:
         `asks` — each question passed up to it, by id; then `prompt` — each unattended supervised record of
-        the org, never itself, with a permission no rule of the person's answered pending (a rule answers at
-        the hook, so one still pending is unanswered), one for each open permission on its stack, keyed by
-        member and the prompt's own id (`prompt`: its `tool_use_id`, else its text). An interactive record's
-        prompt is the person's alone, as is one only its terminal answers."""
+        the org, neither superseded nor suspended, never itself, with a permission no rule of the person's
+        answered pending (a rule answers at the hook, so one still pending is unanswered), one for each open
+        permission on its stack, keyed by member and the prompt's own id (`prompt`: its `tool_use_id`, else
+        its text). An interactive record's
+        prompt is the person's alone, as is one only its terminal answers; an unsupervised unattended record's
+        fills nothing, though `permit` may answer it (TD-2528)."""
         causes: list[dict[str, Any]] = [{"by": "asks", "ask": i} for i in s.asks_ids(home=self.host)]
         # a repo's prompts seat reads the unattended sessions of its repo alone (§4.9d, TD-2065), by checkout name
         mine = (Path(str(s.repo)).name if s.repo else "") if s.builtin == "prompts" else None

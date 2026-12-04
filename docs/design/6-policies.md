@@ -244,8 +244,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      `every`, **`swept`**, `work`, **`tag`** — the repo's tagging seat while the reading's `needs_team` holds
      ids not yet filled for, `seat_due: {at, by: tag, ids}` and `seat_filled` keeping `{by: tag,
      ids}`, so a fill is once per set of ids (§4.4 *An entry names its team*, TD-730) — and `prompt`, the org's director seat's alone: due while a prompt no rule of the
-     person's answered is pending on an unattended record of the org whose adapter has a permission
-     channel (§4.3 `permission_channel`: one without it is the terminal's, never the seat's), cleared when none is, §4.9b
+     person's answered is pending on a supervised unattended record of the org, neither superseded nor suspended, whose adapter has a permission
+     channel (§4.3 `permission_channel`: one without it is the terminal's, never the seat's), cleared when none is — an
+     unattended record started without `--supervised` is no team's, and its prompt, which `permit` may still answer (§4.8),
+     fills no seat (TD-2528), §4.9b
      *The director seat*, TD-636, **a prompt a cause by its own id** — the due and its `seat_filled` entry carry
      `prompt`, the hook's `tool_use_id` (the prompt's text where it gave none), beside `member`, one for each open permission
      the record holds, so a second prompt a member raises before any tick saw the first answered fills the seat afresh; the director's seat is also due by `asks` while a question passed
