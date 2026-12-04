@@ -1,11 +1,14 @@
 """TD-2588, design §4.4 *A push builds the records that changed*: a push builds the records marked where their file is
-written or they are added, and every record at the tick's end, a subscribe, a link's change and after the host record
-or the settings file is saved."""
+written or they are added, and every record at the tick's end, a subscribe, a link's change (up, down, refused, a
+node's reach, the supervisor's word, a forgotten host, a node's link to its home) and after the host record or the
+settings file is saved."""
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
+import socket
 import threading
 from collections import Counter
 from datetime import UTC, datetime
@@ -13,6 +16,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import park_ticks, wait_for
 
+from sessionorc import containers, hosts, link
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 
@@ -257,3 +261,95 @@ async def test_what_nothing_marks_is_told_at_the_ticks_end(agent, monkeypatch):
         with pytest.raises(asyncio.CancelledError):
             await loop
     assert w.told() == [recs[0].id]
+
+
+# -- a link's change, a node's reach and the supervisor's word are on every card: their push is whole ---------------
+# A whole push builds every record and sends each subscriber only those whose view it was not yet told, so these
+# count the builds: a push the change did not make whole builds nothing, nothing here being marked.
+
+
+def whole(built: Counter, recs: list[Session]) -> bool:
+    return all(built[s.id] for s in recs)
+
+
+@contextlib.asynccontextmanager
+async def a_link(agent, monkeypatch, host: str = "laptop"):
+    """A node's end of a link served by the home's `_serve_link`, over a socket pair; `laptop` is under `nodes:`."""
+    monkeypatch.setattr(hosts, "nodes", lambda: {host: {}})
+    a, b = socket.socketpair(socket.AF_UNIX)
+    r, wr = await asyncio.open_unix_connection(sock=a, limit=link.FRAME_LIMIT)
+    serve = asyncio.create_task(agent._serve_link({"host": host}, r, wr))
+    r2, w2 = await asyncio.open_unix_connection(sock=b, limit=link.FRAME_LIMIT)
+
+    async def nothing(method, params):
+        raise link.LinkError(f"unknown link method {method!r}")
+
+    node = link.Mux(r2, w2, nothing)
+    run = asyncio.ensure_future(node.run())
+    try:
+        yield node, serve
+    finally:
+        node.close()
+        await asyncio.gather(run, serve, return_exceptions=True)
+
+
+async def test_a_link_that_comes_up_and_goes_down_is_pushed_whole(agent, monkeypatch):
+    _w, recs = await subscribed(agent, 3)
+    built = count_builds(agent, monkeypatch)
+    async with a_link(agent, monkeypatch) as (node, serve):
+        await node.request("hello", timeout=10, protocol=link.PROTOCOL, host="laptop")
+        assert agent.links["laptop"]["up"] is True
+        assert whole(built, recs), "the hello's own push is whole"
+        built.clear()
+        node.close()
+        await asyncio.wait_for(serve, 10)
+    assert agent.links["laptop"]["up"] is False
+    assert whole(built, recs), "the push as it goes down is whole"
+
+
+async def test_a_refused_hello_marks_the_next_push_whole(agent, monkeypatch):
+    _w, recs = await subscribed(agent, 3)
+    built = count_builds(agent, monkeypatch)
+    async with a_link(agent, monkeypatch) as (node, _serve):
+        with pytest.raises(link.LinkError, match="link protocol 0 here"):
+            await node.request("hello", timeout=10, protocol=0, host="laptop")
+    assert agent.links["laptop"]["why"].startswith("refused: ")
+    await agent._push_changes()
+    assert whole(built, recs)
+
+
+async def test_a_container_nodes_reach_is_pushed_whole(agent, monkeypatch):
+    _w, recs = await subscribed(agent, 3)
+    built = count_builds(agent, monkeypatch)
+    monkeypatch.setattr(containers, "container_nodes", lambda: {"laptop": object()})
+    monkeypatch.setattr(containers, "observe_reach", lambda n, r: {"container": "c1"})
+    monkeypatch.setattr(agent, "container_runner", lambda: None)
+    agent.links["laptop"] = {"up": True, "since": "t", "why": "linked"}
+    await agent._note_reach("laptop")
+    assert agent.links["laptop"]["reach"] == {"container": "c1"}
+    assert whole(built, recs)
+
+
+async def test_the_supervisors_word_and_a_forgotten_host_are_pushed_whole(agent, monkeypatch):
+    _w, recs = await subscribed(agent, 3)
+    built = count_builds(agent, monkeypatch)
+    agent._supervised("laptop", {"attempts": 0}, "starting it", failed=False)
+    assert await wait_for(lambda: whole(built, recs))
+    built.clear()
+    await agent.rpc_forget_host("laptop")
+    assert whole(built, recs)
+
+
+async def test_a_nodes_link_to_its_home_changing_marks_the_next_push_whole(tmp_path, monkeypatch):
+    from test_link import node_agent
+
+    async with node_agent(tmp_path, monkeypatch, ["false"]) as node:
+        assert await wait_for(lambda: node.home_link["why"].startswith("ssh failed"), timeout=10.0, step=0.05)
+        _w, recs = await subscribed(node, 3)
+        built = count_builds(node, monkeypatch)
+
+        async def pushed_whole() -> bool:  # the dialer tries again with backoff; each attempt's word is on every card
+            await node._push_changes()
+            return whole(built, recs)
+
+        assert await wait_for(pushed_whole, timeout=10.0, step=0.05)

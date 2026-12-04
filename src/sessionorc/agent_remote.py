@@ -764,6 +764,7 @@ class RemoteMixin:
                     if host in hosts.nodes() and "protocol" in refusal:
                         # an authorised node on an older build: the supervisor re-provisions a container
                         self.links[host] = {"up": False, "since": now_iso(), "why": f"refused: {refusal}"}
+                        self._mark_whole()  # its cards carry the new why at the next push (TD-2588)
                     raise link.LinkError(refusal)
                 old = self._link_muxes.get(host)
                 if old is not None and old is not mux:
