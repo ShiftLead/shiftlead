@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2600",
+ "holder": null,
  "branch": "build-td-2600",
  "pr": 5364,
  "entered_at": "2026-12-04T21:42:16Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "636013492df0f5e361f56a513efc225412aeb6b8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "636013492df0f5e361f56a513efc225412aeb6b8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T21:42:16Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 636013492. Done-when met: _stage_pass hands each repo to a task of its own and returns, a repo whose task still runs is left out (_stage_running), STAGE_POOL keeps the bound of four, and the switch waits the pass under way and then its own repo's task, keyed by the same stripped repo name stage_teams uses. The new test fails on the old gather (wait_for times out); the three touched test files pass (101) in a clone at the head, and the new test passed 1500 runs in a row. Four nits, none blocking: (1) docs/design/4.9d-teams.md line 190 still says the switch waits out only 'a pass already running'; it should name the team's repo thread, as 4.9c now does. (2) _stage_pass still awaits _unteamed_waits and _stage_nodes inline before handing out repos, so a slow read there still delays every repo's pass; pre-existing, worth a ledger line. (3) A slow _stage_repo that ends after a later pass's _unteamed_waits dropped its repo's _board_waits writes the older reading back until the next pass. (4) The new test asserts _stage_running() == {'r'} right after the second repo's call is seen, a few loop steps before that repo's task is done; not reproduced in 1500 runs, but awaiting the task first would close it.",
+   "by": "ao-shiftlead-protected-read-td-2600",
+   "to": "merge",
+   "head": "636013492df0f5e361f56a513efc225412aeb6b8",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T21:43:06Z",
+    "ended": "2026-12-04T21:49:00Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 773116,
+      "cache_write": 75526,
+      "input": 20,
+      "output": 10664,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2372
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T21:49:00Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-2600": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "636013492df0f5e361f56a513efc225412aeb6b8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
