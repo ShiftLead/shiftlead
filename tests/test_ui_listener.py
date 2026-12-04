@@ -205,8 +205,17 @@ def test_the_plain_port_serves_loopback_names_and_allow_hosts(home):
 
 
 def test_the_plain_port_refuses_each_proxy_header(home):
+    """§4.5b *The plain port refuses what a proxy sends*: the six names written out, so a name dropped from
+    `PROXY_HEADERS` fails here rather than shrinking the loop (TD-2628)."""
     c = _plain()
-    for h in listener.PROXY_HEADERS:
+    for h in (
+        "Tailscale-User-Login",
+        "Tailscale-User-Name",
+        "Cf-Access-Jwt-Assertion",
+        "Cf-Connecting-Ip",
+        "X-Forwarded-For",
+        "X-Forwarded-Host",
+    ):
         r = c.get("/", headers={h: "x"})
         assert r.status_code == 403 and "point the proxy at the route port" in r.text, h
         assert "tailscale serve --https=443 off" in r.text and "127.0.0.1:8766" in r.text
