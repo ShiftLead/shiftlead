@@ -1147,6 +1147,7 @@ def suites_card(reading: Any) -> dict[str, Any] | None:
         "running": held,
         "waiting": waiting,
         "line": suites_mod.line(reading),
+        "writes": reading.get("writes") is not False,
     }
 
 

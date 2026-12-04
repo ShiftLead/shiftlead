@@ -73,7 +73,11 @@ class SettingsMixin:
         """Write the number to the slots' `limit` file where it moved since the last write or the file is gone, as
         nothing else writes it: at the agent's first tick, on a Save, a hand edit read on a tick, and a tick that
         finds the file gone. A directory that cannot be written is one log line per number, and the holders read
-        their own default. One writer at a time: a tick that read the old setting never writes over a Save's."""
+        their own default. One writer at a time: a tick that read the old setting never writes over a Save's. A scratch
+        home writes nothing unless `CADENCE_SUITE_DIR` names a directory (`suites.writes_limit`): the machine's real
+        slots are the live home's."""
+        if not suites_mod.writes_limit():
+            return
         with self._suites_lock:
             self._suites_write(self._suites_wanted(doc)[0])  # read inside the lock, so the newest setting wins
 
@@ -92,7 +96,8 @@ class SettingsMixin:
         self._suites_written, self._suites_failed = n, None
 
     def _suites_reading(self) -> dict[str, Any]:
-        """The Settings page's and `ao doctor`'s reading: `{host, n, set, default, holders, waiters, dir}`."""
+        """The Settings page's and `ao doctor`'s reading: `{host, home, n, set, default, dir, written, writes, holders,
+        waiters}`, `writes` False on a scratch home that keeps no `limit` (`suites.writes_limit`)."""
         n, mine = self._suites_wanted()
         return {
             "host": self.host,
@@ -102,6 +107,7 @@ class SettingsMixin:
             "default": self._suites_default,
             "dir": str(suites_mod.slot_dir()),
             "written": suites_mod.read_limit(),
+            "writes": suites_mod.writes_limit(),
             "holders": suites_mod.holders(),
             "waiters": suites_mod.waiters(),
         }

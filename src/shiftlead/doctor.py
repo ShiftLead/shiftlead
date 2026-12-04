@@ -339,14 +339,20 @@ def _accounts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+NOT_WRITTEN = "not written: a scratch home keeps no limit but in a CADENCE_SUITE_DIR of its own"
+
+
 def suites(reading: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Suites at once (§6 *Suites at once*, TD-2591): the number every suite's holder on this host reads, where it
     came from, and what runs and waits, the Settings page's own line. A display: *ok* whatever it holds; a
     `limit` file that does not hold the number (the host agent could not write it) is a warning, since each holder
-    then reads its own default; a host agent that predates the reading is a warning too."""
+    then reads its own default; a host agent that predates the reading is a warning too. A scratch home, which writes
+    no `limit` (`suites.writes_limit`), says so and is *ok*."""
     if not isinstance(reading, dict):
         return [_row("suites", WARNING, "suites — not read: the host agent predates it (the next promote brings it)")]
     text = f"suites — {suites_mod.line(reading)}"
+    if reading.get("writes") is False:  # a scratch home: the machine's slots are the live home's to number
+        return [_row("suites", OK, f"{text} · {NOT_WRITTEN}", suites=reading)]
     if reading.get("written") != reading.get("n"):
         return [
             _row(

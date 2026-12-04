@@ -16,6 +16,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from sessionorc import paths
+
 SUITE_GB = 3.0  # what one full suite is reckoned to take (agent-cadence's `SUITE_GB`)
 CORES_PER = 4  # the cores one suite is given
 GB = 1 << 30
@@ -28,6 +30,19 @@ def slot_dir() -> Path:
     """agent-cadence's suite slots: `CADENCE_SUITE_DIR`, else its own default under `~/.cache`."""
     d = os.environ.get("CADENCE_SUITE_DIR")
     return Path(d).expanduser() if d else Path.home() / ".cache" / "agent-cadence" / "suites"
+
+
+def writes_limit() -> bool:
+    """Whether this process may write the slots' `limit`: where `CADENCE_SUITE_DIR` names the directory, or where
+    `SHIFTLEAD_HOME` is the default path (a symlink to it is), the machine's live home. A scratch home (look_home, a
+    serve by hand, a test's agent with no directory named) shares the machine's real slot directory with the live home
+    and so never writes its own number over the live one (§6 *Suites at once*)."""
+    if os.environ.get("CADENCE_SUITE_DIR"):
+        return True
+    try:
+        return paths.home().resolve() == paths.DEFAULT_HOME.expanduser().resolve()
+    except OSError:
+        return False
 
 
 def proc_start(pid: int) -> int | None:

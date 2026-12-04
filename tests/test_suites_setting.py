@@ -166,6 +166,57 @@ async def test_a_change_reaches_every_holder_with_no_restart(suite_dir, agent):
             await session.call("set_settings", scale={"suites": {agent.host: 1}})
 
 
+@pytest.mark.unit
+def test_only_the_live_home_or_a_named_directory_writes_the_limit(tmp_path, monkeypatch):
+    """A scratch home shares the machine's real slot directory with the live home: it writes no number there."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("CADENCE_SUITE_DIR", raising=False)
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "scratch"))
+    assert not suites.writes_limit(), "a scratch home with no directory of its own"
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / ".shiftlead"))
+    assert suites.writes_limit(), "the default home is the live one"
+    (tmp_path / "live").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "live")
+    monkeypatch.setenv("HOME", str(tmp_path / "link"))
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "live" / ".shiftlead"))
+    assert suites.writes_limit(), "the default path through a symlink is the default home"
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "scratch"))
+    monkeypatch.setenv("CADENCE_SUITE_DIR", str(tmp_path / "own"))
+    assert suites.writes_limit(), "a scratch home that names its own directory writes there"
+
+
+@pytest.fixture
+def shared_dir(tmp_path, monkeypatch):
+    """The machine's real slot directory as a scratch home sees it: no `CADENCE_SUITE_DIR`, the user's `~/.cache`
+    (a temp `HOME` here), set before the agent fixture starts its first tick."""
+    monkeypatch.delenv("CADENCE_SUITE_DIR", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "user"))
+    d = tmp_path / "user" / ".cache" / "agent-cadence" / "suites"
+    assert suites.slot_dir() == d
+    return d
+
+
+@pytest.mark.integration
+async def test_a_scratch_home_never_writes_the_machines_limit(shared_dir, agent):
+    """Review of #5330: every scratch agent wrote its own default, or its scratch Save, over the live home's number in
+    the shared directory. Neither a tick nor a Save writes there now; the reading says so, and doctor is *ok*."""
+    await agent.tick()
+    await park_ticks(agent)
+    assert not (shared_dir / "limit").exists(), "a tick of a scratch home writes no limit"
+    shared_dir.mkdir(parents=True)
+    (shared_dir / "limit").write_text("4\n")  # the live home's number
+    async with LocalClient() as person:
+        got = await person.call("set_settings", scale={"suites": {agent.host: 1}})
+        await agent.tick()
+        assert suites.read_limit(shared_dir) == 4, "neither a Save nor a tick moves the live home's number"
+        assert settings_mod.suites_set(settings_mod.load(), agent.host) == 1, "the Save is kept in the scratch file"
+        reading = got["suites"]
+    assert reading["writes"] is False and reading["written"] == 4
+    [row] = doctor.suites(reading)
+    assert row["verdict"] == "ok" and row["text"].endswith(doctor.NOT_WRITTEN)
+    assert setmod.suites_card(reading)["writes"] is False
+
+
 @pytest.mark.integration
 async def test_the_settings_read_names_the_holders_and_the_waiters(suite_dir, agent):
     await park_ticks(agent)
@@ -205,6 +256,7 @@ def _reading(**over):
         "set": None,
         "written": 2,
         "dir": "/x/suites",
+        "writes": True,
         "default": {"n": 2, "from": "half of 16 GB over 3 GB, 8 cores over 4, the sessions' unit's"},
         "holders": [],
         "waiters": [],
