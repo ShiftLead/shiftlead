@@ -221,8 +221,12 @@ async def test_a_node_serves_a_person_and_refuses_what_needs_the_home(node, hook
             await c.call("msg", to=[s["id"]], text="hi")
         with pytest.raises(AgentError, match="waits for the link"):
             await c.call("set_controllers", id=s["id"], controllers=["ao-x-lead"])
+        with pytest.raises(AgentError, match="a wait sees the org at the home: kmaster"):
+            await c.call("wait", timeout=1)  # §4.4a: never served from this host's records (TD-2546)
         await c.call("kill", id=s["id"])  # and a person still stops it
     async with LocalClient(caller=s["id"]) as c:
+        with pytest.raises(AgentError, match="a wait sees the org at the home: kmaster"):
+            await c.call("wait", timeout=1)
         with pytest.raises(AgentError, match="reports are written at the home"):
             await c.call("progress", id=s["id"], ref="TD-1", status="claimed")
         with pytest.raises(AgentError, match="creates nothing"):
@@ -252,3 +256,16 @@ def test_the_designs_call_by_call_table_names_every_call_a_node_refuses():
     named = set(re.findall(r"`([a-z_]+)`", rows))
     sets = modes.HOME_READS | modes.MAILBOX | modes.HOME_EDITS | modes.STAGES | modes.REPORTS | modes.IDS | modes.RANKS
     assert not sorted(sets - named), "calls a node refuses offline that §4.4a's table does not name"
+
+
+@pytest.mark.unit
+def test_the_designs_table_refuses_a_wait_offline():
+    """A node's dispatch refuses every `wait` while its link is down, so §4.4a's reads row, which it serves, never
+    names one (TD-2546)."""
+    text = (Path(__file__).parent.parent / "docs/design/4.4a-home-and-nodes.md").read_text()
+    head = text.index("**What a node answers while it cannot reach home, call by call**")
+    rows = re.search(r"\n((?:\|.*\n)+)", text[head:]).group(1).splitlines()
+    reads = next(r for r in rows if r.startswith("| reads"))
+    assert "`wait`" not in reads
+    (row,) = [r for r in rows if r.startswith("| `wait`")]
+    assert "refused offline" in row
