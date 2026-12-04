@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2661",
+ "holder": null,
  "branch": "design-td-2661",
  "pr": 5287,
  "entered_at": "2026-12-04T14:58:43Z",
@@ -16,7 +16,7 @@
  },
  "moves": 12,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "e1b1cc8c4dda4f3e486ac8f462abfa0953427b91",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e1b1cc8c4dda4f3e486ac8f462abfa0953427b91",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -613,6 +618,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T14:58:43Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #5287 at e1b1cc8c4dda4f3e486ac8f462abfa0953427b91: ready. The design and TD-2855 agree with the code on what they rest on (create stamps run_log before the start hooks, bounded 60 s; the tick reads life from the main pane and the tail from the active one; last_output is the log's mtime; the size rule keeps a file only by the pass-start live set or a newer mtime). 4 findings, none blocking, all for TD-2855's build to carry. 1: 4.6's run-logs bullet gives the sweep's read order as the live records' logs, then the attempts in flight, \"in that order\"; 4.1 and TD-2855 step 5 say attempts first and why, and docs/history/TD-2661.md's 4.6 line says 4.6 does too. Swap the two in 4.6; step 5 is the one to build to. 2: TD-2855's \"size rule keeps an attempt's log\" test can pass without the change: removal is oldest first and stops once under runs_keep_mb, so an ended 2 MB log older than the attempt file's backdated mtime goes first and the attempt's file is never considered. Give the ended log an mtime after the attempt file's and before the pass's now. 3: on the alternate screen, capture-pane -p -e -S - omits the main screen's saved rows, which capture-pane -a still returns (re-probed on a private tmux socket: hist42-50 of 50 missing); 4.1, 9 invariant 3 and the synopsis promise what tmux still holds. Capture them too or state the loss. 4: TD-2855's hook-delayed test bullet reads as the opposite expectation; it means a pane with no record is adopted with that file as its run_log. Correction to the second read's finding 2 (runs/ never made, FileNotFoundError on a fresh home): it does not hold. HostAgent.__init__ calls paths.ensure_layout() (agent.py:652), which makes runs/, so TD-2855 step 3 needs no mkdir for that and the first listed test would not fail on it.",
+   "by": "ao-shiftlead-fact-check-td-2661",
+   "to": "merge",
+   "head": "e1b1cc8c4dda4f3e486ac8f462abfa0953427b91",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2661",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T15:42:53Z",
+    "ended": "2026-12-04T15:45:35Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1195517,
+      "cache_write": 122222,
+      "input": 24,
+      "output": 10848,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8365
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T15:45:35Z"
   }
  ],
  "intent": null,
@@ -660,5 +706,10 @@
   "ao-shiftlead-fact-check-td-2661": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e1b1cc8c4dda4f3e486ac8f462abfa0953427b91",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
