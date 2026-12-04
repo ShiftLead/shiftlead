@@ -2,22 +2,29 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2512",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-04T16:20:45Z",
+ "entered_at": "2026-12-04T16:25:56Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "a2410321714bb4017b4f200c258916dd0570abf8",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T16:20:45Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5325 at a2410321714bb4017b4f200c258916dd0570abf8: changes wanted. 9 findings, 4 blocking. BLOCKING 1. Room is taken for starts that never happen. Design 4.9 \"Room on a host\" says each start takes a place \"as it is made\"; TD-2886 says each start takes from the room \"once the start is chosen, before create\", with no release. stage_start.start returns None with nothing created (name held live; on_login: no login of the list usable, e.g. all gated; node refused), and an offer can also fail after that (stage_make.offer: record moved, claim refused). stage_size.Room.take_stage runs only on made.made, so the team's room does not stop the loop: a team whose logins are all capped, with many pickable entries, would take a host place and 0.5 GB for each, every pass, and starve other teams and repos though nothing runs. Wanted: a reservation that is returned when no session is created (or taken only for a create that happens), and a test. 2. The shared room as specified does not stop two repos taking the last place. TD-2886 gives fits(host) and take(host) as separate calls under a lock; fits is read into within_size in step(), take comes later \"before create\", after choose and stage_make.offer's locked re-read. Two repo threads can both read fits true and both take. The design's \"two repos never both read the last place free\" needs one atomic check-and-reserve. The listed test (two passes sharing one place start one) passes sequentially without it. 3. The stated order is not the code's. 4.9: \"the seats' jobs come after the teams' stages and before the audits, as the pass runs them\". stage_tick.run runs repo_pass, then _audits (act 6), then the seat-record writes, then _jobs: audits run before jobs (the module docstring says otherwise; the code is what runs). TD-2886 asks for no reorder, so under a short room audits would take it ahead of board-answer and pull-request jobs. Either state the real order or have the build reorder (and say what that does to audits). 4. Offer again for jobs and audits is left out. It starts a session directly (stage_job_make.make \"offer-again\" -> _offer; stage_audit_pass._offer for offer-again), unlike a stage entry's, which only clears the holder. The design and the 4.9c pointers name act 5, act 6 and \"a job session\"; act 4 is not mentioned, and stage_audit.choose's offer-again ignores within_size. This is the path after a machine kill (TD-2641), the incident's own aftermath. Say whether it waits for room. If it does: stage_job_make ends a silent holder BEFORE _offer, so a refusal at reach.start breaks \"nothing is written, its record is left as it is\" (a session was ended), and the room read at pass start still counts the old holder, so a like-for-like replacement on a full host is refused. Say how the old holder's place counts and test it. NOT BLOCKING 5. Memory is spent twice across passes. Passes and readings are both every 60 s, a reading is good for 180 s, and each pass builds a new room with nothing taken: a reading can serve up to three passes, and a just-started session may not yet hold its 0.5 GB in the next one. So \"the home never starts counted work into a ram half that is turning or low\" is not borne out. Carry what was taken since the reading's time into the next room. 6. A silent node can switch the memory test off on the home. TD-2886 takes every reading, the home's own included, from _disk_low_pass, which gathers all hosts before storing anything, starts no second read beside it, and waits up to DIGEST_TIMEOUT (300 s) on a node: past 180 s kmaster's reading is stale and \"holds nothing back\". Take the home's reading from its own memory pass, or keep each host's as it answers. 7. The room is a snapshot at pass start, and a pass can run for minutes (its merge gate is the cadence check). The person's starts, seat fills and restarts made meanwhile are not counted, so \"starts one only while the host has room\" is looser than written. Say so, or re-count at the take. 8. room_waits' end is not reliable. _stage_pass returns early when no team is switched (and when settings are unreadable) and skips a repo not yet read; a repo's pass can also raise. With \"a pass that holds nothing back on the host ends it\", a standing row never ends once the last switched team goes (no pass reaches the end), or, if the no-team case is made to clear, a skipped or failed repo drops the wait and resets since, so ROOM_WAIT is not reached or the spell is told again. Say what a pass that did not read every repo does. 9. A node's default cap is only in the build entry. 4.9 counts against scale.live, whose default each host agent reads from its own machine; TD-2886 has it \"carried with its disk reading\", but 4.6's changed text adds only available and total to that reading. Put the cap in the design.",
+   "by": "ao-shiftlead-first-read-td-2512",
+   "to": "design",
+   "head": "a2410321714bb4017b4f200c258916dd0570abf8",
+   "findings": {
+    "all": 9,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T16:21:25Z",
+    "ended": "2026-12-04T16:25:56Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1108077,
+      "cache_write": 154679,
+      "input": 22,
+      "output": 14750,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9879
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T16:25:56Z"
   }
  ],
  "intent": null,
