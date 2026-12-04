@@ -1,12 +1,7 @@
 {
- "base": "313cdf43ec53950e7ec376de8eb461869a044462",
- "ended": {
-  "at": "2026-12-04T01:24:00Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "findings-filed",
-  "reason": "TD-2774, TD-2775, TD-2776, TD-2777, TD-2778, TD-2779, TD-2780, TD-2781, TD-2782, TD-2783, TD-2784, TD-2785 (merged in PR #5223)"
- },
- "holder": null,
+ "base": "65582d61717bfcf814ece22a3e24dd470709eaef",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
- "started_at": "2026-12-04T00:58:12Z"
+ "started_at": "2026-12-04T02:01:30Z"
 }
