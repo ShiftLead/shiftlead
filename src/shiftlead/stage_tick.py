@@ -62,11 +62,14 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Kept:
-    """What one repo's passes keep from one to the next: `repo_pass`'s own state, and the gate and land, whose gate
-    keeps what it passed for the merge that follows it."""
+    """What one repo's passes keep from one to the next: `repo_pass`'s own state, the gate and land, whose gate
+    keeps what it passed for the merge that follows it, and the pull requests the home read merged or closed."""
 
     state: RepoState = field(default_factory=RepoState)
     gate_land: tuple[stage_merge.Gate, stage_merge.Land] | None = None
+    # the pull requests of `merging` records read merged or closed by their number, by number, kept while the repo's
+    # pull request reading still shows them open (`with_merging`, TD-2579)
+    shut: dict[int, dict[str, Any]] = field(default_factory=dict)
 
 
 def flow_file(root: Path | str, name: str) -> tuple[Path, str, Path | None] | None:
@@ -175,7 +178,9 @@ def run(
     try:
         branch = gitinfo.default_branch(root)
         ref = f"origin/{branch}"
-        prs = _merging_read(root, branch, prs)
+        prs, kept.shut = _merging_read(root, branch, prs, kept.shut)
+        if pr_orders is not None and kept.shut:  # a pull request read merged or closed asks for no job
+            pr_orders = [o for o in pr_orders if o.get("pr") not in kept.shut]
         read = ledger_read(root, ledger.ledger_path(root), ref)
         if read is None:
             log.warning("the stage pass of %s: its ledger could not be read at %s", root, ref)
@@ -372,21 +377,33 @@ def _jobs(
     )
 
 
-def _merging_read(root: Path, branch: str, prs: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+def _merging_read(
+    root: Path, branch: str, prs: Mapping[str, Any] | None, shut: Mapping[int, Mapping[str, Any]]
+) -> tuple[Mapping[str, Any] | None, dict[int, dict[str, Any]]]:
     """The pass's pull request reading with each `merging` record's pull request read by its number, entries' and
-    jobs' alike, and the default branch fetched where one has merged (`with_merging`, TD-2579). Records that cannot be
-    read leave the reading as it is: the pass then reads none of them either."""
+    jobs' alike, the default branch fetched where one has merged, and the rows read merged or closed on this pass or
+    an earlier one (`shut`) ahead of it while it still shows them open (`with_merging`, TD-2579). Records that cannot
+    be read leave the reading as it is, beside the kept rows: the pass then reads none of them either. A failed fetch
+    is logged with its why."""
     store = StageStore(root)
     try:
         records = [*store.entries().values(), *store.jobs().values()]
     except (StateError, ValueError):
-        return prs
-    return with_merging(
-        prs,
-        records,
-        lambda n: reports.pr_state_row(root, n),
-        lambda: workorders.fetch_origin(root, branch).ok,
-    )
+        records = []
+
+    def fetch() -> bool:
+        got = workorders.fetch_origin(root, branch)
+        if not got.ok:
+            log.warning(
+                "the stage pass of %s: origin/%s could not be fetched after a merge, so no pull request of it is "
+                "read this pass: %s",
+                root,
+                branch,
+                got.why,
+            )
+        return got.ok
+
+    return with_merging(prs, records, lambda n: reports.pr_state_row(root, n), fetch, shut)
 
 
 def unteamed_waits(

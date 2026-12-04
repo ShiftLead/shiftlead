@@ -177,28 +177,51 @@ def with_merging(
     records: Iterable[Any],
     read_one: Callable[[int], Mapping[str, Any] | None],
     fetch: Callable[[], bool],
-) -> Mapping[str, Any] | None:
-    """The repo's pull request reading with each `merging` record's pull request read again by its number (TD-2579).
+    shut: Mapping[int, Mapping[str, Any]] | None = None,
+) -> tuple[Mapping[str, Any] | None, dict[int, dict[str, Any]]]:
+    """The repo's pull request reading with each `merging` record's pull request read again by its number (TD-2579),
+    and the rows so read merged or closed that the pass keeps (`shut`, by number, the last pass's given back).
     The reading can be minutes old, so a pull request the home merged on an earlier pass would still read open and
     its gate run again, failing on its `worktree` row. A row read merged or closed goes ahead of the reading's, so
     Reconcile sees it before the gate is asked, and the default branch is fetched (`fetch`) so the ledger is read with
-    that merge in it, never as an entry its merge left open. A row read open, or one not read, leaves the reading as
-    it was. None: the fetch failed, so the pass has no reading of the repo's pull requests."""
+    that merge in it, never as an entry its merge left open. It is kept, and goes ahead of the reading on every pass,
+    while the reading still shows that pull request open: once Reconcile has closed the record no read by number is
+    made, and the stale open row would offer its object again. A row read open leaves the reading as it was; one that
+    could not be read leaves the reading's row with no head, so its merge has no reading this pass rather than a gate
+    on a pull request that may have merged. None: the fetch failed, so the pass has no reading of the repo's pull
+    requests (the rows it read are not kept, so the next pass reads and fetches again)."""
+    kept = {int(n): dict(r) for n, r in (shut or {}).items()}
     if not isinstance(prs, Mapping) or "error" in prs:
-        return prs
-    fresh = []
+        return prs, kept
+    opened, recent = list(prs.get("open") or []), list(prs.get("recent") or [])
+    shown = {r.get("number") for r in (*opened, *recent) if isinstance(r, Mapping) and r.get("state") == "open"}
+    kept = {n: r for n, r in kept.items() if n in shown}  # the reading has caught up with the rest
+    fresh: dict[int, dict[str, Any]] = {}
+    unread: set[int] = set()
     for number in merging_prs(records):
+        if number in kept:
+            continue
         row = read_one(number)
-        if row is not None and row.get("number") == number and row.get("state") in ("merged", "closed"):
-            fresh.append(dict(row))
-    if not fresh:
-        return prs
-    if not fetch():
-        return None
-    numbers = {r["number"] for r in fresh}
-    recent = [r for r in prs.get("recent") or [] if r.get("number") not in numbers]
-    opened = [r for r in prs.get("open") or [] if r.get("number") not in numbers]
-    return {**prs, "open": opened, "recent": [*fresh, *recent]}
+        if row is None or row.get("number") != number:
+            unread.add(number)
+        elif row.get("state") in ("merged", "closed"):
+            fresh[number] = dict(row)
+    if fresh and not fetch():
+        return None, kept
+    ahead = {**kept, **fresh}
+    kept.update((n, r) for n, r in fresh.items() if n in shown)
+    blind = unread & shown
+    if not ahead and not blind:
+        return prs, kept
+
+    def row_of(r: Any) -> Any:
+        if isinstance(r, Mapping) and r.get("number") in blind and r.get("state") == "open":
+            return {**r, "head": None}
+        return r
+
+    opened = [row_of(r) for r in opened if not (isinstance(r, Mapping) and r.get("number") in ahead)]
+    recent = [row_of(r) for r in recent if not (isinstance(r, Mapping) and r.get("number") in ahead)]
+    return {**prs, "open": opened, "recent": [*(dict(r) for r in ahead.values()), *recent]}, kept
 
 
 def teams_on(read: LedgerRead) -> tuple[str, ...]:
