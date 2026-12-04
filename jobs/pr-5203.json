@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-shiftlead-job-pr-5203",
+ "holder": null,
  "branch": "lift/TD-706/until-2026-12-04",
  "pr": 5203,
  "entered_at": "2026-12-04T01:55:02Z",
@@ -74,8 +74,18 @@
    "to": "build",
    "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
    "at": "2026-12-04T01:55:02Z"
+  },
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "Stale lift: #5213 re-gated TD-706 to until 2026-12-18 on main, so the until 2026-12-04 gate is gone; closed with a comment saying so",
+   "by": "ao-shiftlead-job-pr-5203",
+   "to": "closed",
+   "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
+   "at": "2026-12-04T01:57:04Z"
   }
  ],
- "closed_at": null,
- "merging": null
+ "closed_at": "2026-12-04T01:57:04Z",
+ "merging": null,
+ "closed_holder": "ao-shiftlead-job-pr-5203"
 }
