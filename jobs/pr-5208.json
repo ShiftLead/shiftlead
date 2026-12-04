@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5208",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-04T00:07:21.295338+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-1007's until 2026-12-04 gate is gone from main: #5219 re-gated it to until 2026-12-17, so nothing is left to lift; #5208 is closed unmerged with a comment saying so",
+   "by": "ao-shiftlead-job-pr-5208",
+   "to": "closed",
+   "head": "a47daa2cc8298691271f1dfbcba57686073d90df",
+   "at": "2026-12-04T01:21:11Z"
+  }
+ ],
+ "closed_at": "2026-12-04T01:21:11Z",
+ "closed_holder": "ao-shiftlead-job-pr-5208"
 }
