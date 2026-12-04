@@ -2,20 +2,20 @@
  "id": "TD-2644",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2644",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2644",
  "pr": 5241,
- "entered_at": "2026-12-04T07:51:45Z",
+ "entered_at": "2026-12-04T07:57:33Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "bb1ac13604f07bf57613240fe23fa46f365fab86",
+   "head": "9d069920ce17d0395eefecb5bd8fa56b96669c22",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -581,6 +581,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T07:51:45Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at 9d069920ce17d0395eefecb5bd8fa56b96669c22. Ready. Checked against src/ at that commit: no director.work, watch_seen, prefs_propose/accept/discard, remember on a reply, interview or Brief me exists; the settings reader keeps director's level and groom alone (settings.parse_director); ao prefs prints groom and the Director card saves and draws it, nothing reads it; the clone's not pushed / behind reading is in prefs.py, never fetching; ledgerboard's delegated answers are vendored (v3.4). Every mark names an open build (TD-663, TD-1934 to TD-1938, all Open on main) and the build named is the one whose Fix carries that passage. A sweep of docs/design and the glossary for the work role's and groom pass's names found no unmarked passage outside 4.7, which is TD-2610's and names them. First cells of the 4.5a rows are unchanged, the branch merges cleanly with origin/main, precheck is green. 3 findings, all minor, none blocking, the same three the first read raised, each confirmed. 1: docs/design/4.6-transport.md:626 still lists 'TD-657's two Open file buttons' as covered controls; the second, preferences proposed's, is unbuilt (TD-663) and unmarked there. 2: docs/history/TD-2644.md, 4.4, first line says the decide delegation is unbuilt 'until ledgerboard TD-132's build is released', which the next line corrects; fix the first before it lands. 3: the open decide delegation is held only by a Log note on TD-1910, whose Done when does not name it, while 4.9b and 4.4 say it is open there; add it to that Done when or file it.",
+   "by": "ao-shiftlead-second-read-td-2644",
+   "to": "fact-check",
+   "head": "9d069920ce17d0395eefecb5bd8fa56b96669c22",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2644",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T07:53:06Z",
+    "ended": "2026-12-04T07:57:33Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1948143,
+      "cache_write": 114230,
+      "input": 40,
+      "output": 11620,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3531
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 30,
+      "output": 14307,
+      "cache_read": 1870537,
+      "cache_write": 153057,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2444
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T07:57:33Z"
   }
  ],
  "intent": null,
