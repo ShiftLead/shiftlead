@@ -1455,9 +1455,12 @@ async def test_a_session_stopped_on_a_dialog_is_not_typed_at(agent, tmp_path):
 async def test_a_session_that_never_settles_is_stopped_when_the_grace_runs_out(agent, tmp_path):
     """The half that matters when nobody is watching: a worker still working when its time is up is
     given `WRAPUP_GRACE` and then stopped anyway. Driven through `_enforce_stop_times` directly, so
-    the state under test is the one being asserted and not whatever the pane happens to say. The tick loop is
-    parked, since its scrape of the pane read the shell `idle` while the wrap-up was being typed on a loaded
-    machine (TD-2505)."""
+    the state under test is the one being asserted and not whatever the pane happens to say.
+
+    The pane is an idle shell, so a read of it says `idle`, and `idle` is settled: the tick loop's scrape
+    during the wrap-up's send, on a loaded machine, once stopped the session at the first step. The tick
+    loop is parked (TD-2505), and the agent's reads of the pane pass this record by, so a read forced
+    during the send changes nothing (TD-2506)."""
     async with LocalClient() as person:
         await park_ticks(agent)
         sid = (await person.call(
@@ -1465,9 +1468,25 @@ async def test_a_session_that_never_settles_is_stopped_when_the_grace_runs_out(a
             unattended=True, run_until="2026-09-13T06:00:00Z", wrapup_prompt="wrap up",
         ))["id"]  # fmt: skip
         rec = agent.sessions[sid]
+        observe, submit, read = agent._observe, agent._submit, []
+
+        def observe_others(s, *a, **k):
+            if s is not rec:
+                observe(s, *a, **k)
+
+        async def submit_and_read(*a, **k):
+            got = await submit(*a, **k)
+            panes = await asyncio.to_thread(agent.tmux.main_panes, naming.PREFIX)
+            tails = await asyncio.to_thread(lambda: {p: agent.tmux.capture_tail(p, 40) for p in panes})
+            agent._reconcile(panes, tails, datetime.now(UTC))  # the read a tick makes, forced in the await
+            read.append(sid in panes)
+            return got
+
+        agent._observe, agent._submit = observe_others, submit_and_read
         now = datetime.now(UTC)
         rec.set_state("working", confidence="scraped")
         await agent._enforce_stop_times(now)
+        assert read == [True], "the pane was read during the wrap-up's send"
         assert rec.wrapup_sent_at and rec.state == "working", "asked, not stopped"
         rec.set_state("working", confidence="scraped")
         await agent._enforce_stop_times(now + WRAPUP_GRACE / 2)
