@@ -38,8 +38,8 @@ settle: {design-first: 10m}
 # and limits are the team page's, kept in `~/.shiftlead/settings.yml`. A `teams:` block here is not read
 # after the cut-over, so the first-shape definition that stood here is gone.
 
-# The repo's part of each role's brief (design §4.8 `{repo}`): the designer's is the preset's
-# supplement, its mechanics the package's `designer.md` (design §4.9c *The designer gets a template*).
+# The repo's part of each role's brief (design §4.8 `{repo}`): the designer's is a design stage's *This repo's
+# rules*, filled into the package's stage template (`stage.md`) by `stage_start.launch`.
 roles:
   designer:
     brief: docs/briefs/designer-ao-1.md

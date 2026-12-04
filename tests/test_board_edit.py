@@ -383,7 +383,7 @@ def test_the_briefs_close_anothers_work_with_carried_to():
     """§4.9a *What a session does with a decided line* (TD-1540): the briefs that close a line for another entry's
     work name the option, so no session types *see TD-n* again."""
     top = Path(__file__).parents[1]
-    for rel in ("src/shiftlead/briefs/grinder.md", "docs/briefs/designer-ao-1.md"):
+    for rel in ("src/shiftlead/briefs/grinder.md",):  # a design stage closes no line (TD-2521)
         text = (top / rel).read_text(encoding="utf-8")
         assert "ao board edit done" in text and "--carried-to TD-n" in text, rel
         assert '--why "see TD-n"' not in text and '--why "carried to TD-n"' not in text, rel

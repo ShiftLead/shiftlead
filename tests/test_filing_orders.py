@@ -413,7 +413,8 @@ def test_every_brief_of_a_session_that_files_by_pr_says_a_filing_pr_left_open_is
     root = Path(__file__).parents[1]
     said = "A filing PR you mean to leave open past a day is a draft, or a lane takes it"
     briefs = [f"src/shiftlead/briefs/{b}.md" for b in ("grinder", "designer", "entry", "hunter", "sweeper", "auditor")]
-    briefs += [f"docs/briefs/{b}.md" for b in ("docs-audit", "test-audit", "designer-ao-1")]
+    # a design stage's PR is the flow's to read and merge (TD-2521), so the repo's designer part says it no longer
+    briefs += [f"docs/briefs/{b}.md" for b in ("docs-audit", "test-audit")]
     for b in briefs:
         assert said in (root / b).read_text(), b
     assert "files you mean to leave open past a day is a draft, or a lane takes it" in (root / "AGENTS.md").read_text()
