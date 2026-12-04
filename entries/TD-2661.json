@@ -2,17 +2,17 @@
  "id": "TD-2661",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2661",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2661",
  "pr": 5287,
- "entered_at": "2026-12-04T11:08:09Z",
+ "entered_at": "2026-12-04T11:10:57Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7925b9ff2f8e11a2752aa787a8c6d74c2f8ace0a",
+   "head": "ae95db19fb825fc66469381475a0dedc990f8c22",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T11:08:09Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5287 at ae95db19: changes wanted. 5 findings, 1 blocking. The first read's four are answered. 1 (blocking) A failed attempt leaves its new log file behind, and neither \u00a74.1 'An adopted session has a run log from its adoption' nor TD-2855 step 3 says to remove it. The capture is written to runs/<id>-<now>.log before pipe-pane runs; on a failure run_log stays unset and the next tick (TICK_SECONDS 2) tries again under a new stamp. (a) A lasting failure (pipe-pane refused, or ENOSPC mid-write, which leaves a partial file) makes a new file every 2 s, each up to the whole scrollback (history-limit 50000), logged only once; the hourly runs_keep_mb pass then evicts the oldest ended runs' real logs to make room. (b) A failed pipe-pane can leave a pane's earlier hand pipe in place (checked on tmux 3.5a: a refused pipe-pane leaves #{pane_pipe}=1). The next tick takes the found case, which matches the orphan (stamped after session_created - 70 s), and records a log nothing feeds, for good, against the 'new' case and the Done when. Fix: remove the file this attempt created on any failure, in \u00a74.1 and TD-2855, and test a raising pipe_pane (one file left after the retry, fed by the pipe), not only a raising capture. 2 (minor) TD-2855's tests have no piping pane whose only log of its id is older than LOG_STAMP_LEAD: the hook-delayed case is inside the window and the gone-pipe case does not pipe, so a build that ignores the stamp bound passes every listed test. Add that case (expect a new log), and perhaps two matching files (the newest wins). 3 (minor) \u00a74.1 says the pass works on 'the pane the tick reads, the main pane', and the synopsis that the logged pane is 'the same one shiftlead reads the session's state from'. The tick takes PaneInfo from main_panes, but its screen tail comes from capture_tail, which targets ={name}: , the active pane (tmux.py capture_tail; agent_tick.py tick). In a split, the screen state is read from another pane. Reword both. 4 (minor) Seeding the new log sets its mtime to the adoption, and _observe takes last_output from that mtime: an adopted pane silent for days, and every record adopted before the build at the first tick after promote, will read as having output just now. Neither \u00a74.1 nor TD-2855 says so, and the synopsis says last-output time 'reads from it'. State it, or keep last_output unset until the pipe writes. 5 (minor) Only the run_log save is guarded against the record having changed. The off-loop pipe-pane targets ={id}:<window>.<pane>, so if the session is removed and the id created again (or the main pane closes and indices shift) while the attempt runs, it closes the other pane's pipe, a new create's first-byte log included. Targeting tmux's #{pane_id}, which is not reused while the server lives, closes this.",
+   "by": "ao-shiftlead-first-read-td-2661",
+   "to": "design",
+   "head": "ae95db19fb825fc66469381475a0dedc990f8c22",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2661",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T11:08:41Z",
+    "ended": "2026-12-04T11:10:57Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 560863,
+      "cache_write": 112243,
+      "input": 14,
+      "output": 12637,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6876
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 12185,
+      "cache_read": 1177166,
+      "cache_write": 112877,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8088
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T11:10:57Z"
   }
  ],
  "intent": null,
