@@ -5,14 +5,16 @@
  "object": "5203",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5203",
+ "stage": "build",
+ "holder": null,
  "branch": "lift/TD-706/until-2026-12-04",
  "pr": 5203,
- "entered_at": "2026-12-04T00:47:58Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-04T01:55:02Z",
+ "counts": {
+  "protected-read:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -24,7 +26,7 @@
   "protected-read": {
    "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
    "stage": "protected-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -63,6 +65,15 @@
    "to": "person",
    "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
    "at": "2026-12-04T01:50:59Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24 against origin/main c6ee25cbb and later. Do not merge: the gate this PR lifts is gone from main. #5213 (merged 2026-12-04T00:48Z, c6ee25cbb) did the 2026-12-04 look on TD-706 and re-gated it, so origin/main's entry reads 'Blocked by: until 2026-12-18' and no longer carries 'until 2026-12-04'. Blocking finding 1: the lift is stale and conflicts with main (GitHub: CONFLICTING; git merge-tree: content conflict in docs/ledger/TD-706.md, the Blocked by line and the Log tail). Resolving it by writing this lift again would drop the fresh 2026-12-18 gate, or log 'gate lifted: until 2026-12-04' on an entry that no longer has it, putting a live check in the lane two weeks early whose look was done today and found no renamed member. Design \u00a74.4 (What the taker does, 'Every other lift first reads origin/main's entry'): where main's entry no longer carries the gate (re-gated), the PR is closed unmerged with a comment saying what changed, and nothing else is run. What must change: close #5203 unmerged with a comment naming #5213 and the new gate; the sweep opens lift/TD-706/until-2026-12-18 on its day. The lift itself was correct when written (UTC day reached at 00:01Z, one file, only the gate line dropped and the lift logged, precheck green at this head); the three earlier SHIP reviews predate #5213's merge.",
+   "by": "ao-shiftlead-protected-read-job-pr-5203",
+   "to": "build",
+   "head": "73253d55bc8d0e9d7ced77cba1d4fa4a0c5f9e24",
+   "at": "2026-12-04T01:55:02Z"
   }
  ],
  "closed_at": null,
