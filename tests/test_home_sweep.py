@@ -277,7 +277,7 @@ def test_a_repo_registered_since_the_weigh_keeps_its_board_tree(tmp_path):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("kind", ["no .git", "a directory", "another path", "not a worktree"])
+@pytest.mark.parametrize("kind", ["no .git", "a directory", "another path", "not a worktree", "a missing path"])
 def test_a_tree_whose_git_is_not_a_board_tree_s_is_kept(tmp_path, kind):
     home, repo, tree = board_tree(tmp_path)
     dot = tree / ".git"
@@ -288,8 +288,10 @@ def test_a_tree_whose_git_is_not_a_board_tree_s_is_kept(tmp_path, kind):
         dot.mkdir()
     elif kind == "another path":
         (repo / ".git" / "worktrees" / "tree" / "gitdir").write_text(str(tmp_path / "elsewhere" / ".git") + "\n")
-    else:
+    elif kind == "not a worktree":
         dot.write_text(f"gitdir: {repo / '.git'}\n")
+    else:  # a path that is not there and no `worktrees/<x>`: not a board tree, never one whose repo is gone
+        dot.write_text(f"gitdir: {tmp_path / 'missing' / 'admin'}\n")
     aged(tree)
     t = boards(home, ["other"])
     assert tree.exists() and (str(tree), homesweep.NOT_BOARD) in t.kept
@@ -347,6 +349,33 @@ def test_a_link_at_a_board_s_tree_is_never_followed(tmp_path):
     (home / "boards" / "gone" / "tree").symlink_to(target)
     t = boards(home, ["other"])
     assert (target / "f").exists() and not t.listed
+
+
+@pytest.mark.unit
+def test_a_board_s_directory_that_is_a_link_is_never_followed(tmp_path):
+    real, _repo, tree = board_tree(tmp_path)
+    home = tmp_path / "linked"
+    (home / "boards").mkdir(parents=True)
+    (home / "boards" / "gone").symlink_to(real / "boards" / "gone")
+    t = boards(home, ["other"])
+    assert tree.exists() and not t.listed and not t.gone_paths
+
+
+@pytest.mark.unit
+def test_a_board_tree_written_after_the_weigh_is_kept(tmp_path):
+    home, _repo, tree = board_tree(tmp_path)
+    reads = 0
+
+    def repos():
+        nonlocal reads
+        reads += 1
+        if reads == 2:  # the second read is the one under the lock, after the weigh
+            (tree / "new").write_text("x")
+        return [("/r/other", {})]
+
+    t = diskbook.Tally()
+    homesweep.sweep(home, 14, time.time(), list, t, repos=repos)
+    assert reads == 2 and tree.exists() and (tree / "new").exists() and not t.gone_paths
 
 
 @pytest.mark.unit
