@@ -309,6 +309,8 @@ class ScaleMixin:
         """The fill (§6 rule 14): the held extra created from its launch record with `keep_mail`, as rule 3 fills a
         seat — a `fill` in its `restarts`, counted toward the line's extras' own `FILL_CEILING` — the record keeping
         `scale` and its `last` saying why."""
+        if await self._start_refused(extra):
+            return False  # nothing filled, nothing counted: the line is read again (§4.1, TD-2514)
         log.info("rule 14: %s's line %s is short (%d pickable) — filling %s", extra.team, line, pickable, extra.name)
         await self._replay(extra, "fill", keep_mail=True)
         new = self.sessions.get(extra.id) if extra.host == self.host else self.remote.get(extra.host, {}).get(extra.id)

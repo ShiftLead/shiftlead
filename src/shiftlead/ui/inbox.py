@@ -1209,6 +1209,8 @@ def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
         down = down or [str(held.get("host") or "a host")]
         hosts = down[0] if len(down) == 1 else f"{', '.join(down[:-1])} and {down[-1]}"
         return f"{team} waits for {hosts} to answer"
+    if why == "tmux":
+        return f"{team} waits for the tmux server's unit to run"
     if why == "nothing":
         return f"{team} has no record left to start"
     if why == "wound_down":
@@ -1613,6 +1615,8 @@ def work_held(held: Any, now: datetime) -> str:
         if len(down) > 1:
             return f"{', '.join(down[:-1])} and {down[-1]} are unreachable"
         return f"{(down[0] if down else held.get('host')) or 'a host'} is unreachable"
+    if why == "tmux":
+        return "the tmux server's unit is not running"
     if why == "nothing":
         return "no record to start"
     if why == "balance":

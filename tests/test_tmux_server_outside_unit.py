@@ -8,7 +8,7 @@ such a server itself. These tests run the agent on a private socket with the uni
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -162,4 +162,99 @@ async def test_the_ticks_restart_under_a_stray_closes_nothing_and_counts_nothing
     agent.tmux_unit_file = None  # the unit gone: the same restart is taken
     await agent._wanted_restart(s, now)
     assert agent.sessions[s.id] is not s and [r["why"] for r in agent.sessions[s.id].restarts] == ["wanted"]
+    await asyncio.to_thread(agent.tmux.kill_session, s.id)
+
+
+# The second review of #5239: a team's start (a schedule's at a reset, rule 8's) asks the refusal before it writes
+# anything, and the tick says the refusal once rather than a line that a restart is made (design §4.1, §6).
+
+REFUSED = "the tmux server's unit shiftlead-tmux.service is installed and not running"
+
+
+def _refusing(agent, monkeypatch, why: list[str | None]):
+    """The server's refusal stood in for, by the list's one item: a string refuses, None lets the start go."""
+    monkeypatch.setattr(agent, "_server_refusal", lambda: why[0])
+
+
+async def test_a_schedules_reset_under_a_refusal_waits_and_fires_once_the_unit_runs(agent, monkeypatch):
+    import test_schedule as ts
+
+    from sessionorc.agent_common import SCHEDULE_LATE
+
+    replays = await ts._setup(agent, monkeypatch, ts._rec("grinder-ao-1"))
+    why: list[str | None] = [REFUSED]
+    _refusing(agent, monkeypatch, why)
+    now = datetime.now(UTC)
+    past = now - timedelta(minutes=2)
+    ts._reading(agent, past + timedelta(days=7))
+    agent._host_rec.setdefault("teams", {})["g"] = {
+        "schedule_next": {"profile": "grind", "window": "week", "at": ts._iso(past)},
+        "work_waiting": {"at": "x", "members": {}},
+    }
+    await agent._schedules(now)
+    rec = ts._rec_of(agent)
+    assert replays.calls == [] and "schedule_fired" not in rec, "a refused start is no start"
+    assert rec["schedule_next"]["at"] == ts._iso(past) and rec["schedule_next"]["held"] is True
+    assert "work_waiting" in rec, "rule 8's mark stays while nothing started"
+    await agent._schedules(now + SCHEDULE_LATE + timedelta(minutes=5))
+    assert replays.calls == [] and "schedule_fired" not in ts._rec_of(agent), "a held reset is never counted late"
+    why[0] = None  # the unit's server answers: the same reset fires
+    await agent._schedules(now + SCHEDULE_LATE + timedelta(minutes=6))
+    assert [c[0] for c in replays.calls] == ["grinder-ao-1"] and ts._rec_of(agent)["schedule_fired"] == ts._iso(past)
+
+
+async def test_rule_8s_start_under_a_refusal_is_held_and_counts_no_start(agent, tmp_path, monkeypatch):
+    import test_work_start as tw
+    from conftest import park_ticks
+
+    from sessionorc import settings as settings_mod
+
+    await park_ticks(agent)
+    settings_mod.save({"teams": {"g": {"on_work": "start"}}})
+    replays = tw._Replays()
+    monkeypatch.setattr(agent, "_replay", replays)
+    why: list[str | None] = [REFUSED]
+    _refusing(agent, monkeypatch, why)
+    later = await tw._settled(agent, tmp_path, tw._rec("grinder-ao-1"))
+    for _ in range(4):  # an hour of ticks with the unit down: more than WORK_STARTS_DAY, each spaced past WORK_EARLY
+        await agent._work_marks(later)
+        later += timedelta(minutes=31)
+    rec = tw._team_rec(agent)
+    assert replays.calls == [] and rec["work_waiting"]["held"] == {"why": "tmux"}
+    assert "work_started" not in rec, "a start the server refused is counted toward no daily cap"
+    why[0] = None
+    await agent._work_marks(later)
+    assert [c[0] for c in replays.calls] == ["grinder-ao-1"] and len(tw._team_rec(agent)["work_started"]) == 1
+
+
+def test_the_tmux_hold_has_words_on_the_start_row_and_the_stuck_row():
+    from shiftlead.ui import inbox
+
+    assert inbox._stuck_team_words({"team": "g", "held": {"why": "tmux"}}, datetime.now(UTC)) == (
+        "g waits for the tmux server's unit to run"
+    )
+    assert inbox.work_held({"why": "tmux"}, datetime.now(UTC)) == "the tmux server's unit is not running"
+
+
+async def test_the_tick_says_the_refusal_once_and_no_restart_line(agent, tmp_path, monkeypatch, caplog):
+    import logging
+
+    s = await _idle_member(agent, tmp_path, "c")
+    s.state = "exited"
+    monkeypatch.setattr(agent, "_crashed", lambda s, now: True)
+    why: list[str | None] = [REFUSED]
+    _refusing(agent, monkeypatch, why)
+    before = list(s.restarts)
+    with caplog.at_level(logging.INFO):
+        for _ in range(3):
+            await agent._crash_restart(s, datetime.now(UTC))
+    said = [r.getMessage() for r in caplog.records]
+    assert not [m for m in said if "restarting it" in m], "no line says a restart is made"
+    assert len([m for m in said if REFUSED in m]) == 1, "the refusal is said once while it lasts"
+    assert s.restarts == before and agent.sessions[s.id] is s
+    why[0] = None
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        await agent._tick_refusal()
+    assert any("the server is the unit's again" in r.getMessage() for r in caplog.records)
     await asyncio.to_thread(agent.tmux.kill_session, s.id)

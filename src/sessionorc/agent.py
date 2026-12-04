@@ -719,6 +719,7 @@ class HostAgent(
         # the installed home's tmux unit (§4.1, TD-2514): where it is installed, the default socket's server is the
         # unit's alone; a named socket (a scratch home, a test) is never the unit's. Tests point it away.
         self.tmux_unit_file: Path | None = None if self.tmux.socket_name else Path(identity.TMUX_UNIT_FILE)
+        self._refusal_said: str | None = None  # the tick's last-logged tmux refusal: said once per change (TD-2514)
         self.store = store or SessionStore()
         self.events = events or EventQueue()
         # This host's name (design §4.4a): what `host` on every record holds, and what an address
@@ -3085,15 +3086,32 @@ class HostAgent(
         return identity.server_refusal(pid, self.proc.cgroup(pid) if pid else None)
 
     async def _start_refused(self, s: Session) -> bool:
-        """The tick's test before a close made to restart `s`, and before a replay (design §4.1, TD-2514): a member
-        of this host whose start would be refused is left as it is — running, or closed for a retry — with no
-        `restarts` entry, so it counts toward no ceiling, and is taken again once the server is the unit's."""
+        """The tick's test before a close made to restart `s`, before a replay and before the line that says one is
+        made (design §4.1, TD-2514): a member of this host whose start would be refused is left as it is — running,
+        or closed for a retry — with no `restarts` entry, so it counts toward no ceiling, and is taken again once
+        the server is the unit's."""
         if s.host != self.host:
             return False
+        return bool(await self._tick_refusal())
+
+    async def _team_refused(self, replays: list[Session]) -> str | None:
+        """A team start's test (a schedule's at a reset, rule 8's), asked before anything is written (design §4.1,
+        TD-2514): the refusal where any record it would replay here makes a pane — an unattended seat is written
+        held, with none — else None. The whole start then waits, as for a link that is down."""
+        if not any(r.host == self.host and not (r.seat and r.unattended) for r in replays):
+            return None
+        return await self._tick_refusal()
+
+    async def _tick_refusal(self) -> str | None:
+        """`_server_refusal` for the tick, logged once per change rather than on every tick it lasts (TD-2514)."""
         why = await asyncio.to_thread(self._server_refusal)
-        if why:
-            log.info("%s: not restarted, nothing touched: %s", s.id, why)
-        return bool(why)
+        if why != self._refusal_said:
+            if why:
+                log.warning("tmux: no session is started or restarted until the server is the unit's: %s", why)
+            else:
+                log.info("tmux: the server is the unit's again: held starts and restarts are taken")
+            self._refusal_said = why
+        return why
 
     def _start(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], run_log: Path) -> None:
         self._ensure_server()

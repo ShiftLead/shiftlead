@@ -1549,6 +1549,8 @@ class TickMixin:
             self._save(s)
             await self._push_changes()
             return
+        if await self._start_refused(s):
+            return  # nothing replayed, nothing counted: taken again once the server is the unit's (§4.1, TD-2514)
         log.info("%s exited on its own with nothing declared: restarting it (%d in the window)", s.id, len(recent) + 1)
         await self._replay(s, "crash", keep_mail=True)
 
@@ -1717,6 +1719,8 @@ class TickMixin:
             self._save(s)
             await self._push_changes()
             return
+        if await self._start_refused(s):
+            return  # left scheduled, no try counted: started once the server is the unit's (§4.1, TD-2514)
         log.info("%s: its start time %s has come — starting it", s.id, s.start_at)
         await self._replay(s, "start", start_of=s.id)
 
@@ -3129,6 +3133,9 @@ class TickMixin:
         if down:
             log.info("schedule: %s waits for the link to %s", team, ", ".join(dict.fromkeys(down)))
             return "wait"
+        if await self._team_refused(replays):
+            # held as for a link: the same reset, next tick, never counted late, nothing written (§4.1, TD-2514)
+            return "wait"
         at = now_iso()
         about = {"start": at, "of": len(replays)}
         log.info("schedule: starting %s at the reset %s (%d records)", team, due, len(replays))
@@ -3549,6 +3556,9 @@ class TickMixin:
             )
             if down:  # the whole team waits for them, looked at again next tick (§4.4a); `host` for an older page
                 held = {"why": "link", "host": down[0], "hosts": down}
+            elif await self._team_refused(replays):
+                # before `work_started` is written: a start the tmux server refuses is no start (§4.1, TD-2514)
+                held = {"why": "tmux"}
         if held is not None:
             return {**bare, "held": held}
         ids = list(dict.fromkeys(i for got in (mark.get("members") or {}).values() for i in got))
@@ -5183,6 +5193,8 @@ class TickMixin:
         on_login = await self._builtin_login(s)
         if on_login is None:
             return  # no login of its set's list can run it now: `unfillable` says why (§4.9d)
+        if await self._start_refused(s):
+            return  # left closed and due, no fill counted: filled once the server is the unit's (§4.1, TD-2514)
         log.info("%s: the seat is due (%s) — filling it", s.id, (s.seat_due or {}).get("by"))
         seat = s.seat or {}
         tagged = bool(seat.get("tags")) and (s.seat_due or {}).get("by") == "tag"
