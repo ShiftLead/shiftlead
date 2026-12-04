@@ -109,3 +109,36 @@ def test_section_4_5_draws_no_due_strip_as_present():
     for m in mentions:
         after = text[m.end() : m.end() + 60]
         assert not_built.search(after), f"§4.5 draws the Due strip as present: …{text[m.start() - 80 : m.end() + 60]}…"
+
+
+# §4.7's commands and flags whose builds are open (TD-2610): each is in the parser, or a paragraph that names it says
+# *designed, not built* with the build that brings it.
+_UNBUILT_47 = [
+    ("ao inbox --person-questions", ["inbox", "--person-questions"], "TD-1934"),
+    ("--green", ["promote", "--green"], "TD-2405"),
+    ("ao prefs groom", ["prefs", "groom"], "TD-663"),
+    ("ao director brief", ["director", "brief"], "TD-1938"),
+    ("ao pr merge", ["pr", "merge", "1"], "TD-1936"),
+    ("ao pr show", ["pr", "show", "1"], "TD-1936"),
+    ("ao td add --approved", ["td", "add", "--approved", "m-1", "words"], "TD-1937"),
+    ("ao board list", ["board", "list"], "TD-1934"),
+    ("--shows", ["msg", "s-1", "words", "--shows", "fyi"], "TD-1934"),
+]
+
+
+@pytest.mark.parametrize(("named", "argv", "build"), _UNBUILT_47, ids=[n for n, _, _ in _UNBUILT_47])
+def test_section_4_7_marks_what_the_parser_lacks(named, argv, build, capsys):
+    from shiftlead.cli import build_parser
+
+    try:
+        build_parser().parse_args(argv)
+    except SystemExit:
+        pass
+    else:
+        return  # built: the parser takes it
+    capsys.readouterr()
+    paragraphs = [re.sub(r"\s+", " ", p) for p in re.split(r"\n\s*\n", section("4.7"))]
+    naming = [p for p in paragraphs if named in p]
+    assert naming, f"§4.7 no longer names {named}"
+    marked = [p for p in naming if re.search(rf"\*?[Dd]esigned, not built\*?[,:][^.]*{build}\b", p)]
+    assert marked, f"§4.7 names {named} as working, but the parser lacks it: mark it *designed, not built*, {build}"
