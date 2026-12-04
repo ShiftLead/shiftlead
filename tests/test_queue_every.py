@@ -1,0 +1,130 @@
+"""TD-2589: the Queue's reading is derived at the home at most every ten seconds with nothing moved (§4.4 *One
+owner*), counted from the last reading that succeeded; a press derives it in its own call whatever the ten seconds; a
+claim, the person inbox saved, a repo's reading replaced and a home holding none are drawn at the next tick; and the
+`queue` event carries no reading."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from test_queue import NOW, _entry, _rec, _repo, archives
+
+from sessionorc import queue as queue_mod
+from sessionorc.agent_tick import QUEUE_EVERY
+from sessionorc.models import MailEntry, ProgressEntry
+
+
+@pytest.fixture
+async def home(agent, tmp_path, monkeypatch):
+    """The fixture's agent with its ticks parked, one repo read, and `queue.reading` counted."""
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    root, r = _repo(tmp_path, "r", [_entry(1, "x", Priority="Low"), _entry(2, "y", Priority="High")])
+    agent._repos = {root: r}
+    agent._archived = archives(agent._repos)
+    agent._queue = agent._queue_read = agent._queue_ok = None  # as a home holding none: the fixture's ticks ran
+    agent.read = []  # the times `queue.reading` was called
+    real = queue_mod.reading
+
+    def counted(*a: Any, **kw: Any) -> dict[str, Any]:
+        agent.read.append(1)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(queue_mod, "reading", counted)
+    agent.sent = []
+
+    async def push(ev: dict[str, Any]) -> None:
+        agent.sent.append(ev)
+
+    monkeypatch.setattr(agent, "_broadcast", push)
+    agent.root = root
+    return agent
+
+
+async def test_a_home_holding_none_derives_at_once_and_then_waits_ten_seconds(home):
+    assert home._queue is None and home._queue_due(NOW)
+    await home._queue_pass(NOW)
+    assert len(home.read) == 1
+    for s in (0, 1, 5, 9.9):
+        assert not home._queue_due(NOW + timedelta(seconds=s))
+    assert home._queue_due(NOW + QUEUE_EVERY) and timedelta(seconds=10) == QUEUE_EVERY
+
+
+async def test_the_ten_seconds_count_from_the_last_reading_that_succeeded(home, monkeypatch):
+    await home._queue_pass(NOW)
+
+    def boom(*a: Any, **kw: Any) -> dict[str, Any]:
+        raise RuntimeError("a surprise")
+
+    monkeypatch.setattr(queue_mod, "reading", boom)
+    later = NOW + QUEUE_EVERY
+    await home._queue_pass(later)  # raises inside: a log line, the last reading stands
+    assert home._queue is not None
+    assert home._queue_due(later + timedelta(seconds=1))  # tried again at the next tick, not ten seconds on
+
+
+async def test_a_tick_with_nothing_moved_does_not_read_the_queue(home, monkeypatch):
+    async def unread() -> None:  # the repo facts' pass would replace the reading, which is a change (below)
+        return None
+
+    monkeypatch.setattr(home, "_refresh_repos", unread)
+    home.mode = "home"
+    await home.tick()
+    await home.tick()
+    assert len(home.read) == 1  # the first tick derived it (the home held none); the second is inside ten seconds
+    home._queue_ok -= QUEUE_EVERY
+    await home.tick()
+    assert len(home.read) == 2
+
+
+async def test_a_press_is_drawn_at_once_whatever_the_ten_seconds(home):
+    await home._queue_pass(NOW)
+    await home._applying_push(home.root)
+    assert len(home.read) == 2
+
+
+async def test_a_repo_reading_replaced_is_drawn_at_the_next_tick(home):
+    await home._queue_pass(NOW)
+    soon = NOW + timedelta(seconds=1)
+    assert not home._queue_due(soon)
+    home._repos[home.root] = dict(home._repos[home.root])  # every writer replaces the reading
+    assert home._queue_due(soon)
+    await home._queue_pass(soon)
+    assert not home._queue_due(soon + timedelta(seconds=1))
+    home._repos.pop(home.root)  # a repo dropped from the registry is a change too
+    assert home._queue_due(soon + timedelta(seconds=1))
+
+
+async def test_the_person_inbox_saved_is_drawn_at_the_next_tick(home):
+    await home._queue_pass(NOW)
+    soon = NOW + timedelta(seconds=1)
+    assert not home._queue_due(soon)
+    note = MailEntry(id="m-1", from_="w", to=["person"], at=NOW.isoformat(), kind="note", text="a note")
+    home.person_inbox.append(note)
+    home.person_store.save(home.person_inbox)
+    assert home._queue_due(soon)
+
+
+async def test_a_claim_is_drawn_at_the_next_tick_and_a_state_waits(home):
+    w = _rec("w", home.root, state="working")
+    home.sessions["w"] = w
+    await home._queue_pass(NOW)
+    soon = NOW + timedelta(seconds=1)
+    assert not home._queue_due(soon)
+    w.state = "idle"  # a session's state is up to ten seconds late, which is taken
+    assert not home._queue_due(soon)
+    w.progress.append(ProgressEntry(ref="TD-001", at=NOW.isoformat()))
+    assert home._queue_due(soon)
+    await home._queue_pass(soon)
+    assert not home._queue_due(soon)
+    w.progress[-1].pr = 7  # the claim's pull request, as the reading counts it
+    assert home._queue_due(soon)
+
+
+async def test_the_queue_event_carries_no_reading(home):
+    await home._queue_pass(NOW)
+    assert home.sent == [{"event": "queue"}]
+    assert [c["id"] for c in (await home.rpc_queue())["cards"]] == ["r#TD-002", "r#TD-001"]

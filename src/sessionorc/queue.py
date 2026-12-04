@@ -1401,6 +1401,19 @@ class _Repos:
 _CLAIM_REF_RE = re.compile(r"(?:(?P<repo>[^#\s]+)#)?(?P<id>TD-\d+)", re.IGNORECASE)
 
 
+def claims_key(records: Iterable[Any]) -> frozenset[tuple[str, str, Any, Any]]:
+    """The claims of the graph as the Queue's reading counts them (§4.4 *One owner*, TD-2589): each live record's
+    (not `exited` or `closed`, not superseded) id with each `claimed` row's ref and pull request. A tick that finds
+    it changed since the last reading derives the reading at once rather than at its ten seconds."""
+    return frozenset(
+        (str(r.id), str(p.ref or ""), p.pr, p.review_pr)
+        for r in records
+        if getattr(r, "state", "") not in ("exited", "closed") and not getattr(r, "superseded_by", None)
+        for p in getattr(r, "progress", ()) or ()
+        if p.status == "claimed"
+    )
+
+
 def held_claims(records: Iterable[Any], repos: Mapping[str, Mapping[str, Any]], now: datetime) -> dict[str, str]:
     """The one claims helper (§4.4 *The press's checks*, *Where Lift the hold is drawn*; TD-1851, built by TD-1831):
     `{ref: session id}` of every unexpired `claimed` progress row (by `LEASE_TTL`) of a live `unattended` record (not
