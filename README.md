@@ -10,12 +10,12 @@ The distribution, the product package, the state directory, the units and the co
 Was `sessionherd` for the first day of design, and `agentorc` from 2026-09-04 to 2026-10-10, to sit beside [cmdorc](https://github.com/eyecantell/textual-cmdorc).*
 
 A self-hosted web dashboard that orchestrates interactive AI coding-agent sessions (Claude Code first;
-Gemini CLI, Codex CLI, and on-prem harnesses via adapters) — and plain shells — running in tmux across one or more
+Gemini CLI and Grok Build through adapters of their own) — and plain shells — running in tmux across one or more
 hosts. One view of every session and whether it is **working**, **needs you**, **idle**, or
 **exited**; read and drive any of them in an embedded terminal; start, resume, and close them;
-see git status per checkout; press configured command buttons; jump to VS Code; and supervise
-unattended workers with run windows and usage caps. Sessions live on the host, so closing the
-laptop changes nothing.
+see git status per checkout; jump to VS Code; and supervise unattended workers with usage caps.
+Sessions live on the host, so closing the laptop changes nothing. Command buttons and run windows
+are planned, not built (design §7).
 
 **Status: past phase 1.** The host agent, the Claude Code adapter, the Sessions, Focus, Inbox and New
 session pages, the CLI, teams, mail between sessions, a home/node split with one container node, and
