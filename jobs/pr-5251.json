@@ -5,24 +5,24 @@
  "object": "5251",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5251",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
- "entered_at": "2026-12-04T14:55:47Z",
+ "entered_at": "2026-12-04T14:59:37Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
+   "head": "0b2a3900585c3af1490b05cb5409744e2fa496a4",
    "stage": "review",
    "outcome": "ship"
   },
@@ -95,6 +95,15 @@
    "to": "review",
    "head": "0b2a3900585c3af1490b05cb5409744e2fa496a4",
    "at": "2026-12-04T14:55:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 0b2a3900. Ready. The text added since the earlier reads (the board decide item for TD-2869, TD-2778 archived, main merged) holds: the board item matches TD-2869's question, answers and lifts; TD-2778's Done when is met by the rewritten sentence in cloud-design-round.md; the flow-by-flow text in AGENTS.md matches src/shiftlead/flows3/*/flow.yml and 'ao pr held' answers as cli.cmd_pr does; precheck is green and check_cadence's ledger, board and gates rows pass; tests/test_ledger.py and tests/test_primer.py pass in a clone at the head. 1 finding, not blocking: docs/claude-memory/read-inbox-before-merging.md, How to apply, still has a semicolon followed by a capital ('which is no leave to merge one; A session that merges holds no stage').",
+   "by": "ao-shiftlead-review-job-pr-5251",
+   "to": "protected-read",
+   "head": "0b2a3900585c3af1490b05cb5409744e2fa496a4",
+   "at": "2026-12-04T14:59:37Z"
   }
  ],
  "closed_at": null,
