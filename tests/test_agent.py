@@ -1455,8 +1455,11 @@ async def test_a_session_stopped_on_a_dialog_is_not_typed_at(agent, tmp_path):
 async def test_a_session_that_never_settles_is_stopped_when_the_grace_runs_out(agent, tmp_path):
     """The half that matters when nobody is watching: a worker still working when its time is up is
     given `WRAPUP_GRACE` and then stopped anyway. Driven through `_enforce_stop_times` directly, so
-    the state under test is the one being asserted and not whatever the pane happens to say."""
+    the state under test is the one being asserted and not whatever the pane happens to say. The tick loop is
+    parked, since its scrape of the pane read the shell `idle` while the wrap-up was being typed on a loaded
+    machine (TD-2505)."""
     async with LocalClient() as person:
+        await park_ticks(agent)
         sid = (await person.call(
             "create", name="w2", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc", "--noprofile"],
             unattended=True, run_until="2026-09-13T06:00:00Z", wrapup_prompt="wrap up",
