@@ -41,11 +41,15 @@
     otherwise, and measures character widths by Unicode 15 with grapheme clusters (xterm.js's
     unicode-graphemes addon, the release paired with the vendored `@xterm/xterm`), so an emoji, a wide
     symbol, a ZWJ sequence or an emoji presentation selector takes the cells tmux gives it.
-13. **Local and volatile hosts**: the person's own laptop is a host too (transport `local`, no
-    ssh). A host marked `volatile: true` sleeps with the lid; its sessions show `unreachable`
-    (not `stalled?`) when the host agent stops answering, its VS Code links use the local
-    `vscode://file/<path>` form, and unattended policies refuse to start workers there unless
-    overridden.
+13. **Local and volatile hosts**: the person's own laptop is a host too, the home itself or a
+    node that dials it (§4.4a). A host marked `volatile: true` sleeps with the lid: its sessions
+    show `unreachable` (not `stalled?`) when its host agent stops answering, and that card sorts
+    with `idle` rather than as an alert (§4.5); on a container node it also means one the person
+    stops, which the supervisor leaves as it was left (§4.4a). VS Code links take the local
+    `vscode://file/<path>` form where the UI's own host is marked `local: true` (§5), whatever
+    `volatile` says. Nothing refuses an unattended worker on a volatile host: a team works on a
+    node only where the org file's `place:` puts it (§4.9 *Where a repo's team lands*), so a
+    laptop holds a team's workers only by the person's own choice.
 14. **A session is a tmux session, with or without a repo, with or without an agent.** A plain
     shell on `vpnmaster` or `host1` (proxmox) is a first-class card: it has a directory, a run
     log, a state, and Focus, just no hooks and no worktrees. A repo is optional; an adapter is
