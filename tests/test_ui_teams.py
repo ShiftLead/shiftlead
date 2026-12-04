@@ -1056,7 +1056,7 @@ def test_a_teams_header_reads_its_flow_and_strip_and_why_it_cannot_follow_it(wor
     tmp_path, fleet = world
     _flow_org(tmp_path, ["build-review"])
     head = _head(client.get("/").text)
-    # the **flow chip** (TD-418): the strip its tooltip, its press the team's Settings card
+    # the **flow chip** (TD-418): the strip its tooltip, its press the team's page
     assert (
         '<a class="badge flowchip" href="/teams/ao-grind" '
         'title="build → review → you, through ao-shiftlead-tl-ao' in head
@@ -1144,7 +1144,7 @@ def test_the_header_is_one_row_and_the_definition_is_on_its_i_panel(world, clien
     """§4.5a *team groups*, ***i*** mark, *team card: Flow pick* (TD-418, built by TD-428 slice 3): the
     header is one row — the flow chip, ✉ n folded or not, the session count once (on the fold), the
     counts by state for the fold alone — and no **Flow** pick, which moved to Settings (each team's
-    card there is `#team-<team>`, the chip's target); Members…, Open file, *Flow on Settings →* and
+    card there is `#team-<team>`); Members…, Open file, *Flow on Settings →* and
     *not concluded:* are on the panel's **Definition** line, on a live and a stopped team alike."""
     tmp_path, fleet = world
     _flow_org(tmp_path, ["build-review", "build", "td"])
