@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-2523",
+ "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
  "entered_at": "2026-12-04T12:51:17Z",
@@ -103,9 +103,72 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T12:51:17Z"
+  },
+  {
+   "from": "build",
+   "outcome": "not-needed",
+   "reason": "PR #5251 was already squash-merged (d22dad36e, 2026-12-04T15:05Z) before this stage started, at head 0b2a3900 which deals with all three review findings: TD-2869 filed (decision (paul)) with board item 2026-12-04-29067924 citing m-3ee6e25d8260, and the AGENTS.md rule marked interim naming it; the body no longer says no behaviour change; cloud-design-round.md rewritten (TD-2778 archived); 'where the flow's route has one' added. The review and protected-read stages read SHIP at 0b2a3900. Only a non-blocking nit is left (a capital after a semicolon in read-inbox-before-merging.md). There is nothing left to build.",
+   "by": "ao-shiftlead-build-td-2523",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-2523",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T15:05:53Z",
+    "ended": "2026-12-04T15:06:29Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 110,
+      "output": 17225,
+      "cache_read": 4292630,
+      "cache_write": 155644,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4486
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T15:06:29Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Build ended as not needed, what next?",
+  "context": "PR #5251 was already squash-merged (d22dad36e, 2026-12-04T15:05Z) before this stage started, at head 0b2a3900 which deals with all three review findings: TD-2869 filed (decision (paul)) with board item 2026-12-04-29067924 citing m-3ee6e25d8260, and the AGENTS.md rule marked interim naming it; the body no longer says no behaviour change; cloud-design-round.md rewritten (TD-2778 archived); 'where the flow's route has one' added. The review and protected-read stages read SHIP at 0b2a3900. Only a non-blocking nit is left (a capital after a semicolon in read-inbox-before-merging.md). There is nothing left to build.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Build it anyway \u2014 a session builds it in this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-04T15:06:29Z",
+  "nonce": "f634fcd5555a",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2523": {
