@@ -2,25 +2,66 @@
  "id": "TD-2645",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2645",
+ "stage": "build",
+ "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-04T04:47:47Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-04T04:48:22Z",
+ "counts": {
+  "design:no-design-needed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "design",
+   "outcome": "no-design-needed",
+   "reason": "TD-2645 is a docs correction, not a design: its Fix is to mark \u00a76 'The newest green commit' and the \u00a74.5a/\u00a74.5 newest-green promote rows 'designed, not built (TD-2405; page side TD-2406)'. The design already exists (TD-2400, PR #4997; builds TD-2405, TD-2406 open behind decision (paul)); checked the code: rpc_promote takes no green arg and nothing in src/ keeps the newest green commit, so the mark is true. A grinder's doc edit, like TD-2610's for \u00a74.7.",
+   "by": "ao-shiftlead-design-td-2645",
+   "to": "build",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-design-td-2645",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T04:47:47Z",
+    "ended": "2026-12-04T04:48:22Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 85596,
+      "cache_write": 44175,
+      "input": 4,
+      "output": 459,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3797
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T04:48:22Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2645": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": null
 }
