@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2499",
+ "holder": null,
  "branch": "build-td-2499",
  "pr": 5226,
  "entered_at": "2026-12-04T01:57:54Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "0970263e50434e62f57f8570d7c16ba9c5ff2bdd",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0970263e50434e62f57f8570d7c16ba9c5ff2bdd",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T01:57:54Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 0970263e50434e62f57f8570d7c16ba9c5ff2bdd. Ready: description_tests, whole_id, failing_tests and precheck_fails do what design \u00a74.4 precheck-fail and the entry say; every shape the entry lists is tested and I probed more (cut at a name's end, ';\u2026' inside a bracket, nested brackets, 'FAILED (errors=1)', 'ERROR collecting \u2026'); tests/test_witness.py passes (59) and would fail without the change; the seven noted entries are every open precheck-fail gate on main, longest name 97. One finding, not blocking: the existing test name test_the_homes_own_run_on_main_names_its_failed_tests_and_no_other_status_does is now untrue in general, since another status names tests from its description (the test still passes only because its statuses carry none).",
+   "by": "ao-shiftlead-protected-read-td-2499",
+   "to": "merge",
+   "head": "0970263e50434e62f57f8570d7c16ba9c5ff2bdd",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2499",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T01:58:58Z",
+    "ended": "2026-12-04T02:01:23Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 486714,
+      "cache_write": 70879,
+      "input": 14,
+      "output": 7287,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9037
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T02:01:23Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2499": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "0970263e50434e62f57f8570d7c16ba9c5ff2bdd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
