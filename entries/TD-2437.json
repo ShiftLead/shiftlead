@@ -2,19 +2,21 @@
  "id": "TD-2437",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2437",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-04T18:08:41Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "build-td-2437",
+ "pr": 5035,
+ "entered_at": "2026-12-04T18:51:05Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Back to Build",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -62,6 +64,55 @@
    "to": "build",
    "head": null,
    "at": "2026-12-04T18:08:41Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "PR #5035 rebased onto main (ledger conflict re-done through ledger.py), pushed at 4d38f4a, precheck green (first run lost a worker to the known TD-2824 flake); entry archived in it",
+   "by": "ao-shiftlead-build-td-2437",
+   "to": "review",
+   "head": "4d38f4ac3e33dd16e4b50e5146ea9537ecbea5bb",
+   "run": {
+    "session": "ao-shiftlead-build-td-2437",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T18:11:38Z",
+    "ended": "2026-12-04T18:51:05Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1853575,
+      "cache_write": 64295,
+      "input": 54,
+      "output": 5397,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9933
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 88,
+      "output": 13891,
+      "cache_read": 3429402,
+      "cache_write": 148586,
+      "turns": 40,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1527
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T18:51:05Z"
   }
  ],
  "intent": null,
