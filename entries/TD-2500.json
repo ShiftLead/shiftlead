@@ -2,17 +2,17 @@
  "id": "TD-2500",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2500",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2500",
  "pr": 5230,
- "entered_at": "2026-12-04T02:53:10Z",
+ "entered_at": "2026-12-04T02:57:19Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "2a4470694987dfafa95514d232b78cd253195e03",
+   "head": "34034cb22092b7a6f6c9e9b636adb271d8962f16",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T02:53:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 34034cb22. The 36 tests in the four events files pass; two findings. 1 (blocking) A usage push that arrives while usage_redraw is reading is lost. src/shiftlead/ui/app.py usage_redraw reads 'usage' and 'gate' first and only then, under the lock, takes and clears st.usage_due. A profile pushed again during the read (or after 'usage' answered and while 'gate' is still out) is cleared with the older readings, the loop ends, and the chip stays stale until that profile's next push. A profile first pushed during the read is worse: it is missing from the readings, so it is sent as usage:null and never drawn. Main handled each push with its own read. Reproduced at this head: push usage, change the reading 0.3 s into a 1 s 'gate' read, push again: 'usage' is read once for the redraw and the new reading never reaches the page. Fix: snapshot and clear usage_due before the reads, as settings_redraw does, so a push during the read makes another pass; add a test that pushes during the read. 2 (not blocking) A settings-only change read beside the run redraws nothing. app.py home_reading reads 'host' and 'settings' (uiconf.set_read), but value= is only work/waiting/balance/team_marks, so when only the settings moved (e.g. a team stop time changed or cleared that stamps no member) _watched marks nothing dirty. The flush that started the read drew the old settings, and the header keeps them until a later delta. On main the read was awaited, so that same flush drew the new ones. This also contradicts the new design 4.4 sentence naming the home's host reading and settings among readings whose change redraws what was drawn from them. Fix: include what settings holds in value (cards too, if they draw from it).",
+   "by": "ao-shiftlead-review-td-2500",
+   "to": "build",
+   "head": "34034cb22092b7a6f6c9e9b636adb271d8962f16",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2500",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.336 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T02:53:32Z",
+    "ended": "2026-12-04T02:57:19Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 943791,
+      "cache_write": 111299,
+      "input": 22,
+      "output": 11227,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7463
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 13516,
+      "cache_read": 1294179,
+      "cache_write": 112010,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8421
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T02:57:19Z"
   }
  ],
  "intent": null,
