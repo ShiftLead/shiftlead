@@ -439,6 +439,50 @@ def test_a_switch_waits_out_a_stage_pass_already_running(agent):
     assert order == ["pass ended", "push"]
 
 
+def test_a_switch_waits_out_its_own_repos_pass_and_no_other(agent):
+    """TD-2600: a repo's pass runs apart from the pass that began it; a switch waits for its team's repo's alone."""
+    order = []
+    a = agent(SimpleNamespace(switch_push=lambda **_kw: order.append("push") or ["build"], node_flow_paths=HERE))
+
+    async def go():
+        other = asyncio.Event()
+
+        async def own():
+            await asyncio.sleep(0.05)
+            order.append("own repo's pass ended")
+
+        a._stage_repos = {"shiftlead": asyncio.create_task(own()), "elsewhere": asyncio.create_task(other.wait())}
+        await a.rpc_team_switch(team="t", flow="lean", version=ts.version(settings_mod.load(), "t"))
+        assert not a._stage_repos["elsewhere"].done()
+        other.set()
+
+    asyncio.run(go())
+    assert order == ["own repo's pass ended", "push"]
+
+
+def test_a_switch_waits_out_the_repo_pass_begun_after_it_started_waiting(agent):
+    """TD-2600: the pass under way begins the team's repo's thread only after the switch began to wait; that thread,
+    which read the team before its mark, is waited out too."""
+    order = []
+    a = agent(SimpleNamespace(switch_push=lambda **_kw: order.append("push") or ["build"], node_flow_paths=HERE))
+
+    async def go():
+        async def repo_pass():
+            await asyncio.sleep(0.05)
+            order.append("repo's pass ended")
+
+        async def pass_():
+            await asyncio.sleep(0.02)
+            a._stage_repos = {"shiftlead": asyncio.create_task(repo_pass())}
+            order.append("pass ended")
+
+        a._stage_task = asyncio.create_task(pass_())
+        await a.rpc_team_switch(team="t", flow="lean", version=ts.version(settings_mod.load(), "t"))
+
+    asyncio.run(go())
+    assert order == ["pass ended", "repo's pass ended", "push"]
+
+
 def test_a_restart_finishes_a_recorded_switch_and_clears_a_spent_mark(agent):
     seen = []
     a = agent(_body([], seen=seen))

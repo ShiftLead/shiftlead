@@ -265,6 +265,9 @@ async def _own_the_pass(agent) -> None:
     if task is not None:
         with contextlib.suppress(Exception):
             await task
+    for t in list(agent.__dict__.get("_stage_repos", {}).values()):  # and the repos' threads it began (TD-2600)
+        with contextlib.suppress(Exception):
+            await t
 
 
 class _Unteamed:
