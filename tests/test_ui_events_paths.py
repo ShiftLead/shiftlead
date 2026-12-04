@@ -12,7 +12,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from test_ui_events_light import received
+from test_ui_events_light import drawn, received, tracked_runs
 from test_ui_waiting_wiring import NOW, member
 from test_ui_waiting_wiring import reading as fresh
 
@@ -57,12 +57,14 @@ def client(monkeypatch, tmp_path, pushed, *, wait=1.6, doing_log=None, more=None
         async def subscribe(self, omit=None):
             for ev in pushed(g1, g2):
                 yield ev
+                await drawn(runs)
             await asyncio.sleep(wait)
 
     from fastapi.testclient import TestClient
 
     from shiftlead.ui import app as ui
 
+    runs = tracked_runs(monkeypatch)
     monkeypatch.setattr(ui, "LocalClient", Fake)
     return TestClient(ui.create_app())
 

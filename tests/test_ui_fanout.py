@@ -123,3 +123,208 @@ async def test_a_page_too_far_behind_is_ended_to_reconnect(monkeypatch):
         s.put(json.dumps({"n": i}))
     await asyncio.wait_for(s.pump(), 2.0)  # ends by itself: the fourth put ended it
     assert [e["n"] for e in s.ws.sent] == [0, 1, 2]
+
+
+# -- TD-2500: the run keeps up with the agent whatever its pace (§4.4 *Per-session views*) ---------------------
+
+
+def drain(w: fan_mod.Folded) -> list[dict[str, Any]]:
+    async def go() -> list[dict[str, Any]]:
+        out = []
+        while (ev := await w.get()) is not None:
+            out.append(ev)
+        return out
+
+    return asyncio.run(go())
+
+
+def test_a_burst_is_folded_to_each_records_newest_in_the_place_of_its_first():
+    w = fan_mod.Folded()
+    for ev in (
+        {"event": "session", "session": {"id": "a", "n": 1}},
+        {"event": "session", "session": {"id": "b", "n": 1}},
+        {"event": "doing", "team": "t", "entry": {"n": 1}},
+        {"event": "session", "session": {"id": "a", "n": 2}},
+        {"event": "doing", "team": "t", "entry": {"n": 2}},
+        {"event": "gone", "id": "b"},  # a record's `gone` replaces its delta: the newest says what it is
+        {"event": "repos", "root": "/r", "repo": {"n": 1}},
+        {"event": "repos", "root": "/r", "repo": {"n": 2}},
+        {"event": "usage", "profile": "p"},
+        {"event": "queue"},
+        {"event": "queue"},
+    ):
+        w.put(ev)
+    w.close()
+    assert drain(w) == [
+        {"event": "session", "session": {"id": "a", "n": 2}},  # a newer event takes the older's place
+        {"event": "gone", "id": "b"},
+        {"event": "doing", "team": "t", "entry": {"n": 1}},  # each doing entry is its own: the log keeps both
+        {"event": "doing", "team": "t", "entry": {"n": 2}},
+        {"event": "repos", "root": "/r", "repo": {"n": 2}},
+        {"event": "usage", "profile": "p"},
+        {"event": "queue"},
+    ]
+
+
+def test_a_record_pushed_faster_than_the_steps_is_drawn_in_its_turn_under_a_backlog():
+    """One record pushed every 30 ms and ten others every 300 ms, a step taking 50 ms (review of PR #5230): the
+    busy record keeps its place while it waits, so it is drawn at least once in every pass over what waits."""
+    w = fan_mod.Folded()
+    drawn_at: dict[str, list[int]] = {}
+    ms = 0
+    for step in range(200):  # ten seconds of 50 ms steps
+        for t in range(ms, ms + 50):
+            if t % 30 == 0:
+                w.put({"event": "session", "session": {"id": "hot"}})
+            if t % 300 == 0:
+                for i in range(10):
+                    w.put({"event": "session", "session": {"id": f"o{i}"}})
+        ms += 50
+        if len(w):
+            ev = asyncio.run(w.get())
+            drawn_at.setdefault(ev["session"]["id"], []).append(step)
+    hot = drawn_at["hot"]
+    assert len(hot) >= 15, f"the busy record was drawn {len(hot)} times"
+    assert max(b - a for a, b in zip(hot, hot[1:], strict=False)) <= 11, "it waited behind more than one pass"
+    assert all(len(v) >= 15 for v in drawn_at.values()), drawn_at
+
+
+async def test_a_slow_step_draws_the_newest_delta_not_every_one_it_fell_behind_on():
+    events: asyncio.Queue = asyncio.Queue()
+    stepped: list[int] = []
+
+    async def seed() -> dict[str, Any]:
+        return {}
+
+    async def step(run, ev) -> None:
+        stepped.append(ev["session"]["n"])
+        await asyncio.sleep(0.3)  # a step held up by the agent
+        run.to_all(run.live, ev)
+
+    async def regroup(state) -> dict[str, Any]:
+        return {"groups": []}
+
+    f = Fanout(lambda: Client(events, []), seed, step, regroup)
+    ((s, ws, t),) = joined(f, 1)
+    await events.put({"event": "session", "session": {"id": "a", "n": 0}})
+    assert await wait_for(lambda: stepped == [0], timeout=3.0, step=0.01)
+    for n in range(1, 50):  # forty-nine pushes inside one step
+        await events.put({"event": "session", "session": {"id": "a", "n": n}})
+    assert await wait_for(lambda: stepped and stepped[-1] == 49, timeout=3.0, step=0.01)
+    assert stepped == [0, 49], "the first, then the newest it fell behind on"
+    f.leave(s)
+    t.cancel()
+
+
+async def test_a_reading_beside_the_events_run_serves_the_last_and_reads_one_at_a_time():
+    reads: list[int] = []
+    gate = asyncio.Event()
+    holder: dict[str, Any] = {"v": 0}
+
+    async def read() -> None:
+        reads.append(1)
+        await gate.wait()
+        holder["v"] += 1
+
+    # anywhere else, a due read is waited on
+    gate.set()
+    await fan_mod.refresh(holder, True, True, read)
+    assert holder["v"] == 1 and len(reads) == 1
+    gate.clear()
+
+    async def in_run() -> None:
+        run = a_run()
+        fan_mod.STREAM.set(run)
+        for _ in range(3):  # three steps while the read is out: none waits, one read
+            await asyncio.wait_for(fan_mod.refresh(holder, True, True, read), 0.1)
+            await asyncio.sleep(0)
+        assert holder["v"] == 1 and len(reads) == 2
+        assert holder["_reading"] in run._beside, "held to the run's end"
+        gate.set()
+        await holder["_reading"]
+        assert holder["v"] == 2
+        await fan_mod.refresh(holder, False, True, read)  # not due: nothing read
+        assert len(reads) == 2
+
+    await asyncio.ensure_future(in_run())
+    assert fan_mod.STREAM.get() is None, "the run's task alone draws from the last"
+
+
+async def test_a_cold_reading_is_waited_on_even_in_the_events_run():
+    holder: dict[str, Any] = {}
+
+    async def read() -> None:
+        await asyncio.sleep(0.05)
+        holder["v"] = 1
+
+    async def in_run() -> None:
+        fan_mod.STREAM.set(a_run())
+        await fan_mod.refresh(holder, True, False, read)
+        assert holder["v"] == 1
+
+    await asyncio.ensure_future(in_run())
+
+
+def a_run() -> fan_mod.Run:
+    async def nothing(*a: Any) -> dict[str, Any]:
+        return {}
+
+    return fan_mod.Run(lambda: None, nothing, nothing, nothing)
+
+
+async def test_a_read_that_moves_a_reading_tells_every_live_run_what_to_redraw(monkeypatch):
+    run = a_run()
+    monkeypatch.setattr(fan_mod, "_RUNS", {run})
+    holder: dict[str, Any] = {"v": None}
+    nxt: list[dict[str, Any]] = [{"a": 1}, {"a": 1}, {"a": 2, "b": 1}]
+
+    async def read() -> None:
+        holder["v"] = nxt.pop(0)
+
+    def moved(was: dict[str, Any], now: dict[str, Any]) -> set[str]:
+        return {k for k in {*was, *now} if was.get(k) != now.get(k)}
+
+    async def due() -> None:
+        await fan_mod.refresh(holder, True, holder["v"] is not None, read, value=lambda: holder["v"], moved=moved)
+
+    await due()  # the first reading: nothing was drawn from it
+    await due()  # the same again
+    assert not run.dirty.is_set() and not len(run.waiting)
+    await due()  # moved: the records whose part moved are redrawn, and the groups marked
+    assert run.dirty.is_set()
+    run.waiting.close()
+    # one step a record, so a redraw of many never holds the lock for all of them
+    assert await run.waiting.get() == {"event": "redraw", "ids": ["a"]}
+    assert await run.waiting.get() == {"event": "redraw", "ids": ["b"]}
+
+    run2 = a_run()
+    monkeypatch.setattr(fan_mod, "_RUNS", {run2})
+    holder["v"], nxt[:] = {"x": 1}, [{"x": 2}]
+    await fan_mod.refresh(holder, True, True, read, value=lambda: holder["v"])  # the headers alone draw it
+    assert run2.dirty.is_set() and not len(run2.waiting)
+
+
+async def test_work_beside_the_steps_is_logged_when_it_fails_and_ends_with_the_run(caplog):
+    f, events, _, _ = hub()
+    started = asyncio.Event()
+
+    async def long() -> None:
+        started.set()
+        await asyncio.sleep(60)
+
+    async def fails() -> None:
+        raise ValueError("the usage reading does not draw")
+
+    ((s, ws, t),) = joined(f, 1)
+    run = f.run
+    assert await wait_for(lambda: run.state is not None, timeout=3.0, step=0.01)
+    run.soon("long", long, 0)
+    run.soon("long", long, 0)  # one at a time per key
+    run.soon("usage", fails, 0)
+    await asyncio.wait_for(started.wait(), 2.0)
+    (held,) = [t for t in run._beside if not t.done()]
+    assert await wait_for(lambda: "an event could not be drawn: usage" in caplog.text, timeout=3.0, step=0.01)
+    f.leave(s)  # the last page goes: the run ends, and what it ran beside it with it
+    assert await wait_for(lambda: held.done(), timeout=3.0, step=0.01)
+    assert held.cancelled()
+    t.cancel()

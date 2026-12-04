@@ -25,6 +25,7 @@ the file is the person's own, and a pasted bad line must still not become a link
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -85,11 +86,23 @@ WHERE = "settings.yml person.open_in"
 _read: dict[str, Any] = {"person": {}, "migrate": [], "teams": {}, "switched": {}}  # the last `settings` answer's parts
 
 
+_listeners: list[Callable[[], None]] = []
+_had = False  # a `settings` answer was kept: before it, nothing was drawn from one
+
+
+def listen(fn: Callable[[], None]) -> None:
+    """`fn()` after every `set_read` that changes what the last read held (TD-2500): the events run redraws what
+    it drew from the settings, whoever read them — the run, a page, the team save, the Settings page."""
+    _listeners.append(fn)
+
+
 def set_read(answer: dict[str, Any] | None) -> None:
     """Keep the agent's `settings` answer (design §5): its `person` and its `migrate` lines. None —
     the agent down, or too old to answer — keeps the last one, so a blip never flips the button."""
+    global _had
     if not isinstance(answer, dict):
         return
+    before = {k: v for k, v in _read.items()}
     person = answer.get("person")
     migrate = answer.get("migrate")
     teams = answer.get("teams")
@@ -99,6 +112,10 @@ def set_read(answer: dict[str, Any] | None) -> None:
     _read["teams"] = {str(k): dict(v) for k, v in teams.items() if isinstance(v, dict)}
     held = answer.get("switched_teams") if answer.get("cut_over") else None
     _read["switched"] = {str(k): str(v) for k, v in held.items()} if isinstance(held, dict) else {}
+    had, _had = _had, True
+    if had and _read != before:
+        for fn in list(_listeners):
+            fn()
 
 
 def switched_teams() -> dict[str, str]:

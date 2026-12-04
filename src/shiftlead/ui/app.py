@@ -250,7 +250,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     with_lines,  # noqa: F401
 )
 from .counts import CountsKeeper
-from .fanout import FAILED, SAID_MAX, Every, Fanout, OpenRate, Stream
+from .fanout import FAILED, SAID_MAX, Every, Fanout, OpenRate, Stream, refresh
 from .inbox import (  # re-exported: routes, templates and tests read these from the app (TD-196)
     _FIND_EDGE,  # noqa: F401
     _REPO_REF,  # noqa: F401
@@ -1614,6 +1614,7 @@ class Readings:
         self.needs_cache: dict[str, Any] = {"rows": []}
         self.waits_cache: dict[str, Any] = {"at": 0.0, "waits": None}
         self.lanes_cache: dict[str, tuple[float, Any]] = {}
+        self.lanes_reading: dict[str, Any] = {}  # the lanes' read beside the events run (`refresh`, TD-2500)
         self.spend_cache: dict[str, Any] = {"at": 0.0, "teams": None}
 
     async def queue_cards(self) -> dict[str, tuple[str, str]]:
@@ -1629,11 +1630,17 @@ class Readings:
     async def defs(self) -> orgmod.Org:
         """The team definitions, read at most once in `DEFS_TTL` seconds: the events stream
         re-renders every header on every delta — a definition edited by hand shows within that."""
-        now = time.monotonic()
-        if self.defs_cache["org"] is None or now - self.defs_cache["at"] > DEFS_TTL:
-            # off the loop: every open page shares it, and the read is a file per registered repo
-            self.defs_cache.update(at=now, org=(await asyncio.to_thread(org_here))[0])
-        return self.defs_cache["org"]
+        c = self.defs_cache
+
+        async def read() -> None:
+            # off the loop: every open page shares it, and the read is a file per registered repo; its age
+            # from when it was had, so a read slower than the TTL is not due again at once (TD-2500)
+            c.update(org=(await asyncio.to_thread(org_here))[0], at=time.monotonic())
+
+        due = c["org"] is None or time.monotonic() - c["at"] > DEFS_TTL
+        # the events run draws from the last, and every card again once a read moves it (TD-2500)
+        await refresh(c, due, c["org"] is not None, read, value=lambda: c["org"], moved=lambda _b, _a: None)
+        return c["org"]
 
     async def seats_of(self, fleet: list[dict[str, Any]]) -> dict[str, str]:
         """The ids in `fleet` a team definition names as a seat — what `view()` draws *on call*
@@ -1689,13 +1696,18 @@ class Readings:
         """Today's `seats` row by team, for each team card's **spend** figure (§4.5a *team card: spend*,
         TD-832): read at most once in `SPEND_TTL` seconds, since every delta re-renders the headers and
         a day's figure moves by the turn. An agent that is down or too old leaves the figures off."""
-        now = time.monotonic()
-        if self.spend_cache["teams"] is None or now - self.spend_cache["at"] > SPEND_TTL:
+        c = self.spend_cache
+
+        async def read() -> None:
             got: dict[str, Any] = {}
             with contextlib.suppress(Exception):
                 got = {str(t.get("team")): t for t in (await self.call("seats", window="day")).get("teams") or []}
-            self.spend_cache.update(at=now, teams=got)
-        return self.spend_cache["teams"] or {}
+            c.update(teams=got, at=time.monotonic())
+
+        due = c["teams"] is None or time.monotonic() - c["at"] > SPEND_TTL
+        # the events run draws from the last, and the headers again once a read moves it (TD-2500)
+        await refresh(c, due, c["teams"] is not None, read, value=lambda: c["teams"])
+        return c["teams"] or {}
 
     async def pull_marks(self) -> None:
         """The home's pull readings (`host`'s `pulls`, §6 *Pull*) into `inbox.PULLS`, which the
@@ -1818,7 +1830,8 @@ class Readings:
         want = [str(t["name"]) for t in teams if t.get("name") and t["name"] not in manned]
         now = time.monotonic()
         stale = [n for n in want if n not in self.lanes_cache or now - self.lanes_cache[n][0] > DEFS_TTL]
-        if stale:
+
+        async def reread() -> None:
             org, loop, repos = await self.defs(), asyncio.get_running_loop(), None
             with contextlib.suppress(Exception):  # the request's one `repos` reading (TD-739); none is *unknown*
                 repos = await self.repos()
@@ -1841,8 +1854,19 @@ class Readings:
                         out[n] = None
                 return out
 
-            self.lanes_cache.update({n: (now, got) for n, got in (await asyncio.to_thread(read)).items()})
-        return {n: self.lanes_cache[n][1] for n in want}
+            got = await asyncio.to_thread(read)
+            self.lanes_cache.update({n: (time.monotonic(), g) for n, g in got.items()})
+
+        # the events run draws from the last reading of every team it has one of (TD-2500)
+        have = all(n in self.lanes_cache for n in want)
+        await refresh(
+            self.lanes_reading,
+            bool(stale),
+            have,
+            reread,
+            value=lambda: {n: g for n, (_, g) in self.lanes_cache.items()},
+        )
+        return {n: self.lanes_cache[n][1] for n in want if n in self.lanes_cache}
 
     async def with_lanes(self, rows: list[dict[str, Any]], fleet: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The definitions' rows (`teamrun.rows`) with what a team with no crew record holds (§4.5a team
@@ -1867,13 +1891,22 @@ class Readings:
         TD-274), for the surfaces that do not read the inbox themselves — the events stream, Focus,
         the sessions list — read at most once in `DEFS_TTL` seconds, `work_marks`' idiom; `{}` when
         the inbox cannot be read (a node's link down), and no card then says it waits."""
-        now = time.monotonic()
-        if self.waits_cache["waits"] is None or now - self.waits_cache["at"] > DEFS_TTL:
+        c = self.waits_cache
+
+        async def read() -> None:
             got: dict[str, Any] = {}
             with contextlib.suppress(Exception):
                 got = dict(await self.call("inbox", id=PERSON))
-            self.waits_cache.update(at=now, waits=waits_of(got.get("entries") or []))
-        return self.waits_cache["waits"] or {}
+            c.update(waits=waits_of(got.get("entries") or []), at=time.monotonic())
+
+        due = c["waits"] is None or time.monotonic() - c["at"] > DEFS_TTL
+
+        def moved(was: dict[str, Any], now: dict[str, Any]) -> set[str]:  # the records whose waits moved
+            return {i for i in {*was, *now} if was.get(i) != now.get(i)}
+
+        # the events run draws from the last, and redraws a record once a read moves its waits (TD-2500)
+        await refresh(c, due, c["waits"] is not None, read, value=lambda: c["waits"], moved=moved)
+        return c["waits"] or {}
 
     @timing.timed("inbox")
     async def person_inbox(
@@ -2301,21 +2334,32 @@ def create_app() -> FastAPI:
     work_cache: dict[str, Any] = {"at": 0.0, "work": None, "waiting": None, "balance": None, "team_marks": None}
 
     async def home_reading(fresh: bool = False) -> None:
-        now = time.monotonic()
-        if fresh or work_cache["work"] is None or now - work_cache["at"] > DEFS_TTL:
+        async def read() -> None:
             got: dict[str, Any] = {}
             with contextlib.suppress(Exception):
                 got = dict(await call("host"))
             with contextlib.suppress(Exception):  # the teams' stop times, for the headers a delta re-renders (TD-337)
                 uiconf.set_read(await call("settings"))
             work_cache.update(
-                at=now,
+                at=time.monotonic(),  # from when it was had (TD-2500)
                 work=dict(got.get("work") or {}),
                 waiting=dict(got.get("waiting") or {}),
                 balance=dict(got.get("balance") or {}),
                 # a read that failed keeps the last marks: without them a card loses its Start or Wind down
                 team_marks=got.get("team_marks") if got else work_cache["team_marks"],
             )
+
+        due = fresh or work_cache["work"] is None or time.monotonic() - work_cache["at"] > DEFS_TTL
+        # `fresh` is an answer's own read, waited on anywhere; the events run draws from the last, and the
+        # headers again once a read moves it (TD-2500)
+        marks = ("work", "waiting", "balance", "team_marks")
+        have = work_cache["work"] is not None and not fresh
+
+        def value() -> Any:
+            # the marks the headers draw; the settings read with them tell the runs themselves (`uiconf.listen`)
+            return None if work_cache["work"] is None else tuple(work_cache[k] for k in marks)
+
+        await refresh(work_cache, due, have, read, value=value)
 
     async def home_waiting(fresh: bool = False) -> dict[str, Any]:
         """What each live session waits on (`host`'s `waiting`, §4.9a *Waiting is read, never
@@ -7141,7 +7185,11 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             for name, acc in usage_accounts(await call("usage")).items():
                 for p in acc["profiles"]:
                     acct_of[p["name"]] = name
-        return SimpleNamespace(known=known, repos=repos, doing=doing, acct_of=acct_of, usage_profiles=set())
+        # the profiles whose usage moved, read once a burst settles (TD-2509), and the teams whose settings a
+        # stamp moved past: each read beside the steps (TD-2500)
+        return SimpleNamespace(
+            known=known, repos=repos, doing=doing, acct_of=acct_of, usage_profiles=set(), settings_due=set()
+        )
 
     async def fan_regroup(st: SimpleNamespace) -> dict[str, Any]:
         return await heads(st.known, st.repos, st.doing)
@@ -7191,9 +7239,10 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if s.get("team") and moved and s.get("run_until") != uiconf.team_until(str(s["team"])):
                 # a team's stop time stamps its members while the Save that moved it is still in
                 # flight: read the settings again, or the compact line compares the new stamp with
-                # the old time and says it differs (TD-337)
-                with contextlib.suppress(Exception):
-                    uiconf.set_read(await call("settings"))
+                # the old time and says it differs (TD-337) — beside the steps, the team's cards and
+                # the headers redrawn once it is read (TD-2500)
+                st.settings_due.add(str(s["team"]))
+                run.soon("settings", lambda: settings_redraw(run), 0)
             # a light stream (the Focus and Inbox pages) hears that another record moved, not what it
             # now looks like: they re-read what they draw (TD-572)
             if stirred:
@@ -7273,17 +7322,48 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     await fan_kin(run, gone_rec, gone_rec)
         elif ev.get("event") == "usage":
             # The agent pushes a profile's reading; the page draws **one chip per account** (§4.5a
-            # **usage**, TD-122), regrouped from the whole reading and the gate's lines — so a burst of
-            # events is read once, off the subscription's path (`usage_redraw`, TD-2509).
+            # **usage**, TD-122), regrouped from the whole reading and the gate's lines, two reads of the agent —
+            # so a burst of events is read once, beside the steps, and a slow agent holds no delta behind them
+            # (`usage_redraw`, TD-2509, TD-2500)
             st.usage_profiles.add(str(ev.get("profile")))
             run.soon("usage", lambda: usage_redraw(run), USAGE_SETTLE)
+        elif ev.get("event") == "redraw":
+            # a reading the cards draw from moved beside the steps (`Run.reading_moved`, TD-2500): every record
+            # (`ids: null`) is put back one step each, so the lock is never held for all of them; a record is drawn
+            # again only where a page draws it, so none keeps the stale reading's
+            if ev.get("ids") is None:
+                for sid in list(known):
+                    run.waiting.put({"event": "redraw", "ids": [sid]})
+                return
+            for sid in ev["ids"]:
+                if (s := known.get(sid)) is None:
+                    continue
+                focused = run.light(focus=sid)
+                if focused or run.full:
+                    delta = await card_delta(s, st)
+                    run.to_all(focused, delta)
+                    if run.full:
+                        delta["html"] = render_card(delta["session"])
+                        run.to_all(run.full, delta)  # the groups are marked for the flush already
+                await fan_kin(run, s, s)
+
+    async def settings_redraw(run: Any) -> None:
+        """The settings, read beside the steps for the teams whose stop time a member's stamp moved past (TD-337,
+        TD-2500); their members' cards are redrawn and the headers marked (every card, too, when the read moves
+        the settings: `uiconf.listen`)."""
+        st = run.state
+        teams, st.settings_due = st.settings_due, set()
+        with contextlib.suppress(Exception):
+            uiconf.set_read(await call("settings"))
+        run.reading_moved({i for i, r in st.known.items() if str(r.get("team") or "") in teams})
 
     async def usage_redraw(run: Any) -> None:
         """The account chips the profiles told of since the last read: `usage` and `gate` read once, then,
         under the run's lock, each account a told profile was on or is now on sent again, with the lowest
         line among the account's profiles and each profile's sessions on hover, grouped from the fleet
         this run keeps. A profile that went (`usage: null`) redraws the account it was on, or takes its
-        chip off."""
+        chip off. The profiles are taken before the reads: one pushed during them is read again after
+        (`Run.soon`), never lost."""
         st = run.state
         profs, st.usage_profiles = st.usage_profiles, set()
         readings: dict[str, Any] = {}
@@ -7291,7 +7371,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             readings = await call("usage")
         with contextlib.suppress(Exception):
             readings = with_lines(readings, await call("gate"))
-        async with run.lock:
+        async with run.lock:  # the fleet and `acct_of` are the steps'
             acct_of = st.acct_of
             was_on = {acct_of.pop(p, p) for p in profs}
             grouped = usage_accounts(readings, list(st.known.values()))
