@@ -5,24 +5,25 @@
  "object": "5251",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5251",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2523",
  "pr": 5251,
- "entered_at": "2026-12-04T13:09:18Z",
+ "entered_at": "2026-12-04T13:11:52Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "63bbb6c35e39fc95ad72e13d02ee79ef3bec41f1",
+   "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -52,6 +53,15 @@
    "to": "review",
    "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
    "at": "2026-12-04T13:09:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5463e3049. The work is ready: TD-2523's Done when is met, the flow-by-flow text matches flows3/*/flow.yml and 'ao pr held' in cli.py, the no-stage rule is marked interim and held in TD-2869, and precheck is green. 2 findings, none blocking. 1: this PR also removes the sentence 'The techlead reads and merges from kmaster' from cloud-design-round.md, which is the whole of open TD-2778, but leaves TD-2778 Open, so a builder would be offered work already done; archive it after checking its Done when (a follow-up will do). 2 (nit): read-inbox-before-merging.md, How to apply, has a semicolon followed by a capital ('which is no leave to merge one; A session that merges holds no stage').",
+   "by": "ao-shiftlead-review-job-pr-5251",
+   "to": "protected-read",
+   "head": "5463e304948b4c31d8c61ad805b86a353fa0f84b",
+   "at": "2026-12-04T13:11:52Z"
   }
  ],
  "closed_at": null
