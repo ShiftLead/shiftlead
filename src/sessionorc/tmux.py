@@ -23,9 +23,9 @@ HISTORY_LIMIT = 50000
 GRID_DEFAULT = (120, 40)
 _FMT = (
     "#{session_name}\t#{session_created}\t#{pane_current_command}\t#{pane_pid}\t#{pane_dead}\t#{pane_dead_status}"
-    "\t#{window_index}\t#{pane_index}\t#{pane_tty}\t#{pane_title}"
+    "\t#{window_index}\t#{pane_index}\t#{pane_tty}\t#{pane_id}\t#{pane_pipe}\t#{window_activity}\t#{pane_title}"
 )
-_FIELDS = 10  # fields in `_FMT`; the title is last, so a tab inside it cannot shift the ones before
+_FIELDS = 13  # fields in `_FMT`; the title is last, so a tab inside it cannot shift the ones before
 ARG_LIMIT = 120_000  # bytes in one argument: under the kernel's 128 KB (MAX_ARG_STRLEN), with room to spare
 LONG_COMMAND = 8192  # bytes of argv past which `new_session` launches through a script (tmux's limit is ~16 KB)
 MIN_VERSION = (3, 2)  # `new-session -e` and `paste-buffer -p`
@@ -84,6 +84,12 @@ class PaneInfo:
     # The pane's pty (`#{pane_tty}`): the controlling terminal of what runs in it, the third signal of
     # design §4.8a's classification. Read with the pane list, like the title.
     tty: str = ""
+    # The pane's tmux id (`#{pane_id}`, `%n`), never given to another pane while the server lives; whether it pipes
+    # (`#{pane_pipe}`, kept as it was when a pane died); and its window's last output (`#{window_activity}`, epoch
+    # seconds): what an adopted session's run log is made from (design §4.1, TD-2855).
+    pane_id: str = ""
+    piped: bool = False
+    activity: int = 0
 
 
 class Tmux:
@@ -261,7 +267,7 @@ class Tmux:
             parts = line.split("\t", _FIELDS - 1)
             if len(parts) != _FIELDS or not parts[0].startswith(prefix):
                 continue
-            name, created, cmd, pid, dead, dead_status, win, pane, tty, title = parts
+            name, created, cmd, pid, dead, dead_status, win, pane, tty, pane_id, piped, activity, title = parts
             out.append(
                 PaneInfo(
                     session=name,
@@ -274,6 +280,9 @@ class Tmux:
                     pane=int(pane or 0),
                     title=title,
                     tty=tty,
+                    pane_id=pane_id,
+                    piped=piped == "1",
+                    activity=int(activity or 0),
                 )
             )
         return out
@@ -357,6 +366,27 @@ class Tmux:
     def pipe_pane(self, name: str, logfile: Path) -> None:
         logfile.parent.mkdir(parents=True, exist_ok=True)
         self.run("pipe-pane", "-t", f"={name}:", f"cat >> '{logfile}'")
+
+    # By the pane's tmux id (`%n`), never the session's name or the pane's indices: an id is never another pane's
+    # while the server lives, so a session removed and made again, or indices that shift, while an adoption's log
+    # attempt runs leave it failing, never reaching another pane (design §4.1, TD-2855).
+
+    def capture_scrollback(self, pane_id: str) -> bytes:
+        """What tmux still holds of a pane, its attributes kept (`capture-pane -p -e -S -`), as bytes."""
+        cp = subprocess.run(
+            self._argv("capture-pane", "-p", "-e", "-S", "-", "-t", pane_id), capture_output=True, timeout=15
+        )
+        if cp.returncode != 0:
+            raise TmuxError(f"tmux capture-pane -t {pane_id}: {cp.stderr.decode(errors='replace').strip()}")
+        return cp.stdout
+
+    def pipe_pane_id(self, pane_id: str, logfile: Path) -> None:
+        """Pipe a pane to `logfile`; tmux closes a pipe it had first, and refuses a dead pane."""
+        self.run("pipe-pane", "-t", pane_id, f"cat >> '{logfile}'")
+
+    def unpipe_pane_id(self, pane_id: str) -> None:
+        """Close a pane's pipe (`pipe-pane` with no command); tmux refuses a dead pane."""
+        self.run("pipe-pane", "-t", pane_id)
 
     def capture_tail(self, name: str, lines: int = 8, raw: bool = False, *, tools: bool = False) -> list[str]:
         """The pane's last `lines` rows. `raw` keeps the SGR attributes (`-e`), for readers that
