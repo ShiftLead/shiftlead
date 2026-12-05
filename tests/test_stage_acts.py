@@ -268,3 +268,22 @@ def test_a_start_not_stuck_keeps_its_entry(holder: Holder) -> None:
 
 def test_a_stuck_start_waits_for_the_team() -> None:
     assert choose(held(), Reading(holder=STUCK, within_size=True)) is None
+
+
+@pytest.mark.parametrize("state", ["take", "wait"])
+def test_a_record_naming_no_pull_request_takes_the_one_found(state):
+    """TD-2643: reconcile writes a holder's open pull request on the record before any offer again."""
+    work = EntryWork(state, {"number": 5, "branch": "build-td-7"})
+    lost = Holder(ended=True)
+    assert named(choose(held(), Reading(work=work, holder=lost, **GO))) == ("reconcile", "found-pr")
+
+
+@pytest.mark.parametrize("state", ["none", "unread"])
+def test_no_find_or_an_unread_one_writes_nothing(state):
+    work = EntryWork(state, {"number": 5, "branch": "build-td-7"} if state == "unread" else None)
+    assert choose(held(), Reading(work=work)) is None
+
+
+def test_a_record_naming_its_pull_request_takes_no_other():
+    work = EntryWork("take", {"number": 5, "branch": "build-td-7"})
+    assert choose(held(pr=4, branch="b"), Reading(pr_state="open", work=work)) is None

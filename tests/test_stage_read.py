@@ -592,6 +592,18 @@ def test_an_entry_with_no_record_reads_its_work_and_pickable():
     assert got.work.state == "wait" and got.pickable is True
 
 
+def test_a_live_record_naming_no_pull_request_reads_the_forges_find():
+    """TD-2643: a holder that opened its pull request before its stage ended is found by the branch's match."""
+    row = {"number": 8, "state": "open", "branch": "build-td-9", "head": "h", "filing_head": "h", "filing": False}
+    got = reading_on({**LIVE, "pr": None}, facts(rows=(row,), held={8}))
+    assert got.work.state == "wait" and got.work.pr["number"] == 8
+
+
+def test_a_live_record_naming_its_pull_request_reads_no_find():
+    rows = ({"number": 7, "state": "open", "head": "abc", "branch": "build-td-9"},)
+    assert reading_on(LIVE, facts(rows=rows)).work.state == "none"
+
+
 # -- the rows the forge reading is given -----------------------------------------------------------------------------
 
 

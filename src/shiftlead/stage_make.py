@@ -5,7 +5,8 @@ write. The record is read again under that lock and the choice made again, so an
 home's reading is never overwritten: the act is simply not made, and the next pass reads afresh.
 
 It makes reconcile's cases that start no session (`close`, `renumbered`, `land-intent`, `wait-for-parts`,
-`mark-waiting`, `rewrite-flow`, `re-enter`, `archive-design`, `team-moved`) and those that put a question to the person
+`mark-waiting`, `rewrite-flow`, `found-pr`, `re-enter`, `archive-design`, `team-moved`) and those that put a question
+to the person
 (`merged-entry-open`, `pr-closed`, `stage-gone`, `gate-again`), a live check's merge closing its record with the
 entry open (`check-merged`, TD-2120), the person's answer (an archive answer landing its own
 pull request, a lift on a record whose pull request has since merged applied to nothing and said on the Log), the
@@ -110,6 +111,17 @@ def _mark_waiting(
 ) -> Made:
     record["waits"] = "person"
     store.put_entry(record, "carries the home's gate: waits on the person")
+    return Made(True)
+
+
+def _found_pr(store: StageStore, record: dict[str, Any], s: Reading, _doc: dict[str, Any], *, run: Run = None) -> Made:
+    """The entry's open pull request, found by its head branch, is written on a record that names none, so it is kept
+    across a loss and named to the next session (§4.9c *At the first work pushed*, TD-2643). Holder and stage stand."""
+    row = s.work.pr
+    if row is None or not isinstance(row.get("number"), int):
+        return Made(False, "no pull request was found")
+    record.update(branch=row.get("branch"), pr=row["number"])
+    store.put_entry(record, f"its pull request #{row['number']} found on {row.get('branch')}")
     return Made(True)
 
 
@@ -346,6 +358,7 @@ _RECONCILE: dict[str, Callable[..., Made]] = {
     "wait-for-parts": _wait_for_parts,
     "mark-waiting": _mark_waiting,
     "rewrite-flow": _rewrite_flow,
+    "found-pr": _found_pr,
     "re-enter": _re_enter,
     "archive-design": _archive_design,
 }
