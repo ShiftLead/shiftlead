@@ -1044,6 +1044,19 @@ class ClaudeCodeAdapter:
         except (OSError, ValueError, AttributeError):
             return None
 
+    def _folder_key(self, profile: Profile | Path) -> bool:
+        """Whether the folder's own `settings.json` sets a non-empty `ANTHROPIC_API_KEY` in its `env` — the folder
+        alone: not the host agent's environment nor an `apiKeyHelper`, which `_key_set` also counts for a metered
+        profile (§4.2b *A login's state*, TD-2774)."""
+        d = Path(profile).expanduser() if isinstance(profile, (str, os.PathLike)) else config_dir(profile)
+        try:
+            doc = json.loads((d / "settings.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        env = doc.get("env") if isinstance(doc, dict) else None
+        key = env.get("ANTHROPIC_API_KEY") if isinstance(env, dict) else None
+        return isinstance(key, str) and bool(key.strip())
+
     def default_home(self, env: Mapping[str, str]) -> Path:
         """The home a launch uses for a profile naming no `config_dir` (design §4.3's Protocol block, TD-1648):
         `$CLAUDE_CONFIG_DIR`, else `~/.claude` — the variable read from `env` and ignored where `env` holds
@@ -1053,10 +1066,12 @@ class ClaudeCodeAdapter:
 
     def credentials_ok(self, profile: Profile | Path) -> bool | None:
         """Whether a sign-in can carry on without a person: a profile's config dir, or a home given as a path
-        (design §4.2b, TD-1971) — True, False for a dead refresh token, None for no credential."""
+        (design §4.2b, TD-1971) — True, False for a dead refresh token, None for no credential. A folder with no
+        OAuth record whose own `settings.json` sets `ANTHROPIC_API_KEY` in its `env` answers True: an API key with
+        no identity, which §4.2b *A login's state* draws signed in, an account of its own (TD-2774)."""
         c = self._creds(profile)
         if not c:
-            return None
+            return True if self._folder_key(profile) else None
         # "Recoverable", not "valid right now": a live refresh token means the tool can refresh
         # the access token itself; only a dead refresh token needs a person to log in again.
         exp = c.get("refreshTokenExpiresAt") or c.get("expiresAt")
