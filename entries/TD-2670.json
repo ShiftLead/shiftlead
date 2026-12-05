@@ -2,22 +2,29 @@
  "id": "TD-2670",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2670",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2670",
  "pr": 5396,
- "entered_at": "2026-12-05T03:08:32Z",
+ "entered_at": "2026-12-05T03:10:52Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d24ff2b266752b733dc00d71da4faad9e4189d87",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T03:08:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read d24ff2b26: Done when is met (team_mark refuses, naming the line; page draws Start disabled; A3 says so); tests/test_team_skill_switched.py + test_ui_teams.py 85 passed in a clone; cadence/precheck green. 3 non-blocking findings. (1) The schedule bypasses the refusal: agent_tick._schedule_switched calls teamstore.mark_started with no undeclared check, so a new undeclared second team with a login and 'start at a reset' is started at the reset. Outside this entry's Done when, and design \u00a76 Schedule 'After the cut-over' names no such exception while \u00a74.9d New team says Start is refused: worth its own ledger entry. (2) The + New team note (#teamnewsecond) still counts org.yml definitions (data-teams from by_repo), while the mark and refusal now count switched teams only: on a repo whose only other team is a leftover org.yml one, the form says the new team's Start is refused (and lists the leftover name in the line) but it is not; the PR body calls that note accurate. (3) The refusal also hits the repo's first, already working team until the line merges (probed with declared_teams []: r-build and r-two both refused), including a repeat Start on an already started one; this matches the first shape (\u00a74.4), but rpc_team_mark's docstring ('a repo's second team'; 'a Start on a started team writes nothing and says so') and A3 do not say it, and no test covers it.",
+   "by": "ao-shiftlead-review-td-2670",
+   "to": "protected-read",
+   "head": "d24ff2b266752b733dc00d71da4faad9e4189d87",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2670",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T03:09:02Z",
+    "ended": "2026-12-05T03:10:52Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 511053,
+      "cache_write": 92089,
+      "input": 14,
+      "output": 7634,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5469
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T03:10:52Z"
   }
  ],
  "intent": null,
