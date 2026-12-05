@@ -89,17 +89,17 @@ never its prose (design §6 rule 6), so the ledger's entries carry them first:
 ## 0c. What the repo's own file takes
 
 A repo's `.shiftlead.yml` is read on either home, by one loader. `.shiftlead.yml` takes these keys and refuses any other: `ledger`, `roles`, `controllers`,
-`teams` and `promote` (read by the home's promote, design §6), `gate` (the merge gate's command,
-`{pr}` filled; unset, agent-cadence's `check_cadence.py` where the checkout holds it, design §5 *The seams*),
-`worktree_setup` (a command run in each new worktree; unset, agent-cadence's `hydrate_worktree.sh` where
+`teams` and `promote` (read by the home's promote, design §6), `worktree_setup` (a command run in each new worktree; unset, agent-cadence's `hydrate_worktree.sh` where
 the checkout holds it, or the pinned tree's in a pinned repo, design §5 *The seams*), `board` (the person's board, from the repo's root; unset,
 agent-cadence's `user_attention.md` where the checkout holds it, design §5 *The seams*), `settle` (how long a new
 ledger entry of each Kind waits before a lane may take it, `{design-first: 10m}`, design §4.4), `held` (the paths a flow's review stage waits for, design §4.9c),
 `commands` (a mapping, `test: …` and `lint: …` filling the briefs' `{test}` and `{lint}`, design §5 *The seams*), and
 `unattended` and `ready_when`, which nothing reads yet — **never `projects`**, which is the org's (design §5).
+**Never `gate`**: the merge gate is agent-cadence's `check_cadence.py`, no key, and a repo's own extra check is
+agent-cadence's precheck; a `gate:` left in the file is read by nothing, and `ao org check` names it (design §5 *The seams*).
 
 On a switched home its `teams` block is not read (*Which shape this home runs*); every other key is,
-`roles` for a stage's supplement (A6), `held` by a flow's review stage, and `gate`, `worktree_setup`,
+`roles` for a stage's supplement (A6), `held` by a flow's review stage, and `worktree_setup`,
 `board`, `ledger`, `settle` and `commands` as their seams say. Change it by the repo's own pull request.
 
 ## 0d. A team on a node
