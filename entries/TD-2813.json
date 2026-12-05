@@ -2,18 +2,19 @@
  "id": "TD-2813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2813",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-2813-design",
  "pr": 5444,
- "entered_at": "2026-12-05T13:51:02Z",
+ "entered_at": "2026-12-05T13:54:57Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "b349a30dd68ee301210ade7579bfd57cccc28618",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "b349a30dd68ee301210ade7579bfd57cccc28618",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T13:51:02Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #5444 at b349a30dd. Ready: the design answers the entry's Done when (4.2a and 4.2b say a switched home keeps prompts by a flow stage's or audit's prompts, and name no login setting nothing reads), every new rule carries its designed-not-built mark, and the code claims I checked hold: LAUNCH_KEYS and launch_params, create's resume carry beside seat, builtin and scale, _start_context_of's own-name-then-newest rule, _route_act writing a node's launch record from the replica, a new node record adopted whole so a home-owned word set by the node's create reaches the replica, the three adapters' readings of the profile's word, _login_profile setting none, flow3's keys. Three non-blocking findings of my own, beside the first read's three, which still stand. 1) A stage with prompts: all meets Grok's per-login refusal: the adapter refuses an unattended launch under all where a managed or project file sets a mode, stage_start.start raises that create error rather than treating it as a wait or passing to the next login, and neither 4.3, 4.9e nor TD-2973 says what the stage's launch does then (the pick skips a login only for the director and prompts seat); the build should say whether the pick passes over such a login or the team is marked. 2) The synopsis heading is not the entry's title (README shape: the title with backticks dropped): it ends 'and the design does not say what replaces it', the entry 'and the design still offers it without saying what replaces it'; the test does not compare it. 3) TD-2813's second Log line carries its date twice ('2026-12-05: 2026-12-05: First read').",
+   "by": "ao-shiftlead-second-read-td-2813",
+   "to": "fact-check",
+   "head": "b349a30dd68ee301210ade7579bfd57cccc28618",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T13:52:05Z",
+    "ended": "2026-12-05T13:54:57Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1232455,
+      "cache_write": 95810,
+      "input": 28,
+      "output": 8788,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.664
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T13:54:57Z"
   }
  ],
  "intent": null,
