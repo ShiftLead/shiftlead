@@ -2,17 +2,17 @@
  "id": "TD-2671",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2671",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2671",
  "pr": 5391,
- "entered_at": "2026-12-05T02:57:49Z",
+ "entered_at": "2026-12-05T03:00:09Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e6e2c2633baf7c317555f4163498b6d7b1f89deb",
+   "head": "22529f978bfe7c958fdcb1fd69d63db2f1283695",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T02:57:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5391 at 22529f978: changes wanted. 2 findings, 1 blocking. The 4 findings from the e6e2c2633 read are addressed. 1 (blocking). The built-in seats are left out of \"starts nothing\". \u00a74.9d \"A team whose repo is unserved is not started\" says of a started team \"the home starts nothing of it and merges nothing of it\", and covers the stage pass, audits and the seats' jobs (\"already read nothing\"). But seat FILLS are not jobs and not the stage pass: agent_tick._seat_pass fills them, held only by _builtin_hold/_builtin_runs (the started mark, \"When they run\", about l.458, unamended) with no serve reading. So for a started team on an unserved repo the home still starts its tech lead on an ask, and, where it is the repo's only started team, the repo's seats too: the sweeper on `swept` (the boards are still read) and the prompts seat. TD-2936 fix 3 gates only the stage pass and says \"the built-in seat records\" run as on any pass; its Done when says nothing of fills. A builder following it leaves sessions starting in a repo the section says nothing is started in (a sweeper there would run in a repo with no tree or gate, against \u00a75 \"the home runs nothing of it but its readings\"). Say in \u00a74.9d which seats are filled while the repo reads unserved (a tech lead answering a session that is finishing may well stay, as for a wound-down team; the sweeper is the doubtful one), narrow \"starts nothing\" and \u00a75's clause and the note's \"starts nothing until it is cured\" to match, and carry any hold, with its test, into TD-2936 fix and Done when. 2 (non-blocking). The Sessions page's team card also presses team_mark: \u00a74.5a row \"team groups\" says a switched team's card draws Start while the mark is not set. Only the two Team page rows are amended, and TD-2936 fix 5 disables Start on the team page alone. Say whether the card's Start (and the rollup row's) is drawn disabled with the lack, or drawn live and refused in place with the RPC's words.",
+   "by": "ao-shiftlead-first-read-td-2671",
+   "to": "design",
+   "head": "22529f978bfe7c958fdcb1fd69d63db2f1283695",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2671",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T02:58:08Z",
+    "ended": "2026-12-05T03:00:09Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 893043,
+      "cache_write": 134298,
+      "input": 20,
+      "output": 7506,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7909
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 13632,
+      "cache_read": 1477709,
+      "cache_write": 124635,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9305
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T03:00:09Z"
   }
  ],
  "intent": null,
