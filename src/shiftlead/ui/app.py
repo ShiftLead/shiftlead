@@ -5966,7 +5966,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         }
         by_repo = setmod.repo_teams(org.teams, held)
         if switched is not None:
-            switched["undeclared"] = setmod.undeclared(team, str(switched.get("repo") or ""), by_repo, readings)
+            # counted as Start's refusal counts them, the switched teams alone (TD-2670)
+            switched["undeclared"] = setmod.undeclared(
+                team, str(switched.get("repo") or ""), setmod.repo_teams({}, held), readings
+            )
         cut = got.get("cut_over")
         new_team = None
         if cut:  # **+ New team** is drawn disabled until the cut-over's marker (§4.9d *Before and after the cut-over*)
