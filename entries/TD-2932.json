@@ -2,17 +2,17 @@
  "id": "TD-2932",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2932",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2932",
  "pr": 5445,
- "entered_at": "2026-12-05T11:38:44Z",
+ "entered_at": "2026-12-05T11:41:43Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "a50832e4846a699e63005faafec27c0d1515f172",
+   "head": "7e638276b61964b535bd761047abaa343e56f7e2",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -309,6 +309,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T11:38:44Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read #5445 at 7e638276b. 1 blocking, in docs/ledger/TD-2980.md, Fix half 2 (Paul's step): the unattended successor is 'ao new -a shell --unattended td2980', a shell. A shell's verdict is false whatever its mode (agent_panes.pane_ends / adapters.has_agent('shell') is False; checked), so the check cannot fail on the case it is for: if the tick or create wrongly gave the old interactive pane's directory the new holder's verdict, it would still read ends:false, with no ending line, and the sleep would run. The Done when 'stays so once an unattended session takes that name at once' would pass without the behaviour. Fix: the successor must be an unattended AGENT session under the same name and directory (e.g. 'ao new --unattended td2980', default adapter, then ao kill it); preferably the first, interactive one is an agent session too, so it is kept for being interactive and not for being a shell (the person then needs the setsid sleep started from that agent's pane, e.g. with a ! line). Keep the Done when's wording in step. Otherwise the code, design \u00a74.1 text, history and the round-3 dead-pane fix read right; tests/test_pane_end.py + test_tmux_unit.py: 44 passed in a clone at that head; cadence/precheck success.",
+   "by": "ao-shiftlead-review-td-2932",
+   "to": "build",
+   "head": "7e638276b61964b535bd761047abaa343e56f7e2",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2932",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T11:39:28Z",
+    "ended": "2026-12-05T11:41:43Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 553656,
+      "cache_write": 102295,
+      "input": 14,
+      "output": 5254,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5725
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 48,
+      "output": 32669,
+      "cache_read": 2352238,
+      "cache_write": 229954,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.717
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T11:41:43Z"
   }
  ],
  "intent": null,
