@@ -2,18 +2,19 @@
  "id": "TD-2871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2871",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2871",
  "pr": 5384,
- "entered_at": "2026-12-05T03:39:35Z",
+ "entered_at": "2026-12-05T03:45:14Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "89513ac4cf26ef38c3f6f46301f34f5612e710f4",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "89513ac4cf26ef38c3f6f46301f34f5612e710f4",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -308,6 +314,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T03:39:35Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #5384 at 89513ac4: changes wanted. 5 findings, 1 blocking. The rest of the design holds against the code (PANE_GONE_GRACE, the per-name directory and its sweep, list_panes' [] on failure, tmux 3.5a's exit 1 / list-sessions exit 0 on an empty live server, tried on a private socket, the conftest's slot take, TD-2937 to TD-2940 on main). 1. BLOCKING. \u00a74.1 'Whose leftovers end' and TD-2932: the tick rewrites a directory's verdict 'for every directory whose named pid runs in it, from the record its tmux name has on that tick, which is that pane's own run, since a name is taken only after its pane is killed'. The premise is false in two windows, and the second is seconds wide. (a) The first read's: rpc_create makes the pane and its cgroup (_start) before self.sessions[sid] is replaced, so a tick in between writes the old holder's verdict, or false, over the create's. (b) New: kill-session does not stop the named pid. The tool handles the hangup and runs its last hooks, which is why PANE_GONE_GRACE exists, and rpc_kill marks the record exited at once, so _name_holder lets the name be taken while the old pid still runs in its directory. A restart is a kill and a create back to back. Once the new record stands, every tick until the old pid stops writes the NEW run's verdict into the OLD directory, and it then freezes. So a session the person took over and killed, whose seat is refilled unattended at once, gets ends:true and its leftovers are killed (invariant 5): the very case the section and TD-2932's bold test promise is safe. The other way, an unattended run restarted as interactive keeps its leftovers. TD-2932's tests use fake pids and would pass with the old pid stopped before the new record. Change \u00a74.1 and TD-2932's Fix: the tick rewrites a verdict only for a directory whose named pid is the pid of a live pane the tick's list shows under that name, and never for a name in _starting; set_mode writes the verdict with the flip (else flip then kill inside one tick keeps ends:true). Add tests: the old pid still running when the new record lands, both directions; a tick between _start and the record; flip then kill in one tick. 2. \u00a74.1's criterion, 'kind: interactive with unattended: true and not a tools shell', and the same words in TD-2932, do not exclude a shell adapter, though the paragraph says a shell session is left alone. rpc_set_mode refuses unattended for a record with no agent; I found no such refusal in rpc_create. Say 'with an agent (adapters.has_agent)', as the bullet above it does ('a non-shell adapter'), and make TD-2932's shell test an unattended shell. 3. Synopsis: 'the tests audit has since run each alone, and filed a test for each one no test caught' is false (the first read's finding 2, confirmed). TD-2871's Log says policy_dialog and policy_lock survive and were not filed, and what was filed are entries, not tests. TD-2934's archive line ('filed each survivor') and TD-2871's new Log line ('filed what survived') say the same. 4. Synopsis: 'Small runs no longer escape the count' and 'a session never uses more than one run's memory' overstate it (the first read's finding 3, confirmed against conftest: _take_suite_slot still returns under SUITE_WORKERS). Runs of one to three workers are still in no slot; the lock makes them serial within one session only, N sessions run N of them, and a precheck runs beside one. \u00a76's own text is right; the synopsis is what the Go is read from. 5. \u00a76/\u00a74.6: the lock has no order among waiters, and a waiter looks every 5 s, while a mutation loop starts its next run the moment one ends. So while a loop runs, the session's other run (a reviewer subagent's in a review clone) can wait out the loop's whole hour, against its caller's time limit. Say so in \u00a74.6 and the brief slice, or have the loop pause between mutants longer than the waiter's 5 s.",
+   "by": "ao-shiftlead-second-read-td-2871",
+   "to": "design",
+   "head": "89513ac4cf26ef38c3f6f46301f34f5612e710f4",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T03:40:48Z",
+    "ended": "2026-12-05T03:45:14Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1222805,
+      "cache_write": 147855,
+      "input": 22,
+      "output": 15240,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.025
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T03:45:14Z"
   }
  ],
  "intent": null,
