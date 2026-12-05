@@ -2881,7 +2881,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     inherits it; agent-cadence's precheck does the same for the command it runs (its own entry). Raising needs no
     privilege; a write that fails (another system, no `/proc`) is ignored. Nothing lowers a session's. A worker the
     killer takes fails its run, which is run again; a session it takes loses its conversation.
-  - **A session runs one test run at a time** (TD-2871, designed 2026-12-04). The slots count a run by its workers, so
+  - **A session runs one test run at a time** (TD-2871, designed 2026-12-04, built 2026-12-05 by TD-2931). The slots count a run by its workers, so
     runs of one to three workers each count as none however many go at once: on 2026-12-04 an audit's mutation run
     started ten single-worker `pytest -x` runs together, more than two suites' work, and with their worker trees and
     homes on the `tmpfs` the sessions' unit went from 1.7 GB to 5.6 GB of shmem and the OOM killer ended 25 of its
