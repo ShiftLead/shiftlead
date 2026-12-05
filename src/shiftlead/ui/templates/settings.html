@@ -380,13 +380,25 @@
   </section>
 
   {# **Hosts**, **Profiles**, **Org** — read-only (§4.5a *read-only values and the i mark*) #}
-  {% set info_hosts = "This host as hosts.yml sets it. name, home: and identity are read once, when the host agent starts — restart the host agent to apply a change to them; the rest are read on use. A value the file leaves out shows its default. Edited by hand." %}
+  {% set info_hosts = "This host as hosts.yml sets it. name, home: and identity are read once, when the host agent starts — restart the host agent to apply a change to them; the rest are read on use. A value the file leaves out shows its default. Edited by hand. On the home's card, suites at once: the most full test suites the host runs at a time, saved to settings.yml and read by every suite's holder at once; empty is the host's own number, from the sessions' unit's memory and cores." %}
   <section class="isec" id="sec-hosts">
     <div class="row gap sechead"><span class="h2">Hosts</span>{{ imark("hosts", "Hosts", info_hosts) }}</div>
     {{ panel("hosts", info_hosts) }}
     <div class="card pad setcard">
       <div class="row gap wrap"><span class="h2 mono">{{ host_card.name }}</span><span class="note">{{ "home" if not set_at else "node of " ~ set_at }}</span></div>
       {{ rows(host_card.rows) }}
+      {#- **suites at once** (§4.5a, §6 *Suites at once*, TD-2591): the home's own host alone; empty is the host's own
+          number, drawn beside it with what it came from; what runs and waits is display only -#}
+      {% if suites %}
+      <form class="setcard setsuites" data-section="suites" data-host="{{ suites.host }}" id="setsuites">
+        <label class="setrow"><span class="setlabel" title="the most full test suites this host runs at a time: a precheck or a pytest run of four workers or more takes a slot first, and waits while none is free (design §6 Suites at once)">suites at once</span>
+          <input class="input setin" name="suites" value="{{ suites.set }}" placeholder="{{ suites.default_n }}" inputmode="numeric" autocomplete="off" spellcheck="false">
+          <span class="note">{% if suites.set %}set · the host's own is {{ suites.default }}{% else %}the host's own: {{ suites.default }}{% endif %}</span></label>
+        <div class="note setsuitesnow">{% if suites.running %}running {{ suites.running | length }}: {{ suites.running | join("; ") }}{% else %}none running{% endif %} · {% if suites.waiting %}waiting {{ suites.waiting | length }}: {{ suites.waiting | join("; ") }}{% else %}none waiting{% endif %}</div>
+        {% if not suites.writes %}<div class="note">a scratch home: a Save keeps the number in settings.yml, but the limit every suite's holder reads is the live home's (or a CADENCE_SUITE_DIR of this home's own)</div>{% endif %}
+        {{ saverow("a whole number, 1 or more · empty for the host's own · every suite's holder reads it at once; a run past a lowered number goes on") }}
+      </form>
+      {% endif %}
       {{ filefoot(files.hosts, reads.hosts[0], reads.hosts[1]) }}
     </div>
   </section>

@@ -1,5 +1,5 @@
 """TD-465 slice 2, design §4.7 **`ao doctor`**: the client's verdicts over the `doctor` RPC's
-readings — nine checks in order, each in `ao org check`'s words, every lack naming its cure, the
+readings — ten checks in order, each in `ao org check`'s words, every lack naming its cure, the
 closing count, exit 1 on a lack and 3 with no host agent, `ao doctor <check>…`, `--json` with each
 check's raw reading, *home only* on a node for the build and org. The RPC is faked: what is judged is the reading."""
 
@@ -64,6 +64,18 @@ def reading(**over) -> dict:
         ],
         "nodes": [],
         "files": {"settings.yml": {"path": "/h/settings.yml", "error": None}},
+        # suites at once (§6, TD-2591): the number written for every holder, nothing running
+        "suites": {
+            "host": "kmaster",
+            "home": True,
+            "n": 2,
+            "set": None,
+            "written": 2,
+            "dir": "/h/suites",
+            "default": {"n": 2, "from": "half of 16 GB over 3 GB, 8 cores over 4"},
+            "holders": [],
+            "waiters": [],
+        },
     }
     r.update(over)
     return r
@@ -262,7 +274,7 @@ def agent(monkeypatch):
     return state
 
 
-def test_the_nine_checks_in_order_then_the_count(agent, capsys):
+def test_the_ten_checks_in_order_then_the_count(agent, capsys):
     assert cli.main(["doctor"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert [line.split(" — ")[0] for line in out[:-1]] == [
@@ -272,11 +284,12 @@ def test_the_nine_checks_in_order_then_the_count(agent, capsys):
         "ok: identity",
         "ok: profile grind",
         "ok: nodes",
+        "ok: suites",
         "ok: org",
         "ok: repos",
         "ok: route",
     ]
-    assert out[-1] == "ok: 9 checks"
+    assert out[-1] == "ok: 10 checks"
 
 
 def test_a_seeded_lack_exits_1_and_json_carries_the_raw_reading(agent, capsys):

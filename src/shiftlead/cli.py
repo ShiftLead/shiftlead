@@ -4025,7 +4025,7 @@ def cmd_identity(args: argparse.Namespace) -> int:
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
-    """`ao doctor [<check>…]` (design §4.7 **`ao doctor`**, TD-465 slice 2, TD-648): the nine checks, in
+    """`ao doctor [<check>…]` (design §4.7 **`ao doctor`**, TD-465 slice 2, TD-648): the ten checks, in
     order, a line each in `ao org check`'s verdict words, every lack naming its cure; then the count,
     exit 1 on a lack. The host-side readings are the never-gated `doctor` RPC's; the build line and
     the org are the client's own reads, as `ao promote status` and `ao org check` are. It writes
@@ -4077,6 +4077,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             rows += doctor.nodes(
                 reading["nodes"], node, ao_on_path=on_path, name=hosts.local_host().name if node else ""
             )
+        elif check == "suites":
+            rows += doctor.suites(reading.get("suites"))  # §6 *Suites at once*, TD-2591
         elif check == "route":
             rows += connect.route_line(_reach(), node=node)
         elif check == "repos":

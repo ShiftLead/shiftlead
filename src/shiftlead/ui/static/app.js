@@ -10852,6 +10852,8 @@
       // **Sweep** (§4.5a, §4.9b *The switch*, TD-1091): the three fields whole, an empty one cleared by the route
       sweep: (f) => ["sweep", { on: f.elements.sweep_on.checked, every: f.elements.sweep_every.value.trim(), profile: f.elements.sweep_profile.value }],
       // **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): the org's level, groom every, and each repo's pick
+      // **suites at once** (§4.5a **Hosts**, §6 *Suites at once*, TD-2591): the one field, empty for the host's own
+      suites: (f) => ["suites", { host: f.dataset.host, suites: f.elements.suites.value.trim() }],
       director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
     };
     // **Save** and **Cancel** (§4.5a *Settings page*, TD-286): Save is pressable, and Cancel shown, only

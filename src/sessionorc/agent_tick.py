@@ -501,6 +501,10 @@ class TickMixin:
                 await self._migrate_reserves()
             except Exception:  # noqa: BLE001 — a failed move is a log line and the next tick's retry
                 log.exception("the usage reserve migration failed: the next tick tries again")
+        try:  # the number every suite's holder reads, kept in its file (§6 *Suites at once*, TD-2591)
+            await asyncio.to_thread(self._suites_keep)
+        except Exception:  # noqa: BLE001 — a fault here is a log line, never the tick's
+            log.exception("keeping the suites' limit failed")
         panes = await asyncio.to_thread(self.tmux.main_panes, naming.PREFIX)
         self._id_note_panes(panes)
         self._id_flush()

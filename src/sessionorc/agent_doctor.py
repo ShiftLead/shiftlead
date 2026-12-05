@@ -99,6 +99,7 @@ class DoctorMixin:
             "profiles": await self._doctor_usage(profiles),
             "nodes": await asyncio.to_thread(self._doctor_nodes),
             "files": await asyncio.to_thread(_files),
+            "suites": await asyncio.to_thread(self._suites_reading),  # §6 *Suites at once*, TD-2591
         }
 
     async def _doctor_tmux(self) -> dict[str, Any]:

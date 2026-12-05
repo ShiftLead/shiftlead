@@ -71,6 +71,7 @@ from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
 from sessionorc import spend as spend_mod
 from sessionorc import stuck as stuck_mod
+from sessionorc import suites as suites_mod
 from sessionorc import tools as tools_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_attention import AttentionMixin
@@ -1178,6 +1179,12 @@ class HostAgent(
         # The host cap (§4.9 *Scaling with the work*, TD-1545): the machine's default, read once at the start,
         # under `scale.live.<host>`; one eviction at a time, so two starts at the cap take two seats or one
         self._machine_cap = settings_mod.machine_live_cap()
+        # suites at once (§6 *Suites at once*, TD-2591): the host's own number, from the sessions' unit's limits, read
+        # once at the start; the tick writes the number every suite's holder reads (`_suites_keep`)
+        self._suites_default = suites_mod.default()
+        self._suites_written: int | None = None
+        self._suites_failed: int | None = None
+        self._suites_lock = threading.Lock()  # the tick's thread and a Save's: one writer at a time
         self._evict_lock = asyncio.Lock()
         # the record the eviction is closing, across its close's await, so no send chooses it (§4.9 *The choice is
         # one step*, TD-1547); and each held extra a send is filling, until its record stands (`_send_fill`)

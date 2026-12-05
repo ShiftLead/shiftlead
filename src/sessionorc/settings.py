@@ -369,32 +369,35 @@ def weights(doc: dict[str, Any]) -> dict[str, Any]:
 
 # -- scale (§5 `scale`, §4.9 *The bounds*, td-max TD-1545) -------------------------------------------
 
-SCALE_KEYS = ("live", "migrated")
+SCALE_KEYS = ("live", "suites", "migrated")
 SESSION_GB = 0.5  # §4.9 *The bounds*: what one live session is taken to need
 
 
 def parse_scale(value: Any, drop: bool = False) -> dict[str, Any]:
-    """`scale: {live: {<host>: <n ≥ 1>}, migrated: <date>}` (§5): `live`, a host's cap on every live session
-    there; `migrated`, the home's stamp of the one-time `max: off` write. Raises on anything else — or, with
-    `drop` (the reader's side), leaves the key out."""
+    """`scale: {live: {<host>: <n ≥ 1>}, suites: {<host>: <n ≥ 1>}, migrated: <date>}` (§5): `live`, a host's cap
+    on every live session there; `suites`, the most full test suites at a time on it (§6 *Suites at once*, TD-2591);
+    `migrated`, the home's stamp of the one-time `max: off` write. Raises on anything else — or, with `drop` (the
+    reader's side), leaves the key out."""
     if drop and not isinstance(value, dict):
         return {}
     got = _fields(value, SCALE_KEYS, "scale", drop)
     out: dict[str, Any] = {}
-    if "live" in got:
-        raw = got["live"]
+    for key, what in (("live", "live sessions"), ("suites", "test suites at once")):
+        if key not in got:
+            continue
+        raw = got[key]
         if not isinstance(raw, dict):
             if not drop:
-                raise ValueError(f"scale.live is a mapping of host names to numbers of sessions, not {raw!r}")
-        else:
-            live: dict[str, int] = {}
-            for host, n in raw.items():
-                if not str(host or "").strip() or isinstance(n, bool) or not isinstance(n, int) or n < 1:
-                    if drop:
-                        continue
-                    raise ValueError(f"scale.live.{host} is a whole number of live sessions, 1 or more, not {n!r}")
-                live[str(host)] = n
-            out["live"] = live
+                raise ValueError(f"scale.{key} is a mapping of host names to numbers of {what}, not {raw!r}")
+            continue
+        per: dict[str, int] = {}
+        for host, n in raw.items():
+            if not str(host or "").strip() or isinstance(n, bool) or not isinstance(n, int) or n < 1:
+                if drop:
+                    continue
+                raise ValueError(f"scale.{key}.{host} is a whole number of {what}, 1 or more, not {n!r}")
+            per[str(host)] = n
+        out[key] = per
     if "migrated" in got:
         try:
             m = got["migrated"]
@@ -616,6 +619,12 @@ def live_cap(doc: dict[str, Any], host: str, default: int | None = None) -> int 
     """The most live sessions of every kind `host` runs (§5 `scale.live`): the setting's, else `default` — the
     host's own machine cap, read by its host agent at its start."""
     return scale(doc).get("live", {}).get(host, default)
+
+
+def suites_set(doc: dict[str, Any], host: str) -> int | None:
+    """The most full test suites at a time `host` runs as `scale.suites` sets it (§6 *Suites at once*, TD-2591);
+    None where it names none, and the host's own default holds."""
+    return scale(doc).get("suites", {}).get(host)
 
 
 # -- teams, repos, person (§5, TD-146)-------------------------------------------------------------

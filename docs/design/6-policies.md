@@ -2799,7 +2799,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
       judges, and the log says *browser half skipped: run scripts/smoke.py --setup*.
-  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04 but for the setting and its page, TD-2591). A host runs at most **N** full test suites at a time.
+  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04 but for the page's memory numbers, TD-2892; the setting and its page by TD-2591). A host runs at most **N** full test suites at a time.
   A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
   repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
   however it was started (`pytest -n 8` on one file is one). Anything smaller is none. The host agent starts and stops
@@ -2828,7 +2828,11 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     GB, eight cores) that is 2. The host agent reads them at its start, writes the number to `limit` in the slots'
     directory then, when the setting changes, and on a tick that finds the file gone, as nothing else does. A caller
     with no `limit` reads the same default from its own cgroup, or the nearest ancestor that sets one. The home's
-    setting is for its own host; a node runs its own default. A number lowered frees no slot held: a run past it goes
+    setting is for its own host; a node runs its own default. Only the live home writes the file: a host agent whose
+    `SHIFTLEAD_HOME` is the default path (a symlink to it is), or one whose environment names `CADENCE_SUITE_DIR`,
+    which then writes there. A scratch home (`scripts/look_home.py`, a serve by hand, a test's agent with no
+    directory named) shares the machine's real directory and writes nothing to it, so it never moves how many real
+    suites run; its Save is kept in its own `settings.yml`, and its page and `ao doctor` say *not written*. A number lowered frees no slot held: a run past it goes
     on, and the next one waits.
   - **Memory, at the take.** `slot-0` is always taken, so one suite always runs. A higher slot is kept only if, at the
     take, the caller's own cgroup and each ancestor that sets a limit leave it `SUITE_GB` plus 1 GB, and the machine's
@@ -2839,8 +2843,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     `memory.max`; a holder that cannot be read counts on the machine only. So a run with a limit of its own (the
     home's, TD-2577) is not asked for another's. Free memory under a limit is the limit less what it holds and has not
     freely reclaimable (as `sessionorc.memory` reads it). It is one check, not a watch. Active file cache counts as
-    held, so after a large `pdm sync` the second slot can be refused, which the wait line and the Settings page say
-    with the numbers.
+    held, so after a large `pdm sync` the second slot can be refused, which the wait line says with the numbers. The
+    Settings page and `ao doctor` do not yet (TD-2892): the `wait-<pid>` file carries no reason, so they name the
+    waiter alone.
   - **The wait.** With no slot free a run looks again every 5 s, says so at once and each minute, *waiting for a suite
     slot, 2 of 2 held (shiftlead #5021, 4m; samscrape main, 1m), 3m so far*, or *short of memory, 2.1 GB free of 4
     needed*, and keeps a `wait-<pid>` file with its pid, start time and session id, read only while its pid lives. A
@@ -2864,7 +2869,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     killed, exit 124, nothing recorded; a nested run and one that opts out are not bounded by it, and a run by hand
     only by pytest's own timeouts.
   - **Where the person sees it.** The Settings page's **Hosts** section: *suites at once*, the number, the default and
-    what it came from, and the holders and waiters as they stand, and `ao doctor` the same line; a repo's row says
+    what it came from, and the holders and waiters as they stand, and `ao doctor`'s **suites** check the same line
+    (§4.7), a warning where the `limit` file does not hold the number; a repo's row says
     *main waits for a suite slot* in place of *prechecking*. A suite's own wait is on its terminal or its log.
   - **Who the killer takes** (TD-2625). The bound makes a full unit rarer; it does not decide who dies when the unit
     still fills. A test worker and a claude session weigh about the same to the kernel's OOM killer (~250–290 MB each),

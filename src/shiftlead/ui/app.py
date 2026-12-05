@@ -6143,6 +6143,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 ),
                 "browser_keys": setmod.BROWSER_KEYS,
                 "host_card": local_files["host_card"],
+                # **suites at once** (§4.5a *Settings page*, §6 *Suites at once*, TD-2591): the home's host card alone
+                "suites": setmod.suites_card(got.get("suites")),
                 "profile_cards": setmod.profile_cards(profiles, default),
                 "org_cards": setmod.org_cards(org.teams),
                 "files": {
@@ -6278,6 +6280,22 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return answer(
             await call("set_settings", director={"level": level, "groom": groom or None}, repos=repos or None)
         )
+
+    @app.post("/api/settings/suites")
+    async def settings_suites(request: Request):
+        """§4.5a *Settings page* → **Hosts**: **suites at once**, **Save** (§6 *Suites at once*, TD-2591): `{host,
+        suites: text}`, a whole number or empty for the host's own default — refused in place when it is neither —
+        then `set_settings {scale: {suites: {<host>: n | null}}}`; the host agent writes the number for every suite's
+        holder at once."""
+        body = await body_of(request)
+        host = str(body.get("host") or "").strip()
+        if not host:
+            raise HTTPException(400, "suites: send {host, suites}")
+        try:
+            n = setmod.suites_body(body.get("suites"))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        return answer(await call("set_settings", scale={"suites": {host: n}}))
 
     @app.post("/api/settings/max_age")
     async def settings_max_age(request: Request):

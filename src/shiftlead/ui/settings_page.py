@@ -30,6 +30,7 @@ from sessionorc import hosts, identity, paths, teamstore, work, yamltext
 from sessionorc import promote as promote_mod
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
+from sessionorc import suites as suites_mod
 from sessionorc.models import tokens_short
 from shiftlead import profiles as profiles_mod
 from shiftlead import repoconfig, teamrun
@@ -1125,6 +1126,40 @@ def host_card(raw: Mapping[str, Any], local: hosts.Host, home: str, nodes: Mappi
             _row("nodes", [f"{n} ({', '.join(k for k, v in f.items() if v) or 'plain'})" for n, f in nodes.items()])
         )
     return {"name": local.name, "file": str(hosts.hosts_file()), "rows": rows}
+
+
+def suites_card(reading: Any) -> dict[str, Any] | None:
+    """**Hosts** → **suites at once** (§4.5a *Settings page*, §6 *Suites at once*, TD-2591): the home's own host's
+    number, its field empty while the host's own default holds, that default and what it came from drawn beside it,
+    and, display only, what runs and waits. None where the host agent did not answer it, or on a node, whose card has
+    no such field (a node runs its own default)."""
+    if not isinstance(reading, dict) or not reading.get("home"):
+        return None
+    d = reading.get("default") if isinstance(reading.get("default"), dict) else {}
+    held = [suites_mod.who(h) for h in reading.get("holders") or [] if isinstance(h, dict)]
+    waiting = [suites_mod.who(w) for w in reading.get("waiters") or [] if isinstance(w, dict)]
+    return {
+        "host": str(reading.get("host") or ""),
+        "n": reading.get("n"),
+        "set": str(reading["set"]) if reading.get("set") else "",
+        "default": f"{d.get('n', '?')} · {d.get('from', '?')}",
+        "default_n": str(d.get("n") or ""),
+        "running": held,
+        "waiting": waiting,
+        "line": suites_mod.line(reading),
+        "writes": reading.get("writes") is not False,
+    }
+
+
+def suites_body(text: Any) -> int | None:
+    """The **suites at once** field's text as `scale.suites.<host>`: empty is None, the host's own default; else a
+    whole number, 1 or more. Raises ValueError, in the page's words, on anything else."""
+    t = str(text or "").strip()
+    if not t:
+        return None
+    if not t.isdigit() or int(t) < 1:
+        raise ValueError(f"suites at once is a whole number, 1 or more, or empty for the host's own — not {t!r}")
+    return int(t)
 
 
 _PROFILE_DEFAULTS = {f.name: f.default for f in fields(profiles_mod.Profile) if f.name != "name"}
