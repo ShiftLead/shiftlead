@@ -2,22 +2,29 @@
  "id": "TD-2772",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2772",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2772",
  "pr": 5459,
- "entered_at": "2026-12-05T13:11:36Z",
+ "entered_at": "2026-12-05T13:14:22Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "2d016353cd911732f2796aa586abb0a2178216b3",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T13:11:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2d016353c. One finding, blocking. 1. The old head can still refuse the merge when the record turns `merging` during a pass. By-number reads are chosen once, at the top of the pass: `stage_tick.run` calls `_merging_read` (src/shiftlead/stage_tick.py:229 area), and `with_merging` reads only records that already wait `merging` then (`merging_prs`). The records the acts use are read later: `stage_pass.team_pass` re-reads `store.entries()` under the lock, for the second and later teams only after the earlier teams' passes, including their merge gates (minutes each); `stage_job_tick.merges` reads `store.jobs()` after every team pass. `ao stage end` runs on its own thread (`rpc_stage_end`) beside the pass. So: the kept reading holds head A; a build pushes B and ends its stage after `_merging_read` but before its team's records (or the job records) are read; no by-number read was made for it, `repo.rows` / `rows` still say A, and `stage_merge.run` (or `stage_job_merge.run`) refuses with \"the head is A, not the one the verdict read\", counting a refusal and sending it back to build. That is the entry's Done when still failing (\"a build that pushes a fix and ends its stage straight away is merged at that head\"), and it makes the new \u00a74.9c sentence (\"compares the record's head with a reading taken after it was recorded\") untrue. The jobs' merges are exposed for the whole length of the teams' pass, even with one team. Both new tests start with the record already `merging` when `with_merging` runs, so neither covers this order. Cure, for example: let a differing head refuse only when it was read by number after the record the act holds was read (read the pull request again in the merge act before refusing, or treat a `merging` record whose number `with_merging` did not read this pass as no reading, head None), for entries and jobs alike, with a test where the record turns `merging` between `with_merging` and the merge. The rest holds: the by-number head replaces both the open and recent open rows, keeps the open read's marks, and the design and history changes are in the pull request.",
+   "by": "ao-shiftlead-review-td-2772",
+   "to": "build",
+   "head": "2d016353cd911732f2796aa586abb0a2178216b3",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2772",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T13:12:22Z",
+    "ended": "2026-12-05T13:14:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 781067,
+      "cache_write": 106518,
+      "input": 18,
+      "output": 7298,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6553
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T13:14:22Z"
   }
  ],
  "intent": null,
