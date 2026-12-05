@@ -61,7 +61,7 @@ DEFAULT_LEDGER = ledger_mod.DEFAULT  # unset, `load` resolves it by the default 
 DEFAULT_READY_WHEN = ("tree_clean", "branch_pushed", "no_subagents")
 ROLE_KEYS = (
     "brief", "lane", "grants", "profile", "controllers", "icon", "label", "review", "context", "message", "prompts",
-    "kind",
+    "kind", "primer",
 )  # fmt: skip
 # A role's **kind** (design §4.9c *Roles and flows are orthogonal*, TD-309): all a flow's stage, and a
 # team's slot, asks of a role. A definition's key — a preset's — and refused in an overlay
@@ -636,6 +636,9 @@ class Role:
     # deliberately, and the repo's default is not fallen back to (review of PR #116)
     sources: list[str] = field(default_factory=list)  # `built-in`, `org`, `repo`: which layers spoke
     brief_source: str = ""  # which layer the brief came from: the template is read from there
+    # the primer `{context}` takes where no team's `context:` gives one (§4.9d *The tech lead's primer*, TD-2530): a
+    # path in the repo's checkout, as written
+    primer: str | None = None
     root: Path | None = None  # the repo the role was resolved in; where a repo brief path is relative to
     defined: Path | None = None  # its directory, for a role defined in one (§4.9c, TD-313): `template.md` is there
     defined_place: str = ""  # `org` or `repo`: where `defined` is — the org's is this host's own disk
@@ -709,7 +712,8 @@ class Role:
         when a team definition or `ao new --brief` gives one, in place of the role's own
         `roles.<name>.brief`, never beside it — then `{lane}` from `lane` (default the role's own),
         `{techlead}` with the team's seat, `{manager}` with its manager and `{context}` with the
-        seat's primer (each `none` without one), in the supplement's text as in the template's.
+        seat's primer — `context`, a team's `context:`, else the role's own `primer:` where its file is in the
+        checkout (`primer_path`, §4.9d) — (each `none` without one), in the supplement's text as in the template's.
         A role the package ships no template for takes the repo's brief as the whole brief; None
         for one with neither (`plain`). `read` reads a repo's file — this host's disk by default, or
         another host's checkout across the link (design §4.4a "Teams across hosts", TD-057 step
@@ -778,6 +782,8 @@ class Role:
             handed = entry_text(*(HANDED_ENTRY[slot] for slot in ENTRY_SLOTS))
             text = text.replace(ENTRY_PLACEHOLDER, handed)
             slots[ENTRY_PLACEHOLDER] = {"text": handed}
+        if not context and CONTEXT_PLACEHOLDER in text:  # read for no role whose template has no place for it
+            context = self.primer_path(read)
         fills = (
             (TECHLEAD_PLACEHOLDER, techlead or NO_TECHLEAD),
             (MANAGER_PLACEHOLDER, manager or NO_MANAGER),
@@ -797,6 +803,24 @@ class Role:
                 text = text.replace(slot, value)
                 slots[slot] = {"text": value}
         return text, {"base": base, "slots": slots}
+
+    def primer_path(self, read: Reader | None = None) -> str | None:
+        """The primer as `{context}` takes it (design §4.9d *The tech lead's primer*, TD-2530): `roles.<name>.primer`
+        as written, where the file is in the checkout — read through `read`, so a node's is asked across the link,
+        never this host's disk at the same path; None with none named or a named file that is not there. A read that
+        fails otherwise raises as any unreadable brief does."""
+        if not self.primer:
+            return None
+        path = self._path(self.primer)
+        try:
+            text = (read or _read_here)(path)
+        except OSError as e:
+            raise ValueError(f"role {self.name!r}: primer {path} cannot be read ({e.strerror or e})") from None
+        return self.primer if text is not None else None
+
+    def primer_missing(self, read: Reader | None = None) -> bool:
+        """Whether a primer is named and its file is not in the checkout (the log line of §4.9d)."""
+        return bool(self.primer) and self.primer_path(read) is None
 
     def _defined_template(self, path: Path, read: Reader | None, on_call: bool) -> str:
         """A defined role's template (§4.9c): the org's read on this host, a repo's through `read`
@@ -829,6 +853,7 @@ class Role:
         return {
             "name": self.name,
             "brief": self.brief,
+            "primer": self.primer,
             "lane": list(self.lane),
             "grants": list(self.grants),
             "profile": self.profile,
@@ -1124,7 +1149,7 @@ def _role_block(name: str, raw: Any, where: str) -> dict[str, Any]:
                 f"{here}.kind: a role's kind is its definition's — a preset's — and no overlay changes it "
                 "(design §4.9c)"
             )
-        if k in ("brief", "profile"):
+        if k in ("brief", "profile", "primer"):
             if v is not None and (not isinstance(v, str) or not v.strip()):
                 raise ValueError(f"{here}.{k} must be a string")
             out[k] = v.strip() if isinstance(v, str) else None
@@ -1377,6 +1402,8 @@ def resolve_role(cfg: RepoConfig, name: str, roles_overlay: dict[str, dict[str, 
             role.kind = block["kind"]
         if "brief" in block:
             role.brief, role.brief_source = block["brief"], src
+        if "primer" in block:  # the tech lead's primer (§4.9d), layered as `brief:` is
+            role.primer = block["primer"]
         if "lane" in block:
             role.lane = list(block["lane"])
         if "grants" in block:
