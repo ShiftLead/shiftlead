@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2591",
+ "holder": null,
  "branch": "build-td-2591",
  "pr": 5330,
  "entered_at": "2026-12-05T06:57:01Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "e060817e71602496589dc9f3a336df0b4647f11f",
+   "head": "94293eaf92328436b4de21921ee4eb499a0789c9",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -427,6 +427,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:57:01Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 94293eaf (held: src/sessionorc/**). Ready. The four commits are the ones read at e060817, rebased onto 4b5c7b2a0 (range-diff: only the Suites at once note in docs/design/6-policies.md and the archived entry's dates and log differ, both sides' words kept); a trial merge with main at 3f22aa74f is clean and cadence/precheck on this head is success. Read against the Done when: a Save writes limit at once under one lock and a tick writes it on a hand edit or a missing file, so a holder's next look reads it with no restart; the settings read and the page name live holders and waiters, a dead holder's slot free; tests hold the default's reading, the whole-file write and the scratch-home rule, and each would fail without the change. No code run by me: the review stage ran the suites merged with main, and main has since gained only #5421 (briefs). One non-blocking finding, new: docs/design/5-configuration.md still lists scale.suites under 'The person's hand ... which no call writes' and leaves it out of set_settings' keys, while this PR's set_settings writes scale.suites (as \u00a74.5a's row and \u00a76 say); \u00a75's writer list wants scale.suites moved to set_settings' line. Earlier reads' findings (a container node read as a scratch home; promote.py's second reader of the slot files; _records on a file with no start) stand as raised and are not counted again.",
+   "by": "ao-shiftlead-protected-read-td-2591",
+   "to": "merge",
+   "head": "94293eaf92328436b4de21921ee4eb499a0789c9",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2591",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:57:18Z",
+    "ended": "2026-12-05T06:59:17Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 923018,
+      "cache_write": 97803,
+      "input": 22,
+      "output": 7077,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5409
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 30,
+      "output": 13397,
+      "cache_read": 1518578,
+      "cache_write": 116969,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3892
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:59:17Z"
   }
  ],
  "intent": null,
@@ -485,6 +538,10 @@
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "94293eaf92328436b4de21921ee4eb499a0789c9",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
