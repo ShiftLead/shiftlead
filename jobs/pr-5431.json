@@ -5,19 +5,26 @@
  "object": "5431",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5431",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2892",
  "pr": 5431,
- "entered_at": "2026-12-05T09:40:45Z",
+ "entered_at": "2026-12-05T09:43:47Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "2a8993c5ee93154d2ca2454503982c8f71829138",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "2a8993c5ee93154d2ca2454503982c8f71829138",
    "at": "2026-12-05T09:40:45Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read head 2a8993c5e. The diff is one file: TD-2892's Blocked by gains agent-cadence#TD-308, and a Log line. 1 (blocking): the new blocker already holds nothing, and the text says the opposite. agent-cadence TD-308 is archived 'Resolved 2026-12-05' on agent-cadence origin/main (4237706, agent-cadence#300, 08:43 UTC): take() now writes 'short' into the wait file. At this head 'agent-cadence run ledger.py --summary' shows TD-2892 as 'blocked by decision (paul)' only. The new Log line ('waits on agent-cadence TD-308') and the PR body ('nor its main does that yet') are out of date. Change: drop the agent-cadence#TD-308 blocker (keep decision (paul)); log that TD-308 landed in agent-cadence#300 and that what is left is the pin bump (pin here is still 887abcf, which predates it); say in the Fix that the building session bumps the pin to 4237706 or later first, then draws the reason; correct the PR body. 2 (not blocking on its own): the PR body claims no build lane picks the entry up before the change lands AND a pin bump brings it here. A <repo>#TD-n blocker lifts when the entry is archived there (cadence 2.4), whatever this repo pins, so the blocker never held for the bump. Writing the bump as the taker's first step (as TD-1202 does) cures it.",
+   "by": "ao-shiftlead-review-job-pr-5431",
+   "to": "build",
+   "head": "2a8993c5ee93154d2ca2454503982c8f71829138",
+   "at": "2026-12-05T09:43:47Z"
   }
  ],
  "closed_at": null
