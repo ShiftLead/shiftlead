@@ -6,7 +6,9 @@
 # the commit the live install was built from, or fails saying why. Whether the home promotes on
 # its own is `auto`, the Settings page's switch (`settings.yml`), never this file.
 promote:
-  run: V="$HOME/.local/share/shiftlead-venv/bin"; "$V/pip" install --upgrade "$(pwd -P)[ui]" && "$V/ao" service install
+  # `run` starts with the reading before the install (`smoke.py --before`, TD-2513): against the copy still live, what
+  # the smoke judges a slow page by; joined by `;`, so nothing it reads stops the install.
+  run: V="$HOME/.local/share/shiftlead-venv/bin"; "$V/python" scripts/smoke.py --before; "$V/pip" install --upgrade "$(pwd -P)[ui]" && "$V/ao" service install
   check: >-
     "$HOME/.local/share/shiftlead-venv/bin/python" -c 'import sys; from sessionorc import build;
     c = build.info().get("commit"); print(c) if c else sys.exit("build unknown: the live install carries no build record")'
