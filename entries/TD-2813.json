@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2813",
+ "holder": null,
  "branch": "td-2813-design",
  "pr": 5444,
  "entered_at": "2026-12-05T13:54:57Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "b349a30dd68ee301210ade7579bfd57cccc28618",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "b349a30dd68ee301210ade7579bfd57cccc28618",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T13:54:57Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #5444 at b349a30dd. Ready: the claims I checked against the repo and this home hold (no switched-home reading of permission_prompts, logins.SETTINGS and flow3's keys lack it, the adapters' empty-list fallback, _start_context_of, the home's node launch record, switchover.SETTINGS, TD-2056 removing ao switch-over, the 2026-11-29 window, grind-ask's ask in both before/ profiles.yml copies). Three non-blocking findings of my own; the earlier reads' open non-blocking ones still stand. 1) docs/reviews/TD-2813.md's Reach line says a replay and a resume keep the word as they keep `builtin`, and the PR body says a resume carries it from the name's record holding the conversation, as builtin and scale. Both are stale since b349a30dd: 4.9e and TD-2973 carry it as the start context is carried, from the newest record holding the conversation under any name, while create carries builtin and scale from the name's own record alone. 2) The same record's Design line omits 4.9b (The director seat answers permission prompts) and 6 (What is left is judgement), both changed by this diff. 3) 4.3's Grok doctor_profiles sends the ask and all notes to the flows on a switched host, but the all note's stated ground and its words in code ('every unattended launch is refused') are then false: only launches of a stage or audit saying all are refused on that login, the rest launch. Neither 4.3 nor TD-2973 says the note's words change.",
+   "by": "ao-shiftlead-fact-check-td-2813",
+   "to": "merge",
+   "head": "b349a30dd68ee301210ade7579bfd57cccc28618",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T13:56:09Z",
+    "ended": "2026-12-05T13:58:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 609516,
+      "cache_write": 98894,
+      "input": 16,
+      "output": 6770,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5852
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T13:58:30Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-2813": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b349a30dd68ee301210ade7579bfd57cccc28618",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
