@@ -1,0 +1,79 @@
+{
+ "id": "TD-2737",
+ "team": "ao-grind",
+ "flow": "design-wise",
+ "stage": "build",
+ "holder": null,
+ "branch": "td-2737-live-check-1",
+ "pr": 5359,
+ "entered_at": "2026-12-04T20:30:34Z",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": null,
+ "verdicts": {},
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Live check: TD-2490's build has been live ~16.5h, under the day Done when asks for, and the agent restarted 11 times; so far only one pending line, a permission hook inside its bound, and fds are 11 against a limit of 524288. Noted in the Log and gated until 2026-12-05 (#5359).",
+   "by": "ao-shiftlead-build-td-2737",
+   "to": "merge",
+   "head": "8553bc5ad51bd7a76445eb84cb3686e7b306f7ba",
+   "run": {
+    "session": "ao-shiftlead-build-td-2737",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-04T20:30:34Z",
+    "ended": "2026-12-04T20:40:54Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1364006,
+      "cache_write": 64661,
+      "input": 40,
+      "output": 7213,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9345
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 130366,
+      "cache_write": 49677,
+      "input": 8,
+      "output": 2119,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.246
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-04T20:40:54Z"
+  }
+ ],
+ "intent": null,
+ "closed_at": "2026-12-04T20:42:55Z",
+ "spent_before": {
+  "ao-shiftlead-build-td-2737": {}
+ },
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": 5359,
+ "merging": null,
+ "clearing": null,
+ "carried": null
+}
