@@ -383,6 +383,50 @@ async def test_a_container_node_dials_the_homes_socket_with_no_ssh_and_survives_
     assert seen["up"] is False and seen["why"].startswith("refused: link protocol 0 here is 1")
 
 
+async def test_a_link_that_has_not_said_hello_is_refused_every_other_frame(agent):
+    """TD-2792 (§4.4a *Who may connect*): the name, listing and protocol checks run inside `hello`, so they bind
+    only because `_serve_link` refuses every other frame before it. A fresh link that skips `hello`, and a link
+    whose `hello` was refused, both get *say hello first* for `snapshot` and `forward`: no record is taken, and
+    no forwarded call runs as the person at that node."""
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")
+    path, served = str(scratch_dir("nh") / "l.sock"), []  # short: AF_UNIX (TD-1100)
+
+    async def serve(r, w):
+        task = asyncio.ensure_future(agent._serve_link({"host": "laptop"}, r, w))
+        served.append(task)
+
+    server = await asyncio.start_unix_server(serve, path=path, limit=link.FRAME_LIMIT)
+
+    async def refused_before_hello(peer: link.Mux) -> None:
+        with pytest.raises(link.LinkError, match="say hello first"):
+            await peer.request("snapshot", timeout=10, records=[record()])
+        with pytest.raises(link.LinkError, match="say hello first"):
+            await peer.request("forward", timeout=10, rpc="inbox", params={}, caller=None, token="")
+        assert not agent.remote.get("laptop")
+        assert "laptop" not in agent._link_muxes and not agent._forwarded_calls
+
+    try:
+        for refused_hello in (None, {"protocol": 0, "host": "laptop"}, {"protocol": link.PROTOCOL, "host": "desk"}):
+            r, w = await asyncio.open_unix_connection(path, limit=link.FRAME_LIMIT)
+            peer = link.Mux(r, w, nothing)
+            run = asyncio.ensure_future(peer.run())
+            try:
+                if refused_hello is not None:
+                    with pytest.raises(link.LinkError, match="protocol 0|calls itself desk"):
+                        await peer.request("hello", timeout=10, **refused_hello)
+                await refused_before_hello(peer)  # the refused hello's close comes after its reply, not before these
+            finally:
+                peer.close()
+                run.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await run
+    finally:
+        server.close()
+        for task in served:
+            task.cancel()
+        await asyncio.gather(*served, return_exceptions=True)
+
+
 async def test_a_node_takes_no_links_and_a_home_not_its_own_name(tmp_path, monkeypatch):
     async with node_agent(tmp_path, monkeypatch, ["false"]) as node:
         assert "not a home" in node._link_refusal("desk", {"protocol": link.PROTOCOL})
