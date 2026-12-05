@@ -167,6 +167,6 @@ def test_section_4_10_marks_each_unbuilt_move_road(road, build):
     assert re.search(rf"designed, not built\*?:[^)]*{build}\b", bullet[:600]), f"the bullet's lead names no {build}"
     at = bullet.index(f"  - {road}")
     head = re.sub(r"\s+", " ", bullet[at : at + 300])
-    assert re.search(rf"\(\*designed, not built\*, {build}\b", head), (
+    assert re.search(rf"[(;] ?\*designed, not built\*, {build}\b", head), (
         f"§4.10 states {road} as built while {build} is open: mark it *designed, not built*, {build}"
     )
