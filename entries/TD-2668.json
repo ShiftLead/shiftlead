@@ -2,17 +2,18 @@
  "id": "TD-2668",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2668",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2668",
  "pr": 5392,
- "entered_at": "2026-12-05T03:25:19Z",
+ "entered_at": "2026-12-05T03:27:56Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8819ecd80b08b1e8277b659424d3b13cd6680cfa",
+   "head": "4c874fa68ab75a0bfacb2e1d6b96341117eab161",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T03:25:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 4c874fa6. The new bullet matches the home (restart refused; the claim is taken at the offer and released by stage end; re-claim renews the 12h lease); the head's precheck is green and the new and skill tests pass here (10 passed). Two non-blocking findings. (1) src/shiftlead/skill.md, new bullet: the command is given as 'ao stage end <outcome> [--reason]' and omits [--findings <n> [--blocking <m>]] (design 4.7); a review stage's changes-wanted without both counts is refused (stage_end.counts), and every outcome but work-pushed and ship needs --reason. The run's prompt gives both and the refusal names them, so a session recovers. (2) tests/test_skill_stage_ending.py: the end is run with the stage body faked and sends work-pushed for the audit lane too, which the real home refuses (stage_audit.end_refusal: no outcome of an audit); the test shows the RPC path and claim release, not that no outcome check refuses, and no review outcome is exercised.",
+   "by": "ao-shiftlead-review-td-2668",
+   "to": "protected-read",
+   "head": "4c874fa68ab75a0bfacb2e1d6b96341117eab161",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2668",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T03:26:15Z",
+    "ended": "2026-12-05T03:27:56Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 368414,
+      "cache_write": 65298,
+      "input": 12,
+      "output": 1992,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3548
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 7717,
+      "cache_read": 1442877,
+      "cache_write": 112722,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8167
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T03:27:56Z"
   }
  ],
  "intent": null,
