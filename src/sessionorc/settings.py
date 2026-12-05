@@ -50,9 +50,10 @@ def settings_file() -> Path:
 
 def load(path: Path | None = None) -> dict[str, Any]:
     """The whole file, `{}` when it is missing or unreadable: a broken file gates nothing, which is
-    the side a person would pick — a gate that pauses on a typo stops a team for no reason."""
+    the side a person would pick — a gate that pauses on a typo stops a team for no reason. Each key is read as
+    written, so a hand-typed `on:` is the key `on`, never YAML 1.1's boolean (§5, TD-2739)."""
     try:
-        doc = yamltext.load_file(path or settings_file())
+        doc = yamltext.load_file(path or settings_file(), keys_as_written=True)
     except (OSError, yaml.YAMLError):
         return {}
     return doc if isinstance(doc, dict) else {}
@@ -64,7 +65,7 @@ def read(path: Path | None = None) -> dict[str, Any] | None:
     What the home sends its nodes (§4.4a *Settings, replicated*, TD-147): a broken file is not
     settings, and a node keeps the replica it has rather than take nothing over it."""
     try:
-        doc = yamltext.load_file(path or settings_file())
+        doc = yamltext.load_file(path or settings_file(), keys_as_written=True)
     except (OSError, yaml.YAMLError):
         return None
     if doc is None:
