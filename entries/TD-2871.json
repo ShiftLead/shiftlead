@@ -2,22 +2,29 @@
  "id": "TD-2871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2871",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2871",
  "pr": 5384,
- "entered_at": "2026-12-05T01:29:48Z",
+ "entered_at": "2026-12-05T01:33:23Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "e77fa182703c71ceba9a80addc4b608bc1c45f40",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T01:29:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of PR #5384 at e77fa182: changes wanted. 4 findings, 1 blocking. 1 (BLOCKING). The pane-end rule can kill live sessions. \u00a74.1 \"When it ends\" (and TD-2932) ends a pane-* cgroup that \"holds no live listed pane's pid\". Neither says the list must have succeeded, or what \"listed\" covers. Tmux.list_panes returns [] on any non-zero list-panes (\"no server\", tmux.py:253-257), which reads as every pane gone. The tick's list is main_panes(naming.PREFIX) (agent_tick.py:504): one pane per session, the lowest window/pane index, ao- names only. So a failure lasting PANE_GONE_GRACE while the server's cgroup is still known, a session the person renames with tmux, or a split placed before the agent's pane (split-window -b) would leave a live pane's pid \"not listed\", and cgroup.kill would end that whole session, interactive ones included, with no way back. Today a bad list only mislabels a record until the next tick. Wanted: end only on a list read that succeeded; weigh every pane of every session, not the prefixed main panes; and, now that the directory name carries the pane pid, never end a cgroup whose named pane process is still running unless tmux reports that pane dead. TD-2932's tests need the failed-list case and the live-but-not-main (or renamed) pane case. 2. Which sessions are ended is not settled for the person's own. \u00a74.1 \"What is left alone\" names only a tools shell (\"the person's own shell, whose leftovers are theirs as a terminal's are\"), and TD-2932 exempts only naming.is_tools. A shell session or an interactive (unattended: false) agent session the person started, and a kind: command run, therefore have a nohup/setsid job killed ten seconds after the pane ends, though the reason given for the tools shell fits them and \u00a79 invariant 5 says no policy kills an interactive session. Say whether they are ended or left; if ended, say why invariant 5 allows it, and say it in the synopsis, which names only \"your own tools shell\" as left alone. 3. The mutation run can test the wrong code. \u00a74.6 and TD-2933 put it in a clone under $SHIFTLEAD_SCRATCH/copies/<name>/ but never say its tests must import the clone's src. The venv is an editable install of another tree (_editable_impl_shiftlead.pth; docs/claude-memory/scratch-worktree-tests-import-main-checkout.md), so without PYTHONPATH=$PWD/src every mutant \"survives\", the second run alone included. The brief's existing PYTHONPATH line speaks of a scratch worktree. Put PYTHONPATH=$PWD/src (and the main venv's interpreter) in \u00a74.6's mutation run and TD-2933's text. 4. \"One test run at a time\" overstates the lock. A session's own precheck.py run holds a suite slot and its inner pytest takes no session lock (\u00a76: not inside a holder), and nothing makes precheck.py take it, so a session can run its precheck beside another test run. \u00a76 \"A session wants two runs at once has none\" and the synopsis \"Two test runs at once from one session ... run one after the other\" should name that exception (or close it). Checked and found as written: the conftest's suite slot and CADENCE_SUITE_SLOT nesting (suite_slot.py), pane_cgroup's present naming and sweep, PANE_GONE_GRACE, the four functions' presence for TD-2934's mutants.",
+   "by": "ao-shiftlead-first-read-td-2871",
+   "to": "design",
+   "head": "e77fa182703c71ceba9a80addc4b608bc1c45f40",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T01:30:26Z",
+    "ended": "2026-12-05T01:33:23Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 744016,
+      "cache_write": 118815,
+      "input": 18,
+      "output": 18416,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8083
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T01:33:23Z"
   }
  ],
  "intent": null,
