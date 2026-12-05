@@ -254,7 +254,8 @@ class AttentionMixin:
         """**A question the work settled closes itself** (§4.10, TD-1469): once a tick, every open `ask` or `steer`
         in the person inbox, orphaned or not — never one the person sent — closes `merged` when the PR it carries
         merged in its repo, else `settled` when the entry its `about` names was archived after it was asked
-        (`mail.work_settles`), `settled_by` the closing PR. Its repo is its stamp, else its orphan stamp's path,
+        (`mail.work_settles`), `settled_by` the closing PR; a look (`shots`) is settled by neither (TD-2533).
+        Its repo is its stamp, else its orphan stamp's path,
         else its sender's live record found by its graph address, else its `team`'s one repo, each named through
         TD-1467's helper (`queue.mail_repo`'s order, TD-1541) against the record's own host's registered checkouts,
         by `(host, root)`; none of them, and it settles nothing. The close sets
