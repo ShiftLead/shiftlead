@@ -2,22 +2,29 @@
  "id": "TD-2932",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2932",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2932",
  "pr": 5445,
- "entered_at": "2026-12-05T10:35:04Z",
+ "entered_at": "2026-12-05T10:39:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "feadc82f640887741cb49f9837431956d0d63560",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T10:35:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at feadc82f6. test_pane_end, test_tmux_unit and test_identity pass (91); findings 1-3 were reproduced with the test Harness. BLOCKING 1: a tmux read that raises does not clear the gone marks. Tmux.run raises TimeoutExpired after 15s, so every_pane or server_pid throws out of _pane_end_pass (agent_panes.py) before marks.clear(); only a None return clears. Three timed-out ticks left the mark, and the first good tick ended the tree. The entry's Fix and design 4.1 say a tick that fails the read clears it, so a list failing past the grace ends nothing. Fix: treat an exception from the read as None (and clear where the tick aborts before the pass, e.g. main_panes raising), with a test that raises rather than returns None. BLOCKING 2: the PR archives TD-2932 as Resolved while its Done when starts 'On kmaster ...' and that live check has not run (PR body and Log say it waits on the promote). No test touches a real cgroup, and no open entry or board item now holds the check (cadence 2.7, 5.1). Keep the entry open with Status saying built, live check once promoted, or record deploy pending where someone will read it. NON-BLOCKING 3: rpc_set_mode's switch to unattended writes ends:true from a thread without re-checking the mode. A switch back to interactive that lands while it reads tmux finds nothing to clear, then the thread writes true on an interactive session; killed before the next tick, its tree is ended (invariant 5). The same window with a kill and restart writes true for the new pane. Fix: read the pid off the loop, then write on the loop only if the same record is still unattended. NON-BLOCKING 4: a failed pane-cgroups.json write is never retried while values are unchanged, because _pane_verdicts_set returns early as memory already matches. After a failed write of a switch to interactive, disk keeps true through good ticks, and a restarted host agent whose pane went meanwhile ends that interactive tree. Fix: keep a dirty flag and rewrite on the next pass.",
+   "by": "ao-shiftlead-review-td-2932",
+   "to": "build",
+   "head": "feadc82f640887741cb49f9837431956d0d63560",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2932",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T10:35:41Z",
+    "ended": "2026-12-05T10:39:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 629916,
+      "cache_write": 106239,
+      "input": 16,
+      "output": 14677,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6977
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T10:39:15Z"
   }
  ],
  "intent": null,
