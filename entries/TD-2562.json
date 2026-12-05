@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2562",
+ "holder": null,
  "branch": "build-td-2562",
  "pr": 5435,
  "entered_at": "2026-12-05T09:43:13Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "d6e94677bd183f7003c3f13b712f0d2be99f0150",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d6e94677bd183f7003c3f13b712f0d2be99f0150",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T09:43:13Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at d6e94677bd183f7003c3f13b712f0d2be99f0150: ready. The src/sessionorc changes do what TD-2562's Done when and design \u00a74.10/\u00a74.9c/\u00a74.5a say: the launch kind is kept on the record and launch record (an older True still reads the tool version); _asker_gone matches by address and stamps build only for a build stage's one-entry lane; _take_records/_forget_remote orphan a node record's questions once, skipping a superseded record, debts kept; Works closes with nothing written, any other answer is one add_decided line, a live check keeps the open line; a node asker's board is the home checkout by roster name or refused in the design's words. cadence/precheck is green on this head. Two findings, neither blocking. (1) Test gap against the Done when: 'moved to another login or restarted keeps its kind' is shown only for Restart (tests/test_tool_version.py); no test drives a login move. Both replay through _read_launch/LAUNCH_KEYS, which the test does show holds stage, so the behaviour is borne out by the code, not by a test. (2) mail.orphan_standing's no-checkout words name the repo by the last part of orphaned.repo (the node path), while the press's refusal (_no_checkout) uses the roster's name or the entry's stamped repo; orphaned.board is '' in both cases so the standing cannot know the name. They agree whenever the name is the checkout's last component (the usual case, and the test's), and differ only for a record with no repo in a subdirectory or a registry name unlike the directory.",
+   "by": "ao-shiftlead-protected-read-td-2562",
+   "to": "merge",
+   "head": "d6e94677bd183f7003c3f13b712f0d2be99f0150",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2562",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T09:44:19Z",
+    "ended": "2026-12-05T09:50:13Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 4190491,
+      "cache_write": 172960,
+      "input": 60,
+      "output": 20945,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.5547
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T09:50:13Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2562": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d6e94677bd183f7003c3f13b712f0d2be99f0150",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
