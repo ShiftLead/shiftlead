@@ -2,17 +2,17 @@
  "id": "TD-2667",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2667",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2667",
  "pr": 5390,
- "entered_at": "2026-12-05T02:25:34Z",
+ "entered_at": "2026-12-05T02:44:05Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -103,6 +103,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T02:25:34Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Review finding addressed at 360e807: reads_docs reads the whole file (design_doc or conftest repo_ledger import, or a way to the checkout plus a docs path a glob could match); the four named files and every listed shape are flagged, false hits excused with reasons; design \u00a76, history and pyproject comment reworded to what it catches. Precheck green.",
+   "by": "ao-shiftlead-build-td-2667",
+   "to": "review",
+   "head": "360e8073d729b0f89be6f6cf5ff78986d298c773",
+   "run": {
+    "session": "ao-shiftlead-build-td-2667",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T02:29:22Z",
+    "ended": "2026-12-05T02:44:05Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1988932,
+      "cache_write": 74781,
+      "input": 50,
+      "output": 15981,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3159
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 120,
+      "output": 24410,
+      "cache_read": 5375691,
+      "cache_write": 93054,
+      "turns": 58,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3082
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T02:44:05Z"
   }
  ],
  "intent": null,
