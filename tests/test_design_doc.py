@@ -268,3 +268,33 @@ def test_td_2544_config_sample_says_it_is_not_built():
     text = section("5")
     marked = "never a built-in seat's or a job's (§4.9d; designed, not built, TD-2624)" in text
     assert marked != _records_carry_login_set(), "§5's teams.<team>.reserve comment: mark it while TD-2624 is open"
+
+
+# TD-1920's design (a person's own step reads *yours to <verb>*, its card *yours*, in indigo) is designed and its
+# builds TD-1951 and TD-1952 are open (TD-2730): while either is in the ledger and not archived, every passage of the
+# design and the glossary that names TD-1920 says *designed, not built* beside it. The build that lands last removes
+# the marks and archives its entry in the same pull request.
+_TD1920_BUILDS = ("TD-1951", "TD-1952")
+
+
+def _td1920_texts():
+    yield from ((p.name, p.read_text(encoding="utf-8")) for p in DIR.glob("*.md"))
+    glossary = DIR.parent / "glossary.md"
+    yield glossary.name, glossary.read_text(encoding="utf-8")
+
+
+def test_td_1920_passages_say_they_are_not_built():
+    open_ = [b for b in _TD1920_BUILDS if (_LEDGER / f"{b}.md").exists()]
+    if not open_:
+        return  # built: the marks are the last builder's to remove
+    unmarked = []
+    for name, raw in _td1920_texts():
+        text = re.sub(r"\s+", " ", raw)
+        for m in re.finditer(r"TD-1920\b", text):
+            near = text[max(0, m.start() - 260) : m.end() + 260]
+            if not re.search(r"[Dd]esigned, not built\*?[,:][^.]*TD-195[12]\b", near):
+                unmarked.append(f"{name}: …{text[max(0, m.start() - 80) : m.end() + 40]}…")
+    assert not unmarked, f"names TD-1920 as built while {', '.join(open_)} is open:\n" + "\n".join(unmarked)
+    lead = re.sub(r"\s+", " ", section("4.4"))
+    at = lead.index("**A person's step reads as theirs, never *ready***")
+    assert all(b in lead[at : at + 300] for b in _TD1920_BUILDS), "the rule's lead names its two builds"
