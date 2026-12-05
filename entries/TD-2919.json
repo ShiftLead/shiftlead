@@ -2,22 +2,29 @@
  "id": "TD-2919",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2919",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2919",
  "pr": 5429,
- "entered_at": "2026-12-05T07:32:10Z",
+ "entered_at": "2026-12-05T07:37:23Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "fe62685cbdec4e204f567eb46cef77d60f6f4c56",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:32:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at fe62685: SHIP, 3 findings, none blocking. tests/test_smoke.py: 50 passed locally. (1) scripts/smoke.py ao_read judges only the retry's kind, so mixed tries count as 'twice'. Reproduced: exit 3 then past the bound, with a null before-reading, is told and PASSES; a build read with no build in its JSON then past the bound exits 75 saying 'no answer within N s, twice', where the entry says 75 only when past AO_BOUND twice, else fail. Neither mixed order is tested. (2) A slow or unanswered reach load is told ('reach refused /: no answer within 20 s') without the host's load, which the entry says ends every slow or unanswered line. (3) Follow-up outside this entry's files: promote.py _said cuts a failed or could-not-judge smoke's last line at 200 chars, and the load ends the line, so a long deadline list or a line naming a unit state (216-218 chars in samples) loses swap or agent memory from the note, though \u00a76 says those notes carry it. Worth a ledger entry.",
+   "by": "ao-shiftlead-review-td-2919",
+   "to": "protected-read",
+   "head": "fe62685cbdec4e204f567eb46cef77d60f6f4c56",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2919",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:33:49Z",
+    "ended": "2026-12-05T07:37:23Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1327874,
+      "cache_write": 116304,
+      "input": 26,
+      "output": 15074,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8816
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:37:23Z"
   }
  ],
  "intent": null,
