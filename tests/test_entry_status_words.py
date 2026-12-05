@@ -69,7 +69,7 @@ def test_the_replacements_name_where_the_ledger_tool_writes():
     assert "the shared entry's **Log** (`ledger.py note`" in read["4.10-messages.md"]
     for name in ("README.md", "4.10-messages.md"):
         assert "| a condition on an entry | the entry's **Why** or **Fix** (" in read[name]
-    assert "its **Done when** saying what to read" in read["grinder-ao-1.md"]
+    assert "its **Done when** saying what to read" in read["builder.md"]
     assert "the designed entry's Log says *Designed*" in read["designer-ao-1.md"]
     assert "the entry's Log saying *Designed* and naming its builds" in read["cloud-design-round.md"]
     assert "the entry's Log (`agent-cadence run ledger.py note`)" in read["design-review-loop-with-sonnet.md"]

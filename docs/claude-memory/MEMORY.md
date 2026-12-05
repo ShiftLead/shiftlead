@@ -3,7 +3,7 @@
 <!-- Index of docs/claude-memory/ — one line per memory, pointers only, never content.
      Format:  - [Title](file.md) — one-line hook
      Group under ## headers by topic as the list grows. -->
-- [Unattended workers run inside ShiftLead](unattended-workers-run-inside-shiftlead.md) — launch TD-grind workers with `ao new --unattended`, briefs in docs/briefs/
+- [Unattended workers run inside ShiftLead](unattended-workers-run-inside-shiftlead.md) — launch one by hand with `ao new --unattended --role grinder --lane TD-n`, roles' files in docs/briefs/
 - [TD-grind mechanics in ShiftLead](shiftlead-td-grind-mechanics.md) — post comments from a file; a review comment after the merge never counts; kill by pid; the ledger habits are cadence §2.5, §2.8, §2.12
 - [Claude Code composer ghost text](claude-code-composer-ghost-text.md) — faint `❯ text` is a suggestion, not an unsubmitted prompt; check `capture-pane -e`
 - [Design goals: effective and non-intrusive](design-goals-effective-non-intrusive.md) — another repo's work is its own sessions' (cadence §3.7); tool wiring in adapters
