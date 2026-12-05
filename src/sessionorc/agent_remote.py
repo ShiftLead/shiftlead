@@ -1202,6 +1202,8 @@ class RemoteMixin:
                 log.warning("link from %s: %s took the name of suspended %s — the mark stands on it", host, rid, old_id)
             if x.get("mail"):
                 self._move_mail(old, new)
+                if old.seat and not new.seat_filled:  # a seat's, as the home's own create carries it (TD-2530)
+                    new.seat_filled = [dict(e) for e in old.seat_filled]
             elif old is held:
                 self._attention_gone(old, "forgotten")
                 self._settle_owed(self._address(old))  # its mail is not carried: nobody left to report (TD-1485)
