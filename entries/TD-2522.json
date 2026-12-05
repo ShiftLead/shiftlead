@@ -2,19 +2,19 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2522",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-05T06:31:03Z",
+ "entered_at": "2026-12-05T06:36:32Z",
  "counts": {
   "design:work-pushed": 10,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "01351d9556742158635a722a90b78c7483709e9d",
+   "head": "c98571ce41f2ad01464119407c60f64aa530310e",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -1254,6 +1254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:31:03Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5081 at c98571ce4. Ship: 7 findings, none blocking. I checked the first read and confirm its five against the code, and add two. F1 (confirmed): 4.9d \"A change of either reaches the seat record\", TD-2530 step 3 and the history line say a tags seat keeps swept and asks entries that are never pruned. agent_tick._fill records a cause only for team, prompt and swept triggers or a tag fill, so a tech lead holds tag entries alone and _tag_cause prunes them; only the sweeper (not a tags seat) keeps swept entries for good. The rule is still needed for the sweeper; the reason given is wrong. F2 (confirmed, and wider than the first read said): the seat_filled carry is put on every held create with keep_mail over a seat record (agent.py, the kept branch of the held create). That one branch also serves a first-shape Start of a held seat (teamrun on_call_gate and its held extras) and the tick rule 8 schedule and work replays of a seat (agent_tick _replay with held for r.seat), so on a home not cut over each of those would inherit the old causes and not fill for them again. No text or test says so: limit the carry to builtin records, or say and test it. F3 (confirmed): 4.5a orphaned row, a node asker with no home checkout: the standing says there is no board, yet the Go with it confirm, on every orphaned row but a build look, still says the default is written on the board; the press is then refused. F4 (confirmed): 4.9b trial \"Who, and how long\" (line 328 at head) still names docs/briefs/grinder-ao-1.md as the repo grinder brief, which TD-2531 step 6 archives without touching this line; the PR body says 4.9b names no archived file. F5 (confirmed): the new 4.9d section and 4.10 \"A look is settled by neither\" read as built and name no build (TD-2530, TD-2531, TD-2533), where the other new paragraphs say built by. F6 (new): TD-2531 writes the designer rule to wait on its look steer and is blocked by TD-2898 as an entry, so it may merge once TD-2898 is merged, not live. A role file is read from the checkout at the launch, so the rule holds from the merge, while the lease held by an open question is stage_read code in the running copy; a design started before the promote and waiting past 12 hours is lost and redone, the failure the fourth read found. TD-2532 gates the same kind of hazard with live events; give TD-2531 one for TD-2898 or say the gap is accepted. F7 (new): the 4.5a orphaned row cites 4.9b \"A look handed to you\", which is a heading of the packaged techlead.md; 4.9b has it under \"Send to reviewer\". Checked and found true: unknown roles key refused (repoconfig), only techlead.md has the context slot, no template names AGENTS.md, role per launch (stage_start ROLE_OF, job, audit), work-pushed needs the entry archived, work_settles has no look exception, closed_at and expired_at as _close_entry writes them, _lapsed and _idle_for as TD-2898 describes, _answer_orphan_one and _board_root read only home checkouts, LAUNCH_KEYS and IDENTITY lack stage, the stage pass reads each session outbox, precheck green at the head.",
+   "by": "ao-shiftlead-second-read-td-2522",
+   "to": "fact-check",
+   "head": "c98571ce41f2ad01464119407c60f64aa530310e",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:31:41Z",
+    "ended": "2026-12-05T06:36:32Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1949479,
+      "cache_write": 160990,
+      "input": 34,
+      "output": 16147,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5149
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 50,
+      "output": 17949,
+      "cache_read": 3456910,
+      "cache_write": 166086,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0839
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:36:32Z"
   }
  ],
  "intent": null,
