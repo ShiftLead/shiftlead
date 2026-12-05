@@ -2,17 +2,17 @@
  "id": "TD-2809",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2809",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2809",
  "pr": 5442,
- "entered_at": "2026-12-05T13:27:56Z",
+ "entered_at": "2026-12-05T13:31:31Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "cef6a3321567b557ca03a3a18383c21540d908bc",
+   "head": "a99e9b81b71364b0327b757502763c00e93119cb",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -302,6 +302,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T13:27:56Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5442 at a99e9b81b: changes wanted. 4 findings, 2 blocking. Read against the UI code at that head; no code was run. 1. BLOCKING. docs/design/4.2-state-feed.md (unreachable is a host's): \"The Queue and a card's page say *the host agent is not answering* from their own re-read.\" They do not. With the agent down the ?part=1 re-read answers queue_part.html / card_part.html with that warn and no #qcounts, and app.js treats that as a failed read (`if (!fresh || !$(\"#qcounts\", fresh)) notLive()`, both pages): the old reading stays and only the bar changes, to \"not live \u2014 last read <age>\" (\"could not read the Queue \u2014 retrying\" on a card page not yet opened). \u00a74.5 screen 12 *A reading that fails is not a reading* says the same, so the new sentence contradicts it. The warn's words show only on a page loaded while the agent is already down. Say what an open page draws (the bar), and what a fresh load draws if wanted. 2. BLOCKING. Same sentence: \"the repo page and Focus show the toast (\u00a74.5 *A reconnect reloads once*)\" for a down host agent. No toast is sent then: fanout.Run.main catches (AgentUnavailable, ConnectionError) and leaves error None, so Stream.end(None) closes the socket with no `error` event (app.py's /events handler passes on AgentUnavailable too). The toast is the `error` event, FAILED \"events stream failed; reconnecting\", for any other failure. For a down agent those two pages draw no banner and no toast from the stream; what changes in the bar is the dot (and Focus's own terminal mark, if you want to name it). \u00a74.5's \"have none, and show the toast\" is about that error event; do not carry it over to this case. 3. Not blocking. \u00a74.5a *the bar's three groups* now says that below 720 px \"the host is left off (its agent down is the down banner there, \u00a74.5)\". The same PR says the Queue, a card's page, the repo page and Focus draw no down banner, and app.css hides #hostchip below 720 px on all of them. Limit the parenthesis to the pages with a banner, and say what the others show on a phone. 4. Not blocking. \u00a74.2 keeps \"A volatile host asleep sorts with idle (grey); a non-volatile host that stops answering sorts right after stalled? (red)\" in the paragraph that is now meant to say what is drawn. An unreachable card is the one grey on either kind of host (app.css .s-unreachable = --ended; \u00a74.5 *Colour*: unreachable \"is one grey\"), and idle is blue. Drop the colour words or say both kinds are grey and differ only in place. The rest checked out: full and compact card contents, the empty flag, the rollup pill, which pages turn the dot, the server-drawn banners, Retry as reload, and the link-drop push that TD-2972's redraw relies on. The synopsis needs no change for 1-4 unless the new wording reaches it.",
+   "by": "ao-shiftlead-first-read-td-2809",
+   "to": "design",
+   "head": "a99e9b81b71364b0327b757502763c00e93119cb",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T13:28:35Z",
+    "ended": "2026-12-05T13:31:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2210994,
+      "cache_write": 153734,
+      "input": 36,
+      "output": 16843,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2257
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 58,
+      "output": 29198,
+      "cache_read": 3413144,
+      "cache_write": 300322,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.176
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T13:31:31Z"
   }
  ],
  "intent": null,
