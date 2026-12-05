@@ -261,7 +261,8 @@ def test_an_ended_director_a_person_holds_is_never_written_again(tmp_path, monke
 
 
 @pytest.mark.unit
-def test_the_pass_graph_with_an_ended_director_on_stale_preferences_asks_the_home(tmp_path, monkeypatch):
+@pytest.mark.parametrize("ended", ["exited", "closed"])  # TD-2699: both ended states are looked for in the snapshot
+def test_the_pass_graph_with_an_ended_director_on_stale_preferences_asks_the_home(tmp_path, monkeypatch, ended):
     from test_director_on_login import ORDER, _org
 
     from sessionorc import teamstore
@@ -271,8 +272,8 @@ def test_the_pass_graph_with_an_ended_director_on_stale_preferences_asks_the_hom
     monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
     org = _org(tmp_path, monkeypatch, {"model": "opus", "logins": ORDER})
     base = {"id": "ao-director", "name": "director", "kind": "interactive", "adapter": "hookstub", "dir": "/d"}
-    old = Session(**base, state="closed", seat={"trigger": "prompt"}, seat_model="opus", login_list=ORDER)
-    home = _Home(_director())
+    old = Session(**base, state=ended, seat={"trigger": "prompt"}, seat_model="opus", login_list=ORDER)
+    home = _Home(_director(ended))
     got = stage_seats.write_director(home, org, {old.id: old})
     assert got == ["director: written again with the person's preferences as they read now"]
     # a live one reads no preferences at all: nothing is asked of the home, and no listing is run
