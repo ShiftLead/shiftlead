@@ -2,25 +2,25 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2662",
+ "stage": "first-read",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-05T03:50:37Z",
+ "entered_at": "2026-12-05T07:16:13Z",
  "counts": {
-  "design:work-pushed": 6,
+  "design:work-pushed": 7,
   "first-read:ship": 2,
   "second-read:changes-wanted": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Carry on",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "5ae38ffb23ebc0883e205a12768a331e3016c3d8",
@@ -774,6 +774,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-05T03:50:37Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-2662",
+   "to": "first-read",
+   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
+   "run": {
+    "session": "ao-shiftlead-design-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:54:35Z",
+    "ended": "2026-12-05T07:16:13Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 3586039,
+      "cache_write": 78081,
+      "input": 90,
+      "output": 12659,
+      "turns": 43,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5954
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 478,
+      "output": 85338,
+      "cache_read": 18760525,
+      "cache_write": 471232,
+      "turns": 221,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.2306
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:16:13Z"
   }
  ],
  "intent": null,
