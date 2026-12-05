@@ -512,6 +512,7 @@ class TickMixin:
             lambda: {sid: self.tmux.capture_tail(sid, COMPOSER_LINES, raw=True) for sid in waiting}
         )
         self._reconcile(panes, tails, snapshot_at)
+        self._log_pass(panes)  # an adopted session's run log (§4.1, TD-2855): detached, never failing the tick
         self._note_tick(snapshot_at)
         self._note_attention(snapshot_at)
         try:
@@ -7118,6 +7119,16 @@ class TickMixin:
                     log.info("pruned attachment upload %s (nothing written for an hour)", f)
             except OSError:
                 continue
+        # an adopted session's run log a stopped attempt left as its `.part` (§4.1, TD-2855): gone once nothing has
+        # written it for an hour, unless an attempt holds it (a copy of the paths in flight, read just before)
+        for f in paths.runs_dir().glob("*.log.part"):
+            try:
+                if f.stat().st_mtime < idle and str(f) not in set(self._log_paths):
+                    if rm.unlink(f):
+                        continue
+                    log.info("pruned run log part %s (nothing written for an hour)", f.name)
+            except OSError:
+                continue
         local = hosts.local_host()
         keep = local.runs_keep_days
         ended = ("exited", "closed")
@@ -7125,17 +7136,23 @@ class TickMixin:
         def id_live_now(rid: str) -> bool:  # a record created since the snapshot (TD-2124): read just before removal
             return any(s.id == rid and s.state not in ended for s in list(self.sessions.values()))
 
-        _prune_drafts(now, keep, live_ids, rm, id_live_now)
-        _prune_runs_by_size(local.runs_keep_mb, live, live_ids, now, id_live_now, rm)
-        if keep <= 0:
-            return
-        cutoff = (now - timedelta(days=keep)).timestamp()
-
-        def log_live_now(path: str) -> bool:  # a record created since the snapshot (TD-2092): read just before removal
+        def log_live_now(path: str) -> bool:
+            """Read just before each removal of a run log, by both rules (§4.1 *The disk sweep never removes a log an
+            attempt is making*, TD-2855): the paths of the adoption attempts in flight first, then the records (one
+            created since the snapshot, TD-2092). In that order: an attempt names its log on its record before it
+            drops the path, so a read in the other order could fall between the two and miss both."""
+            if path in set(self._log_paths):  # replaced whole on the loop, never changed in place: a safe copy
+                return True
             return any(
                 s.state not in ended and path in (s.run_log, str(self._rounds_log(s)))
                 for s in list(self.sessions.values())
             )
+
+        _prune_drafts(now, keep, live_ids, rm, id_live_now)
+        _prune_runs_by_size(local.runs_keep_mb, live, live_ids, now, id_live_now, rm, log_live_now)
+        if keep <= 0:
+            return
+        cutoff = (now - timedelta(days=keep)).timestamp()
 
         for f in paths.runs_dir().glob("*.log"):
             try:
@@ -8198,6 +8215,115 @@ class TickMixin:
                 self.sessions[name] = s
                 self._observe(s, pane, tails.get(name, []), now)
 
+    def _log_pass(self, panes: dict[str, PaneInfo]) -> None:
+        """Give a run log to every record with a pane in this snapshot, `log` true and no `run_log` (design §4.1 *An
+        adopted session has a run log from its adoption*, §9 invariant 3, TD-2855): a session just adopted, one whose
+        attempt failed or whose host agent stopped before its `run_log` was saved, one adopted before the rule. One
+        detached pass at a time (`_log_task`, drained by the tests as `_prune_task` is), each record's attempt held
+        in `_logging` from here to its end, a failed one waiting `LOG_RETRY`."""
+        if self._log_task is not None and not self._log_task.done():
+            return
+        retry = agent_common.LOG_RETRY.total_seconds()
+        mono = time.monotonic()
+        todo: list[tuple[Session, PaneInfo]] = []
+        for sid, pane in panes.items():
+            s = self.sessions.get(sid)
+            if s is None or not s.log or s.run_log or sid in self._starting or sid in self._logging:
+                continue
+            failed = self._log_failed.get(sid)
+            if failed is not None and mono - failed < retry:
+                continue
+            self._logging.add(sid)
+            todo.append((s, pane))
+        if todo:
+            self._log_task = asyncio.create_task(self._log_runs(todo))
+
+    async def _log_runs(self, todo: list[tuple[Session, PaneInfo]]) -> None:
+        for s, pane in todo:
+            try:
+                await self._log_one(s, pane)
+            except Exception:  # noqa: BLE001 — one record's failure (a save, a read) never strands the batch's others
+                self._log_failed[s.id] = time.monotonic()
+                log.exception("%s: the adopted run log's attempt failed: tried again in a minute", s.id)
+            finally:
+                self._logging.discard(s.id)
+
+    async def _log_one(self, s: Session, pane: PaneInfo) -> None:
+        """One record's attempt (§4.1, TD-2855): **found**, the log the host agent's create opened (or an earlier
+        adoption's) that the main pane still pipes to, recorded as it is; else **new**, a log stamped now, its
+        scrollback written whole under the name, piped while the pane lives. Its `run_log` is set only if the record
+        is still the one the attempt was for."""
+        sid = s.id
+        try:
+            found = await asyncio.to_thread(_found_run_log, sid, pane)
+        except OSError:
+            log.debug("reading %s's run logs failed", sid, exc_info=True)
+            return
+        if found is not None:
+            if self.sessions.get(sid) is s and not s.run_log:
+                s.run_log = found
+                self.store.save(s)
+            return
+        path = paths.runs_dir() / f"{sid}-{_log_stamp_now():%Y%m%dT%H%M%SZ}.log"
+        part = path.with_name(path.name + ".part")
+        if os.path.lexists(path) or os.path.lexists(part):
+            return  # a name already there is never written into: a later tick, a later stamp
+        held = {str(path), str(part)}
+        # replaced, never changed in place: the sweep's thread copies it (`_prune_rules`' `log_live_now`)
+        self._log_paths = self._log_paths | held
+        try:
+            made = await asyncio.to_thread(self._seed_run_log, pane, path, part)
+        except Exception:  # noqa: BLE001 — a failed attempt is a log line and a retry, never a failed tick
+            self._log_failed[sid] = time.monotonic()
+            if sid in self._log_told:
+                log.debug("%s: the adopted run log failed again", sid, exc_info=True)
+            else:
+                self._log_told.add(sid)
+                log.exception("%s: the adopted run log failed: tried again in a minute", sid)
+        else:
+            if made and self.sessions.get(sid) is s:
+                s.run_log = str(path)
+                self.store.save(s)
+        finally:
+            self._log_paths = self._log_paths - held  # after `run_log` is set: the sweep's order (§4.1)
+
+    def _seed_run_log(self, pane: PaneInfo, path: Path, part: Path) -> bool:
+        """The new case, off the loop (§4.1, TD-2855): a live pane's pipe closed before any file is made; the
+        scrollback written to `part` (made exclusively), dated to the window's last output and only then linked to
+        the log's name; the live pane piped to it. False where a name is already there (nothing of another's
+        touched); a failure removes the files this attempt made and raises. A dead pane is neither closed nor
+        piped: tmux refuses it."""
+        if pane.piped and not pane.dead:
+            self.tmux.unpipe_pane_id(pane.pane_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            f = open(part, "xb")  # noqa: SIM115 — closed in the block below
+        except FileExistsError:
+            return False
+        made = [part]
+        try:
+            with f:
+                f.write(self.tmux.capture_scrollback(pane.pane_id))
+            if pane.activity:
+                os.utime(part, (pane.activity, pane.activity))  # `last_output` is the window's, not the adoption's
+            try:
+                os.link(part, path)
+            except FileExistsError:
+                part.unlink(missing_ok=True)
+                return False
+            made.append(path)
+            part.unlink()
+            if not pane.dead:
+                self.tmux.pipe_pane_id(pane.pane_id, path)
+        except Exception as e:
+            for m in made:
+                try:
+                    m.unlink(missing_ok=True)
+                except OSError as gone:
+                    log.warning("could not remove %s after a failed run log (%s): %s", m, e, gone)
+            raise
+        return True
+
     def _gone_ending(self, now: datetime) -> dict[str, Any]:
         """The record's `ended` for a tmux session the tick found gone (§4.2, §4.5 row 5 (b), TD-490):
         when it was found, and — on the agent's first tick after a start, the previous run's last
@@ -9186,6 +9312,33 @@ def _run_items(live_ids: set[str] | None) -> dict[str, int]:
     return out
 
 
+def _log_stamp_now() -> datetime:
+    """The stamp an adopted session's new run log takes (§4.1, TD-2855): a function, so a test can freeze it."""
+    return datetime.now(UTC)
+
+
+def _found_run_log(sid: str, pane: PaneInfo) -> str | None:
+    """The found case (§4.1 *An adopted session has a run log from its adoption*, TD-2855): where the main pane pipes,
+    the newest `runs/<sid>-<YYYYmmddTHHMMSSZ>.log` stamped no earlier than its `session_created` less
+    `LOG_STAMP_LEAD`; None otherwise. The id is matched whole: what follows `<sid>-` must parse as a stamp."""
+    if not pane.piped:
+        return None
+    floor = pane.created - agent_common.LOG_STAMP_LEAD.total_seconds()
+    best: tuple[float, str] | None = None
+    lead = sid + "-"
+    for f in paths.runs_dir().glob("*.log"):
+        if not f.name.startswith(lead):
+            continue
+        try:
+            at = datetime.strptime(f.name[len(lead) : -len(".log")], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+        except ValueError:
+            continue
+        t = at.timestamp()
+        if t >= floor and (best is None or t > best[0]):
+            best = (t, str(f))
+    return None if best is None else best[1]
+
+
 def _prune_runs_by_size(
     keep_mb: int,
     live: set[str],
@@ -9193,13 +9346,15 @@ def _prune_runs_by_size(
     now: datetime | None = None,
     still_live: Callable[[str], bool] | None = None,
     rm: _Removal | None = None,
+    log_live: Callable[[str], bool] | None = None,
 ) -> None:
     """Run logs past `runs_keep_mb` (§4.6 *The disk sweep*, TD-1945): while the ended runs' logs and attachment
     folders together exceed it, the oldest go first — a live record's earlier runs among them, a live run's never.
     A base id's rounds log, the promote logs and the draft folders neither count nor go by it. `0` is no bound;
     with `live_ids` None no attachment folder counts, as the age rule sweeps none. The snapshot can go stale while
-    the pass runs (TD-1945 review): an item written after `now` is passed over, and a folder whose record
-    `still_live` reads live again (a list copy, read just before the removal) is kept."""
+    the pass runs (TD-1945 review): an item written after `now` is passed over, a folder whose record
+    `still_live` reads live again (a list copy, read just before the removal) is kept, and so is a log `log_live`
+    reads live just before its removal: one an adoption's attempt is making, or a record since named (TD-2855)."""
     if keep_mb <= 0:
         return
     items: list[tuple[float, int, Path]] = []
@@ -9224,6 +9379,8 @@ def _prune_runs_by_size(
             break
         if p.is_dir() and still_live is not None and still_live(p.name):
             continue  # Resumed since the snapshot
+        if not p.is_dir() and log_live is not None and log_live(str(p)):
+            continue  # an attempt's log, or one a record names since the snapshot
         try:
             dry = (rm or _Removal()).rmtree(p, size) if p.is_dir() else (rm or _Removal()).unlink(p, size)
         except OSError as e:

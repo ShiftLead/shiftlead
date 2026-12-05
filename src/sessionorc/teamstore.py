@@ -205,6 +205,51 @@ def delete(doc: dict[str, Any], team: str, sent: str | None) -> str:
     return f"{team} deleted"
 
 
+def declared_line(names: Iterable[str], declared: Iterable[str]) -> str:
+    """What a repo's ledger writes on its `Fields:` line to declare `names` (§4.4 *The move from one team to two*): the
+    names it already declares first, in their order."""
+    have = [str(d) for d in declared]
+    known = {d.casefold() for d in have}
+    return "Team = " + " | ".join([*have, *(n for n in names if n.casefold() not in known)])
+
+
+def declared_names(repo: str, readings: Mapping[str, Any]) -> list[str] | None:
+    """The team names `repo`'s ledger declares, or None for a ledger not read."""
+    r = next((v for v in readings.values() if isinstance(v, Mapping) and v.get("name") == repo), None)
+    led = (r or {}).get("ledger")
+    if not isinstance(led, Mapping) or "error" in led or "declared_teams" not in led:
+        return None
+    return [str(t) for t in led.get("declared_teams") or ()]
+
+
+def undeclared(team: str, repo: str, teams: Mapping[str, list[str]], readings: Mapping[str, Any]) -> str | None:
+    """The line a repo's ledger still needs while it has two or more teams and does not declare `team` (§4.9d *New
+    team*, TD-2063), or None. A ledger not read marks nothing, as a Start on it passes."""
+    names = teams.get(repo) or []
+    declared = declared_names(repo, readings)
+    if len(names) < 2 or declared is None:
+        return None
+    return None if team.casefold() in {d.casefold() for d in declared} else declared_line(names, declared)
+
+
+def switched_by_repo(doc: Mapping[str, Any]) -> dict[str, list[str]]:
+    """`{repo: its switched teams}`, by name, as `settings.yml` holds them (the host agent reads no `org.yml`)."""
+    teams = doc.get("teams")
+    out: dict[str, list[str]] = {}
+    for n in sorted(teams if isinstance(teams, Mapping) else {}, key=lambda x: str(x).casefold()):
+        if switched(doc, str(n)):
+            out.setdefault(str(_entry(doc, str(n))["repo"]).strip(), []).append(str(n))
+    return out
+
+
+def undeclared_refusal(team: str, repo: str, line: str) -> str:
+    """Start's refusal of an undeclared team (§4.9d *New team*, TD-2670), in the team page's words."""
+    return (
+        f"{team}: undeclared in {repo}'s ledger, so its Start is refused. "
+        f"A pull request to that repo's ledger writes on its Fields: line: {line}"
+    )
+
+
 STARTED_BY = ("person", "schedule")  # who sets the started mark (§4.9d *Started is a mark the home keeps*)
 STOPPED_BY = ("person", "until")  # who clears it: Wind down, or the stop time
 

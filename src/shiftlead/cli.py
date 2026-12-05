@@ -1160,6 +1160,20 @@ def _cannot_run() -> dict[str, str]:
     return out
 
 
+def _org_switched(org: orgmod.Org) -> list[dict[str, Any]]:
+    """`ao org`'s switched teams (design §4.7, §4.9e): each team `settings.yml` holds a `repo` for that no definition
+    gives the org, with its repo and its host, `settings.yml` its source. After the cut-over these are the org's
+    teams, since no repo's `teams:` block is read; read from the file, so the list needs no host agent."""
+    doc = settings_mod.read() or {}
+    held = doc.get("teams") if isinstance(doc.get("teams"), dict) else {}
+    source = str(settings_mod.settings_file())
+    return [
+        {"name": n, "repo": str(held[n]["repo"]).strip(), "host": (held[n].get("host") or None), "source": source}
+        for n in sorted(str(n) for n in held)
+        if n not in org.teams and teamstore.switched(doc, n)
+    ]
+
+
 def cmd_org(args: argparse.Namespace) -> int:
     """`ao org` and `ao org check` (design §4.7, TD-229 slice 6): the org as the clients aggregate
     it — each team with its source file, its repo, the host it lands on and why, a shadowed or
@@ -1206,7 +1220,7 @@ def cmd_org(args: argparse.Namespace) -> int:
                 print(f"warning: {line}")
             n, w = len(got["lacks"]), len(got["warnings"])
             warned = f", {w} warning{'' if w == 1 else 's'}" if w else ""
-            t = len(org.teams)
+            t = len(org.teams) + len(_org_switched(org))
             print(f"{n} lacking{warned}" if n else f"ok: {t} team{'' if t == 1 else 's'}{warned}")
 
         emit(args, got, verdict)
@@ -1221,16 +1235,24 @@ def cmd_org(args: argparse.Namespace) -> int:
         ),
         "notes": notes,
         "cannot_run": _cannot_run(),
+        "switched": _org_switched(org),
     }
 
     def prose() -> None:
-        rows = got["teams"]
-        if not rows:
-            print(f"no team defined in {org.path or 'org.yml'} or any registered checkout's {repoconfig.FILE}")
-        w = max((len(n) for n in [*(r["name"] for r in rows), *got["shadowed"], *got["refused"]]), default=0)
+        rows, switched = got["teams"], got["switched"]
+        if not rows and not switched:
+            if teamstore.first_shape_off():
+                print("no team yet: a team is made on the team page (+ New team)")
+            else:
+                print(f"no team defined in {org.path or 'org.yml'} or any registered checkout's {repoconfig.FILE}")
+        names = [*(r["name"] for r in [*rows, *switched]), *got["shadowed"], *got["refused"]]
+        w = max((len(n) for n in names), default=0)
         for r in rows:
             lands = f"on {r['host']} ({r['why']})" if r["host"] else "lands nowhere"
             print(f"{r['name']:<{w}}  repo: {r['repo']}  project: {r['project']}  {lands}  [{r['source']}]")
+        for r in switched:
+            lands = f"on {r['host']}" if r["host"] else "on the home"
+            print(f"{r['name']:<{w}}  repo: {r['repo']}  {lands}  [{r['source']}]")
         for name, files in got["shadowed"].items():
             for f in files:
                 print(f"{name:<{w}}  shadowed by {org.path.name if org.path else 'org.yml'}  [{f}]")

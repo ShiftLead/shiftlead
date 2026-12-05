@@ -624,3 +624,40 @@ def test_a_resumed_switch_over_lands_a_placed_team_where_the_first_run_did(world
     assert "alpha-grind" in other.unlanded, "an answer kept for another window's journal is not read"
     aside = sm.undo(home, today="2026-11-29")
     assert (aside / "asked.json").is_file() and not sm.asked_file(home).exists()
+
+
+@pytest.mark.parametrize("cut", [True, False])
+def test_ao_org_lists_each_switched_team_and_after_the_cut_over_never_the_first_shape_none_line(
+    world, capsys, monkeypatch, cut
+):
+    """§4.7 `ao org` (TD-2604): a switched team `settings.yml` holds is listed with its repo, its host and the file;
+    `ao org check`'s count takes it in. With no team at all, the cut-over home names the team page, never the repo
+    blocks it no longer reads; before the cut-over the first shape's line stands."""
+    tmp_path, home, org = world
+    monkeypatch.setattr(cli.teamstore, "first_shape_off", lambda: cut)
+    settings = {"teams": {"cm-grind": {"repo": "beta", "host": "devenv"}, "ao-grind": {"repo": "alpha"}, "x": {}}}
+    (home / "settings.yml").write_text(yaml.safe_dump(settings))
+    assert cli.main(["--json", "org"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    src = str(home / "settings.yml")
+    assert got["switched"] == [
+        {"name": "ao-grind", "repo": "alpha", "host": None, "source": src},
+        {"name": "cm-grind", "repo": "beta", "host": "devenv", "source": src},
+    ]
+    assert cli.main(["org"]) == 0
+    out = capsys.readouterr().out
+    lines = {ln.split()[0]: " ".join(ln.split()[1:]) for ln in out.splitlines() if ln.strip()}
+    assert lines["cm-grind"] == f"repo: beta on devenv [{src}]"
+    assert lines["ao-grind"] == f"repo: alpha on the home [{src}]"
+    assert "no team" not in out
+
+    # no definition and no switched team
+    (home / "settings.yml").write_text(yaml.safe_dump({"teams": {}}))
+    (home / "org.yml").write_text(yaml.safe_dump({k: v for k, v in org.items() if k != "teams"}))
+    (tmp_path / "alpha" / ".shiftlead.yml").write_text("{}\n")
+    assert cli.main(["org"]) == 0
+    out = capsys.readouterr().out
+    if cut:
+        assert "no team yet: a team is made on the team page (+ New team)" in out and "no team defined" not in out
+    else:
+        assert "no team defined in" in out

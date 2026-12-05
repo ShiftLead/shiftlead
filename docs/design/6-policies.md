@@ -2630,7 +2630,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       broken build is never promoted over by `auto` until main moves past it.
   - **A smoke that cannot judge** (TD-2513, designed 2026-12-04, not built) exits **75**
     (`SMOKE_NO_VERDICT`, sysexits' *temporary failure*): what it would read was stopped by hand, or what
-    it must read to pass could not be read for a slowness the old build had too, so its result is neither a
+    it must read to pass could not be read, or was not reached in time, for a slowness the old build had
+    too, so its result is neither a
     pass nor a fault of the build (this repo's: *What the host agent not answering means* and *The running
     build is never excused*, below). The home rolls nothing back for it and concludes nothing: the result stands as a
     **failure** in `failed.json`, *smoke could not judge `<sha7>`: <its last line>*, live left where it
@@ -2674,17 +2675,22 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
       does not fire within it — is retried, then judged against the old build:
       - It is tried once more after `RETRY_PAUSE` (15 seconds): one retry a page, across its two loads
-        and both halves. A retry that answers within the bound passes the page, told: *Sessions / slow
+        and both halves. A retry that answers within the bound passes the load, told: *Sessions / slow
         once: answered in 3.1 s on its retry*.
-      - A page past the bound on its retry too is judged against **the reading before the install**
-        (below) of the same route. Where that reading took at least half of `PAGE_BOUND` or got no
-        answer, the old build had the slowness too and rolling back would buy nothing: the page is told
-        and fails nothing, *Sessions / slow, as before the install (23.0 s) — <the host's load>*.
-        Otherwise — the page answered in under half the bound before the install, or no reading was
-        made — it fails: *Sessions /: no answer within 20 s, twice; 0.4 s before the install — <the
-        host's load>*, with *no reading before the install* in place of the time where there is none.
-      - So a build that hangs a page the old build served is still put back, and a host too loaded to
-        serve either build is told so rather than rolled back and back again.
+      - A retry past the bound too, and any later load of the page past it once the retry is spent, is
+        judged against **the reading before the install** (below) of the same route. Where that reading
+        got **no answer within the bound** either, the old build had the slowness too and rolling back
+        would buy nothing: the page is told and fails nothing, *Sessions / slow, as before the install
+        (no answer within 20 s) — <the host's load>*. Otherwise — the old build answered the page within
+        the bound, however slowly, or there is no reading of it — it fails: *Sessions /: no answer within
+        20 s, twice; 12.0 s before the install — <the host's load>*, with *no reading before the install*
+        in place of the time where there is none.
+      - So a build that hangs a page the old build answered within the bound is still put back, and a
+        host too loaded to serve either build is told so rather than rolled back and back again. Accepted:
+        where the old build did not answer a page within the bound either, the smoke cannot tell a slow
+        host from a new build that never answers it, and passes it. That holds too where the one reading
+        before the install met a passing spike, and a hang passed so is read unanswered before the next
+        install and passed again; each such promote's note names the page, which is the person's to act on.
       `PAGE_BOUND` stays the smoke's own 20 seconds, a constant of the script and not a page budget: a
       larger one would hide the fault the smoke is for. The budgets are §4.5 *Page loads*' (TD-805),
       read beside it and told, never failed: a failed smoke puts back what was live, and a slow page is
@@ -2695,11 +2701,18 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       stops the install. Against the copy still live it loads each page of the smoke's once and makes
       each `ao` read once, under the smoke's bounds, prints a line per load to the run's log as the
       smoke does, and writes `{from, at, loads: {<route>: <seconds or null>}, ao: {<command>: <seconds
-      or null>}}` (null: no answer within the bound) to `.smoke-before.json` in the run's tree — the
-      directory the smoke runs in, ignored by git, and made anew for every run (*How it reaches `run`*),
-      so the file never outlives its run. `from` is the run's `SHIFTLEAD_PROMOTE_FROM`. It loads once,
-      not twice, and runs no browser half, to keep the run short on the slow host it is for; it always
-      exits 0. **Where `SHIFTLEAD_PROMOTE_FROM` is empty or equals `SHIFTLEAD_PROMOTE_SHA` there is no
+      or null>}}` to `.smoke-before.json` in the run's tree — the directory the smoke runs in, ignored by
+      git, and made anew for every run (*How it reaches `run`*), so the file never outlives its run. A
+      route or command holds seconds where its load passed the smoke's checks within the bound, or its
+      read exited 0 with JSON within it, and null for **no answer within the bound**, a body still coming
+      at it included. One that failed another way sooner (a connection refused because the old UI is down,
+      another status, a body that does not read, `ao` exiting nonzero, 3 among them, output that is not
+      JSON) is **left out**: there is no reading of it. `from` is the run's `SHIFTLEAD_PROMOTE_FROM`. It loads once,
+      not twice, with no retry, no wait for the port and no browser half, to keep the run short on the
+      slow host it is for; it always exits 0. Each load and read is cut at its bound by the clock, so it
+      takes at most five minutes forty seconds (five pages at `PAGE_BOUND`, four reads at `AO_BOUND`) of
+      the run's `PROMOTE_BOUND`, leaving over fourteen for the install, and keeps no deadline of its own.
+      **Where `SHIFTLEAD_PROMOTE_FROM` is empty or equals `SHIFTLEAD_PROMOTE_SHA` there is no
       reading before the install**: the copy live may be the build under test, as in a press on a live
       build that no run finished at or that a failure blocks (*A copy installed by hand*; the press after
       a smoke that could not judge, or after one whose rollback could not start), and a build compared with
@@ -2709,19 +2722,22 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       the install*, and a slow page then fails as it did before this. A rollback's `run` is main's head's
       (*How it reaches `run`*), so a rollback to a commit older than this runs `--before` in the old tree,
       whose `smoke.py` refuses the flag: the `;` goes on to the install, and that tree's own smoke reads no
-      file. A browser load that never fires is judged against the same route's HTTP reading.
+      file. A browser load that never fires is judged against the same route's HTTP reading, so it is
+      told only where that got no answer within the bound.
     - **An `ao` read that does not answer** — past `AO_BOUND`, or exit 3, the host agent not answering
       (§4.7) — is retried once after `RETRY_PAUSE`, as a page is. Past the bound on its retry too, it is
-      judged as a page is, against the same read's reading before the install, half of `AO_BOUND` the
-      mark. Exit 3 on its retry too is judged by the units (*What the host agent not answering means*, below). Any other nonzero exit, and output
-      that is not JSON, fails at once.
+      judged as a page is, against the same read's reading before the install: told only where that got
+      no answer within `AO_BOUND` either. Exit 3 on its retry too is never told: the units are read
+      (*What the host agent not answering means*, below), a unit stopped by hand making it exit 75, and
+      otherwise it fails, both units active with the agent not answering its socket included. Any other
+      nonzero exit, and output that is not JSON, fails at once.
     - **The running build is never excused** (TD-2513, designed, not built). Where `SHIFTLEAD_PROMOTE_SHA`
       is set, the smoke makes its `ao service status --json` read and the build check (TD-1041) first, once
       the port answers and before any page, so the deadline never leaves it unreached. The read is retried
       as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
       gives none when the agent does not answer it. A build read is judged at once, another or none failing
       as before. A read that gives no JSON is never told and passed over: where any other read would be told
-      (past `AO_BOUND` twice, slow before the install too) the smoke exits 75, *smoke could not judge:
+      (past `AO_BOUND` twice, unanswered before the install too) the smoke exits 75, *smoke could not judge:
       running build unknown — <the read's words> — <the host's load>*, and otherwise it fails as any read
       does, its line naming the running build unknown. So a run that installed and then failed its restart,
       the old units serving and slow, is never passed or tagged.
@@ -2746,10 +2762,12 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     - **The smoke's own deadline.** Retries lengthen a smoke on a slow host, and one past `SMOKE_BOUND`
       is killed and fails, a rollback following. So the script keeps `DEADLINE`, eight minutes from its
       start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
-      started, and the browser half's own timeout is cut to what is left. What it did not reach is named,
-      *not reached by the deadline: Queue, Settings, the browser half* — told where a slow page the old
-      build also had was told (what was not reached waited on the slow host), and the failure otherwise.
-      The build check, made first, is never among them.
+      started, and the browser half's own timeout is cut to what is left. What it did not reach (a page
+      whose retry could not start, and a browser half cut short, among them) is named, and is never
+      passed unchecked: where a slow page the old build also had was told, the smoke **cannot judge** and
+      exits 75, *smoke could not judge: not reached by the deadline: Queue, Settings, the browser half —
+      <the host's load>*, and otherwise it fails with the same words. The build check, made first, is
+      never among them.
     - Where `settings.yml` has a `reach:`, it loads the Sessions page and the Queue once more through
       `reach.url`, the route the person uses. Those loads are told and fail nothing: whether the
       home's own request carries an identity the route allows is the route's business, not the
@@ -2853,6 +2871,15 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   what main actually holds. It is also the one run of the whole suite on a docs-only change: a PR whose every file matches a glob
   of `docs/cadence.toml`'s `[precheck-paths]` is prechecked by that table's narrower command (`pdm run test-docs`, the host-log
   validation, the ledger check and lint; TD-1483), so its `cadence/precheck` green says those passed, not the suite.
+  `test-docs` holds every test that reads a file those globs match, `docs/synopses/*` among them, and
+  `tests/test_docs_list.py` keeps the list from drifting by reading each test file's text: it fails one that imports
+  `design_doc` or a conftest helper that reads the checkout's docs, or that has a way to the checkout (its own
+  `__file__`; a conftest constant, imported by name or read as `conftest.X`; `Path.cwd()`, `os.getcwd()`, or a docs path
+  handed straight to `Path`, `open`, `os.listdir`, `os.walk` or `glob`) and names a docs path a glob could match, each
+  docs literal read on its own as well as joined to the pieces after it, and is neither in the list nor excused there
+  with its reason (TD-2667). A test that reaches the docs only through code under
+  `src/`, or through a path it builds with no docs literal, is beyond that reading: an audit of the suite finds it and
+  it joins the list by hand.
   - **When.** On the readings' pass, for a repo whose block has `promote:` and which sets `precheck`
     (read as below), `auto` on or off — the row offers the press with the verdict beside it, so the
     verdict is wanted either way — when live is not main's head, the reading's `precheck` is `absent` (a status read of

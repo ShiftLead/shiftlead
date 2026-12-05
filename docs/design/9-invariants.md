@@ -6,7 +6,7 @@
 3. Every session has a run log. One shiftlead starts has it from its first byte; one the tick
    adopts has it from its adoption, opened with the scrollback tmux still holds, unless its pane
    still pipes to a log shiftlead opened for it, which it keeps (§4.1 *An adopted session has a run
-   log from its adoption*; *designed, not built*, TD-2855: today an adopted record has none). Until
+   log from its adoption*). Until
    the tick has given an adopted session its log, and while that tick's capture or pipe fails, it
    has none, and a failed attempt leaves no file; the tick tries again a minute later. The one exception is a Tools page's tools shell
    (§4.2b), which has none: a sign-in prints an account's email, links and codes.

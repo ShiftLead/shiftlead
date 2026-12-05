@@ -357,7 +357,9 @@ def test_skill_prints_the_rules(capsys):
     # it stays skimmable. Raised from 120 to 125 on 2026-09-20 (TD-079 step 3) for the outcome
     # rule — a command no session is told to run is half-shipped, which is this test's own
     # argument. Raise it only for a rule a session cannot work without, and compress first.
-    assert out.count("\n") <= 125
+    # Raised to 129 on 2026-12-04 (TD-2668) for how a stage's, audit's or job's session ends its run:
+    # following the skill alone, it was told an ending (`restart`) the home refuses it.
+    assert out.count("\n") <= 129
 
 
 def test_grant_revoke_and_the_caller(subprocess_agent, tmp_path, capsys, monkeypatch):
