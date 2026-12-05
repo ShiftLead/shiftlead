@@ -5,24 +5,25 @@
  "object": "5376",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5376",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "design-td-2513",
  "pr": 5376,
- "entered_at": "2026-12-05T05:27:57Z",
+ "entered_at": "2026-12-05T05:31:36Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "ad49f0e8b16918cf1c367088ba7a8f22cd24db62",
+   "head": "0ddc12885dd508856987df1da091fc76dc867073",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -88,6 +89,15 @@
    "to": "review",
    "head": "0ddc12885dd508856987df1da091fc76dc867073",
    "at": "2026-12-05T05:27:57Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Review of #5376 at 0ddc12885: ready. 5 findings, none blocking. Read by refs against TD-2513's Done when, \u00a76, scripts/smoke.py, promote.py, cli.py and service.py; no code run. The third review's six findings are answered in the text. 1. Host load can be cut off the failure. \u00a76 *The host's load* says the failed and rolled-back notes carry it because they carry the smoke's last line, but promote._judge_smoke reads that line through _said's 200-character cap, and neither build raises it. The load sits at the end: a deadline line naming Settings, three ao reads and the browser half is about 200 characters, a longer unreached list about 220, and a build-unknown line with 'units not read: ...' over 240. Raise the cap in TD-2918, with a test, or put the load first. 2. The deadline case does not always wait for the person. The synopsis says a build so slow that the check runs out of time 'waits for you', and \u00a76 *The smoke's own deadline* says it 'stands as a failure for the person'. With auto on, the next merge clears it, and that run's --before reads the unjudged build: a hung page the first smoke never reached reads null, so the next smoke excuses it and can tag the build. Say so in both places. 3. The browser half has no reading of its own. A load event that misses 20 s twice on a loaded host rolls back whenever the HTML alone answered before the install, though the old build's browser load was never measured. \u00a76 states the rule; the synopsis's 'rules out rolling a build back for slowness the old build also had' claims more than that. 4. Only --before is said to cut each load at its bound by the clock. smoke.fetch's urlopen timeout is per socket operation and total > bound is checked after the read, so a trickling body can run past PAGE_BOUND and DEADLINE into the SMOKE_BOUND kill, which rolls back. Say every load is cut by the clock, and add a trickling-body case to TD-2919's tests. 5. The PR body is stale: it still says a page the old build was 'slow there too' is told and fails only where the old build served it fast; the head's rule excuses only no answer within the bound. Its test counts are the first head's.",
+   "by": "ao-shiftlead-review-job-pr-5376",
+   "to": "protected-read",
+   "head": "0ddc12885dd508856987df1da091fc76dc867073",
+   "at": "2026-12-05T05:31:36Z"
   }
  ],
  "closed_at": null
