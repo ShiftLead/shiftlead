@@ -30,7 +30,7 @@ from shiftlead.stage_end import destination
 from shiftlead.stage_job_end import _stage, _where
 from shiftlead.stage_job_start import job_stage
 from shiftlead.stage_make import Made
-from shiftlead.stage_merge import _STAMP, NO_READING_FOR, SESSION_ROWS, Gate, Land
+from shiftlead.stage_merge import _STAMP, NO_READING_FOR, SESSION_ROWS, Gate, Head, Land, head_again
 from shiftlead.stagerecord import StageStore, _now
 
 Line = Callable[[Mapping[str, Any], str], str | None]  # `JobReach.line`: the home's plain board line, its id or None
@@ -156,11 +156,13 @@ def run(
     now: datetime | None = None,
     *,
     shut: bool = False,
+    reread: Head | None = None,
 ) -> Made:
     """Run the gate on the job's head and take the one way it ended. `head_now` is its pull request's head as the
     pass read it (None: not read), and `doc` the flow of the job's team. `shut`: the pass read its pull request merged
     or closed, so no gate runs and the record stays `merging` until Reconcile reads its object gone (TD-2579), the
-    hour's bound of no reading sending it to the person should that never come."""
+    hour's bound of no reading sending it to the person should that never come. A `head_now` that is not the
+    record's is read again by its number (`reread`, `head_again`, TD-2772) before it refuses the merge."""
     at = now or datetime.now(UTC)
     with store.locked():
         record = store.job(key)
@@ -178,7 +180,11 @@ def run(
     if not head_now:
         return unread("the pull request's head was not read")
     if head_now != head:
-        return _refused(store, key, head, doc, f"the head is {head_now[:12]}, not the one the job pushed", line)
+        head_now = head_again(reread, int(pr), head_now)
+        if not head_now:
+            return unread("the pull request's head was not read again after the record's")
+        if head_now != head:
+            return _refused(store, key, head, doc, f"the head is {head_now[:12]}, not the one the job pushed", line)
     try:
         got = gate(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a gate that cannot run is no reading, whatever it raised

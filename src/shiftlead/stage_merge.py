@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, sync
+from sessionorc import cadence, reports, sync
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_end import TRY_AGAIN, _answers, _apply, _stage_or_none, destination
 from shiftlead.stage_make import Made, _ask, _back
@@ -42,6 +42,32 @@ _STAMP = "%Y-%m-%dT%H:%M:%SZ"
 
 Gate = Callable[[int, str], Mapping[str, Any] | None]  # `cadence.check`'s `{verdict, failed}`, or None for no reading
 Land = Callable[[int, str], str | None]  # merges that pull request at that head: None, or why it did not
+Head = Callable[[int], str | None]  # that pull request's head read by its number now: None, not read open (TD-2772)
+
+
+def head_of(root: Path | str) -> Head:
+    """The repo's `Head`: a pull request read by its number (`reports.pr_state_row`), its head where it reads open."""
+
+    def head(pr: int) -> str | None:
+        row = reports.pr_state_row(root, pr)
+        if not isinstance(row, Mapping) or row.get("state") != "open":
+            return None
+        return str(row.get("head") or "") or None
+
+    return head
+
+
+def head_again(reread: Head | None, pr: int, read: str) -> str | None:
+    """The head a merge compares with its record's, when the pass read `read` and that is not the record's: the pull
+    request read again by its number now (TD-2772). The pass's reading may predate a push that the stage's end saw
+    after it was taken, so a differing head refuses only once read after the record. None: it could not be read open
+    again, so the merge has no reading this pass. With no `reread`, the pass's own."""
+    if reread is None:
+        return read
+    try:
+        return reread(pr)
+    except Exception:  # noqa: BLE001 — a read that cannot run is no reading, whatever it raised
+        return None
 
 
 def gate_and_land(root: Path | str) -> tuple[Gate, Land]:
@@ -184,8 +210,10 @@ def run(
     gate: Gate,
     land: Land,
     now: datetime | None = None,
+    reread: Head | None = None,
 ) -> Made:
-    """Run the gate on the record's head and take the one way it ended."""
+    """Run the gate on the record's head and take the one way it ended. A head the pass read that is not the record's
+    is read again by its number (`reread`, `head_again`) before it refuses the merge."""
     at = now or datetime.now(UTC)
     with store.locked():
         record = store.entry(tid)
@@ -201,7 +229,12 @@ def run(
     if not s.head:
         return unread("the pull request's head was not read")
     if s.head != head:
-        return _refused(store, tid, head, s, doc, person, f"the head is {s.head[:12]}, not the one the verdict read")
+        now_head = head_again(reread, int(pr), s.head)
+        if not now_head:
+            return unread("the pull request's head was not read again after the record's")
+        if now_head != head:
+            why = f"the head is {now_head[:12]}, not the one the verdict read"
+            return _refused(store, tid, head, s, doc, person, why)
     try:
         got = gate(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a gate that cannot run is no reading, whatever it raised

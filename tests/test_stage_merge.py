@@ -15,8 +15,10 @@ from conftest import pinned_script
 from shiftlead import stage_merge
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_end import TRY_AGAIN
+from shiftlead.stage_fetch import rows_of, with_merging
 from shiftlead.stage_make import make
 from shiftlead.stage_merge import MERGING, NO_READING_FOR, gate_and_land, run
+from shiftlead.stage_read import forge_on
 from shiftlead.stagerecord import StageStore, new_record
 
 TID = "TD-7"
@@ -63,13 +65,15 @@ def put(store: StageStore, stage: str = "review", **over: Any) -> None:
     store.put_entry({**new_record(TID, "f", stage), "pr": 4, "waits": "merging", "merging": merging, **over}, "test")
 
 
-def go(store: StageStore, got: Any, s: Reading = READ, land: Any = None, now: datetime = NOW) -> Any:
+def go(
+    store: StageStore, got: Any, s: Reading = READ, land: Any = None, now: datetime = NOW, reread: Any = None
+) -> Any:
     landed: list[tuple[int, str]] = []
 
     def default(pr: int, head: str) -> None:
         landed.append((pr, head))
 
-    made = run(store, TID, MERGING, s, FLOW, "paul", lambda _p, _h: got, land or default, now)
+    made = run(store, TID, MERGING, s, FLOW, "paul", lambda _p, _h: got, land or default, now, reread)
     return made, landed
 
 
@@ -192,6 +196,75 @@ def test_a_moved_head_is_refused_without_running_the_gate(store):
     s = Reading(pr_state="open", head="b" * 40)
     made = run(store, TID, MERGING, s, FLOW, "paul", lambda p, _h: ran.append(p), lambda _p, _h: None, NOW)
     assert made.made and not ran and store.entry(TID)["stage"] == "build"
+
+
+def test_a_reading_older_than_the_push_is_read_again_and_the_pushed_head_merges(store):
+    """TD-2772: the build pushed its fix at HEAD and ended its stage there; the kept reading, taken before the push,
+    still shows the pull request at the old head. The pass's read by number gives the reading HEAD, so the merge
+    runs at HEAD instead of being refused back to build."""
+    put(store)
+    old = "c" * 40
+    row = {"number": 4, "state": "open", "head": old}
+    kept = {"open": [row], "recent": [dict(row)]}
+    records = list(store.entries().values())
+    prs, _ = with_merging(kept, records, lambda n: {"number": n, "state": "open", "head": HEAD}, lambda: False)
+    forge = forge_on(TID, 4, rows_of(prs, [4], lambda _n: None))
+    made, landed = go(store, {"verdict": "pass", "failed": []}, Reading(pr_state=forge.pr_state, head=forge.head))
+    assert made.made and landed == [(4, HEAD)]
+    assert store.entry(TID)["stage"] == "review" and not store.entry(TID).get("counts")
+
+
+def test_a_record_turned_merging_after_the_pass_read_is_read_again_and_merges_at_its_head(store):
+    """TD-2772: the record turns `merging` at HEAD after `with_merging` ran (a stage end on its own thread, or the
+    teams before it in the pass), so no read by number was made for it and the reading still shows the old head. The
+    merge reads the pull request again by its number before refusing, and the gate runs and the merge lands at HEAD."""
+    old = "c" * 40
+    row = {"number": 4, "state": "open", "head": old}
+    kept = {"open": [row], "recent": [dict(row)]}
+    put(store, waits=None, merging=None)  # still at review when the pass read its pull requests
+
+    def unread(_n: int) -> Any:
+        raise AssertionError("no record waits merging yet, so nothing is read by its number")
+
+    prs, _ = with_merging(kept, list(store.entries().values()), unread, lambda: False)
+    put(store)  # the stage's end lands: merging at HEAD
+    forge = forge_on(TID, 4, rows_of(prs, [4], lambda _n: None))
+    assert forge.head == old
+    asked: list[int] = []
+    gated: list[tuple[int, str]] = []
+
+    def again(n: int) -> str:
+        asked.append(n)
+        return HEAD
+
+    def gate(pr: int, head: str) -> Any:
+        gated.append((pr, head))
+        return {"verdict": "pass", "failed": []}
+
+    landed: list[tuple[int, str]] = []
+    s = Reading(pr_state=forge.pr_state, head=forge.head)
+    made = run(store, TID, MERGING, s, FLOW, "paul", gate, lambda p, h: landed.append((p, h)), NOW, again)
+    assert made.made and asked == [4] and gated == [(4, HEAD)] and landed == [(4, HEAD)]
+    assert store.entry(TID)["stage"] == "review" and not store.entry(TID).get("counts")
+
+
+def test_a_head_read_again_that_still_differs_is_refused_by_that_head(store):
+    put(store)
+    made, landed = go(store, {"verdict": "pass"}, Reading(pr_state="open", head="c" * 40), reread=lambda _n: "d" * 40)
+    r = store.entry(TID)
+    assert made.made and not landed and r["stage"] == "build"
+    assert r["history"][-1]["reason"] == f"the head is {'d' * 12}, not the one the verdict read"
+
+
+@pytest.mark.parametrize("again", [lambda _n: None, lambda _n: 1 / 0], ids=["not-open", "raises"])
+def test_a_head_that_cannot_be_read_again_is_no_reading(store, again):
+    """A differing head whose pull request cannot be read open again refuses nothing: the merge has no reading this
+    pass, and the record stays `merging` for the next."""
+    put(store)
+    made, landed = go(store, {"verdict": "pass"}, Reading(pr_state="open", head="c" * 40), reread=again)
+    r = store.entry(TID)
+    assert not made.made and not landed
+    assert r["waits"] == "merging" and r["merging"]["unread_since"] and not r.get("counts")
 
 
 @pytest.mark.parametrize("row", ["reach", "person"])

@@ -60,6 +60,7 @@ class Reach:
     # an offer's second look (§4.9c act 5): what moved of the flow pick, the flow as read now, the team's started mark
     # and the entry `tid` in the ledger since the pass read them, or None; None reads nothing
     look: Callable[[str], str | None] | None = None
+    head: stage_merge.Head | None = None  # a merge's pull request read again by its number (TD-2772); None reads none
 
 
 def reach_for(
@@ -69,10 +70,12 @@ def reach_for(
     doc: dict[str, Any],
     gate: stage_merge.Gate,
     land: stage_merge.Land,
+    head: stage_merge.Head | None = None,
     **where: Any,
 ) -> Reach:
     """A `Reach` through the host agent's `call`. `where` is `stage_start.launch`'s placing of the session (`host`,
-    `here`, `place`, `flow_dir`, `files`). The team's started mark is read at each start."""
+    `here`, `place`, `flow_dir`, `files`); `head` reads a merge's pull request again by its number (TD-2772). The
+    team's started mark is read at each start."""
 
     def start(key: str, work: Work) -> str | None:
         got = stage_start.launch(org, team, doc, key, work, **where)
@@ -82,6 +85,7 @@ def reach_for(
     return Reach(
         gate=gate,
         land=land,
+        head=head,
         start=start,
         claim=lambda holder, tid: stage_start.claim(call, holder, tid),
         end=lambda holder: stage_start.end(call, holder),
@@ -111,7 +115,7 @@ def _make(
 ) -> Made:
     doc = dict(f.doc)
     if act == stage_merge.MERGING:
-        return stage_merge.run(store, f.tid, act, s, doc, f.person, reach.gate, reach.land, f.now)
+        return stage_merge.run(store, f.tid, act, s, doc, f.person, reach.gate, reach.land, f.now, reach.head)
     if act.name == "offer":
         version = _version(f, doc, reach)
         look = reach.look
