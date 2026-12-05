@@ -3249,9 +3249,10 @@ teams:
   else: at the reset the schedule sets the started mark of a team that is **not started** and either
   **has no `stopped` record** (it was never started: a switched team has no launch records to replay,
   and its flow and briefs are read at each session's start, so nothing is invented by starting it) or
-  whose **`stopped.by` is the stop time**; it leaves alone a team that is started and one whose
-  `stopped.by` is the person, which waits for the person's Start. Either way the reset counts as
-  fired. A kill or a person's Close is never undone, as rule 1 says. With
+  whose **`stopped.by` is the stop time**; it leaves alone a team that is started, one whose
+  `stopped.by` is the person, which waits for the person's Start, and one whose repo the home reads as
+  unserved (§5 *The seams*; §4.9d *A team whose repo is unserved is not started*, TD-2671), logged with the
+  lack. Either way the reset counts as fired. A kill or a person's Close is never undone, as rule 1 says. With
   the ledger still empty each member runs once, declares `none`, and the team winds down again. The
   team card says it (§4.5a *starts* note); `ao schedule` (§4.7) and the Settings page's **schedule**
   field set and clear it (the field's shape is §4.5a *Settings page: Teams*; TD-1346). A rule on a **metered** profile (§4.2a) waits on that profile's own spend reading, which has no account to fall back on and is kept only while some session — anyone's — runs under that profile, so with none running a wound-down team's rule has no reset to wait for and fires nothing; the field offers no such profile. A start time for one session is **Start time**,
@@ -3278,7 +3279,7 @@ teams:
   **The stop time writes `stopped: {at, by}` only when it clears a set mark**: an instant that passes on
   a team that is not started is spent and writes nothing, so it never overwrites a stop the person made;
   a Start, the person's or the schedule's, deletes `stopped`. **Who may start a stopped team** is the
-  person, always, and the schedule by the one rule *Schedule* gives (*After the cut-over*, above). A stop
+  person, always but while its repo reads unserved (§4.9d), and the schedule by the one rule *Schedule* gives (*After the cut-over*, above). A stop
   time is one instant and is spent once it has passed: a Start after it is not stopped by it again
   (§4.9d *Start and Wind down*). **Rule 8's start for work and
   `teams.<team>.on_work` are the first shape's and go at the cut-over**: a started format-3 team holds
