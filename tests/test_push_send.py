@@ -454,6 +454,52 @@ def test_the_child_pushes_each_payload_to_each_device_and_prints_no_secret(monke
     assert raw not in out and EP1 not in out and EP2 not in out
 
 
+_JOB = {"sub": "https://home.example.ts.net", "payloads": [{"body": "x", "path": "/inbox", "tag": "t1"}],
+        "devices": [{"id": "a", "endpoint": EP1, "keys": KEYS}]}  # fmt: skip
+
+
+def _as_the_home_starts_it(monkeypatch) -> list:
+    """`notify --push` with the job on stdin, as the home runs the child (TD-2674), in a config that also holds
+    Telegram's token and chat; returns the list Telegram's send would append to."""
+    import io
+
+    told: list = []
+    monkeypatch.setattr(notify, "send", lambda text, token, chat: told.append(text))
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "tok")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "chat")
+    monkeypatch.setattr(sys, "argv", ["notify", "--push"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(_JOB)))
+    return told
+
+
+def test_main_with_push_and_no_key_prints_the_key_line_and_never_reaches_telegram(monkeypatch, capsys):
+    told = _as_the_home_starts_it(monkeypatch)
+    monkeypatch.delenv("VAPID_PRIVATE_KEY", raising=False)
+    assert notify.main() == 0
+    assert [json.loads(x) for x in capsys.readouterr().out.splitlines()] == [{"key": "no key"}]
+    assert told == []
+
+
+def test_main_with_push_sends_the_job_read_from_stdin_and_never_reaches_telegram(monkeypatch, capsys):
+    pytest.importorskip("pywebpush")
+    told = _as_the_home_starts_it(monkeypatch)
+    raw, _, public = _pair()
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", raw)
+    posts = []
+
+    def post(device, data, key, sub):
+        posts.append((device["id"], json.loads(data)["tag"], sub))
+        return 201
+
+    monkeypatch.setattr(notify, "_post", post)
+    assert notify.main() == 0
+    out = capsys.readouterr().out
+    assert [json.loads(x) for x in out.splitlines()] == [
+        {"key": "key", "public_key": public}, {"device": "a", "i": 0, "status": 201}]  # fmt: skip
+    assert posts == [("a", "t1", "https://home.example.ts.net")]
+    assert told == [] and raw not in out and EP1 not in out
+
+
 def test_the_child_refuses_an_endpoint_that_resolves_inward(monkeypatch):
     pytest.importorskip("pywebpush")
     import socket
