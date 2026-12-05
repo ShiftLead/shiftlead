@@ -6,28 +6,15 @@
  "holder": null,
  "branch": "design-td-2513",
  "pr": 5376,
- "entered_at": "2026-12-04T23:27:21Z",
+ "entered_at": "2026-12-05T04:05:35Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Back to Design": "design",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "da309e51a4fa",
-  "ask": "Design ended as other, what next?",
-  "context": "Design PR #5376 is pushed and open (docs and ledger only: \u00a76 The smoke, builds TD-2918, TD-2919, far-reaching). Its precheck ran three times at 19d72d0 and each run failed a single different unrelated flaky test under host load ~15: test_doorbell ring-again (TD-2916), test_doorbell rings-only-where-it-may (TD-2916), test_not_clear closed-passer (TD-1991's flake); 11923 passed each time. Needs a precheck re-run on a quieter host, then the review stages.",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-05T00:26:37Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Back to Design",
  "verdicts": {},
  "history": [
   {
@@ -66,6 +53,15 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T00:26:37Z"
+  },
+  {
+   "from": "design",
+   "outcome": "answer",
+   "reason": "Back to Design",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-05T04:05:35Z"
   }
  ],
  "intent": null,
@@ -74,5 +70,7 @@
   "ao-shiftlead-design-td-2513": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
