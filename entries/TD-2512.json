@@ -2,16 +2,17 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2512",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-05T04:58:34Z",
+ "entered_at": "2026-12-05T05:08:04Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "2cec9214c236ff4a9044df75aed3fcd60f3aea74",
+   "head": "e5dc6d14af6244de7e0658fc7ecc78e9e3c781d2",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T04:58:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read of #5325 at e5dc6d14af6244de7e0658fc7ecc78e9e3c781d2: changes wanted. 6 findings, 1 blocking. The earlier reads' other points read as answered. Design and ledger diff checked against the code. I ran 40 doc-reading test files: one failure, test_a_switched_team_no_file_defines_takes_its_running_settings, which also fails on the merge base. 1 (blocking) A wait still drops for a start that no pass read, the single-entry case the last read raised (its finding 3). \u00a74.9 \"A wait ends on a pass\" says an entry's step with no reading (Step.read false) \"ends no wait it did not see\". The same paragraph's rule drops a ref when its \"scope [is] read in full with no step naming it held\", and team:<t> is read in full when TeamPass.read is true. In stage_pass.team_pass, a Step(tid, read=False) (facts_on gives None, it raises, or reading_on gives None) leaves TeamPass.read True. So by TD-2886's definition of settled and TD-2887's merge, that held ref drops, the row can end, and `since` resets. TD-2887's own list of kept refs (\"an entry's step with no reading\") contradicts this. The same holds for a JobStep(read=False) inside a seat whose rows were read, and for an AuditStep(read=False) (holder's node unread) inside a returned audit sweep. Wanted: RepoPass names the refs whose own step had no reading and a scope never settles them, plus a test for one unread entry, job and audit inside an otherwise read scope. The listed tests cover only an unread team and a failed job pass. 2 (not blocking) The new-entry sweep reads the records again (TD-2886: \"records read again under the lock in the second\"), and nothing says its targets exclude entries that had an open record when the pass began. Today targets() is computed once from one snapshot. A record the open sweep closes with its entry still open (check-merged) would be turned to again as a new entry in the same pass, judged on the pass's older entries reading, which may not yet show the new Blocked by. The second look only checks that the entry is open. Say the new sweep skips every entry the open sweep turned to, and test it. 3 (not blocking) A held audit Offer again is counted twice. stage_size.audits_held already counts the run, which still has its holder, and TD-2886 says an audit step marked room \"takes take_audit\" (a made offer-again takes nothing today: take_audit is for `start` only). With most 2, one lost audit held for room and a second audit due, the second reads no team room and is not listed as held, though both would run given room. Take only for a start. 4 (not blocking) \u00a74.9 says \"a repo's pass makes at most one refused create a host\", but the freed offer-again bypasses room_out. stage_job_make calls reach.end on every offer-again, including a holder lost long ago whose end frees nothing, so TD-2886's \"having ended the old holder, pass freed=True\" sends a further create each time. Pass freed only where a live holder was ended, or correct the sentence. 5 (not blocking) \"room_out holds a start only after its name and login are read, so a start given up for want of a usable login is never held\" is not true of a node launch. stage_start.on_node reads only the cannot-run mark and an empty list; the node picks the login inside create. After one refusal on a node, a start with no usable login there is listed as waiting for room. Qualify the claim for nodes. 6 (not blocking) The PR body still says the Inbox row is \"ended when a returned pass holds nothing back there\", and its answers section repeats \"a wait ends on a returned pass\". Waits now end ref by ref and scope by scope.",
+   "by": "ao-shiftlead-first-read-td-2512",
+   "to": "design",
+   "head": "e5dc6d14af6244de7e0658fc7ecc78e9e3c781d2",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T04:59:20Z",
+    "ended": "2026-12-05T05:08:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2447341,
+      "cache_write": 204336,
+      "input": 36,
+      "output": 23590,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5428
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 134,
+      "output": 81677,
+      "cache_read": 8607486,
+      "cache_write": 687089,
+      "turns": 67,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.2869
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T05:08:04Z"
   }
  ],
  "intent": null,
