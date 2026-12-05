@@ -2,17 +2,18 @@
  "id": "TD-2813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2813",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td-2813-design",
  "pr": 5444,
- "entered_at": "2026-12-05T13:47:44Z",
+ "entered_at": "2026-12-05T13:51:02Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4e3bf2c8c04689910a2a20703fd6762659062622",
+   "head": "b349a30dd68ee301210ade7579bfd57cccc28618",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T13:47:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #5444 at b349a30dd. Ready: the earlier two reads' findings are answered and the claims I checked against the code hold (launch record keys, _replay, the home's node launch record, _start_context_of, the three adapters' readings, grind-ask in the window's before/ copy). Three non-blocking findings, for the build or a later touch. 1) A node whose agent predates TD-2973 drops the new create parameter (agent_link.py _drop_unknown only logs it at the node) and launches an ask or all stage skipping every prompt; a machine node is never re-provisioned by the home, a behind container node only after a grace (4.4a). Neither 4.9e, TD-2973 nor the synopsis ('never comes back skipping, on a node too') says so; the home could refuse or end a node launch whose returned record lacks the word. 2) Which launch paths pass the word is thin: audits build their own StageLaunch in stage_audit_start.py, absent from TD-2973's Location, and no listed test launches an audit with prompts, though Done when covers audits; a job's review-stage session (stage_job_start.review_launch) is a flow stage's session, but 4.2a's 'a built-in set's seat and job write none' can be read to exclude it, and TD-2973 names only the stage and audit passes. 3) The synopsis does not say who gets an asked prompt: written rules, then the director or prompts seat, then the person, and on Gemini CLI or Grok Build it waits at the terminal (4.9c) - a choice the person would weigh.",
+   "by": "ao-shiftlead-first-read-td-2813",
+   "to": "second-read",
+   "head": "b349a30dd68ee301210ade7579bfd57cccc28618",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T13:48:07Z",
+    "ended": "2026-12-05T13:51:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1914984,
+      "cache_write": 132260,
+      "input": 34,
+      "output": 12330,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0354
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 60,
+      "output": 34430,
+      "cache_read": 3427278,
+      "cache_write": 303539,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.244
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T13:51:02Z"
   }
  ],
  "intent": null,
