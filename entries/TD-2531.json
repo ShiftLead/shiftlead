@@ -2,17 +2,17 @@
  "id": "TD-2531",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2531",
+ "stage": "review",
+ "holder": null,
  "branch": "td2531-role-briefs",
  "pr": 5439,
- "entered_at": "2026-12-05T09:23:58Z",
+ "entered_at": "2026-12-05T10:01:55Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -103,6 +103,55 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T09:23:58Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Review findings 1-4 dealt with at f5897cb: auditor.md says which pull requests a run counts (previous base from the state branch's run-record history up to the told base; offer-again same range; first run the 24h before its base); builder.md's look line says the running copy closes the look (TD-2533 on main, not live), and a hand-launched builder's ending; README points hand launches at With no stage held; ledger notes on TD-2487, TD-2859, TD-2871, TD-2435, TD-292 name the new files. Precheck green (first run hit the TD-1218 flake).",
+   "by": "ao-shiftlead-build-td-2531",
+   "to": "review",
+   "head": "f5897cb0cfa7b21161dabbfede2d906471e417f2",
+   "run": {
+    "session": "ao-shiftlead-build-td-2531",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T09:26:40Z",
+    "ended": "2026-12-05T10:01:55Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2935847,
+      "cache_write": 74107,
+      "input": 76,
+      "output": 9964,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3796
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 154,
+      "output": 31351,
+      "cache_read": 9216787,
+      "cache_write": 132805,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5334
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T10:01:55Z"
   }
  ],
  "intent": null,
