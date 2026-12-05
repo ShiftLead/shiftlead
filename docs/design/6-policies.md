@@ -491,7 +491,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      seat, due or not — `_seat_pass`'s returns in its own order: (a) a record that is not a supervised,
      unattended seat, a superseded one or a suspended one, and (b) one its flow sat out, each clearing any
      `stop_held` it finds and keeping its own words; the write comes after them and before (c) the return
-     for a node seat whose link is down, which keeps the mark as it keeps its other marks — writes **`stop_held: {at, by, team}`** on its record while it holds (home-owned,
+     for a node seat whose link is down, which keeps the mark as it keeps its other marks — writes **`stop_held: {at, by, team}`** on its record while it holds (after the cut-over also `by: unserved` with `lack`, a started team's seat while its repo reads unserved, §4.9d *A team whose repo is unserved is not started*; home-owned,
      `by` and `at` the helper's, `at` the last end it read, rewritten when either changes, pushed to a node's
      seat as its other home-owned marks are) and clears it once it does not; the send never reads the mark but the helper itself, over the graph's
      records of the seat's team, so the first sender after a Stop is told too and none is told of a hold a
