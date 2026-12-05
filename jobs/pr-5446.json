@@ -5,19 +5,26 @@
  "object": "5446",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5446",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-1218/first-prompt-flake",
  "pr": 5446,
- "entered_at": "2026-12-05T10:46:19Z",
+ "entered_at": "2026-12-05T10:47:52Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0e7d8b4a446a3cbe9ce3c0aaa8ae91c5c49c4d49",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "0e7d8b4a446a3cbe9ce3c0aaa8ae91c5c49c4d49",
    "at": "2026-12-05T10:46:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read 0e7d8b4a. Diff drops TD-1218's event gate and logs the lift, nothing else. Re-ran the host-log check (since 2026-11-06): passed, count 2, evidence witnessed/w-20261205T062601Z-c278. That record is #5330's red precheck on 94293eaf9232, and the same sha passed at 06:51, so a flake and not a break. origin/main still carries the gate; ledger check at head 0 errors; cadence/precheck success.",
+   "by": "ao-shiftlead-review-job-pr-5446",
+   "to": "protected-read",
+   "head": "0e7d8b4a446a3cbe9ce3c0aaa8ae91c5c49c4d49",
+   "at": "2026-12-05T10:47:52Z"
   }
  ],
  "closed_at": null
