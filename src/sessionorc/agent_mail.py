@@ -2903,10 +2903,15 @@ class MailMixin:
                 # a node's asker's board is the home's checkout of its repo, named at each read and never stored, so
                 # a checkout registered later is named at the next (§4.10, TD-2562): "" where the home holds none
                 boards: dict[str, str] = {}
+                # a build stage's look whose entry is a live check keeps the open line's road, so its standing is
+                # that road's (§4.10 *A live check's look keeps the road above*, TD-2562): read here, never stored
+                live: set[str] = set()
                 for e in held:
                     if isinstance(e.orphaned, dict) and e.open and self._node_asker(e.orphaned):
                         name, root = await self._orphan_board(e.orphaned, e.repo)
                         boards[e.id] = name if root else ""
+                    if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
+                        live.add(e.id)
                 return {
                     "id": PERSON,
                     "entries": [
@@ -2927,7 +2932,17 @@ class MailMixin:
                                 and not e.outcome
                                 else {}
                             ),
-                            **({"orphaned": {**(e.orphaned or {}), "board": boards[e.id]}} if e.id in boards else {}),
+                            **(
+                                {
+                                    "orphaned": {
+                                        **(e.orphaned or {}),
+                                        **({"board": boards[e.id]} if e.id in boards else {}),
+                                        **({"live_check": True} if e.id in live else {}),
+                                    }
+                                }
+                                if e.id in boards or e.id in live
+                                else {}
+                            ),
                         }
                         for e in held
                     ],

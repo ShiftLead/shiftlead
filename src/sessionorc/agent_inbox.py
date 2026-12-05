@@ -1093,33 +1093,61 @@ class InboxMixin:
         label = name or str(o.get("repo") or "").rstrip("/").rsplit("/", 1)[-1] or "its repo"
         return f"{label} on {self._node_asker(o)} has no checkout on this host"
 
-    async def _answer_orphan_one(self, e: MailEntry, answer: str, reason: str, picked: int | None) -> dict[str, Any]:
+    async def _orphan_repo(self, e: MailEntry) -> tuple[str, str]:
+        """The checkout an orphaned question's answer is written in (§4.10 *Where the person's answer goes while it is
+        orphaned*): `(path, "")`, its asker's repo, a node's asker's being the home's checkout of it by name (TD-2562);
+        `("", words)` where there is none, `words` the press's refusal."""
         o = dict(e.orphaned or {})
-        repo, ref = str(o.get("repo") or ""), str(o.get("ref") or e.about or "")
-        # a build stage's look (§4.10 *A build stage's look is read by a job*, TD-2562): Works closes it, before any
-        # board is asked for; any other answer is a decided line a job takes, unless the entry is a live check
-        build = bool(e.shots) and bool(o.get("build"))
-        if build and mail.is_works(e.default if reason == "go_with_it" else answer):
-            got = self._orphan_works(e, reason, picked)
-            await self._push_changes()
-            return got
+        repo = str(o.get("repo") or "")
         if not repo:
-            raise RpcError(
+            return "", (
                 f"{e.id}'s asker had no repo, so there is no board to write your answer on: Delete declines it "
                 "(design §4.10)"
             )
         if self._node_asker(o):  # a node's path is not the home's: its checkout here, by name (TD-2562)
             name, home_root = await self._orphan_board(o, e.repo)
             if not home_root:
-                raise RpcError(
+                return "", (
                     f"{self._no_checkout(o, name)}, so there is no board to write your answer on: register one here, "
                     "or Delete declines it (design §4.10)"
                 )
             repo = home_root
+        return repo, ""
+
+    async def _orphan_live_check(self, e: MailEntry) -> bool:
+        """Whether an orphaned build stage's look is a **live check's** (§4.10 *A live check's look keeps the road
+        above*, TD-2562): its repo's reading shows its reference open with `Kind: live-check`. A look with no repo,
+        a repo the home cannot read, and any other question, are none."""
+        o = dict(e.orphaned or {})
+        if not (e.shots and o.get("build")):
+            return False
+        repo, _ = await self._orphan_repo(e)
+        if not repo:
+            return False
+        try:
+            root, _ = self._board_root(str(Path(repo) / workorders.board_rel(repo)))
+        except RpcError:
+            return False
+        return self._live_check(str(root), str(o.get("ref") or e.about or ""))
+
+    async def _answer_orphan_one(self, e: MailEntry, answer: str, reason: str, picked: int | None) -> dict[str, Any]:
+        o = dict(e.orphaned or {})
+        ref = str(o.get("ref") or e.about or "")
+        # a build stage's look (§4.10 *A build stage's look is read by a job*, TD-2562): Works closes it, before any
+        # board is asked for; any other answer is a decided line a job takes. A live check's look keeps the open
+        # line's road whatever the answer, since its own `decide` item moves it
+        build = bool(e.shots) and bool(o.get("build")) and not await self._orphan_live_check(e)
+        if build and mail.is_works(e.default if reason == "go_with_it" else answer):
+            got = self._orphan_works(e, reason, picked)
+            await self._push_changes()
+            return got
+        repo, refused = await self._orphan_repo(e)
+        if refused:
+            raise RpcError(refused)
         root, board = self._board_root(str(Path(repo) / workorders.board_rel(repo)))
         first = " ".join(e.text.strip().split("\n\n", 1)[0].split())
         today = datetime.now().date().isoformat()
-        if build and not self._live_check(str(root), ref):
+        if build:
             return await self._orphan_decided(e, answer, reason, picked, root, board, first, ref, today)
         try:
             done = await asyncio.to_thread(

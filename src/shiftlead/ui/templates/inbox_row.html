@@ -765,9 +765,11 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <button class="btn sm ghost" data-act="unmail" data-id="person" data-msg="{{ e.id }}" data-confirm="Delete this question? That declines it: nothing is written, and there is nobody to tell.">Delete</button>
   {%- endif %}
 </div>
-{#- on a card its answer bar (TD-1842): no Open, its asker gone; Delete behind its ⋯ -#}
-{%- if whole %}{% set right %}{% call qrow.dots(['Delete']) %}
+{#- on a card its answer bar (TD-1842): no Open, its asker gone; Delete behind its ⋯, and Send to reviewer on a look
+    `ask` as on any look (TD-2562) -#}
+{%- if whole %}{% set right %}{% call qrow.dots(['Delete'] + (['Send to reviewer'] if e.review_seat else [])) %}
   <button role="menuitem" type="button" data-act="unmail" data-id="person" data-msg="{{ e.id }}" data-confirm="Delete this question? That declines it: nothing is written, and there is nobody to tell.">Delete</button>
+  {%- if e.review_seat %}<button role="menuitem" type="button" data-act="hand_look" data-id="person" data-msg="{{ e.id }}" data-team="{{ e.team or '' }}" data-name="{{ e.review_name }}" title="hand this look to {{ e.review_name }}, {{ e.team }}'s techlead, to read: it is set aside until the seat reports, and comes back with its reading above the answers">Send to reviewer</button>{% endif %}
   {%- endcall %}{% endset %}{{ bar(answer_row(e, 'mail', orphan_confirm(e) if e.kind == 'steer' else ''), right) }}{% endif %}
 {%- endmacro %}
 

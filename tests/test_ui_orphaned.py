@@ -260,3 +260,45 @@ def test_an_orphaned_look_ask_draws_send_to_reviewer_with_a_switched_teams_tech_
     steer = build_look("m-13", "steer", default="Works")
     look_review(steer, "ao-tl", "techlead-ao-grind", {})
     assert "review_seat" not in steer  # a steer is not handed (as on any look)
+
+
+@pytest.mark.unit
+def test_an_orphaned_look_on_a_card_has_send_to_reviewer_behind_its_dots():
+    """TD-2562 (§4.5a *Inbox row: orphaned question*, **Send to reviewer** *as on any look*): on the Queue and a card's
+    page the orphaned look `ask` is drawn whole, its answer bar's ⋯ holding Delete and Send to reviewer, as the
+    ordinary `ask`'s does; one with no seat holds Delete alone."""
+    import re
+
+    from test_queue_item_shape import card
+
+    def dots(html):
+        return re.findall(r'class="qdotsbtn"[^>]*aria-label="the team\'s controls: ([^"]*)"', html)
+
+    e = build_look(answers=["Works", "Not right: <what>"])
+    e["standing"] = mail.orphan_standing(e, [], NOW)
+    bare = card(e, "decide")
+    assert dots(bare) == ["Delete"] and 'data-act="hand_look"' not in bare
+    html = card({**e, "review_seat": "ao-tl", "review_name": "techlead-ao-grind", "team": "ao-grind"}, "decide")
+    assert dots(html) == ["Delete, Send to reviewer"]
+    menu = html.split('class="qdotsbtn"', 1)[1]
+    assert 'role="menuitem" type="button" data-act="hand_look"' in menu and 'data-name="techlead-ao-grind"' in menu
+
+
+@pytest.mark.unit
+def test_a_live_checks_orphaned_look_keeps_the_open_lines_standing():
+    """TD-2562 (§4.10 *A live check's look keeps the road above*): a build stage's look whose entry the person inbox's
+    read marks `live_check` names its holders and the board as any orphaned row does, and its steer's clock and
+    **Go with it**'s confirm are the open line's, never *Works closes it* or *then its default stands*."""
+    fleet = [rec("ao-a", "grinder-ao-2", "working", claim("TD-149"))]
+    e = build_look("m-20", "steer", default="Works", bound=iso(NOW + timedelta(minutes=21)))
+    e["orphaned"] = {**e["orphaned"], "live_check": True}
+    st = mail.orphan_standing(e, fleet, NOW)
+    assert "build" not in st and st["holders"] == [{"id": "ao-a", "name": "grinder-ao-2"}]
+    assert st["text"] == (
+        "its session was closed — grinder-ao-2 holds TD-149: your answer reaches it, and agentorc's board"
+    )
+    e["standing"], e["left"] = st, "21m"
+    html = rows("steering", [e])
+    assert "21m left, then it waits on you" in html and "then its default stands" not in html
+    assert "Works closes it" not in html
+    assert 'data-confirm="Go with it? Its default is written on the board as your answer, and sent to whoever' in html

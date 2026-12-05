@@ -2631,7 +2631,10 @@ async def test_an_orphaned_build_looks_other_answer_is_one_decided_line_a_job_ta
 async def test_an_orphaned_look_of_another_kind_or_a_live_check_keeps_the_open_lines_road(agent, repo, tmp_path):
     """TD-2562: the build road is a build stage's one-entry lane's look alone — a design stage's look, a build
     session's look about another entry than its lane, and a build's question with no shots are stamped without
-    `build`; and a build look whose entry the repo reads as a live check takes the open line's road, as before."""
+    `build`; and a build look whose entry the repo reads as a live check takes the open line's road, as before, its
+    *Works* too, and its standing is that road's."""
+    from sessionorc import mail
+
     _registry(tmp_path, repo)
     async with LocalClient() as me:
         _, d = await _look(me, repo, stage="design", kind="ask", name="d")
@@ -2654,15 +2657,47 @@ async def test_an_orphaned_look_of_another_kind_or_a_live_check_keeps_the_open_l
         # a design's look answered Not right: an open line, not a decided one
         got = await me.call("msg", text="Not right: x", kind="reply", reply_to=d["id"])
         assert origin_item(repo, got["key"]).decided is None
-        # a live check's look keeps the open line too
-        q, _ = await _look(me, repo, kind="ask", name="lc")
-        agent._repos[str(repo)] = {
-            **(agent._repos.get(str(repo)) or {}),
-            "name": repo.name,
-            "ledger": {"entries": [{"id": "TD-149", "kind": "live-check"}]},
-        }
+
+        # a live check's look keeps the open line too (§4.10 *A live check's look keeps the road above*), *Works*
+        # among its answers: each way of answering Works writes the open line and mails the entry's holder, and the
+        # person inbox's read marks it `live_check`, so its standing is the open line's, naming the holder
+        def live():  # the repo's reading, set again before each read: a session's create or close reads it anew
+            agent._repos[str(repo)] = {
+                **(agent._repos.get(str(repo)) or {}),
+                "name": repo.name,
+                "ledger": {"entries": [{"id": "TD-149", "kind": "live-check"}]},
+            }
+
+        h = (await me.call("create", name="holder", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc"]))[
+            "id"
+        ]
+        async with LocalClient(caller=h) as s:
+            await s.call("progress", id=h, ref="TD-149")
+        q, _ = await _look(me, repo, kind="ask", name="lc", answers=["Works", "Not right: <what>."])
+        live()
         got = await me.call("msg", text="Not right: y", kind="reply", reply_to=q)
         assert origin_item(repo, got["key"]).decided is None
+        suggested, _ = await _look(me, repo, kind="ask", name="lc2", answers=["Works", "Not right: <what>."])
+        live()
+        read = [e for e in (await me.call("inbox"))["entries"] if e["id"] == suggested][0]
+        assert read["orphaned"]["live_check"] is True and read["orphaned"]["build"] is True
+        st = mail.orphan_standing(read, await me.call("list"), datetime.now(UTC))
+        assert "build" not in st and [x["id"] for x in st["holders"]] == [h] and "Works closes it" not in st["text"]
+        word, _ = await _look(me, repo, kind="ask", name="lc3")
+        steer, _ = await _look(me, repo, kind="steer", default="Works", name="lc4")
+        for press, kw in (
+            ("msg", {"text": "Works", "kind": "reply", "reply_to": suggested, "answer": 0}),
+            ("msg", {"text": "works.", "kind": "reply", "reply_to": word}),
+            ("inbox_go_with_it", {"msg": steer}),
+        ):
+            live()
+            got = await me.call(press, **kw)
+            assert "works" not in got and got["sent"] == [h] and got["note"].startswith("written on the board")
+            it = origin_item(repo, got["key"])
+            assert it.decided is None and it.context == "TD-149"
+        notes = [x for x in (await me.call("inbox", id=h))["entries"] if x["from"] == "person"]
+        assert len(notes) == 4 and all(x["about"] == "TD-149" for x in notes)  # the Not right above, and three Works
+        await me.call("kill", id=h)
 
 
 async def test_a_nodes_orphan_is_answered_on_the_homes_checkout_of_its_repo_or_refused_without_one(

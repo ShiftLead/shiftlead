@@ -1237,7 +1237,9 @@ def orphan_standing(e: Mapping[str, Any], records: Iterable[Mapping[str, Any]], 
     A node's asker (TD-2562) names the home's checkout of its repo, `orphaned.board`, which the person inbox's read
     adds, never the last part of its node path; where that is "" the home holds no checkout, and the standing says so.
     **A build stage's look** (`orphaned.build` on a look, §4.10 *A build stage's look is read by a job*) names no
-    holder: *Works* closes it, and any other answer goes on the board for a session to pick up; `build` is then True."""
+    holder: *Works* closes it, and any other answer goes on the board for a session to pick up; `build` is then True.
+    One whose entry is a live check (`orphaned.live_check`, which the person inbox's read adds) keeps the open line's
+    road and its standing (§4.10 *A live check's look keeps the road above*)."""
     o = e.get("orphaned")
     if not isinstance(o, Mapping):
         return None
@@ -1251,7 +1253,7 @@ def orphan_standing(e: Mapping[str, Any], records: Iterable[Mapping[str, Any]], 
         if not board and repo:
             lacks = f"{last} on {o.get('host') or 'its node'} has no checkout on this host"
     went = f"its session {ORPHAN_HOW.get(str(o.get('how') or ''), 'is gone')}"
-    if o.get("build") and e.get("shots"):
+    if o.get("build") and e.get("shots") and not o.get("live_check"):
         if board:
             text = "its session has ended: Works closes it, and any other answer goes on "
             text += f"{board}, where a session picks it up"
