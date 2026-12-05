@@ -2,22 +2,29 @@
  "id": "TD-2728",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2728",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2728",
  "pr": 5423,
- "entered_at": "2026-12-05T05:44:59Z",
+ "entered_at": "2026-12-05T05:48:04Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ed036e6a6220a551e8c4a8d8e8d0370c1704ccaa",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T05:44:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ed036e6a6: ready. Each road TD-2605 added to \u00a74.10 carries a designed-not-built mark, checked against the code; tests/test_design_doc.py passes at head, and its 5 new cases fail on main's \u00a74.10. Non-blocking (1): the carry mark and the bullet's lead describe only an emptied record saved before the receiver; at one id (rpc_create's keep-mail, scheduled-start or same-id resume) the code instead saves the new record with no mail over the holder's file before _move_mail. Non-blocking (2): the builds' ledger notes and the test cover each road's mark, but nothing tells the first build to land to narrow the lead's 'today each road saves ... no road reads a leftover', the section's '(a move: designed, not built)' or the lists in the lead and 'What this does not do'; they would overstate what is unbuilt.",
+   "by": "ao-shiftlead-review-td-2728",
+   "to": "protected-read",
+   "head": "ed036e6a6220a551e8c4a8d8e8d0370c1704ccaa",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2728",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T05:46:17Z",
+    "ended": "2026-12-05T05:48:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 553878,
+      "cache_write": 114492,
+      "input": 14,
+      "output": 7802,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6468
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T05:48:04Z"
   }
  ],
  "intent": null,
