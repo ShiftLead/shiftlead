@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import fcntl
 import glob
 import json
 import os
@@ -484,15 +485,125 @@ def _take_suite_slot(config: pytest.Config) -> None:
                 say(f"suite slot: took slot {slot.n} after waiting {slot.waited:.0f}s")
 
 
+RUN_LOCK = ".test-run.lock"  # in the session's scratch (design §6 *A session runs one test run at a time*, TD-2871)
+RUN_LOCK_POLL = 5.0  # seconds between looks while another run of the session holds it
+RUN_LOCK_SAY_EVERY = 60.0  # a waiting line each minute
+RUN_LOCK_ARGV = 200  # the holder's command line, cut to this many characters
+
+
+def _proc_start(pid: int) -> int | None:
+    """Field 22 of `/proc/<pid>/stat`, as the suite slots read it: with the pid it names one process."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+        return int(stat.rsplit(")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _in_live_holder() -> bool:
+    """True when `CADENCE_SUITE_SLOT` names a live holder, read as the suite slot module reads it; without the
+    module, its `<n>:<pid>:<start>` naming a live process."""
+    v = os.environ.get("CADENCE_SUITE_SLOT", "")
+    if not v:
+        return False
+    mod = _suite_slot_module()
+    if mod is not None:
+        return bool(mod.nested())
+    try:
+        _n, pid, start = v.split(":")
+        return _proc_start(int(pid)) == int(start)
+    except ValueError:
+        return False
+
+
+def _age(start: int) -> str:
+    """How long ago a process of this field-22 start began, as `3m`."""
+    try:
+        up = float(Path("/proc/uptime").read_text().split()[0])
+        secs = up - start / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return "?"
+    return f"{int(max(0.0, secs) // 60)}m"
+
+
+def _run_lock_holder(path: Path) -> str:
+    """The holder named in the lock file, read without the lock, while its pid and start are a live process's."""
+    try:
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        pid, start = rec["pid"], rec["start"]
+    except (OSError, ValueError, TypeError, KeyError):
+        return "another run"
+    if not (isinstance(pid, int) and isinstance(start, int) and _proc_start(pid) == start):
+        return "another run"
+    return f"pid {pid}, {_age(start)} ({rec.get('argv') or '?'})"
+
+
+def _take_run_lock(config: pytest.Config, sleep: Callable[[float], None] = time.sleep) -> None:
+    """A session's test runs go one at a time, whatever their size (design §6 *Suites at once*, *A session runs one
+    test run at a time*, TD-2871): a run as a session's (`SHIFTLEAD_SESSION` and `SHIFTLEAD_SCRATCH` set, not inside a
+    test, not inside a live suite slot holder) takes an exclusive `flock` on the scratch's `.test-run.lock`, waiting
+    while another run of the session holds it, and holds it by its open file until its process ends."""
+    scratch = os.environ.get("SHIFTLEAD_SCRATCH")
+    if not (os.environ.get("SHIFTLEAD_SESSION") and scratch) or os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    if _in_live_holder():
+        return
+    rep = config.pluginmanager.get_plugin("terminalreporter")
+
+    def say(line: str) -> None:
+        if rep is not None:
+            rep.write_line(line)
+            rep.flush()  # a waiting line is read while the run waits, its output a file's or a pipe's
+        else:
+            print(line, file=sys.stderr, flush=True)
+
+    path = Path(scratch) / RUN_LOCK
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    except OSError as e:
+        say(f"test run lock: cannot use {path} ({e}) — this run is uncounted")
+        return
+    t0 = time.monotonic()
+    said = None
+    try:
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                pass
+            now = time.monotonic()
+            if said is None or now - said >= RUN_LOCK_SAY_EVERY:
+                said = now
+                say(
+                    f"waiting for this session's other test run: {_run_lock_holder(path)}, "
+                    f"{int((now - t0) // 60)}m so far — a session runs one test run at a time"
+                )
+            sleep(RUN_LOCK_POLL)
+        me = os.getpid()
+        rec = {"pid": me, "start": _proc_start(me), "argv": " ".join(sys.argv)[:RUN_LOCK_ARGV]}
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, json.dumps(rec).encode(), 0)
+    except OSError as e:
+        os.close(fd)
+        say(f"test run lock: cannot lock {path} ({e}) — this run is uncounted")
+        return
+    config._run_lock_fd = fd  # held, by its open file, until this process ends
+    if said is not None:
+        say(f"test run lock: taken after waiting {time.monotonic() - t0:.0f}s")
+
+
 @pytest.hookimpl(tryfirst=True)  # before xdist starts its workers, which inherit the template's variable
 def pytest_sessionstart(session: pytest.Session) -> None:
     """The dead runs' sweep (TD-2028), in the xdist controller alone (a worker's base temp is inside the
     controller's run), from the controller's own base temp,
-    over every seat's scratch where it lies in one (TD-2032). The run's small `git init` template too (TD-2098), set in
+    over every seat's scratch where it lies in one (TD-2032). Before it, in the controller, the session's run lock and
+    then a suite slot (TD-2871, TD-2590). The run's small `git init` template too (TD-2098), set in
     `os.environ` so subprocess agents, clones and the adopt scripts get it. And in every process, the temp `HOME`
     (TD-2446), here rather than in a fixture because collection imports modules that read `~` once."""
     factory = getattr(session.config, "_tmp_path_factory", None)
     if not os.environ.get("PYTEST_XDIST_WORKER") and factory is not None:
+        _take_run_lock(session.config)  # the session's lock first, then the slot (TD-2871)
         _take_suite_slot(session.config)  # with the real HOME, before the temp one hides the real slots
         os.environ["CADENCE_SUITE_DIR"] = str(factory.getbasetemp() / "suites")
     if factory is not None:
