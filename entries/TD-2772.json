@@ -2,17 +2,18 @@
  "id": "TD-2772",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2772",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2772",
  "pr": 5459,
- "entered_at": "2026-12-05T13:57:58Z",
+ "entered_at": "2026-12-05T14:04:59Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "2d016353cd911732f2796aa586abb0a2178216b3",
+   "head": "9ee27da81d35ec3a8fd0b0486e09966db43ea642",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T13:57:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 9ee27da: the entry and job merges re-read a differing head after the record, precheck green. Two non-blocking findings: (1) no test covers the entry path's wiring stage_pass.reach_for -> Reach.head -> _make -> stage_merge.run (src/shiftlead/stage_pass.py): with both removed, all 1433 tests in tests/test_stage*.py pass, so the re-read could silently stop for entries; test_stage_tick only checks that reach_for is given head. (2) nit: the new log lines in docs/ledger/TD-2916.md and docs/ledger/archive/TD-2772.md carry the date twice (2026-12-05: 2026-12-05:).",
+   "by": "ao-shiftlead-review-td-2772",
+   "to": "protected-read",
+   "head": "9ee27da81d35ec3a8fd0b0486e09966db43ea642",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2772",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T13:59:12Z",
+    "ended": "2026-12-05T14:04:59Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 610891,
+      "cache_write": 112724,
+      "input": 14,
+      "output": 7636,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6495
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 9755,
+      "cache_read": 1175259,
+      "cache_write": 113619,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7871
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T14:04:59Z"
   }
  ],
  "intent": null,
