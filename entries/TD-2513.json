@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 0,
- "waits": null,
+ "waits": "parts",
  "blocked": null,
  "answers": null,
  "asked": null,
