@@ -453,8 +453,10 @@ def run_ended(s: Session, caller: Any, restart: Any, at: str) -> dict[str, Any] 
 FILES_MAX = 16
 FILE_CAP = 256 * 1024
 # The home's nightly tarball of its store (§4.4a "When the home is lost", step 4b.3): what goes in,
-# relative to SHIFTLEAD_HOME — the org's records and the files that say what the org is — and how
-# many days are kept. Nothing else: never a node's `env`, a token, a run log or a socket.
+# relative to SHIFTLEAD_HOME — the org's records, the files that say what the org is, the home's `host`
+# record, and what the person wrote at the home but a node's `env` and a registry `hosts.yml` names
+# (TD-2865) — and how many days are kept. Nothing else: never a node's `env`, a token, a run log or a
+# socket, nor the switch-over's `journal.json` or `before/` (§4.4a *What the backup does not carry*).
 BACKUP_KEEP = 7
 BACKUP_MEMBERS = (
     "sessions",
@@ -467,6 +469,16 @@ BACKUP_MEMBERS = (
     "settings.yml",
     "witnessed",  # the witness log (§4.4 *The home keeps a log of what it witnesses*, TD-1386)
     "host-log.toml",  # its host file, the person's once written (§4.4 *The host file*, TD-1390)
+    "flows",  # the org's flows (§4.4a *When the home is lost*, §4.9c *Where flows and roles live*, TD-2865)
+    "roles",  # the org's roles (§4.4a *When the home is lost*, §4.9c *Where flows and roles live*, TD-2865)
+    "briefs",  # the org's briefs (§4.4a *When the home is lost*, §4.9c *Where a brief lives*, TD-2865)
+    # the home's own roster, the literal file whatever `hosts.yml`'s `repos_registry:` names (§4.4a, §5, TD-2865)
+    "repos.txt",
+    "switch-over/answers.yml",  # the person's answers (§4.4a *When the home is lost*, §4.9e, TD-2865)
+    # the home's whole `host` record as `HostStore` keeps it (§4.4a *When the home is lost*, §6 *Balance*, §4.9d
+    # *Started is a mark the home keeps*, TD-2865): the team marks, whose loss would start a wound-down team at
+    # its schedule's next reset, the last tick, the alert spells, `ended_runs` and the rest
+    "host.json",
 )
 REPORT_EVERY = 5.0  # seconds between a node's reports of one record whose state did not move (§4.4a)
 # The usage endpoint is the fallback, asked on demand (design §4.4 *Usage*, TD-233 slice 3): an
