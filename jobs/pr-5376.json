@@ -5,17 +5,17 @@
  "object": "5376",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-5376",
+ "stage": "review",
+ "holder": null,
  "branch": "design-td-2513",
  "pr": 5376,
- "entered_at": "2026-12-05T01:50:59Z",
+ "entered_at": "2026-12-05T02:14:40Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -43,6 +43,15 @@
    "to": "build",
    "head": "eb2a8f9fc841c63fbf6f2ab81541a96d8c4b6945",
    "at": "2026-12-05T01:50:59Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-5376",
+   "to": "review",
+   "head": "13c87021a83e3182c2eccb6a9d31d8b376a69b07",
+   "at": "2026-12-05T02:14:40Z"
   }
  ],
  "closed_at": null
