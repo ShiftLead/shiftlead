@@ -282,7 +282,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   exits non-zero with the reason on stderr (*not deployed*, *no cluster*), which the row shows as
   *live: unknown — <reason>*. **`smoke`** (TD-804) is run once `check` reads the new commit, in the
   tree `run` was started in, and judged by its exit code. 0 means what is live works, and 75 that the smoke cannot judge it (a failure standing, nothing
-  rolled back; TD-2513, designed, not built). Any other failure puts
+  rolled back; TD-2513, TD-2918). Any other failure puts
   back what was live before, never after a rollback (§6 *The smoke*): this repo's loads the pages
   and reads `ao`, and samscrape's would hit the deployed service. A block without one concludes on
   `check` alone. `auto` lives in `settings.yml` (`repos.<repo>.promote.auto`, the Settings page's switch) and is `false` when absent: the row offers a press. A repo with no

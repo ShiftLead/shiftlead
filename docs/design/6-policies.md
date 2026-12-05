@@ -2628,7 +2628,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     - A rollback whose `run` does not conclude stands as a failure, as any run does. Either failure
       blocks the commit the smoke failed on, the rollback's `from` (*Promote*), so live left at that
       broken build is never promoted over by `auto` until main moves past it.
-  - **A smoke that cannot judge** (TD-2513, designed 2026-12-04, not built) exits **75**
+  - **A smoke that cannot judge** (TD-2513, TD-2918) exits **75**
     (`SMOKE_NO_VERDICT`, sysexits' *temporary failure*): what it would read was stopped by hand, what it
     must read to pass could not be read for a slowness the old build had too, or its deadline left part of
     it unchecked, so its result is neither a pass nor a fault of the build (this repo's: *What the host
