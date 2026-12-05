@@ -2,22 +2,29 @@
  "id": "TD-2737",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2737",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2737-live-check-holds",
  "pr": 5409,
- "entered_at": "2026-12-05T04:30:39Z",
+ "entered_at": "2026-12-05T04:37:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bbfbb0797a0aa7ff42c7365cf103f231a1552136",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -159,6 +166,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T04:30:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at bbfbb0797a0aa7ff42c7365cf103f231a1552136. Against the journal for 2026-12-03 20:57 to 2026-12-04 21:00 these hold: one pending line (permission hook at 61s, answered at 67s), 24 client-went lines (23 hook, 1 usage_report; latest left at 16s, all ended by 30s), 17 agent starts, no 'Too many open files', and about 1,040-1,145 land-intent tracebacks per entry for TD-2873. The close itself looks right once the record is corrected. 1 (blocking): the descriptor limit is wrong. docs/history/TD-2737.md says 11 to 17 descriptors 'under a limit of 524,288'; the PR body and the new ledger Log line say 'LimitNOFILE 524288'. 524,288 is the hard limit. The limit that makes accept fail is the soft one, 8,192: /proc/<agent pid>/limits reads 'Max open files 8192 524288', systemctl shows LimitNOFILESoft=8192, service.py writes LimitNOFILE=8192:524288, and design 4.1 and 4.4 say the same. Write 8,192 (soft; hard 524,288) in the history line and the PR body, and correct it in the ledger through ledger.py (a further note is enough). 2 (not blocking): the history line overstates the descriptor evidence. '11 to 17 descriptors at each read' is two snapshots (13:30 and 21:00), each of a process under an hour old (started 12:35 and 20:03). No process ran the full day (the longest ran 22:20 to 07:06) and none of the longer runs has a reading. Say so. A read at about 21:37 showed 51, still far under 8,192. In the same line, 'has not come back since TD-2490, TD-2575 and the restarts' should be limited to the day that was read.",
+   "by": "ao-shiftlead-review-td-2737",
+   "to": "build",
+   "head": "bbfbb0797a0aa7ff42c7365cf103f231a1552136",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2737",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T04:36:28Z",
+    "ended": "2026-12-05T04:37:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 21235,
+      "cache_write": 36678,
+      "input": 2,
+      "output": 283,
+      "turns": 1,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1538
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T04:37:39Z"
   }
  ],
  "intent": null,
