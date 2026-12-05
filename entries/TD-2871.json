@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2871",
+ "holder": null,
  "branch": "design-td-2871",
  "pr": 5384,
  "entered_at": "2026-12-05T08:50:29Z",
@@ -16,7 +16,7 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "7e6a307f0af2e7b28d4562700a6cabaa8a118ce1",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "7e6a307f0af2e7b28d4562700a6cabaa8a118ce1",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -511,6 +516,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T08:50:29Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #5384 at 7e6a307f: ready. The facts checked hold: the 2026-12-04 figures against TD-2871; the 11 mutants (4 caught, TD-2786 and TD-2937 to TD-2940 filed, 2 unfiled) against those entries; the main venv's editable .pth points at the main checkout's src; the test-audit brief names no mutation run; the conftest slot take, suite_slot.nested and precheck.py exporting CADENCE_SUITE_SLOT; _take_name replacing in place, rpc_create's _start before the record, rpc_kill marking exited at once, rpc_set_mode refusing only a record with no agent, identity.pane_cgroup's present naming and sweep, list_panes returning [] on failure. The head merges cleanly with origin/main and its cadence/precheck is green. 6 findings, none blocking. New: (1) docs/synopses/TD-2871.md says the lock does not apply to your own shell, and \u00a76 that a run in the person's own shell sets neither variable: true of a terminal outside ShiftLead and of a tools shell, not of a shell session started in ShiftLead, since rpc_create gives every adapter SHIFTLEAD_SESSION and SHIFTLEAD_SCRATCH, so by \u00a76's own criterion and TD-2931 that shell's second concurrent pytest waits. Say which shell, or exempt it. (2) Small: \u00a74.1 and TD-2932's Why say the 2026-12-04 run ran on until a person stopped it; TD-2871 says the anchor session stopped it at the person's word (the history file has it right). Still open from the second read at this same head, to reach TD-2932 before it is built: (3) docs/glossary.md 'left behind' still says ShiftLead never stops such a process, with no pointer from it or \u00a74.6 to \u00a74.1; (4) no lock is named for pane-cgroups.json, written from the create's thread and from the loop; (5) the flip to unattended writes ends true outright, not the criterion the create and tick use; (6) a Hand back marks the whole pane directory, so what the person started there while driving ends with the pane, which neither \u00a74.1 nor the synopsis says.",
+   "by": "ao-shiftlead-fact-check-td-2871",
+   "to": "merge",
+   "head": "7e6a307f0af2e7b28d4562700a6cabaa8a118ce1",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T08:51:00Z",
+    "ended": "2026-12-05T08:53:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 471637,
+      "cache_write": 127390,
+      "input": 12,
+      "output": 10316,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7071
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T08:53:22Z"
   }
  ],
  "intent": null,
@@ -558,5 +604,10 @@
   "ao-shiftlead-fact-check-td-2871": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7e6a307f0af2e7b28d4562700a6cabaa8a118ce1",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
