@@ -238,3 +238,33 @@ def test_a_home_tracked_before_the_directories_lets_them_in_on_its_next_commit(t
     assert defs.commit("edited by hand", home=home) is True
     assert {".gitignore", "roles/hunter/role.yml"} <= _tracked(home)
     assert (home / ".gitignore").read_text().startswith(old), "the file's own lines are kept"
+
+
+def test_a_brief_at_the_home_has_a_history(tmp_path):
+    """§4.9c *Where a brief lives* (TD-2865): the org's `briefs/` is tracked whole, as its flows and roles are."""
+    home = tmp_path / "home"
+    (home / "briefs").mkdir(parents=True)
+    (home / "org.yml").write_text("a: 1\n")
+    assert defs.init(home) is True
+    (home / "briefs" / "grind.md").write_text("---\nkind: build\n---\ngrind\n")
+    assert defs.commit("edited by hand", home=home, files=defs.DEFINITIONS) is True
+    assert "briefs/grind.md" in _tracked(home)
+    (home / "briefs" / "grind.md").write_text("---\nkind: build\n---\ngrind harder\n")
+    assert defs.commit("brief: grind", home=home) is True
+    assert _log(home, "briefs/") == ["brief: grind", "edited by hand"]
+
+
+def test_a_home_tracked_before_briefs_lets_them_in_on_its_next_commit(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "org.yml").write_text("a: 1\n")
+    old = "# the home's definitions\n*\n!.gitignore\n!org.yml\n!flows/\n!flows/**\n!roles/\n!roles/**\n"
+    (home / ".gitignore").write_text(old)
+    subprocess.run(["git", "-C", str(home), "init", "-q"], check=True)
+    assert defs.commit("first", home=home, files=(".gitignore", "org.yml")) is True
+    (home / "briefs").mkdir()
+    (home / "briefs" / "grind.md").write_text("grind\n")
+    assert defs.commit("edited by hand", home=home) is True
+    lines = (home / ".gitignore").read_text().splitlines()
+    assert "!briefs/" in lines and "!briefs/**" in lines
+    assert {".gitignore", "briefs/grind.md"} <= _tracked(home)

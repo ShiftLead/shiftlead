@@ -2105,6 +2105,34 @@ def test_the_nightly_tarball_holds_the_store_and_the_orgs_files_and_nothing_else
     assert not list((home / "backups").glob(".*.part"))
 
 
+def test_the_nightly_tarball_holds_what_the_person_wrote_at_the_home(tmp_path, monkeypatch):
+    """§4.4a *When the home is lost* (TD-2865): the org's flows, roles and briefs, the roster, the switch-over's
+    answers and the home's `host` record go in, each under its home-relative path; a symlink under `briefs/`, a
+    node's `env` and the rest of `switch-over/` stay out."""
+    import tarfile
+
+    from sessionorc.agent import backup_store
+
+    home = tmp_path / "h"
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    for rel, text in {
+        "flows/hunt/flow.yml": "stages: []", "flows/hunt/hunt.md": "hunt", "roles/hunter/role.yml": "kind: member",
+        "briefs/grind.md": "---\nkind: build\n---\ngrind", "repos.txt": "/src/a\n",
+        "switch-over/answers.yml": "teams: {}", "host.json": '{"teams": {"ao": {"started": {}}}}',
+        "nodes/cm/env": "GH_TOKEN=secret", "switch-over/journal.json": "{}", "switch-over/before/org.yml": "a: 1",
+        "outside.md": "not the home's brief",
+    }.items():  # fmt: skip
+        (home / rel).parent.mkdir(parents=True, exist_ok=True)
+        (home / rel).write_text(text)
+    (home / "briefs" / "linked.md").symlink_to(home / "outside.md")
+    with tarfile.open(backup_store("2026-12-05")) as tar:
+        names = set(tar.getnames())
+    assert names == {
+        "flows/hunt/flow.yml", "flows/hunt/hunt.md", "roles/hunter/role.yml", "briefs/grind.md", "repos.txt",
+        "switch-over/answers.yml", "host.json",
+    }  # fmt: skip
+
+
 async def test_the_homes_tick_takes_the_tarball_and_a_nodes_does_not(agent):
     from datetime import datetime
 
