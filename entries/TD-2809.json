@@ -2,17 +2,18 @@
  "id": "TD-2809",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2809",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2809",
  "pr": 5442,
- "entered_at": "2026-12-05T14:03:04Z",
+ "entered_at": "2026-12-05T14:07:12Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a99e9b81b71364b0327b757502763c00e93119cb",
+   "head": "44dadfed2215455860a4f1b9d284dae9cef62a51",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -404,6 +405,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T14:03:04Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 44dadfed. Ready: the third read's four findings are answered and check out against app.js, fanout.py, cards.py, org.py and the templates; TD-2809's Done when is met. 1 non-blocking nit: docs/design/4.5-ui.md *The host agent's down banner* now says the banner is on the Sessions page, the Inbox and Settings 'and the other server-drawn pages', but the Spend page (its own note in spend_part.html), New session and Transcript draw no #agentdown banner; name the pages as \u00a74.2 does (Tools, Flows, Briefs, Built-in seats, a team's page).",
+   "by": "ao-shiftlead-first-read-td-2809",
+   "to": "second-read",
+   "head": "44dadfed2215455860a4f1b9d284dae9cef62a51",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T14:04:18Z",
+    "ended": "2026-12-05T14:07:12Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1459841,
+      "cache_write": 145987,
+      "input": 26,
+      "output": 11433,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9903
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 98,
+      "output": 47688,
+      "cache_read": 5986902,
+      "cache_write": 457683,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5052
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T14:07:12Z"
   }
  ],
  "intent": null,
