@@ -5,24 +5,25 @@
  "object": "5431",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5431",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2892",
  "pr": 5431,
- "entered_at": "2026-12-05T09:53:11Z",
+ "entered_at": "2026-12-05T09:54:51Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "2a8993c5ee93154d2ca2454503982c8f71829138",
+   "head": "8bc016c2f9993225e3d5a66864e2fb12cf642784",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -52,6 +53,15 @@
    "to": "review",
    "head": "8bc016c2f9993225e3d5a66864e2fb12cf642784",
    "at": "2026-12-05T09:53:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship, read at 8bc016c2f. Checked: agent-cadence#300 (4237706) merged, archives TD-308, is 4 commits past the pin 887abcf, and suite_slot.py there keeps 'short' (room()'s words) in wait-<pid> only while memory refuses a free slot; cadence/precheck green. One non-blocking finding: the open decide item docs/user_attention/2026-12-05-03bc5a9e.md (on main, not touched here) still carries the old Context, 'Not buildable yet ... PR #5431 sets TD-2892 Blocked by agent-cadence#TD-308; nothing built here'. After this merges that is false, and it is in the detail of the question Paul is asked ('Build ended as other, what next?'), while the entry's Context says the change has landed. Worth correcting the item through the board helpers, or telling Paul when he answers: Back to Build is now workable, with the pin bump first.",
+   "by": "ao-shiftlead-review-job-pr-5431",
+   "to": "protected-read",
+   "head": "8bc016c2f9993225e3d5a66864e2fb12cf642784",
+   "at": "2026-12-05T09:54:51Z"
   }
  ],
  "closed_at": null
