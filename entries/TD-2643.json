@@ -2,22 +2,29 @@
  "id": "TD-2643",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2643",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2643",
  "pr": 5378,
- "entered_at": "2026-12-05T00:25:11Z",
+ "entered_at": "2026-12-05T00:28:40Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "94610f650f921dc592d3e54bebeae1f5869b4bd2",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T00:25:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #5378 at 94610f65: meets TD-2643's Done when; 600 stage tests pass in a clone. 2 non-blocking findings. (1) stage_acts.choose offers an open record with no pr even when s.work is 'unread' (stage_read.reading_on now computes it; only _first_offer withholds on it): if the holder is lost before the PR's filing read at its head succeeds (failed pr_files read, or HELD_READS=5 backlog), the fresh session is started with Work(branch=None, pr=None), not pointed at the PR until a later pass writes it. (2) found-pr writes any take/wait match, not necessarily the holder's: a draft or another live session's PR on a branch naming the id gets written while the holder has none yet; stage_end._pushed_pr then prefers record.branch over the worktree's branch, so the holder's work-pushed from its own branch is refused ('head is not pull request #N's head'), and if that other PR (or an early one the holder abandons) is closed unmerged, pr-closed sends the live entry to the person. Rare, and the reconcile bullet in 4.9c allows the match; worth a follow-up entry.",
+   "by": "ao-shiftlead-review-td-2643",
+   "to": "protected-read",
+   "head": "94610f650f921dc592d3e54bebeae1f5869b4bd2",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2643",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T00:25:53Z",
+    "ended": "2026-12-05T00:28:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 903022,
+      "cache_write": 116167,
+      "input": 20,
+      "output": 10255,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7479
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T00:28:40Z"
   }
  ],
  "intent": null,
