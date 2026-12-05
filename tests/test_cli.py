@@ -1022,13 +1022,13 @@ def test_the_briefs_and_the_skill_say_to_report_an_outcome(tmp_path):
             return repoconfig.resolve_role(cfg, role).brief_text(supplement=rel) or ""
         return (root / rel).read_text()
 
-    workers = ["src/shiftlead/briefs/grinder.md", "src/shiftlead/briefs/hunter.md", "docs/briefs/grinder-ao-1.md"]
+    workers = ["src/shiftlead/briefs/grinder.md", "src/shiftlead/briefs/hunter.md", "docs/briefs/builder.md"]
     for rel in [*workers, "src/shiftlead/skill.md"]:
         text = started_from(rel)
         assert "--outcome done|blocked|dropped" in text, rel
         assert "--for" in text and "--thread" in text, rel
         assert "tell me if you want less" in text, rel  # the kind, in the words the mistake was made in
-    for rel in ("src/shiftlead/briefs/manager.md", "docs/briefs/manager-ao-1.md"):
+    for rel in ("src/shiftlead/briefs/manager.md",):  # this repo runs no manager since the switch-over (TD-2531)
         text = started_from(rel)
         assert "owed:" in text, rel  # where a manager reads a member's debt
         assert "report an outcome for a" in text, rel  # and never in its place
@@ -1122,10 +1122,10 @@ def test_every_brief_that_writes_to_the_person_teaches_the_rules_its_writers_che
     director = (repo / "docs/briefs/director.md").read_text(encoding="utf-8")
     assert RULES + NOT_CLEAR in director  # a whole brief, no template
     for rel in (
-        "docs/briefs/grinder-ao-1.md",
+        "docs/briefs/builder.md",
         "docs/briefs/designer-ao-1.md",
-        "docs/briefs/docs-audit.md",
-        "docs/briefs/test-audit.md",
+        "docs/briefs/reviewer.md",
+        "docs/briefs/auditor.md",
         "src/shiftlead/briefs/grinder.stage.md",
     ):
         text = (repo / rel).read_text(encoding="utf-8")
@@ -1256,11 +1256,10 @@ def test_the_manager_brief_reads_the_records_each_round_and_takes_finished_from_
 def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
     """TD-258 slice 6, design §6 *What is left is judgement* and rules 10–12: the cadence check, the
     merged-held-PR check, the relay of a convention change and the chase of an owed outcome are the
-    tick's, so the preset and this repo's supplement tell a manager to do none of them — a member
-    told by both hears each thing twice — and to read the marks the policies leave instead."""
+    tick's, so the preset tells a manager to do none of them and to read the marks the policies leave instead. This
+    repo's own manager supplement is archived since the switch-over (TD-2531)."""
     root = pathlib.Path(__file__).parents[1]
     text = (root / "src/shiftlead/briefs/manager.md").read_text()
-    supplement = (root / "docs/briefs/manager-ao-1.md").read_text()
     for gone in (
         "check_cadence.py",
         "cadence-changes.md` on",
@@ -1269,9 +1268,9 @@ def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
         "Chase it while",
         "Put those ids on",
     ):
-        assert gone not in text and gone not in supplement, gone
-    assert "one `ao send --wait` naming the PR" not in text and "naming the PR and the rule" not in supplement
-    assert "gh pr list --state merged" not in supplement and "`held_missed`" in text  # the template says it (TD-114)
+        assert gone not in text, gone
+    assert "one `ao send --wait` naming the PR" not in text
+    assert "`held_missed`" in text  # the template says it (TD-114)
     # rule 4 types into no node's pane, so the one line a manager still sends is to a member on another host
     assert "except to a member on another host" in text and "for the debt alone" in text
     assert "`checks` in `--json`" in text and "`held_missed` on the member's record" in text

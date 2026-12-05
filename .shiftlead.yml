@@ -40,9 +40,13 @@ settle: {design-first: 10m}
 # and limits are the team page's, kept in `~/.shiftlead/settings.yml`. A `teams:` block here is not read
 # after the cut-over, so the first-shape definition that stood here is gone.
 
-# The repo's part of each role's brief (design §4.8 `{repo}`): the designer's is a design stage's *This repo's
-# rules*, filled into the package's stage template (`stage.md`) by `stage_start.launch`, and the `{repo}` part of a
-# designer session started with no stage (`ao new --role designer`), on top of the package's `designer.md`.
+# The repo's part of each role's brief (design §4.8 `{repo}`, §4.9d *Where a switched team's repo rules are named*):
+# a session's *This repo's rules*, by the role it runs in. The designer's reaches a design stage's session and a
+# designer started with no stage (`ao new --role designer`); the grinder's a build stage's and a job's for board
+# answers or a pull request nobody holds; the reviewer's a review stage's and a job's review; the auditor's every audit
+# run of the flow, one file with a part for each audit. A stage's, an audit's or a job's session reads its file from
+# the team's checkout as it stands at the launch; a seat's fill or a restart on the home reads it at origin's default
+# branch. `docs/briefs/README.md` lists each file and who is given it.
 roles:
   designer:
     brief: docs/briefs/designer-ao-1.md
@@ -52,4 +56,7 @@ roles:
   # a 200k bound on the grinders, measured: two trial weeks (2026-10-09 to 10-23) cost 5-7% less per
   # merged PR than the week before (TD-460; docs/decisions/2026-10-08-prompt-cache.md, Consequences)
   grinder:
+    brief: docs/briefs/builder.md
     context: {bound: 200k}
+  reviewer: {brief: docs/briefs/reviewer.md}
+  auditor: {brief: docs/briefs/auditor.md}
