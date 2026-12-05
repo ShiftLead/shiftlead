@@ -2,20 +2,20 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2512",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-05T07:38:50Z",
+ "entered_at": "2026-12-05T07:44:00Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
+   "head": "d2f6de5f2431059029a354974db7fb388c7ef65d",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -925,6 +925,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:38:50Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5325 at d2f6de5f. Ready; 4 findings, none blocking. The design's claims about the code hold where I checked them: rpc_create's order (_pick_here, the argument checks, _server_refusal, then ensure_worktree, with _evict_for_room after the name's holder), the count's rule matching name_check's live verdict, stage_start.start's order, the dispatcher dropping unknown params, the link's error frame carrying words alone today, _stage_pass/_stage_running/_stage_repo, stage_size.Room and audit_pass building its own today, stage_tick.run's present order. Precheck is green on the head. Findings, all for the builds or the synopsis: 1 (TD-2886; I confirm the first read's finding 1 in the code) In stage_job_tick.run, held_read giving None empties objects[\"unheld-pull-requests\"], and seat_pass makes steps only for open records and listed objects. A pull request's job held for room has no record, so that pass makes no step for it: it is neither held nor unread, while jobs:unheld-pull-requests still reads in full and settles it. That is against \"only on what the pass read\". With held None, do not settle that seat's scope (or name its refs unread), with a test. 2 (\u00a74.9 \"A team the pass was not handed, or was handed stopped, settles its refs\"; TD-2887) stage_teams also leaves out a team whose flow switch is under way (agent_stage.switching), so a pass that returns then settles its team: and audits: refs as \"not among them\", though the design gives the reason as the person having stopped the team or taken it out of the switched teams. Its work still waits for room, and a host whose only refs were that team's ends its wait and starts its 15 minutes again. Keep the refs of a team left out for switching, or say that they drop. 3 (docs/synopses/TD-2512.md) \"set aside for that start and closed only when the start is sure, so a start that fails closes nothing\" says more than the design: the seat is closed just before the launch (where _evict_for_room runs today, ahead of ad.launch and the pane), and a launch that then fails has closed it. The design promises only that a create failing before then closes none. 4 (the synopsis, the \u00a74.5a row and TD-2887's Done when) \"a team taken out of the switched teams drops at its repo's next pass\": where it was the repo's last switched team, _stage_pass returns at \"if not by_repo\" or never visits the repo, so there is no next pass and the ref lapses after ROOM_STALE, as \u00a74.9 \"A ref's time, and its lapse\" itself says. Say \"or lapses after 30 minutes where the repo has no other switched team\".",
+   "by": "ao-shiftlead-second-read-td-2512",
+   "to": "fact-check",
+   "head": "d2f6de5f2431059029a354974db7fb388c7ef65d",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:39:19Z",
+    "ended": "2026-12-05T07:44:00Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3798219,
+      "cache_write": 205370,
+      "input": 46,
+      "output": 13961,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7555
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 46,
+      "output": 27239,
+      "cache_read": 3208025,
+      "cache_write": 189135,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.9471
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:44:00Z"
   }
  ],
  "intent": null,
