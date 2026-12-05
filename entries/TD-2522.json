@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2522",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
  "entered_at": "2026-12-05T06:36:32Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -32,9 +32,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "01351d9556742158635a722a90b78c7483709e9d",
+   "head": "c98571ce41f2ad01464119407c60f64aa530310e",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -1307,6 +1307,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:36:32Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #5081 at c98571ce4. Ship: 8 findings, none blocking. One is new (F1); F2-F8 are the second read's seven, which I rechecked. F1 (new): src/shiftlead/team_skill.md A6 says a switched home's tech lead is given no primer ({context} reads none; TD-2522) and names no roles.techlead.primer. No build changes it: TD-2530 says ao --skill gains nothing and its Location omits the file, and TD-2531 and TD-2532 omit it too. Once TD-2530 ships, the packaged ao team --skill says the opposite of design 4.9d. Add the sentence and the key to TD-2530. F2: 4.9d, TD-2530 step 3 and the history justify rewriting a seat_filled record by a tags seat's swept and asks entries never being pruned. agent_tick._fill records no such cause on a tech lead (tag entries only, which _tag_cause prunes); the sweeper's swept entry is the real case. F3: the seat_filled carry sits on every held create with keep_mail over a seat record (agent._schedule's kept branch), so first-shape Starts and rule 8 replays of held seats would inherit causes too. The consequence is not said or tested. F4: 4.5a orphaned row, node asker with no home checkout: the standing says there is no board, but the Go with it confirm still says the default is written on the board. F5: 4.9b trial, Who and how long, still names docs/briefs/grinder-ao-1.md, which TD-2531 archives without listing that line. F6: the new 4.9d section and 4.10 A look is settled by neither read as built and name no build. F7: TD-2531 is blocked by TD-2898 merged, not live. The designer's waited-on look rule holds from the merge, while the lease hold is running-copy code. F8: the 4.5a orphaned row cites 4.9b A look handed to you, a heading of the packaged techlead.md; 4.9b has no such heading.",
+   "by": "ao-shiftlead-fact-check-td-2522",
+   "to": "merge",
+   "head": "c98571ce41f2ad01464119407c60f64aa530310e",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:36:50Z",
+    "ended": "2026-12-05T06:42:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 5552056,
+      "cache_write": 267981,
+      "input": 58,
+      "output": 32515,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5076
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 40,
+      "output": 16276,
+      "cache_read": 2714956,
+      "cache_write": 176724,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4127
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:42:02Z"
   }
  ],
  "intent": null,
@@ -1368,5 +1421,9 @@
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
  "gate_after_merge": false,
- "merging": null
+ "merging": {
+  "head": "c98571ce41f2ad01464119407c60f64aa530310e",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
