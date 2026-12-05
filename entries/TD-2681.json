@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-2681",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-05T04:31:03Z",
@@ -16,11 +16,64 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "not-needed",
+   "reason": "All five builds of TD-2592 (TD-2594, TD-2595, TD-2596, TD-2597, TD-2541) resolved 2026-12-04, after this entry was filed. src now has ao msg --again, SEND_KEY_SECONDS folding, inbox_ack and last_read_at, DOORBELL_RETRY and store.set_aside. ring_seen, _judge_ring_seen and _nonces are gone. The design's present tense is true, so no passage needs a designed-not-built mark.",
+   "by": "ao-shiftlead-build-td-2681",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-2681",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T04:31:03Z",
+    "ended": "2026-12-05T04:31:34Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 204053,
+      "cache_write": 44947,
+      "input": 8,
+      "output": 1139,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4232
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T04:31:34Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Build ended as not needed, what next?",
+  "context": "All five builds of TD-2592 (TD-2594, TD-2595, TD-2596, TD-2597, TD-2541) resolved 2026-12-04, after this entry was filed. src now has ao msg --again, SEND_KEY_SECONDS folding, inbox_ack and last_read_at, DOORBELL_RETRY and store.set_aside. ring_seen, _judge_ring_seen and _nonces are gone. The design's present tense is true, so no passage needs a designed-not-built mark.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Build it anyway \u2014 a session builds it in this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-05T04:31:34Z",
+  "nonce": "08532732b4c8",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2681": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": null
 }
