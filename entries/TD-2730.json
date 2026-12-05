@@ -2,17 +2,17 @@
  "id": "TD-2730",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2730",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2730",
  "pr": 5437,
- "entered_at": "2026-12-05T08:51:05Z",
+ "entered_at": "2026-12-05T08:54:37Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "632175ab7998c65ea1d80f2231bcb956296434e6",
+   "head": "3fe9d4d9f4150f3d00021f1134fd2c30cadf6dd9",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -185,6 +185,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T08:51:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3fe9d4d9f. The earlier review's four findings are fixed: tests/test_design_doc.py passes at the head (73), the 1920 tests still pass after removing TD-1951's marks alone or TD-1952's alone in a clone, the merge with origin/main is clean, and precheck is green. 1 (blocking) The new 'today' claim in \u00a74.4 *The page's kinds* is false: 'today each reader compares the Owner: with ledger.PERSON_OWNER alone ... and an Owner: person entry is no one's'. src/shiftlead/stage_read.py:288 (pickable_on, TD-2051; used by stage_pass.py:240, stage_job_tick.py:240 and switchover.py) already reads (PERSON_OWNER, 'person', 'anchor'), so on a switched home an Owner: person entry is offered to no team; team_skill.md:72 says the same. Say which readers compare with paul alone (the Queue, the Inbox, lane_gap, the lift helper) and that the flow's offer already keeps an Owner: person entry from every team; correct the matching words in docs/history/TD-2730.md ('the owner is compared with paul alone') and the PR body, keeping the test's anchors. 2 (nit) test_td_1920_mentions_are_each_in_the_table counts a TD-1920 mention as covered anywhere from a row's phrase to 200 characters past it, so a new unmarked mention added just after a marked one passes, against its docstring; a window ending at the mark (about 60, as the per-row test uses) would hold it.",
+   "by": "ao-shiftlead-review-td-2730",
+   "to": "build",
+   "head": "3fe9d4d9f4150f3d00021f1134fd2c30cadf6dd9",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2730",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T08:52:08Z",
+    "ended": "2026-12-05T08:54:37Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 399084,
+      "cache_write": 72779,
+      "input": 12,
+      "output": 5541,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4263
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 14300,
+      "cache_read": 952404,
+      "cache_write": 106285,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7587
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T08:54:37Z"
   }
  ],
  "intent": null,
