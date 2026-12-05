@@ -2,25 +2,77 @@
  "id": "TD-2670",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2670",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2670",
  "pr": 5396,
- "entered_at": "2026-12-05T02:44:52Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-05T03:08:32Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-2670",
+   "to": "review",
+   "head": "d24ff2b266752b733dc00d71da4faad9e4189d87",
+   "run": {
+    "session": "ao-shiftlead-build-td-2670",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T02:44:52Z",
+    "ended": "2026-12-05T03:08:32Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 6283227,
+      "cache_write": 115561,
+      "input": 124,
+      "output": 25728,
+      "turns": 60,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6962
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 136284,
+      "cache_write": 53385,
+      "input": 8,
+      "output": 2270,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2635
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T03:08:32Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2670": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": null
 }
