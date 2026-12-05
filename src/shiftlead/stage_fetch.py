@@ -326,6 +326,16 @@ def held_read(
     return held_on([dict(r) for r in rows], records)
 
 
+def looks_alone(s: Session) -> bool:
+    """Whether every question of its own a session has open is a look of a **build** stage's session (design §4.9c act
+    5, *a build stage's look aside*, TD-2562): such a session does not wait for its look's answer, so its look holds no
+    rest; it is closed at its rest with the look open, and the look is orphaned and read by a job (§4.10 *A build
+    stage's look is read by a job*). Read from its own outbox: any other open question, and a look of a session of any
+    other kind, still holds the rest (TD-2574)."""
+    opens = [e for e in s.outbox if e.open]
+    return s.stage == "build" and bool(opens) and all(e.shots for e in opens)
+
+
 class Stranded(NamedTuple):
     """`seen`: the sessions that read as stranded this pass, kept for the next pass's `before`. `end`: those that also
     did on the pass before, which are the ones to end. `finished`: the sessions that read as finished this pass
@@ -373,8 +383,9 @@ def stranded(
     reported its part over, a stage's, a job's or an audit's: it is **finished**, and is closed once it has rested, from
     one pass to the next, at one idle stretch, since its tool may stay at its prompt after its last command, as Claude
     Code does (TD-2489). It rests while it reads `idle` (a `scraped` one once it is `SCRAPED_REST` old), runs no
-    subagent and no background shell of its own and has no question of its own open (TD-2574). `rested` is the last
-    pass's `finished`; `now` is the time a live shell or subagent is read at, the clock where none is given."""
+    subagent and no background shell of its own and has no question of its own open (TD-2574), a build stage's look
+    aside (`looks_alone`, TD-2562). `rested` is the last pass's `finished`; `now` is the time a live shell or
+    subagent is read at, the clock where none is given."""
     now = now or datetime.now(UTC)
     keys = {flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping)}
     holders = {
@@ -403,7 +414,7 @@ def stranded(
             if (
                 s.state == "idle"
                 and (s.confidence != "scraped" or (now - (agent_common.idle_from(s) or now)) > SCRAPED_REST)
-                and address not in read.open_asks
+                and not (address in read.open_asks and not looks_alone(s))
                 and not agent_common.on_its_own(s, now)
             ):
                 done[address] = idle_stamp(s)

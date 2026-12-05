@@ -2900,6 +2900,13 @@ class MailMixin:
                 # a seat's own question: the person's answer to it fills the seat too (§4.9b, TD-1051)
                 seats = {s.id for s in self.sessions.values() if s.seat}
                 inboxes: dict[str, dict[str, list[tuple[str, str]]] | None] = {}  # askers' replies, once a read
+                # a node's asker's board is the home's checkout of its repo, named at each read and never stored, so
+                # a checkout registered later is named at the next (§4.10, TD-2562): "" where the home holds none
+                boards: dict[str, str] = {}
+                for e in held:
+                    if isinstance(e.orphaned, dict) and e.open and self._node_asker(e.orphaned):
+                        name, root = await self._orphan_board(e.orphaned, e.repo)
+                        boards[e.id] = name if root else ""
                 return {
                     "id": PERSON,
                     "entries": [
@@ -2920,6 +2927,7 @@ class MailMixin:
                                 and not e.outcome
                                 else {}
                             ),
+                            **({"orphaned": {**(e.orphaned or {}), "board": boards[e.id]}} if e.id in boards else {}),
                         }
                         for e in held
                     ],

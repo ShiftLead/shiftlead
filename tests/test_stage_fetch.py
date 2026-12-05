@@ -887,3 +887,42 @@ def test_a_failed_fetch_is_no_reading_of_the_pull_requests_and_keeps_nothing_new
     assert got == (None, {})
     unread = {"error": "x"}
     assert stage_fetch.with_merging(unread, [_merging(4)], lambda _n: None, lambda: False) == (unread, {})
+
+
+def _look(**over: Any) -> MailEntry:
+    """An open look `ask` about TD-7 in a session's own outbox."""
+    base = dict(id="m-l", from_="a", to=["person"], at=SINCE, kind="ask", text="the row?", about="TD-7")
+    return MailEntry(**{**base, "shots": ["docs/mockups/reviews/row.png"], **over})
+
+
+def test_a_finished_build_session_whose_only_open_questions_are_its_looks_rests_and_is_closed() -> None:
+    """TD-2562 (§4.9c act 5, *a build stage's look aside*): a build stage's session does not wait for its look's
+    answer, so a look in its own outbox holds no rest; two passes at one rest close it, as any finished session."""
+    s = rests(stage="build")
+    s.outbox = [_look(), _look(id="m-l2", kind="steer", default="Works")]
+    graph = {"a": s}
+    first = finish(graph)
+    assert first.finished == {"a": REST} and first.over == ()
+    assert finish(graph, first.finished).over == ("a",)
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"stage": "design"},  # a design stage's look is waited on
+        {"stage": "job"},  # a job's session's look holds its rest
+        {"stage": ""},  # a session of no kind
+    ],
+)
+def test_a_look_of_any_other_kind_of_session_still_holds_the_rest(over: dict[str, Any]) -> None:
+    s = rests(**over)
+    s.outbox = [_look(kind="steer", default="Works")]
+    assert finish({"a": s}, {"a": REST}).finished == {}
+
+
+def test_a_finished_build_session_with_another_question_open_beside_its_look_is_spared() -> None:
+    s = rests(stage="build")
+    s.outbox = [_look(), _look(id="m-q", shots=[])]
+    assert finish({"a": s}, {"a": REST}).finished == {}
+    s.outbox = [_look(), _look(id="m-q", shots=[], closed_at=SINCE, closed_reason="replied")]
+    assert finish({"a": s}, {"a": REST}).over == ("a",)  # a closed one holds nothing

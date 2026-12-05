@@ -203,11 +203,18 @@ class AttentionMixin:
         **`keep_debt`** (§4.9a *The third declaration*, TD-1485): the close made for a replay that keeps
         the mail — the tick's before rule 2's, rule 7's, rule 1's lost-brief replay, and a person's
         Restart's — leaves the owed outcomes standing, since the next run under the name carries them;
-        its open questions are handled as at any close. Only `_close` passes it, never `rpc_close`."""
+        its open questions are handled as at any close. Only `_close` passes it, never `rpc_close`, and the home's
+        taking of a node's record's close or forget (`_take_records`, `_forget_remote`), whose replay it cannot tell.
+
+        **Matched by the record's address** (§4.10 *A node's record is a gone asker on the home*, TD-2562): the bare
+        id for a home record, `id@host` for a node's, so a home session with a node record's bare id keeps its own
+        questions. **A build stage's look** (*A build stage's look is read by a job*): the stamp carries `build: true`
+        where the record's `stage` is `build` and its `lane` is exactly the one reference the question is about."""
         if s.superseded_by:
             return
         at = now_iso()
-        for e in [e for e in self.person_inbox if e.from_ in (s.id, *ids) and e.open]:
+        me = self._address(s) if s.host else s.id  # a record not yet given its host is this host's
+        for e in [e for e in self.person_inbox if e.from_ in (me, *ids) and e.open]:
             if e.orphaned:
                 continue
             ref = reference_of(e.about)
@@ -215,6 +222,8 @@ class AttentionMixin:
                 self._close_entry(e.id, "asker_gone", at)
                 continue
             stamp = {"at": at, "how": how, "ref": ref, "name": s.name, "repo": s.repo or s.dir, "host": s.host or ""}
+            if s.stage == "build" and list(s.lane) == [ref]:
+                stamp["build"] = True
             self._mark(e.id, orphaned={**stamp, "team": s.team or ""}, paused_at=None)
         # And the debt goes with the asker (design §4.10 *Outcomes*): a question the person
         # answered whose asker was **closed or forgotten** is settled `asker_gone` — nobody is left
@@ -222,7 +231,7 @@ class AttentionMixin:
         # An asker that merely **exited** still owes: that row waits until the person opens the
         # session or dismisses it, which is why this runs from close and forget and not from exit.
         if not keep_debt:
-            self._settle_owed(s.id, *ids, at=at)
+            self._settle_owed(me, *ids, at=at)
 
     def _settle_owed(self, *addresses: str, at: str | None = None) -> None:
         """Each owed person-inbox entry asked from one of `addresses`, settled `asker_gone` (§4.10

@@ -730,6 +730,12 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
    and mail it to the holder; the toast repeats the standing as a result, and a refused write is
    drawn on the row (`.rowerr`), which stays. **No Pause** — there is no session to hold — and
    **no Open** — none to open (`from_open` is empty). **Snooze** once no clock runs. #}
+{#- **Go with it**'s confirm on an orphaned row (§4.5a): a build stage's look's by its default's label (TD-2562), every
+    other row's as before -#}
+{% macro orphan_confirm(e) -%}
+{%- if e.standing and e.standing.confirm %}{{ e.standing.confirm }}{% else %}Go with it? Its default is written on the board as your answer, and sent to whoever holds {{ e.about }}.{% endif %}
+{%- endmacro %}
+
 {% macro orphaned(e, section) -%}
 {{ head(e) }}
 {{ body(e) }}
@@ -737,9 +743,12 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {{ recommends(e) }}
 {%- set whole = card_whole(mode, e) %}
 {%- if not whole %}{{ answers(e) }}{% endif %}
-<div class="st standing" title="where your answer goes (design §4.10): the board always, and whoever holds the reference">{{ e.standing.text if e.standing else 'its session is gone' }}</div>
+<div class="st standing" title="where your answer goes (design §4.10)">{{ e.standing.text if e.standing else 'its session is gone' }}</div>
 <div class="row gap wrap mfoot">
-  {%- if e.kind == 'steer' and e.bound %}
+  {%- set build = e.standing and e.standing.build %}
+  {%- if e.kind == 'steer' and e.bound and build %}
+  <span class="st timeleft" data-deadline="{{ e.bound }}" data-then="then its default stands">{% if e.left %}{{ e.left }} left, then its default stands{% else %}the time is up: its default stands{% endif %}</span>
+  {%- elif e.kind == 'steer' and e.bound %}
   <span class="st timeleft" data-deadline="{{ e.bound }}" data-then="then it waits on you">{% if e.left %}{{ e.left }} left, then it waits on you{% else %}the time is up: it waits on you{% endif %}</span>
   {%- else %}
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% else %}<span class="st">open · its asker is gone — it waits until you answer it</span>{% endif %}
@@ -748,8 +757,9 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="grow"></span>
   {{ reply_btn(e) }}
   {%- if mode != 'card' %}{{ not_clear(e, 'mail', 'btn sm ghost') }}{% endif %}
+  {{ review_btn(e) }}
   {%- if e.kind == 'steer' %}
-  <button class="btn sm ghost" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" data-confirm="Go with it? Its default is written on the board as your answer, and sent to whoever holds {{ e.about }}.">Go with it</button>
+  <button class="btn sm ghost" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" data-confirm="{{ orphan_confirm(e) }}">Go with it</button>
   {%- endif %}
   {%- if not (e.kind == 'steer' and e.bound) %}{{ snooze_btn(e) }}{% endif %}
   <button class="btn sm ghost" data-act="unmail" data-id="person" data-msg="{{ e.id }}" data-confirm="Delete this question? That declines it: nothing is written, and there is nobody to tell.">Delete</button>
@@ -758,7 +768,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {#- on a card its answer bar (TD-1842): no Open, its asker gone; Delete behind its ⋯ -#}
 {%- if whole %}{% set right %}{% call qrow.dots(['Delete']) %}
   <button role="menuitem" type="button" data-act="unmail" data-id="person" data-msg="{{ e.id }}" data-confirm="Delete this question? That declines it: nothing is written, and there is nobody to tell.">Delete</button>
-  {%- endcall %}{% endset %}{{ bar(answer_row(e, 'mail', 'Go with it? Its default is written on the board as your answer, and sent to whoever holds ' ~ e.about ~ '.' if e.kind == 'steer' else ''), right) }}{% endif %}
+  {%- endcall %}{% endset %}{{ bar(answer_row(e, 'mail', orphan_confirm(e) if e.kind == 'steer' else ''), right) }}{% endif %}
 {%- endmacro %}
 
 {# §4.5a **Inbox row: FYI** → **Put on the board** (TD-140): the one door from mail to a board, on

@@ -1857,7 +1857,7 @@ class HostAgent(
         draft: str = "",
         succeeds: str | None = None,
         scratch: str | None = None,
-        stage: bool = False,
+        stage: bool | str = False,
         login: str | None = None,
         seat_model: str | None = None,
         login_list: list[str] | None = None,
@@ -1874,7 +1874,10 @@ class HostAgent(
 
         `stage` (design §4.3, §4.9c *What a run records, for comparing flows*, TD-2158): the launch is a stage's
         session, whose create reads its tool's version as a seat's does, for its rows' `run.tool_version`; the
-        upgrade check still reads only seats' records.
+        upgrade check still reads only seats' records. Its text is the kind of work the launch made the session for
+        (§4.10 *A build stage's look is read by a job*, TD-2562): a flow stage's `does` (`build`, `design`,
+        `review`), `job` or `audit`, which the record keeps as `stage`; any non-empty value reads the tool's version,
+        and an older caller's `True` does too, kept as "" (no kind).
 
         `scratch` (design §4.6 *A session's scratch*, TD-1944): the old run's scratch directory, which a
         restart hands the create so the new run keeps it, as a Resume of the name's own conversation keeps its
@@ -2187,7 +2190,7 @@ class HostAgent(
             # *An upgraded seat tool asks for the smoke*, TD-1650, TD-2158): off the loop, bounded by the adapter's
             # read; an override's binary is not the adapter's, and a launch that is neither reads nothing
             tool_version = None
-            if (seat or stage) and not argv and (read := getattr(ad, "tool_version", None)):
+            if (seat or stage) and not argv and (read := getattr(ad, "tool_version", None)):  # a kind, or `True`
                 try:
                     tool_version = await asyncio.to_thread(read, {**os.environ, **spec.env})
                 except Exception as e:  # noqa: BLE001 — the launch goes on whatever the read does
@@ -2315,6 +2318,7 @@ class HostAgent(
                     run_only=bool(run_only),
                     seat=dict(seat) if seat else None,
                     builtin=builtin,
+                    stage=stage if isinstance(stage, str) else "",  # the launch's kind; an older `True` none
                     login=login if on_login is not None else None,
                     account=account if on_login is not None else None,
                     seat_model=str(seat_model) if on_login is not None and seat_model else None,
@@ -2455,6 +2459,7 @@ class HostAgent(
             by_person=None if self.mode == "node" else False,  # supervised: a team's (§4.10, TD-1069)
             seat=dict(given["seat"]) if given.get("seat") else None,
             builtin=given.get("builtin"),
+            stage=given["stage"] if isinstance(given.get("stage"), str) else "",  # the launch's kind (TD-2562)
             # a launch on a login's fields, as the create resolved them (§4.9e, TD-2068)
             login=(given.get("on_login") or {}).get("login"),
             account=(given.get("on_login") or {}).get("account"),

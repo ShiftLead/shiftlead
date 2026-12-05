@@ -83,6 +83,7 @@ def test_a_job_takes_its_host_grants_project_bound_ledger_venv_and_listing_from_
     assert x.context_bound == 150_000
     far = stage_job_start.launch(org, team, builtin("build-review"), BOARD, "sonnet", host="node", here="h").launch
     assert far.host == "node", "a job on another host names it; on this one, none"
+    assert made(world, BOARD).create_params([])["stage"] == "job"  # a job's own session's kind (TD-2562)
     assert venvs == [None, "/venv/node"], "the brief is composed for the node's own venv"
 
 
@@ -154,6 +155,7 @@ def reviewed(world, record, doc=None, **kw):
 def test_a_review_stages_session_on_a_job_is_that_stages_on_its_model_holding_the_work_order(world):
     record = {**PR, "stage": "review", "branch": "td-x", "pr": 42}
     got = reviewed(world, record, came="pushed for review")
+    assert got.create_params([])["stage"] == "review"  # launched as its review stage's session (TD-2562)
     x = got.launch
     assert (x.role, x.lane, x.name, x.team, got.model) == ("reviewer", ["pr:42"], "review-job-pr-42", "t", "sonnet")
     assert "**pr:42**" in x.prompt and "stage **Review**" in x.prompt and "pull request #42" in x.prompt
