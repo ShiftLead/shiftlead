@@ -2,20 +2,20 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2662",
+ "stage": "design",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-05T07:24:00Z",
+ "entered_at": "2026-12-05T07:27:48Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:ship": 3,
   "second-read:changes-wanted": 1,
   "second-read:ship": 2,
-  "fact-check:changes-wanted": 1
+  "fact-check:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "022948679672a9c7904358052801a64adb310651",
+   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -929,6 +929,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:24:00Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Fact-check of #5300 at 3def0a8ef5ce9e461e267e3669e78c33f0b156da, by refs; no test run (docs only), the code read. The Done when is met by the design; the previous fact-check F1-F5 are answered, and INTENT_FIELDS, BACKUP_MEMBERS/backup_store, TRACKED_DIRS and _take_supersession read as the text says. 3 findings, 1 blocking. F1 (blocking) \u00a74.4a Restoring, sessions on the home host since the tarball day: the remedy compares tmux sessions with the tarball sessions/ and ends only each the tarball \"lacks\", then says one it holds, still running, \"is observed again under its record\". A name reused since the tarball keeps the same id (a fresh start or resume replaces the record in place, agent._take_name; seats and members reuse names), so the person keeps a pane whose tarball record is an earlier run. If that record is closed, the tick skips it before looking at the pane (agent_tick._reconcile: `if s.state == \"closed\": ... continue`), does not adopt the pane (`name not in self.sessions` is false) and ignores its hooks (_apply_event on a closed record): a live unattended session shows as closed, and a later start under the name reads it as supersede and kills it (_name_verdict, _take_name). If it is exited or an older live run, the new session runs under the old run controllers, run_until, role and the rest. The paragraph names this case for a node (replaced under the same id, taken whole) and leaves it out for the home host, which has no replica. Fix: have the person also end each tmux session whose tarball record reads exited or closed, or whose tmux session was created after that record `created` (tmux ls prints it), and say observed again only of the same run; the same sentence in docs/synopses/TD-2662.md. F2 (non-blocking, the second read F1, confirmed) \u00a74.4a When the home is lost: \"the org files\" are said to be held by no replica and to come back from the nightly backup alone, but every linked node holds a replica of settings.yml (agent_remote._push_settings), which the first dial after a restore overwrites with the older file; the person own git remote is a second source. Say so, and that the replica is copied off before the home starts. F3 (non-blocking, the second read F2, confirmed) host.json is the whole host record (store.HostStore: last_tick, balance marks, schedule marks, alert spells, ended_runs and more), not the team marks alone, and a restore puts all of it back to the tarball day; Restoring and TD-2865 comment should say so.",
+   "by": "ao-shiftlead-fact-check-td-2662",
+   "to": "design",
+   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:25:13Z",
+    "ended": "2026-12-05T07:27:48Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 851007,
+      "cache_write": 105871,
+      "input": 20,
+      "output": 6855,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6623
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 11959,
+      "cache_read": 1453464,
+      "cache_write": 125371,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9118
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:27:48Z"
   }
  ],
  "intent": null,
