@@ -2,17 +2,18 @@
  "id": "TD-2871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2871",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2871",
  "pr": 5384,
- "entered_at": "2026-12-05T03:35:21Z",
+ "entered_at": "2026-12-05T03:39:35Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "191c058674051fbd8a8635288322f8f7ac985b20",
+   "head": "89513ac4cf26ef38c3f6f46301f34f5612e710f4",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T03:35:21Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #5384 at 89513ac4: ready. The three findings of the read at 191c0586 are answered. 3 findings, none blocking. 1. \u00a74.1 'Whose leftovers end' / TD-2932: the per-tick verdict rewrite is not always from the pane's own run. In rpc_create the pane and its cgroup are made (_start) before self.sessions[sid] is replaced; until then the record under the name is the old holder's (_take_name replaces it in place), or there is none. A tick in that window writes the old run's verdict, or false, over the create's, against 'which is that pane's own run, since a name is taken only after its pane is killed'. The next tick corrects it only if the new pane's pid still runs, so a person's new session that exits at once under an old unattended name could have its leftovers ended. Likewise 'a session flipped to interactive while its pane runs is left alone from then on' holds only after the next tick (flip then kill inside one tick keeps ends:true). Cure for the build: the tick writes no verdict for a name in _starting, and set_mode writes it with the flip; add both tests to TD-2932. 2. Synopsis: 'the tests audit has since run each alone, and filed a test for each one no test caught' is false. TD-2871's Log says policy_dialog and policy_lock survive and were not filed (a reason is given). TD-2934's archive line 'filed each survivor' says the same wrong thing. 3. Synopsis: 'Small runs no longer escape the count the way the ten single-worker runs did' and 'a session never uses more than one run's memory' overstate it. Runs of 1-3 workers still count in no slot; the lock only serialises them within one session (N sessions can run N uncounted runs), a precheck may run beside one, and only this repo's pytest takes the lock. \u00a76's own text is right about the precheck; the synopsis, which the Go is read from, should say small runs are still uncounted.",
+   "by": "ao-shiftlead-first-read-td-2871",
+   "to": "second-read",
+   "head": "89513ac4cf26ef38c3f6f46301f34f5612e710f4",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T03:36:46Z",
+    "ended": "2026-12-05T03:39:35Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1114909,
+      "cache_write": 154348,
+      "input": 20,
+      "output": 15213,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9925
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 50,
+      "output": 43424,
+      "cache_read": 2503946,
+      "cache_write": 252064,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9434
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T03:39:35Z"
   }
  ],
  "intent": null,
