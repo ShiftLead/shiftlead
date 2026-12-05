@@ -2,22 +2,29 @@
  "id": "TD-2886",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2886",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2886",
  "pr": 5438,
- "entered_at": "2026-12-05T09:25:50Z",
+ "entered_at": "2026-12-05T09:32:56Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "6dc6dc8f85bf41ea47d66015679e3a11c0d71384",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T09:25:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at 6dc6dc8f. The create-side room test, the link's error_data and the held-step handling read as designed; test_room_on_a_host.py and test_room_passes.py pass (25). Two findings, both blocking. 1. A team whose open sweep gets no reading now starts no audits, and their waits are marked settled. The team's Room is read only inside stage_pass.open_sweep, which _repo_team reaches only after facts() succeeds. facts() returns None when the pull request reading (or origin's branches) cannot be read; a moved flow copy returns before the room too. audit_pass then finds no entry in carry.rooms, so counted=False and no audit start is chosen. Before this change audit_pass built the room from the stage records itself, so these audits did start. Reproduced: repo_pass(which=\"open\") with facts returning None gives rooms == {}; audit_pass gives a read=True step with act None and starts nothing (with a Room read, the same audit starts); stage_tick.accounts then puts audit:t/docs and audits:t in `settled`, so a held wait is dropped for a start never tested (Done when: no scope settles a start whose own step had no reading). Fix: read each started team's Room as the repo's pass begins, independent of facts (the entry: \"read once, as the repo's pass begins\"); where a Room really cannot be read, report those audit steps unread and do not settle audits:<t>. Add a test for both. 2. Tests the entry names are missing, and the pass's wiring is untested, though the entry is archived Resolved (\"the tests above pass\"). Mutation check: in stage_tick.run I moved the seat records and jobs after the new-entries sweep and stopped handing room_out to the stage, job and audit reaches; test_room_passes.py and all test_stage_{tick,audit_pass,job_tick,job_pass,job_make,pass}.py still passed (281). Missing among the named ones: two teams, one place (a job before either team's new entry, audits after both: only open-before-new is tested, at repo_pass level); a full host with five pickable entries and three queued jobs makes one refused create; a job's Offer again on a full host starts its replacement, and on a memory refusal leaves offers as it was; most 2, an audit's lost holder held on Offer again with a second audit due; a job's and an audit's refusal reaching freed through JobReach and AuditReach (only stage_job_make._offer is called directly); a pass at the cap offers the entry the pass after a session ends. At least the stage_tick.run order and the shared room_out need tests that fail without them.",
+   "by": "ao-shiftlead-review-td-2886",
+   "to": "build",
+   "head": "6dc6dc8f85bf41ea47d66015679e3a11c0d71384",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2886",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T09:26:57Z",
+    "ended": "2026-12-05T09:32:56Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1752006,
+      "cache_write": 200015,
+      "input": 24,
+      "output": 21930,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3698
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T09:32:56Z"
   }
  ],
  "intent": null,
