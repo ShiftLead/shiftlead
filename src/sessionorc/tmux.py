@@ -258,34 +258,23 @@ class Tmux:
 
     def list_panes(self, prefix: str = "ao-") -> list[PaneInfo]:
         cp = self.run("list-panes", "-a", "-F", _FMT, check=False)
-        out: list[PaneInfo] = []
         if cp.returncode != 0:
-            return out  # no server
-        for line in cp.stdout.splitlines():
-            # The title is the last field and may itself hold a tab, so the split is bounded: the
-            # fields before it keep their places and whatever is left is the title.
-            parts = line.split("\t", _FIELDS - 1)
-            if len(parts) != _FIELDS or not parts[0].startswith(prefix):
-                continue
-            name, created, cmd, pid, dead, dead_status, win, pane, tty, pane_id, piped, activity, title = parts
-            out.append(
-                PaneInfo(
-                    session=name,
-                    created=int(created or 0),
-                    current_command=cmd,
-                    pane_pid=int(pid or 0),
-                    dead=dead == "1",
-                    dead_status=int(dead_status) if dead == "1" and dead_status.lstrip("-").isdigit() else None,
-                    window=int(win or 0),
-                    pane=int(pane or 0),
-                    title=title,
-                    tty=tty,
-                    pane_id=pane_id,
-                    piped=piped == "1",
-                    activity=int(activity or 0),
-                )
-            )
-        return out
+            return []  # no server
+        return _parse_panes(cp.stdout, prefix)
+
+    def every_pane(self) -> list[PaneInfo] | None:
+        """Every pane of every session, of any name, in any window or split (design §4.1 *What a session started
+        ends with its pane*, TD-2932), or None where tmux cannot say. A server with no session left is `[]`: tmux
+        3.5a's `list-panes -a` exits 1 there (*no current target*), so on a non-zero exit `list-sessions` is asked,
+        and only its exit 0 with no line printed reads as empty; no server, a session listed, or a second failure is
+        None, never an empty list (`list_panes`' `[]` on any failure would end a live pane's tree)."""
+        cp = self.run("list-panes", "-a", "-F", _FMT, check=False)
+        if cp.returncode == 0:
+            return _parse_panes(cp.stdout, "")
+        ls = self.run("list-sessions", "-F", "#{session_name}", check=False)
+        if ls.returncode == 0 and not ls.stdout.strip():
+            return []
+        return None
 
     def status_off(self, prefix: str = "ao-") -> list[str]:
         """Turn tmux's status bar off on every session named `prefix…` that has it on, and return their
@@ -447,3 +436,32 @@ class Tmux:
         self.leave_copy_mode(name)
         self.paste(name, text)
         self.send_enter(name)
+
+
+def _parse_panes(text: str, prefix: str) -> list[PaneInfo]:
+    out: list[PaneInfo] = []
+    for line in text.splitlines():
+        # The title is the last field and may itself hold a tab, so the split is bounded: the
+        # fields before it keep their places and whatever is left is the title.
+        parts = line.split("\t", _FIELDS - 1)
+        if len(parts) != _FIELDS or not parts[0].startswith(prefix):
+            continue
+        name, created, cmd, pid, dead, dead_status, win, pane, tty, pane_id, piped, activity, title = parts
+        out.append(
+            PaneInfo(
+                session=name,
+                created=int(created or 0),
+                current_command=cmd,
+                pane_pid=int(pid or 0),
+                dead=dead == "1",
+                dead_status=int(dead_status) if dead == "1" and dead_status.lstrip("-").isdigit() else None,
+                window=int(win or 0),
+                pane=int(pane or 0),
+                title=title,
+                tty=tty,
+                pane_id=pane_id,
+                piped=piped == "1",
+                activity=int(activity or 0),
+            )
+        )
+    return out
