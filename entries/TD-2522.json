@@ -2,16 +2,17 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2522",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-05T05:26:11Z",
+ "entered_at": "2026-12-05T05:30:05Z",
  "counts": {
-  "design:work-pushed": 9
+  "design:work-pushed": 9,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "1100d2184f3532e2a6ddc01b59d1b7249f3f6028",
+   "head": "01351d9556742158635a722a90b78c7483709e9d",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -1004,6 +1005,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T05:26:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read of #5081 at 01351d955. Ready. The eighth read's two findings are answered: a node's orphan is answered on the home's checkout of its repo (4.10, TD-2562 step 5, tests, Done when, synopsis), and a supersession's successor is read as any record (step 3, test). 2 smaller findings, neither blocking. F1: the pre-press standing line was not carried to the new node road. mail.orphan_standing names the board from the last part of orphaned.repo and neither 4.5a nor TD-2562 changes that for a node asker, so where the home holds no checkout the row still says 'your answer is written on <repo>'s board' (a build look: 'goes on <repo>'s board') and the press is then refused; the refusal is drawn on the row, so nothing is lost. The synopsis's 'your answer is refused' there also omits that a builder's look answered Works still closes. Say the no-checkout standing in TD-2562 step 7, or accept it. F2 (narrow race, from reading the code): on a node resume under another id, rpc_create puts the new record in self.sessions before _supersede, whose awaited kill_session yields before the old record is closed and supersedes appended. A node report in that gap sends the new record without supersedes; after it the old record's close goes at once (state is urgent) while the new record's changed supersedes can wait REPORT_EVERY (5 s). The home then sees a close not yet superseded_by, and step 3 closes the resumed session's question with no reference as asker_gone for good (referenced ones are orphaned, then adopted when the supersession arrives). Have the build send the two together, or say this is accepted.",
+   "by": "ao-shiftlead-first-read-td-2522",
+   "to": "second-read",
+   "head": "01351d9556742158635a722a90b78c7483709e9d",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T05:27:06Z",
+    "ended": "2026-12-05T05:30:05Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2665604,
+      "cache_write": 162911,
+      "input": 42,
+      "output": 17955,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3644
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 478,
+      "output": 234438,
+      "cache_read": 44051544,
+      "cache_write": 1792676,
+      "turns": 239,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 18.3263
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T05:30:05Z"
   }
  ],
  "intent": null,
