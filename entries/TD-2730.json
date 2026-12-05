@@ -2,22 +2,29 @@
  "id": "TD-2730",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2730",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2730",
  "pr": 5437,
- "entered_at": "2026-12-05T08:11:07Z",
+ "entered_at": "2026-12-05T08:15:22Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "632175ab7998c65ea1d80f2231bcb956296434e6",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T08:11:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 632175ab. The marks themselves match the code (the owner is compared with paul alone; no is_person_owner, after_yours or --yours in src); tests/test_design_doc.py passed at the head, 32 tests. 1 (blocking) The new test does not let the builds remove their marks one at a time, against the entry's Fix ('each build removes its mark as it lands'). TD-1952 is Blocked by TD-1951, so TD-1951 lands first; I simulated it (its ledger file gone, the marks naming TD-1951 removed, TD-1952's kept) and the test fails on 15 mentions of TD-1920, and the lead assertion also demands both ids. The builder must then keep marks that are false once TD-1951 is built ('TD-1951: today each reader compares ... no is_person_owner exists', 'until then it reads ready') or rewrite the test. The test comment ('The build that lands last removes the marks'), the PR body and the TD-1951/TD-1952 Log lines ('remove the marks in the PR that builds it (the last of ... removes them all)') say two different things. Wanted: the test asks only for the marks of builds still open, so TD-1951's PR can remove its own and pass (the TD-2599/TD-2544 per-passage tables do this), with the comment and both Log lines saying the same. 2 The PR conflicts with origin/main in tests/test_design_doc.py (TD-2729, #5434, appended its tests at the same place): rebase and keep both blocks. 3 \u00a74.5's kind-hue rule ('where a state shares the hue (teal *waiting*, indigo *yours*) the shape tells them apart') still speaks of an indigo yours state with no mark; it does not name TD-1920, so the test misses it. 4 Of the 21 marks, one can be removed with the test still passing: \u00a74.4's asked-early passage, '(*after your TD-n* for a person's step; designed, not built, TD-1951)', which names no TD-1920.",
+   "by": "ao-shiftlead-review-td-2730",
+   "to": "build",
+   "head": "632175ab7998c65ea1d80f2231bcb956296434e6",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2730",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T08:12:16Z",
+    "ended": "2026-12-05T08:15:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 590096,
+      "cache_write": 95427,
+      "input": 16,
+      "output": 9930,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5991
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T08:15:22Z"
   }
  ],
  "intent": null,
