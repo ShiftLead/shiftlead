@@ -202,6 +202,8 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
             return "mark-waiting"
     elif not s.gate and _lifted(record, s) is None:
         return "gate-again"
+    if not record.get("pr") and s.work.state in ("take", "wait"):  # its holder opened one: the record names it
+        return "found-pr"
     return _SETTLED if settled else None
 
 

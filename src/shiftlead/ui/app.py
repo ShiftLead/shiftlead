@@ -587,14 +587,20 @@ def _passer_names(e: Mapping[str, Any], names: Mapping[Any, Any]) -> dict[str, s
     return {by: str(names.get(by, by)) for by in bys}
 
 
-def repo_teams(org: orgmod.Org, host: str) -> dict[str, str]:
+def repo_teams(org: orgmod.Org, host: str, switched: Mapping[str, str] | None = None) -> dict[str, str]:
     """Each checkout on `host` → the first team whose `repo:` is it, in definition order (design §4.9
     *Teams*): a repo has any number of teams, and where one must be named — Add entry's hand-to
     default, the start-on-work row — it is the first. A board row names its repo instead
-    (`repo_boards`, TD-741)."""
+    (`repo_boards`, TD-741). `switched` (`uiconf.switched_teams()`, team → repo), for the pages' display readings
+    alone (the Queue's team per repo, the Repo page's teams; §4.9d *A switched team is its setting*, TD-2584):
+    a switched team's repo is its setting's, and a team only `settings.yml` holds names a checkout no definition
+    names, after the definitions' teams."""
     out: dict[str, str] = {}
-    for tname, t in org.teams.items():
-        if path := org.checkout(t.repo, host):
+    said = dict(switched or {})
+    pairs = [(n, said.get(n) or t.repo) for n, t in org.teams.items()]
+    pairs += [(n, r) for n, r in said.items() if n not in org.teams]
+    for tname, repo in pairs:
+        if path := org.checkout(repo, host):
             out.setdefault(str(Path(path).expanduser().resolve()), tname)
     return out
 
@@ -730,14 +736,15 @@ def doer_hands(
     return hands
 
 
-def repo_boards(org: orgmod.Org, host: str) -> dict[str, dict[str, Any]]:
+def repo_boards(org: orgmod.Org, host: str, switched: Mapping[str, str] | None = None) -> dict[str, dict[str, Any]]:
     """Each checkout on `host` → what a board row of it carries (§4.5 screen 6 *a board item carries its
     repo*, TD-722, built by TD-741): the board is the repo's, so a row names the repo and no team —
     `name`, the rail's `repo` pick; `label`, *ContractMatch · samscrape* where the repo's project has
     several repos, else the name; and `teams`, every team whose `repo:` it is in definition order, which
     a team pick narrows board rows by and whose rail counts take them in; and `session_do`, whether a lane would take
     an `act` line's work (`road_refusal`'s `session` road, TD-1624), which `board_rows` folds into each row's
-    **Have a session do it**."""
+    **Have a session do it**. `switched` (`uiconf.switched_teams()`) puts each switched team in its setting's repo's
+    `teams`, a file defining it or not, as `repo_teams` reads it (§4.9d, TD-2584)."""
     out: dict[str, dict[str, Any]] = {}
 
     def entry(repo: str, path: Path) -> dict[str, Any]:
@@ -748,9 +755,12 @@ def repo_boards(org: orgmod.Org, host: str) -> dict[str, dict[str, Any]]:
     for repo, per_host in org.checkouts.items():
         if path := per_host.get(host):
             entry(repo, path)
-    for tname, t in org.teams.items():
-        if path := org.checkout(t.repo, host):
-            entry(t.repo, path)["teams"].append(tname)
+    said = dict(switched or {})
+    pairs = [(n, said.get(n) or t.repo) for n, t in org.teams.items()]
+    pairs += [(n, r) for n, r in said.items() if n not in org.teams]
+    for tname, repo in pairs:
+        if path := org.checkout(repo, host):
+            entry(repo, path)["teams"].append(tname)
     for root, e in out.items():
         e["session_do"] = not road_refusal(org, root, "session", host)
     return out
@@ -1740,7 +1750,8 @@ class Readings:
         except Exception as e:  # noqa: BLE001 — said in words, never an empty board
             return [], f"board items are not shown: the host agent's repo reading could not be read ({e})"
         org, host = await self.defs(), host_name()
-        boards_of = await asyncio.to_thread(repo_boards, org, host)  # reads the marker per checkout (§4.9e)
+        # reads the marker per checkout (§4.9e); a switched team's rows narrow to it (§4.9d, TD-2584)
+        boards_of = await asyncio.to_thread(repo_boards, org, host, uiconf.switched_teams())
         fleet: list[dict[str, Any]] = []
         if await asyncio.to_thread(teamstore.first_shape_off):  # a Doer then resolves to a built-in tech lead (§4.9e)
             with contextlib.suppress(Exception):  # no list: a doer reads as unresolved, drawn by the lane test
@@ -2036,7 +2047,8 @@ class Readings:
         with contextlib.suppress(Exception):
             repos = await self.repos()
         with contextlib.suppress(Exception):
-            named = repo_teams(await self.defs(), host_name())
+            # a switched team's too: the Queue's Teams picks filter by it (§4.9d, TD-2584)
+            named = repo_teams(await self.defs(), host_name(), uiconf.switched_teams())
         return ledger_for_you(repos, fleet, named, None, inbox, handed=handed)
 
     async def card(self, id: str, words: bool) -> dict[str, Any] | None:
@@ -2705,7 +2717,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             items = repo_items(org_layout(groups, repos, defs.projects.values(), vs, now), name)
         serving = [g for g in items if g["kind"] == "team"]
         here_root = str(Path(str(r.get("root") or "")).resolve())
-        named = repo_teams(org, host_name()).get(here_root, "")
+        named = repo_teams(org, host_name(), uiconf.switched_teams()).get(here_root, "")
         teams = list(dict.fromkeys([*(g["team"] for g in serving), *([named] if named else [])]))
         members = [m for g in serving for m in g["members"]]
         motion = [x for g in serving for x in (g.get("summary") or {}).get("motion") or []]
@@ -4395,7 +4407,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             else:
                 why_key = "card"
             org, _notes = await asyncio.to_thread(org_here)
-            team = repo_teams(org, host_name()).get(root, "")
+            # a switched team services its setting's repo with no file defining it (§4.9d, TD-2584): after the
+            # cut-over the press starts on it, `plain` and with no controller where no definition names it
+            said = uiconf.switched_teams()
+            team = repo_teams(org, host_name(), said).get(root, "")
             role = await asyncio.to_thread(entry_role, org, team, type_)
             manager, ledger, cfg_why = "", repoconfig.DEFAULT_LEDGER, ""
             try:
@@ -4426,18 +4441,21 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # card-less: every `form()` below keeps it, since the form road's prompt travels in a URL (TD-1903)
             prompt = repoconfig.work_text(ref, repo, ledger, why_key, **work)
             t = org.teams.get(team) if team else None
+            # the host the team runs on: a switched team's setting's (§4.9d, TD-2584), a defined one's over its file's
+            thost = (uiconf.switched_host(team) if team in said else "") or (t.host if t is not None else "")
+            thost = thost or host_name()
             if t is not None:
-                mid = teams.manager_id(org, t, t.host or host_name(), host_name())
+                mid = teams.manager_id(org, t, thost, host_name())
                 manager = mid if mid in {s["id"] for s in teamrun.live(records)} else ""
 
             def form(why: str, role_: str = role) -> JSONResponse:
                 url = ledger_start_form(root, name, lane, team, role_, manager, prompt, why)
                 return JSONResponse({"ok": False, "form": url, "why": why})
 
-            if t is None:  # the form's *Interactive*, not `plain`: a role pick there is a team's
+            if t is None and team not in said:  # the form's *Interactive*, not `plain`: a role pick there is a team's
                 return form(f"no team services {repo}: pick one, or start the session with no team", "")
-            if (t.host or host_name()) != host_name():
-                return form(f"{team} runs on {t.host}: this press does not cross the link")
+            if thost != host_name():
+                return form(f"{team} runs on {thost}: this press does not cross the link")
             if cfg is None:
                 return form(cfg_why)
             if added_why:
@@ -5301,6 +5319,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         teams: dict[str, str] = {}
         with contextlib.suppress(Exception):
             teams = {n: t.repo for n, t in (await h.defs()).teams.items() if t.repo}
+        # every switched team, a file defining it or not, on its setting's repo: its chip (§4.9d, TD-2584)
+        teams.update(uiconf.switched_teams())
         # the promote reading, read once: the completed lines' live mark (TD-904) and the top bar's build chip
         info: dict[str, Any] | None = None
         if not agent_down:

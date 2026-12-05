@@ -334,6 +334,23 @@ def test_the_route_port_refuses_until_a_first_read_answers(home):
     assert r.status_code == 403 and "cannot be read" not in r.text and "no route is set" in r.text
 
 
+def _says_connect_is_built(text: str) -> None:
+    """TD-2650: `ao connect tailscale` is built (§4.5b: the refusal names it), so a cure names it as the
+    command to run, never as one to come, and carries no ledger id."""
+    assert "ao connect tailscale" in text
+    assert "once it is built" not in text and "not built" not in text and "TD-" not in text
+
+
+def test_the_refusal_cures_name_ao_connect_as_built(home):
+    settings.settings_file().unlink(missing_ok=True)
+    r = _route().get("/", headers=ID)
+    assert r.status_code == 403 and "no route is set" in r.text
+    _says_connect_is_built(r.text)
+    r = _plain().get("/", headers=ID)
+    assert r.status_code == 403 and "point the proxy at the route port" in r.text
+    _says_connect_is_built(r.text)
+
+
 def test_host_and_origin_parsing():
     assert listener.host_name("Home:80") == "home"
     assert listener.host_name("[::1]:8765") == "::1"

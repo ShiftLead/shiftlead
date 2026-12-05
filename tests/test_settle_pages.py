@@ -151,3 +151,15 @@ def test_shiftleads_own_file_settles_a_design_first_entry_ten_minutes_and_a_bad_
     (tmp_path / ".shiftlead.yml").write_text("settle: {design-first: soon}\n")
     with pytest.raises(ValueError, match="`settle`: a settle duration is like 5m"):
         repoconfig.load(tmp_path)
+
+
+async def test_the_settings_answer_names_each_switched_teams_host(agent):
+    """TD-2584 (§4.9d): beside `switched_teams` the answer gives each switched team's `host` as its setting holds it,
+    "" where it names none, so a page's press refuses a team on another host; a team that is not switched has none."""
+    await park_ticks(agent)
+    settings_mod.settings_file().write_text(
+        "cut_over: 2026-11-28\nteams:\n  sam-grind: {repo: samscrape, host: laptop}\n  gd: {repo: g}\n"
+        "  plain: {until: '2026-12-01T00:00:00Z'}\n"
+    )
+    got = await agent.rpc_settings()
+    assert got["switched_hosts"] == {"sam-grind": "laptop", "gd": ""}
