@@ -142,6 +142,7 @@ def repo(tmp_path):
     return root
 
 
+@pytest.mark.usefixtures("git_colour")
 def test_history_opens_at_the_first_commit_holding_a_section_and_closes_at_the_first_without(repo):
     now = datetime.now(UTC)
     t0, t1, t2 = now - timedelta(days=40), now - timedelta(days=3), now - timedelta(hours=2)
@@ -169,6 +170,7 @@ def test_history_opens_at_the_first_commit_holding_a_section_and_closes_at_the_f
     assert r["by_kind"] == dict.fromkeys(ledger.KINDS, 0) | {"live-check": 3}  # the seven kinds (TD-418)
 
 
+@pytest.mark.usefixtures("git_colour")
 def test_an_entry_closed_by_a_squash_merge_reads_its_pr_and_a_direct_push_none(repo):
     """TD-604 / TD-608: the commit that removes an entry's heading names the PR that closed it by its
     subject's `(#n)`; a direct push names none; a multi-slice entry is closed by its last PR, never by
@@ -338,6 +340,7 @@ def _register(*roots: Path) -> None:
     reg.write_text("".join(f"{r}\n" for r in roots))
 
 
+@pytest.mark.usefixtures("git_colour")
 async def test_the_home_reads_every_registered_checkout_and_keeps_the_last_reading_on_failure(agent, repo, monkeypatch):
     await park_ticks(agent)
     _commit(repo, _entry("TD-002", "one"), datetime.now(UTC) - timedelta(hours=1))
@@ -1449,6 +1452,7 @@ async def test_a_ticks_read_that_began_before_a_board_press_keeps_the_presss_rea
     assert agent._repos[root]["boards"] == pressed
 
 
+@pytest.mark.usefixtures("git_colour")
 def test_the_repo_reading_keeps_completed_from_the_history_and_the_prs(repo, monkeypatch):
     """TD-608: the repo reading carries `completed`, the closed entries joined to the month's PRs,
     on the full pass and on a ledger-only re-read alike."""

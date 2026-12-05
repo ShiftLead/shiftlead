@@ -72,7 +72,7 @@ def _call(repo: Path, *args: str, stdin: str | None = None) -> subprocess.Comple
     """One read-only git command with its exit code, or None when it could not be run."""
     try:
         return subprocess.run(
-            ["git", "-C", str(repo), *args],
+            [*gitinfo.GIT, "-C", str(repo), *args],
             capture_output=True,
             text=True,
             timeout=STEP,

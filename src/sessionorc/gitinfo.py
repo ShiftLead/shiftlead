@@ -21,6 +21,17 @@ from sessionorc import cadence, paths, yamltext
 READ_ONLY_ENV = {"GIT_OPTIONAL_LOCKS": "0"}
 
 
+# A person's `color.ui = always` colours git's output even into a pipe, and the home parses that output (a log's
+# patches, a push's refusal): every git command run here turns colour off on its own command line, each command's
+# own key too, since a `color.diff = always` outranks `color.ui` (TD-2788). `GIT` is the head of every such argv.
+NO_COLOUR = tuple(
+    arg
+    for key in ("ui", "diff", "status", "branch", "showBranch", "grep", "push", "remote", "transport", "interactive")
+    for arg in ("-c", f"color.{key}=false")
+)
+GIT = ("git", *NO_COLOUR)
+
+
 def read_only_env() -> dict[str, str]:
     """The environment of a read-only `git status` the host agent polls (TD-1181)."""
     return {**os.environ, **READ_ONLY_ENV}
@@ -72,7 +83,7 @@ def worktree_path(repo: Path, name: str, timeout: float | None = None) -> Path:
     shares (review of PR #215). `timeout` bounds the read, as a reap's every git call is (TD-979)."""
     try:
         common = subprocess.run(
-            ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            [*GIT, "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"],
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -104,7 +115,7 @@ def branch_exists(directory: Path | str, name: str, timeout: float = 5.0) -> boo
         return None
     try:
         cp = subprocess.run(
-            ["git", "-C", str(Path(directory).expanduser()), "rev-parse", "--verify", "-q", f"refs/heads/{name}"],
+            [*GIT, "-C", str(Path(directory).expanduser()), "rev-parse", "--verify", "-q", f"refs/heads/{name}"],
             capture_output=True,
             timeout=timeout,
         )
@@ -166,14 +177,14 @@ def ensure_worktree(repo: Path, name: str, timeout: float = 60.0, *, resume: boo
     path = worktree_path(repo, name)
     repo = path.parent.parent.parent
     if path.is_dir():
-        if subprocess.run(["git", "-C", str(path), "rev-parse", "--git-dir"], capture_output=True).returncode != 0:
+        if subprocess.run([*GIT, "-C", str(path), "rev-parse", "--git-dir"], capture_output=True).returncode != 0:
             raise WorktreeError(f"{path} exists but is not a worktree")
         return path, False
     path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "-C", str(repo), "fetch", "-q", "--prune", "origin"], capture_output=True, timeout=timeout)
+    subprocess.run([*GIT, "-C", str(repo), "fetch", "-q", "--prune", "origin"], capture_output=True, timeout=timeout)
 
     def git_ok(*args: str) -> bool:
-        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, timeout=timeout).returncode == 0
+        return subprocess.run([*GIT, "-C", str(repo), *args], capture_output=True, timeout=timeout).returncode == 0
 
     base = "origin/HEAD" if git_ok("rev-parse", "--verify", "-q", "origin/HEAD") else "HEAD"
     if (
@@ -184,9 +195,9 @@ def ensure_worktree(repo: Path, name: str, timeout: float = 60.0, *, resume: boo
     ):
         base = f"origin/{name}"  # one pruned, or already in origin/HEAD, starts from origin/HEAD
     has_branch = subprocess.run(
-        ["git", "-C", str(repo), "rev-parse", "--verify", "-q", f"refs/heads/{name}"], capture_output=True
+        [*GIT, "-C", str(repo), "rev-parse", "--verify", "-q", f"refs/heads/{name}"], capture_output=True
     )
-    args = ["git", "-C", str(repo), "worktree", "add", "-q"]
+    args = [*GIT, "-C", str(repo), "worktree", "add", "-q"]
     args += [str(path), name] if has_branch.returncode == 0 else ["-b", name, str(path), base]
     cp = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
     if cp.returncode != 0:
@@ -214,7 +225,7 @@ def ensure_worktree(repo: Path, name: str, timeout: float = 60.0, *, resume: boo
 def git_info(directory: Path | str, timeout: float = 5.0) -> GitInfo | None:
     try:
         cp = subprocess.run(
-            ["git", "-C", str(directory), "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal"],
+            [*GIT, "-C", str(directory), "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal"],
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -511,7 +522,7 @@ def _git(directory: Path | str, *args: str, timeout: float, input: str | None = 
     never fetches for any of this: it reads the refs it has (design §4.2)."""
     try:
         cp = subprocess.run(
-            ["git", "-C", str(directory), *args],
+            [*GIT, "-C", str(directory), *args],
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -653,6 +664,8 @@ def _run(
     """One call bounded by `timeout`, or None when it could not be run or ran out."""
     try:
         env = {**(os.environ if env is None else env), "LC_ALL": "C"}  # git's refusals are matched in English
+        if argv[:1] == ["git"]:  # a sweep's own git argv takes colour off as the runners here do (TD-2788)
+            argv = [*GIT, *argv[1:]]
         return subprocess.run(argv, capture_output=True, text=True, timeout=max(timeout, 0.1), cwd=cwd, env=env)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -692,7 +705,7 @@ def ignored_blockers(wt: Path, repo: Path, timeout: float = REAP_STEP) -> list[s
     None when git could not say. Every ignored path blocks except a symlink, a `.claude/settings.local.json`
     the hydrate script calls disposable, a nested worktree its `--check` judges, and a path under
     `DISPOSABLE_IGNORED`; a nested `.git` directory always blocks."""
-    argv = ["git", "-C", str(wt), "status", "--porcelain", "-z", "--ignored", "--untracked-files=all"]
+    argv = [*GIT, "-C", str(wt), "status", "--porcelain", "-z", "--ignored", "--untracked-files=all"]
     cp = _run(argv, timeout, env=read_only_env())
     if cp is None or cp.returncode != 0:
         return None
@@ -726,7 +739,7 @@ def _dirty(wt: Path, timeout: float) -> int | None:
     """The tracked and untracked files `git_info` counts as `dirty`, read in one `git status` and none of
     `git_info`'s follow-up reads, so the test stays inside one step's allowance; None when git could not say."""
     cp = _run(
-        ["git", "-C", str(wt), "status", "--porcelain=v2", "-z", "--untracked-files=normal"],
+        [*GIT, "-C", str(wt), "status", "--porcelain=v2", "-z", "--untracked-files=normal"],
         timeout,
         env=read_only_env(),
     )
@@ -805,7 +818,7 @@ def worktree_holds(wt: Path, repo: Path, deadline: float, *, idle=None) -> str |
 
 def _branch_of(wt: Path, timeout: float) -> tuple[bool, str | None]:
     """(read, branch) — the branch checked out in `wt`, None when HEAD is detached; `read` False when git failed."""
-    cp = _run(["git", "-C", str(wt), "symbolic-ref", "-q", "--short", "HEAD"], timeout)
+    cp = _run([*GIT, "-C", str(wt), "symbolic-ref", "-q", "--short", "HEAD"], timeout)
     if cp is None or cp.returncode not in (0, 1):
         return False, None
     return True, (cp.stdout.strip() or None) if cp.returncode == 0 else None
@@ -831,7 +844,7 @@ def weigh_branches(
         return end - time.monotonic()
 
     def git(*args: str) -> subprocess.CompletedProcess | None:
-        return _run(["git", "-C", str(repo), *args], left()) if left() > 0 else None
+        return _run([*GIT, "-C", str(repo), *args], left()) if left() > 0 else None
 
     remotes = git("remote")
     if remotes is None or remotes.returncode != 0:
@@ -893,7 +906,7 @@ def reweigh_gone(
     does, or None when the registration could not be read or pruned, so nothing is stamped; never raises."""
     if reaped:
         return weigh_branches(repo, list(kept or {}))
-    cp = _run(["git", "-C", str(repo), "worktree", "list", "--porcelain"], REAP_STEP)
+    cp = _run([*GIT, "-C", str(repo), "worktree", "list", "--porcelain"], REAP_STEP)
     if cp is None or cp.returncode != 0:
         return None
     want = os.path.realpath(wt)
@@ -903,7 +916,7 @@ def reweigh_gone(
         if lines and lines[0].startswith("worktree ") and os.path.realpath(lines[0][9:]) == want:
             branch = next((x[7:].removeprefix("refs/heads/") for x in lines if x.startswith("branch ")), None)
             break
-    pruned = _run(["git", "-C", str(repo), "worktree", "prune"], REAP_STEP)  # frees the branch and the path
+    pruned = _run([*GIT, "-C", str(repo), "worktree", "prune"], REAP_STEP)  # frees the branch and the path
     if pruned is None or pruned.returncode != 0:
         return None
     return weigh_branches(repo, [branch, launch])
@@ -946,7 +959,7 @@ def reap_worktree(
         if cp is None or cp.returncode != 0:
             rehydrate(repo, wt)
             return {"kept": "nested work unsaved"}
-    cp = _run(["git", "-C", str(repo), "worktree", "remove", str(wt)], REAP_STEP)
+    cp = _run([*GIT, "-C", str(repo), "worktree", "remove", str(wt)], REAP_STEP)
     if cp is None or cp.returncode != 0:
         rehydrate(repo, wt)
         said = (cp.stderr or cp.stdout).strip().splitlines() if cp is not None else []
@@ -967,7 +980,7 @@ def _git_rc(directory: Path | str, *args: str, timeout: float) -> int | None:
     """One read-only git command's exit code, or None when it could not be run."""
     try:
         cp = subprocess.run(
-            ["git", "-C", str(directory), *args], capture_output=True, timeout=timeout, env=read_only_env()
+            [*GIT, "-C", str(directory), *args], capture_output=True, timeout=timeout, env=read_only_env()
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -1016,7 +1029,7 @@ def _patch_id(directory: Path | str, diff: str | None, timeout: float) -> str | 
         return None
     try:
         cp = subprocess.run(
-            ["git", "-C", str(directory), "patch-id", "--stable"],
+            [*GIT, "-C", str(directory), "patch-id", "--stable"],
             input=diff,
             capture_output=True,
             text=True,
@@ -1055,7 +1068,7 @@ def _main_patch_ids(directory: Path | str, base: str, ref: str, names: list[str]
             return None
         try:
             cp = subprocess.run(
-                ["git", "-C", str(directory), "patch-id", "--stable"],
+                [*GIT, "-C", str(directory), "patch-id", "--stable"],
                 input=log_,
                 capture_output=True,
                 text=True,
