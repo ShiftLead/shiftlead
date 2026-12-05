@@ -14,10 +14,29 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Try the merge again": {
+   "merge": true
+  },
+  "Back to Protected read": "protected-read",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "91d9dd1765f1",
+  "ask": "The merge of this entry needs you, what next?",
+  "context": "The merge gate gave no reading for an hour:   gh pr checkout 5447 && git fetch origin main && git merge origin/main.",
+  "answers": {
+   "Try the merge again \u2014 the home runs the gate and merges": {
+    "merge": true
+   },
+   "Back to Protected read \u2014 a session starts this stage again": "protected-read",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-05T13:07:20Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -262,21 +281,7 @@
    "at": "2026-12-05T13:07:20Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "The merge of this entry needs you, what next?",
-  "context": "The merge gate gave no reading for an hour:   gh pr checkout 5447 && git fetch origin main && git merge origin/main.",
-  "answers": {
-   "Try the merge again \u2014 the home runs the gate and merges": {
-    "merge": true
-   },
-   "Back to Protected read \u2014 a session starts this stage again": "protected-read",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-05T13:07:20Z",
-  "nonce": "91d9dd1765f1",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2933": {
