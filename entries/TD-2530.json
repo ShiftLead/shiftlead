@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2530",
+ "holder": null,
  "branch": "build-td-2530",
  "pr": 5428,
  "entered_at": "2026-12-05T07:16:57Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "52ef06ded73bd19a29679c3c3b29d0d3e49e68c8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "52ef06ded73bd19a29679c3c3b29d0d3e49e68c8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:16:57Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at 52ef06ded (protected read, by refs; cadence/precheck green on this head; no code run here). The sessionorc half does what TD-2530's Done when and design 4.9d ask: get's launch_slots is read-only and built-in records only, a node's is read from the home's own launch record (id@host), and seat_filled is carried at both _move_mail sites and on a node's reported supersession with mail. Six non-blocking findings, each checked in the code. (1) stage_seats._launch calls role.primer_missing() for every built-in seat, though only techlead.md has {context}: a roles.sweeper.primer (or the prompts seat's role's) is read against 4.9d 'read for no role whose template has no {context}', a missing one logs the line, an unreadable one raises and the record is not written; the tech lead's file is also read twice per compose. (2) stage_seats._rewrite ignores closed_for: a closed seat whose lost-brief replay is pending (agent_tick._lost_brief, which a node's refusal or the set's hold can keep pending for long) is replaced by a record without the mark, so the replay is dropped, and the carried seat_filled then covers a tag or swept fill that never ran. (3) _rewrite tests state, suspended and restart_ceiling on the pass's snapshot, taken before repo_pass and the audits, and reads only launch_slots from the fresh get it then makes: a record suspended or put past its ceiling during the pass is written again, and the pass's create has no caller, so it lifts the suspension or forgets the ceiling that 4.9d leaves to the person; checking the get's own fields closes it. (4) The carry is on every keep_mail create over a seat, so a person's team Start that keeps a closed seat's mail (teamrun.keep_mail_for) now keeps seat_filled too: design 4.9b 'A restart makes the seat afresh, so its seat_filled is gone' no longer holds there, and an on-call manager's {by: asks, ask} entry for a question an earlier run left open is not filled for again after that Start, where it was before. (5) teams._primer_missing still notes 'the techlead seat has no context:' on a team start with none, though compose now fills roles.techlead.primer. (6) test_the_primer_key_is_a_role_key_and_ao_roles_prints_it never runs ao roles: cli.py's primer line has no test.",
+   "by": "ao-shiftlead-protected-read-td-2530",
+   "to": "merge",
+   "head": "52ef06ded73bd19a29679c3c3b29d0d3e49e68c8",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2530",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:17:53Z",
+    "ended": "2026-12-05T07:22:37Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1779222,
+      "cache_write": 117462,
+      "input": 36,
+      "output": 15304,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5596
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:22:37Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2530": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "52ef06ded73bd19a29679c3c3b29d0d3e49e68c8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
