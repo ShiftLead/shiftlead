@@ -2,22 +2,29 @@
  "id": "TD-2933",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2933",
+ "stage": "build",
+ "holder": null,
  "branch": "td2933-test-audit-mutation-run",
  "pr": 5447,
- "entered_at": "2026-12-05T11:07:46Z",
+ "entered_at": "2026-12-05T11:13:05Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "dd69382b905a5c4af35ab1516d3c4f7f4b2a83b7",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T11:07:46Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at dd69382b9 against origin/main c03d10e53. 1 (blocking): the text goes into a retired brief. #5439 (TD-2531), merged before this head could take it in, moved docs/briefs/test-audit.md to docs/briefs/archive/test-audit.md, which no session is given; the tests audit now reads docs/briefs/auditor.md (.shiftlead.yml roles.auditor), and TD-2871's Log on main says to change that file in its place. GitHub reports the PR CONFLICTING; a local merge-tree follows the rename, puts both new bullets in archive/test-audit.md and leaves auditor.md with no mutation run, so Done when is not met in effect. tests/test_test_audit_brief.py reads docs/briefs/test-audit.md, which main no longer has, so it would fail after the rebase. Wanted: rebase; put both bullets in auditor.md under the tests audit's 'Running the suite'; restore the archived file to main's copy; point the test (and its name in test-docs, if renamed) at auditor.md, scoped to that part; make the archived entry's Location/Resolved name auditor.md. 2 (non-blocking, same rebase): docs/design/4.6-transport.md 'a mutation run (TD-2871)' still says 'the test-audit brief's own check' and 'docs/briefs/test-audit.md says so' (lines 1413, 1425 on main); change it to the tests audit's part of docs/briefs/auditor.md in this PR, with the dated line in docs/history/, and drop the test's assertion that pins the old path. 3 (nit): docs/ledger/TD-1991.md's new log line reads '2026-12-05: 2026-12-05: seen again'.",
+   "by": "ao-shiftlead-review-td-2933",
+   "to": "build",
+   "head": "dd69382b905a5c4af35ab1516d3c4f7f4b2a83b7",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2933",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T11:11:50Z",
+    "ended": "2026-12-05T11:13:05Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 21235,
+      "cache_write": 37935,
+      "input": 2,
+      "output": 274,
+      "turns": 1,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1587
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T11:13:05Z"
   }
  ],
  "intent": null,
