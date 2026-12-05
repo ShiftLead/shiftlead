@@ -2,22 +2,29 @@
  "id": "TD-2657",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2657",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2657",
  "pr": 5387,
- "entered_at": "2026-12-05T01:05:20Z",
+ "entered_at": "2026-12-05T01:07:08Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f77b48d66ef3a3625dc776040b1ce4a35ece0854",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T01:05:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f77b48d: Done when is met and the new writers and readers bear out. Two non-blocking: (1) docs/design/5-configuration.md:128 says the window's move and the team page's own calls (below) write the keys, but the running settings (schedule, until, reserve, balance) are only carried by the move and are otherwise written by set_settings, and the host agent's tick and gate read them, which the new reader list omits; (2) the paragraph's closing sentence on who writes (older text) omits that a flow save also re-keys a switched team's at_once (agent_settings._rekey_teams, teamstore.rekey).",
+   "by": "ao-shiftlead-review-td-2657",
+   "to": "protected-read",
+   "head": "f77b48d66ef3a3625dc776040b1ce4a35ece0854",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2657",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T01:05:54Z",
+    "ended": "2026-12-05T01:07:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 143463,
+      "cache_write": 52794,
+      "input": 6,
+      "output": 1343,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2533
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T01:07:08Z"
   }
  ],
  "intent": null,
