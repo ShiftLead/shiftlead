@@ -2,17 +2,17 @@
  "id": "TD-2871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2871",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2871",
  "pr": 5384,
- "entered_at": "2026-12-05T02:34:14Z",
+ "entered_at": "2026-12-05T02:38:02Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e77fa182703c71ceba9a80addc4b608bc1c45f40",
+   "head": "191c058674051fbd8a8635288322f8f7ac985b20",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T02:34:14Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5384 at 191c0586: changes wanted. 3 findings, 1 blocking. The four findings of the earlier read are answered in the text. 1. BLOCKING. The pane end can kill a person-driven session's leftovers (\u00a74.1 *Whose leftovers end*, TD-2932 Fix). Eligibility is read from \"the record that the directory's tmux name has when the end comes\", but a directory is now per pane while records are per name, and `_take_name` replaces a record in place under the same id. Case: a session the person drives (unattended: false) in pane-X.111 exits leaving a background process. It is rightly left, and the directory stays gone-marked. Later, minutes or days, an unattended session takes name X (a seat refill after a take-over, a team start, a restart as unattended). On the next tick the record under X is unattended and the grace is long past, so cgroup.kill ends the person's leftovers. This contradicts the same bullet (\"left alone\", invariant 5) and \"A session flipped to interactive before the end is left alone from then on\". The reverse also holds: a restart replaces the record inside the 10 s grace, so an unattended run's leftovers under a name restarted as interactive are never ended. A fix has to judge each directory by the run that owned its pane, not by whoever holds the name later, and still hold after a host agent restart (the Session record carries no pane pid today). TD-2932 needs the test: an interactive pane's gone directory, then an unattended record under the same name, is never ended. 2. A live server with no sessions reads as unknown (\u00a74.1 *When it ends*, TD-2932's Tmux method returning None on non-zero). On kmaster's tmux 3.5a, with exit-empty off and the last session killed, `list-panes -a` exits 1 \"no current target\" (checked on a private socket; `list-sessions` exits 0 there). So when the last session on the server ends, each tick clears the mark and its leftovers run until some other session is created. The design should tell an empty server from a failed read, with a test. 3. TD-2934 repeats the import trap the earlier read fixed for TD-2933. It says to mutate src/sessionorc/agent_tick.py \"in your worktree\" and run the tests, but does not say `PYTHONPATH=$PWD/src` with the main venv's python. From a worktree the tests import the main checkout's editable install (docs/briefs/test-audit.md *Running the suite*, memory scratch-worktree-tests-import-main-checkout; pyproject sets no pythonpath), so every mutant would read as a guard no test holds.",
+   "by": "ao-shiftlead-first-read-td-2871",
+   "to": "design",
+   "head": "191c058674051fbd8a8635288322f8f7ac985b20",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T02:34:41Z",
+    "ended": "2026-12-05T02:38:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1050648,
+      "cache_write": 117786,
+      "input": 22,
+      "output": 15785,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8392
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 21154,
+      "cache_read": 1029307,
+      "cache_write": 126288,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9226
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T02:38:02Z"
   }
  ],
  "intent": null,
