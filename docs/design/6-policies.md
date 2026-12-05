@@ -2763,6 +2763,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   what main actually holds. It is also the one run of the whole suite on a docs-only change: a PR whose every file matches a glob
   of `docs/cadence.toml`'s `[precheck-paths]` is prechecked by that table's narrower command (`pdm run test-docs`, the host-log
   validation, the ledger check and lint; TD-1483), so its `cadence/precheck` green says those passed, not the suite.
+  `test-docs` holds every test that reads a file those globs match, `docs/synopses/*` among them, and
+  `tests/test_docs_list.py` fails a test file that joins `docs` to its checkout's path, or imports `design_doc`, and is
+  neither in the list nor excused there with its reason (TD-2667), so the narrow green still covers every test of the
+  docs a PR changes.
   - **When.** On the readings' pass, for a repo whose block has `promote:` and which sets `precheck`
     (read as below), `auto` on or off — the row offers the press with the verdict beside it, so the
     verdict is wanted either way — when live is not main's head, the reading's `precheck` is `absent` (a status read of
