@@ -544,6 +544,48 @@ def test_with_no_layer_yours_names_why(tmp_path, monkeypatch):
     assert (got.who, got.path, got.exists, got.note) == ("yours", None, False, layers.NO_LAYER)
 
 
+def _layers_three(tmp_path: Path, monkeypatch, followed_text: str | None) -> tuple:
+    """Two own layers then a followed one, as agent-cadence lists them, with `preferences.md` written in none of
+    the own ones; the followed one is a committed clone holding `followed_text` at its pin (None: not written)."""
+    from shiftlead import layers
+
+    first, second = tmp_path / "own-a", tmp_path / "own-b"
+    first.mkdir()
+    second.mkdir()
+    froot = _layer(tmp_path, followed_text).parent.parent
+    ref = "HEAD" if followed_text is not None else "deadbeef"
+    got = [
+        layers.Layer(root=first, kind="own", ref=None, commit=None),
+        layers.Layer(root=second, kind="own", ref=None, commit=None),
+        layers.Layer(root=froot, kind="followed", ref=ref, commit=None),
+    ]
+    monkeypatch.setattr(layers, "listing", lambda *a, **kw: list(got))
+    return first, second, froot
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("followed_text", [None, "- a followed layer's\n"], ids=["none-written", "followed-written"])
+def test_own_with_none_written_names_the_last_own_layer_never_a_followed_one(tmp_path, monkeypatch, followed_text):
+    """TD-2697, §4.9b *Preferences, in layers*: unwritten, the person's file is named where the last own layer would
+    hold it — so the card can offer to create it — and a followed layer's file, written or not, is never theirs."""
+    first, second, froot = _layers_three(tmp_path, monkeypatch, followed_text)
+    want = second / "shiftlead" / "preferences.md"
+    assert prefs.own([]) == (want, "")
+    assert prefs.own_spec([]) == {"own": str(want)}
+    assert prefs.listing([])[1].path == want
+    assert prefs.source_file("preferences (person) § Spending", []) == str(want)
+    followed = str(froot / "shiftlead" / "preferences.md")
+    assert followed not in {str(prefs.own([])[0]), prefs.own_spec([])["own"]}
+
+
+@pytest.mark.unit
+def test_own_with_the_first_own_layer_written_names_that_file(tmp_path, monkeypatch):
+    first, second, _froot = _layers_three(tmp_path, monkeypatch, "- a followed layer's\n")
+    (first / "shiftlead").mkdir()
+    (first / "shiftlead" / "preferences.md").write_text("- mine\n")
+    assert prefs.own([]) == (first / "shiftlead" / "preferences.md", "")
+
+
 @pytest.mark.unit
 def test_a_preferences_source_names_its_file(tmp_path, monkeypatch):
     mine = tmp_path / "layer" / "shiftlead" / "preferences.md"
