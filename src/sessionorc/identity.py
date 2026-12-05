@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import signal
 import threading
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
@@ -280,31 +281,64 @@ def server_refusal(pid: int | None, cgroup: str | None) -> str | None:
     )
 
 
-def pane_cgroup(root: str | os.PathLike[str], server: str, name: str, pid: int, live: Collection[str]) -> str | None:
+def pane_cgroup(
+    root: str | os.PathLike[str],
+    server: str,
+    name: str,
+    pid: int,
+    live: Collection[str],
+    swept: list[str] | None = None,
+) -> str | None:
     """Give a pane a cgroup of its own under the server's delegated one (design §4.8a, the fourth
-    signal; TD-495): `<root><server>/pane-<name>`, the pane's pid written to its `cgroup.procs`, so
-    what the pane starts inherits it as a `tmux-spawn-*.scope` would give it. First the empty
-    `pane-*` directories `live` (the tmux sessions now listed) no longer names are removed. Any
-    failure leaves nothing made — the pane keeps the server's cgroup — and returns None. One call at a
-    time (`_PANE_CGROUP`): creates run in threads, and one's sweep must not take another's directory
-    between its `mkdir` and its write."""
-    with _PANE_CGROUP:
-        return _pane_cgroup(os.fspath(root), server, name, pid, live)
+    signal; TD-495): `<root><server>/pane-<name>.<pid>`, the pane's pid written to its `cgroup.procs`, so
+    what the pane starts inherits it as a `tmux-spawn-*.scope` would give it, and a restart under the same
+    name gets a cgroup of its own (§4.1 *What a session started ends with its pane*, TD-2932). First the empty
+    `pane-*` directories, of either form, whose tmux name `live` (the tmux sessions now listed) no longer names
+    are removed, each one's name appended to `swept`. Any failure leaves nothing made — the pane keeps the
+    server's cgroup — and returns None. One call at a time (`PANE_CGROUP_LOCK`): creates run in threads, and
+    one's sweep must not take another's directory between its `mkdir` and its write."""
+    with PANE_CGROUP_LOCK:
+        return _pane_cgroup(os.fspath(root), server, name, pid, live, swept)
 
 
-_PANE_CGROUP = threading.Lock()
+# held by every maker and remover of a `pane-*` directory: the create's, and the tick's sweep and end (TD-2932)
+PANE_CGROUP_LOCK = threading.Lock()
 
 
-def _pane_cgroup(root: str, server: str, name: str, pid: int, live: Collection[str]) -> str | None:
+def pane_dir_name(name: str, pid: int) -> str:
+    """A pane's cgroup directory: `pane-<tmux name>.<pane pid>` (§4.1, TD-2932). tmux allows no `.` in a
+    session's name, so the last `.` is the pid's."""
+    return f"pane-{name}.{int(pid)}"
+
+
+def parse_pane_dir(dirname: str) -> tuple[str, int | None] | None:
+    """`pane-<name>.<pid>` → (name, pid); the old form `pane-<name>` → (name, None); anything else None."""
+    if not dirname.startswith("pane-") or len(dirname) <= 5:
+        return None
+    rest = dirname[5:]
+    head, dot, tail = rest.rpartition(".")
+    if dot and head and tail.isdigit():
+        return head, int(tail)
+    return rest, None
+
+
+def _pane_cgroup(
+    root: str, server: str, name: str, pid: int, live: Collection[str], swept: list[str] | None
+) -> str | None:
     base = os.path.join(root, server.strip("/"))
     try:
         for old in os.listdir(base):
-            if old.startswith("pane-") and old[5:] not in live and old[5:] != name:
-                with contextlib.suppress(OSError):  # an empty one only: a live process refuses it
+            parsed = parse_pane_dir(old)
+            if parsed and parsed[0] not in live and parsed[0] != name:
+                try:  # an empty one only: a live process refuses it
                     os.rmdir(os.path.join(base, old))
+                except OSError:
+                    continue
+                if swept is not None:
+                    swept.append(old)
     except OSError:
         return None
-    path = os.path.join(base, f"pane-{name}")
+    path = os.path.join(base, pane_dir_name(name, pid))
     made = False
     try:
         if not os.path.isdir(path):
@@ -318,6 +352,107 @@ def _pane_cgroup(root: str, server: str, name: str, pid: int, live: Collection[s
                 os.rmdir(path)
         return None
     return "/" + os.path.relpath(path, root)
+
+
+@dataclass(frozen=True)
+class PaneDir:
+    """One `pane-*` directory under the tmux server's cgroup, as a tick reads it (§4.1, TD-2932)."""
+
+    dirname: str
+    name: str  # the tmux name it carries
+    pid: int | None  # the pane pid it carries; None for the old form, which is never ended
+    procs: tuple[int, ...]  # its `cgroup.procs`
+
+
+def read_procs(path: str) -> tuple[int, ...] | None:
+    """A cgroup's `cgroup.procs`, or None where it cannot be read; a directory with no such file holds none."""
+    try:
+        with open(os.path.join(path, "cgroup.procs"), encoding="ascii") as f:
+            text = f.read()
+    except FileNotFoundError:
+        return ()
+    except OSError:
+        return None
+    return tuple(int(t) for t in text.split() if t.isdigit())
+
+
+def pane_dirs(root: str | os.PathLike[str], server: str) -> list[PaneDir] | None:
+    """Every `pane-*` directory under the server's cgroup with its processes, or None where the cgroup cannot be
+    listed; one whose processes cannot be read is left out, so nothing is weighed on a read that failed."""
+    base = os.path.join(os.fspath(root), server.strip("/"))
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return None
+    out: list[PaneDir] = []
+    for d in names:
+        parsed = parse_pane_dir(d)
+        if parsed is None or not os.path.isdir(os.path.join(base, d)):
+            continue
+        procs = read_procs(os.path.join(base, d))
+        if procs is None:
+            continue
+        out.append(PaneDir(d, parsed[0], parsed[1], procs))
+    return out
+
+
+def pane_gone(d: PaneDir, listed: Collection[int], reader: ProcReader, server: str) -> bool:
+    """Whether a pane's directory is **gone** (§4.1 *When it ends*), on a tick whose every-pane read succeeded:
+    no listed pane's pid is in it, the pid it is named for is not a running process in it, and it still holds a
+    process. An old-form directory names no pid and is never gone."""
+    if d.pid is None or not d.procs:
+        return False
+    if any(p in d.procs for p in listed):
+        return False
+    own = f"/{server.strip('/')}/{d.dirname}"
+    return reader.stat(d.pid) is None or (reader.cgroup(d.pid) or "").rstrip("/") != own
+
+
+def end_pane_dir(root: str | os.PathLike[str], server: str, d: PaneDir) -> None:
+    """End everything in a pane's directory (§4.1 *When it ends*): one write of `1` to its `cgroup.kill`; where
+    that file is absent (a kernel before 5.14), `SIGKILL` to each pid of its `cgroup.procs`, read again until
+    empty or three reads have passed. An OSError is the caller's to log and try again on the next tick."""
+    path = os.path.join(os.fspath(root), server.strip("/"), d.dirname)
+    knob = os.path.join(path, "cgroup.kill")
+    if os.path.exists(knob):
+        with open(knob, "w", encoding="ascii") as f:
+            f.write("1\n")
+        return
+    for _ in range(3):
+        procs = read_procs(path)
+        if procs is None:
+            raise OSError(f"{path}/cgroup.procs: unreadable")
+        if not procs:
+            return
+        for pid in procs:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+
+
+def sweep_pane_dirs(
+    root: str | os.PathLike[str], server: str, dirs: Iterable[PaneDir], panes: Collection[tuple[str, int]]
+) -> list[str]:
+    """Remove each empty `pane-*` directory whose pane is gone (§4.1: *its now empty directory goes at a later
+    pass, by the sweep*): a new-form one whose (name, pid) no listed pane is, an old-form one whose name no listed
+    pane has. Read again under `PANE_CGROUP_LOCK`, so a create's directory is never taken between its `mkdir` and
+    its write. Returns the names removed."""
+    names = {n for n, _ in panes}
+    gone: list[str] = []
+    base = os.path.join(os.fspath(root), server.strip("/"))
+    with PANE_CGROUP_LOCK:
+        for d in dirs:
+            held = (d.name, d.pid) in panes if d.pid is not None else d.name in names
+            if held:
+                continue
+            path = os.path.join(base, d.dirname)
+            if read_procs(path) != ():
+                continue
+            try:
+                os.rmdir(path)
+            except OSError:
+                continue
+            gone.append(d.dirname)
+    return gone
 
 
 def detached_check(reader: ProcReader, *, agent_pid: int, tmux_pid: int | None) -> str | None:

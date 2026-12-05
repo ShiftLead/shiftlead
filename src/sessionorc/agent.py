@@ -275,6 +275,7 @@ from sessionorc.agent_link import LinkMixin
 from sessionorc.agent_logins import LoginsMixin
 from sessionorc.agent_mail import MailMixin
 from sessionorc.agent_notify import NotifyMixin
+from sessionorc.agent_panes import PaneEndMixin, pane_ends
 from sessionorc.agent_promote import PromoteMixin
 from sessionorc.agent_rank import RankMixin
 from sessionorc.agent_remote import RemoteMixin
@@ -656,6 +657,7 @@ class HostAgent(
     LinkMixin,
     LoginsMixin,
     StageMixin,
+    PaneEndMixin,
 ):
     def __init__(
         self,
@@ -2275,7 +2277,11 @@ class HostAgent(
                     )
                     first_prompt = start_hooks.with_hooks(first_prompt or "", told)
                 self._starting.add(sid)
-                started = asyncio.ensure_future(asyncio.to_thread(self._start, sid, directory, spec.argv, env, run_log))
+                # the pane's cgroup verdict from the create's own arguments: the record does not stand yet (§4.1)
+                ends = pane_ends(str(kind), bool(unattended), str(adapter), sid)
+                started = asyncio.ensure_future(
+                    asyncio.to_thread(self._start, sid, directory, spec.argv, env, run_log, ends)
+                )
                 try:
                     await asyncio.shield(started)
                     break
@@ -3201,10 +3207,12 @@ class HostAgent(
             self._refusal_said = why
         return why
 
-    def _start(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], run_log: Path) -> None:
+    def _start(
+        self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], run_log: Path, ends: bool = False
+    ) -> None:
         grid = settings_mod.terminal_grid(settings_mod.load())  # read at each start (§5, TD-1919)
         self._new_session(sid, cwd, argv, env, logfile=run_log, grid=grid)  # log from the first byte (invariant 3)
-        self._pane_cgroup(sid)
+        self._pane_cgroup(sid, ends)
 
     def _kill_unrecorded_pane(self, sid: str) -> None:
         """A create that failed after its pane started leaves no pane for the tick to adopt (§4.1, TD-2125). A kill
@@ -3221,18 +3229,19 @@ class HostAgent(
         loop, before the id leaves `_starting`."""
         self._removed[sid] = (int(time.time()), time.monotonic())
 
-    def _pane_cgroup(self, sid: str) -> None:
+    def _pane_cgroup(self, sid: str, ends: bool = False) -> None:
         """Under the installed home's tmux system unit (§4.1, `Delegate=yes`) tmux reaches no user bus
         to give a pane its own scope, so the host agent gives it a cgroup of its own, the fourth
         identity signal (§4.8a, TD-495). Anywhere else nothing is done: tmux's scope stands where it
         made one. A write that fails leaves the pane in the server's cgroup, and the create goes on:
-        the session exists by now, so nothing here may fail it (a tmux call that times out included)."""
+        the session exists by now, so nothing here may fail it (a tmux call that times out included). `ends` is
+        the directory's verdict, written beside it (§4.1 *What a session started ends with its pane*, TD-2932)."""
         try:
-            self._pane_cgroup_write(sid)
+            self._pane_cgroup_write(sid, ends)
         except Exception:  # noqa: BLE001 — a pane without its own cgroup is a weaker signal, never a failed create
             log.exception("%s: making the pane's own cgroup failed", sid)
 
-    def _pane_cgroup_write(self, sid: str) -> None:
+    def _pane_cgroup_write(self, sid: str, ends: bool = False) -> None:
         pid = self.tmux.server_pid()
         server = self.proc.cgroup(pid) if pid else None
         if identity.server_placement(server) != "system" or not server:
@@ -3241,8 +3250,11 @@ class HostAgent(
         if not pane:
             return
         live = {p.session for p in self.tmux.list_panes()}
-        if identity.pane_cgroup(self.cgroup_root, server, sid, pane, live) is None:
+        swept: list[str] = []
+        made = identity.pane_cgroup(self.cgroup_root, server, sid, pane, live, swept)
+        if made is None:
             log.info("%s: no cgroup of its own under %s — the pane keeps the server's", sid, server)
+        self._pane_verdicts_set({identity.pane_dir_name(sid, pane): ends} if made else {}, drop=swept)
 
     async def rpc_kill(self, id: str, caller: Any = None, killer: dict[str, Any] | None = None) -> dict[str, Any]:
         """Kill the session's pane and keep its record `exited`. Writes `ended: {how: kill, at, by,
@@ -5021,6 +5033,9 @@ class HostAgent(
                 s.mode_via or "-",
             )
         s.unattended = bool(unattended)
+        local = s.host == self.host and s.id in self.sessions  # the host agent that runs the pane (§4.1, TD-2932)
+        if local and not unattended:
+            self._pane_mode_interactive(s.id)  # with the flip, before any await: a kill in the same tick is weighed so
         if pause_prompt is not None:
             s.pause_prompt = str(pause_prompt).strip() or None
         if resume_prompt is not None:
@@ -5033,6 +5048,11 @@ class HostAgent(
             # record takes them. A switch to interactive writes the record alone: nothing replays it.
             texts = {"pause_prompt": pause_prompt, "resume_prompt": resume_prompt}
             self._mend_launch(s, {"unattended": True}, {k: v for k, v in texts.items() if v is not None})
+            if local:
+                try:
+                    await asyncio.to_thread(self._pane_mode_unattended, s.id)
+                except Exception:  # noqa: BLE001 — a verdict not written leaves the tree; never a failed flip
+                    log.exception("%s: writing its pane cgroup's verdict failed", s.id)
         # pushed now, as `set_stop` is: another tab's Focus re-attaches read-only or with the keyboard
         # at the press, not on the next tick (§4.6, TD-096)
         await self._push_changes()
