@@ -2,17 +2,18 @@
  "id": "TD-2741",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2741",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2741",
  "pr": 5458,
- "entered_at": "2026-12-05T13:49:54Z",
+ "entered_at": "2026-12-05T13:52:47Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "859f6288bb0c2af9f6bba24566e87157903d01d3",
+   "head": "1310eeedfdf34b229964190759b79bde207feed2",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T13:49:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 1310eeedf: manager.md and \u00a74.9b now agree, and the director-stands test matches _is_director as it reads for a standing manager. One non-blocking finding: both say any unattended member's permission is the director's, and manager.md says the home fills the director for it, but _prompt_causes and \u00a76 rule 3 fill it only for a supervised record (TD-2528). An unattended member started without --supervised that lists a standing manager in controllers would be left by the manager and wake no director, so only the person would answer it. Narrow, since ao team start supervises every member. Cure: say 'supervised unattended member' in manager.md and \u00a74.9b, and let the manager triage an unsupervised one.",
+   "by": "ao-shiftlead-review-td-2741",
+   "to": "protected-read",
+   "head": "1310eeedfdf34b229964190759b79bde207feed2",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2741",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T13:51:01Z",
+    "ended": "2026-12-05T13:52:47Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 315551,
+      "cache_write": 67010,
+      "input": 10,
+      "output": 2254,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3537
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 20,
+      "output": 6987,
+      "cache_read": 819834,
+      "cache_write": 93963,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6097
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T13:52:47Z"
   }
  ],
  "intent": null,
