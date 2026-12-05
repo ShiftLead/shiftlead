@@ -2,17 +2,18 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2512",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-05T06:05:23Z",
+ "entered_at": "2026-12-05T06:10:51Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e5dc6d14af6244de7e0658fc7ecc78e9e3c781d2",
+   "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -573,6 +574,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:05:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read of #5325 at fb97b002d44b5d5123aa067da8e6bb4f5c8868dd: ready. The last read's 6 findings are answered in the text. The design and build entries were checked against the code by reading; I ran no tests (cadence/precheck is green on this head). 5 findings, none blocking; the builds can take them. 1. TD-2886, refusal spells: note_refusals drops every spell of a team whose entry is not among the steps it is handed (stage_pass.py, the loop over state.spells). \"Noted for both sweeps' steps\" does not say it is one call over both. Called once per sweep, the new sweep's call would drop the open records' spells every pass, so \"A refusal that stands\" would never be told for them, and no listed test catches it. Say one call over the union, and test it. 2. TD-2886, the new sweep's targets: team_pass also skips an entry that a stranded session names with no open record (the `waiting` set from found.seen). The second sweep's targets are defined only as pickable with no open record, less those the open sweep turned to, while stranded runs once, in the first sweep. Say the first sweep's `seen` is carried over and those entries are still skipped; otherwise name_check gives up on them and counts a refusal. 3. TD-2886 and TD-2887 put the gathering and merge of held/unread/settled in `_stage_pass`. Since TD-2600 `_stage_pass` only starts a `_stage_repo` task per repo and does not wait: each RepoPass comes back in `_stage_repo` (agent_stage.py). The merge belongs there, one repo at a time; \"gathers across repos\" cannot happen in `_stage_pass`. 4. TD-2886 says audit_pass takes the carried Room and also that audit_pass's docstring stays true. That docstring says the room is counted \"from the stage records as they stand after the stage pass\", which will be false (a place a stage act frees mid-pass no longer reaches that pass's audits). Have the build rewrite it. 5. TD-2886's Done when (and TD-2512's) say no home start goes over scale.live, but its Fix and \u00a74.9 \"The test reserves\" let a start go one over where the promised seat turned busy and no other is evictable. Name that exception in the Done when.",
+   "by": "ao-shiftlead-first-read-td-2512",
+   "to": "second-read",
+   "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:06:10Z",
+    "ended": "2026-12-05T06:10:51Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2012872,
+      "cache_write": 194460,
+      "input": 30,
+      "output": 25736,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4378
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 176,
+      "output": 110236,
+      "cache_read": 11736053,
+      "cache_write": 899117,
+      "turns": 88,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0464
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:10:51Z"
   }
  ],
  "intent": null,
