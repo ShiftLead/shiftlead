@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Design": "design",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "48fb40cfa5eb",
+  "ask": "Design ended as other, what next?",
+  "context": "Nothing left to design: TD-1573's re-read design merged (#5123) and its only build TD-2604 merged and archived (#5362), but that PR did not archive TD-1573. Per design \u00a74.9c (Who archives the entry), a design entry left open after its last part merged goes to the person with 'Archive the entry'; that is the archive this entry needs, not another design.",
+  "answers": {
+   "Back to Design \u2014 a session takes it back to this stage": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-05T01:31:16Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,18 +68,7 @@
    "at": "2026-12-05T01:31:16Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Design ended as other, what next?",
-  "context": "Nothing left to design: TD-1573's re-read design merged (#5123) and its only build TD-2604 merged and archived (#5362), but that PR did not archive TD-1573. Per design \u00a74.9c (Who archives the entry), a design entry left open after its last part merged goes to the person with 'Archive the entry'; that is the archive this entry needs, not another design.",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-05T01:31:16Z",
-  "nonce": "48fb40cfa5eb",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-1573": {}
