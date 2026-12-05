@@ -2881,8 +2881,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     inherits it; agent-cadence's precheck does the same for the command it runs (its own entry). Raising needs no
     privilege; a write that fails (another system, no `/proc`) is ignored. Nothing lowers a session's. A worker the
     killer takes fails its run, which is run again; a session it takes loses its conversation.
-  - **A session runs one test run at a time** (TD-2871, designed 2026-12-04). The slots count a run by its workers,
-    so runs of one to three workers each count as none however many go at once: on 2026-12-04 an audit's mutation run
+  - **A session runs one test run at a time** (TD-2871, designed 2026-12-04). The slots count a run by its workers, so
+    runs of one to three workers each count as none however many go at once: on 2026-12-04 an audit's mutation run
     started ten single-worker `pytest -x` runs together, more than two suites' work, and with their worker trees and
     homes on the `tmpfs` the sessions' unit went from 1.7 GB to 5.6 GB of shmem and the OOM killer ended 25 of its
     processes. So this repo's pytest controller also takes **the session's run lock** before its run: an exclusive
@@ -2891,21 +2891,22 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     included. It writes `{pid, start, argv}` into the file, the start as the slots read it and the argv cut to 200
     characters. A second run of the same session waits for it: it looks again every 5 s and says so at once and each
     minute through the terminal reporter, *waiting for this session's other test run: pid 4242, 3m (pytest -x
-    tests/test_agent_tick.py), 1m so far — a session runs one test run at a time*, the holder read from the file
-    without a lock and named only while its pid and start time are a live process's. The wait counts against the
-    caller's own time limit, as a slot's does. Whatever the run's size, a run of one worker included, it takes the lock
-    when it runs as a session's: `SHIFTLEAD_SESSION` and `SHIFTLEAD_SCRATCH` both set, in the controller (never an
-    xdist worker), not inside a test (`PYTEST_CURRENT_TEST` unset), and not inside a holder (`CADENCE_SUITE_SLOT`
-    naming a live process, which counts the run already). A run in the person's own shell sets neither variable and
-    takes none. A scratch whose lock file cannot be made or locked is one warning line, and the run goes on
-    uncounted, as a slot directory's failure is. The lock keys on the scratch, so a reviewer subagent's run in a
-    review clone waits for its session's own, since a subagent shares the session's scratch. A session that wants two
-    runs at once has none: it runs them one after the other, or as one run of the files of both. **One exception:** a
-    session's own precheck (`precheck.py`) holds a suite slot and its inner pytest takes no lock, so it can run beside
-    the session's one locked run. It stays open because closing it deadlocks: a run holding the lock and waiting for a
-    slot would wait on a precheck holding the slot and waiting for the lock. What escapes the lock is still counted,
-    since each precheck takes one of the host's N slots, so a session runs at most one run the slots do not count,
-    beside prechecks they do.
+    tests/test_agent_tick.py), 1m so far — a session runs one test run at a time*, the holder read from the file without
+    a lock and named only while its pid and start time are a live process's. The wait counts against the caller's own
+    time limit, as a slot's does. Whatever the run's size, a run of one worker included, it takes the lock when it runs
+    as a session's: `SHIFTLEAD_SESSION` and `SHIFTLEAD_SCRATCH` both set, in the controller (never an xdist worker), not
+    inside a test (`PYTEST_CURRENT_TEST` unset), and not inside a holder (`CADENCE_SUITE_SLOT` naming a live process,
+    which counts the run already). A run in the person's own shell sets neither variable and takes none. A scratch whose
+    lock file cannot be made or locked is one warning line, and the run goes on uncounted, as a slot directory's failure
+    is. The lock keys on the scratch, so a reviewer subagent's run in a review clone waits for its session's own, since
+    a subagent shares the session's scratch. Waiters keep no order and a waiter looks only every 5 s, so it can wait out
+    a loop that starts each run the moment the last ends; a mutation loop leaves 15 s between its runs for that (§4.6).
+    A session that wants two runs at once has none: it runs them one after the other, or as one run of the files of
+    both. **One exception:** a session's own precheck (`precheck.py`) holds a suite slot and its inner pytest takes no
+    lock, so it can run beside the session's one locked run. It stays open because closing it deadlocks: a run holding
+    the lock and waiting for a slot would wait on a precheck holding the slot and waiting for the lock. What escapes the
+    lock is still counted, since each precheck takes one of the host's N slots, so a session runs at most one run the
+    slots do not count, beside prechecks they do.
   - **Not here.** Weights per repo, an order or a priority among waiters, other repos' runs by hand, a limit across
     two users, and the suites of a container with its own home (the contractmatch node), which are counted in its own
     directory and beside the host's. A host with no room for one more session (TD-2512) and who sets the units' memory
