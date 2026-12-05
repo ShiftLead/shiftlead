@@ -30,7 +30,7 @@ from shiftlead.stage_fetch import (
     team_flow,
     teams_on,
 )
-from shiftlead.stage_read import EntryLedger
+from shiftlead.stage_read import EntryForge, EntryLedger, forge_on
 
 README = "# Ledger\n\nLedgerboard: 2\n"
 
@@ -852,17 +852,43 @@ def test_a_kept_merged_row_outlasts_the_record_until_the_reading_no_longer_shows
 
 
 @pytest.mark.unit
-def test_a_merging_pull_request_read_open_leaves_the_reading_and_fetches_nothing() -> None:
+def test_a_merging_pull_request_read_open_at_the_readings_head_leaves_the_reading_and_fetches_nothing() -> None:
     kept = {"open": [{"number": 4, "state": "open", "head": "a" * 40}], "recent": []}
 
     def fetch() -> bool:
         raise AssertionError("nothing merged, so nothing is fetched")
 
     assert stage_fetch.with_merging(
-        kept, [_merging(4)], lambda _n: {"number": 4, "state": "open", "head": "b" * 40}, fetch
+        kept, [_merging(4)], lambda _n: {"number": 4, "state": "open", "head": "a" * 40}, fetch
     ) == (kept, {})
     closed = [_merging(4, closed_at="2026-12-01"), _merging(4, waits="person"), _merging(True)]
     assert stage_fetch.with_merging(kept, closed, lambda _n: {"number": 4, "state": "merged"}, fetch) == (kept, {})
+
+
+@pytest.mark.unit
+def test_a_merging_pull_request_read_open_at_a_newer_head_gives_the_reading_that_head() -> None:
+    """TD-2772: the record merges at head B, pushed and recorded after the kept reading, which still shows the pull
+    request at head A, in its open read and its recent one. The read by number shows B, so every open row of it
+    carries B, nothing is fetched or kept, the other rows and the open read's own marks stay, and the entry's
+    reading has head B."""
+    a, b = "a" * 40, "b" * 40
+    kept = {
+        "open": [{"number": 4, "state": "open", "head": a, "fork": False}, {"number": 9, "state": "open", "head": "c"}],
+        "recent": [{"number": 4, "state": "open", "head": a}, {"number": 3, "state": "merged"}],
+    }
+
+    def fetch() -> bool:
+        raise AssertionError("nothing merged, so nothing is fetched")
+
+    got, shut = stage_fetch.with_merging(
+        kept, [_merging(4, merging={"head": b})], lambda _n: {"number": 4, "state": "open", "head": b}, fetch
+    )
+    assert shut == {}
+    assert got["open"] == [{"number": 4, "state": "open", "head": b, "fork": False}, kept["open"][1]]
+    assert got["recent"] == [{"number": 4, "state": "open", "head": b}, kept["recent"][1]]
+    assert kept["open"][0]["head"] == a, "the kept reading itself is not changed"
+    rows = rows_of(got, [4, 9], fetch)
+    assert forge_on("TD-7", 4, rows) == EntryForge("open", b)
 
 
 @pytest.mark.unit

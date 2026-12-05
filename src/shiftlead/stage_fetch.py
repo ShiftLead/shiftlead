@@ -186,10 +186,11 @@ def with_merging(
     Reconcile sees it before the gate is asked, and the default branch is fetched (`fetch`) so the ledger is read with
     that merge in it, never as an entry its merge left open. It is kept, and goes ahead of the reading on every pass,
     while the reading still shows that pull request open: once Reconcile has closed the record no read by number is
-    made, and the stale open row would offer its object again. A row read open leaves the reading as it was; one that
-    could not be read leaves the reading's row with no head, so its merge has no reading this pass rather than a gate
-    on a pull request that may have merged. None: the fetch failed, so the pass has no reading of the repo's pull
-    requests (the rows it read are not kept, so the next pass reads and fetches again)."""
+    made, and the stale open row would offer its object again. A row read open gives the reading's open rows of it the
+    head read then (TD-2772): the reading can predate a push the stage's end saw, and its older head would refuse the
+    merge. One that could not be read leaves the reading's row with no head, so its merge has no reading this pass
+    rather than a gate on a pull request that may have merged. None: the fetch failed, so the pass has no reading of
+    the repo's pull requests (the rows it read are not kept, so the next pass reads and fetches again)."""
     kept = {int(n): dict(r) for n, r in (shut or {}).items()}
     if not isinstance(prs, Mapping) or "error" in prs:
         return prs, kept
@@ -198,6 +199,7 @@ def with_merging(
     kept = {n: r for n, r in kept.items() if n in shown}  # the reading has caught up with the rest
     fresh: dict[int, dict[str, Any]] = {}
     unread: set[int] = set()
+    heads: dict[int, str] = {}  # a pull request read open by its number: the head it has now
     for number in merging_prs(records):
         if number in kept:
             continue
@@ -206,17 +208,23 @@ def with_merging(
             unread.add(number)
         elif row.get("state") in ("merged", "closed"):
             fresh[number] = dict(row)
+        elif row.get("state") == "open":
+            heads[number] = str(row.get("head") or "")
     if fresh and not fetch():
         return None, kept
     ahead = {**kept, **fresh}
     kept.update((n, r) for n, r in fresh.items() if n in shown)
     blind = unread & shown
-    if not ahead and not blind:
+    moved = {n: h for n, h in heads.items() if n in shown}
+    if not ahead and not blind and not moved:
         return prs, kept
 
     def row_of(r: Any) -> Any:
-        if isinstance(r, Mapping) and r.get("number") in blind and r.get("state") == "open":
-            return {**r, "head": None}
+        if isinstance(r, Mapping) and r.get("state") == "open":
+            if r.get("number") in blind:
+                return {**r, "head": None}
+            if r.get("number") in moved and r.get("head") != moved[r["number"]]:
+                return {**r, "head": moved[r["number"]] or None}
         return r
 
     opened = [row_of(r) for r in opened if not (isinstance(r, Mapping) and r.get("number") in ahead)]

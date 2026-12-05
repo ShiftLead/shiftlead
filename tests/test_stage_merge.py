@@ -15,8 +15,10 @@ from conftest import pinned_script
 from shiftlead import stage_merge
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_end import TRY_AGAIN
+from shiftlead.stage_fetch import rows_of, with_merging
 from shiftlead.stage_make import make
 from shiftlead.stage_merge import MERGING, NO_READING_FOR, gate_and_land, run
+from shiftlead.stage_read import forge_on
 from shiftlead.stagerecord import StageStore, new_record
 
 TID = "TD-7"
@@ -192,6 +194,22 @@ def test_a_moved_head_is_refused_without_running_the_gate(store):
     s = Reading(pr_state="open", head="b" * 40)
     made = run(store, TID, MERGING, s, FLOW, "paul", lambda p, _h: ran.append(p), lambda _p, _h: None, NOW)
     assert made.made and not ran and store.entry(TID)["stage"] == "build"
+
+
+def test_a_reading_older_than_the_push_is_read_again_and_the_pushed_head_merges(store):
+    """TD-2772: the build pushed its fix at HEAD and ended its stage there; the kept reading, taken before the push,
+    still shows the pull request at the old head. The pass's read by number gives the reading HEAD, so the merge
+    runs at HEAD instead of being refused back to build."""
+    put(store)
+    old = "c" * 40
+    row = {"number": 4, "state": "open", "head": old}
+    kept = {"open": [row], "recent": [dict(row)]}
+    records = list(store.entries().values())
+    prs, _ = with_merging(kept, records, lambda n: {"number": n, "state": "open", "head": HEAD}, lambda: False)
+    forge = forge_on(TID, 4, rows_of(prs, [4], lambda _n: None))
+    made, landed = go(store, {"verdict": "pass", "failed": []}, Reading(pr_state=forge.pr_state, head=forge.head))
+    assert made.made and landed == [(4, HEAD)]
+    assert store.entry(TID)["stage"] == "review" and not store.entry(TID).get("counts")
 
 
 @pytest.mark.parametrize("row", ["reach", "person"])
