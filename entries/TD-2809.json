@@ -2,18 +2,19 @@
  "id": "TD-2809",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2809",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2809",
  "pr": 5442,
- "entered_at": "2026-12-05T14:07:12Z",
+ "entered_at": "2026-12-05T14:11:40Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "44dadfed2215455860a4f1b9d284dae9cef62a51",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "44dadfed2215455860a4f1b9d284dae9cef62a51",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -458,6 +464,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T14:07:12Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 44dadfed2215455860a4f1b9d284dae9cef62a51. Ready: TD-2809's Done when is met. Checked against the code at that head: the dot's one writer is drawDown, reached only through connectEvents on the Sessions page, the Queue, a card's page, the repo page and Focus; #agentdown is in org, inbox, settings, tools, flows, briefs, builtins and team.html only; a down agent closes the stream with no error event (fanout.py, app.py); the Queue's and card page's failed re-read keeps the reading and says not live; cards.py puts the host's reason or 'answer it at <host>' in the slot and leaves the flag empty; compact_line, STATE_RANK, the volatile rank, the rollup's unreachable pill and the 720 px rule read as \u00a74.2 and \u00a74.5a say; #retry is location.reload(), as \u00a74.6 says. No hollow dot or 'asks again' Retry is left in the design; history, TD-938's note and both builds (Part of: TD-2809) are there; precheck green. 2 non-blocking nits. (1) As the first read said: docs/design/4.5-ui.md *The host agent's down banner* says the banner is on 'the other server-drawn pages', but Spend, New session and Transcript draw none; name the pages as \u00a74.2 does. (2) docs/synopses/TD-2809.md's heading is not the entry's title, which docs/synopses/README.md's shape asks for ('# TD-<n>: <the entry's title>'; the test does not compare it): it reads 'What a machine that stops answering shows, and the banner line still to build'.",
+   "by": "ao-shiftlead-second-read-td-2809",
+   "to": "fact-check",
+   "head": "44dadfed2215455860a4f1b9d284dae9cef62a51",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T14:08:42Z",
+    "ended": "2026-12-05T14:11:40Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1310693,
+      "cache_write": 102681,
+      "input": 28,
+      "output": 8414,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8023
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T14:11:40Z"
   }
  ],
  "intent": null,
