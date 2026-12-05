@@ -5,22 +5,22 @@
  "object": "5376",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5376",
+ "stage": "build",
+ "holder": null,
  "branch": "design-td-2513",
  "pr": 5376,
- "entered_at": "2026-12-05T05:01:30Z",
+ "entered_at": "2026-12-05T05:03:52Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "13c87021a83e3182c2eccb6a9d31d8b376a69b07",
+   "head": "ad49f0e8b16918cf1c367088ba7a8f22cd24db62",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -70,6 +70,15 @@
    "to": "review",
    "head": "ad49f0e8b16918cf1c367088ba7a8f22cd24db62",
    "at": "2026-12-05T05:01:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5376 at ad49f0e8b: changes wanted. 6 findings, 1 blocking. Read by refs against TD-2513's Done when, scripts/smoke.py, promote.py, cli.py, service.py and \u00a76; no code run. 1 (blocking) The deadline still rolls back for host slowness. \u00a76 \"The smoke's own deadline\" and TD-2919 give 75 only where a slow PAGE was told as slow-as-before; an excused ao read, or loads that passed on their retry, fail the unreached. Example, every page fast: build read, then each ao read at 60 s + 15 s + up to 60 s, unanswered before too and so told; two such reads after the build read, plus about 100 s of loads, reach about 400 s, the next read's retry cannot start by 480 s, no page was excused, so exit 1 and a rollback, whose smoke fails the same way. Reads or pages that only pass on retry do the same. This breaks \"not rolled back for slowness the old build also has\". Make unreached 75 after any excused page OR read (and say what retried-and-passed slowness gives), in \u00a76, TD-2919 with a test, TD-2918's Why, synopsis, history. 2 The browser half's own timeout is today 2 x PAGE_BOUND x 5 + 60 = 260 s. With one retry a page, five pages at 20+15+20+20 s are 375 s, and the child is killed as \"did not finish\", which fails. \u00a76/TD-2919 only say it is cut to what is left under DEADLINE; say it grows for the retries, and what a timeout of it gives. 3 The units read has no outcome where systemctl cannot be read (no user bus, as in a run by hand without XDG_RUNTIME_DIR, TD-2420, or systemctl hanging on the loaded host). It runs before anything is told slow and under the deadline, and a builder must guess fail, 75 or ignore; give it a bound and a verdict. 4 \"The running build is never excused\": \"where any other read would be told (past AO_BOUND twice, unanswered before the install too)\" (also in TD-2919's Fix) reads as needing a second slow read, though the build read comes first; TD-2919's test and the synopsis mean this read itself. Say \"where it is past AO_BOUND twice and unanswered before the install too\". 5 The synopsis says a smoke that cannot judge \"stands as a failure until you press Promote again\", and \u00a76 names only the person's press. A failure blocks only its commit, so under auto the next merge is promoted and clears it (\u00a74.5a \"auto retries when main moves past\"), its ao service install starting a UI stopped by hand. Say so, or have 75 hold auto (then TD-2918 too). 6 (minor) The failure reads doubled: the home writes \"smoke could not judge <sha7>: <last line>\" and the smoke's last line already begins \"smoke could not judge: ...\".",
+   "by": "ao-shiftlead-review-job-pr-5376",
+   "to": "build",
+   "head": "ad49f0e8b16918cf1c367088ba7a8f22cd24db62",
+   "at": "2026-12-05T05:03:52Z"
   }
  ],
  "closed_at": null
