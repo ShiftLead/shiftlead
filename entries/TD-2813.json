@@ -2,22 +2,29 @@
  "id": "TD-2813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2813",
+ "stage": "design",
+ "holder": null,
  "branch": "td-2813-design",
  "pr": 5444,
- "entered_at": "2026-12-05T10:04:33Z",
+ "entered_at": "2026-12-05T10:08:20Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "45e89d030b4e9033d7b613a9e25e1d4252330dd4",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T10:04:33Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5444 at 45e89d030. Changes wanted: 5 findings, 2 blocking. Both blocking ones relaunch a stage that should ask as one that skips every prompt. 1. BLOCKING. The tick's replays lose the word. \u00a74.9e \"The record\" and TD-2973 put permission_prompts on `create` and the record only. A replay does not read the record: `_replay` (agent_tick.py) hands `create` the launch record, which `launch_params` cuts to `LAUNCH_KEYS` (agent_common.py: login, seat_model, login_list, ...; nothing for this word). A stage session is `supervised`, so it writes that record, and `_movable` takes any unattended supervised session launched on a list: `_move_login`, and a node's `_take_login_move`, would relaunch a `prompts: all` stage on the next login with the skip flag. Neither the design nor TD-2973 (Location, Fix, tests) names the launch record or a replay. Cure: \u00a74.9e says the launch record keeps permission_prompts and every replay hands it back; TD-2973 adds it to LAUNCH_KEYS and tests a login move. 2. BLOCKING. \"A resume keeps it\" has no mechanism, and the refusal rule works against one. No resume hands the word to `create`: the UI's `resume_create` sends name, dir, adapter, profile and so on from the record, with no login and no permission word, and Resume with changes\u2026 (which can be unattended) and `ao new --resume --unattended` are the same. The design never says `create` carries it from the record holding the conversation, as it does `seat`, `builtin` and `scale`, so the new record would have none and read as skip. Also, `create` \"refuses [it] on a launch with a profile\", but on a switched host every login record's `profile` is the login's name (agent.py sets profile = on_login[\"profile\"]; \u00a74.9e \"A record's profile\") and that is what a resume sends, with no login. Cure: say `create` carries the word on a resume (from which record, and under another name or not), and state the refusal as one about a profiles.yml profile on an unswitched host, or about what the caller passed, in terms a resume of a login record passes. 3. Not blocking. This home is already switched and the design says nothing for it. TD-2073's log: the window ran 2026-11-29; the window's backup copy of profiles.yml has `grind-ask` with `permission_prompts: ask` (a container node's copy too), and there is no profiles.yml now. TD-2974's lines in `ao switch-over check` and the answers file are \"before the window\", so they reach nobody here, and TD-2056 removes `ao switch-over`. The synopsis reads as if the window were ahead. Cure: say that a home already switched has lost the word silently, tell the person which profiles said it (a board line or the synopsis), and say whether TD-2974 is still worth building, for homes not yet switched. 4. Not blocking. \u00a74.3, the adapter contract, is unchanged. The design has \"the adapter's launch read the record's word where a profile's stood\", but `launch` takes `profile` (a name) and, for a login, `model`; there is no parameter for the word, and the login's profile always reads `skip`. \u00a74.3 should name the keyword and when the host agent hands it (as it does for `model`, TD-2068), and say what its `permission_prompts` readings mean for a stage: `asking_args`, Grok's `all` refusal (worded \"<profile> cannot keep permission_prompts: all\") and Grok's doctor notes, which read `prof.permission_prompts` and can no longer fire on a switched host. TD-2973 should list the doctor notes. 5. Not blocking. Nothing is marked *designed, not built*. The new text in \u00a74.2a, \u00a74.2b, \u00a74.9c, \u00a74.9d, \u00a74.9e and the two \u00a74.5a rows states in the present tense a stage key, a record field, a Prompts control and check output that do not exist (TD-2973, TD-2974). The design says what is true now, and recent fixes (TD-2727 to TD-2730) added exactly these marks. Add *designed, not built*, TD-2973 / TD-2974.",
+   "by": "ao-shiftlead-first-read-td-2813",
+   "to": "design",
+   "head": "45e89d030b4e9033d7b613a9e25e1d4252330dd4",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T10:04:58Z",
+    "ended": "2026-12-05T10:08:20Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1172792,
+      "cache_write": 139428,
+      "input": 24,
+      "output": 13647,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9288
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T10:08:20Z"
   }
  ],
  "intent": null,
