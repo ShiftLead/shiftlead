@@ -461,7 +461,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      first closes the host's longest-idle extra seat that is idle at the composer, with nothing dirty or
      unpushed, no live subagent or shell, no PR of its own waiting within `SEAT_PR_WAIT`, and no unread mail in its mailbox, then starts. A start **needs the room** when the host's live count is at or
      above `scale.live` as it starts; the eviction runs in the host agent's `create`, which every start goes
-     through (the person's `ao new` and the UI's New session among them), the start itself never refused; an
+     through (the person's `ao new` and the UI's New session among them), a start that does not wait for room never
+     refused (one the home starts on its own waits for room and may be, §4.9 *Room on a host*, TD-2512); an
      extra seat's fill never evicts an extra of its own seat. A
      team that winds down or stops closes its extras with the rest, held for the next run. Its record stays,
      held, with its mailbox. The seat's own record is no extra, and closes and fills as it always has. The fill
