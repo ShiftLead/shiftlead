@@ -2,22 +2,29 @@
  "id": "TD-2727",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2727",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2727",
  "pr": 5422,
- "entered_at": "2026-12-05T05:25:18Z",
+ "entered_at": "2026-12-05T05:27:51Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "37c21acdcc4467734f9c07d82ac51f1d20e051de",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T05:25:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 37c21acdc. 1 (blocking). Some of the new 'what holds today' text is false: the stage pass does close ended sessions today, when it takes a record from its holder. stage_acts.py:241 chooses offer-again/lost for an ended holder; stage_make._offer_again clears holder; stage_make.make sets end=held; stage_pass.step calls reach.end, which is stage_start.end calling close; rpc_close/_close turns an exited record closed. Any reconcile that clears a holder does the same (test_a_lost_holder_is_ended_and_its_offer_counted and test_a_write_that_takes_the_record_from_its_holder_ends_that_session cover the pass side). So 4.9c's new 'today the pass closes only a live stranded or finished session, and an ended one stays exited until a person's Forget' is wrong. It contradicts act 4 just above it ('Lost: the holder's session has ended ... the home ends the old holder's session') and the same paragraph's 'ends the old holder, ended or live, an audit's as a stage's does'. TD-2679's Fix also says stage_make.make already ends an ended holder. 4.6's guard sentence, 'today the pass closes none', is wrong for the same reason: it is listing what ends an exited record. Fix: scope both to what TD-2679 adds, e.g. today the pass closes no ended session that nothing names (an ended holder is still closed when an act takes its record from it, as a lost one offered again; an audit's ended holder is not, stage_audit_pass.make skips it). Check 4.1's 'today the pass closes only a live one' against the same wording. Keep the marks where tests/test_design_doc.py looks for them. 2 (non-blocking). docs/history/TD-2727.md says the test binds each mark to the code 'so a build that lands removes it'. It does not: test_td_2599_passages_say_they_are_not_built returns early once built() is true, so a landed build can leave every mark standing and the test stays green. Either assert the mark is gone once built, or drop that clause (the TD-2679/2680 log notes already ask the builder to remove them).",
+   "by": "ao-shiftlead-review-td-2727",
+   "to": "build",
+   "head": "37c21acdcc4467734f9c07d82ac51f1d20e051de",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2727",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T05:26:07Z",
+    "ended": "2026-12-05T05:27:51Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1181953,
+      "cache_write": 107959,
+      "input": 26,
+      "output": 10336,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7716
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T05:27:51Z"
   }
  ],
  "intent": null,
