@@ -2,17 +2,18 @@
  "id": "TD-2531",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2531",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td2531-role-briefs",
  "pr": 5439,
- "entered_at": "2026-12-05T10:01:55Z",
+ "entered_at": "2026-12-05T10:08:46Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b013c128fe02f89124e84b3403b70400b67413f0",
+   "head": "f5897cb0cfa7b21161dabbfede2d906471e417f2",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T10:01:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f5897cb: ship, 5 findings, none blocking. Each named role resolves to its new file (checked by repoconfig.resolve_role). Of 359 tests in the six touched or related modules, 358 pass; the other (test_a_switched_team_no_file_defines_takes_its_running_settings) fails at the merge base in this session too. The PR is CONFLICTING with main (docs/ledger/TD-2871.md): rebase needed, keeping both Log lines. 1. docs/briefs/README.md hand launch `ao new \u2026 --role grinder builder-1` gives no entry: the lane is the preset's free-pick (composed prompt reads `## Lane: free-pick`), while builder.md *With no stage held* says \"you build the entry you were given\". Add `--lane TD-n`. 2. docs/briefs/reviewer.md makes docs/design/4.5a-controls.md a first read for every review session; the file is 515 KB, most of a context bound, and TD-2531 item 3 does not ask for it. Better: grep it for the controls the diff touches. 3. The README rewrite removes the text TD-2682 is about and the --prompt launch TD-2777 is about (README half), and TD-2777's Fix (\"gives grinder none\") is now false; neither entry is noted or closed, though five other entries were noted. 4. tests/test_briefs_named.py: the assert that the primer is in `sent` \"because the designer's brief names it\" still passes if designer-ao-1.md drops it, since reviewer.md names the same path (as a file to check is updated). `sent` counts any mention, not an instruction to read. 5. docs/briefs/auditor.md \"newest base that differs from yours\": on the tests audit's 6-hour clock, a run whose told base equals the previous run's (main unmoved) skips back one and re-audits the previous range instead of counting none.",
+   "by": "ao-shiftlead-review-td-2531",
+   "to": "protected-read",
+   "head": "f5897cb0cfa7b21161dabbfede2d906471e417f2",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2531",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T10:02:34Z",
+    "ended": "2026-12-05T10:08:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2803124,
+      "cache_write": 173599,
+      "input": 40,
+      "output": 22769,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4828
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 38,
+      "output": 20170,
+      "cache_read": 2378697,
+      "cache_write": 164908,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3371
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T10:08:46Z"
   }
  ],
  "intent": null,
