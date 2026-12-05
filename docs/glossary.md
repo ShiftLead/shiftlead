@@ -167,7 +167,7 @@ not mix:
 - **press line** — the one sentence above an item's answer bar saying what became of the person's press that did not finish: still with a session, could not be done, or refused (design §4.5 screen 12 *A press is never left stranded*, TD-1832). *Not:* an outcome, which is the seat's report (§4.10) and which the press line quotes. — *proposed* 2026-11-14.
 - **left behind** — of a process: still running after the ShiftLead session or scratch home that started it has gone, by the rules of design §4.6 *Told what finished sessions left running*. ShiftLead names such a process to the person and never stops it. — *proposed* 2026-11-23 (TD-2127).
 - **look** — a message to the person that names screenshots: a builder's question about a
-  merged change to a page, for the one thing its checks and the techlead could not settle. A
+  change to a page, merged or (under a flow's stage) not yet, for the one thing its checks and the techlead could not settle. A
   `steer` with the default *Works* where the techlead leaned (under *Steering*; it lapses to
   *Works*), an `ask` with *Works* / *Not right* where nobody did (under *Needs you*). On a
   board, a line of kind `look`, only where there is no shiftlead mail. Not a `watch`, which is a
