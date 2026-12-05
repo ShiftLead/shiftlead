@@ -516,8 +516,9 @@ class Smoke:
         if said and not said.startswith(" — units not read"):
             raise Failed(self.with_load(line + said) if slow_load else line + said)
         line = self.with_load(line + said) if slow_load else line + said
-        self.told.append(line)
         print(f"told: {line}", flush=True)
+        if not any(t.split(" — ")[0] == line.split(" — ")[0] for t in self.told):  # a page's later load: told once
+            self.told.append(line)
 
     def cannot(self, line: str) -> Exception:
         """No verdict, the units read first: a stop by hand says so, a unit down by itself fails, named."""
@@ -610,7 +611,7 @@ class Smoke:
         if was is None and build:
             raise self.cannot(f"{pre}{cmd}: no answer within {self.ao_bound:g} s, twice")
         if build:
-            at = "no reading before the install" if was is MISSING else f"{was:.1f} s before the install"
+            at = f"{was:.1f} s before the install" if isinstance(was, int | float) else "no reading before the install"
             raise self.fail(f"{pre}{cmd}: no answer within {self.ao_bound:g} s, twice; {at}", slow=True)
         self.judged_slow(cmd, "ao", cmd, self.ao_bound, twice=True)
         return None
@@ -856,7 +857,8 @@ def smoke(
                     s.judged_slow(f"{page} {route}", "loads", route, bound, twice, verb="its load did not fire")
             if cut:
                 done = {r.get("route") for r in rows}
-                s.stop_unreached([f"the browser half's {p}" for p, rt in PAGES if rt not in done])
+                if left_out := [f"the browser half's {p}" for p, rt in PAGES if rt not in done]:
+                    s.stop_unreached(left_out)
         else:
             s.told.append(SKIPPED)
             print(SKIPPED, flush=True)

@@ -595,6 +595,9 @@ def test_a_page_slow_before_and_after_the_install_passes_and_is_told_with_the_lo
     assert code == 0, lines[-1]
     assert f"Queue /queue slow, as before the install (no answer within 0.5 s) — {LOAD}" in lines[-1].split("; ")
     assert lines[0] == "a reading before the install"
+    b["/queue"] = 0.8  # every load: its judged load is slow too, and told once on the last line
+    code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM)
+    assert code == 0 and sum("Queue /queue slow, as before" in t for t in lines[-1].split("; ")) == 1
 
 
 def test_a_page_answered_before_the_install_and_hung_after_fails(tmp_path, stub, capsys):
@@ -817,8 +820,8 @@ def test_a_deadline_after_only_excused_reads_cannot_judge(tmp_path, stub, capsys
 
 def test_a_retry_the_deadline_leaves_no_room_for_is_unreached(tmp_path, stub, capsys):
     port, b, _ = stub
-    b["/"] = [0.8]
-    code, lines = _run(tmp_path, port, capsys, bound=0.5, deadline=1.0)
+    b["/"] = [1.6]  # its first load fits; its retry, 1.05 s on from the bound at the earliest, does not
+    code, lines = _run(tmp_path, port, capsys, bound=1.0, deadline=2.0)
     assert code == sm.NO_VERDICT and "not reached by the deadline: Sessions (its retry), Inbox, Queue," in lines[-1]
 
 
