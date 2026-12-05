@@ -85,7 +85,7 @@ teams:                                        # per team, by the name org.yml or
   ao-grind:
     schedule: {start: reset, profile: grind, window: week}   # §6 *Schedule* (TD-133)
     until: "2026-09-26T06:00:00-06:00"        # §6 *Team stop time*: every member and seat stops here
-    reserve: 10                               # §6 *Usage gate*: added to grind's reserve for this team's own sessions, never a built-in seat's or a job's (§4.9d)
+    reserve: 10                               # §6 *Usage gate*: added to grind's reserve for this team's own sessions, never a built-in seat's or a job's (§4.9d; designed, not built, TD-2624)
     on_work: start                            # §6 rule 8: start | ask | off, when a wound-down team's lanes, or a finished member's lane, gain work; start when absent
     flow: build-review                        # §4.9c: which of the team's flows it runs now; absent, the first
     balance: {prs: 10, oldest: 2d, review: true}   # §6 *Balance*: over any of these the team's members take no new claim; absent, no rule

@@ -367,6 +367,19 @@ def _stamp_start(s: Session) -> None:
     s.mode_at, s.mode_by, s.mode_via = s.created, None, "start"
 
 
+# The slots of a built-in seat's launch the home's stage pass compares with the launch it would write now (design §4.9d
+# *A change of either reaches the seat's record*, TD-2530): the repo's rules and the tech lead's primer
+LAUNCH_SLOTS_COMPARED = ("{repo}", "{context}")
+
+
+def _carry_filled(old: Session, new: Session) -> None:
+    """A seat's `seat_filled` onto the record that takes its mail with `keep_mail` (design §4.9d, §6 rule 3, TD-2530),
+    as the lost-brief replay carries it: a new record without it would fill again for causes already filled for (a
+    tech lead's tag entries, a sweeper's `by: swept`). A record that is no seat's carries none."""
+    if old.seat:
+        new.seat_filled = [dict(e) for e in old.seat_filled]
+
+
 def _inherits_made(new: Session, old: Any) -> bool:
     """Whether `new`, superseding `old`, inherits its `worktree_made`: `old` had it and the start reused its
     worktree at the same `dir` — a restart, Resume, scheduled start, team Start, refill or New session under a
@@ -1728,7 +1741,20 @@ class HostAgent(
                 told = text.partition("\n\n")[2].strip() or None  # the preface holds no blank line
             if told:
                 v["start_context"] = told
+        if s.builtin:  # what the stage pass compares a built-in seat's launch with (§4.9d, TD-2530)
+            v["launch_slots"] = await asyncio.to_thread(self._launch_slots, self._address(s))
         return v
+
+    def _launch_slots(self, address: str) -> dict[str, Any] | None:
+        """The `{repo}` and `{context}` slots of a record's launch record's `prompt_from`, as recorded (design §4.9d *A
+        change of either reaches the seat's record*, TD-2530); None where there is no launch record, it cannot be read,
+        or it was made from no `prompt_from`."""
+        try:
+            made = self._read_launch(address).get("prompt_from")
+        except (RpcError, ValueError, OSError):
+            return None
+        slots = made.get("slots") if isinstance(made, dict) else None
+        return {k: slots.get(k) for k in LAUNCH_SLOTS_COMPARED} if isinstance(slots, dict) else None
 
     def _live_here(self, replaced: frozenset[str] | set[str] = frozenset()) -> list[Session]:
         """This host's records that hold a slot under `scale.live`: every one not `exited` or `closed`, but the
@@ -2377,6 +2403,7 @@ class HostAgent(
                 # the seat's mail, to the seat's next holder (§4.9b); a scheduled record's, to the
                 # session it becomes (§6 *Start time*): mail sent to it before the instant is its own
                 self._move_mail(holder, s)
+                _carry_filled(holder, s)
                 self.store.save(s, sync=True)
             if succeeding is not None:
                 self._succeed(succeeding, s)
@@ -2483,6 +2510,7 @@ class HostAgent(
         self.sessions[sid] = s
         if kept:
             self._move_mail(holder, s)
+            _carry_filled(holder, s)
         elif isinstance(holder, Session) and self.mode != "node":
             # a scheduled start carries no mail (its start moves its own), so the old run's debt is settled
             # here, as any create's that does not carry it (§4.9a *The third declaration*, TD-1485)

@@ -11,20 +11,35 @@ entries read (§4.10).
 - It waits up to `WAIT_BOUND` for the UI's plain port, read from the installed unit's `ExecStart`
   (`--bind`, `--port`): loopback when `--bind` is absent or `0.0.0.0`, `DEFAULT_PORT` when the unit is
   absent or names no port.
-- A page fails on a status other than 200, a body that does not end its `</html>`, a load past
-  `PAGE_BOUND`, and in the browser half an uncaught script error or a `load` that never fires.
+- Where `SHIFTLEAD_PROMOTE_SHA` is set, `ao service status --json` is read first and its
+  `build.built_from.commit` must be that full commit (TD-1041): a run that installed and then failed its restart
+  leaves the old units serving. Skipped, with a line, when it is unset.
+- A page fails at once on a status other than 200, a body that does not end its `</html>`, a gzipped body that
+  does not read, a connection refused once the port answered, and in the browser half an uncaught script error.
+- A slow load (past `PAGE_BOUND`, a body still coming at it, a browser `load` that never fires) is retried once a
+  page after `RETRY_PAUSE`; slow again, it is judged against the reading before the install (`--before`, TD-2513):
+  told where that got no answer within the bound either, else failed. An `ao` read past `AO_BOUND` or exiting 3 is
+  retried and judged the same way.
+- Before it fails for anything or tells anything slow it reads the units (`UNITS`): one stopped by hand makes it
+  exit `NO_VERDICT` (75: it cannot judge the build); one not loaded, failed, restarting or killed out of memory
+  fails, named. Every slow or unanswered line ends with the host's load.
+- `DEADLINE` from its start, no load, read or retry starts whose bound would end past it; what that leaves
+  unreached is never passed: exit 75.
 - Where `settings.yml` has `reach:`, the Sessions page and the Queue load once more through `reach.url`: told in the
   log, failing nothing.
 - `ao status --json`, `ao repo --json`, `ao promote status --json` and `ao service status --json` must each exit 0
-  with JSON, and the last's `build.built_from.commit` must be the full `SHIFTLEAD_PROMOTE_SHA` (TD-1041): a run that
-  installed and then failed its restart leaves the old units serving. Skipped, with a line, when it is unset.
+  with JSON.
 - Each page is loaded twice, the first printed *cold* and the second judged against §4.5 *Page loads*'
   budget (`BUDGET`, `WIRE_BUDGET`, `DOM_BUDGET`, TD-805): a page over it is told on the last line, naming
   the page and its longest `Server-Timing` step, and fails nothing (TD-881).
 
 One log line per load (page, route, status, first byte, total, bytes on the wire, the browser half's DOM
-ready, the page's `Server-Timing` steps). Exit 0 when all pass, else 1 with the first failure as the last
-line; a pass's last line is *smoke passed*, then each thing told, `; `-separated.
+ready, the page's `Server-Timing` steps). Exit 0 when all pass, with *smoke passed* then each thing told,
+`; `-separated, as the last line; 1 with *smoke failed: <the first failure>*; 75 with *smoke could not judge: …*.
+
+`--before`, the first step of `.shiftlead.yml`'s `run:`, reads each page and each `ao` read once against the copy
+still live and writes `.smoke-before.json` in its cwd (`{from, at, loads, ao}`: seconds, or null for no answer
+within the bound, a key left out for a failure another way); it always exits 0.
 
 The browser half needs Playwright and its Chromium headless shell, in a venv of their own that
 `scripts/smoke.py --setup` makes once, at a person's hand, in `SMOKE_VENV` — never inside the live venv.
@@ -32,6 +47,7 @@ The script re-runs itself under that venv's python for the browser half (`--brow
 HTTP half alone judges.
 
     "$HOME/.local/share/shiftlead-venv/bin/python" scripts/smoke.py
+    "$HOME/.local/share/shiftlead-venv/bin/python" scripts/smoke.py --before
     "$HOME/.local/share/shiftlead-venv/bin/python" scripts/smoke.py --setup
 """
 
@@ -47,39 +63,56 @@ import shlex
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 import zlib
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 PAGES = (("Sessions", "/"), ("Inbox", "/inbox"), ("Queue", "/queue"), ("Repo", "/repo/shiftlead"), ("Settings", "/settings"))
 REACH_PAGES = (("Sessions", "/"), ("Queue", "/queue"))  # the route the person uses: told, failing nothing
-AO_READS = (
-    ("status", "--json"),
-    ("repo", "--json"),
-    ("promote", "status", "--json"),
-    ("service", "status", "--json"),  # the running build (TD-1041)
-)  # never `ao inbox`
+SERVICE_READ = ("service", "status", "--json")  # the running build (TD-1041)
+AO_READS = (("status", "--json"), ("repo", "--json"), ("promote", "status", "--json"), SERVICE_READ)  # never `ao inbox`
 PAGE_BOUND = 20.0  # seconds a load may take: the smoke's own, not a page budget (those are TD-805's)
 WAIT_BOUND = 90.0  # seconds for the UI's port to answer: the run restarts the UI after the agent
 AO_BOUND = 60.0
+RETRY_PAUSE = 15.0  # before a slow load's or read's one retry (TD-2513)
+DEADLINE = 480.0  # from the smoke's start, two minutes under the home's SMOKE_BOUND: nothing starts past it
+UNITS_BOUND = 10.0  # each `systemctl` call, DEADLINE or not
+BROWSER_SLACK = 60.0  # the browser half's timeout past every load it may make at its bound
+NO_VERDICT = 75  # sysexits' temporary failure: the smoke cannot judge the build (promote.SMOKE_NO_VERDICT)
+BEFORE_FILE = ".smoke-before.json"  # the reading before the install, in the run's tree (git-ignored)
+UNITS = (("shiftlead-agent.service", "the host agent"), ("shiftlead-ui.service", "the UI"))
 SMOKE_VENV = Path("~/.local/share/shiftlead-smoke").expanduser()
 UNIT = Path("~/.config/systemd/user/shiftlead-ui.service").expanduser()  # service.UNIT_DIR's
 DEFAULT_PORT = 8765  # service.DEFAULT_PORT
 SKIPPED = "browser half skipped: run scripts/smoke.py --setup"
 UNAVAILABLE = 3  # `--browser`'s exit when Playwright or Chromium cannot start: the venv's fault, not the build's
+DOWN = 3  # `ao`'s exit when the host agent does not answer (§4.7)
 # §4.5 *Page loads*' budget for a page's second load (TD-805), told and never failed: first byte by route,
 # the HTML on the wire, and DOM ready, in seconds and bytes
 BUDGET = {"/": 0.5, "/inbox": 0.5, "/queue": 0.5, "/repo/shiftlead": 0.5, "/settings": 0.2}
 WIRE_BUDGET = 150 * 1024
 DOM_BUDGET = 1.0
 DOM_READY = "() => (performance.getEntriesByType('navigation')[0] || {}).domContentLoadedEventEnd ?? null"
+MISSING = object()  # no reading before the install of a route or read
+
+
+def browser_timeout(bound: float = PAGE_BOUND, pause: float = RETRY_PAUSE) -> float:
+    """The browser half's uncut timeout: every load it may make at its bound — a page's two loads and its one
+    retry with the pause before it, five pages — and `BROWSER_SLACK` (435 s at the smoke's own bounds)."""
+    return len(PAGES) * (2 * bound + pause + bound) + BROWSER_SLACK
 
 
 class Failed(Exception):
     """The first failure: the smoke's last line."""
+
+
+class NoVerdict(Exception):
+    """The smoke cannot judge the build: its last line, exit `NO_VERDICT`."""
 
 
 def address(unit: Path = UNIT) -> tuple[str, int]:
@@ -109,30 +142,35 @@ def address(unit: Path = UNIT) -> tuple[str, int]:
     return host, int(port) if port and port.isdigit() else DEFAULT_PORT
 
 
-def wait_for(host: str, port: int, bound: float = WAIT_BOUND) -> None:
-    """Until the port takes a connection, up to `bound` seconds."""
+def base_of(host: str, port: int) -> str:
+    return f"http://[{host}]:{port}" if ":" in host else f"http://{host}:{port}"
+
+
+def wait_for(host: str, port: int, bound: float = WAIT_BOUND) -> str | None:
+    """Until the port takes a connection, up to `bound` seconds: None, or why it did not."""
     end = time.monotonic() + bound
     while True:
         try:
             with socket.create_connection((host, port), timeout=2):
-                return
+                return None
         except OSError as e:
             if time.monotonic() >= end:
-                raise Failed(f"the UI did not answer on {host}:{port} within {bound:g} s: {e}") from None
+                return f"the UI did not answer on {host}:{port} within {bound:g} s: {e}"
             time.sleep(1)
 
 
 def load(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> tuple[str, str | None]:
-    """One GET: `(the log line, why it failed or None)`."""
-    got = fetch(base, page, route, bound)
+    """One GET, cut at its bound: `(the log line, why it failed or None)`."""
+    got = timed_fetch(base, page, route, bound)
     return line_of(got), got["why"]
 
 
 def fetch(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> dict[str, Any]:
     """One GET taking gzip, as a browser does: its page, route, status, first byte and total (seconds), its
-    bytes on the wire, its `Server-Timing` and why it failed (None when it did not)."""
+    bytes on the wire, its `Server-Timing`, why it failed (None when it did not) and whether it was slow — no
+    answer within `bound`, or a body still coming at it."""
     t0 = time.monotonic()
-    first, body, status, why, timing, zipped = None, b"", None, None, "", False
+    first, body, status, why, timing, zipped, slow = None, b"", None, None, "", False, False
     req = urllib.request.Request(base + route, headers={"Accept-Encoding": "gzip"})
     try:
         with urllib.request.urlopen(req, timeout=bound) as r:
@@ -145,10 +183,12 @@ def fetch(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> dict[s
     except (OSError, ValueError, http.client.HTTPException) as e:  # a body cut short is an IncompleteRead
         reason = getattr(e, "reason", None) or e
         if isinstance(reason, TimeoutError):  # the socket's own bound, which is the page's
-            why = f"{page} {route}: no answer within {bound:g} s"
+            why, slow = f"{page} {route}: no answer within {bound:g} s", True
         else:
             why = f"{page} {route}: {reason}"
     total, wire = time.monotonic() - t0, len(body)
+    if why is None and total > bound:  # a body still coming at the bound
+        why, slow = f"{page} {route}: no answer within {bound:g} s", True
     if why is None and zipped:
         try:
             body = gzip.decompress(body)
@@ -158,10 +198,37 @@ def fetch(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> dict[s
         why = f"{page} {route}: status {status}"
     elif why is None and not body.rstrip().lower().endswith(b"</html>"):
         why = f"{page} {route}: the body does not end its </html> ({len(body)} bytes)"
-    elif why is None and total > bound:
-        why = f"{page} {route}: took {total:.1f} s, past {bound:g} s"
     got = {"page": page, "route": route, "status": status, "first": first, "total": total, "bytes": wire}
-    return got | {"timing": timing, "why": why}
+    return got | {"timing": timing, "why": why, "slow": slow}
+
+
+def timed_fetch(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> dict[str, Any]:
+    """`fetch`, cut at `bound` by the clock: a load still running then got no answer within it, whatever the
+    socket's own timeout would have let it run on (a body trickling in)."""
+    box: dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            box["got"] = fetch(base, page, route, bound)
+        except Exception as e:  # never a hung smoke for a reader's fault
+            box["error"] = e
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(bound)
+    if "got" in box:
+        return box["got"]
+    if "error" in box:
+        e = box["error"]
+        return {"page": page, "route": route, "status": None, "first": None, "total": 0.0, "bytes": 0, "timing": ""} | {
+            "why": f"{page} {route}: {e}",
+            "slow": False,
+        }
+    why = f"{page} {route}: no answer within {bound:g} s"
+    return {"page": page, "route": route, "status": None, "first": None, "total": bound, "bytes": 0, "timing": ""} | {
+        "why": why,
+        "slow": True,
+    }
 
 
 def steps_of(header: str) -> list[tuple[str, float]]:
@@ -218,25 +285,33 @@ def reach_url(settings: Path | None = None) -> str | None:
     return (reach or {}).get("url") or None
 
 
-def ao_reads(ao: str) -> tuple[list[str], dict[str, Any]]:
-    """Each read must exit 0 with JSON; raises Failed on the first that does not. Returns its log lines and
-    each read's JSON by its command."""
-    out, got = [], {}
-    for args in AO_READS:
-        cmd = f"ao {' '.join(args)}"
-        try:
-            p = subprocess.run([ao, *args], capture_output=True, text=True, timeout=AO_BOUND, stdin=subprocess.DEVNULL)
-        except (OSError, subprocess.TimeoutExpired) as e:
-            raise Failed(f"{cmd}: {e}") from None
-        if p.returncode != 0:
-            last = next((ln for ln in reversed((p.stderr or p.stdout).splitlines()) if ln.strip()), "")
-            raise Failed(f"{cmd} exited {p.returncode}: {last}")
-        try:
-            got[cmd] = json.loads(p.stdout)
-        except ValueError:
-            raise Failed(f"{cmd}: its output is not JSON") from None
-        out.append(f"{cmd} · exit 0 · {len(p.stdout)} bytes of JSON")
-    return out, got
+def ao_once(ao: str, args: tuple[str, ...], bound: float = AO_BOUND) -> tuple[str, Any, float]:
+    """One `ao` read cut at `bound`: `(kind, what, seconds)`, kind `ok` (what: its JSON), `slow` (no answer within
+    the bound), `down` (exit 3, the host agent not answering; what: its last line) or `bad` (what: why)."""
+    cmd = f"ao {' '.join(args)}"
+    t0 = time.monotonic()
+    try:
+        p = subprocess.run([ao, *args], capture_output=True, text=True, timeout=bound, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return "slow", f"{cmd}: no answer within {bound:g} s", bound
+    except OSError as e:
+        return "bad", f"{cmd}: {e}", time.monotonic() - t0
+    secs = time.monotonic() - t0
+    if p.returncode != 0:
+        last = next((ln for ln in reversed((p.stderr or p.stdout).splitlines()) if ln.strip()), "")
+        return ("down" if p.returncode == DOWN else "bad"), f"{cmd} exited {p.returncode}: {last}", secs
+    try:
+        return "ok", json.loads(p.stdout), secs
+    except ValueError:
+        return "bad", f"{cmd}: its output is not JSON", secs
+
+
+def commit_of(read: Any) -> str | None:
+    """`ao service status --json`'s `build.built_from.commit`, or None."""
+    b = read.get("build") if isinstance(read, dict) else None
+    frm = b.get("built_from") if isinstance(b, dict) else None
+    commit = frm.get("commit") if isinstance(frm, dict) else None
+    return commit if isinstance(commit, str) and commit else None
 
 
 def build_check(sha: str | None, read: Any) -> str:
@@ -246,55 +321,371 @@ def build_check(sha: str | None, read: Any) -> str:
     line; raises Failed on another build, or on none. Skipped with no `sha` (a smoke run by hand)."""
     if not sha:
         return "build check skipped: no SHIFTLEAD_PROMOTE_SHA (a smoke run by hand)"
-    b = read.get("build") if isinstance(read, dict) else None
-    frm = b.get("built_from") if isinstance(b, dict) else None
-    commit = frm.get("commit") if isinstance(frm, dict) else None
-    if not isinstance(commit, str) or not commit:
+    commit = commit_of(read)
+    if commit is None:
         raise Failed("running build unknown")
     if commit != sha:
         raise Failed(f"running build {commit[:7]} is not the promoted {sha[:7]}")
     return f"running build {commit[:7]} is the promoted one"
 
 
-def browser(
-    python: Path, base: str, bound: float = PAGE_BOUND
-) -> tuple[list[str], str | None, dict[str, list[float | None]]]:
-    """The browser half, run as this script under `python` (`--browser`): `(log lines, why or None, each
-    route's DOM ready in seconds, cold load then judged)`."""
+def reading(frm: str | None, sha: str | None, path: Path) -> dict[str, Any] | None:
+    """The reading before the install, or None: none is taken where `from` is empty or the promoted commit
+    itself, and a file absent, unreadable, or of another `from` (a smoke run by hand) is none."""
+    if not frm or frm == sha:
+        return None
     try:
-        p = subprocess.run(
-            [str(python), str(Path(__file__).resolve()), "--browser", base],
-            capture_output=True, text=True, timeout=bound * 2 * len(PAGES) + 60, stdin=subprocess.DEVNULL,
-        )  # fmt: skip
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return [], f"the browser half did not finish: {e}", {}
-    lines, why, dom = [], None, {}
-    if p.returncode == UNAVAILABLE:  # told, failing nothing: the build is not what broke
-        last = (p.stderr.strip().splitlines() or ["no output"])[-1]
+        r = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(r, dict) or r.get("from") != frm:
+        return None
+    return {"loads": r.get("loads") if isinstance(r.get("loads"), dict) else {}} | {
+        "ao": r.get("ao") if isinstance(r.get("ao"), dict) else {}
+    }
+
+
+def before(
+    *,
+    unit: Path = UNIT,
+    ao: str | None = None,
+    frm: str | None = None,
+    sha: str | None = None,
+    out: Path | None = None,
+    bound: float = PAGE_BOUND,
+    ao_bound: float = AO_BOUND,
+) -> int:
+    """`--before`: against the copy still live, each page loaded once and each `ao` read made once under the smoke's
+    bounds, a line each, and `{from, at, loads, ao}` written to `out` — seconds where it passed the smoke's checks
+    within the bound, null where there was no answer within it, the key left out where it failed another way. No
+    retry, no wait for the port, no browser half. Reads nothing where `frm` is empty or is `sha`. Exits 0 always."""
+    try:
+        if not frm or frm == sha:
+            print("no reading before the install: the copy live may be the build under test", flush=True)
+            return 0
+        ao = ao or str(Path(sys.executable).with_name("ao"))
+        base = base_of(*address(unit))
+        loads: dict[str, float | None] = {}
+        for page, route in PAGES:
+            got = timed_fetch(base, page, route, bound)
+            print(f"before {line_of(got)}" + (f" · {got['why']}" if got["why"] else ""), flush=True)
+            if got["slow"]:
+                loads[route] = None
+            elif not got["why"]:
+                loads[route] = round(got["total"], 2)
+        reads: dict[str, float | None] = {}
+        for args in AO_READS:
+            cmd = f"ao {' '.join(args)}"
+            kind, what, secs = ao_once(ao, args, ao_bound)
+            print(f"before {cmd} · " + (f"{secs:.2f} s" if kind == "ok" else str(what)), flush=True)
+            if kind == "slow":
+                reads[cmd] = None
+            elif kind == "ok":
+                reads[cmd] = round(secs, 2)
+        doc = {"from": frm, "at": datetime.now(UTC).isoformat(timespec="seconds"), "loads": loads, "ao": reads}
+        (out or Path.cwd() / BEFORE_FILE).write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+        print(f"the reading before the install is written for {frm[:7]}", flush=True)
+    except Exception as e:  # nothing it reads stops the install
+        print(f"no reading before the install: {type(e).__name__}: {e}", flush=True)
+    return 0
+
+
+def host_load(proc: Path, cpus: int | None, units: dict[str, dict[str, str]] | None) -> str:
+    """*host: load L on N CPUs, swap S GB used, agent M of X GB*, each part dropped when unread; '' when none is."""
+    parts = []
+    try:
+        la = float((proc / "loadavg").read_text().split()[0])
+        parts.append(f"load {la:.1f}" + (f" on {cpus} CPUs" if cpus else ""))
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        mem = {}
+        for ln in (proc / "meminfo").read_text().splitlines():
+            k, _, v = ln.partition(":")
+            mem[k.strip()] = int(v.split()[0])
+        parts.append(f"swap {(mem['SwapTotal'] - mem['SwapFree']) / 2**20:.1f} GB used")
+    except (OSError, ValueError, IndexError, KeyError):
+        pass
+    agent = (units or {}).get(UNITS[0][0]) or {}
+    cur, top = agent.get("MemoryCurrent", ""), agent.get("MemoryMax", "")
+    if cur.isdigit() and top.isdigit():
+        parts.append(f"agent {int(cur) / 2**30:.1f} of {int(top) / 2**30:.3g} GB")
+    return "host: " + ", ".join(parts) if parts else ""
+
+
+class Smoke:
+    """One run: its clock, its reading before the install, its units reader, and what it told."""
+
+    def __init__(
+        self,
+        *,
+        ao: str,
+        sha: str | None,
+        before: dict[str, Any] | None,
+        bound: float,
+        ao_bound: float,
+        pause: float,
+        deadline: float,
+        systemctl: str,
+        units_bound: float,
+        proc: Path,
+        cpus: int | None,
+    ) -> None:
+        self.ao, self.sha, self.before = ao, sha, before
+        self.bound, self.ao_bound, self.pause = bound, ao_bound, pause
+        self.end = time.monotonic() + deadline
+        self.systemctl, self.units_bound, self.units_dead = systemctl, units_bound, False
+        self.proc, self.cpus = proc, cpus
+        self.told: list[str] = []
+        self.retried: set[str] = set()  # the routes whose one retry is spent, across both halves
+        self.last_units: dict[str, dict[str, str]] | None = None
+
+    # the clock
+    def fits(self, secs: float) -> bool:
+        return time.monotonic() + secs <= self.end
+
+    def left(self) -> float:
+        return self.end - time.monotonic()
+
+    # the units and the host's load
+    def units(self) -> tuple[dict[str, dict[str, str]] | None, str | None]:
+        """`systemctl --user show` of `UNITS`: `(each unit's properties, None)` or `(None, why not read)`. After a
+        call that got no answer within its bound, no other is made."""
+        if self.units_dead:
+            return None, f"no answer within {self.units_bound:g} s"
+        props = "LoadState,ActiveState,Result,MemoryCurrent,MemoryMax"
+        cmd = [self.systemctl, "--user", "show", *(u for u, _ in UNITS), "-p", props]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=self.units_bound, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            self.units_dead = True
+            return None, f"no answer within {self.units_bound:g} s"
+        except OSError as e:
+            return None, f"no systemctl ({e.strerror or e})"
+        if p.returncode != 0:
+            last = next((ln for ln in reversed((p.stderr or p.stdout).splitlines()) if ln.strip()), "")
+            return None, f"systemctl exited {p.returncode}" + (f": {last}" if last else "")
+        blocks = [b for b in re.split(r"\n\s*\n", p.stdout.strip()) if b.strip()]
+        got: dict[str, dict[str, str]] = {}
+        for (unit, _), block in zip(UNITS, blocks, strict=False):
+            got[unit] = dict(ln.split("=", 1) for ln in block.splitlines() if "=" in ln)
+        if len(got) != len(UNITS) or any(
+            k not in got[u] for u, _ in UNITS for k in ("LoadState", "ActiveState", "Result")
+        ):
+            return None, "its properties are missing"
+        self.last_units = got
+        return got, None
+
+    def load_line(self) -> str:
+        return host_load(self.proc, self.cpus, self.last_units)
+
+    def with_load(self, line: str) -> str:
+        load = self.load_line()
+        return f"{line} — {load}" if load else line
+
+    def units_say(self) -> str:
+        """Read the units before a failure or a slow line: raises NoVerdict where one was stopped by hand; returns
+        what the line adds — the state of a unit that is down by itself, *units not read: …*, or ''."""
+        got, why = self.units()
+        if got is None:
+            return f" — units not read: {why}"
+        for unit, name in UNITS:
+            u = got[unit]
+            if u["LoadState"] == "loaded" and u["ActiveState"] == "inactive" and u["Result"] == "success":
+                raise NoVerdict(f"{name} was stopped by hand")
+        for unit, name in UNITS:
+            u = got[unit]
+            if u["LoadState"] != "loaded":
+                return f" — {name} is not loaded ({u['LoadState']})"
+            if u["Result"] == "oom-kill":
+                return f" — {name} was killed out of memory (Result=oom-kill, {u['ActiveState']})"
+            if u["ActiveState"] == "failed":
+                return f" — {name} failed (Result={u['Result']})"
+            if u["ActiveState"] in ("activating", "deactivating", "reloading"):
+                return f" — {name} is restarting ({u['ActiveState']})"
+        return ""
+
+    def fail(self, why: str, slow: bool = False) -> Failed:
+        """The failure to raise, the units read first (a stop by hand raises NoVerdict)."""
+        said = self.units_say()
+        return Failed(self.with_load(why + said) if slow else why + said)
+
+    def tell(self, line: str, slow_load: bool = True) -> None:
+        """Tell something slow, the units read first: a unit down by itself fails it, named."""
+        said = self.units_say()
+        if said and not said.startswith(" — units not read"):
+            raise Failed(self.with_load(line + said) if slow_load else line + said)
+        line = self.with_load(line + said) if slow_load else line + said
+        print(f"told: {line}", flush=True)
+        if not any(t.split(" — ")[0] == line.split(" — ")[0] for t in self.told):  # a page's later load: told once
+            self.told.append(line)
+
+    def cannot(self, line: str) -> Exception:
+        """No verdict, the units read first: a stop by hand says so, a unit down by itself fails, named."""
+        said = self.units_say()
+        if said and not said.startswith(" — units not read"):
+            return Failed(self.with_load(line + said))
+        return NoVerdict(self.with_load(line + said))
+
+    def stop_unreached(self, names: list[str]) -> None:
+        """What the deadline leaves unreached is never passed."""
+        raise self.cannot("not reached by the deadline: " + ", ".join(names))
+
+    def before_of(self, kind: str, key: str) -> Any:
+        if self.before is None:
+            return MISSING
+        return self.before[kind].get(key, MISSING)
+
+    def judged_slow(self, what: str, kind: str, key: str, bound: float, twice: bool, verb: str = "no answer") -> None:
+        """A load or read past its bound with its retry spent, against the reading before the install: told where
+        that got no answer within the bound either, else failed."""
+        was = self.before_of(kind, key)
+        if was is None:
+            self.tell(f"{what} slow, as before the install ({verb} within {bound:g} s)")
+            return
+        at = "no reading before the install" if not isinstance(was, int | float) else f"{was:.1f} s before the install"
+        again = "twice" if twice else "again, its retry spent"
+        raise self.fail(f"{what}: {verb} within {bound:g} s, {again}; {at}", slow=True)
+
+    # a page's HTTP load
+    def page_load(self, base: str, page: str, route: str, rest: list[str], out: list[dict[str, Any]]) -> None:
+        """One load of a page, retried once a page where slow: its last load is put on `out`, a failed one too.
+        Raises on a failure, or where the deadline leaves it (and `rest`) unreached."""
+        if not self.fits(self.bound):
+            self.stop_unreached([page, *rest])
+        got = timed_fetch(base, page, route, self.bound)
+        if not got["slow"]:
+            out.append(got)
+            if got["why"]:
+                raise self.fail(got["why"])
+            return
+        print(f"{line_of(got)} · {got['why']}", flush=True)
+        if route in self.retried:
+            out.append(got)
+            self.judged_slow(f"{page} {route}", "loads", route, self.bound, twice=False)
+            return
+        if not self.fits(self.pause + self.bound):
+            self.stop_unreached([f"{page} (its retry)", *rest])
+        self.retried.add(route)
+        time.sleep(self.pause)
+        got = timed_fetch(base, page, route, self.bound)
+        out.append(got)
+        if not got["slow"]:
+            if got["why"]:
+                raise self.fail(got["why"])
+            self.tell(f"{page} {route} slow once: answered in {got['total']:.1f} s on its retry", slow_load=False)
+            return
+        print(f"{line_of(got)} · {got['why']} (its retry)", flush=True)
+        self.judged_slow(f"{page} {route}", "loads", route, self.bound, twice=True)
+
+    # an `ao` read
+    def ao_read(self, args: tuple[str, ...], rest: list[str], build: bool = False) -> Any:
+        """One `ao` read, retried once after the pause where past its bound or exiting 3 (and, for the build read,
+        where its JSON has no build): its JSON, or None where it is told slow. Raises otherwise."""
+        cmd = f"ao {' '.join(args)}"
+        pre = "running build unknown — " if build else ""
+        retried, first = False, None
+        while True:
+            if not self.fits(self.ao_bound):
+                self.stop_unreached([f"{cmd} (its retry)" if retried else cmd, *rest])
+            kind, what, secs = ao_once(self.ao, args, self.ao_bound)
+            if kind == "bad":
+                raise self.fail(pre + what)
+            if kind == "ok" and not (build and commit_of(what) is None):
+                print(f"{cmd} · exit 0 · {secs:.2f} s", flush=True)
+                if retried and first in ("slow", "down"):
+                    self.tell(f"{cmd} slow once: answered in {secs:.1f} s on its retry", slow_load=False)
+                return what
+            print(f"{cmd} · " + ("no build in its JSON" if kind == "ok" else str(what)), flush=True)
+            if retried:
+                break
+            if not self.fits(self.pause + self.ao_bound):
+                self.stop_unreached([f"{cmd} (its retry)", *rest])
+            retried, first = True, kind
+            time.sleep(self.pause)
+        if kind == "ok":  # JSON with no build, twice
+            raise self.fail("running build unknown")
+        if kind == "down":  # never told: a stop by hand is 75, else it fails
+            raise self.fail(f"{pre}{what}, twice", slow=True)
+        was = self.before_of("ao", cmd)
+        if was is None and build:
+            raise self.cannot(f"{pre}{cmd}: no answer within {self.ao_bound:g} s, twice")
+        if build:
+            at = f"{was:.1f} s before the install" if isinstance(was, int | float) else "no reading before the install"
+            raise self.fail(f"{pre}{cmd}: no answer within {self.ao_bound:g} s, twice; {at}", slow=True)
+        self.judged_slow(cmd, "ao", cmd, self.ao_bound, twice=True)
+        return None
+
+
+def browser(
+    python: Path,
+    base: str,
+    bound: float = PAGE_BOUND,
+    *,
+    pause: float = RETRY_PAUSE,
+    retried: set[str] | frozenset[str] = frozenset(),
+    timeout: float | None = None,
+) -> tuple[list[str], str | None, dict[str, list[float | None]], list[dict[str, Any]], bool]:
+    """The browser half, run as this script under `python` (`--browser`), cut at `timeout` (its uncut one where
+    None): `(log lines, why or None, each route's DOM ready in seconds, cold load then judged, its rows, whether it
+    was cut short)`. A child that outlasts the uncut timeout did not finish; one cut short keeps what it reported."""
+    uncut = browser_timeout(bound, pause)
+    timeout = uncut if timeout is None else min(timeout, uncut)
+    argv = [str(python), str(Path(__file__).resolve()), "--browser", base, "--bound", f"{bound:g}"]
+    argv += ["--pause", f"{pause:g}", "--retried", ",".join(sorted(retried))]
+    cut = False
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        out, err, code = p.stdout, p.stderr, p.returncode
+    except subprocess.TimeoutExpired as e:
+        out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        err, code, cut = "", None, True
+        if timeout >= uncut:
+            rows = _rows(out)
+            why = next((f"{r.get('page')} {r.get('route')}: {r['error']}" for r in rows if r.get("error")), None)
+            return [], why or f"the browser half did not finish: {e}", {}, rows, False
+    except OSError as e:
+        return [], f"the browser half did not finish: {e}", {}, [], False
+    if code == UNAVAILABLE:  # told, failing nothing: the build is not what broke
+        last = (err.strip().splitlines() or ["no output"])[-1]
         return [
             f"browser half skipped: the smoke venv cannot start a browser ({last}); run scripts/smoke.py --setup"
-        ], None, {}  # fmt: skip
-    for ln in p.stdout.splitlines():
+        ], None, {}, [], False  # fmt: skip
+    lines, why, dom = [], None, {}
+    rows = _rows(out)
+    for r in rows:
+        lines.append(f"browser {r.get('page')} {r.get('route')} · {'ok' if not r.get('error') else r['error']}")
+        if r.get("error") and not r.get("slow") and why is None:
+            why = f"{r.get('page')} {r.get('route')}: {r['error']}"
+        if isinstance(r.get("dom"), list):
+            dom[str(r.get("route"))] = [d / 1000 if isinstance(d, int | float) else None for d in r["dom"]]
+    if why is None and not cut and code != 0:
+        why = f"the browser half exited {code}: " + (err.strip().splitlines() or ["no output"])[-1]
+    return lines, why, dom, rows, cut
+
+
+def _rows(out: str) -> list[dict[str, Any]]:
+    rows = []
+    for ln in out.splitlines():
         try:
             r = json.loads(ln)
         except ValueError:
             continue
-        lines.append(f"browser {r.get('page')} {r.get('route')} · {'ok' if not r.get('error') else r['error']}")
-        if r.get("error") and why is None:
-            why = f"{r.get('page')} {r.get('route')}: {r['error']}"
-        if isinstance(r.get("dom"), list):
-            dom[str(r.get("route"))] = [d / 1000 if isinstance(d, int | float) else None for d in r["dom"]]
-    if why is None and p.returncode != 0:
-        why = f"the browser half exited {p.returncode}: " + (p.stderr.strip().splitlines() or ["no output"])[-1]
-    return lines, why, dom
+        if isinstance(r, dict):
+            rows.append(r)
+    return rows
 
 
-def browse(base: str, bound: float = PAGE_BOUND) -> int:
+def browse(base: str, bound: float = PAGE_BOUND, pause: float = RETRY_PAUSE, retried: set[str] | None = None) -> int:
     """`--browser`, under the smoke venv: each page loaded twice in headless Chromium, the second with the
-    first's cache; one JSON line per page, its `error` an uncaught script error or a `load` that never
-    fired, its `dom` each load's DOM ready in milliseconds (None when it was not read)."""
+    first's cache; one JSON line per page, its `error` an uncaught script error or a load that failed, its `dom`
+    each load's DOM ready in milliseconds (None when it was not read). A `load` that does not fire within `bound`
+    is retried once after `pause` where the page's retry is not in `retried` (spent by the HTTP half): `retry` is
+    the retry's seconds where it fired, and `slow` true where it did not (or the retry was spent)."""
+    retried = set(retried or ())
     try:
         from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
         from playwright.sync_api import sync_playwright
 
         pw = sync_playwright().start()
@@ -307,17 +698,37 @@ def browse(base: str, bound: float = PAGE_BOUND) -> int:
             pg = b.new_page()
             errors: list[str] = []
             pg.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
-            error, dom = None, []
+            error, dom, slow, retry = None, [], False, None
             for _ in range(2):  # cold, then judged
                 try:
                     pg.goto(base + route, wait_until="load", timeout=bound * 1000)
                     dom.append(pg.evaluate(DOM_READY))
-                except PlaywrightError as e:
+                    continue
+                except PlaywrightTimeout as e:
                     error = f"load never fired within {bound:g} s: {str(e).splitlines()[0]}"
+                except PlaywrightError as e:
+                    error = f"load failed: {str(e).splitlines()[0]}"
                     break
-            if errors and error is None:
-                error = f"script error: {errors[0].splitlines()[0]}"
-            print(json.dumps({"page": page, "route": route, "error": error, "dom": dom}), flush=True)
+                if route in retried:
+                    slow = True
+                    break
+                retried.add(route)
+                time.sleep(pause)
+                t0 = time.monotonic()
+                try:
+                    pg.goto(base + route, wait_until="load", timeout=bound * 1000)
+                    dom.append(pg.evaluate(DOM_READY))
+                    error, retry = None, round(time.monotonic() - t0, 2)
+                except PlaywrightTimeout as e:
+                    error, slow = f"load never fired within {bound:g} s, twice: {str(e).splitlines()[0]}", True
+                    break
+                except PlaywrightError as e:
+                    error = f"load failed: {str(e).splitlines()[0]}"
+                    break
+            if errors and (error is None or slow):
+                error, slow = f"script error: {errors[0].splitlines()[0]}", False
+            row = {"page": page, "route": route, "error": error, "dom": dom, "slow": slow, "retry": retry}
+            print(json.dumps(row), flush=True)
             pg.close()
     finally:
         try:
@@ -352,13 +763,27 @@ def smoke(
     ao: str | None = None,
     reach: str | None = None,
     sha: str | None = None,
+    frm: str | None = None,
+    before_file: Path | None = None,
     wait_bound: float = WAIT_BOUND,
     bound: float = PAGE_BOUND,
+    ao_bound: float = AO_BOUND,
+    pause: float = RETRY_PAUSE,
+    deadline: float = DEADLINE,
+    systemctl: str = "systemctl",
+    units_bound: float = UNITS_BOUND,
+    proc: Path = Path("/proc"),
+    cpus: int | None = None,
 ) -> int:
-    """The smoke: prints its log lines, and its verdict as the last line. 0 when everything passed. `sha` is
-    the promoted commit the running build must be, None to skip that check."""
-    ao = ao or str(Path(sys.executable).with_name("ao"))
-    told: list[str] = []
+    """The smoke: prints its log lines, and its verdict as the last line. 0 when everything passed, 1 on a failure,
+    `NO_VERDICT` where it cannot judge. `sha` is the promoted commit the running build must be, None to skip that
+    check; `frm` the run's `SHIFTLEAD_PROMOTE_FROM`, whose reading before the install is `before_file`'s."""
+    s = Smoke(
+        ao=ao or str(Path(sys.executable).with_name("ao")), sha=sha,
+        before=reading(frm, sha, before_file or Path.cwd() / BEFORE_FILE),
+        bound=bound, ao_bound=ao_bound, pause=pause, deadline=deadline,
+        systemctl=systemctl, units_bound=units_bound, proc=proc, cpus=cpus or os.cpu_count(),
+    )  # fmt: skip
     loads: list[dict[str, Any]] = []  # each page's two loads, printed once the browser half's DOM ready is in
     dom: dict[str, list[float | None]] = {}
 
@@ -371,58 +796,105 @@ def smoke(
             print(line_of(got, dom_at(got["route"], i % 2), cold=i % 2 == 0), flush=True)
         loads.clear()
 
+    python = venv / "bin" / "python"
+    reads = [a for a in AO_READS if not (sha and a == SERVICE_READ)]
     try:
+        print(
+            "a reading before the install"
+            if s.before is not None
+            else "no reading before the install" + (" (none is taken for this run)" if not frm or frm == sha else ""),
+            flush=True,
+        )
         host, port = address(unit)
-        base = f"http://[{host}]:{port}" if ":" in host else f"http://{host}:{port}"
-        wait_for(host, port, wait_bound)
+        base = base_of(host, port)
+        why = wait_for(host, port, wait_bound)
+        if why:
+            raise s.fail(why, slow=True)
         print(f"the UI answers on {host}:{port}", flush=True)
-        for page, route in PAGES:
+        later = [p for p, _ in PAGES] + (["reach"] if reach else []) + [f"ao {' '.join(a)}" for a in reads]
+        later += ["the browser half"] if python.exists() else []
+        if sha:  # the running build first, so the deadline never leaves it unreached (TD-2513)
+            got = s.ao_read(SERVICE_READ, later, build=True)
+            try:
+                print(build_check(sha, got), flush=True)
+            except Failed as e:
+                raise s.fail(str(e)) from None
+        else:
+            print(build_check(sha, None), flush=True)
+        for n, (page, route) in enumerate(PAGES):
+            rest = later[n + 1 :]
             for _ in range(2):  # cold, then judged (§4.5 *Page loads*)
-                loads.append(fetch(base, page, route, bound))
-                if loads[-1]["why"]:
-                    raise Failed(loads[-1]["why"])
-        for page, route in REACH_PAGES if reach else ():
-            line, why = load(reach.rstrip("/"), page, route, bound)
-            print(f"reach {line}", flush=True)
-            if why:
-                told.append(f"reach refused {route}: {why.split(': ', 1)[-1]}")
-                print(f"reach (fails nothing): {why}", flush=True)
-        lines, got = ao_reads(ao)
-        for line in lines:
-            print(line, flush=True)
-        print(build_check(sha, got.get("ao service status --json")), flush=True)
-        python = venv / "bin" / "python"
+                s.page_load(base, page, route, rest, loads)
+        later = later[len(PAGES) :]
+        if reach:
+            if not s.fits(bound * len(REACH_PAGES)):
+                s.stop_unreached(later)
+            for page, route in REACH_PAGES:
+                line, why = load(reach.rstrip("/"), page, route, bound)
+                print(f"reach {line}", flush=True)
+                if why:
+                    s.told.append(f"reach refused {route}: {why.split(': ', 1)[-1]}")
+                    print(f"reach (fails nothing): {why}", flush=True)
+            later = later[1:]
+        for args in reads:
+            later = later[1:]
+            s.ao_read(args, later)
         if python.exists():
-            lines, why, dom = browser(python, base, bound)
+            if not s.fits(bound):
+                s.stop_unreached(["the browser half"])
+            lines, why, dom, rows, cut = browser(python, base, bound, pause=pause, retried=s.retried, timeout=s.left())
             for line in lines:
                 print(line, flush=True)
-            told += [ln.split(" (", 1)[0] for ln in lines if ln.startswith("browser half skipped")]
+            s.told += [ln.split(" (", 1)[0] for ln in lines if ln.startswith("browser half skipped")]
             if why:
-                raise Failed(why)
+                raise s.fail(why)
+            for r in rows:
+                page, route = str(r.get("page")), str(r.get("route"))
+                if isinstance(r.get("retry"), int | float):
+                    s.tell(f"{page} {route} slow once: its load fired in {r['retry']:.1f} s on its retry", False)
+                if r.get("slow"):
+                    twice = "twice" in str(r.get("error"))
+                    s.judged_slow(f"{page} {route}", "loads", route, bound, twice, verb="its load did not fire")
+            if cut:
+                done = {r.get("route") for r in rows}
+                if left_out := [f"the browser half's {p}" for p, rt in PAGES if rt not in done]:
+                    s.stop_unreached(left_out)
         else:
-            told.append(SKIPPED)
+            s.told.append(SKIPPED)
             print(SKIPPED, flush=True)
         over = [o for got in loads[1::2] if (o := over_budget(got, dom_at(got["route"], 1)))]
         loads_out()
-        told[:0] = over  # a page over its budget is told first, and fails nothing
+        s.told[:0] = over  # a page over its budget is told first, and fails nothing
     except Failed as e:
         loads_out()
         print(f"smoke failed: {e}", flush=True)
         return 1
-    print("smoke passed" + "".join(f"; {t}" for t in told), flush=True)
+    except NoVerdict as e:
+        loads_out()
+        print(f"smoke could not judge: {e}", flush=True)
+        return NO_VERDICT
+    print("smoke passed" + "".join(f"; {t}" for t in s.told), flush=True)
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="smoke.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("--setup", action="store_true", help=f"make the browser half's venv in {SMOKE_VENV}")
+    ap.add_argument("--before", action="store_true", help=f"the reading before the install, into {BEFORE_FILE}")
     ap.add_argument("--browser", metavar="URL", help=argparse.SUPPRESS)  # the child's own mode
+    ap.add_argument("--bound", type=float, default=PAGE_BOUND, help=argparse.SUPPRESS)
+    ap.add_argument("--pause", type=float, default=RETRY_PAUSE, help=argparse.SUPPRESS)
+    ap.add_argument("--retried", default="", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     if args.setup:
         return setup()
     if args.browser:
-        return browse(args.browser)
-    return smoke(reach=reach_url(), sha=os.environ.get("SHIFTLEAD_PROMOTE_SHA") or None)
+        return browse(args.browser, args.bound, args.pause, {r for r in args.retried.split(",") if r})
+    sha = os.environ.get("SHIFTLEAD_PROMOTE_SHA") or None
+    frm = os.environ.get("SHIFTLEAD_PROMOTE_FROM") or None
+    if args.before:
+        return before(frm=frm, sha=sha)
+    return smoke(reach=reach_url(), sha=sha, frm=frm)
 
 
 if __name__ == "__main__":

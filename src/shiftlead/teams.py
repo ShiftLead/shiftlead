@@ -136,6 +136,7 @@ class Launch:
     unlisted: bool = False  # no agent-cadence to list the person's layers (§4.8, TD-1016): said once at start
     pool_size: int = 0  # a pool member's definition's member count, for its held line (§4.9b, TD-1476)
     scale: str = ""  # an extra's line or seat (§4.9 *Scaling with the work*, TD-1545): written held, `scale: {line}`
+    missing_primer: str = ""  # its role's `primer:`, named and not in the checkout: a log line when written (§4.9d)
 
     def create_params(self, controllers: list[str]) -> dict[str, Any]:
         """The `create` RPC's arguments. `worktree=name` is §4.9 "Home and reach": every team

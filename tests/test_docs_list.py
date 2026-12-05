@@ -34,6 +34,7 @@ EXCUSED = {
     "tests/test_gate_pair.py": _SCRATCH.format("scripts/"),
     "tests/test_judge.py": "reads docs/judgment/, and docs at each case's pinned commit, never the checkout's",
     "tests/test_ledger_lift_press.py": _SCRATCH.format("scripts/"),
+    "tests/test_mail_settled_by_work.py": "reads src/ alone; its docs/mockups/reviews/ path is a look's shot, a string",
     "tests/test_link.py": "its conftest constant is FAST_TICK, a tick; each docs path it names is a scratch repo's",
     "tests/test_pinned_cures.py": _SCRATCH.format("tests/fixtures/shims/"),
     "tests/test_queue_covers_once.py": _SCRATCH.format("src/shiftlead/ui/static/"),

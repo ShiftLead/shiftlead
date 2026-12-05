@@ -221,7 +221,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      stop time has passed — Resume with changes…*), and one whose profile is over its usage line
      (the gate would pause what the press started), read with the reserve the gate reads for that launch record —
      none of a team's for one on a built-in set's list, which only a job's record reaches, a seat being refused
-     before it (*Usage gate*, TD-2544). Every refusal is made before anything is
+     before it (*Usage gate*, TD-2544; *designed, not built*, TD-2624). Every refusal is made before anything is
      touched. A create that fails after the close is told to the person as the press's answer:
      the record stays `closed` with its marks, so the row stands and the press can be made again —
      a run-only record too, since the close a restart makes writes no `run_ended` (§4.9, TD-1149).
@@ -461,7 +461,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      first closes the host's longest-idle extra seat that is idle at the composer, with nothing dirty or
      unpushed, no live subagent or shell, no PR of its own waiting within `SEAT_PR_WAIT`, and no unread mail in its mailbox, then starts. A start **needs the room** when the host's live count is at or
      above `scale.live` as it starts; the eviction runs in the host agent's `create`, which every start goes
-     through (the person's `ao new` and the UI's New session among them), the start itself never refused; an
+     through (the person's `ao new` and the UI's New session among them), a start that does not wait for room never
+     refused (one the home starts on its own waits for room and may be, §4.9 *Room on a host*, TD-2512); an
      extra seat's fill never evicts an extra of its own seat. A
      team that winds down or stops closes its extras with the rest, held for the next run. Its record stays,
      held, with its mailbox. The seat's own record is no extra, and closes and fills as it always has. The fill
@@ -2674,7 +2675,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
-    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, not built). A load past
+    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, built 2026-12-05 by TD-2919). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
       does not fire within it — is retried, then judged against the old build:
       - It is tried once more after `RETRY_PAUSE` (15 seconds): one retry a page, across its two loads
@@ -2699,7 +2700,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       read beside it and told, never failed: a failed smoke puts back what was live, and a slow page is
       not a broken one, so rolling back a working build over a budget would cost more than the slowness
       (the reach loads are told for the same reason).
-    - **The reading before the install** (`smoke.py --before`, TD-2513, designed, not built) is the
+    - **The reading before the install** (`smoke.py --before`, TD-2513, built by TD-2919) is the
       first step of this repo's `run:`, before its `pip install`, joined by `;` so that nothing it reads
       stops the install. Against the copy still live it loads each page of the smoke's once and makes
       each `ao` read once, under the smoke's bounds, prints a line per load to the run's log as the
@@ -2734,7 +2735,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       (*What the host agent not answering means*, below), a unit stopped by hand making it exit 75, and
       otherwise it fails, both units active with the agent not answering its socket included. Any other
       nonzero exit, and output that is not JSON, fails at once.
-    - **The running build is never excused** (TD-2513, designed, not built). Where `SHIFTLEAD_PROMOTE_SHA`
+    - **The running build is never excused** (TD-2513, built by TD-2919). Where `SHIFTLEAD_PROMOTE_SHA`
       is set, the smoke makes its `ao service status --json` read and the build check (TD-1041) first, once
       the port answers and before any page, so the deadline never leaves it unreached. The read is retried
       as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
@@ -3365,7 +3366,7 @@ teams:
     labels from the node calls made under its key; with none and no profile, a set is refused naming
     the account as one this home has not seen.
   - **A team's reserve priority stays the team's** (below): the one way to make some sessions on an
-    account stop sooner — the team's own, never a session on a built-in set's list.
+    account stop sooner — the team's own, never a session on a built-in set's list (*designed, not built*, TD-2624).
   - **The migration** — the host agent's second write of `settings.yml` outside `set_settings` (§5),
     beside the td-max one (§4.9 *On by default*), which it leaves as it is. Once per tick, first in the
     home's part of the tick, before any pass that reads a reserve (the detached usage refresh may read
@@ -3432,7 +3433,7 @@ teams:
   — a built-in seat's on a login, the tech lead's among them, or a job's, each read by its record's `login_set`, or
   its `builtin` with a `login_list` (before the cut-over a seat on a profile keeps its team's reserve) —
   which is under its account's reserve alone, at the gate as at its fill, its move and every policy's reading of
-  whether it is over its line (§4.9d *The login a seat starts on*, TD-2544), so its mark never carries `team_extra`; for the rest, the mark carries `team_extra: {team,
+  whether it is over its line (§4.9d *The login a seat starts on*, TD-2544; *designed, not built*, TD-2624: until it lands the gate adds the team's reserve to every unattended record that carries a team, the tech lead's included), so its mark never carries `team_extra`; for the rest, the mark carries `team_extra: {team,
   n}`: with claude-code:paul at 30 on the session window and ao-grind at 10, ao-grind's sessions pause at 60%
   and the account's others at 70%, so two teams on one account pause at different lines; the chip
   still shows the account's line, and a session paused under its team's line says *paused · usage

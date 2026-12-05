@@ -633,8 +633,10 @@ def work_settles(
     which PR*), `n` that commit's PR, None for none — or, with no closing commit read, an archive `Resolved:` day
     later than `at`'s on the home's local calendar. `reading` is the entry's own repo's (its `repo`, resolved by
     the caller); None, or nothing that settles, is None. A PR closed unmerged, or in neither list, settles
-    nothing; an entry already archived when asked, or open again, settles nothing."""
-    if not isinstance(reading, Mapping):
+    nothing; an entry already archived when asked, or open again, settles nothing. **A look is settled by
+    neither** (TD-2522, TD-2533): a question that carries `shots` asks whether what was built looks right, which
+    no merge or archive answers, so it is None before either reading."""
+    if not isinstance(reading, Mapping) or _get(e, "shots"):
         return None
     at = str(_get(e, "at") or "")
     if (pr := question_pr(e)) is not None:

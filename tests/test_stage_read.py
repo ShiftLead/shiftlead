@@ -8,7 +8,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from sessionorc import board, ledgerboard
-from sessionorc.models import Pending, ProgressEntry, Session
+from sessionorc.agent_common import _parse
+from sessionorc.client import LocalClient
+from sessionorc.models import MailEntry, Pending, ProgressEntry, Session
 from shiftlead.stage_acts import Holder
 from shiftlead.stage_read import (
     EntryAnswer,
@@ -674,3 +676,109 @@ def test_a_start_waiting_held_or_the_persons_is_never_stuck(fields):
 def test_an_ended_start_that_never_took_is_lost_and_never_took():
     h = holder_on(briefed(state="exited"), "TD-7", NOW)
     assert h.lost and h.never_took and not h.stuck
+
+
+# A question of its own holds the lease (design §4.9c *Lost*, TD-2898). Each close is written by the code that writes
+# it in the product: the mail sweep for a `steer`'s lapse and an `ask`'s expiry, the reply path for an answer.
+
+
+async def _asked(
+    agent, tmp_path, how: str, about: str = "TD-7", tag: str = ""
+) -> tuple[list[MailEntry], datetime | None]:
+    """The asker's outbox once its question about `about` was asked and, unless `how` is `open`, closed: `lapse` (a
+    `steer` past its bound), `expire` (an `ask` to a session past its bound), `answer` (the person's reply). With the
+    instant it closed, as the product wrote it."""
+    async with LocalClient() as person:
+
+        async def mk(n: str) -> str:
+            (tmp_path / n).mkdir(exist_ok=True)
+            made = await person.call("create", name=n, dir=str(tmp_path / n), adapter="agentshell", argv=["bash"])
+            return made["id"]
+
+        asker, lead = await mk(f"asker{tag}"), await mk(f"lead{tag}")
+        await person.call("set_controllers", id=asker, add=[lead])
+        async with LocalClient(caller=asker) as c:
+            if how in ("open", "lapse"):
+                q = await c.call("msg", to="person", text="which?", kind="steer", default="mine", about=about, bound=60)
+            elif how == "expire":
+                q = await c.call("msg", to=lead, text="which?", kind="ask", about=about, bound=60)
+            else:
+                q = await c.call("msg", to="person", text="which?", kind="ask", about=about)
+        mid = q["entry"]["id"]
+        if how in ("lapse", "expire"):
+            await agent._sweep_mail(datetime.now(UTC) + timedelta(seconds=61))
+        elif how == "answer":
+            await person.call("msg", text="yours", kind="reply", reply_to=mid)
+        (e,) = [e for e in agent.sessions[asker].outbox if e.id == mid]
+        reason = {"open": None, "lapse": "lapsed", "expire": "expired", "answer": "replied"}[how]
+        assert e.closed_reason == reason and e.open == (how == "open")
+        assert (e.expired_at is not None) == (how == "expire")  # a lapse writes `closed_at` alone
+        closed = _parse(e.expired_at or e.closed_at) if not e.open else None
+        outbox = list(agent.sessions[asker].outbox)
+        for sid in (asker, lead):
+            await person.call("kill", id=sid)
+    return outbox, closed
+
+
+def _holder(outbox, *, claimed: datetime, last: datetime, now: datetime, **fields) -> Holder:
+    """A holder whose claim on TD-7 was taken at `claimed`, whose last turn, work and start are at `last`, with
+    `outbox`; the caller's `open_ask` read as the home's pass reads it (`stage_fetch.sessions_read`)."""
+    at = last.strftime("%Y-%m-%dT%H:%M:%SZ")
+    s = session(claimed=None, created=at, turn_at=at, work_at=at, **fields)
+    s.progress = [ProgressEntry(ref="TD-7", at=claimed.strftime("%Y-%m-%dT%H:%M:%SZ"))]
+    s.outbox = outbox
+    return holder_on(s, "TD-7", now, open_ask=any(e.open for e in outbox))
+
+
+@pytest.mark.integration
+async def test_an_open_question_about_the_entry_holds_the_lease_and_keeps_its_holder_from_silent(agent, tmp_path):
+    outbox, _ = await _asked(agent, tmp_path, "open")
+    now = datetime.now(UTC)
+    h = _holder(outbox, claimed=now - timedelta(hours=13), last=now - timedelta(hours=12), now=now)
+    assert not h.lease_lapsed and not h.lost and not h.silent
+    # an ended holder is lost whatever it asked
+    assert _holder(outbox, claimed=now - timedelta(hours=13), last=now, now=now, state="exited").lost
+    # with no question of its own, the same claim has lapsed
+    assert _holder([], claimed=now - timedelta(hours=13), last=now, now=now).lost
+
+
+@pytest.mark.integration
+async def test_an_open_question_about_another_reference_holds_nothing(agent, tmp_path):
+    outbox, _ = await _asked(agent, tmp_path, "open", about="TD-8")
+    now = datetime.now(UTC)
+    h = _holder(outbox, claimed=now - timedelta(hours=13), last=now - timedelta(minutes=5), now=now)
+    assert h.lease_lapsed and h.lost
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("how", ["lapse", "expire", "answer"])
+async def test_a_closed_question_about_the_entry_holds_the_lease_for_a_whole_lease_from_its_close(agent, tmp_path, how):
+    outbox, closed = await _asked(agent, tmp_path, how)
+    claimed, last = closed - timedelta(hours=12), closed - timedelta(hours=11)
+    assert not _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=1)).lease_lapsed
+    assert not _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=11, minutes=59)).lease_lapsed
+    assert _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=12)).lease_lapsed
+    assert _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=13)).lost
+
+
+@pytest.mark.integration
+async def test_a_closed_question_about_another_reference_holds_nothing(agent, tmp_path):
+    outbox, closed = await _asked(agent, tmp_path, "lapse", about="TD-8")
+    h = _holder(outbox, claimed=closed - timedelta(hours=12), last=closed, now=closed + timedelta(hours=1))
+    assert h.lease_lapsed and h.lost
+
+
+@pytest.mark.integration
+async def test_a_live_holder_is_not_silent_for_two_hours_after_its_own_question_closed(agent, tmp_path):
+    """A design stage's look, waited out to its default: the claim and the last turn, work and start are 13 and 12
+    hours old, and the wake's prompt has not landed. Its idle time runs from the lapse."""
+    outbox, closed = await _asked(agent, tmp_path, "lapse")
+    claimed, last = closed - timedelta(hours=13), closed - timedelta(hours=12)
+    h = _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(minutes=1))
+    assert not h.lost and not h.silent and h.idle_for == timedelta(minutes=1)
+    assert not _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=1, minutes=59)).silent
+    h = _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=2))
+    assert h.silent and not h.lost
+    # about another reference, the 12 hours since its last turn read silent at once
+    other, at = await _asked(agent, tmp_path, "lapse", about="TD-8", tag="2")
+    assert _holder(other, claimed=at - timedelta(hours=1), last=at - timedelta(hours=12), now=at).silent
