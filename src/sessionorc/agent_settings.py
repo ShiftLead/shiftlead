@@ -799,7 +799,7 @@ class SettingsMixin:
         if not teamstore.switched(doc, name):
             raise RpcError(f"no switched team {name!r}")
         if started:  # a repo's second team waits on its ledger's `Fields:` line (§4.9d *New team*, TD-2670)
-            repo = str(doc["teams"][name]["repo"])
+            repo = str(doc["teams"][name]["repo"]).strip()
             by_repo = teamstore.switched_by_repo(doc)
             if len(by_repo.get(repo) or ()) >= 2:
                 readings = await self.rpc_repos()

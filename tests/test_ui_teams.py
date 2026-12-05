@@ -1473,7 +1473,7 @@ def test_a_second_switched_team_undeclared_in_its_ledger_draws_start_disabled(wo
     head = page.split('id="teamhead"')[1].split("</div>")[0]
     assert 'data-team-act="start"' not in head and "disabled" in head and ">Start</button>" in head
     assert "so its Start is refused" in page
-    assert "<code>Team = solo | ao-grind | duo</code>" in page  # the org definition's ao-grind is counted too
+    assert "<code>Team = solo | duo</code>" in page, "the switched teams alone, as Start's refusal counts them"
     declared.append("duo")
     page = client.get("/teams/duo").text
     head = page.split('id="teamhead"')[1].split("</div>")[0]

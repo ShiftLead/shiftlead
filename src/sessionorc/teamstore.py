@@ -238,7 +238,7 @@ def switched_by_repo(doc: Mapping[str, Any]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for n in sorted(teams if isinstance(teams, Mapping) else {}, key=lambda x: str(x).casefold()):
         if switched(doc, str(n)):
-            out.setdefault(str(_entry(doc, str(n))["repo"]), []).append(str(n))
+            out.setdefault(str(_entry(doc, str(n))["repo"]).strip(), []).append(str(n))
     return out
 
 
