@@ -57,6 +57,8 @@ OPTIONAL = ("smoke",)  # run once `check` reads the commit (§6 *The smoke*, TD-
 SMOKE_MARK = "── smoke ──"
 SMOKE_TOLD = "smoke passed; "  # a passing smoke's last line, what it told after it, rides the note (TD-881)
 TOLD_CAP = 1000  # the most of it a note carries
+SMOKE_NO_VERDICT = 75  # sysexits' temporary failure: the smoke cannot judge the build (§6, TD-2513)
+SMOKE_NO_VERDICT_SAID = "smoke could not judge:"  # its own opening, dropped from the failure's why
 SMOKE_LAST = 20  # the smoke's last non-empty lines its wrapper keeps in `smoke.json` (TD-1032)
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 HEX_RE = re.compile(r"^[0-9a-f]{7,40}$")  # a rollback's commit: its hex in full or a prefix of seven or more
@@ -1288,9 +1290,11 @@ def _passed(
 def _judge_smoke(
     repo: str, r: dict[str, Any], intent: dict[str, Any], now: datetime, run: str | None
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """A smoke in flight: its result in `smoke.json` for the intent's commit, exit 0 a pass and any
-    other a failure; gone with no result, or past `SMOKE_BOUND` (killed, while the pid is still the
-    smoke), a failure. Its why is *smoke failed on <sha7>: <the smoke's last line>*, from `smoke.json`
+    """A smoke in flight: its result in `smoke.json` for the intent's commit, exit 0 a pass,
+    `SMOKE_NO_VERDICT` no verdict (*smoke could not judge <sha7>: <why>*, a failure standing with no
+    rollback started, whatever the intent's kind, §6 *A smoke that cannot judge*) and any other a
+    failure; gone with no result, or past `SMOKE_BOUND` (killed, while the pid is still the smoke), a
+    failure. Its why is *smoke failed on <sha7>: <the smoke's last line>*, from `smoke.json`
     where the wrapper kept it, else the log's."""
     sha7 = str(intent.get("sha"))[:7]
     pid, started = intent.get("smoke_pid"), intent.get("smoke_started")
@@ -1319,6 +1323,13 @@ def _judge_smoke(
         last = _said(intent, res, TOLD_CAP + len(SMOKE_TOLD))  # what it told: a page over budget, a reach refused
         told = last[len(SMOKE_TOLD) :] if last.startswith(SMOKE_TOLD) else ""
         return None, _passed(repo, r, intent, took if took is not None else 0.0, told, now)
+    if code == SMOKE_NO_VERDICT:  # no verdict: a failure standing, nothing rolled back (§6, TD-2513)
+        line = _said(intent, res)
+        if line.lower().startswith(SMOKE_NO_VERDICT_SAID):
+            line = line[len(SMOKE_NO_VERDICT_SAID) :].strip()
+        clear(repo, "smoke")
+        why = f"smoke could not judge {sha7}: {line or f'it exited {code}'}"
+        return fail(repo, intent, why, code, r.get("main")), None
     line = _said(intent, res) or f"it exited {code}"
     return _smoke_failed(repo, r, intent, f"smoke failed on {sha7}: {line}", code, run)
 
