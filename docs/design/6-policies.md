@@ -2674,7 +2674,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
-    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, not built). A load past
+    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, built 2026-12-05 by TD-2919). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
       does not fire within it — is retried, then judged against the old build:
       - It is tried once more after `RETRY_PAUSE` (15 seconds): one retry a page, across its two loads
@@ -2699,7 +2699,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       read beside it and told, never failed: a failed smoke puts back what was live, and a slow page is
       not a broken one, so rolling back a working build over a budget would cost more than the slowness
       (the reach loads are told for the same reason).
-    - **The reading before the install** (`smoke.py --before`, TD-2513, designed, not built) is the
+    - **The reading before the install** (`smoke.py --before`, TD-2513, built by TD-2919) is the
       first step of this repo's `run:`, before its `pip install`, joined by `;` so that nothing it reads
       stops the install. Against the copy still live it loads each page of the smoke's once and makes
       each `ao` read once, under the smoke's bounds, prints a line per load to the run's log as the
@@ -2734,7 +2734,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       (*What the host agent not answering means*, below), a unit stopped by hand making it exit 75, and
       otherwise it fails, both units active with the agent not answering its socket included. Any other
       nonzero exit, and output that is not JSON, fails at once.
-    - **The running build is never excused** (TD-2513, designed, not built). Where `SHIFTLEAD_PROMOTE_SHA`
+    - **The running build is never excused** (TD-2513, built by TD-2919). Where `SHIFTLEAD_PROMOTE_SHA`
       is set, the smoke makes its `ao service status --json` read and the build check (TD-1041) first, once
       the port answers and before any page, so the deadline never leaves it unreached. The read is retried
       as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
