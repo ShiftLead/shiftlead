@@ -5,22 +5,22 @@
  "object": "5376",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5376",
+ "stage": "build",
+ "holder": null,
  "branch": "design-td-2513",
  "pr": 5376,
- "entered_at": "2026-12-05T02:14:40Z",
+ "entered_at": "2026-12-05T04:21:20Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 2,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "eb2a8f9fc841c63fbf6f2ab81541a96d8c4b6945",
+   "head": "13c87021a83e3182c2eccb6a9d31d8b376a69b07",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -52,6 +52,15 @@
    "to": "review",
    "head": "13c87021a83e3182c2eccb6a9d31d8b376a69b07",
    "at": "2026-12-05T02:14:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of PR #5376 at 13c87021a (docs only; read by refs against TD-2513's Done when, scripts/smoke.py, promote.py, cli.py, service.py). 6 findings, 2 blocking. 1 (blocking). \u00a76 \"A slow load is not yet a broken one\": the claim \"a build that hangs a page the old build served is still put back\" (repeated in the synopsis) is false under the rule above it. A before-reading of >= half PAGE_BOUND excuses the page, so one the old build served in 12 s and the new build never answers is told, passes, and is tagged done. The next promote's --before then reads null for that page, so every later smoke excuses the hang too, on a quiet host as well, while it stays hung. This misses Done when's \"a build that breaks a page still is\". Either narrow the excuse (e.g. only a before-reading past the bound, or null, with something that stops a hang carrying forward) or state both consequences plainly in \u00a76 and the synopsis as accepted. 2 (blocking). \u00a76 \"The smoke's own deadline\": once any one slow-as-before page has been told, everything DEADLINE leaves unreached is \"told\", so the smoke passes and the build is tagged with pages, ao reads and the browser half never checked. One excused page (say Sessions) lets a Queue that returns 500, or an ao read that exits 1, go live as passed. Reachable: only the port wait and build check come first, and slow pages plus three ao reads with 60 s bounds and retries exceed 480 s. \"What was not reached waited on the slow host\" is no evidence about the build. The design already has exit 75 for \"cannot judge\"; use it (or fail) here, and carry that into TD-2919. 3. The reading before the install defines only seconds or null (\"no answer within the bound\"). What --before writes for a load or read that fails fast (connection refused because the old UI is down, a 500, ao exit 3 or 1) is unsaid. Recorded as seconds it reads \"served it fast\" and a slow new page rolls back to a broken old one; recorded as null it excuses. TD-2919's builder must guess. 4. \"Exit 3 on its retry too is judged by the units\", but the units rule covers only stopped-by-hand (75) and not loaded / failed / restarting / oom-kill (fail). No verdict is given for both units active and ao still exiting 3 (an agent running and not answering its socket). Say it fails, or what else. 5. \"One retry a page, across its two loads and both halves\", and only \"a page past the bound on its retry too\" is judged against the before-reading. A page whose cold load used the retry and passed, then is slow on the judged load or in the browser half, has no stated verdict. 6. (minor) --before runs under the smoke's per-load bounds with no deadline of its own, inside PROMOTE_BOUND (20 min), ahead of pip: on a hung host up to about 5-7 minutes of the run's bound (5 pages x 20 s, 4 reads x 60 s, plus any port wait), where a kill can land mid-install. The design sizes DEADLINE against SMOKE_BOUND but says nothing of this.",
+   "by": "ao-shiftlead-review-job-pr-5376",
+   "to": "build",
+   "head": "13c87021a83e3182c2eccb6a9d31d8b376a69b07",
+   "at": "2026-12-05T04:21:20Z"
   }
  ],
  "closed_at": null
