@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5431",
+ "holder": null,
  "branch": "build-td-2892",
  "pr": 5431,
- "entered_at": "2026-12-05T09:54:51Z",
+ "entered_at": "2026-12-05T09:56:58Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
   "review:ship": 1
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "8bc016c2f9993225e3d5a66864e2fb12cf642784",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8bc016c2f9993225e3d5a66864e2fb12cf642784",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -62,7 +67,21 @@
    "to": "protected-read",
    "head": "8bc016c2f9993225e3d5a66864e2fb12cf642784",
    "at": "2026-12-05T09:54:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship, read at 8bc016c2f. One file, docs/ledger/TD-2892.md (no held path). Checked against agent-cadence: #300 merged as 4237706 (its main's head), 4 commits ahead of the pin 887abcf in docs/cadence.toml, TD-308 archived there; files/scripts/suite_slot.py at 4237706 writes 'short' (room()'s words, e.g. 'short of memory, 2.1 GB free of 4 needed') into the wait file only while a free slot is refused for memory, and omits it when every slot is held, as the new Fix says. suites.who and line exist here and draw no reason yet, so 'nothing is built here' holds; Blocked by: decision (paul) is unchanged; ledger check 0 errors; cadence/precheck green. One non-blocking finding, the same the Review raised: the open decide item docs/user_attention/2026-12-05-03bc5a9e.md on main still carries the old Context ('Not buildable yet ... PR #5431 sets TD-2892 Blocked by agent-cadence#TD-308'), false once this merges; correct it through the board helpers or tell Paul when he answers that Back to Build is workable, pin bump first.",
+   "by": "ao-shiftlead-protected-read-job-pr-5431",
+   "to": "merge",
+   "head": "8bc016c2f9993225e3d5a66864e2fb12cf642784",
+   "at": "2026-12-05T09:56:58Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "8bc016c2f9993225e3d5a66864e2fb12cf642784",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
