@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2512",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
  "entered_at": "2026-12-05T07:44:00Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
+   "head": "d2f6de5f2431059029a354974db7fb388c7ef65d",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -978,6 +978,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:44:00Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #5325 at d2f6de5f. Ready; 3 findings of my own, none blocking, all for the builds. The second read's 4 findings also hold against the code; they are not counted again here. 1 (TD-2886/TD-2887; \u00a74.9 'create's reply carries room', \u00a74.7 'ao new prints a warning line') For a create on a node, the home drops the success reply's room: agent_remote._route_act replaces the node's result with the home's view of the record and carries over only brief_killed. So 'ao new --host <node>' would never warn. The design and builds carry room across only on the refusal, and no test covers the success reply. TD-2887 should carry room through _route_act, with a test. 2 (TD-2886 'What was held, and what was settled'; \u00a74.9 'a seat's jobs when the job sweep returned with the seat's rows read') The test '_jobs not {} for it, orders given' also passes for a seat that was not read: stage_job_tick.run returns {seat: None} when that seat's seat_pass raises or returns None, and dict.fromkeys(SEATS) when the stage records cannot be read, without raising to stage_tick.run. Such a seat has no steps and nothing in unread, so jobs:<seat> would settle its held refs on a pass that read nothing, against 'only on what the pass read'. Settle jobs:<seat> only where that seat's value is a tuple of steps, with a test for a None seat. 3 (\u00a74.9 'What a refusal does') The text says stage_make.offer, like the job's and audit's offers, catches NoRoom 'before their general catch'. offer has no catch around its start(...) call; TD-2886 says so correctly and adds a new try there.",
+   "by": "ao-shiftlead-fact-check-td-2512",
+   "to": "merge",
+   "head": "d2f6de5f2431059029a354974db7fb388c7ef65d",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:44:24Z",
+    "ended": "2026-12-05T07:48:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1583823,
+      "cache_write": 217076,
+      "input": 26,
+      "output": 16057,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3457
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 38,
+      "output": 21193,
+      "cache_read": 3075811,
+      "cache_write": 226318,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7324
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:48:02Z"
   }
  ],
  "intent": null,
@@ -1038,6 +1091,10 @@
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "d2f6de5f2431059029a354974db7fb388c7ef65d",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
