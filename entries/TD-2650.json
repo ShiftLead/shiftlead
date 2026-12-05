@@ -2,22 +2,29 @@
  "id": "TD-2650",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2650",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2650",
  "pr": 5379,
- "entered_at": "2026-12-05T00:53:27Z",
+ "entered_at": "2026-12-05T00:56:22Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8991422cbb5438aa388e74a38009793d9d0c0c62",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T00:53:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "SHIP, read at 8991422c. Both cures now name ao connect tailscale as built, with no TD id, matching \u00a74.5b and connect.py; no other refusal calls it unbuilt. tests/test_ui_listener.py + test_connect.py: 45 passed; the new test fails against the old listener.py; head precheck green. One non-blocking finding: listener.py's two cures name 'ao connect tailscale' without --route-port, so on a UI run with a non-default route port (the proxy cure already uses that port in its serve line) the command defaults to 8766 and stops 'port 8766 not bound'; appending '--route-port <p>' when it differs from the default would cure it (the old text named the same bare command).",
+   "by": "ao-shiftlead-review-td-2650",
+   "to": "protected-read",
+   "head": "8991422cbb5438aa388e74a38009793d9d0c0c62",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2650",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T00:54:33Z",
+    "ended": "2026-12-05T00:56:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 529100,
+      "cache_write": 93202,
+      "input": 14,
+      "output": 5783,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5365
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T00:56:22Z"
   }
  ],
  "intent": null,
