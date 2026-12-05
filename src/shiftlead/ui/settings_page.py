@@ -26,7 +26,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import hosts, paths, work, yamltext
+from sessionorc import hosts, identity, paths, work, yamltext
 from sessionorc import promote as promote_mod
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
@@ -1137,7 +1137,7 @@ def host_card(raw: Mapping[str, Any], local: hosts.Host, home: str, nodes: Mappi
         _row("scratch_keep_hours", local.scratch_keep_hours, is_default="scratch_keep_hours" not in raw),
         _row("worktree_keep_days", local.worktree_keep_days, is_default="worktree_keep_days" not in raw),
         _row("cache_keep_days", local.cache_keep_days, is_default="cache_keep_days" not in raw),
-        _row("identity", local.identity or "enforce", is_default="identity" not in raw),
+        _row("identity", identity.mode_of(local.identity), is_default="identity" not in raw),  # §4.8a, TD-2652
         _row("person", local.person, is_default="person" not in raw),
         _row("home", home, is_default=home == local.name),
     ]
