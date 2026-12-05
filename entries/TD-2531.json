@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2531",
+ "holder": null,
  "branch": "td2531-role-briefs",
  "pr": 5439,
  "entered_at": "2026-12-05T11:05:10Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "f5897cb0cfa7b21161dabbfede2d906471e417f2",
+   "head": "f92585020ac4578b57db977944be6373a4602e35",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +355,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T11:05:10Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at f92585020ac4578b57db977944be6373a4602e35: ship, 4 findings, none blocking. Checked against the code at that head: stage_start, stage_job_start and stage_audit_start resolve the roles grinder, reviewer, designer and auditor, so each file .shiftlead.yml now names fills that session's *This repo's rules*; the five archived files are read by no live code or test (the remaining mentions are fixture strings and closed records); auditor.md's audit-range command, run on the live state branch, returns the last read run's base for both audits, skipping the tests audit's running record; `ao new --lane TD-n` exists and is matched by no lane, as the README says; the design sections the briefs cite exist; head precheck is green and the branch merges cleanly onto main (2 commits behind). 1. docs/ledger/TD-2933.md (open, on main) still names docs/briefs/test-audit.md as its Location, Fix and Done when, and this PR's notes skip it: built as written its rules would land in an archived file no session reads. It needs a ledger.py note or edit pointing at auditor.md, *Running the suite*. 2. docs/design/4.6-transport.md line 1425 still says \"`docs/briefs/test-audit.md` says so\"; it should name docs/briefs/auditor.md. 3. builder.md makes docs/design/4.5a-controls.md (514,720 bytes) a whole-file first read of every build session, against the reading rule this PR adds to AGENTS.md and reviewer.md's \"never read it whole\"; the entry's Fix asked to keep the first read, so a line saying to grep its rows would cure it. 4. builder.md's *No look is sent* gives as one reason that nobody would read a look's answer (TD-2562), but TD-2562 merged in #5435 and is archived at this head, while design \u00a74.9b says a look is sent just before work-pushed; the Fix asked for this interim text, so it stands until TD-2532, but the reason should say, as it does for TD-2533, that the cure is merged and not yet live.",
+   "by": "ao-shiftlead-protected-read-td-2531",
+   "to": "merge",
+   "head": "f92585020ac4578b57db977944be6373a4602e35",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2531",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T11:06:09Z",
+    "ended": "2026-12-05T11:08:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 737643,
+      "cache_write": 90275,
+      "input": 18,
+      "output": 5477,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2639
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 38,
+      "output": 17610,
+      "cache_read": 2806498,
+      "cache_write": 175875,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.1
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T11:08:47Z"
   }
  ],
  "intent": null,
@@ -401,5 +454,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f92585020ac4578b57db977944be6373a4602e35",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
