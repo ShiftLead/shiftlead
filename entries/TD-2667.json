@@ -2,17 +2,18 @@
  "id": "TD-2667",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2667",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2667",
  "pr": 5390,
- "entered_at": "2026-12-05T03:26:54Z",
+ "entered_at": "2026-12-05T04:10:04Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "360e8073d729b0f89be6f6cf5ff78986d298c773",
+   "head": "2f1d5155e8a03820a6eb7eb3cc561ca918383c7f",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T03:26:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 2f1d5155. Done-when holds: my own audit of the whole suite at that head (audit hook plus os.stat wrapper, children included; 11981 passed, 26 skipped, 1 failed: test_mail::test_a_steer_is_an_ask_for_every_other_rule, in code this PR does not touch, not re-run) found no test outside test-docs that reads or stats a file the docs globs match. tests/test_docs_list.py passes. Two non-blocking findings. (1) The drift guard globs only tests/test_*.py, so the four test files in tests/conformance/ are never read: a docs reader added there passes it, while design \u00a76 says it reads each test file. None there reads docs today; rglob would close it. (2) The module docstring of tests/test_docs_list.py names test_repo_adopt.py among files listed by hand because the reading cannot see them, but reads_docs() returns True for it (it returns False for the other three named).",
+   "by": "ao-shiftlead-review-td-2667",
+   "to": "protected-read",
+   "head": "2f1d5155e8a03820a6eb7eb3cc561ca918383c7f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2667",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T03:28:31Z",
+    "ended": "2026-12-05T04:10:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1000191,
+      "cache_write": 79146,
+      "input": 28,
+      "output": 5710,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5737
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 60,
+      "output": 22696,
+      "cache_read": 2433087,
+      "cache_write": 166268,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3788
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T04:10:04Z"
   }
  ],
  "intent": null,
