@@ -343,11 +343,16 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   whose one lack is an older tree, *Sync* (§6), whose gate is there. No gate run of any other PR, no
   promote, no lane, no write-back, no settle — though its reading's waits are marked, since a wait needs no clock (§4.4
   *What a wait does*), so a gated entry is counted waiting on every page. `ao team start` refuses a team of an unserved repo,
-  naming the lack (§4.7 *Teams*). A team already running there is not stopped (a stop is the person's): its lanes read
+  naming the lack (§4.7 *Teams*); on a switched home so do **Start** and the schedule's start at a reset, though
+  **+ New team** makes the team and says the lack (§4.9d *A team whose repo is unserved is not started*, TD-2671).
+  A team already running there is not stopped (a stop is the person's): its lanes read
   empty, `ao repo`'s first line and each member's lane note say *unserved: <the lack>* (§4.7 `ao repo`,
   `--json` `serve` on the repo), so each declares out of
   work as on any empty lane, and the person gets one `system` note when a served repo turns unserved,
-  *<repo> is unserved: <the lack> — team <t> has no lane until it is cured*. A plain session in its directory starts
+  *<repo> is unserved: <the lack> — team <t> has no lane until it is cured* (a started switched team: its stage
+  pass starts no session of it, audits included, and runs no gate of its records at merge; its built-in seats
+  are filled only to answer a session of it that is finishing, never its sweeper and no tagging; and its note
+  ends *starts no work until it is cured*, §4.9d). A plain session in its directory starts
   as in any directory (New session takes a path). No reader degrades silently and no slot has a
   sentence for agent-cadence's absence. An external tracker is mapped *into* the ledger by an importer,
   never read in its place. The rest are keys of this file, each with a default:
