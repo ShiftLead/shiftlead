@@ -2,17 +2,18 @@
  "id": "TD-2933",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2933",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td2933-test-audit-mutation-run",
  "pr": 5447,
- "entered_at": "2026-12-05T12:01:39Z",
+ "entered_at": "2026-12-05T12:03:42Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "dd69382b905a5c4af35ab1516d3c4f7f4b2a83b7",
+   "head": "2b6042bfb7958aa625aa0108046420be6049f3fe",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T12:01:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 2b6042bf. Ready: the earlier read's three findings are fixed and the content meets Done when (both bullets in auditor.md's tests audit, \u00a74.6 names that part, run lock is built on main, test is in test-docs). 1 non-blocking: the PR now conflicts with main (54895039b) in docs/ledger/TD-1991.md's Log only, since #5449 added a seen line there; take main's copy and run the ledger.py note again, then re-precheck before merge.",
+   "by": "ao-shiftlead-review-td-2933",
+   "to": "protected-read",
+   "head": "2b6042bfb7958aa625aa0108046420be6049f3fe",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2933",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T12:02:40Z",
+    "ended": "2026-12-05T12:03:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 152400,
+      "cache_write": 48029,
+      "input": 6,
+      "output": 1500,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2376
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 5853,
+      "cache_read": 659142,
+      "cache_write": 73839,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4858
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T12:03:42Z"
   }
  ],
  "intent": null,
