@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2855",
+ "holder": null,
  "branch": "build-td-2855",
  "pr": 5388,
  "entered_at": "2026-12-05T02:36:47Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "2e8ee7f8d89911951625e8eb0bb0b0501e382854",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2e8ee7f8d89911951625e8eb0bb0b0501e382854",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T02:36:47Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 2e8ee7f8d89911951625e8eb0bb0b0501e382854 (protected: src/sessionorc/**). The build does what TD-2855's Fix and Done-when and design \u00a74.1 / \u00a79 invariant 3 say: PaneInfo carries pane_id, piped and activity with the title still last; the found case records the newest log of the id stamped no earlier than session_created less LOG_STAMP_LEAD and touches nothing in tmux; the new case closes a live pipe before any file, writes the capture to an exclusive .part, dates it to window_activity, links it, and pipes a live pane only, all by pane id; a failure unlinks only what the attempt made and waits LOG_RETRY; run_log is set only on the same record object, before the path leaves _log_paths, and both sweep rules read _log_paths then the records just before each removal; a stale runs/*.log.part goes after an hour unless held. Every record the create makes carries run_log and a tools shell log false, so on promote only adopted records become candidates. Each test in the Fix's list is present and bears on the change (the sweep tests go through _prune_runs with a pre-attempt live set, and the earlier review's sweep race is closed by _no_sweep). No designed-not-built mark for TD-2855 remains; precheck is green at this head. One finding, not blocking: _log_runs' outer handler (a save or other raise outside _seed_run_log) logs at exception level on every retry, not once per id as the seed's own failures do, so a lasting save failure writes a traceback a minute.",
+   "by": "ao-shiftlead-protected-read-td-2855",
+   "to": "merge",
+   "head": "2e8ee7f8d89911951625e8eb0bb0b0501e382854",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2855",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T02:37:38Z",
+    "ended": "2026-12-05T02:40:02Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 514930,
+      "cache_write": 81219,
+      "input": 14,
+      "output": 4926,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9996
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T02:40:02Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2855": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2e8ee7f8d89911951625e8eb0bb0b0501e382854",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
