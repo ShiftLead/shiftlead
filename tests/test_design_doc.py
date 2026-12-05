@@ -219,3 +219,52 @@ def test_td_2599_passages_say_they_are_not_built(num, named, build, built):
         assert marked, (
             f"§{num} states {named!r} as working, but {build} has not landed: mark it *designed, not built*, {build}"
         )
+
+
+def _records_carry_login_set() -> bool:
+    """TD-2624 has landed once a session record carries `login_set`."""
+    from sessionorc.models import Session
+
+    return "login_set" in Session.__dataclass_fields__
+
+
+# The passages the TD-2544 design wrote in the present tense (TD-2729): a session on a built-in set's list is under no
+# team's reserve at a node's fill, the gate and the move, and its record carries `login_set`. Only the home's fill is
+# built; each other passage says *designed, not built*, TD-2624, right after the phrase that names it, until it lands.
+_UNBUILT_2544 = [
+    ("4.4a", "a launch on a login was sent with, §4.9e, §4.9d; `login_set`"),
+    ("4.5a", "which is under its account's reserve alone (§6 *Usage gate*, TD-2544;"),
+    ("4.5a", "for no built-in seat's or job's (§6 *Usage gate*, TD-2544;"),
+    ("4.7", "never a built-in seat's or a job's, TD-2544;"),
+    ("4.9d", "are not under it (*The login a seat starts on*;"),
+    ("4.9d", "**A session on a set's list is under no team's reserve, wherever it is read** (TD-2544;"),
+    ("4.9e", "on a seat's or a job's launch from a set's list, §4.9d;"),
+    ("4.9e", "with `login_set` on a launch from a built-in set's list ("),
+    ("4.9e", "or `builtin` with its `login_list`, as at the gate, §6 *Usage gate*;"),
+    ("4.9e", "on a seat's or a job's launch, §4.9d;"),
+    ("4.9e", "team the record carries (§4.9d *The login a seat starts on*, TD-2544;"),
+    ("6", "before it (*Usage gate*, TD-2544;"),
+    ("6", "never a session on a built-in set's list ("),
+    ("6", "whether it is over its line (§4.9d *The login a seat starts on*, TD-2544;"),
+    ("glossary", "never for a built-in seat's or a job's (TD-2544;"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("num", "named"), _UNBUILT_2544, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2544)])
+def test_td_2544_passages_say_they_are_not_built(num, named):
+    raw = (DIR.parent / "glossary.md").read_text(encoding="utf-8") if num == "glossary" else section(num)
+    text = re.sub(r"\s+", " ", raw)
+    at = text.find(named)
+    assert at >= 0, f"§{num} no longer names {named!r}"
+    marked = re.match(r" ?\*designed, not built\*, TD-2624\b", text[at + len(named) :])
+    if _records_carry_login_set():
+        assert not marked, f"TD-2624 has landed: remove §{num}'s *designed, not built* mark after {named!r}"
+    else:
+        assert marked, f"§{num} states {named!r} as working, but TD-2624 has not landed: mark it *designed, not built*"
+
+
+def test_td_2544_config_sample_says_it_is_not_built():
+    """§5's `teams.<team>.reserve` comment, in a code block, carries the plain mark."""
+    text = section("5")
+    marked = "never a built-in seat's or a job's (§4.9d; designed, not built, TD-2624)" in text
+    assert marked != _records_carry_login_set(), "§5's teams.<team>.reserve comment: mark it while TD-2624 is open"
