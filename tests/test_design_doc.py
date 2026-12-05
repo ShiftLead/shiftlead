@@ -297,11 +297,11 @@ _UNBUILT_1920 = [
     ("4.5", "a person's step included (§4.4 *The card's status*, TD-1920", "TD-1951"),
     ("4.5", "(teal *waiting*, indigo *yours*, the latter", "TD-1952"),
     ("4.5a", "| display only (TD-1920", "TD-1951"),
-    ("4.5a", "such an entry reads *ready*; its indigo", "TD-1952"),
+    ("4.5a", "its indigo", "TD-1952"),
     ("4.5a", "a settling, claimed or waiting row, and a person's step (TD-1920", "TD-1951"),
     ("4.5a", "a person's step, *yours to <verb>*", "TD-1951"),
     ("glossary", "(design §4.4 *The card's status*, TD-1920", "TD-1951"),
-    ("glossary", "such an entry reads *ready*; its indigo", "TD-1952"),
+    ("glossary", "its indigo", "TD-1952"),
 ]  # fmt: skip
 
 
@@ -316,10 +316,13 @@ def _td1920_texts() -> dict[str, str]:
 def test_td_1920_passages_say_they_are_not_built(num, named, build):
     text = _td1920_texts()[num]
     at = text.find(named)
+    open_ = (_LEDGER / f"{build}.md").exists()
+    if at < 0 and not open_:
+        return  # the phrase was the mark's own clause, removed with it
     assert at >= 0, f"§{num} no longer names {named!r}"
     after = text[at + len(named) : at + len(named) + 60]
     marked = re.search(rf"\*?designed, not built\*?, {build}\b", after)
-    if (_LEDGER / f"{build}.md").exists():
+    if open_:
         assert marked, f"§{num} states {named!r} as working while {build} is open: mark it *designed, not built*"
     else:
         assert not marked, f"{build} is archived: remove §{num}'s *designed, not built* mark after {named!r}"
