@@ -129,6 +129,12 @@ def test_always_the_person(tmp_path, monkeypatch):
     assert atp("bash -c 'cat ~/.claude/x'") and atp("eval 'cat /etc/x'")
     assert atp("cat ./.claude/hooks/x")
     assert atp("echo 'a b' > out.txt") is None
+    # a `cd` whose later words name no path of their own (TD-2672): the `cd` alone must refuse
+    assert atp("cd /etc && cat passwd") and atp("cd /etc; ls")
+    for line in ("cd - && cat x", "cd $OLDPWD && cat x", "cd `pwd` && cat x", "cd '' && cat x"):
+        assert (atp(line) or "").endswith("which cannot be followed"), line
+    assert atp("cd && cat id_rsa") == "it changes directory to home"
+    assert atp("cd; cat id_rsa") == "it changes directory to home"
     # another member's worktree, the git directory, a permission setting
     (repo / ".claude" / "worktrees" / "other").mkdir()
     assert atp(f"cat {repo}/.claude/worktrees/other/x")
