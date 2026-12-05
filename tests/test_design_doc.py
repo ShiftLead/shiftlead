@@ -170,3 +170,50 @@ def test_section_4_10_marks_each_unbuilt_move_road(road, build):
     assert re.search(rf"[(;] ?\*designed, not built\*, {build}\b", head), (
         f"§4.10 states {road} as built while {build} is open: mark it *designed, not built*, {build}"
     )
+
+
+def _transcript_reads_ended_runs() -> bool:
+    """TD-2680 has landed once `ao transcript` takes `--ended`."""
+    from shiftlead.cli import build_parser
+
+    try:
+        build_parser().parse_args(["transcript", "s-1", "--ended", "1"])
+    except SystemExit:
+        return False
+    return True
+
+
+def _pass_closes_ended_sessions() -> bool:
+    """TD-2679 has landed once the stage pass's `Reach` carries its `close_ended` call."""
+    from shiftlead.stage_pass import Reach
+
+    return "close_ended" in Reach.__dataclass_fields__
+
+
+# The passages the TD-2599 design wrote in the present tense (TD-2727): each says *designed, not built* with its
+# open build, within a few words after the phrase that names it, until that build lands.
+_UNBUILT_2599 = [
+    ("4.1", "a finished session, live or ended (§4.9c act 5, TD-2599", "TD-2679", _pass_closes_ended_sessions),
+    ("4.5", "no record holds (§4.7 *Transcript*, TD-2599", "TD-2680", _transcript_reads_ended_runs),
+    ("4.5a", "on an ended run's page, its `run`, §4.5 screen 9", "TD-2680", _transcript_reads_ended_runs),
+    ("4.6", "never on an ended run's page, which no record holds (§4.5 screen 9, TD-2599", "TD-2680",
+     _transcript_reads_ended_runs),
+    ("4.6", "the stage pass's close of an ended session (§4.9c act 5", "TD-2679", _pass_closes_ended_sessions),
+    ("4.6", "in `ended.json` under the home (TD-2599", "TD-2680", _transcript_reads_ended_runs),
+    ("4.7", "**An ended run is still read** (TD-2599", "TD-2680", _transcript_reads_ended_runs),
+    ("4.9c", "**An ended session is closed once nothing names it** (TD-2599", "TD-2679", _pass_closes_ended_sessions),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("num", "named", "build", "built"), _UNBUILT_2599, ids=[f"{n}:{b}:{i}" for i, (n, _, b, _) in
+                         enumerate(_UNBUILT_2599)])  # fmt: skip
+def test_td_2599_passages_say_they_are_not_built(num, named, build, built):
+    if built():
+        return  # landed: the build removes its mark
+    text = re.sub(r"\s+", " ", section(num))
+    at = text.find(named)
+    assert at >= 0, f"§{num} no longer names {named!r}"
+    after = text[at + len(named) : at + len(named) + 60]
+    assert re.search(rf"\*designed, not built\*, {build}\b", after), (
+        f"§{num} states {named!r} as working, but {build} has not landed: mark it *designed, not built*, {build}"
+    )
