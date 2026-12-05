@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2670",
+ "holder": null,
  "branch": "build-td-2670",
  "pr": 5396,
  "entered_at": "2026-12-05T03:10:52Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "d24ff2b266752b733dc00d71da4faad9e4189d87",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d24ff2b266752b733dc00d71da4faad9e4189d87",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T03:10:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of d24ff2b26 (src/sessionorc/agent_settings.py, teamstore.py): Done when is met. rpc_team_mark(started=True) refuses a switched team its repo's ledger does not declare once the repo has two switched teams, in the page's words with the line; no mark is written; a ledger not read passes; the page counts the same switched teams and draws Start disabled; A3 says refused. The moved reader is byte-identical and sessionorc imports nothing of shiftlead. The new test fails without the change. cadence/precheck is green at this head; I ran no code. 4 non-blocking findings, the first three confirming the Review stage's against the code. (1) agent_tick._schedule_switched sets the started mark with no undeclared check, and team_new writes no stopped record, so a new undeclared team with a login and 'start at a reset' is started at the reset; design \u00a76 Schedule names no exception while \u00a74.9d says Start is refused: file its own entry. (2) new_team_form still counts org.yml definitions (by_repo from org.teams) while the mark and refusal count switched teams only, so on a repo whose only other team is a leftover org.yml one the form promises a refusal that does not happen; the PR body calls that note accurate. (3) teamstore.undeclared refuses any team of a two-team repo the ledger leaves out, so the repo's first, working team is refused its Start (a repeat Start too) until the line merges; that is \u00a74.4's first-shape rule, but the docstring ('a repo's second team'), A3 ('a repo's first team needs no pull request') and the PR body do not say it and no test covers it. (4) The archived entry reads Resolved 2026-12-05 and its Log line 2026-12-05, but kmaster's local date at the push was 2026-12-04 (other entries archived today say 12-04).",
+   "by": "ao-shiftlead-protected-read-td-2670",
+   "to": "merge",
+   "head": "d24ff2b266752b733dc00d71da4faad9e4189d87",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2670",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T03:12:01Z",
+    "ended": "2026-12-05T03:13:53Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 593948,
+      "cache_write": 79190,
+      "input": 16,
+      "output": 5111,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.988
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T03:13:53Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-2670": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d24ff2b266752b733dc00d71da4faad9e4189d87",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
