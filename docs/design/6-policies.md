@@ -2629,18 +2629,21 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       blocks the commit the smoke failed on, the rollback's `from` (*Promote*), so live left at that
       broken build is never promoted over by `auto` until main moves past it.
   - **A smoke that cannot judge** (TD-2513, designed 2026-12-04, not built) exits **75**
-    (`SMOKE_NO_VERDICT`, sysexits' *temporary failure*): what it would read was stopped by hand, or what
-    it must read to pass could not be read, or was not reached in time, for a slowness the old build had
-    too, so its result is neither a
-    pass nor a fault of the build (this repo's: *What the host agent not answering means* and *The running
-    build is never excused*, below). The home rolls nothing back for it and concludes nothing: the result stands as a
-    **failure** in `failed.json`, *smoke could not judge `<sha7>`: <its last line>*, live left where it
-    is, as in *It never rolls back a rollback* — under *Needs you* with the smoke's words, the *failed*
-    note sent as for any failure, blocking the commit *Promote*'s `blocks` names for its run — and the
-    person's next press, which runs the smoke again, clears it. A rollback's smoke that cannot judge
-    stands so beside its hold. A rollback started then would undo a person's stop, since this repo's
+    (`SMOKE_NO_VERDICT`, sysexits' *temporary failure*): what it would read was stopped by hand, what it
+    must read to pass could not be read for a slowness the old build had too, or its deadline left part of
+    it unchecked, so its result is neither a pass nor a fault of the build (this repo's: *What the host
+    agent not answering means*, *The running build is never excused* and *The smoke's own deadline*,
+    below). The home rolls nothing back for it and concludes nothing: the result stands as a
+    **failure** in `failed.json`, *smoke could not judge `<sha7>`: <the reason>*, the reason being the
+    smoke's last line without its own opening *smoke could not judge:*, so the words are not doubled, live
+    left where it is, as in *It never rolls back a rollback* — under *Needs you* with the smoke's words,
+    the *failed* note sent as for any failure, blocking the commit *Promote*'s `blocks` names for its run — and the
+    next run started clears it: the person's press, which runs the smoke again, or, with `auto` on, the
+    policy's promote once main has moved past `blocks`. A rollback's smoke that cannot judge
+    stands so beside its hold, which keeps `auto` off until a press. A rollback started then would undo a person's stop, since this repo's
     `run` ends in `ao service install`, which starts the units again, and would buy nothing against a
-    slowness the old build had. A home older than this reads 75
+    slow host. A stop by hand is honoured only until the next promote: under `auto` the next merge's
+    `run` starts the units again, as it does today. A home older than this reads 75
     as any other failure.
   - **It never rolls back a rollback.** In three cases a failed smoke leaves live where it is:
     a rollback's own smoke fails (the person's or the smoke's), no `from` was read, or `from` is
@@ -2736,8 +2739,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       the port answers and before any page, so the deadline never leaves it unreached. The read is retried
       as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
       gives none when the agent does not answer it. A build read is judged at once, another or none failing
-      as before. A read that gives no JSON is never told and passed over: where any other read would be told
-      (past `AO_BOUND` twice, unanswered before the install too) the smoke exits 75, *smoke could not judge:
+      as before. A read that gives no JSON is never told and passed over: where it is past `AO_BOUND` twice and
+      unanswered before the install too, the smoke exits 75, *smoke could not judge:
       running build unknown — <the read's words> — <the host's load>*, and otherwise it fails as any read
       does, its line naming the running build unknown. So a run that installed and then failed its restart,
       the old units serving and slow, is never passed or tagged.
@@ -2752,7 +2755,12 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       but stands as a failure for the person, never passed or tagged. A unit that is not loaded
       (uninstalled), `failed`, restarting, or ended with `Result=oom-kill` fails as the page or read did,
       the line naming the unit's state: a build may be what crashes it, and the host's load on the line
-      lets the person tell a host out of memory from a build that is.
+      lets the person tell a host out of memory from a build that is. Each `systemctl` call, this one and
+      the host's load's, is bound at `UNITS_BOUND` (10 seconds) and made whatever is left of `DEADLINE`,
+      within the two minutes under `SMOKE_BOUND`. Where the units cannot be read (no `systemctl`, a
+      nonzero exit as with no user bus, no answer within the bound, output without those properties) the
+      read **decides nothing**: the smoke gives the verdict it would give without it, its line saying
+      *units not read: <why>*. After a call that got no answer within the bound the smoke makes no other.
     - **The host's load** ends every line about a slow or unanswered load or read, told or failed:
       *host: load 14.2 on 4 CPUs, swap 3.1 GB used, agent 7.9 of 8 GB* — `/proc/loadavg`'s one-minute
       figure and the CPUs `os.cpu_count()` counts, `/proc/meminfo`'s `SwapTotal` less `SwapFree`, and the
@@ -2762,12 +2770,18 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     - **The smoke's own deadline.** Retries lengthen a smoke on a slow host, and one past `SMOKE_BOUND`
       is killed and fails, a rollback following. So the script keeps `DEADLINE`, eight minutes from its
       start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
-      started, and the browser half's own timeout is cut to what is left. What it did not reach (a page
-      whose retry could not start, and a browser half cut short, among them) is named, and is never
-      passed unchecked: where a slow page the old build also had was told, the smoke **cannot judge** and
-      exits 75, *smoke could not judge: not reached by the deadline: Queue, Settings, the browser half —
-      <the host's load>*, and otherwise it fails with the same words. The build check, made first, is
-      never among them.
+      started. The browser half's own timeout grows for the retries, to every load it may make at its
+      bound (a page's two loads and its one retry with the pause before it, five pages, and a minute: 435
+      seconds), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
+      outside any load, and fails as *the browser half did not finish*; one cut short by `DEADLINE` has
+      the pages it reported judged as ever and the rest unreached. What the deadline leaves unreached (a
+      page whose retry could not start among them) is named and never passed unchecked, and the smoke
+      **cannot judge**: it exits 75, *smoke could not judge: not reached by the deadline: Queue, Settings,
+      the browser half — <the host's load>*, whether a load or read before it was told slow, passed on its
+      retry, or answered just within its bound. Time run out is the host's slowness as far as the smoke
+      can tell, and anything that had already failed has failed it by then. Accepted: a build whose own
+      slowness, or a hang on a page never reached, runs the smoke out of time stands as a failure for the
+      person rather than being rolled back. The build check, made first, is never among them.
     - Where `settings.yml` has a `reach:`, it loads the Sessions page and the Queue once more through
       `reach.url`, the route the person uses. Those loads are told and fail nothing: whether the
       home's own request carries an identity the route allows is the route's business, not the
