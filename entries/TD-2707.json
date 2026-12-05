@@ -2,22 +2,29 @@
  "id": "TD-2707",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2707",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2707",
  "pr": 5421,
- "entered_at": "2026-12-05T05:52:04Z",
+ "entered_at": "2026-12-05T05:56:11Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "2fc669a9a57e6faca880279ff42737e385ef14af",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T05:52:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2fc669a9a. 1 (blocking): $'\u2026' in src/shiftlead/briefs/techlead.md:22 and director.md:57 breaks on any apostrophe in the question or its context, which the old double quotes took and plain English often has (the asker's, isn't). Run in bash with ao stubbed, as the brief's form filled: one apostrophe gives 'unexpected EOF while looking for matching quote', exit 2; two (Should the lead's release wait?\\n\\nThe fix isn't small.) exits 0 but hands ao --question 'Should the leads' plus stray words 'release' 'wait?nnThe' 'fix', which _pass_up refuses as text of its own. So a pass-up copied from the brief still loses a turn. Cure: show the Fix's other form, a real blank line inside double quotes (a fenced two-line command or equivalent), which I ran with both apostrophes and it arrives whole; or keep $'\u2026' and say to write each apostrophe as \\' there. 2 (minor, fix with 1): tests/test_briefs_pass_up.py FILL has no apostrophe in QUESTION or CONTEXT, so it passes on the form that breaks; put one in each (the test must then handle whatever shape the brief takes, its backtick regex included).",
+   "by": "ao-shiftlead-review-td-2707",
+   "to": "build",
+   "head": "2fc669a9a57e6faca880279ff42737e385ef14af",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2707",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T05:53:04Z",
+    "ended": "2026-12-05T05:56:11Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 208507,
+      "cache_write": 57077,
+      "input": 8,
+      "output": 3435,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3044
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T05:56:11Z"
   }
  ],
  "intent": null,
