@@ -35,6 +35,10 @@ class _Home(SettingsMixin):
         self._bg = set()
         self._host_rec = {}
         self.host_store = SimpleNamespace(save=lambda rec: None)
+        self.readings: dict = {}  # the `repos` RPC's readings, by checkout
+
+    async def rpc_repos(self, omit=None):
+        return self.readings
 
     def _graph(self):
         return {}
@@ -108,22 +112,35 @@ def test_the_first_shapes_road_is_refused_on_a_switched_home_as_the_recipe_says(
     assert "**This part holds only while the home's `settings.yml` has no `cut_over:`.**" in text
 
 
-def test_the_recipe_says_what_a_switched_home_refuses_and_what_it_does_not(home):
-    """Review of #5148: a repo's second team, undeclared in its ledger, is started by `team_mark` (TD-2670 builds the
-    refusal), and nothing reads a repo's facts at Start (TD-2671), so the recipe calls the mark a warning and scopes
-    step 0b's refusal of an unserved repo to the first shape. When either refusal is built this test fails, and the
-    recipe's words change with it."""
+def test_a_second_team_undeclared_in_its_ledger_is_refused_its_start_as_the_recipe_says(home):
+    """TD-2670 (review of #5148): a repo's second switched team whose name the repo's ledger `Fields:` line does not
+    declare is refused its Start, by `team_mark` (the page's Start and `ao team start` alike), naming the line to
+    merge; once the ledger declares it, Start passes. A ledger not read passes, and a repo's first team needs none.
+    Nothing reads a repo's facts at Start (TD-2671), so step 0b's refusal of an unserved repo stays the first
+    shape's."""
 
     async def go():
-        for name in ("r-build", "r-two"):  # one repo, two teams, and no `Fields:` line declares them
+        for name in ("r-build", "r-two"):  # one repo, two teams
             made = await home.rpc_team_new(name=name, repo="r", flow="build")
             await home.rpc_team_set(team=name, logins=["claude-code:default"], version=made["version"])
-        got = await home.rpc_team_mark(team="r-two", started=True)
-        assert got["change"] == "r-two started"
+        assert (await home.rpc_team_mark(team="r-two", started=True))["change"] == "r-two started", "no reading passes"
+        await home.rpc_team_mark(team="r-two", started=False)
+        home.readings = {"/x/r": {"name": "r", "ledger": {"declared_teams": ["r-build"]}}}
+        with pytest.raises(RpcError) as e:
+            await home.rpc_team_mark(team="r-two", started=True)
+        assert str(e.value) == (
+            "r-two: undeclared in r's ledger, so its Start is refused. "
+            "A pull request to that repo's ledger writes on its Fields: line: Team = r-build | r-two"
+        )
+        assert not ts.started(home._host_rec["teams"], "r-two"), "a refused Start writes no mark"
+        assert (await home.rpc_team_mark(team="r-build", started=True))["change"] == "r-build started"
+        home.readings["/x/r"]["ledger"]["declared_teams"] = ["r-build", "R-Two"]  # compared case-folded
+        assert (await home.rpc_team_mark(team="r-two", started=True))["change"] == "r-two started"
 
     asyncio.run(go())
     part = " ".join(_part_a().split())
-    assert "**That mark is a warning, not a refusal**" in part and "TD-2670" in part
+    assert "warning, not a refusal" not in part and "are wrong" not in part
+    assert "**its Start is refused**" in part and "the page draws **Start** disabled" in part
     assert "before pressing **Start**" in part
     text = " ".join(team_skill_text().split())
     ready = text[text.index("## 0b. Is the repo ready?") : text.index("# Part A — a switched home")]
@@ -205,16 +222,17 @@ def test_ao_tools_prints_no_login_so_the_recipe_reads_them_from_the_json(monkeyp
     assert "`ao --json tools` (its `tools[].logins`, A1) the logins" in text
 
 
-def test_the_recipe_names_what_the_page_draws_and_where_its_words_are_wrong():
-    """Review of #5148: A5's Starts is the page's checkbox, and A3 says the page's *its Start is refused* is wrong."""
+def test_the_recipe_names_what_the_page_draws_and_the_refusal_it_names():
+    """Review of #5148: A5's Starts is the page's checkbox; since TD-2670 the page's *its Start is refused* is true, and
+    A3 quotes the refusal rather than calling the page's words wrong."""
     page = (Path(cli.__file__).parent / "ui" / "templates" / "team.html").read_text(encoding="utf-8")
     part = " ".join(_part_a().split())
     assert "> start at a reset</label>" in page and "**start at a reset**, unticked by default" in part
     assert "when I press Start" not in part and "at each week's reset" not in part
     for words in ("so its Start is refused", "the team is marked undeclared and its Start is refused"):
         assert words in " ".join(page.split()), words
-    assert "*Undeclared in `<repo>`'s ledger, so its Start is refused*" in part
-    assert "*the team is marked undeclared and its Start is refused*" in part
+    assert "*undeclared in `<repo>`'s ledger, so its Start is refused*" in part
+    assert ts.undeclared_refusal("t", "r", "Team = a | t").startswith("t: undeclared in r's ledger, so its Start is")
 
 
 def test_what_a_switched_team_still_needs_is_in_the_shared_steps_not_part_b(leftover, monkeypatch):

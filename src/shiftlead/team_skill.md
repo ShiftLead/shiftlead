@@ -215,13 +215,10 @@ The team is made **stopped, with an empty login list**, and its page says it can
 is added. **A repo's second team needs one pull request** to that repo's own ledger, declaring both
 teams on its `Fields:` line (`docs/ledger/README.md` in the repo the teams work; design §4.4 *The move
 from one team to two*); the form shows the line to write. Until it is merged the page marks the team
-*undeclared in `<repo>`'s ledger*. **That mark is a warning, not a refusal**: the page draws **Start**
-beside it, and neither **Start** nor `ao team start` checks the ledger, so a team started before the
-`Fields:` line lands runs undeclared (design §4.9d *New team* asks for the refusal; TD-2670 builds it).
-**The page's own words say otherwise today, and are wrong**: the team page's note reads *Undeclared in
-`<repo>`'s ledger, so its Start is refused*, and the **+ New team** form's *the team is marked undeclared
-and its Start is refused*; neither is true until TD-2670 lands.
-Merge the ledger's pull request before pressing **Start**. A repo's first team needs no pull request.
+*undeclared in `<repo>`'s ledger* and **its Start is refused**: the page draws **Start** disabled, and
+**Start** or `ao team start` answers *undeclared in `<repo>`'s ledger, so its Start is refused*, naming the
+line to write (design §4.9d *New team*). Merge the ledger's pull request before pressing **Start**. A repo's
+first team needs no pull request.
 
 ## A4. Give it its logins, in order
 

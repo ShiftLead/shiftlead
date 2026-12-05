@@ -784,7 +784,9 @@ class SettingsMixin:
     async def rpc_team_mark(self, team: str = "", started: Any = None, caller: Any = None) -> dict[str, Any]:
         """**Start** and **Wind down** of a switched team (§4.9d *Started is a mark the home keeps*, *Start and Wind
         down*; §4.7 `ao team start|stop`, TD-2065): a person's own act, refused before the cut-over and for a team
-        that is not switched. `started` true sets the mark and deletes `stopped`; false clears it and writes
+        that is not switched; a Start is refused too for a repo's second team its ledger's `Fields:` line does not
+        declare, naming the line (§4.9d *New team*, TD-2670; a ledger not read passes). `started` true sets the mark
+        and deletes `stopped`; false clears it and writes
         `stopped: {at, by: person}`. Neither starts nor ends a session: the stage pass reads the mark. A Start on a
         started team, or a Wind down on one that is not, writes nothing and says so."""
         agent_common.person_only(caller, "start or wind down a team", "§4.9d *Start and Wind down*", self._graph())
@@ -796,6 +798,13 @@ class SettingsMixin:
             raise RpcError(teamstore.BEFORE)
         if not teamstore.switched(doc, name):
             raise RpcError(f"no switched team {name!r}")
+        if started:  # a repo's second team waits on its ledger's `Fields:` line (§4.9d *New team*, TD-2670)
+            repo = str(doc["teams"][name]["repo"])
+            by_repo = teamstore.switched_by_repo(doc)
+            if len(by_repo.get(repo) or ()) >= 2:
+                readings = await self.rpc_repos()
+                if line := teamstore.undeclared(name, repo, by_repo, readings):
+                    raise RpcError(teamstore.undeclared_refusal(name, repo, line))
         teams = self._host_rec.setdefault("teams", {})
         before = copy.deepcopy(teams.get(name))
         mark = teamstore.mark_started if started else teamstore.mark_stopped

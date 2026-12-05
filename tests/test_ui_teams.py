@@ -1447,6 +1447,39 @@ def test_the_switched_team_page_draws_from_team_show_and_a_press_is_team_set(wor
     assert sent == {"team": "solo", "at_once": {"gone": None}, "version": "v1"}
 
 
+def test_a_second_switched_team_undeclared_in_its_ledger_draws_start_disabled(world, client, monkeypatch):
+    """§4.9d *New team* (TD-2670): a repo's second switched team its ledger's `Fields:` line does not declare is marked
+    undeclared, and its Start is drawn disabled beside the mark (the home refuses the press too); declared, not."""
+    _tmp_path, fleet = world
+    plain = fleet.handle
+    declared = ["solo"]
+
+    def handle(method, params):
+        if method == "settings":
+            teams = {"solo": "shiftlead", "duo": "shiftlead"}
+            return {"teams": {}, "labels": {}, "switched_teams": teams, "cut_over": "2026-11-29"}
+        if method == "team_show":
+            return _switched_show(team=params["team"], head={"word": "stopped", "by": "person"})
+        if method == "tools":
+            return _switched_tools()
+        if method == "repos":
+            return {"/x/shiftlead": {"name": "shiftlead", "ledger": {"declared_teams": list(declared)}}}
+        if method in ("flows", "team_switch_preview"):
+            return {"flows": []}
+        return plain(method, params)
+
+    monkeypatch.setattr(fleet, "handle", handle)
+    page = client.get("/teams/duo").text
+    head = page.split('id="teamhead"')[1].split("</div>")[0]
+    assert 'data-team-act="start"' not in head and "disabled" in head and ">Start</button>" in head
+    assert "so its Start is refused" in page
+    assert "<code>Team = solo | ao-grind | duo</code>" in page  # the org definition's ao-grind is counted too
+    declared.append("duo")
+    page = client.get("/teams/duo").text
+    head = page.split('id="teamhead"')[1].split("</div>")[0]
+    assert 'data-team-act="start" data-team="duo"' in head and 'id="teamundeclared"' not in page
+
+
 def test_beside_the_path_draws_each_audits_next_clock(world, client, monkeypatch):
     """§4.9d *The page*: the flow's audits each with its clock and when it next comes round (TD-2053)."""
     _tmp_path, fleet = world
