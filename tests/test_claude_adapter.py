@@ -1630,18 +1630,14 @@ def test_identity_reads_the_record_a_launch_on_the_home_reads(tmp_path, monkeypa
     assert ad.identity(other, b"s") is None
 
 
-def test_a_folder_holding_only_an_api_key_reads_signed_in_an_account_of_its_own(tmp_path, monkeypatch):
-    """§4.2b *A login's state*: no identity and credentials that stand (an `ANTHROPIC_API_KEY` in the folder's
-    `settings.json`) draw *signed in*; the host agent's environment and an `apiKeyHelper` are not the folder's key
-    (TD-2774)."""
-    from sessionorc import logins
-
+def test_credentials_ok_takes_the_folders_own_api_key_alone(tmp_path, monkeypatch):
+    """§4.2b *A login's state*: an `ANTHROPIC_API_KEY` in the folder's `settings.json` is credentials that stand; the
+    host agent's environment and an `apiKeyHelper` are not the folder's key (TD-2774)."""
     monkeypatch.setenv("ANTHROPIC_API_KEY", "from-the-host")  # never the folder's own
     ad = ClaudeCodeAdapter()
     home = tmp_path / "keyed"
     home.mkdir()
     assert ad.credentials_ok(home) is None
-    assert logins.state(ad.identity(home, b"salt"), ad.credentials_ok(home)) == "not_signed_in"
     for doc in ({"apiKeyHelper": "echo k"}, {"env": {"ANTHROPIC_API_KEY": "  "}}, {"env": "x"}, ["x"]):
         (home / "settings.json").write_text(json.dumps(doc))
         assert ad.credentials_ok(home) is None, doc
@@ -1649,7 +1645,43 @@ def test_a_folder_holding_only_an_api_key_reads_signed_in_an_account_of_its_own(
     assert ad.identity(home, b"salt") is None
     assert ad.credentials_ok(home) is True
     assert ad.credentials_ok(profiles.Profile(name="k", config_dir=home)) is True
-    assert logins.state(ad.identity(home, b"salt"), ad.credentials_ok(home)) == "signed_in"
     # an OAuth record, where there is one, still answers for the folder: a dead one is not covered by the key
     (home / ".credentials.json").write_text(json.dumps({"claudeAiOauth": {"accessToken": "x", "expiresAt": 1}}))
     assert ad.credentials_ok(home) is False
+
+
+def test_the_tools_read_draws_a_keyed_folder_signed_in_and_an_expired_sign_in_again(tmp_path, monkeypatch):
+    """Through the Tools page's read with the registered adapter (§4.2b *A login's state*, TD-2774): the read asks only
+    what `implements` names, so `credentials_ok` is declared — a folder holding only an API key draws *signed in*, an
+    account of its own the pick can use, and a dead sign-in with an identity **Sign in again** under its account."""
+    from sessionorc import adapters, logins, teamstore, tools
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))  # no default home: no found row
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    ad = adapters.get("claude-code")
+    assert "credentials_ok" in adapters.implements(ad)
+    monkeypatch.setattr(adapters, "names", lambda: ["claude-code"])
+    monkeypatch.setattr(adapters, "known_tools", lambda: [])
+    monkeypatch.setattr(ad, "find", lambda: "/bin/claude")
+    monkeypatch.setattr(ad, "tool_version", lambda env: "2.0.0 (Claude Code)")
+    keyed = tmp_path / "keyed"
+    keyed.mkdir()
+    (keyed / "settings.json").write_text(json.dumps({"env": {"ANTHROPIC_API_KEY": "sk-ant-test"}}))
+    (keyed / ".claude.json").write_text("{}")
+    expired = tmp_path / "expired"
+    expired.mkdir()
+    (expired / ".claude.json").write_text(json.dumps({"oauthAccount": {"accountUuid": "u-1", "displayName": "P"}}))
+    (expired / ".credentials.json").write_text(
+        json.dumps({"claudeAiOauth": {"accessToken": "x", "refreshTokenExpiresAt": 1}})
+    )
+    data = logins.empty()
+    data["logins"]["claude-code:keyed"] = {"folder": str(keyed)}
+    data["logins"]["claude-code:expired"] = {"folder": str(expired), "account": "claude-code:paul"}
+    data["accounts"]["claude-code:paul"] = {}
+    logins.save(data, "fixture", tmp_path)
+    [card] = tools.read(b"s" * 32, env={}, home=tmp_path, memory=logins.Memory())["tools"]
+    got = {lg["name"]: lg for lg in card["logins"]}
+    assert (got["keyed"]["state"], got["keyed"]["account"]) == ("signed_in", "claude-code:keyed")
+    assert teamstore.unusable(got["keyed"]) is None
+    assert (got["expired"]["state"], got["expired"]["account"]) == ("sign_in_again", "claude-code:paul")
+    assert teamstore.unusable(got["expired"]) == "not signed in"

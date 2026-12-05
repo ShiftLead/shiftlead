@@ -243,7 +243,9 @@ class Adapter(Protocol):
     #                                                      never in `implements`. None, or no method: no version
     #   credentials_ok(profile_or_home) -> bool | None    whether a sign-in carries on without a person, read of
     #                                                      a profile or, for the Tools page, of a home given as a
-    #                                                      path (design §4.2b, TD-1971); None for no credential
+    #                                                      path (design §4.2b, TD-1971); None for no credential;
+    #                                                      declared in `implements`, as the Tools page reads only
+    #                                                      what it names (TD-2774)
     #   find() -> str | None                              the binary a launch finds, by absolute path, asked without
     #                                                      launching: the PATH, then the places the adapter knows
     #                                                      (design §4.2b *What the adapter reads*, TD-1971)
@@ -255,7 +257,7 @@ class Adapter(Protocol):
     #                                                      signs in every login of the tool on the host (§4.2b)
     #   signin_command() -> list[str]                     the sign-in command alone, its environment `home_env`'s
     #   is_home(path: Path) -> bool                       whether a folder is this tool's home, by the files the tool
-    #                                                      writes there (§4.2b); each of these five is declared in
+    #                                                      writes there (§4.2b); each of these is declared in
     #                                                      `implements`, and none launches the tool or sends anything
     #   identity(home: Path, salt: bytes) -> dict | None  who a home is signed in as (§4.2b): {match, display, plan,
     #                                                      billing}, or None with no account recorded. `match` is
@@ -313,6 +315,7 @@ OPTIONAL_METHODS = (
     "composer",
     "context",
     "conversations",
+    "credentials_ok",
     "env_signin",
     "find",
     "handoff",

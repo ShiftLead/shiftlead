@@ -416,3 +416,36 @@ def test_the_hook_entry_dispatches_on_the_adapter_flag(monkeypatch):
     assert hook_entry.adapter() == "claude-code"
     monkeypatch.setattr(sys, "argv", ["shiftlead-hook", "--adapter"])  # a flag with no name: the default
     assert hook_entry.adapter() == "claude-code"
+
+
+def test_the_tools_read_draws_an_ai_studio_key_signed_in_an_account_of_its_own(tmp_path, monkeypatch):
+    """Through the Tools page's read with the registered adapter (§4.2b *A login's state*, TD-2774): a home whose
+    auth type is an API key and no Google account draws *signed in*, an account of its own, warned that the key in the
+    environment signs in every Gemini login; one with no auth type picked stays *not signed in*."""
+    from sessionorc import logins, tools
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("GEMINI_CLI_HOME", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "ai-studio-test")
+    ad = GeminiAdapter()  # the adapter's own class: this venv's entry points may predate it
+    monkeypatch.setattr(adapters, "get", lambda n: ad)
+    assert "credentials_ok" in adapters.implements(ad)
+    monkeypatch.setattr(adapters, "names", lambda: [gemini.NAME])
+    monkeypatch.setattr(adapters, "known_tools", lambda: [])
+    monkeypatch.setattr(ad, "find", lambda: "/bin/gemini")
+    monkeypatch.setattr(ad, "tool_version", lambda env: "0.9.0")
+    keyed, fresh = tmp_path / "keyed", tmp_path / "fresh"
+    (keyed / ".gemini").mkdir(parents=True)
+    auth = {"security": {"auth": {"selectedType": "gemini-api-key"}}}
+    (keyed / ".gemini" / "settings.json").write_text(json.dumps(auth))
+    fresh.mkdir()
+    data = logins.empty()
+    data["logins"][f"{gemini.NAME}:keyed"] = {"folder": str(keyed)}
+    data["logins"][f"{gemini.NAME}:fresh"] = {"folder": str(fresh)}
+    logins.save(data, "fixture", tmp_path)
+    env = {"GEMINI_API_KEY": "ai-studio-test"}
+    [card] = tools.read(b"s" * 32, env=env, home=tmp_path, memory=logins.Memory())["tools"]
+    got = {lg["name"]: lg for lg in card["logins"]}
+    assert (got["keyed"]["state"], got["keyed"]["account"]) == ("signed_in", f"{gemini.NAME}:keyed")
+    assert got["keyed"]["warnings"] == ["env_key"]
+    assert (got["fresh"]["state"], got["fresh"]["account"]) == ("not_signed_in", None)
