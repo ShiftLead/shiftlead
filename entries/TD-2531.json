@@ -2,22 +2,29 @@
  "id": "TD-2531",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2531",
+ "stage": "build",
+ "holder": null,
  "branch": "td2531-role-briefs",
  "pr": 5439,
- "entered_at": "2026-12-05T09:18:49Z",
+ "entered_at": "2026-12-05T09:23:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b013c128fe02f89124e84b3403b70400b67413f0",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T09:18:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b013c128f (PR #5439). The roles keys load and builder.md, reviewer.md, auditor.md and the designer's file compose into the stage, review, audit and job prompts; the live audit lanes match the two names auditor.md uses; the touched test modules pass in a scratch clone (532 pass; the one failure is environmental and fails on main too); precheck is green. One thing must change. 1 (blocking) docs/briefs/auditor.md, both audit parts: the area is \"the pull requests your run counts\" and \"each merged pull request in scope\", but nothing a run is given says which those are. The old files leaned on the first-shape auditor template (\"Since when: from your seat's trigger\", ao team list seats), which an audit run no longer gets: briefs/audit.md and stage_audit_start.told say only \"The run counts from <base>, the default branch's head when it started\". That base is where the NEXT count starts (design 4.9c Audits start on a clock; stage_audit_pass starts a run with base = head), so read literally this run's set is empty. Seen today: the docs-audit run was told base 73e3267f5909, its own start head, and had to guess a range. Fix: say in the common part how to get the range, from the previous run's base up to the told base; the previous base is in the history of audits/ao-grind/<audit>.json on origin/shiftlead/state (git log -p), with what to do on a first run or an offer-again (the same base stands). If another source is meant, name it. 2 (minor) docs/briefs/builder.md, \"No look is sent\": \"since the merge would close the look (TD-2533)\" is false at this head: TD-2533 is resolved on main (#5427), mail.work_settles returns None for a message with shots, and design 4.9b says the merge does not close a look. It is only true of the copy running now (live a0d1276 lacks it), which is what the entry's Fix said: \"the running copy would close the look\". Put those words back. 3 (minor) Open entries still send their builder to files this PR archives, with no note on them: TD-2487 (Done when: the three briefs, grinder-ao-1.md among them), TD-2859 (grinder-ao-1.md, docs-audit.md, test-audit.md; auditor.md already has the new ending), TD-2871 (test-audit.md, now auditor.md's Running the suite), TD-2435 and TD-292 (grinder-ao-1.md, now builder.md). A ledger.py note on each naming the new file would do, as was done for TD-2837. 4 (minor) docs/briefs/README.md hand launch (ao new --role grinder) says the role's file is filled in as for a stage, but such a session holds no stage and builder.md speaks only to one (work-pushed, the build stage's endings). designer-ao-1.md has a \"With no stage held\" paragraph; one sentence in builder.md or the README saying what a hand-launched session does instead would close it.",
+   "by": "ao-shiftlead-review-td-2531",
+   "to": "build",
+   "head": "b013c128fe02f89124e84b3403b70400b67413f0",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2531",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T09:19:31Z",
+    "ended": "2026-12-05T09:23:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2017296,
+      "cache_write": 157846,
+      "input": 34,
+      "output": 15861,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1935
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T09:23:58Z"
   }
  ],
  "intent": null,
