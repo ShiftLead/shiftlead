@@ -2,17 +2,17 @@
  "id": "TD-2809",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2809",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2809",
  "pr": 5442,
- "entered_at": "2026-12-05T12:37:36Z",
+ "entered_at": "2026-12-05T12:40:45Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5152ceef117837f64b536e1ed23b35f1c7c56965",
+   "head": "cef6a3321567b557ca03a3a18383c21540d908bc",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -200,6 +200,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T12:37:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at cef6a3321567b557ca03a3a18383c21540d908bc. 3 findings, 2 blocking. 1 (blocking). The host dot's banner is claimed on pages that have none. \u00a74.2 says the dot turns 'with the down banner (\u00a74.5 *The host agent's down banner*) on the pages with an event stream \u2014 the Sessions page, the Queue, a card's page, the repo page and Focus'. Of those five only the Sessions page has that banner: #agentdown is in org, inbox, settings, tools, flows, briefs, team and builtins.html, and not in queue, card_page, repo or focus. \u00a74.5 *A reconnect reloads once* already says 'the repo page and Focus have none, and show the toast'. On those four drawDown (app.js) turns the dot alone; the Queue's and card page's own 'the host agent is not answering \u2014 nothing to draw' line comes from a re-read, not with the dot. The same claim is in \u00a74.5a *the bar's three groups* ('with the down banner on the pages with an event stream'), TD-2979's Why ('dot and banner agree') and the synopsis ('turns red with the banner... Today it does so on the pages that update live'; 'turning red with the down banner on every page'). Say that the dot turns when the page's stream stays closed past the grace, with the banner on Sessions only, and fix the four places. 2 (blocking). \u00a74.2's compact card sentence is false: 'keeps its own one line, which is empty for a record with no role or claim: the reason, and *answer it at <host>*, are only in the pill's and the line's hovers'. compact_line (ui/org.py) takes slot.text for a record with out_of_work or restart_wanted, and for an unreachable record that text is the host's reason (or *answer it at <host>*), so it is on the card's face. It also reads the doing line when there is no claim, and *interactive* for an interactive record with no role, so 'empty with no role or claim' is wrong too. Run at head with state unreachable: {} -> ''; unattended False -> 'interactive'; doing -> 'running the suite'; role grinder + out_of_work or restart_wanted -> 'grinder \u00b7 no frame for 45 s'. Fix \u00a74.2, the history line ('a compact card's only on hover') and the synopsis ('a small team member's card shows the reason only when you hover'). 3 (non-blocking). The list of server-drawn pages that draw the banner and leave the dot, '(Settings, Tools, Flows, Briefs, a team's page)' in \u00a74.2 and TD-2979's Why, leaves out the Built-in seats page (builtins.html draws #agentdown, with agent_down in its context). TD-2979's Fix covers it generically; name it in the list.",
+   "by": "ao-shiftlead-first-read-td-2809",
+   "to": "design",
+   "head": "cef6a3321567b557ca03a3a18383c21540d908bc",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T12:38:30Z",
+    "ended": "2026-12-05T12:40:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 688254,
+      "cache_write": 131799,
+      "input": 16,
+      "output": 9065,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7555
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 36,
+      "output": 16703,
+      "cache_read": 2247764,
+      "cache_write": 155875,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2402
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T12:40:45Z"
   }
  ],
  "intent": null,
