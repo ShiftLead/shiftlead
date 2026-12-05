@@ -2,22 +2,29 @@
  "id": "TD-2562",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2562",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2562",
  "pr": 5435,
- "entered_at": "2026-12-05T08:31:58Z",
+ "entered_at": "2026-12-05T08:36:54Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ce5108de8745125d969d3d43b64725e2360a211a",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T08:31:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ce5108de8745125d969d3d43b64725e2360a211a. Both findings were confirmed by a probe on a scratch clone of that head. The full touched test files were not run to completion here; cadence/precheck is green on the head. 1 (blocking) A live check's look does not keep the open line's road. Design \u00a74.10 'A build stage's look is read by a job' says 'A live check's look keeps the road above', and \u00a74.5a gives the build standing to a build look 'a live check's aside'. - agent_inbox.py `_answer_orphan_one` returns `_orphan_works` for any build look answered Works before `_live_check` is ever asked. Probe: with TD-149 read as Kind: live-check, a build session's look answered Works returned {works: true, note: 'closed: nothing more is owed'}, origin/main unchanged, nobody mailed. The answer should be an open board line plus the holders' note. - mail.orphan_standing keys on orphaned.build alone, so the same look's row reads 'Works closes it, and any other answer goes on repo's board, where a session picks it up', with the build confirm and the 'then its default stands' clock. All of that is false for a live check: a Not right writes an open line that no job takes. The read needs to know it is a live check (for example worked out at the person inbox's read, as orphaned.board is). - This is reachable: under a flow, a live check that is the person's to judge sends its look from a build stage whose lane is that entry (\u00a74.9c 'A live check under a flow'). - test_an_orphaned_look_of_another_kind_or_a_live_check_keeps_the_open_lines_road only answers the live check 'Not right: y'. Add the Works answer (suggested, one-word Reply, Go with it) and the standing and confirm. 2 (blocking) An orphaned look on a card (Queue and card page) has no Send to reviewer. \u00a74.5a 'Inbox row: orphaned question' says it is drawn 'as on any look'. In inbox_row.html macro `orphaned`, review_btn sits inside `{% if not whole %}`, and the whole-card branch calls qrow.dots(['Delete']) only. The ordinary `ask` macro adds 'Send to reviewer' to that \u22ef when e.review_seat is set. Probe: orphaned(e) in card mode with want=decide and review_seat set renders the answer bar and Delete, and no hand_look. Add the \u22ef item and a card-mode test; test_ui_orphaned only draws the Inbox row.",
+   "by": "ao-shiftlead-review-td-2562",
+   "to": "build",
+   "head": "ce5108de8745125d969d3d43b64725e2360a211a",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2562",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T08:32:24Z",
+    "ended": "2026-12-05T08:36:54Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2655260,
+      "cache_write": 169057,
+      "input": 40,
+      "output": 20585,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4132
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T08:36:54Z"
   }
  ],
  "intent": null,
