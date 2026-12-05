@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5366",
+ "holder": null,
  "branch": "build-td-2611",
  "pr": 5366,
- "entered_at": "2026-12-05T01:36:38Z",
+ "entered_at": "2026-12-05T01:39:13Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "bac207232ea844c450a64ccfdb94e78199849e9d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "bac207232ea844c450a64ccfdb94e78199849e9d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "bac207232ea844c450a64ccfdb94e78199849e9d",
    "at": "2026-12-05T01:36:38Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at bac207232. Done when holds: team_skill.md step 0c and \u00a74.7's definition-at-<dir> sentence no longer name gate as a key that is read; the new Never-gate line matches \u00a75 The seams (5-configuration.md:359-362), repoconfig._apply (gate appended to cfg.gone, read by nothing) and orgcheck.GONE. The test fails on main (its first assertion) and passes at the head; precheck green on the head (full suite); no held path touched; merges clean. Non-blocking: (1) docs/history/TD-2611.md says 'ao org check --root <dir> no longer names gate among the values read' - the command did not change, only \u00a74.7's sentence did, and ao org check still names a gate: key as gone. (2) step 0c says the file 'takes these keys and refuses any other', yet gate, now outside the list, is accepted (the Never-gate line that follows says so). (3) the archived entry keeps 'Blocked by: decision (paul)' with its Ask/Answers/Context about red prechecks, stale once merged. (4) the history line is dated 2026-12-04 while the entry's Resolved and archive log say 2026-12-05.",
+   "by": "ao-shiftlead-protected-read-job-pr-5366",
+   "to": "merge",
+   "head": "bac207232ea844c450a64ccfdb94e78199849e9d",
+   "at": "2026-12-05T01:39:13Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "bac207232ea844c450a64ccfdb94e78199849e9d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
