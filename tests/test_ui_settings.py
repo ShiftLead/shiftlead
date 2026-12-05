@@ -370,6 +370,22 @@ def test_read_only_cards_mark_what_the_file_leaves_to_its_default(tmp_path):
     assert prof["default"] and pby["adapter"]["default"] and not pby["account"]["default"]
 
 
+@pytest.mark.unit
+def test_host_card_identity_shows_the_mode_the_host_agent_runs_in(monkeypatch):
+    """TD-2652: with `identity` unset the card draws `mode_of`'s default (`observe`), never `enforce`."""
+    from sessionorc import hosts, identity
+
+    monkeypatch.setattr(identity, "DEFAULT_MODE", "observe")  # conftest patches it to `off` for the suite
+    local = hosts.Host(name="kmaster", vscode_host="kmaster")
+    by = {r["key"]: r for r in setmod.host_card({}, local, "kmaster", {})["rows"]}
+    assert by["identity"]["value"] == identity.mode_of(local.identity) == "observe"
+    assert by["identity"]["default"]
+    for mode in identity.MODES:
+        set_ = hosts.Host(name="kmaster", vscode_host="kmaster", identity=mode)
+        row = {r["key"]: r for r in setmod.host_card({"identity": mode}, set_, "kmaster", {})["rows"]}["identity"]
+        assert row["value"] == identity.mode_of(mode) == mode and not row["default"]
+
+
 def _git(root: pathlib.Path, *args: str) -> str:
     env = {"PATH": os.environ["PATH"], "HOME": str(root), "GIT_CONFIG_NOSYSTEM": "1"}
     who = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
