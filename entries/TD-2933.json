@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2933",
+ "holder": null,
  "branch": "td2933-test-audit-mutation-run",
  "pr": 5447,
  "entered_at": "2026-12-05T12:03:42Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "2b6042bfb7958aa625aa0108046420be6049f3fe",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2b6042bfb7958aa625aa0108046420be6049f3fe",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T12:03:42Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 2b6042bf (precheck green on that head). Ready: docs/briefs/auditor.md, a held path, gains both bullets under the tests audit's Running the suite, and they say what design \u00a74.6's mutation run says (one clone under the scratch, PYTHONPATH=$PWD/src with the main checkout's venv, 15 s between mutants, one background command under timeout 3600, results appended as each mutant ends, a survivor run alone again, release by mv); the run lock they cite is built (tests/conftest.py, a 5 s look, no order); \u00a74.6 names auditor.md with the dated line in docs/history/TD-2933.md; the new test fails without the two bullets and is in test-docs; the docs audit's part is untouched. 1 non-blocking: the PR still conflicts with main (54895039b) in docs/ledger/TD-1991.md's Log alone (#5449 added a seen line); the merge gate will refuse on it, so the builder takes main's copy, runs the ledger.py note again and re-prechecks.",
+   "by": "ao-shiftlead-protected-read-td-2933",
+   "to": "merge",
+   "head": "2b6042bfb7958aa625aa0108046420be6049f3fe",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2933",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T12:04:42Z",
+    "ended": "2026-12-05T12:06:03Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 82001,
+      "cache_write": 47238,
+      "input": 4,
+      "output": 610,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9958
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T12:06:03Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2933": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2b6042bfb7958aa625aa0108046420be6049f3fe",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
