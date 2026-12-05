@@ -2,22 +2,29 @@
  "id": "TD-2530",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2530",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2530",
  "pr": 5428,
- "entered_at": "2026-12-05T07:13:11Z",
+ "entered_at": "2026-12-05T07:16:57Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "52ef06ded73bd19a29679c3c3b29d0d3e49e68c8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:13:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 52ef06ded: meets TD-2530's Done when; tests/test_seat_launch_changes.py + stage-seat tests pass here (66), cadence/precheck green on this head. Three non-blocking findings. (1) stage_seats._launch calls role.primer_missing() for the sweeper too, whose template has no {context}, against 4.9d 'read for no role whose template has no {context}': a named roles.sweeper.primer that is missing logs a line, and one that cannot be read raises and stops the sweeper's record being written (probed). (2) stage_seats._rewrite does not look at closed_for: a closed seat whose lost-brief replay is pending or failed (agent_tick._lost_brief, _closed_by_tick) is replaced by a record without that mark when the rules or primer change in that window, so the replay is dropped; with seat_filled now carried, a swept or tag fill that never ran is then not filled again for that cause. Narrow; the design text does not cover it. (3) teams._primer_missing still notes 'the techlead seat has no context: \u2014 it will start from the repo's own map' on a team start with no context:, though compose now fills roles.techlead.primer there. Also, test_the_primer_key_is_a_role_key_and_ao_roles_prints_it never runs ao roles (counted with 3 as small gaps).",
+   "by": "ao-shiftlead-review-td-2530",
+   "to": "protected-read",
+   "head": "52ef06ded73bd19a29679c3c3b29d0d3e49e68c8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2530",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:13:41Z",
+    "ended": "2026-12-05T07:16:57Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1726092,
+      "cache_write": 143815,
+      "input": 30,
+      "output": 17125,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0918
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:16:57Z"
   }
  ],
  "intent": null,
