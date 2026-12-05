@@ -2,17 +2,17 @@
  "id": "TD-2932",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2932",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2932",
  "pr": 5445,
- "entered_at": "2026-12-05T11:05:05Z",
+ "entered_at": "2026-12-05T11:09:23Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "feadc82f640887741cb49f9837431956d0d63560",
+   "head": "a50832e4846a699e63005faafec27c0d1515f172",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -185,6 +185,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T11:05:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read #5445 at a50832e48. The four round-2 fixes are there; test_pane_end, test_tmux_unit and test_identity pass (96). 1 (blocking) A flip to unattended marks a DEAD pane's directory ends:true. _pane_mode_unattended_read (src/sessionorc/agent_panes.py) takes tmux.pane_pid(sid), and real tmux 3.5a answers display-message #{pane_pid} for a remain-on-exit dead pane with the dead pid. Reproduced in a clone with the agent fixture: create agentshell unattended=False, argv sleep 1; wait; tick (state exited, pane dead, verdict false); set_mode unattended=True -> the verdict becomes true. The directory then reads as gone (a dead pane's pid is not in it, the named pid is not running), so after the grace everything the interactive run left is SIGKILLed: ao mode <id> unattended on an exited interactive session ends the person's leftovers. Design \u00a74.1 and the entry's Fix give true to the LIVE pane's directory alone (\u00a79 invariant 5), and the PR body says so. FakeTmux.pane_pid in tests/test_pane_end.py filters 'not p.dead', which real Tmux.pane_pid does not, so no test can see it. Wanted: write only for a pane tmux shows alive (e.g. the pid of a not-dead pane from every_pane), a fake that matches the real read, and a test of a flip on a dead pane that ends nothing (it must fail without the fix). 2 (non-blocking) TD-2980 carries only part of TD-2932's kmaster Done when: it starts the setsid sleep from an unattended pane and reads interactive verdicts and log lines, but never kills an interactive pane holding a setsid sleep and has an unattended session take its name at once, nor checks that a live session's background command still runs. TD-2932 is archived on the strength of TD-2980, so add those two to its Fix and Done when (a person's step if the checker cannot make an interactive session), or say on the record that they rest on the tests alone.",
+   "by": "ao-shiftlead-review-td-2932",
+   "to": "build",
+   "head": "a50832e4846a699e63005faafec27c0d1515f172",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2932",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T11:06:46Z",
+    "ended": "2026-12-05T11:09:23Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 777427,
+      "cache_write": 102018,
+      "input": 18,
+      "output": 11474,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6783
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 19286,
+      "cache_read": 1318702,
+      "cache_write": 125829,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.96
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T11:09:23Z"
   }
  ],
  "intent": null,
