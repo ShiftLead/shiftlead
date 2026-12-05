@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5446",
+ "holder": null,
  "branch": "lift/TD-1218/first-prompt-flake",
  "pr": 5446,
- "entered_at": "2026-12-05T10:47:52Z",
+ "entered_at": "2026-12-05T10:49:46Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "0e7d8b4a446a3cbe9ce3c0aaa8ae91c5c49c4d49",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0e7d8b4a446a3cbe9ce3c0aaa8ae91c5c49c4d49",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "0e7d8b4a446a3cbe9ce3c0aaa8ae91c5c49c4d49",
    "at": "2026-12-05T10:47:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read 0e7d8b4a at its head: one file, docs/ledger/TD-1218.md, drops Blocked by: event (first-prompt-flake) and adds the lift's Log line; nothing else, and no held path. Re-ran the event check with the home's host file: passed, evidence witnessed/w-20261205T062601Z-c278, the id the Log line and PR name. That record is kind precheck-fail, #5330 on 94293eaf9232, status 60734594118 (06:26Z, the test named whole); the same sha passed at 06:51Z and #5330 touches no first-prompt code, so it is the flake the event describes, dated after the gate's 2026-11-06 add. A second record (#5439, 09:49Z) agrees. origin/main still carries the gate; cadence/precheck success on the head.",
+   "by": "ao-shiftlead-protected-read-job-pr-5446",
+   "to": "merge",
+   "head": "0e7d8b4a446a3cbe9ce3c0aaa8ae91c5c49c4d49",
+   "at": "2026-12-05T10:49:46Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "0e7d8b4a446a3cbe9ce3c0aaa8ae91c5c49c4d49",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
