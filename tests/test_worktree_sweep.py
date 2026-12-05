@@ -112,6 +112,7 @@ def test_a_landed_clean_old_worktree_goes_and_its_branch_stays_while_the_rest_ar
     assert "landed" in git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()  # no branch deleted
 
 
+@pytest.mark.usefixtures("git_colour")
 def test_a_branch_landed_before_main_edited_its_files_reads_since_and_one_main_reverted_is_kept(repo, tmp_path):
     since = wt_of(repo, "since")
     commit(since, "s", text="one", msg="s")
