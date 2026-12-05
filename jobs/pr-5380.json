@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5380",
+ "holder": null,
  "branch": "lift/TD-2737/until-2026-12-05",
  "pr": 5380,
- "entered_at": "2026-12-05T00:17:28Z",
+ "entered_at": "2026-12-05T00:18:42Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "462efe97b451e962ece7e3fc0a538f775ea59272",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "462efe97b451e962ece7e3fc0a538f775ea59272",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "462efe97b451e962ece7e3fc0a538f775ea59272",
    "at": "2026-12-05T00:17:28Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 462efe97b451e962ece7e3fc0a538f775ea59272 (base af4ad1fac, main's head). One file, docs/ledger/TD-2737.md: the header's 'Blocked by: until 2026-12-05' goes and the Log gains 'gate lifted: until 2026-12-05 \u2014 by kmaster; date reached'. Re-ran the check from the evidence: the commit is dated 2026-12-05 00:01 UTC, so the UTC day had come (cadence \u00a72.14); the gate was the entry's only blocker, nothing else names the entry in a Blocked by or Part of, the header stays in canonical order, the file ends in one newline, and cadence/precheck is green on this head. No held path is touched. Note for whoever picks the entry, not a finding on this lift: the date came about 20 hours after TD-2490 went live (2026-12-03 20:57 MST), so the day's journal its Done when asks for is complete only after 2026-12-04 20:57 MST.",
+   "by": "ao-shiftlead-protected-read-job-pr-5380",
+   "to": "merge",
+   "head": "462efe97b451e962ece7e3fc0a538f775ea59272",
+   "at": "2026-12-05T00:18:42Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "462efe97b451e962ece7e3fc0a538f775ea59272",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
