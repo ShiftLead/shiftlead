@@ -2,22 +2,29 @@
  "id": "TD-2809",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2809",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2809",
  "pr": 5442,
- "entered_at": "2026-12-05T09:37:57Z",
+ "entered_at": "2026-12-05T09:42:12Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "5152ceef117837f64b536e1ed23b35f1c7c56965",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T09:37:57Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5152ceef. Changes wanted: 5 findings, 2 blocking. Both blockers are statements of \"what is drawn today\", which is the entry's Done when. 1 (blocking) docs/design/4.2-state-feed.md, `unreachable` is a host's: \"Each such card is drawn dim with the pill and its host's reason on its flag line\" is false. (a) A team member's compact card (card.html's compact branch) draws no reason: r2 is compact_line + flag, and the reason is only the pill's hover. Rendered at head's code with an unreachable view whose why is \"no frame for 45 s\": compact card, reason not visible; compact_line is empty for a record with no role/claim. It also draws no \"answer it at <host>\" line, since it has no slot; and per \u00a74.5a *state icon* it has no \u2300 glyph. (b) On a full card the reason is in the slot (row 5; cards.card_slot, `host_note`), not a flag line: the card's flag is dirty/unpushed only, and cards.py sets it to \"\" for `unreachable`. (c) With a pending prompt the slot shows \"<kind>: <text> \u2014 answer it at <host>\" instead of the reason. Say full vs compact, and name the slot. 2 (blocking) \u00a74.2 \"its dot turns the `stalled?` colour while that host's own agent is down, with the down banner\", and \u00a74.5a *the bar's three groups* \"its dot the `stalled?` colour while that host's agent is down\": true only on pages with an event stream. The dot's one writer is drawDown (app.js ~3217), reached only through connectEvents (Sessions, Queue, card page, Repo, Focus). The Inbox's poll (refreshInbox, ~4673) toggles #agentdown only; Settings, Tools, Flows, Briefs never touch #hostdot; base.html renders it with no `down` class. So the Inbox and Settings show the down banner with an unchanged dot. Say which pages turn it, or call the rest not built and file it. The synopsis's \"it turns red when this machine's own agent is down\" takes the same wording. 3 docs/design/4.5-ui.md ~l.237 (screen 1) still says, unmarked and in the present tense, \"Unreachable hosts get one banner row.\" That contradicts the new \"designed, not built (TD-2972)\". Mark it or point it at \u00a74.2, and add \u00a74.5 to TD-2972's Done when. 4 \u00a74.2 banner row and TD-2972: the count is \"the page's records on that host reading `unreachable`\", drawn as \"n sessions\". agent_serve._view overlays `unreachable` on every record of a down host, exited and closed ones included (checked: last_state exited/closed both read unreachable), so a laptop with 1 live session and a dozen finished ones reads \"13 sessions\". Say whether ended records count (last_state is there to leave them out), or say that they do. 5 docs/ledger/TD-938.md Why, Location and Fix still say \u00a74.2 hollows the host chip and quote \"\u00a74.2's host chip sentence\", which this PR removes and hands to TD-938. A `ledger.py note` on TD-938 would keep Paul's round from starting on text that is gone.",
+   "by": "ao-shiftlead-first-read-td-2809",
+   "to": "design",
+   "head": "5152ceef117837f64b536e1ed23b35f1c7c56965",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T09:39:20Z",
+    "ended": "2026-12-05T09:42:12Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1902733,
+      "cache_write": 150421,
+      "input": 32,
+      "output": 12639,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1087
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T09:42:12Z"
   }
  ],
  "intent": null,
