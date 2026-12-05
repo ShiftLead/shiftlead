@@ -593,9 +593,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   **A fill's first reads are its brief and what its cause names**: the on-call template
   (`manager_on_call.md`, 1,400 words) reads `ao --skill` and its own log, and each of the four
   causes says what to read for it (a tail, a transcript, the member's record), never a section of
-  the design whole; a repo's supplement to it names reads for a reading, never for a round, and
-  shiftlead's own (`docs/briefs/manager-ao-1.md`) keeps its *first reads* — §4.2, §9's invariants,
-  the cadence skill — under the readings that need them. The standing manager's brief
+  the design whole; a repo's supplement to it names reads for a reading, never for a round, its
+  *first reads* under the readings that need them. A switched team has no manager, and this repo
+  keeps no supplement for one (§4.9d *Where a switched team's repo rules are named*, TD-2522). The standing manager's brief
   (`manager.md`, 4,200 words, reading §4.8 and §6 whole and cadence §1–§4) is `on_call: false`'s
   alone. The wind-down is rule 9's whichever shape the manager has: a manager on call that is
   closed is not live, so the reading holds without it, the home closes the members and writes the

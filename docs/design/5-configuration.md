@@ -231,6 +231,7 @@ roles:                                # §4.8 presets; every key optional, built
             review: {reader: techlead}}   # §4.9b *The reader*: its PRs wait for the techlead; `held:` defaults to every PR
   hunter: {brief: docs/briefs/hunter.md, icon: search}   # icon: §4.8, one name from the fixed set
   manager: {brief: docs/briefs/manager.md, grants: [control]}
+  techlead: {primer: docs/briefs/techlead-context.md}   # §4.9d: the built-in tech lead's first read (TD-2522's build)
   plain: {prompts: [{label: review PR, text: "Review the PR I name next as the cadence says, then report."},
                     {label: sweep, text: /stranded-work},
                     {label: waiting on me, text: "What is waiting on me across this repo's board and my inbox?"}]}   # prompts: §4.8, the chips beside Send (TD-161)
