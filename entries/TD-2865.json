@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2865",
+ "holder": null,
  "branch": "build-td-2865",
  "pr": 5448,
  "entered_at": "2026-12-05T11:14:45Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "fca8c50e2f5d144a8a26eeca8c1e0091c5092c0f",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "fca8c50e2f5d144a8a26eeca8c1e0091c5092c0f",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T11:14:45Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5448 at fca8c50e2: ready. BACKUP_MEMBERS gains flows, roles, briefs, repos.txt, switch-over/answers.yml and host.json, each path the one the code writes (briefs.py, hosts.py, switchover.py, paths.host_file); backup_store is unchanged and already takes regular files only under home-relative names, so a node's env, journal.json and before/ stay out. TRACKED_DIRS gains briefs, and _let_in adds the two ignore lines on an older tree's next commit. All seven designed-not-built marks and Restoring's 'once TD-2865 is built' are out, the older-tarball sentence stays, and the dated facts are in docs/history/TD-2865.md by section. Each of the three new tests fails without the change. No control, UI, primer or sessionorc-import change. cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-protected-read-td-2865",
+   "to": "merge",
+   "head": "fca8c50e2f5d144a8a26eeca8c1e0091c5092c0f",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2865",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T11:15:34Z",
+    "ended": "2026-12-05T11:17:22Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 923949,
+      "cache_write": 128026,
+      "input": 18,
+      "output": 5541,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0687
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T11:17:22Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2865": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "fca8c50e2f5d144a8a26eeca8c1e0091c5092c0f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
