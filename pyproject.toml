@@ -78,7 +78,8 @@ test-fast = "pytest -q -m unit"
 # the tests that read this checkout's docs/ (TD-1483): what docs/cadence.toml's [precheck-paths] runs for a
 # docs-only PR. Found by an audit hook over the whole suite (every open, listdir and stat under docs/, 2026-11-07),
 # plus test_ledger*, test_design_doc* and test_help*, and the thirteen a second audit found (TD-2667, 2026-12-04). A test
-# that reads docs/ joins this list; tests/test_docs_list.py fails one that names docs/ and is neither here nor excused.
+# that reads docs/ joins this list; tests/test_docs_list.py fails one whose text shows it may (a docs path a glob
+# could match, beside a way to the checkout) and is neither here nor excused. A read through src/ alone it cannot see.
 test-docs = { cmd = ["pytest", "-q", "-n", "8",
     "tests/test_adapter_contract_doc.py",
     "tests/test_board.py",

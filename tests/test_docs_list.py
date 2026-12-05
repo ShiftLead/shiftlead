@@ -4,9 +4,13 @@
 matches its docs globs, so a test that reads such a file and is not in `pyproject.toml`'s list lets a docs-only pull
 request that breaks it pass its check; only main's own precheck would then find it, and that holds a promote. The list
 was built from an audit hook over the whole suite (every open and listdir under docs/); this test keeps it from
-drifting, by reading each test file's text: one that imports `design_doc`, or joins `docs` to a path built from a
-`__file__`, is either listed or excused below with its reason. It reads text, so a test that reaches docs/ through
-code under src/ is not seen here: the audit is how such a test is found, and it joins the list by hand."""
+drifting, by reading each test file's text (`reads_docs`): one that imports `design_doc` or a conftest helper that reads
+the checkout's docs, or that has a way to the checkout and names a docs path a glob could match, is either listed or
+excused below with its reason. It reads text, so it errs towards flagging: a file whose `__file__` reaches only src/
+and whose docs paths are a scratch repo's is flagged and excused. What it cannot see is a test that reaches docs/
+through code under src/ alone, or through a path it builds with no docs literal: the audit is how such a test is found,
+and it joins the list by hand (`test_ledger_layout.py`, `test_ledgerboard_fixtures.py`, `test_repo_adopt.py` and
+`test_worktree_reap.py` are listed that way)."""
 
 from __future__ import annotations
 
@@ -17,15 +21,33 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+_SCRATCH = "its own checkout path reaches only {}; every docs path it names is a scratch repo's or a string under test"
+
 # A test file this check flags that reads no file the docs globs match, each with why.
 EXCUSED = {
+    "tests/test_board_edit.py": _SCRATCH.format("src/shiftlead/briefs/"),
+    "tests/test_cadence_pin.py": _SCRATCH.format("pyproject.toml, and a shim's own directory"),
+    "tests/test_design_prep.py": _SCRATCH.format("scripts/design_prep.py"),
+    "tests/test_design_replay.py": _SCRATCH.format("scripts/design_replay.py"),
     "tests/test_docs_list.py": "reads docs/cadence.toml, which no docs glob matches, and holds docs paths as samples",
-    "tests/test_feedback.py": "asks only that docs/feedback.md does not exist, a path no docs glob matches",
+    "tests/test_gate_pair.py": _SCRATCH.format("scripts/"),
     "tests/test_judge.py": "reads docs/judgment/, and docs at each case's pinned commit, never the checkout's",
-    "tests/test_precheck_dir_age.py": "reads docs/cadence.toml, which no docs glob matches",
-    "tests/test_precheck_sync_tmpdir.py": "reads docs/cadence.toml, which no docs glob matches",
-    "tests/test_suite_slots.py": "reads docs/cadence.toml, which no docs glob matches",
+    "tests/test_ledger_lift_press.py": _SCRATCH.format("scripts/"),
+    "tests/test_pinned_cures.py": _SCRATCH.format("tests/fixtures/shims/"),
+    "tests/test_queue_covers_once.py": _SCRATCH.format("src/shiftlead/ui/static/"),
+    "tests/test_seams.py": _SCRATCH.format("tests/, for an import"),
+    "tests/test_seat_run.py": _SCRATCH.format("scripts/seat_run.py"),
+    "tests/test_stage_end.py": _SCRATCH.format("pyproject.toml"),
+    "tests/test_sync_step5.py": _SCRATCH.format("the pinned agent-cadence tree, through docs/cadence.toml"),
+    "tests/test_ui_editor_links.py": _SCRATCH.format("src/shiftlead/ui/templates/"),
+    "tests/test_ui_form_answers.py": _SCRATCH.format("src/shiftlead/ui/"),
+    "tests/test_ui_orphaned.py": _SCRATCH.format("src/shiftlead/ui/static/"),
+    "tests/test_ui_settings.py": _SCRATCH.format("src/shiftlead/ui/"),
+    "tests/test_ui_teams.py": _SCRATCH.format("src/shiftlead/ui/static/"),
 }
+
+# conftest helpers that read this checkout's docs/ with no docs literal in the test that calls them.
+DOCS_HELPERS = {"repo_ledger": "reads docs/ledger/ through ledger.read_pair"}
 
 
 def _listed() -> list[str]:
@@ -38,21 +60,47 @@ def _globs() -> list[str]:
     return [g for key in table for g in key.split()]
 
 
-_DOCS = re.compile(r"""[fr]?["']docs(/|["'])""")
+_STR = r"""[fbr]{0,2}(?:"[^"\n]*"|'[^'\n]*')"""
+# a docs path literal, `"docs"` or `"docs/…"`, with the string pieces joined after it by `/` or `,` (a join over
+# lines, `joinpath("docs", …)`, `os.path.join(ROOT, "docs", …)`)
+_PATH = re.compile(rf"""[fbr]{{0,2}}(["'])(docs(?:/[^"'\n]*)?)\1((?:\s*[/,]\s*{_STR})*)""")
+# a way to the checkout: its own `__file__` (not a module's), a constant from conftest, or a path relative to the
+# working directory, which pytest runs from the checkout
+_ROOTED = re.compile(
+    r"""(?<![.\w])__file__|^\s*from\s+\.?conftest\s+import\s+[^\n]*\b[A-Z][A-Z_]+\b|\b(?:Path|PurePath|open)\(\s*[fr]?["']docs""",
+    re.M,
+)
+_CONFTEST = re.compile(r"^\s*from\s+\.?conftest\s+import\s+(\([^)]*\)|[^\n]*)", re.M)
 
 
-def reads_docs(text: str) -> bool:
-    """Whether a test file's text reads the checkout's docs/: it imports `design_doc`, or a line joins a `docs` string
-    to `__file__`, or to a name assigned from an expression holding `__file__` (`ROOT = Path(__file__).parents[1]`)."""
+def docs_paths(text: str) -> set[str]:
+    """Each docs path a file's text names, its join's pieces added and an f-string's fields read as `*`."""
+    out = set()
+    for m in _PATH.finditer(text):
+        path = m.group(2)
+        for piece in re.findall(_STR, m.group(3)):
+            path += "/" + re.sub(r"^[fbr]{0,2}.|.$", "", piece)
+        out.add(re.sub(r"\{[^}]*\}", "*", path).rstrip("/"))
+    return out
+
+
+def under_a_glob(path: str, globs: list[str]) -> bool:
+    """Whether a docs glob could match the path or a file under it (`docs` and `docs/briefs` are such directories)."""
+    return any(
+        fnmatch.fnmatchcase(path, g) or fnmatch.fnmatchcase(g, path) or fnmatch.fnmatchcase(g, path + "/*")
+        for g in globs
+    )
+
+
+def reads_docs(text: str, globs: list[str] | None = None) -> bool:
+    """Whether a test file's text may read the checkout's docs/ under a docs glob: it imports `design_doc`, or a
+    conftest helper of DOCS_HELPERS, or it has a way to the checkout and names a docs path a glob could match."""
+    globs = _globs() if globs is None else globs
     if re.search(r"^\s*(from|import)\s+design_doc\b", text, re.M):
         return True
-    names = set(re.findall(r"\b(\w+)\s*=\s*[^\n]*__file__", text))
-    for line in text.splitlines():
-        if not _DOCS.search(line):
-            continue
-        if "__file__" in line or any(re.search(rf"\b{re.escape(n)}\s*/\s*[fr]?[\"']docs", line) for n in names):
-            return True
-    return False
+    if any(set(DOCS_HELPERS) & set(re.findall(r"\w+", m.group(1))) for m in _CONFTEST.finditer(text)):
+        return True
+    return bool(_ROOTED.search(text)) and any(under_a_glob(p, globs) for p in docs_paths(text))
 
 
 def test_every_docs_reader_is_listed_or_excused():
@@ -88,10 +136,48 @@ def test_the_synopses_are_a_docs_glob_and_their_test_is_listed():
     assert "tests/test_synopses.py" in _listed()
 
 
+def test_the_helpers_are_conftests():
+    text = (ROOT / "tests" / "conftest.py").read_text(encoding="utf-8")
+    assert all(re.search(rf"^def {h}\(", text, re.M) for h in DOCS_HELPERS)
+
+
+def test_the_files_the_review_named_are_flagged():
+    """TD-2667's review: the first check missed these four, each of which reads a file a docs glob matches."""
+    for name in ("test_filing_orders.py", "test_permit_wording.py", "test_ledger_derived.py", "test_repo_facts.py"):
+        assert reads_docs((ROOT / "tests" / name).read_text(encoding="utf-8")), name
+
+
+SEES = {
+    "design_doc": "from design_doc import section\n",
+    "inline": 'x = (Path(__file__).parents[1] / "docs/design/4.8.md").read_text()\n',
+    "segments": 'ROOT = Path(__file__).resolve().parents[1]\nTEXTS = (ROOT / "docs" / "briefs").glob("*.md")\n',
+    "f-string": 'top = Path(__file__).parents[1]\np = top / f"docs/briefs/{b}.md"\n',
+    # test_filing_orders.py: the paths gathered in a list, joined later
+    "a list": 'root = Path(__file__).parents[1]\nbriefs += [f"docs/briefs/{b}.md" for b in names]\n'
+    "for b in briefs:\n    (root / b).read_text()\n",
+    # test_permit_wording.py: a loop over relative paths
+    "a loop": 'ROOT = Path(__file__).parents[1]\nfor rel in ("src/x.md", "docs/briefs/techlead-context.md"):\n'
+    "    (ROOT / rel).read_text()\n",
+    "joinpath": 'REPO = Path(__file__).parents[1]\nREPO.joinpath("docs", "design.md").read_text()\n',
+    "annotated": 'ROOT: Path = Path(__file__).parents[1]\n(ROOT / "docs/glossary.md").read_text()\n',
+    "os.path": "ROOT = os.path.dirname(os.path.dirname(__file__))\n"
+    'open(os.path.join(ROOT, "docs", "ledger", "TD-1.md"))\n',
+    "over lines": 'ROOT = Path(__file__).parents[1]\nx = (\n    ROOT\n    / "docs"\n'
+    '    / "decisions"\n).glob("*.md")\n',
+    "the cwd": 'text = Path("docs/briefs/x.md").read_text()\n',
+    "conftest's root": 'from conftest import ROOT, wait_for\n(ROOT / "docs" / "history").iterdir()\n',
+    "conftest's helper": "from conftest import (\n    park_ticks,\n    repo_ledger,\n)\nledger, _ = repo_ledger()\n",
+}
+
+MISSES = {
+    "a scratch repo": '(tmp_path / "docs" / "ledger").mkdir(parents=True)\n',
+    "no docs read": 'ROOT = Path(__file__).parent\nsrc = ROOT / "src"\nrel = "docs/cadence.toml"\n',
+    "a module's file": '(Path(ui.__file__).parent / "static").glob("*")\n(tmp / "docs/ledger").mkdir()\n',
+    "no glob": 'ROOT = Path(__file__).parents[1]\n(ROOT / "docs" / "judgment" / "x.md").read_text()\n',
+}
+
+
 def test_the_check_sees_each_way_a_test_reads_docs():
-    assert reads_docs("from design_doc import section\n")
-    assert reads_docs('x = (Path(__file__).parents[1] / "docs/design/4.8.md").read_text()\n')
-    assert reads_docs('ROOT = Path(__file__).resolve().parents[1]\nTEXTS = (ROOT / "docs" / "briefs").glob("*.md")\n')
-    assert reads_docs('top = Path(__file__).parents[1]\np = top / f"docs/briefs/{b}.md"\n')
-    assert not reads_docs('(tmp_path / "docs" / "ledger").mkdir(parents=True)\n')
-    assert not reads_docs('ROOT = Path(__file__).parent\nsrc = ROOT / "src"\nrel = "docs/ledger"\n')
+    globs = _globs()
+    assert not [k for k, text in SEES.items() if not reads_docs(text, globs)]
+    assert not [k for k, text in MISSES.items() if reads_docs(text, globs)]
