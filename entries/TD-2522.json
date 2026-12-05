@@ -2,17 +2,18 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2522",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-05T05:30:05Z",
+ "entered_at": "2026-12-05T05:35:43Z",
  "counts": {
   "design:work-pushed": 9,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "01351d9556742158635a722a90b78c7483709e9d",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "01351d9556742158635a722a90b78c7483709e9d",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -1058,6 +1064,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T05:30:05Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5081 at 01351d955. Ready. Read the whole diff against the code on main: the roles each launch resolves (stage_start.ROLE_OF, stage_job_start, stage_audit_start), the refusal of an unknown role key, which copy of a brief a launch and a fill read (brief.read), work_settles, _answer_orphan_one and _board_root, _asker_gone and its callers, _take_records and _take_supersession, stage_fetch.stranded and open_asks, stage_read._lapsed and _idle_for, _close_entry's stamps, LAUNCH_KEYS and IDENTITY, inbox_hand, stage_end._check_pushed, and the promote/live tag and event-check form TD-2532 uses. Each claim holds. 2 findings, neither blocking. F1 (new): TD-2531 step 6 moves docs/briefs/director.md to docs/briefs/archive/, while the open build TD-2837 (part of the merged TD-2648) deletes the same file and says it is not to be archived, since an archived copy would still describe a second director; its step 2 also edits the README paragraph TD-2531 step 7 removes. Whichever build lands second meets a file that is not where its entry says, and if TD-2531 lands first the archive holds what TD-2837 ruled out. Drop director.md from TD-2531 step 6 (leave it to TD-2837, or delete it there if still present) or note the order on both. F2 (the first read's F1, checked and agreed): mail.orphan_standing names the board from the last part of orphaned.repo, which for a node's asker is a path on the node, and TD-2562 step 7 changes the standing only for a build stage's look. So a node asker's row says the answer is written on a board named after the node's directory, which is wrong where the home's checkout has another name and is then refused where the home has none; the refusal is drawn on the row, so nothing is lost. Have step 7 name the board as step 5 does, and say the no-checkout standing; the synopsis's line that the answer is refused there omits that Works on a builder's look still closes. The first read's F2 (a node report between a resume's create and its supersedes) I did not re-check and do not count.",
+   "by": "ao-shiftlead-second-read-td-2522",
+   "to": "fact-check",
+   "head": "01351d9556742158635a722a90b78c7483709e9d",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T05:31:04Z",
+    "ended": "2026-12-05T05:35:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3086797,
+      "cache_write": 163068,
+      "input": 46,
+      "output": 15960,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.8315
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T05:35:43Z"
   }
  ],
  "intent": null,
