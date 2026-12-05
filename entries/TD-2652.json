@@ -2,22 +2,29 @@
  "id": "TD-2652",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2652",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2652",
  "pr": 5386,
- "entered_at": "2026-12-05T00:57:30Z",
+ "entered_at": "2026-12-05T01:00:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bd74018d1bf5f16426b9786339808324b70a6c93",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T00:57:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read bd74018d1. Done when met: the Hosts card draws identity through identity.mode_of, as the host agent does. tests/test_ui_settings.py 40 passed, test_ledger.py 16 passed; the new test fails against main's settings_page.py ('enforce' != 'observe'). 1 non-blocking finding, pre-existing and outside this diff: an unquoted 'identity: off' in hosts.yml loads as YAML False, hosts.py's str(data.get('identity') or '') makes it unset, so the host runs observe, not off (the card now truthfully shows observe, unmarked as default). Worth its own ledger entry.",
+   "by": "ao-shiftlead-review-td-2652",
+   "to": "protected-read",
+   "head": "bd74018d1bf5f16426b9786339808324b70a6c93",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2652",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T00:58:45Z",
+    "ended": "2026-12-05T01:00:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 205050,
+      "cache_write": 50728,
+      "input": 8,
+      "output": 3240,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2763
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T01:00:39Z"
   }
  ],
  "intent": null,
