@@ -2,20 +2,20 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2662",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-05T07:16:13Z",
+ "entered_at": "2026-12-05T07:20:06Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:ship": 2,
+  "first-read:ship": 3,
   "second-read:changes-wanted": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5ae38ffb23ebc0883e205a12768a331e3016c3d8",
+   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "022948679672a9c7904358052801a64adb310651",
@@ -823,6 +823,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:16:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready, read at 3def0a8e: the Done when is met, and the previous read's F1-F3 are answered. One non-blocking finding. F1: \u00a74.4a 'When the home is lost' says no replica holds 'what the person wrote at the home \u2014 the org's files\u2026' and that these 'come back from the nightly backup alone'. For settings.yml that is not so: every linked node holds a replica of it (\u00a74.4a Settings, replicated; agent_remote._push_settings). The first dial after a restore also overwrites that newer replica with the tarball's older file, so a person who wanted it must copy it off the node before starting the home, and Restoring does not say so. The person's own git remote of the tracked files is a second source the word 'alone' leaves out. Fix: except settings.yml's node replica (copy it before the home starts) and the person's remote.",
+   "by": "ao-shiftlead-first-read-td-2662",
+   "to": "second-read",
+   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:17:12Z",
+    "ended": "2026-12-05T07:20:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1250235,
+      "cache_write": 121615,
+      "input": 26,
+      "output": 15283,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8894
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 166,
+      "output": 81680,
+      "cache_read": 8777568,
+      "cache_write": 768505,
+      "turns": 83,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.6467
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:20:06Z"
   }
  ],
  "intent": null,
