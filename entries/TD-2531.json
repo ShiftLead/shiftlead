@@ -2,18 +2,19 @@
  "id": "TD-2531",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2531",
+ "stage": "build",
+ "holder": null,
  "branch": "td2531-role-briefs",
  "pr": 5439,
- "entered_at": "2026-12-05T10:08:46Z",
+ "entered_at": "2026-12-05T10:14:16Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "f5897cb0cfa7b21161dabbfede2d906471e417f2",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f5897cb0cfa7b21161dabbfede2d906471e417f2",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T10:08:46Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f5897cb0cfa7: changes wanted, 6 findings, 1 blocking. What holds: each role's file is named and reaches its session (stage_start, stage_audit_start and stage_job_start resolve the role and fill its brief); the audit lanes, the state-branch path audits/ao-grind/<audit>.json and its \"base\" and \"offers\" fields are as auditor.md says; the archived files are named by no live code or brief; precheck is green at this head. The pull request still conflicts with main (docs/ledger/TD-2871.md), so it needs a rebase whatever this verdict. 1 (blocking). docs/briefs/auditor.md, Which pull requests your run counts: \"take the newest base that differs from yours\" skips every pull request of a run that was lost twice. A rest (stage_audit.rested) rewrites the record's base to main's head at the second loss with outcome lost, and no session read that range. It happened on 2026-12-04 in tests-audit's record (state commit d6935b09d): the run told d22f6ba051ca was lost twice and the base became 2f51ad3f6c24; by the rule the next run, told ab9e564eda2a, counts 2f51ad3..ab9e564 (35 commits) and the 59 commits of 10dbcbc3..2f51ad3 are never audited. Fix: the previous base is the base of the newest earlier run whose \"ended\" outcome is findings-filed or nothing-found (git log -p shows each), never a base written with outcome lost. 2. Same sentence: on the tests audit's hours clock a run that starts with main unmoved is told the previous run's base (a start always writes main's head), so \"differs from yours\" steps back one run and audits the previous range again in place of counting none. The fix for 1 should cover it: a told base equal to the last read run's base counts nothing. 3. docs/briefs/README.md hand launch: ao new ... --role grinder with no --lane takes the preset's lane, free-pick (cli.py: lane = args.lane or role.lane; repoconfig grinder lane free-pick), while builder.md With no stage held says \"you build the entry you were given\". Add --lane TD-n to the command. 4. docs/briefs/reviewer.md makes docs/design/4.5a-controls.md a first read of every review session. The file is 514,720 bytes, most of a context bound, and the entry's item 3 asks for no first reads. Say to grep it for the controls the diff touches. 5. The README rewrite removes the opening note TD-2682 is about and the --prompt launch TD-2777 is about, and makes TD-2777's Fix false where it says .shiftlead.yml gives grinder no brief. Neither open entry is noted or archived, though six others were noted. 6. tests/test_briefs_named.py: the assert that the primer is in sent \"because the designer's brief names it\" passes with designer-ao-1.md no longer naming it, since reviewer.md holds the same path as a file to update. sent counts any mention by any named brief, not an instruction to read.",
+   "by": "ao-shiftlead-protected-read-td-2531",
+   "to": "build",
+   "head": "f5897cb0cfa7b21161dabbfede2d906471e417f2",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2531",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T10:09:51Z",
+    "ended": "2026-12-05T10:14:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2229998,
+      "cache_write": 168104,
+      "input": 32,
+      "output": 13332,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5865
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T10:14:16Z"
   }
  ],
  "intent": null,
