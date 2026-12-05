@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Design": "design",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "a96821829ed5",
+  "ask": "Design ended as other, what next?",
+  "context": "TD-2592's design is already written and merged (#5121, Paul's Go 2026-12-02, rounds converged READY); its five builds TD-2541, TD-2594, TD-2595, TD-2596, TD-2597 are all merged and archived on main (last #5355). Nothing is left to design. The entry should have archived with its last build (design \u00a74.9c) but #5355 left it open: it wants 'ledger.py archive TD-2592' in a small PR, not a design stage. The follow-up gap is filed separately as TD-2605 (pickable).",
+  "answers": {
+   "Back to Design \u2014 a session takes it back to this stage": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-05T00:28:05Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -43,18 +56,7 @@
    "at": "2026-12-05T00:28:05Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Design ended as other, what next?",
-  "context": "TD-2592's design is already written and merged (#5121, Paul's Go 2026-12-02, rounds converged READY); its five builds TD-2541, TD-2594, TD-2595, TD-2596, TD-2597 are all merged and archived on main (last #5355). Nothing is left to design. The entry should have archived with its last build (design \u00a74.9c) but #5355 left it open: it wants 'ledger.py archive TD-2592' in a small PR, not a design stage. The follow-up gap is filed separately as TD-2605 (pickable).",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-05T00:28:05Z",
-  "nonce": "a96821829ed5",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2592": {}
