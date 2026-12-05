@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2662",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
  "entered_at": "2026-12-05T08:02:05Z",
@@ -16,7 +16,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
+   "head": "fc125e07ff7e320499aa0961a027fa97a5208548",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -1137,6 +1137,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T08:02:05Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready at fc125e07f: the Done when is met by the design (merges clean with origin/main 1a19f4109). 6 findings, none blocking, all wording TD-2865 can carry. Confirmed against code, from the earlier read: (1) 4.4a Restoring gives only a whole-store restore; say one file may be taken alone (tar -xzf <tarball> <path>) and that the home's local git history is a source for tracked files. (2) a node's settings.yml copied back 'where it is the newer' restores the damage if the damage was a Save, which set_settings pushes to linked nodes. (3) a closed record older than CLOSED_KEEP is forgotten on the first tick and its pane adopted in the same pass (agent_tick._reconcile), so 'adopts no pane under it' holds only within the day. (4) ended_runs is written only as a run ends (_end_run), so spans since the tarball are not noted again. New: (5) 4.4a: the sentence 'A node's store is a replica and takes none.' now trails the team Start/Wind down text, so 'takes none' has no antecedent; move it back after the backup's description. (6) 4.4a Restoring says a node record replaced under the same id since the tarball is taken whole, but supersedes is written only where the node still held the earlier record (agent.py create, isinstance(holder, Session)). Where the node had forgotten or removed it first, the new run has none, _take_supersession returns False, and with the same kind, adapter and dir apply_node lays only node-owned fields on the tarball's old record, whose controllers, run_until and the rest the intent push then writes onto the live session; say so and what the person does.",
+   "by": "ao-shiftlead-fact-check-td-2662",
+   "to": "merge",
+   "head": "fc125e07ff7e320499aa0961a027fa97a5208548",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T08:03:03Z",
+    "ended": "2026-12-05T08:05:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1394419,
+      "cache_write": 130913,
+      "input": 28,
+      "output": 15554,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9581
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 58,
+      "output": 24917,
+      "cache_read": 2992351,
+      "cache_write": 252827,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8591
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T08:05:45Z"
   }
  ],
  "intent": null,
@@ -1197,6 +1250,10 @@
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "fc125e07ff7e320499aa0961a027fa97a5208548",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
