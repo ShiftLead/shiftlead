@@ -2,22 +2,29 @@
  "id": "TD-2667",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2667",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2667",
  "pr": 5390,
- "entered_at": "2026-12-05T01:55:56Z",
+ "entered_at": "2026-12-05T02:25:34Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8f61ee9e102d2b0b59004c7f4be166217eefaeff",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T01:55:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8f61ee9e102d2b0b59004c7f4be166217eefaeff. Changes wanted: 1 finding, blocking. The list itself holds up: I re-ran the whole suite in a clone under an audit hook (open/listdir/scandir, child processes and collection-time reads included) and found no unlisted test that opens or lists a file the globs match; a second run adding stat calls showed only single stats of the docs/ledger directory in unlisted files. 1 (blocking). The drift guard misses the shapes it was written for. tests/test_docs_list.py `reads_docs` flags only a `docs` string on the same line as `__file__` or `<name> / \"docs\u2026`. It returns False for four files that do read glob-matched files: tests/test_filing_orders.py (named in the entry's Why: `root = Path(__file__).parents[1]`, then `briefs += [f\"docs/briefs/{b}.md\" \u2026]` and `root / b`), tests/test_permit_wording.py (`for rel in (\u2026, \"docs/briefs/techlead-context.md\")`, then `ROOT / rel`), both among the thirteen this PR adds, and tests/test_ledger_derived.py and tests/test_repo_facts.py (neither has such a line; ledger_derived imports `repo_ledger` from conftest). Drop any of them from test-docs and the guard stays green; a new test of the same shape goes unlisted. It also returns False for `REPO.joinpath(\"docs\", \u2026)`, `ROOT: Path = \u2026` then `ROOT / \"docs/\u2026\"`, `os.path.join(ROOT, \"docs\", \u2026)`, a parenthesised multi-line join, `Path(\"docs/briefs/x.md\")` and a ROOT imported from conftest. The entry's Fix asks for a test that fails when a file that names docs/ or imports design_doc is neither listed nor excused. The text claims more than the code does: design \u00a76 (\"so the narrow green still covers every test of the docs a PR changes\"), docs/history/TD-2667.md and the pyproject.toml comment (\"fails one that names docs/ and is neither here nor excused\"); the test's docstring owns up only to reads through code under src/. Wanted: widen the detection (e.g. any `docs/\u2026` path literal, or `\"docs\"` segment, in a file that gets a checkout root from `__file__` or conftest, with false hits excused), add the filing_orders and permit_wording shapes to the sample test, and word design, history and comment to what it really catches.",
+   "by": "ao-shiftlead-review-td-2667",
+   "to": "build",
+   "head": "8f61ee9e102d2b0b59004c7f4be166217eefaeff",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2667",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T01:57:04Z",
+    "ended": "2026-12-05T02:25:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1684587,
+      "cache_write": 98212,
+      "input": 40,
+      "output": 13423,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8641
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T02:25:34Z"
   }
  ],
  "intent": null,
