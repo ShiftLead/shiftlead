@@ -2,17 +2,18 @@
  "id": "TD-2886",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2886",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2886",
  "pr": 5438,
- "entered_at": "2026-12-05T10:41:28Z",
+ "entered_at": "2026-12-05T10:48:21Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "6dc6dc8f85bf41ea47d66015679e3a11c0d71384",
+   "head": "14b23242db12df91da3c84152d2b72fb6ca26bbe",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T10:41:28Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #5438 at 14b23242d: ready. The room test, slot and promise, the link's room, the NoRoom path, the four sweeps and the carried Room match the entry; 426 tests of the room, link and stage files pass in a clone. Two non-blocking findings, both in RepoPass.settled (read by TD-2887, not built yet), both reproduced by a probe. (1) stage_tick._audits marks audits:<team> visited for every started team with a Room, though a team whose flow is unreadable and has no good copy is absent from docs, so audit_pass sweeps none of its audits: the pass returns unread=(t) and settled=(audits:t), against \u00a74.9 'ends no wait it did not see'. Fix: visit only teams also in docs. (2) stage_job_tick.run empties the unheld-pull-requests objects when held_read is None (a node with a checkout unread), yet accounts settles jobs:unheld-pull-requests, so a held pull request job, which has no record and so no step, drops as settled without being read. The code follows \u00a74.9's 'rows read' wording here; fix by not settling that seat's scope when held is None, or say in the design that it settles.",
+   "by": "ao-shiftlead-review-td-2886",
+   "to": "protected-read",
+   "head": "14b23242db12df91da3c84152d2b72fb6ca26bbe",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2886",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T10:41:48Z",
+    "ended": "2026-12-05T10:48:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2309594,
+      "cache_write": 174211,
+      "input": 34,
+      "output": 20610,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.365
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 24335,
+      "cache_read": 2195044,
+      "cache_write": 202555,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4926
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T10:48:21Z"
   }
  ],
  "intent": null,
