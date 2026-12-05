@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5376",
+ "holder": null,
  "branch": "design-td-2513",
  "pr": 5376,
- "entered_at": "2026-12-05T05:31:36Z",
+ "entered_at": "2026-12-05T05:36:23Z",
  "counts": {
   "build:work-pushed": 4,
   "review:changes-wanted": 3,
   "review:ship": 1
  },
  "moves": 8,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "0ddc12885dd508856987df1da091fc76dc867073",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0ddc12885dd508856987df1da091fc76dc867073",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -98,7 +103,21 @@
    "to": "protected-read",
    "head": "0ddc12885dd508856987df1da091fc76dc867073",
    "at": "2026-12-05T05:31:36Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5376 at 0ddc12885: ready. 6 findings, none blocking. Read by refs against TD-2513's Done when, \u00a76, scripts/smoke.py, promote.py (start, fail, _judge_smoke, _smoke_failed, _concluded, the wrapper), cli.py's service status, client.py and service.py's units; no code run. The PR touches no held path (docs only). What I checked and found true: run is one shell line with no set -e, so ';' goes on past --before and an older smoke.py refuses the flag with exit 2; the tree is dropped and made anew at every start; a rollback's hold is written before its smoke, so a 75 stands beside it; fail() gives the blocks the text names; ao service status exits 0 with build null when the agent is down, and its 120 s call bound is past AO_BOUND; 340 s and 435 s are right; the units are Restart=on-failure. New: 1. A host that answers no page cannot pass. Five pages at load, pause, retry and second load are 375 s in the HTTP half, and the browser half's loads of the same pages with the port wait and the build read run past DEADLINE's 480 s, so the result is 75, a failure standing, not the synopsis's 'promoted, the check passed' nor TD-2919's Done when 'the smoke passes and tells it'. On 2026-12-04's host that is the likely outcome. Say that a pass needs the slow pages to be few, and that a wholly slow host reads could not judge. The Review stage's five stand at this head, each checked: 2. _said's 200-character cap cuts the host's load off the failure line; raise it in TD-2918 or put the load first. 3. With auto on, the next merge's start clears a could-not-judge failure and its --before reads the unjudged build, so 'waits for you' is not always so. 4. The browser half has no reading of its own, so 'rules out rolling back for slowness the old build also had' claims more than the rule gives. 5. fetch's urlopen timeout is per socket operation, so a trickling body can run past PAGE_BOUND and DEADLINE into the SMOKE_BOUND kill; say every load is cut by the clock and test it in TD-2919. 6. The PR body still states the first head's rule and test counts.",
+   "by": "ao-shiftlead-protected-read-job-pr-5376",
+   "to": "merge",
+   "head": "0ddc12885dd508856987df1da091fc76dc867073",
+   "at": "2026-12-05T05:36:23Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "0ddc12885dd508856987df1da091fc76dc867073",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
