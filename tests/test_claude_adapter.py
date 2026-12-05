@@ -1628,3 +1628,28 @@ def test_identity_reads_the_record_a_launch_on_the_home_reads(tmp_path, monkeypa
     other = tmp_path / "other"
     other.mkdir()
     assert ad.identity(other, b"s") is None
+
+
+def test_a_folder_holding_only_an_api_key_reads_signed_in_an_account_of_its_own(tmp_path, monkeypatch):
+    """§4.2b *A login's state*: no identity and credentials that stand (an `ANTHROPIC_API_KEY` in the folder's
+    `settings.json`) draw *signed in*; the host agent's environment and an `apiKeyHelper` are not the folder's key
+    (TD-2774)."""
+    from sessionorc import logins
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "from-the-host")  # never the folder's own
+    ad = ClaudeCodeAdapter()
+    home = tmp_path / "keyed"
+    home.mkdir()
+    assert ad.credentials_ok(home) is None
+    assert logins.state(ad.identity(home, b"salt"), ad.credentials_ok(home)) == "not_signed_in"
+    for doc in ({"apiKeyHelper": "echo k"}, {"env": {"ANTHROPIC_API_KEY": "  "}}, {"env": "x"}, ["x"]):
+        (home / "settings.json").write_text(json.dumps(doc))
+        assert ad.credentials_ok(home) is None, doc
+    (home / "settings.json").write_text(json.dumps({"env": {"ANTHROPIC_API_KEY": "sk-ant-test"}}))
+    assert ad.identity(home, b"salt") is None
+    assert ad.credentials_ok(home) is True
+    assert ad.credentials_ok(profiles.Profile(name="k", config_dir=home)) is True
+    assert logins.state(ad.identity(home, b"salt"), ad.credentials_ok(home)) == "signed_in"
+    # an OAuth record, where there is one, still answers for the folder: a dead one is not covered by the key
+    (home / ".credentials.json").write_text(json.dumps({"claudeAiOauth": {"accessToken": "x", "expiresAt": 1}}))
+    assert ad.credentials_ok(home) is False
