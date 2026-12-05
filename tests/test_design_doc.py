@@ -299,7 +299,7 @@ _UNBUILT_1920 = [
     ("4.5a", "| display only (TD-1920", "TD-1951"),
     ("4.5a", "its indigo", "TD-1952"),
     ("4.5a", "a settling, claimed or waiting row, and a person's step (TD-1920", "TD-1951"),
-    ("4.5a", "a person's step, *yours to <verb>*", "TD-1951"),
+    ("4.5a", "so a card whose one item is a step draws the header's (TD-1920", "TD-1951"),
     ("glossary", "(design §4.4 *The card's status*, TD-1920", "TD-1951"),
     ("glossary", "its indigo", "TD-1952"),
 ]  # fmt: skip
@@ -329,12 +329,14 @@ def test_td_1920_passages_say_they_are_not_built(num, named, build):
 
 
 def test_td_1920_mentions_are_each_in_the_table():
-    """While a build is open, a new passage naming TD-1920 needs a row above, so it cannot read as built unmarked."""
+    """While a build is open, a new passage naming TD-1920 needs a row above, so it cannot read as built unmarked: a
+    mention counts as covered only from a row's phrase to its mark's window (60 characters past it, as the per-row
+    test reads), so an unmarked one written just after a marked one is still caught."""
     if not any((_LEDGER / f"{b}.md").exists() for _, _, b in _UNBUILT_1920):
         return  # both built: the table's rows check that the marks are gone
     loose = []
     for num, text in _td1920_texts().items():
-        spans = [(a, a + len(n) + 200) for m, n, _ in _UNBUILT_1920 if m == num and (a := text.find(n)) >= 0]
+        spans = [(a, a + len(n) + 60) for m, n, _ in _UNBUILT_1920 if m == num and (a := text.find(n)) >= 0]
         loose += [f"§{num}: …{text[max(0, t.start() - 80) : t.end()]}" for t in re.finditer(r"TD-1920\b", text)
                   if not any(a <= t.start() <= b for a, b in spans)]  # fmt: skip
     assert not loose, "a passage names TD-1920 with no row in _UNBUILT_1920:\n" + "\n".join(loose)
