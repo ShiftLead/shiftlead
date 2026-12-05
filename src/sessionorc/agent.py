@@ -44,6 +44,7 @@ from sessionorc import (
     defs,
     diskbook,
     gil,
+    heap,
     hosts,
     identity,
     ledgerboard,
@@ -5931,7 +5932,7 @@ def main(argv: list[str] | None = None) -> int:
         agent._quiet_until = time.monotonic() + agent_common.START_QUIET
         gil.share()
         ownscope.use()
-        asyncio.run(stall.watched(serve_until_signal(agent)))
+        asyncio.run(stall.watched(heap.kept(serve_until_signal(agent))))  # trimmed and read (§4.4, TD-2738)
         return 0
     if args.cmd == "rpc":
         from sessionorc.client import bridge_stdio
