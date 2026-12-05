@@ -2,17 +2,17 @@
  "id": "TD-2932",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-2932",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-2932",
  "pr": 5445,
- "entered_at": "2026-12-05T11:09:23Z",
+ "entered_at": "2026-12-05T11:38:44Z",
  "counts": {
-  "build:work-pushed": 2,
+  "build:work-pushed": 3,
   "review:changes-wanted": 2
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -238,6 +238,77 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T11:09:23Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Round-3 fixes on #5445 at 7e638276b: a flip to unattended marks only a pane tmux shows alive (every_pane, not display-message); the fake answers a dead pane's pid as real tmux does; two new tests (fake and real tmux) fail without the fix. TD-2980 carries the whole kmaster Done when (a live session's background command kept; Paul's step for an interactive pane whose name an unattended session takes at once). Precheck green.",
+   "by": "ao-shiftlead-build-td-2932",
+   "to": "review",
+   "head": "7e638276b61964b535bd761047abaa343e56f7e2",
+   "run": {
+    "session": "ao-shiftlead-build-td-2932",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T11:13:53Z",
+    "ended": "2026-12-05T11:38:44Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2723557,
+      "cache_write": 74638,
+      "input": 70,
+      "output": 15285,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4478
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 212,
+      "output": 75316,
+      "cache_read": 12223542,
+      "cache_write": 273285,
+      "turns": 102,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.1382
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 12,
+      "output": 7828,
+      "cache_read": 243786,
+      "cache_write": 67550,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3973
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T11:38:44Z"
   }
  ],
  "intent": null,
