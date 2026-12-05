@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2671",
+ "holder": null,
  "branch": "design-td-2671",
  "pr": 5391,
  "entered_at": "2026-12-05T08:24:55Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "design",
+  "count": "first-read:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "bca4c20de0f8e2869e094bb271a8187b5eb8a714",
+   "head": "6db911c21f527343c7aa43fbee13ca0900824a0d",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -356,9 +359,79 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T08:24:55Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Fourth read of #5391 at 6db911c21: changes wanted. 3 findings, 1 blocking. The earlier reads' findings are addressed. 1 (blocking). TD-2936 fix 8 misses a reader of the new by: unserved mark, the seat card's composer sentence, and it would print what the design forbids. src/shiftlead/ui/cards.py view (about l.370) overrides a seat card's read_when with mail.read_when(None, k, seat=True, held=_held_words(s, fleet)), and cards._held_words (l.262) builds held from the view's stop_held as {by, team, wound} only. With by: unserved: a tech lead's card reads 'waits in the seat's mailbox: its team <t> is stopped (at its stop time) ... filled at its next Start', though the team is started (4.9d: never a sentence that says the team was stopped). A repo's seat (sweeper, prompts seat; mark team empty, record team empty) gets None from _held_words, so its composer reads 'fills this seat: a session starts on the next tick', and stop_held_line, which returns '' when _held_words is None, draws no held line either unless special-cased. Fix 8 lists cards.stop_held_line, mail.read_when, agent_mail._held_words and unanswered, not cards._held_words; 4.10's row says held carries unserved: {repo, lack} at the home and on a node, and its older clause still says the composer sentence reads stop_held with wound. Done when tests the card's line and read_when's words but no composer sentence, so a build following it ships the false text and passes. Fix: name the composer path in 4.10 and in fix 8 (cards._held_words returns unserved: {repo, lack} from the mark, for a team-less mark too, which stop_held_line also reads), and add the composer sentence of a tech lead's and a repo seat's card to Done when. 2 (non-blocking). The held line's hover is typed in src/shiftlead/ui/templates/card.html (l.31 and l.111): '<line>: questions to it wait in its mailbox until the team's Start (design \u00a76 rule 3)'. That is false for an unserved hold, and 4.5a and fix 8 make the lack the hover. TD-2936's Location omits card.html; add it and say what the title reads. 3 (non-blocking). docs/reviews/TD-2671.md's Reach line says 'routine ... adds no new state, setting or control; the one choice, making the team at + New team with a warning'. It was written before the reads: the design now adds a stop_held by: unserved mark (with repo, lack), an unanswered stamp and a read_when key, and also chooses that a running team starts and merges nothing and that its seats are held. Rewrite the reason, and re-judge the mark (cadence 4.8: any doubt counts as far-reaching). Checked and found right: refusal words against teamrun.unserved; never unserved on a guess (seams.unserved); a node seat now found by repo name; unanswered.read/words gap now covered by fix 8; _audits' started filter and may_start gate offers and audits; job_readings already empty for unserved; new_team_form is handed the readings; the branch merges cleanly with origin/main. Docs only; I ran no tests.",
+   "by": "ao-shiftlead-first-read-td-2671",
+   "to": "person",
+   "head": "6db911c21f527343c7aa43fbee13ca0900824a0d",
+   "blocked": {
+    "to": "design",
+    "count": "first-read:changes-wanted"
+   },
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2671",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T08:25:32Z",
+    "ended": "2026-12-05T08:28:09Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1005200,
+      "cache_write": 144768,
+      "input": 20,
+      "output": 9137,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8715
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 88,
+      "output": 45489,
+      "cache_read": 4965181,
+      "cache_write": 436822,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1954
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T08:28:09Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "First read ended as changes wanted, what next?",
+  "context": "Fourth read of #5391 at 6db911c21: changes wanted. 3 findings, 1 blocking. The earlier reads' findings are addressed. 1 (blocking). TD-2936 fix 8 misses a reader of the new by: unserved mark, the seat card's composer sentence, and it would print what the design forbids. src/shiftlead/ui/cards.py view (about l.370) overrides a seat card's read_when with mail.read_when(None, k, seat=True, held=_held_words(s, fleet)), and cards._held_words (l.262) builds held from the view's stop_held as {by, team, wound} only. With by: unserved: a tech lead's card reads 'waits in the seat's mailbox: its team <t> is stopped (at its stop time) ... filled at its next Start', though the team is started (4.9d: never a sentence that says the team was stopped). A repo's seat (sweeper, prompts seat; mark team empty, record team empty) gets None from _held_words, so its composer reads 'fills this seat: a session starts on the next tick', and stop_held_line, which returns '' when _held_words is None, draws no held line either unless special-cased. Fix 8 lists cards.stop_held_line, mail.read_when, agent_mail._held_words and unanswered, not cards._held_words; 4.10's row says held carries unserved: {repo, lack} at the home and on a node, and its older clause still says the composer sentence reads stop_held with wound. Done when tests the card's line and read_when's words but no composer sentence, so a build following it ships the false text and passes. Fix: name the composer path in 4.10 and in fix 8 (cards._held_words returns unserved: {repo, lack} from the mark, for a team-less mark too, which stop_held_line also reads), and add the composer sentence of a tech lead's and a repo seat's card to Done when. 2 (non-blocking). The held line's hover is typed in src/shiftlead/ui/templates/card.html (l.31 and l.111): '<line>: questions to it wait in its mailbox until the team's Start (design \u00a76 rule 3)'. That is false for an unserved hold, and 4.5a and fix 8 make the lack the hover. TD-2936's Location omits card.html; add it and say what the title reads. 3 (non-blocking). docs/reviews/TD-2671.md's Reach line says 'routine ... adds no new state, setting or control; the one choice, making the team at + New team with a warning'. It was written before the reads: the design now adds a stop_held by: unserved mark (with repo, lack), an unanswered stamp and a read_when key, and also chooses that a running team starts and merges nothing and that its seats are held. Rewrite the reason, and re-judge the mark (cadence 4.8: any doubt counts as far-reaching). Checked and found right: refusal words against teamrun.unserved; never unserved on a guess (seams.unserved); a node seat now found by repo name; unanswered.read/words gap now covered by fix 8; _audits' started filter and may_start gate offers and audits; job_readings already empty for unserved; new_team_form is handed the readings; the branch merges cleanly with origin/main. Docs only; I ran no tests.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-05T08:28:09Z",
+  "nonce": "a15f24049adf",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2671": {
