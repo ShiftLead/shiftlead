@@ -16,8 +16,8 @@ from sessionorc import mail
 
 pytestmark = [pytest.mark.unit, pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")]
 
-QUESTION = "Should the release wait for the fix?"
-CONTEXT = "The fix is small and lands today."
+QUESTION = "Should the lead's release wait for the fix?"  # an apostrophe in each, as plain English has
+CONTEXT = "The fix isn't small, but it lands today."
 FILL = {
     "<id>": "m-1",
     "<label> — <who does what>": "Wait — a session holds the release until the fix lands",
