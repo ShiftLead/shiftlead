@@ -393,6 +393,17 @@ def answer_mark(label: str) -> tuple[str, bool]:
     return (bare, True) if bare != label.strip() and bare else (label, False)
 
 
+WORKS = "works"  # a look's answer that closes it (§3.5 *the fixed pair*; §4.10 *A build stage's look is read by a job*)
+
+
+def is_works(text: Any) -> bool:
+    """Whether an answer's label is *Works* (design §4.10 *A build stage's look is read by a job*, TD-2562): a suggested
+    answer, the default **Go with it** takes, or a Reply that is the one word. The label is the text before ` — `, its
+    case, a closing full stop and a `(default)` mark aside."""
+    label = answer_mark(split_answer(str(text or ""))[0])[0].strip().rstrip(".").strip()
+    return label.casefold() == WORKS
+
+
 def picks_answer(text: str, line: str) -> bool:
     """Whether a press's `text` is the stored answer `line` word for word: the whole line, as before the
     split, or the label its reader drew from it, mark and all (§4.10 *The answers' split*, TD-913)."""
@@ -1223,18 +1234,58 @@ def orphan_standing(e: Mapping[str, Any], records: Iterable[Mapping[str, Any]], 
     the press, in the board row's words — *its session was closed — grinder-ao-2 holds TD-149:
     your answer reaches it, and shiftlead's board*, or *… — nobody holds TD-180: your answer is
     written on shiftlead's board*. Display only: the home reads the leases again at the press.
-    `holders` is `[{id, name}]`, `text` the line."""
+    `holders` is `[{id, name}]`, `text` the line.
+
+    A node's asker (TD-2562) names the home's checkout of its repo, `orphaned.board`, which the person inbox's read
+    adds, never the last part of its node path; where that is "" the home holds no checkout, and the standing says so.
+    **A build stage's look** (`orphaned.build` on a look, §4.10 *A build stage's look is read by a job*) names no
+    holder: *Works* closes it, and any other answer goes on the board for a session to pick up; `build` is then True.
+    One whose entry is a live check (`orphaned.live_check`, which the person inbox's read adds) keeps the open line's
+    road and its standing (§4.10 *A live check's look keeps the road above*)."""
     o = e.get("orphaned")
     if not isinstance(o, Mapping):
         return None
     ref = str(o.get("ref") or e.get("about") or "")
     repo = str(o.get("repo") or "")
-    board = f"{repo.rstrip('/').rsplit('/', 1)[-1]}'s board" if repo else ""
+    last = repo.rstrip("/").rsplit("/", 1)[-1]
+    board = f"{last}'s board" if repo else ""
+    lacks = ""  # a node's repo the home holds no checkout of: *<repo> on <node> has no checkout on this host*
+    if "board" in o:
+        board = f"{o['board']}'s board" if o.get("board") else ""
+        if not board and repo:
+            lacks = f"{last} on {o.get('host') or 'its node'} has no checkout on this host"
+    went = f"its session {ORPHAN_HOW.get(str(o.get('how') or ''), 'is gone')}"
+    if o.get("build") and e.get("shots") and not o.get("live_check"):
+        if board:
+            text = "its session has ended: Works closes it, and any other answer goes on "
+            text += f"{board}, where a session picks it up"
+        elif lacks:
+            text = (
+                f"its session has ended: Works closes it; any other answer needs a board, and {lacks} — register one "
+                "here, or Delete declines it"
+            )
+        else:
+            text = "its session has ended: Works closes it; any other answer needs a board, and it named no repo"
+        confirm = (
+            "Go with it? Works closes it: nothing is written and nobody is told."
+            if is_works(e.get("default"))
+            else "Go with it? Its default is written on the board, where a session picks it up."
+        )
+        return {
+            "ref": ref,
+            "repo": repo,
+            "board": board,
+            "holders": [],
+            "text": text,
+            "build": True,
+            "confirm": confirm,
+        }
     held = lease_holders(ref, records, now) if ref else []
     holders = [{"id": str(r.get("id") or ""), "name": str(r.get("name") or r.get("id") or "")} for r in held]
-    went = f"its session {ORPHAN_HOW.get(str(o.get('how') or ''), 'is gone')}"
     names = ", ".join(h["name"] for h in holders)
-    if holders and board:
+    if lacks:
+        text = f"{went} — {lacks}, so there is no board for your answer: register one here, or Delete declines it"
+    elif holders and board:
         verb, whom = ("holds", "it") if len(holders) == 1 else ("hold", "them")
         text = f"{went} — {names} {verb} {ref}: your answer reaches {whom}, and {board}"
     elif board:

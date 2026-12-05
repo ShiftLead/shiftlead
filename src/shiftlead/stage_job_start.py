@@ -190,7 +190,7 @@ def launch(
         prompt_from=made,
         unlisted=unlisted,
     )
-    return StageLaunch(x, model, pick=("builtins", seat) if on_set else None, on_set=on_set)
+    return StageLaunch(x, model, pick=("builtins", seat) if on_set else None, on_set=on_set, kind="job")
 
 
 def review_name(record: Mapping[str, Any]) -> str:

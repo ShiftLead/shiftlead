@@ -819,15 +819,20 @@ LAUNCH_KEYS = (
     "lane", "role", "ledger", "team", "project", "run_until", "wrapup_prompt", "pause_prompt", "resume_prompt",
     "seat", "builtin", "review", "context_bound", "prompt_from", "start_context", "start_parts", "run_only",
     "scale",
-    "login", "seat_model", "login_list",
+    "login", "seat_model", "login_list", "stage",
 )  # fmt: skip
 
 
 def launch_params(given: dict[str, Any]) -> dict[str, Any]:
     """The create's own arguments a launch record keeps (design §6): what a replay hands to `create`
     again, taken from the call as it arrived — never the conversation (`resume`), the caller, or
-    the mail hand-over, which are the start's own and not the session's."""
-    return {k: given[k] for k in LAUNCH_KEYS if k in given and given[k] is not None}
+    the mail hand-over, which are the start's own and not the session's. `stage`, the launch's kind, is kept only
+    where one was given (TD-2562), so a session that is no stage's has none in its launch record."""
+    return {
+        k: given[k]
+        for k in LAUNCH_KEYS
+        if k in given and given[k] is not None and (k != "stage" or (given[k] and given[k] is not True))
+    }
 
 
 def _alarm_since(s: Session) -> str:

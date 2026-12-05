@@ -42,6 +42,7 @@ EXCUSED = {
     "tests/test_seat_run.py": _SCRATCH.format("scripts/seat_run.py"),
     "tests/test_stage_end.py": _SCRATCH.format("pyproject.toml"),
     "tests/test_sync_step5.py": _SCRATCH.format("the pinned agent-cadence tree, through docs/cadence.toml"),
+    "tests/test_tool_version.py": "reads no doc: it holds a look's screenshot path (docs/mockups/reviews/) as a sample",
     "tests/test_ui_editor_links.py": _SCRATCH.format("src/shiftlead/ui/templates/"),
     "tests/test_ui_form_answers.py": _SCRATCH.format("src/shiftlead/ui/"),
     "tests/test_ui_orphaned.py": _SCRATCH.format("src/shiftlead/ui/static/"),

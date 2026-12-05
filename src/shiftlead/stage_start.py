@@ -94,12 +94,15 @@ class StageLaunch:
     model: str
     pick: tuple[str, str] | None = None
     on_set: str | None = None
+    # the kind of work the launch makes a session for (§4.10 *A build stage's look is read by a job*, TD-2562): a flow
+    # stage's `does` (`build`, `design`, `review`), `job` for a job's own session, `audit` for an audit's run
+    kind: str = ""
 
     def create_params(self, controllers: list[str]) -> dict[str, Any]:
         """The `create` RPC's arguments: a team session's, supervised, so the tick's nudge and context bound reach it
-        and the home never reads it as one the person started (`by_person`); `stage`, so its create reads its tool's
-        version (§4.3, TD-2158)."""
-        return {**self.launch.create_params(controllers), "stage": True}
+        and the home never reads it as one the person started (`by_person`); `stage`, the launch's kind, which the
+        record keeps and for which its create reads its tool's version (§4.3, TD-2158, TD-2562)."""
+        return {**self.launch.create_params(controllers), "stage": self.kind or True}
 
 
 def team_started(marks: Mapping[str, Any] | None, team: str) -> bool:
@@ -276,7 +279,7 @@ def launch(
         prompt_from=made,
         unlisted=unlisted,
     )
-    return StageLaunch(x, str(stage["model"]), ("stages", key))
+    return StageLaunch(x, str(stage["model"]), ("stages", key), kind=str(kind))
 
 
 def on_login(call: Any, team: str, got: StageLaunch) -> dict[str, Any] | None:

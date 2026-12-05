@@ -50,7 +50,7 @@ from sessionorc.models import (
 )
 from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
-from shiftlead import stage_job, teamrun
+from shiftlead import stage_job, stage_seats, teamrun, teams
 
 from . import render as rendermod
 from . import uiconf
@@ -2100,6 +2100,29 @@ def look_review(e: dict[str, Any], seat: str, seat_name: str, handed: Mapping[st
     if seat:
         e["review_seat"] = seat
         e["review_name"] = seat_name or seat
+
+
+def look_seat(org: Any, team: str, fleet: Iterable[Mapping[str, Any]], here: str) -> tuple[str, str]:
+    """The seat **Send to reviewer** hands a look to, and its name (§4.5a *Inbox row: a look*, TD-292 slice 4b,
+    TD-2562): a first-shape team's techlead as this page reads it from `org.yml` (`teams.seat_id`); for a switched
+    team, which names none there, its built-in tech lead (`techlead-<team>`) from the records the page holds, as
+    `stage_seats.techlead_of` reads the graph — the one marked `builtin: techlead` for the team and superseded by
+    none. `("", "")` where there is none."""
+    t = org.teams.get(team) if team else None
+    if t is not None and t.techlead is not None:
+        seat = teams.seat_id(org, t, t.host or here, here)
+        return seat, t.techlead.name if seat else ""
+    if not team:
+        return "", ""
+    for o in fleet if isinstance(fleet, list) else ():
+        if (
+            isinstance(o, Mapping)
+            and o.get("builtin") == stage_seats.TECHLEAD
+            and o.get("team") == team
+            and not o.get("superseded_by")
+        ):
+            return str(o.get("id") or ""), str(o.get("name") or o.get("id") or "")
+    return "", ""
 
 
 def board_head(text: str) -> str:
