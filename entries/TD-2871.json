@@ -2,19 +2,20 @@
  "id": "TD-2871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2871",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2871",
  "pr": 5384,
- "entered_at": "2026-12-05T08:45:17Z",
+ "entered_at": "2026-12-05T08:50:29Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "89513ac4cf26ef38c3f6f46301f34f5612e710f4",
+   "head": "7e6a307f0af2e7b28d4562700a6cabaa8a118ce1",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -457,6 +458,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T08:45:17Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5384 at 7e6a307f: ready. Checked against rpc_create, _start, _pane_cgroup_write, rpc_kill, rpc_set_mode (the only writer of a record's unattended), identity.pane_cgroup and its sweep, tmux.list_panes, hook.placed_by_cgroup (a pane- leaf prefix, so the new name still places an orphan), tests/conftest.py (the slot take in pytest_sessionstart; a session-scoped fixture drops SHIFTLEAD_SESSION, so an inner pytest never waits on its parent's lock) and suite_slot.py's CADENCE_SUITE_SLOT. Run on tmux 3.5a on a private socket: with exit-empty off and no session, list-panes -a exits 1 (no current target) and list-sessions exits 0 with no line; with no server list-sessions exits 1; a dot or colon in a session name becomes an underscore, so the last dot of pane-<name>.<pid> always parts the pid. The text answers the entry's Done when: the lock bounds a session to one run beside its precheck, the mutation run is one clone on disk, and an unattended run's leftovers end with its pane. 4 findings, none blocking; the first three are the first read's, which this head does not yet answer and which I confirm against the code, and they should reach TD-2932 before it is built. 1. docs/glossary.md left behind still says ShiftLead names such a process and never stops it, and \u00a74.6 Told what finished sessions left running says nothing is signalled, with no pointer to \u00a74.1, which now ends an unattended run's tree. 2. <home>/pane-cgroups.json is read, changed and rewritten from two threads (the create inside _start under asyncio.to_thread, the tick and rpc_set_mode on the loop) and neither \u00a74.1 nor TD-2932 names a lock; a rename keeps the file whole but a create can put back ends true over a flip to interactive made meanwhile. 3. \u00a74.1 and TD-2932 have the flip to unattended write ends true outright; rpc_set_mode refuses only a record with no agent, so the flip should write the same expression the create and the tick use. 4. New: a flip to unattended marks the pane's whole directory, so what the person started in a worker's pane while they drove it (a take-over, then Hand back) ends with that pane later. \u00a74.1 says a session the person drives keeps its tree by invariant 5 even once its pane is gone, and the synopsis says nothing is ended for a session you drive; neither says a hand-back gives that up. Say it in \u00a74.1 and the synopsis (or keep the verdict false until the next pane, if that is what is meant).",
+   "by": "ao-shiftlead-second-read-td-2871",
+   "to": "fact-check",
+   "head": "7e6a307f0af2e7b28d4562700a6cabaa8a118ce1",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T08:45:56Z",
+    "ended": "2026-12-05T08:50:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 617493,
+      "cache_write": 96453,
+      "input": 16,
+      "output": 12939,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7306
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 26,
+      "output": 19608,
+      "cache_read": 1561707,
+      "cache_write": 152338,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.4178
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T08:50:29Z"
   }
  ],
  "intent": null,
