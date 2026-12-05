@@ -2,22 +2,29 @@
  "id": "TD-2729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2729",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2729",
  "pr": 5434,
- "entered_at": "2026-12-05T07:48:25Z",
+ "entered_at": "2026-12-05T07:52:50Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "1f178be8b99e88a9f729f65228cbe2f4755232c3",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:48:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship, read at 1f178be8: the TD-2544 passages that state unbuilt behaviour carry the mark, it matches the code (home fill adds no reserve; node pick, gate, move, over-line readings and restart check add it; no Session.login_set), and tests/test_design_doc.py + test_help.py pass (54). Two non-blocking text findings: (1) docs/history/TD-2729.md (all 8 sections) and the PR body say TD-2894 moved the Settings page's team fields so that section 4.5 no longer states the rule; the sentence was removed by TD-2551 (#5286, 218adf9b2), and the fields moved with TD-2059; TD-2894 is the settings-area look design. (2) The 4.9d mark reads 'the fill on a node, the usage gate, the move and login_set are not [built], and add the team's reserve to every record', which makes the login_set field one of the things adding a reserve.",
+   "by": "ao-shiftlead-review-td-2729",
+   "to": "protected-read",
+   "head": "1f178be8b99e88a9f729f65228cbe2f4755232c3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:50:45Z",
+    "ended": "2026-12-05T07:52:50Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 720836,
+      "cache_write": 104018,
+      "input": 18,
+      "output": 7060,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6309
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:52:50Z"
   }
  ],
  "intent": null,
