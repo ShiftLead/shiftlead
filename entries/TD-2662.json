@@ -2,20 +2,20 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2662",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-05T07:20:06Z",
+ "entered_at": "2026-12-05T07:24:00Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:ship": 3,
   "second-read:changes-wanted": 1,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "022948679672a9c7904358052801a64adb310651",
+   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -876,6 +876,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:20:06Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready, read at 3def0a8e: the Done when is met by the design (the tarball's list gains flows/, roles/, briefs/, repos.txt, switch-over/answers.yml and host.json; build TD-2865), and the claims I checked match the code: BACKUP_MEMBERS and backup_store (files by home-relative path, no directory entries, symlinks skipped), TRACKED_DIRS, INTENT_FIELDS, the tick's adopt loop (interactive, adapter shell), teamstore.mark_stopped (writes nothing on a team not started) and the schedule's test (stopped.by != until), the default tmux server, and every cited heading. Two non-blocking findings. F1 (the first read's, still standing): \u00a74.4a 'When the home is lost' says no replica holds what the person wrote at the home, 'the org's files' among it, and that these come back from the nightly backup alone. settings.yml is one of those files and every linked node holds a replica of it (\u00a74.4a Settings, replicated; agent_remote._push_settings), which the first dial after a restore overwrites with the tarball's older file; the person's own git remote is a second source. Fix: except settings.yml's node replica (copy it off the node before the home starts) and the person's remote. F2: \u00a74.4a calls host.json 'the team marks' and Restoring says only that the team marks are the tarball's day, but the file is the home's whole host record (store.HostStore: last_tick, each team's balance mark, schedule_fired and schedule_next, the alert spells, ended_runs, the cut-over marker's last reading), and a restore in place puts all of it back to the tarball's day. The effects are small: a session found gone at the first tick takes down_since from the tarball's last_tick, not from when the host agent stopped (agent_tick._gone_ending), and a reset the schedule already acted on can be acted on again if it passed within the hour (_schedule_due reads the tarball's schedule_fired and schedule_next). Fix: one sentence in Restoring saying the rest of the host record is the tarball's day too, and TD-2865's comment on host.json saying the same.",
+   "by": "ao-shiftlead-second-read-td-2662",
+   "to": "fact-check",
+   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:21:07Z",
+    "ended": "2026-12-05T07:24:00Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1068755,
+      "cache_write": 91812,
+      "input": 26,
+      "output": 10404,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6239
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 88,
+      "output": 33336,
+      "cache_read": 4290795,
+      "cache_write": 214841,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0372
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:24:00Z"
   }
  ],
  "intent": null,
