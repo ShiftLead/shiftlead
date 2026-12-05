@@ -100,7 +100,8 @@
  "merging": {
   "head": "2fd183aa814389247c4eebb346df6ea4ce9a9f75",
   "stage": "build",
-  "outcome": "check-waits"
+  "outcome": "check-waits",
+  "unread_since": "2026-12-05T03:53:55Z"
  },
  "gate_after_merge": false
 }
