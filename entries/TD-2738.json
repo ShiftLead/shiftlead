@@ -2,22 +2,29 @@
  "id": "TD-2738",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2738",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2738",
  "pr": 5450,
- "entered_at": "2026-12-05T11:28:25Z",
+ "entered_at": "2026-12-05T11:30:37Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "11e6c877fee912548a7a8a298867c8a9cb311670",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T11:28:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 11e6c877f. The code does what the new \u00a74.4 paragraph says; tests/test_heap.py passes (8) and cadence/precheck is green. One thing to change before it ships. 1 (blocking) docs/ledger/TD-2981.md has no gate. It is Owner grinder, Kind build, Open, with no Blocked by, so it is pickable as soon as this merges, while its Fix can only start once the change is promoted and the agent has run a day. It also carries the unmet half of TD-2738's Done when (RSS levels off over a day), which this PR archives as Resolved. cadence \u00a76.1: a re-check is its own entry, Blocked by `until YYYY-MM-DD` or `event (<name>)` with an Event check line. Gate it with the ledger helper (a date at least a day past the expected promote, or an event that can see the promote). 2 (not blocking) Nothing says how to send the SIGUSR2 (\u00a74.4 paragraph, TD-2981 Fix). `systemctl --user kill -s USR2 shiftlead-agent` signals every process in the unit's cgroup by default (KillMode=process does not narrow `kill`), and a child with no handler dies of SIGUSR2, as would panes where tmux runs under the user unit. Name the main-pid form: `systemctl --user kill --kill-whom=main -s USR2 shiftlead-agent`. 3 (not blocking) docs/history/TD-2738.md and the archive log state the cause as shown (\"the growth is ... arenas holding the free space\"). The live reading is one snapshot 41 minutes after a start showing where anon memory sits; no malloc_trim ran on the live agent and no free/in-use split was read, so that the arena memory is free rather than live (Python objects over 512 bytes live there too) rests on the miniature. 14 full 64 MiB heaps are also 896 of the 1,284 MiB. Word it as the inference it is; TD-2981's day of `heap:` lines is what confirms it.",
+   "by": "ao-shiftlead-review-td-2738",
+   "to": "build",
+   "head": "11e6c877fee912548a7a8a298867c8a9cb311670",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2738",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T11:28:49Z",
+    "ended": "2026-12-05T11:30:37Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 469756,
+      "cache_write": 72237,
+      "input": 14,
+      "output": 9504,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.478
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T11:30:37Z"
   }
  ],
  "intent": null,
