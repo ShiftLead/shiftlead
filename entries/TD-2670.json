@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -163,7 +163,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-05T03:16:07Z",
  "spent_before": {
   "ao-shiftlead-build-td-2670": {},
   "ao-shiftlead-review-td-2670": {},
