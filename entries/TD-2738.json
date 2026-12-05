@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-2738",
+ "holder": null,
  "branch": "build-td-2738",
  "pr": 5450,
  "entered_at": "2026-12-05T11:30:37Z",
@@ -103,9 +103,69 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T11:30:37Z"
+  },
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "Review findings 1-3 fixed at 72e0d2316 (TD-2981 Blocked by until 2026-12-08, event (live); main-pid SIGUSR2 named in \u00a74.4 and TD-2981; cause worded as inference in history, archive, TD-2981), rebased on main, plus TD-2998 filed (c22a80ea9). Four full prechecks each failed on one load flake unrelated to this docs/ledger-only change, each passing alone: test_board orphaned-look steer press x2 (new, filed TD-2998), test_agent_paths dead pane (TD-2977), test_not_clear closed passer (TD-1991); load average ~16. Needs a green precheck re-run when the machine is quieter, then review.",
+   "by": "ao-shiftlead-build-td-2738",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-2738",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T11:39:03Z",
+    "ended": "2026-12-05T12:41:34Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 4257821,
+      "cache_write": 80226,
+      "input": 104,
+      "output": 15697,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8077
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 100,
+      "output": 25825,
+      "cache_read": 4309144,
+      "cache_write": 90885,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1058
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T12:41:34Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Build ended as other, what next?",
+  "context": "Review findings 1-3 fixed at 72e0d2316 (TD-2981 Blocked by until 2026-12-08, event (live); main-pid SIGUSR2 named in \u00a74.4 and TD-2981; cause worded as inference in history, archive, TD-2981), rebased on main, plus TD-2998 filed (c22a80ea9). Four full prechecks each failed on one load flake unrelated to this docs/ledger-only change, each passing alone: test_board orphaned-look steer press x2 (new, filed TD-2998), test_agent_paths dead pane (TD-2977), test_not_clear closed passer (TD-1991); load average ~16. Needs a green precheck re-run when the machine is quieter, then review.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-05T12:41:34Z",
+  "nonce": "f06a024533ef",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2738": {
