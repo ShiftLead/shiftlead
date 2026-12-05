@@ -2,20 +2,20 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2662",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-05T07:53:36Z",
+ "entered_at": "2026-12-05T07:57:52Z",
  "counts": {
   "design:work-pushed": 8,
-  "first-read:ship": 3,
+  "first-read:ship": 4,
   "second-read:changes-wanted": 1,
   "second-read:ship": 2,
   "fact-check:changes-wanted": 2
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
+   "head": "fc125e07ff7e320499aa0961a027fa97a5208548",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -1031,6 +1031,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:53:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready at fc125e07f: Done when is met by the design, and F1-F3 of the 5ae38ffb2 read are fixed. Three non-blocking findings. (1) 4.4a When the home is lost: the step 'copy a node's settings.yml off and, where it is the newer, put it in the home's place' puts the damage back when the damage is a settings change already pushed to the node (a Save is pushed to every linked node at once); say to use the node's copy only if it does not hold the damage (the synopsis says the same thing). (2) 4.4a Restoring: 'where it reads closed, the tick passes over it ... adopts no pane under it' holds only within CLOSED_KEEP (1 day) of closed_at; an older closed record, likely in an older tarball, is forgotten on the first tick and its pane adopted as a bare shell (agent_tick._reconcile). The instruction to end it still holds. (3) 4.4a Restoring: 'what the home noted since it notes again as it comes' is not true of ended_runs, which is written only when a record is forgotten or replaced in place (_end_run), so spans noted since the tarball are not noted again.",
+   "by": "ao-shiftlead-first-read-td-2662",
+   "to": "second-read",
+   "head": "fc125e07ff7e320499aa0961a027fa97a5208548",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:54:50Z",
+    "ended": "2026-12-05T07:57:52Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1435785,
+      "cache_write": 127672,
+      "input": 28,
+      "output": 15762,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9555
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 198,
+      "output": 99251,
+      "cache_read": 10474317,
+      "cache_write": 900734,
+      "turns": 99,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.6907
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:57:52Z"
   }
  ],
  "intent": null,
