@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2932",
+ "holder": null,
  "branch": "build-td-2932",
  "pr": 5445,
  "entered_at": "2026-12-05T12:50:00Z",
@@ -14,7 +14,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "ebf9b55ad888df3dd9effba084b6b11bfa0820f5",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ebf9b55ad888df3dd9effba084b6b11bfa0820f5",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -487,6 +492,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T12:50:00Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #5445 at ebf9b55ad888df3dd9effba084b6b11bfa0820f5 against TD-2932's Fix and design \u00a74.1 / \u00a74.8a: ready. Checked in the code: a directory is ended only with a verdict of exactly true, gone on every tick for the grace, and both guards hold (no listed pane's pid in it, its named pid not running in it; the path compared matches the real /proc/<pid>/cgroup form on kmaster); a None or raised read and a tick that missed the pass clear the marks; the tick writes a verdict only for a live listed pane, the same record object, a name not in _starting; the create's verdict uses the same kind, mode and adapter the record gets; a flip to interactive writes before any await, a flip to unattended reads a live pane from the pane list and re-checks the record on the loop; old-form and no-verdict directories are swept, never ended; a tools shell's create passes false. Design and history are in the PR; no \u00a74.5a control, no UI, no sessionorc import of shiftlead. 1 non-blocking finding: an entry of pane-cgroups.json goes only when a sweep removes its directory, so a tmux unit restart or a reboot, where systemd removes the directories, leaves every entry in the file for good; harmless today (a create overwrites a reused name and pid) but the file only grows; a pass could drop entries whose directory no longer exists, as a follow-up entry.",
+   "by": "ao-shiftlead-protected-read-td-2932",
+   "to": "merge",
+   "head": "ebf9b55ad888df3dd9effba084b6b11bfa0820f5",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2932",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T12:50:46Z",
+    "ended": "2026-12-05T12:53:57Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 515510,
+      "cache_write": 84146,
+      "input": 14,
+      "output": 9583,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2911
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T12:53:57Z"
   }
  ],
  "intent": null,
@@ -532,5 +578,10 @@
   "ao-shiftlead-protected-read-td-2932": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ebf9b55ad888df3dd9effba084b6b11bfa0820f5",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
