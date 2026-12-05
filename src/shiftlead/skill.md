@@ -117,9 +117,7 @@ state to change before concluding anything.
   start, stop, or restart `shiftlead-agent` / `shiftlead-ui`. The host agent's state is not yours.
 - **Signal only a pid you started and still hold** (`$!`, a background task's id) — never a parent, never by matching a name across the machine (`pkill -f`, `killall`, `kill $(ps …)`): the user manager, the tmux server and the host agent are what such a kill reaches (design §4.8, TD-489). A helper you start gets a bound at birth (`timeout`), so nothing is left to hunt.
 - Never leave a session you started without a record: its work pushed, its ledger touched, then
-  `ao close` once it is `idle` and its **Ready to close** checklist passes (design §4.2:
-  the agent idle, tree clean, branch pushed, no subagents or background shells, outcomes reported, mail read,
-  no live members — it does not ask whether a PR merged or the ledger was touched).
+  `ao close` once it is `idle` and its **Ready to close** checklist passes (design §4.2; it never asks if a PR merged).
 
 ## Shape of a worked loop
 
