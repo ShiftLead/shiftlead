@@ -142,3 +142,31 @@ def test_section_4_7_marks_what_the_parser_lacks(named, argv, build, capsys):
     assert naming, f"§4.7 no longer names {named}"
     marked = [p for p in naming if re.search(rf"\*?[Dd]esigned, not built\*?[,:][^.]*{build}\b", p)]
     assert marked, f"§4.7 names {named} as working, but the parser lacks it: mark it *designed, not built*, {build}"
+
+
+# §4.10 *A move outside a send saves the side the mail lands on first* (TD-2605) is designed and its builds are open
+# (TD-2728): while a road's build is in the ledger and not archived, that road's bullet says *designed, not built*
+# and names it. The build that lands removes the mark and archives its entry in the same pull request.
+_LEDGER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "ledger"
+_TD2605_ROADS = [
+    ("**The mover**", "TD-2687"),
+    ("**A failed fill's move back**", "TD-2687"),
+    ("**A pass up**", "TD-2688"),
+    ("**Not clear's undo**", "TD-2688"),
+    ("**A carry**", "TD-2686"),
+]
+
+
+@pytest.mark.parametrize(("road", "build"), _TD2605_ROADS, ids=[r.strip("*") for r, _ in _TD2605_ROADS])
+def test_section_4_10_marks_each_unbuilt_move_road(road, build):
+    if not (_LEDGER / f"{build}.md").exists():
+        return  # archived: built, and the mark is its builder's to remove
+    text = section("4.10")
+    lead = text.index("**A move outside a send saves the side the mail lands on first")
+    bullet = text[lead : text.index("\nWhat this does not do:", lead)]
+    assert re.search(rf"designed, not built\*?:[^)]*{build}\b", bullet[:600]), f"the bullet's lead names no {build}"
+    at = bullet.index(f"  - {road}")
+    head = re.sub(r"\s+", " ", bullet[at : at + 300])
+    assert re.search(rf"[(;] ?\*designed, not built\*, {build}\b", head), (
+        f"§4.10 states {road} as built while {build} is open: mark it *designed, not built*, {build}"
+    )
