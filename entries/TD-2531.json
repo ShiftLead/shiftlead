@@ -2,19 +2,19 @@
  "id": "TD-2531",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2531",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td2531-role-briefs",
  "pr": 5439,
- "entered_at": "2026-12-05T10:58:00Z",
+ "entered_at": "2026-12-05T11:05:10Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f5897cb0cfa7b21161dabbfede2d906471e417f2",
+   "head": "f92585020ac4578b57db977944be6373a4602e35",
    "stage": "review",
    "outcome": "ship"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T10:58:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f92585020ac4578b57db977944be6373a4602e35: ship, 3 findings, none blocking. Each role's file is named and present, the archived files are named by no live code, the audit-range command in auditor.md returns the last read run's base on the live state branch, and the earlier reads' findings I checked (audit range, hand launch's --lane, \u00a74.5a in reviewer.md, the closed entries, the primer test) are fixed. In a scratch clone 548 tests pass; the one failure (test_a_switched_team_no_file_defines_takes_its_running_settings) reports a missing entry point in that setup, and the head's precheck is green. 1. docs/ledger/TD-2933.md, an open build under TD-2871, still has docs/briefs/test-audit.md as its Location, Fix and Done when. This PR archives that file and noted TD-2871 and four others, but not TD-2933: written as it says, the mutation-run rules reach no session. It needs a `ledger.py` note or edit naming auditor.md, *If your run is the tests audit*, *Running the suite*. 2. docs/design/4.6-transport.md (the mutation run bullet, about line 1425) still says \"`docs/briefs/test-audit.md` says so\". The PR moved the archived path in \u00a74.9b only; this one should name docs/briefs/auditor.md (TD-2933 can carry it). 3. docs/briefs/builder.md makes docs/design/4.5a-controls.md a first read of every build session. The file is 514,720 bytes, most of the 200k context bound, against the reading rule this PR adds to AGENTS.md and against reviewer.md's \"never read it whole, grep -n it\". The entry's Fix asks to keep that first read, so it does not block; a line saying to read its rows by grep would cure it.",
+   "by": "ao-shiftlead-review-td-2531",
+   "to": "protected-read",
+   "head": "f92585020ac4578b57db977944be6373a4602e35",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2531",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T10:58:56Z",
+    "ended": "2026-12-05T11:05:10Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3099647,
+      "cache_write": 207575,
+      "input": 38,
+      "output": 21559,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6659
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 80,
+      "output": 43669,
+      "cache_read": 5376655,
+      "cache_write": 338999,
+      "turns": 40,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8682
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T11:05:10Z"
   }
  ],
  "intent": null,
