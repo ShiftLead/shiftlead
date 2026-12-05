@@ -39,6 +39,8 @@ class PaneEndMixin:
     _pane_verdicts_lock = threading.Lock()  # the create writes from a thread; the tick and a flip on the loop
     _pane_marks: dict[str, float] | None = None  # directory → monotonic time first seen gone
     _pane_ended: set[str] | None = None  # directories this host agent ended, until the sweep takes them
+    _pane_dirty = False  # a write that failed: the next pass writes the file again, changes or none
+    _pane_pass_owed = False  # a tick began and has not finished its pass: the next one clears the marks
 
     # -- the verdicts --------------------------------------------------------------------------------------------
 
@@ -69,7 +71,8 @@ class PaneEndMixin:
         a rename. A failed write is a warning: the verdicts stand in memory and go with the next write."""
         with self._pane_verdicts_lock:
             held = self._pane_verdicts_held()
-            if all(held.get(k) == v for k, v in changes.items()) and not any(d in held for d in drop):
+            same = all(held.get(k) == v for k, v in changes.items()) and not any(d in held for d in drop)
+            if same and not self._pane_dirty:
                 return
             held.update(changes)
             for d in drop:
@@ -80,8 +83,10 @@ class PaneEndMixin:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 tmp.write_text(json.dumps({k: {"ends": v} for k, v in sorted(held.items())}, indent=1) + "\n")
                 os.replace(tmp, path)
+                self._pane_dirty = False
             except OSError as e:
-                log.warning("pane cgroups: writing %s failed: %s", path, e)
+                self._pane_dirty = True  # the file is behind memory: the next pass writes it again
+                log.warning("pane cgroups: writing %s failed, written again next pass: %s", path, e)
                 with contextlib.suppress(OSError):
                     tmp.unlink()
 
@@ -99,18 +104,28 @@ class PaneEndMixin:
         if changes:
             self._pane_verdicts_set(changes)
 
-    def _pane_mode_unattended(self, sid: str) -> None:
-        """A flip to unattended, off the loop: true for the directory of the name's live pane alone, where it
-        exists."""
+    def _pane_mode_unattended_read(self, sid: str) -> str | None:
+        """A flip to unattended, off the loop: the directory of the name's live pane, where it exists. Nothing is
+        written here: the flip writes on the loop once the read is back (`_pane_mode_unattended`)."""
         server = self._pane_server()
         if server is None:
-            return
+            return None
         pid = self.tmux.pane_pid(sid)  # type: ignore[attr-defined]
         if not pid:
-            return
+            return None
         d = identity.pane_dir_name(sid, pid)
-        if os.path.isdir(os.path.join(self.cgroup_root, server.strip("/"), d)):  # type: ignore[attr-defined]
-            self._pane_verdicts_set({d: True})
+        return d if os.path.isdir(os.path.join(self.cgroup_root, server.strip("/"), d)) else None  # type: ignore[attr-defined]
+
+    async def _pane_mode_unattended(self, rec: Any) -> None:
+        """A flip to unattended: the pane read off the loop, then true for its directory, on the loop, only where the
+        name still holds that very record and it is still unattended. A flip back, or a kill and a create, while the
+        read was out writes nothing: an interactive run's tree is never marked to end (§9 invariant 5)."""
+        d = await asyncio.to_thread(self._pane_mode_unattended_read, rec.id)
+        if d is None:
+            return
+        if self.sessions.get(rec.id) is not rec or not record_ends(rec):  # type: ignore[attr-defined]
+            return
+        self._pane_verdicts_set({d: True})
 
     # -- the tick ------------------------------------------------------------------------------------------------
 
@@ -136,13 +151,33 @@ class PaneEndMixin:
         gone = {d.dirname for d in dirs if identity.pane_gone(d, listed, self.proc, server)}  # type: ignore[attr-defined]
         return server, panes, dirs, gone
 
+    def _pane_tick_begun(self) -> None:
+        """At the head of every tick: where the last tick never finished its pass (it raised before it, or the pass
+        itself raised), every mark is cleared, as a failed read clears them (§4.1 *When it ends*)."""
+        if self._pane_pass_owed and self._pane_marks:
+            self._pane_marks.clear()
+        self._pane_pass_owed = True
+
     async def _pane_end_pass(self) -> None:
         """Each tick (§4.1 *When it ends*): the verdicts of live panes whose record the read saw, the gone marks, and
-        the end of a directory gone for the grace whose verdict is `ends: true`. Never fails the tick."""
+        the end of a directory gone for the grace whose verdict is `ends: true`. A pass that raises clears every
+        mark before the fault goes on to the tick's log line."""
         if self._pane_marks is None:
             self._pane_marks = {}
         if self._pane_ended is None:
             self._pane_ended = set()
+        try:
+            await self._pane_end_run()
+        except BaseException:
+            self._pane_marks.clear()  # a read that raised (a tmux timeout) is a failed read: the grace starts again
+            raise
+        finally:
+            self._pane_pass_owed = False
+
+    async def _pane_end_run(self) -> None:
+        assert self._pane_marks is not None and self._pane_ended is not None
+        if self._pane_dirty:
+            self._pane_verdicts_set({})  # a failed write tried again, though nothing changed since
         noted = dict(self.sessions)  # type: ignore[attr-defined]  # the record object each name holds now
         starting = set(self._starting)  # type: ignore[attr-defined]
         got = await asyncio.to_thread(self._pane_end_read)

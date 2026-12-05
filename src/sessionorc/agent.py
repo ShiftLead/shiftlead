@@ -5050,7 +5050,7 @@ class HostAgent(
             self._mend_launch(s, {"unattended": True}, {k: v for k, v in texts.items() if v is not None})
             if local:
                 try:
-                    await asyncio.to_thread(self._pane_mode_unattended, s.id)
+                    await self._pane_mode_unattended(s)
                 except Exception:  # noqa: BLE001 — a verdict not written leaves the tree; never a failed flip
                     log.exception("%s: writing its pane cgroup's verdict failed", s.id)
         # pushed now, as `set_stop` is: another tab's Focus re-attaches read-only or with the keyboard

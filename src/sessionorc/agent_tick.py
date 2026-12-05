@@ -494,6 +494,7 @@ class TickMixin:
 
     async def tick(self) -> None:
         snapshot_at = datetime.now(UTC)
+        self._pane_tick_begun()  # a tick that never reached the pane pass clears its gone marks (§4.1, TD-2932)
         self._read_cut_over()
         if self.mode == "home":
             # first in the home's part of the tick, before any pass reads a reserve (§6 *The migration*)

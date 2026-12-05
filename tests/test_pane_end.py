@@ -46,6 +46,7 @@ class FakeTmux:
     def __init__(self) -> None:
         self.panes: list[PaneInfo] = []
         self.fail = False
+        self.raises = False  # a read that times out: `Tmux.run` raises `TimeoutExpired`
         self.during = None  # run inside the read, as a create landing while it is out would
 
     def server_pid(self) -> int:
@@ -54,6 +55,8 @@ class FakeTmux:
     def every_pane(self) -> list[PaneInfo] | None:
         if self.during:
             self.during()
+        if self.raises:
+            raise subprocess.TimeoutExpired(["tmux", "list-panes", "-a"], 15)
         return None if self.fail else list(self.panes)
 
     def pane_pid(self, name: str) -> int | None:
@@ -235,6 +238,101 @@ async def test_a_failed_read_past_the_grace_ends_nothing(h, clock):
     assert not ended(h, d)
     await tick(h, clock, GRACE)
     assert ended(h, d)
+
+
+async def test_a_read_that_raises_past_the_grace_ends_nothing(h, clock):
+    d = start(h, "ao-x", 100, 300, record=rec("ao-x", unattended=True))
+    await tick(h, clock)
+    kill(h, "ao-x", 100)
+    await tick(h, clock)  # seen gone: marked
+    h.tmux.raises = True
+    for _ in range(3):
+        with pytest.raises(subprocess.TimeoutExpired):
+            await tick(h, clock, GRACE / 2 + 0.1)
+    assert not ended(h, d)
+    h.tmux.raises = False
+    await tick(h, clock)  # the mark starts again here: the ticks that raised cleared it
+    assert not ended(h, d)
+    await tick(h, clock, GRACE)
+    assert ended(h, d)
+
+
+async def test_ticks_that_never_reach_the_pass_clear_the_marks(h, clock):
+    d = start(h, "ao-x", 100, 300, record=rec("ao-x", unattended=True))
+    h._pane_tick_begun()
+    await tick(h, clock)
+    kill(h, "ao-x", 100)
+    h._pane_tick_begun()
+    await tick(h, clock)  # seen gone: marked
+    for _ in range(3):
+        clock[0] += GRACE / 2 + 0.1
+        h._pane_tick_begun()  # the tick raises before its pass (`main_panes` timing out)
+    h._pane_tick_begun()
+    await tick(h, clock)  # the mark starts again here
+    assert not ended(h, d)
+    h._pane_tick_begun()
+    await tick(h, clock, GRACE)
+    assert ended(h, d)
+
+
+async def test_a_failed_verdict_write_is_written_again_on_the_next_pass(h, clock, monkeypatch):
+    r = rec("ao-x", unattended=True)
+    d = start(h, "ao-x", 100, 300, record=r)
+    await tick(h, clock)
+    assert json.loads(paths.pane_cgroups_file().read_text()) == {d: {"ends": True}}
+    real = os.replace
+
+    def refused(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(agent_panes.os, "replace", refused)
+    r.unattended = False
+    h._pane_mode_interactive("ao-x")
+    assert verdicts(h) == {d: False}
+    assert json.loads(paths.pane_cgroups_file().read_text()) == {d: {"ends": True}}, "the write failed"
+    monkeypatch.setattr(agent_panes.os, "replace", real)
+    await tick(h, clock)  # nothing changed, yet the file is written again
+    assert json.loads(paths.pane_cgroups_file().read_text()) == {d: {"ends": False}}
+    again = Harness(h.base.parents[len(SYSTEM.strip("/").split("/")) - 1], h.proc, h.tmux)  # a restarted host agent
+    kill(again, "ao-x", 100)
+    await past_grace(again, clock)
+    assert not ended(again, d)
+
+
+@pytest.mark.parametrize("meanwhile", ["back", "restart"])
+async def test_a_flip_to_unattended_writes_nothing_where_the_record_changed_while_it_read(h, clock, meanwhile):
+    r = rec("ao-x", unattended=False)
+    d = start(h, "ao-x", 100, 300, record=r)
+    await tick(h, clock)
+    r.unattended = True
+    new = []
+
+    def during_read() -> None:
+        if meanwhile == "back":  # a switch back to interactive lands while the flip reads tmux
+            r.unattended = False
+            h._pane_mode_interactive("ao-x")
+        else:  # a kill and an interactive create under the name
+            kill(h, "ao-x", 100)
+            h.sessions["ao-x"] = rec("ao-x", unattended=False)
+            new.append(start(h, "ao-x", 200, 400))
+
+    real = h.tmux.pane_pid
+
+    def pane_pid(name):
+        during_read()
+        return real(name)
+
+    h.tmux.pane_pid = pane_pid
+    await h._pane_mode_unattended(r)
+    assert all(v is False for v in verdicts(h).values())
+    if meanwhile == "back":
+        kill(h, "ao-x", 100)
+        await past_grace(h, clock)
+        assert not ended(h, d)
+    else:
+        kill(h, "ao-x", 200)
+        await past_grace(h, clock)
+        assert not ended(h, new[0])
 
 
 async def test_a_server_with_no_session_left_ends_a_gone_unattended_tree(h, clock):
@@ -444,7 +542,7 @@ async def test_flipped_to_unattended_then_killed_is_ended(h, clock):
     d = start(h, "ao-x", 100, 300, record=r)
     await tick(h, clock)
     r.unattended = True
-    h._pane_mode_unattended("ao-x")
+    await h._pane_mode_unattended(r)
     kill(h, "ao-x", 100)
     await past_grace(h, clock)
     assert ended(h, d)
