@@ -5,19 +5,26 @@
  "object": "5366",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5366",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2611",
  "pr": 5366,
- "entered_at": "2026-12-05T01:34:53Z",
+ "entered_at": "2026-12-05T01:36:38Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bac207232ea844c450a64ccfdb94e78199849e9d",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "bac207232ea844c450a64ccfdb94e78199849e9d",
    "at": "2026-12-05T01:34:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at bac207232: both texts in Done when no longer name gate as a key that is read, matching \u00a75 and repoconfig/orgcheck; precheck green; no blocking finding. Non-blocking: (1) docs/history/TD-2611.md says 'ao org check --root <dir> no longer names gate among the values read' - the command did not change, only \u00a74.7's text did, and ao org check still names a gate: key as gone. (2) team_skill.md step 0c says .shiftlead.yml 'takes these keys and refuses any other', and gate is now outside the list yet accepted (the following 'Never gate' paragraph softens this). (3) The archived entry keeps 'Blocked by: decision (paul)' and board item 2026-12-04-c1adeec0 still asks 'Build ended as other, what next?' with the old red-precheck context; left deliberately by this stage's move, but it will be stale once merged.",
+   "by": "ao-shiftlead-review-job-pr-5366",
+   "to": "protected-read",
+   "head": "bac207232ea844c450a64ccfdb94e78199849e9d",
+   "at": "2026-12-05T01:36:38Z"
   }
  ],
  "closed_at": null
