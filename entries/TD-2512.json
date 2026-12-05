@@ -2,19 +2,20 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2512",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-05T06:17:28Z",
+ "entered_at": "2026-12-05T06:21:55Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -674,6 +680,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:17:28Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Fact-check of #5325 at fb97b002d44b5d5123aa067da8e6bb4f5c8868dd: changes wanted. 3 findings, 1 blocking. Read by refs against the code; I ran no tests. 1 (blocking) \u00a74.9 Room on a host, \"Offer again waits too\", says \"Act 4 on a stage record only clears the holder\" and \"A stage record's offer again ends no session of its own (act 4 only clears the holder)\". Both are false. stage_make.make returns the offer-again with end=held once the holder is cleared (src/shiftlead/stage_make.py:528), and stage_pass.step then calls reach.end(made.end), which closes that session. \u00a74.9c act 4, unchanged by this PR, says the same: \"the home ends the old holder's session, clears the holder and offers the entry afresh\". So the design now contradicts itself, and a reader could take the new text as a change to act 4 that leaves a silent holder running under the stage's name. The conclusion (the stage's fresh offer takes the room_out hold) can stand on its true ground: act 4 ends the old holder, and the fresh session is act 5's in a later pass, whose room_out starts empty. Reword both sentences. 2 (not blocking) \"ROOM_STALE (30 minutes, longer than any pass: the gate's five minutes, the merge, the composes and one refused create a host)\" is not borne out. team_pass steps every target, each merging record runs its own gate (sync.GATE_TIMEOUT 300 s each), the jobs' merges run more, and every start that is let through is a create the pass waits on (STAGE_CALL_WAIT 480 s at most). Nothing bounds a pass under 30 minutes. In a longer one the held refs lapse before the pass returns and `since` starts afresh, against \"A pass's length decides nothing\" and TD-2887's \"a pass that ran long (a slow gate) ends no wait its repos still hold\". Say it is longer than an ordinary pass and what a longer one does, or renew another way. 3 (not blocking) \"a node start with no usable login there may be held for room on the node; once the node has room its create refuses it for its login\": rpc_create calls _pick_here at its top, before the argument checks, _server_refusal and so before the room test where TD-2886 puts it. A node's create that is reached refuses for the login whether or not the node has room, and never answers no-room for it. Only the home's room_out hold, before the create, can hold such a start for room. Say that. The first read's 5 findings and the second read's 4 are not answered at this head and are not counted here; the same edit can take them into TD-2886 and TD-2887.",
+   "by": "ao-shiftlead-fact-check-td-2512",
+   "to": "design",
+   "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:18:23Z",
+    "ended": "2026-12-05T06:21:55Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2113420,
+      "cache_write": 214540,
+      "input": 30,
+      "output": 14538,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4263
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:21:55Z"
   }
  ],
  "intent": null,
