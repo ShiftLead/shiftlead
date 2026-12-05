@@ -2,17 +2,17 @@
  "id": "TD-2667",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2667",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2667",
  "pr": 5390,
- "entered_at": "2026-12-05T02:44:05Z",
+ "entered_at": "2026-12-05T02:46:00Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8f61ee9e102d2b0b59004c7f4be166217eefaeff",
+   "head": "360e8073d729b0f89be6f6cf5ff78986d298c773",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T02:44:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 360e8073d729b0f89be6f6cf5ff78986d298c773. Changes wanted: 3 findings, 1 blocking. The four files named last round are now flagged, and tests/test_docs_list.py passes (7 passed), also over current main's tree. 1 (blocking). The drift guard misses a plain tuple or list of docs paths. In tests/test_docs_list.py, _PATH's tail `((?:\\s*[/,]\\s*_STR)*)` joins every comma-separated string after a docs literal onto it, over newlines too, and consumes them, so the later literals are never read on their own. With `ROOT = Path(__file__).parents[1]`, reads_docs returns False for `for rel in (\"docs/glossary.md\", \"docs/design.md\"): (ROOT / rel).read_text()` (docs_paths gives {'docs/glossary.md/docs/design.md'}), for the same two in a list over lines, and for `(\"docs/cadence.toml\", \"docs/briefs/x.md\")`. All name files the globs match. A new test of this common shape goes unlisted with the guard green, and design \u00a76 and the pyproject comment say it fails. The \"a loop\" sample passes only because its first item is \"src/x.md\". Wanted: read each docs literal on its own as well as joined (or let a comma join only follow a bare segment, never swallow a literal that itself starts with docs), and add the two-docs-paths and unmatched-first shapes to SEES. 2. \"A way to the checkout\" is narrower than design \u00a76 says (\"a conftest constant, a path from the working directory\"). reads_docs is False for a parenthesised multi-line `from conftest import (\\n ROOT, ...)` (_ROOTED's conftest branch is one line only, though _CONFTEST handles parentheses; tests/test_link.py already imports from conftest that way), for `import conftest` then `conftest.ROOT / \"docs/briefs/x.md\"`, and for `Path.cwd() / \"docs/briefs/x.md\"`, `os.listdir(\"docs/briefs\")` and `glob.glob(\"docs/briefs/*.md\")`. Widen the pattern or word the text to what it catches. 3. The PR body is stale after 360e807: it still describes the first guard (fails on design_doc or a `docs` join to a `__file__` path; \"The table holds six files\"), while the check now reads the whole file and EXCUSED holds 19.",
+   "by": "ao-shiftlead-review-td-2667",
+   "to": "build",
+   "head": "360e8073d729b0f89be6f6cf5ff78986d298c773",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2667",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T02:44:46Z",
+    "ended": "2026-12-05T02:46:00Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 145260,
+      "cache_write": 55729,
+      "input": 6,
+      "output": 3281,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2848
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 48,
+      "output": 16200,
+      "cache_read": 2047866,
+      "cache_write": 103286,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9848
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T02:46:00Z"
   }
  ],
  "intent": null,
