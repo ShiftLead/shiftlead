@@ -2711,3 +2711,32 @@ async def test_a_looks_shot_read_carries_its_branch_to_the_node_and_cleans_and_r
             monkeypatch.setattr(shots, "reading", lambda *a, **k: {"exists": False})
             got = await person.call("host_shot", host="laptop", repo="proj", name="a.png")
             assert (got["at"], got["from"], got["exists"]) == (None, "", False), "no `default` for a miss"
+
+
+async def test_a_nodes_refusal_for_room_reaches_the_home_with_its_room_and_host_room_reads_the_node(agent):
+    """TD-2886 (§4.9 *Room on a host*): a node's act refused with `room` in the error frame's data is raised at the home
+    as an `RpcError` holding that `room`, its words prefixed with the node's name; one with no data reads as before.
+    `host_room` for a node asks its `room` link method."""
+    from sessionorc.agent_common import RpcError
+
+    room = {"host": "laptop", "why": "full", "live": 5, "cap": 5, "share_free": 0.5}
+
+    class Refuses(FakeMux):
+        async def request(self, method, timeout=None, **params):
+            self.sent.append((method, params))
+            if method == "room":
+                return {"host": "laptop", "room": False, "why": "full", "live": 5, "cap": 5, "share_free": 0.5}
+            raise link.LinkError("no-room: laptop is full", {"room": room} if params["params"].get("full") else None)
+
+    agent._take_records("laptop", [record(state="idle")], whole=True)
+    agent._link_muxes["laptop"] = mux = Refuses()
+    agent.links["laptop"] = {"up": True, "since": "t", "why": "linked"}
+    with pytest.raises(RpcError) as e:
+        await agent._route_act("close", {"id": "ao-x-w", "full": True}, None, "laptop")
+    assert str(e.value) == "laptop: no-room: laptop is full" and e.value.data == {"room": room}
+    with pytest.raises(RpcError) as e:
+        await agent._route_act("close", {"id": "ao-x-w"}, None, "laptop")
+    assert e.value.data == {}
+    async with LocalClient() as person:
+        got = await person.call("host_room", host="laptop")
+    assert got["room"] is False and got["host"] == "laptop" and mux.sent[-1] == ("room", {})

@@ -325,6 +325,8 @@ class LinkMixin:
         if method == "occupancy":  # the home's `host_occupancy` (§4.4a, TD-294)
             d = str(params.get("dir") or "")
             return await self.rpc_occupancy(d) if d.strip() else {"dir": "", "occupants": [], "git": False}
+        if method == "room":  # the home's `host_room` (§4.9 *Room on a host*, TD-2512)
+            return await self.rpc_room()
         if method == "worktrees":  # the home's `host_worktrees` (§4.4a, TD-294)
             return {"worktrees": await asyncio.to_thread(self.worktrees_here, str(params.get("repo") or ""))}
         if method == "branch":  # the home's `host_branch` (§4.4a, TD-1064)
@@ -387,7 +389,10 @@ class LinkMixin:
         try:
             result = await method(**p)
         except RpcError as e:
-            raise link.LinkError(str(e)) from None
+            # a refusal for room carries its `room` home, and no other key of its data crosses: a name refusal's
+            # `holder`, `holder_state` and `hint` name a node-local id (§4.9 *Room on a host*, TD-2512)
+            room = e.data.get("room") if isinstance(e.data, dict) else None
+            raise link.LinkError(str(e), {"room": room} if room is not None else None) from None
         except TypeError as e:
             raise link.LinkError(f"bad params: {e}") from None
         sid = rid if rid is not None else (result.get("id") if isinstance(result, dict) else None)

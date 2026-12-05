@@ -39,7 +39,7 @@ def store(tmp_path: Path) -> StageStore:
 
 
 def reach(started: list[str]) -> stage_job_make.JobReach:
-    def start(record, _came):
+    def start(record, _came, freed=False):
         started.append(record["id"])
         return f"s-{len(started)}"
 
@@ -150,7 +150,7 @@ def test_the_reach_starts_a_review_stages_session_where_the_record_stands_at_one
 
     monkeypatch.setattr(stage_job_tick.stage_job_start, "review_launch", review)
     monkeypatch.setattr(stage_job_tick.stage_job_start, "launch", job)
-    monkeypatch.setattr(stage_job_tick.stage_start, "start", lambda call, read, team, got: {"id": got})
+    monkeypatch.setattr(stage_job_tick.stage_start, "start", lambda call, read, team, got, **_k: {"id": got})
     monkeypatch.setattr(stage_job_tick.stage_start, "holder_of", lambda got, made: made["id"])
     monkeypatch.setattr(stage_job_tick.builtinstore, "sets", lambda sdoc: {"s": {}})
     monkeypatch.setattr(stage_job_tick.builtinstore, "repo_set", lambda sdoc, repo: "s")
@@ -188,7 +188,7 @@ def test_a_job_starts_on_the_set_its_repo_picked(monkeypatch, tmp_path):
         return "job-launch"
 
     monkeypatch.setattr(stage_job_tick.stage_job_start, "launch", job)
-    monkeypatch.setattr(stage_job_tick.stage_start, "start", lambda call, read, team, got: {"id": got})
+    monkeypatch.setattr(stage_job_tick.stage_start, "start", lambda call, read, team, got, **_k: {"id": got})
     monkeypatch.setattr(stage_job_tick.stage_start, "holder_of", lambda got, made: made["id"])
     sdoc = {
         "builtins": {

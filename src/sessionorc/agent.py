@@ -632,6 +632,9 @@ def _keep_file(path: Path) -> bool:
     return path.is_file()
 
 
+_ROOM_KEYS = ("host", "why", "live", "cap", "share_free")  # a refusal's `room` (§4.9 *Room on a host*, TD-2512)
+
+
 class HostAgent(
     ServeMixin,
     TickMixin,
@@ -1207,6 +1210,9 @@ class HostAgent(
         self._room_held: list[
             set[str]
         ] = []  # each start between the cap's reading and its record; emptied once registered
+        # an evictable seat promised to a waiting start's slot (§4.9 *Room on a host*, TD-2512): by the seat's id, the
+        # slot it is promised to, dropped with the slot; no other test or eviction reads it as evictable
+        self._room_promised: dict[str, set[str]] = {}
         self._setup_seen: object = None  # `profiles.yml`'s mtime the setup notes last read (§4.3, TD-875)
         self._setup_read_at = float("-inf")  # monotonic: the setup notes' last read
         self._version_read_at = float("-inf")  # monotonic: the tool-version compare's last read (§4.3, TD-1727)
@@ -1765,11 +1771,15 @@ class HostAgent(
             if (r.host or self.host) == self.host and r.state not in work_mod.DEAD and r.id not in replaced
         ]
 
-    def _evictable(self, r: Session, now: datetime, own_seat: str | None) -> bool:
+    def _evictable(self, r: Session, now: datetime, own_seat: str | None, slot: set[str] | None = None) -> bool:
         """An extra seat the cap may close back to held (§4.9 *Scaling with the work*, §6 rule 3): idle at the
         composer, its git known clean, no live subagent or shell, no PR of its own waiting within
-        `SEAT_PR_WAIT`, no unread mail, and never an extra of `own_seat`, the starting extra's seat."""
+        `SEAT_PR_WAIT`, no unread mail, and never an extra of `own_seat`, the starting extra's seat. A seat promised
+        to a waiting start's slot is that start's alone (`slot`, §4.9 *Room on a host*, TD-2512)."""
         if not (isinstance(r.scale, dict) and r.seat and r.state == "idle") or r.suspended or r.superseded_by:
+            return False
+        promised = self._room_promised.get(r.id)
+        if promised and promised is not slot:
             return False
         if own_seat is not None and r.scale.get("line") == own_seat:
             return False  # two idle extras of one seat never trade places
@@ -1784,23 +1794,129 @@ class HostAgent(
                     return False
         return True
 
-    async def _evict_for_room(self, name: str, own_seat: str | None, replaced: set[str]) -> set[str]:
+    def _live_cap(self) -> int | None:
+        """This host's `scale.live`; None where there is none or the settings file cannot be read (it caps nothing)."""
+        try:
+            return settings_mod.live_cap(settings_mod.load(), self.host, self._machine_cap) or None
+        except Exception:  # noqa: BLE001 — an unreadable settings file caps nothing; the start goes on
+            return None
+
+    async def _room_reading(
+        self, cap: int | None, replaced: frozenset[str] | set[str], own_seat: str | None
+    ) -> tuple[dict[str, Any], list[Session]]:
+        """The room test (§4.9 *Room on a host*, TD-2512), made under `_evict_lock` by its caller: `{host, room, why,
+        live, cap, share_free}` and the evictable extras the eviction would pick from. The count has room below the
+        cap, or at it with an evictable seat — never above it, since the eviction closes one seat a start; the `ram`
+        half has room where its available bytes less `SESSION_MEMORY` for each held slot, each live record created
+        within `SESSION_WARM` and the one to start are still `MEMORY_CLEAR` of its total. No cap: the count never
+        refuses; no reading: memory never refuses."""
+        self._room_held = [h for h in self._room_held if h]  # a registered or failed start's is empty
+        self._room_promised = {k: v for k, v in self._room_promised.items() if v}  # a promise goes with its slot
+        here = self._live_here(replaced)
+        live = len(here) + len(self._room_held)
+        now = datetime.now(UTC)
+        evictable = [r for r in here if self._evictable(r, now, own_seat)] if cap and live >= cap else []
+        full = bool(cap) and not (live < cap or (live == cap and evictable))
+        mem = await asyncio.to_thread(memory_mod.read_bytes)
+        share, short = None, False
+        if mem is not None:
+            avail, total = mem
+            warm = 0
+            for r in here:
+                with contextlib.suppress(ValueError, TypeError):
+                    if (now - _parse(r.created)).total_seconds() < scratch_mod.SESSION_WARM:
+                        warm += 1
+            after = avail - (len(self._room_held) + warm + 1) * scratch_mod.SESSION_MEMORY
+            share = round(avail / total, 3) if total else 0.0
+            short = after < scratch_mod.MEMORY_CLEAR * total
+        why = "full" if full else "memory" if short else None
+        reading = {"host": self.host, "room": why is None, "why": why, "live": live, "cap": cap, "share_free": share}
+        return reading, evictable
+
+    @staticmethod
+    def _no_room_words(room: dict[str, Any]) -> str:
+        """The refusal's words, which nothing reads for its meaning: `stage_start.start` reads the data's `room`."""
+        if room.get("why") == "full":
+            return f"no-room: {room.get('host')} is full: {room.get('live')} live of {room.get('cap')}"
+        share = room.get("share_free")
+        pct = f"{round(share * 100)}% free" if isinstance(share, (int, float)) else "short"
+        return f"no-room: {room.get('host')} is short of memory: {pct} (design §4.9 Room on a host)"
+
+    async def _take_room(self, name: str, own_seat: str | None) -> set[str]:
+        """A waiting create's test and its slot (§4.9 *Room on a host*, TD-2512), under `_evict_lock`: with room it
+        appends its slot to `_room_held` — at the cap on an evictable seat promising the longest-idle such seat to
+        the slot (`_room_promised`), closed later by `_close_promised` — and returns it; with none it holds nothing,
+        closes nothing and raises `RpcError("no-room: …", room=…)`."""
+        slot: set[str] = set()
+        cap = self._live_cap()
+        try:
+            async with self._evict_lock:
+                reading, evictable = await self._room_reading(cap, frozenset(), own_seat)
+                if not reading["room"]:
+                    room = {k: reading[k] for k in _ROOM_KEYS}
+                    raise RpcError(self._no_room_words(room), room=room)
+                self._room_held.append(slot)
+                slot.add(name or "(unnamed)")
+                if cap and reading["live"] >= cap and evictable:
+                    now = datetime.now(UTC)
+                    seat = min(evictable, key=lambda r: (idle_from(r) or now, r.id))
+                    self._room_promised[seat.id] = slot
+        except BaseException:
+            slot.clear()  # a cancelled or refused reading holds no slot
+            raise
+        return slot
+
+    async def _close_for_room(self, r: Session, name: str, cap: int | None) -> None:
+        """Close an extra seat back to held for a start at the cap, its `scale.last` saying why. Under `_evict_lock`."""
+        self._evicting.add(r.id)  # no send lands on it while its close is awaited (TD-1547)
+        try:
+            await self.rpc_close(r.id, closer={"by": "tick", "why": "host_full"})
+        except Exception as e:  # noqa: BLE001 — the start is never refused for want of room
+            log.warning("%s: the cap's close failed: %s", r.id, e)
+            return
+        finally:
+            self._evicting.discard(r.id)
+        r.scale = {**r.scale, "last": {"at": now_iso(), "did": "hold", "why": f"host full, room for {name}"}}
+        self._save(r)
+        log.info("%s: an extra seat closed back to held for %s at the host cap (%s)", r.id, name, cap)
+
+    async def _close_promised(self, slot: set[str], name: str, own_seat: str | None, replaced: set[str]) -> None:
+        """A waiting start's close (§4.9 *The test reserves; the close waits for the launch*): just before its
+        launch, the seat promised to its slot where it is still evictable, else another unpromised evictable seat,
+        else none — the start goes on one over the cap. Nothing where the test promised nothing."""
+        async with self._evict_lock:
+            promised = next((k for k, v in self._room_promised.items() if v is slot), None)
+            if promised is None:
+                return
+            del self._room_promised[promised]
+            now = datetime.now(UTC)
+            pool = [r for r in self._live_here(replaced) if self._evictable(r, now, own_seat, slot)]
+            if not pool:
+                log.info("%s starts over the host cap: its promised seat %s is no longer evictable", name, promised)
+                return
+            r = next((r for r in pool if r.id == promised), None)
+            r = r or min(pool, key=lambda r: (idle_from(r) or now, r.id))
+            await self._close_for_room(r, name, self._live_cap())
+
+    async def _evict_for_room(
+        self, name: str, own_seat: str | None, replaced: set[str], told: dict[str, Any] | None = None
+    ) -> set[str]:
         """A start at the host cap (§4.9 *Scaling with the work*, TD-1545): when this host's live count is at or
         above `scale.live`, the longest-idle clean extra seat (`_evictable`) is closed back to held before the
         start, its `scale.last` saying why; with none, the start goes on — it is never refused for want of
         room. Serialized by `_evict_lock`, and a start not yet registered counts as live: the set returned
         holds its slot in `_room_held` until the caller clears it, so two starts at the cap in one moment
-        take two seats, or one and none."""
+        take two seats, or one and none. `told`, where given, takes the room test's reading where the host had no
+        room, for the create's reply (§4.9 *Room on a host*, TD-2512)."""
         held: set[str] = set()
-        try:
-            cap = settings_mod.live_cap(settings_mod.load(), self.host, self._machine_cap)
-        except Exception:  # noqa: BLE001 — an unreadable settings file caps nothing; the start goes on
-            return held
-        if not cap:
-            return held
+        cap = self._live_cap()
         try:
             async with self._evict_lock:
-                self._room_held = [h for h in self._room_held if h]  # a registered or failed start's is empty
+                reading, _ = await self._room_reading(cap, replaced, own_seat)
+                if told is not None and not reading["room"]:
+                    told.update({k: reading[k] for k in _ROOM_KEYS})
+                if not cap:
+                    return held
                 live = len(self._live_here(replaced)) + len(self._room_held)
                 self._room_held.append(held)
                 held.add(name)
@@ -1812,21 +1928,18 @@ class HostAgent(
                     log.info("%s starts at the host cap (%d live, cap %d): no extra seat to close", name, live, cap)
                     return held
                 r = min(room, key=lambda r: (idle_from(r) or now, r.id))
-                self._evicting.add(r.id)  # no send lands on it while its close is awaited (TD-1547)
-                try:
-                    await self.rpc_close(r.id, closer={"by": "tick", "why": "host_full"})
-                except Exception as e:  # noqa: BLE001 — the start is never refused for want of room
-                    log.warning("%s: the cap's close failed: %s", r.id, e)
-                    return held
-                finally:
-                    self._evicting.discard(r.id)
-                r.scale = {**r.scale, "last": {"at": now_iso(), "did": "hold", "why": f"host full, room for {name}"}}
-                self._save(r)
-                log.info("%s: an extra seat closed back to held for %s at the host cap (%d)", r.id, name, cap)
+                await self._close_for_room(r, name, cap)
         except BaseException:
             held.clear()  # a cancelled or failed reading holds no slot
             raise
         return held
+
+    async def rpc_room(self) -> dict[str, Any]:
+        """This host's room for one more session (§4.9 *Room on a host*, TD-2512): the test a waiting create makes,
+        without taking a slot — `{host, live, cap, share_free, room, why}`."""
+        async with self._evict_lock:
+            reading, _ = await self._room_reading(self._live_cap(), frozenset(), None)
+        return reading
 
     def _switched_before_home(self) -> bool:
         """Whether this node is switched (it holds a `logins.yml`) and its home is not yet cut over (design §4.9e *The
@@ -1887,8 +2000,16 @@ class HostAgent(
         login: str | None = None,
         seat_model: str | None = None,
         login_list: list[str] | None = None,
+        wait_for_room: bool = False,
     ) -> dict[str, Any]:
-        """`login` (design §4.9e *The launch on a login*, TD-2068): the launch is on that login of this host's
+        """`wait_for_room` (design §4.9 *Room on a host*, TD-2512): the home's own starts under a flow ask it, and the
+        create makes the room test first — after the argument checks and the tmux server's refusal, before the
+        worktree and every lock — refused with no room as `no-room`, its `room` in the error's data, having made
+        nothing; let through, its slot is held until the record is registered, and a seat promised to it at the cap
+        is closed just before the launch. A create that does not wait goes on as before, its reply carrying `room`
+        where the host had none.
+
+        `login` (design §4.9e *The launch on a login*, TD-2068): the launch is on that login of this host's
         `logins.yml`, by its key or its bare name, so the adapter is its tool and the record's `profile` the name the
         login is read under (*A record's profile*); the record holds its key as `login` and its account as `account`.
         `seat_model`, the model family the flow or the built-in set named, is handed to the adapter's launch as its
@@ -2079,31 +2200,41 @@ class HostAgent(
             # the tmux server's refusal, asked before the worktree, the scratch and the name's holder are touched;
             # `_start` asks it again (design §4.1, TD-2514)
             raise RpcError(why)
+        own_seat = scale.get("line") if isinstance(scale, dict) else None
+        # the room test first, before anything is made (§4.9 *Room on a host*, TD-2512): its slot is cleared on every
+        # way out that registers no record — here until the locks are taken, then by their callback
+        slot = await self._take_room(name, own_seat) if wait_for_room and not (starts or held) else None
         made = False  # whether this start created its worktree: the record's `worktree_made` (TD-979)
-        if worktree:
-            # Design §4.5 New session "new worktree": the checkout is the repo, the session runs in
-            # `<repo>/.claude/worktrees/<name>` on branch <name>, created here if missing.
-            repo_root = Path(repo).expanduser().resolve() if repo else directory
-            # two creates of one name: the second reuses. Keyed by the main checkout as `worktree_path`
-            # resolves it, as a close's reap keys it (§4.1 *A close reaps the worktree it made*, TD-979)
-            try:
-                main = await asyncio.to_thread(main_checkout, repo_root)
-            except WorktreeError as e:
-                raise RpcError(str(e)) from None
-            wt_lock = self._dir_locks[f"worktree:{main}:{worktree}"]
-            await wt_lock.acquire()
-            try:
-                directory, made = await asyncio.to_thread(ensure_worktree, repo_root, worktree, resume=bool(resume))
-            except WorktreeError as e:
-                wt_lock.release()
-                raise RpcError(str(e)) from None
-            except BaseException:
-                wt_lock.release()
-                raise
-            repo = str(directory.parent.parent.parent)  # <repo>/.claude/worktrees/<name> → the main checkout
-        else:
-            wt_lock = None
+        wt_lock = None
+        try:
+            if worktree:
+                # Design §4.5 New session "new worktree": the checkout is the repo, the session runs in
+                # `<repo>/.claude/worktrees/<name>` on branch <name>, created here if missing.
+                repo_root = Path(repo).expanduser().resolve() if repo else directory
+                # two creates of one name: the second reuses. Keyed by the main checkout as `worktree_path`
+                # resolves it, as a close's reap keys it (§4.1 *A close reaps the worktree it made*, TD-979)
+                try:
+                    main = await asyncio.to_thread(main_checkout, repo_root)
+                except WorktreeError as e:
+                    raise RpcError(str(e)) from None
+                wt_lock = self._dir_locks[f"worktree:{main}:{worktree}"]
+                await wt_lock.acquire()
+                try:
+                    directory, made = await asyncio.to_thread(ensure_worktree, repo_root, worktree, resume=bool(resume))
+                except WorktreeError as e:
+                    wt_lock.release()
+                    raise RpcError(str(e)) from None
+                except BaseException:
+                    wt_lock.release()
+                    raise
+                repo = str(directory.parent.parent.parent)  # <repo>/.claude/worktrees/<name> → the main checkout
+        except BaseException:
+            if slot is not None:
+                slot.clear()  # a start never made holds no place, and its promise goes with it
+            raise
         async with contextlib.AsyncExitStack() as locks:
+            if slot is not None:
+                locks.callback(slot.clear)
             try:
                 # the directory's lock is taken before the worktree's is let go, so a reap — which takes them
                 # in the same order — never runs between `ensure_worktree` and the pane (TD-979)
@@ -2182,8 +2313,15 @@ class HostAgent(
                 return await self._schedule(locals(), holder, directory, repo, name, None, state="closed")
             # the slot is held from the eviction's reading until the record is registered (§4.9 *The host cap*)
             replaced = {r.id for r in (holder, starting) if isinstance(r, Session)}
-            room = await self._evict_for_room(name, scale.get("line") if isinstance(scale, dict) else None, replaced)
-            locks.callback(room.clear)
+            if slot is not None:
+                # a waiting start's slot was taken at its test; its promised seat is closed now, just before the
+                # launch (§4.9 *The test reserves; the close waits for the launch*, TD-2512)
+                room, no_room = slot, {}
+                await self._close_promised(slot, name, own_seat, replaced)
+            else:
+                no_room = {}
+                room = await self._evict_for_room(name, own_seat, replaced, no_room)
+                locks.callback(room.clear)
             # what the launch is handed, on copies: `prompt`, `start_context` and `prompt_from` stay the caller's,
             # which the record, the launch record and every replay read (§4.3 *The shared text goes in the system
             # prompt*, TD-1669)
@@ -2428,7 +2566,10 @@ class HostAgent(
                     self._drop_launch(s.id)  # a fresh start that took a supervised record's id is not it
                 if succeeding is not None:  # the launch record moves to the new id: dropped once that is written
                     self._drop_launch(self._address(succeeding))
-        return s.view()
+        view = s.view()
+        if no_room:  # a start that does not wait goes on, and its reply says the host had no room (TD-2512)
+            view["room"] = no_room
+        return view
 
     async def _schedule(
         self,

@@ -472,6 +472,7 @@ class StageMixin:
             self.__dict__.setdefault("_board_waits", {})[PurePath(root).name] = {
                 str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
             }  # type: ignore[attr-defined]
+        self._room_taken(root, got)
         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
             try:
                 self._system_note(PERSON, told(team, problems), team=team)  # type: ignore[attr-defined]
@@ -489,6 +490,31 @@ class StageMixin:
                 self._system_note(PERSON, rested_words(step), team=step.team)  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — as above
                 log.exception("the stage pass could not tell the person of audit %s/%s", step.team, step.audit)
+
+    def _room_taken(self, root: str, got: Any) -> None:
+        """What one repo's pass held for room, did not read and settled (§4.9 *What waits is said*, TD-2512), taken
+        when its pass returns: kept by the root, the holds by host, for the host record's `room_waits` (TD-2887), and a
+        log line per host the pass held a start on."""
+        held = [h for h in getattr(got, "held", None) or () if isinstance(h, Mapping)]
+        by_host: dict[str, list[dict[str, Any]]] = {}
+        for h in held:
+            room = h.get("room") if isinstance(h.get("room"), Mapping) else {}
+            by_host.setdefault(str(room.get("host") or ""), []).append(dict(h))
+        self.__dict__.setdefault("_room_passes", {})[root] = {
+            "held": by_host,
+            "unread": tuple(getattr(got, "unread_refs", None) or ()),
+            "settled": tuple(getattr(got, "settled", None) or ()),
+        }
+        for host, refs in sorted(by_host.items()):
+            why = refs[-1].get("room", {}).get("why")
+            log.info(
+                "the stage pass of %s held %d start(s) for room on %s (%s): %s",
+                root,
+                len(refs),
+                host or "?",
+                why,
+                ", ".join(str(r.get("ref")) for r in refs),
+            )
 
     def _stage_call(self, loop: asyncio.AbstractEventLoop) -> Callable[..., Any]:
         """The host agent's call as the pass's thread makes it: the RPC dispatched on the loop with no session caller,

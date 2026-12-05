@@ -381,13 +381,45 @@ def _node_refused(call: Any, team: str, got: StageLaunch, sent: Mapping[str, Any
     return True
 
 
-def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) -> dict[str, Any] | None:
+class NoRoom(Exception):  # noqa: N818 — a start held, not a failure: the name the design gives it
+    """A start held for want of room on its host (§4.9 *Room on a host*, TD-2512): its create refused it as `no-room`,
+    or an earlier start of the same pass was refused on that host (`room_out`). `room` is the refusal's
+    `{host, why, live, cap, share_free}`."""
+
+    def __init__(self, room: Mapping[str, Any]):
+        self.room = dict(room)
+        super().__init__(f"no room on {self.room.get('host')}: {self.room.get('why')}")
+
+
+def room_of(e: AgentError) -> dict[str, Any] | None:
+    """The `room` a create's refusal carries in its data, else None: a refusal for room is told by its data alone,
+    never by its words."""
+    room = e.data.get("room") if isinstance(e.data, dict) else None
+    return dict(room) if isinstance(room, dict) else None
+
+
+def start(
+    call: Any,
+    org: orgmod.Org,
+    team: orgmod.TeamDef,
+    got: StageLaunch,
+    *,
+    room_out: dict[str, dict[str, Any]] | None = None,
+    freed: bool = False,
+) -> dict[str, Any] | None:
     """Create the stage's session, or None: the team is not started, a live session holds the name, or no login of
     the team's list can start it now (`on_login`). The started mark is read from the home just before the create, so
     a Wind down during the pass starts nothing after it. A create that does not answer (`AgentUnavailable`) may have
     brought the session up, so the session its name claims is ended before the error is raised (§4.9c act 5); one
-    that came up after that close is the stranded close's."""
-    if not team_started((call("host") or {}).get("team_marks"), team.name):
+    that came up after that close is the stranded close's.
+
+    The create waits for room (§4.9 *Room on a host*, TD-2512): refused for want of it, `NoRoom` is raised and the
+    host's `room` written in `room_out`, the pass's hosts that refused it; a later start of the pass whose launch is
+    on such a host is held the same way just before its create — after the started mark, the name and the login are
+    read, so a start given up for those is given up as now — unless it follows an end that freed a live holder's
+    place (`freed`), whose create tests afresh."""
+    host = call("host") or {}
+    if not team_started(host.get("team_marks"), team.name):
         return None
     x = got.launch
     on = {"host": x.host} if x.host else {}
@@ -395,12 +427,19 @@ def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) ->
         return None
     if (login := on_login(call, team.name, got)) is None:
         return None
+    where = str(x.host or host.get("host") or "")
+    if room_out is not None and not freed and where in room_out:
+        raise NoRoom(room_out[where])
     try:
-        return call("create", **{**got.create_params([]), **login})
+        return call("create", **{**got.create_params([]), **login, "wait_for_room": True})
     except AgentUnavailable:
         _end_unanswered(call, got)
         raise
     except AgentError as e:
+        if (room := room_of(e)) is not None:
+            if room_out is not None:
+                room_out[where] = room
+            raise NoRoom(room) from None
         if (
             x.host
             and login.get("login_list")
@@ -442,10 +481,24 @@ def claim(call: Any, holder: str, tid: str) -> str | None:
     return None
 
 
-def end(call: Any, holder: str, why: str = "its stage record no longer names it") -> None:
+def end(call: Any, holder: str, why: str = "its stage record no longer names it", *, ask: bool = False) -> bool:
     """Close a session an act took its record from, as the tick closes one. A session of this host already gone is no
     failure. Anything else is, so the caller reports the session as left running: above all a node's `no session`,
-    which the home answers from its copy of that node's records, and that copy can lag a session still running."""
+    which the home answers from its copy of that node's records, and that copy can lag a session still running.
+
+    With `ask` (a job's and an audit's reach), whether the holder was live before the close — its record read first,
+    neither `exited` nor `closed`, the host count's own rule — so an offer again knows its end freed a place
+    (`start`'s `freed`, §4.9 *Room on a host*, TD-2512); a holder already gone (`no session`) frees nothing. Without
+    it, whether a close was made."""
+    live = True
+    if ask:
+        try:
+            was = call("get", id=holder)
+        except AgentUnavailable:
+            raise
+        except AgentError:
+            was = None  # no record: the close below says whether that is a failure
+        live = isinstance(was, dict) and was.get("state") not in ("exited", "closed")
     try:
         call("close", id=holder, closer={"by": "tick", "why": why})
     except AgentUnavailable:
@@ -453,8 +506,9 @@ def end(call: Any, holder: str, why: str = "its stage record no longer names it"
     except AgentError as e:
         if "@" in holder or str(e) != f"no session {holder}":
             raise
-        return
+        return False
     log.info("%s: closed, %s", holder, why)
+    return live
 
 
 FINISHED = "its part is over"

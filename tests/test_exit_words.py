@@ -241,8 +241,10 @@ def test_every_why_the_tick_closes_with_has_its_words():
     found = set(re.findall(r'closer(?:: [^=]+)? ?= ?\{"by": "tick", "why": "([^"]+)"\}', text))
     found |= set(re.findall(r'_finished_close\([^)]*?"([^"]+)"\)', text))
     found |= set(re.findall(r'_finished_close\([^)]*?why="([^"]+)"', text))
-    found |= set(re.findall(r'stage_start\.end\(call, holder, "([^"]+)"\)', text))
-    found |= set(re.findall(r'def end\(call: Any, holder: str, why: str = "([^"]+)"\)', text))
+    found |= set(re.findall(r'stage_start\.end\(call, holder, "([^"]+)"(?:, ask=True)?\)', text))
+    found |= set(
+        re.findall(r'def end\(call: Any, holder: str, why: str = "([^"]+)"(?:, \*, ask: bool = False)?\)', text)
+    )
     found |= {"finished", "brief", "flow"}  # `_finished_close`'s default, and rule 7's two variable whys
     found -= {"wind_down"}  # its words name the presser (test_a_wind_downs_close_names_its_presser_from_the_mark)
     assert {"login-move", "lost-brief", "host_full", "retired", "its job record no longer names it"} <= found

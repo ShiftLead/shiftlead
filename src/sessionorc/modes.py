@@ -195,6 +195,7 @@ HOME_ONLY = frozenset(
         "host_branch",
         "host_files",
         "host_occupancy",
+        "host_room",
         "host_worktrees",
         "witness_press",
         "seat_moved",
