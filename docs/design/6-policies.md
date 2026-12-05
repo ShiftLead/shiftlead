@@ -2569,8 +2569,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     **`SHIFTLEAD_PROMOTE_KIND`** (`promote` or `rollback`). Nothing names a URL or a port: what
     *live* is, and how to reach it, is the repo's, as it is for `check`. It is detached as the run
     is, and its output goes on to the run's log after a line `── smoke ──`.
-  - **How it is judged.** By its **exit code**: 0 passes, and anything else fails with the smoke's
-    own last line as the reason. Unlike `run`, a smoke restarts nothing.
+  - **How it is judged.** By its **exit code**: 0 passes, 75 is **no verdict** (*A smoke that cannot
+    judge*, below), and anything else fails with the smoke's own last line as the reason. Unlike `run`,
+    a smoke restarts nothing.
     - The home starts it through a wrapper that writes `{sha, exit, at, last}` to
       `~/.shiftlead/promotes/<repo>/smoke.json` when the smoke ends. So an agent restarted
       mid-smoke reads the result rather than a lost child's exit.
@@ -2627,6 +2628,23 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     - A rollback whose `run` does not conclude stands as a failure, as any run does. Either failure
       blocks the commit the smoke failed on, the rollback's `from` (*Promote*), so live left at that
       broken build is never promoted over by `auto` until main moves past it.
+  - **A smoke that cannot judge** (TD-2513, designed 2026-12-04, not built) exits **75**
+    (`SMOKE_NO_VERDICT`, sysexits' *temporary failure*): what it would read was stopped by hand, what it
+    must read to pass could not be read for a slowness the old build had too, or its deadline left part of
+    it unchecked, so its result is neither a pass nor a fault of the build (this repo's: *What the host
+    agent not answering means*, *The running build is never excused* and *The smoke's own deadline*,
+    below). The home rolls nothing back for it and concludes nothing: the result stands as a
+    **failure** in `failed.json`, *smoke could not judge `<sha7>`: <the reason>*, the reason being the
+    smoke's last line without its own opening *smoke could not judge:*, so the words are not doubled, live
+    left where it is, as in *It never rolls back a rollback* — under *Needs you* with the smoke's words,
+    the *failed* note sent as for any failure, blocking the commit *Promote*'s `blocks` names for its run — and the
+    next run started clears it: the person's press, which runs the smoke again, or, with `auto` on, the
+    policy's promote once main has moved past `blocks`. A rollback's smoke that cannot judge
+    stands so beside its hold, which keeps `auto` off until a press. A rollback started then would undo a person's stop, since this repo's
+    `run` ends in `ao service install`, which starts the units again, and would buy nothing against a
+    slow host. A stop by hand is honoured only until the next promote: under `auto` the next merge's
+    `run` starts the units again, as it does today. A home older than this reads 75
+    as any other failure.
   - **It never rolls back a rollback.** In three cases a failed smoke leaves live where it is:
     a rollback's own smoke fails (the person's or the smoke's), no `from` was read, or `from` is
     the commit itself. The result stands as a **failure** in `failed.json`, with *smoke failed on
@@ -2653,19 +2671,123 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     - It loads the Sessions page (`/`), the Inbox (`/inbox`), the Queue (`/queue`), the Repo
       (`/repo/shiftlead`) and Settings (`/settings`). **It loads no Focus**: opening one is the
       person's *seen* (§4.2), and its attach sizes the pane (§4.6). Both are the person's acts.
-    - A page fails on any of: a status other than 200; a body that does not end its `</html>`;
-      a load past `PAGE_BOUND`; an uncaught script error; or a page whose `load` never fires.
-      `PAGE_BOUND` is the smoke's own 20 seconds, a constant of the script and not a page budget:
-      the budgets are §4.5 *Page loads*' (TD-805), read beside it and told, never failed: a
-      failed smoke puts back what was live, and a slow page is not a broken one, so rolling back a
-      working build over a budget would cost more than the slowness (the reach loads are told for the
-      same reason).
+    - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
+      gzipped body that does not read, a connection refused once the port has answered, or an uncaught
+      script error: each is the build's.
+    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, not built). A load past
+      `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
+      does not fire within it — is retried, then judged against the old build:
+      - It is tried once more after `RETRY_PAUSE` (15 seconds): one retry a page, across its two loads
+        and both halves. A retry that answers within the bound passes the load, told: *Sessions / slow
+        once: answered in 3.1 s on its retry*.
+      - A retry past the bound too, and any later load of the page past it once the retry is spent, is
+        judged against **the reading before the install** (below) of the same route. Where that reading
+        got **no answer within the bound** either, the old build had the slowness too and rolling back
+        would buy nothing: the page is told and fails nothing, *Sessions / slow, as before the install
+        (no answer within 20 s) — <the host's load>*. Otherwise — the old build answered the page within
+        the bound, however slowly, or there is no reading of it — it fails: *Sessions /: no answer within
+        20 s, twice; 12.0 s before the install — <the host's load>*, with *no reading before the install*
+        in place of the time where there is none.
+      - So a build that hangs a page the old build answered within the bound is still put back, and a
+        host too loaded to serve either build is told so rather than rolled back and back again. Accepted:
+        where the old build did not answer a page within the bound either, the smoke cannot tell a slow
+        host from a new build that never answers it, and passes it. That holds too where the one reading
+        before the install met a passing spike, and a hang passed so is read unanswered before the next
+        install and passed again; each such promote's note names the page, which is the person's to act on.
+      `PAGE_BOUND` stays the smoke's own 20 seconds, a constant of the script and not a page budget: a
+      larger one would hide the fault the smoke is for. The budgets are §4.5 *Page loads*' (TD-805),
+      read beside it and told, never failed: a failed smoke puts back what was live, and a slow page is
+      not a broken one, so rolling back a working build over a budget would cost more than the slowness
+      (the reach loads are told for the same reason).
+    - **The reading before the install** (`smoke.py --before`, TD-2513, designed, not built) is the
+      first step of this repo's `run:`, before its `pip install`, joined by `;` so that nothing it reads
+      stops the install. Against the copy still live it loads each page of the smoke's once and makes
+      each `ao` read once, under the smoke's bounds, prints a line per load to the run's log as the
+      smoke does, and writes `{from, at, loads: {<route>: <seconds or null>}, ao: {<command>: <seconds
+      or null>}}` to `.smoke-before.json` in the run's tree — the directory the smoke runs in, ignored by
+      git, and made anew for every run (*How it reaches `run`*), so the file never outlives its run. A
+      route or command holds seconds where its load passed the smoke's checks within the bound, or its
+      read exited 0 with JSON within it, and null for **no answer within the bound**, a body still coming
+      at it included. One that failed another way sooner (a connection refused because the old UI is down,
+      another status, a body that does not read, `ao` exiting nonzero, 3 among them, output that is not
+      JSON) is **left out**: there is no reading of it. `from` is the run's `SHIFTLEAD_PROMOTE_FROM`. It loads once,
+      not twice, with no retry, no wait for the port and no browser half, to keep the run short on the
+      slow host it is for; it always exits 0. Each load and read is cut at its bound by the clock, so it
+      takes at most five minutes forty seconds (five pages at `PAGE_BOUND`, four reads at `AO_BOUND`) of
+      the run's `PROMOTE_BOUND`, leaving over fourteen for the install, and keeps no deadline of its own.
+      **Where `SHIFTLEAD_PROMOTE_FROM` is empty or equals `SHIFTLEAD_PROMOTE_SHA` there is no
+      reading before the install**: the copy live may be the build under test, as in a press on a live
+      build that no run finished at or that a failure blocks (*A copy installed by hand*; the press after
+      a smoke that could not judge, or after one whose rollback could not start), and a build compared with
+      itself would pass its own hung page. `--before` then reads nothing and writes no file. The smoke
+      takes the file only where its `from` is the smoke's own `SHIFTLEAD_PROMOTE_FROM`, and neither of
+      those; a file absent, unreadable or of another `from` (a smoke run by hand) is *no reading before
+      the install*, and a slow page then fails as it did before this. A rollback's `run` is main's head's
+      (*How it reaches `run`*), so a rollback to a commit older than this runs `--before` in the old tree,
+      whose `smoke.py` refuses the flag: the `;` goes on to the install, and that tree's own smoke reads no
+      file. A browser load that never fires is judged against the same route's HTTP reading, so it is
+      told only where that got no answer within the bound.
+    - **An `ao` read that does not answer** — past `AO_BOUND`, or exit 3, the host agent not answering
+      (§4.7) — is retried once after `RETRY_PAUSE`, as a page is. Past the bound on its retry too, it is
+      judged as a page is, against the same read's reading before the install: told only where that got
+      no answer within `AO_BOUND` either. Exit 3 on its retry too is never told: the units are read
+      (*What the host agent not answering means*, below), a unit stopped by hand making it exit 75, and
+      otherwise it fails, both units active with the agent not answering its socket included. Any other
+      nonzero exit, and output that is not JSON, fails at once.
+    - **The running build is never excused** (TD-2513, designed, not built). Where `SHIFTLEAD_PROMOTE_SHA`
+      is set, the smoke makes its `ao service status --json` read and the build check (TD-1041) first, once
+      the port answers and before any page, so the deadline never leaves it unreached. The read is retried
+      as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
+      gives none when the agent does not answer it. A build read is judged at once, another or none failing
+      as before. A read that gives no JSON is never told and passed over: where it is past `AO_BOUND` twice and
+      unanswered before the install too, the smoke exits 75, *smoke could not judge:
+      running build unknown — <the read's words> — <the host's load>*, and otherwise it fails as any read
+      does, its line naming the running build unknown. So a run that installed and then failed its restart,
+      the old units serving and slow, is never passed or tagged.
+    - **What the host agent not answering means** is read from the units before the smoke fails for
+      anything or tells anything slow — the wait for the UI's port, a page, a read, the build check, the
+      deadline: `systemctl --user show shiftlead-agent.service shiftlead-ui.service
+      -p LoadState,ActiveState,Result`. A unit **stopped by hand** — `loaded`, `inactive` and
+      `Result=success`, as `systemctl --user stop` leaves it — means the smoke cannot judge the build: it
+      exits 75, its last line *smoke could not judge: the host agent was stopped by hand* (or *the UI*). A
+      unit that ended by itself with status 0 reads the same, since `Restart=on-failure` leaves it down and
+      systemd's two properties do not tell it from a stop: accepted, as the build is then not rolled back
+      but stands as a failure for the person, never passed or tagged. A unit that is not loaded
+      (uninstalled), `failed`, restarting, or ended with `Result=oom-kill` fails as the page or read did,
+      the line naming the unit's state: a build may be what crashes it, and the host's load on the line
+      lets the person tell a host out of memory from a build that is. Each `systemctl` call, this one and
+      the host's load's, is bound at `UNITS_BOUND` (10 seconds) and made whatever is left of `DEADLINE`,
+      within the two minutes under `SMOKE_BOUND`. Where the units cannot be read (no `systemctl`, a
+      nonzero exit as with no user bus, no answer within the bound, output without those properties) the
+      read **decides nothing**: the smoke gives the verdict it would give without it, its line saying
+      *units not read: <why>*. After a call that got no answer within the bound the smoke makes no other.
+    - **The host's load** ends every line about a slow or unanswered load or read, told or failed:
+      *host: load 14.2 on 4 CPUs, swap 3.1 GB used, agent 7.9 of 8 GB* — `/proc/loadavg`'s one-minute
+      figure and the CPUs `os.cpu_count()` counts, `/proc/meminfo`'s `SwapTotal` less `SwapFree`, and the
+      agent unit's `MemoryCurrent` of its `MemoryMax`, read when the line is written; a part that cannot
+      be read is left out, the agent's where `MemoryMax` is `infinity`. The *failed* and *rolled back*
+      notes carry it, since they carry the smoke's last line.
+    - **The smoke's own deadline.** Retries lengthen a smoke on a slow host, and one past `SMOKE_BOUND`
+      is killed and fails, a rollback following. So the script keeps `DEADLINE`, eight minutes from its
+      start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
+      started. The browser half's own timeout grows for the retries, to every load it may make at its
+      bound (a page's two loads and its one retry with the pause before it, five pages, and a minute: 435
+      seconds), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
+      outside any load, and fails as *the browser half did not finish*; one cut short by `DEADLINE` has
+      the pages it reported judged as ever and the rest unreached. What the deadline leaves unreached (a
+      page whose retry could not start among them) is named and never passed unchecked, and the smoke
+      **cannot judge**: it exits 75, *smoke could not judge: not reached by the deadline: Queue, Settings,
+      the browser half — <the host's load>*, whether a load or read before it was told slow, passed on its
+      retry, or answered just within its bound. Time run out is the host's slowness as far as the smoke
+      can tell, and anything that had already failed has failed it by then. Accepted: a build whose own
+      slowness, or a hang on a page never reached, runs the smoke out of time stands as a failure for the
+      person rather than being rolled back. The build check, made first, is never among them.
     - Where `settings.yml` has a `reach:`, it loads the Sessions page and the Queue once more through
       `reach.url`, the route the person uses. Those loads are told and fail nothing: whether the
       home's own request carries an identity the route allows is the route's business, not the
       build's. A refusal is written in the log and on the note.
     - It reads `ao status --json`, `ao repo --json`, `ao promote status --json` and `ao service
-      status --json`, each of which must exit 0 with JSON; the last's build is the running build above. It never runs `ao inbox`, since reading marks entries read (§4.10).
+      status --json`, each of which must exit 0 with JSON (one that does not answer is retried, above); the last's build is the running build above, read first (*The running build is never excused*). It never runs `ao inbox`, since reading marks entries read (§4.10).
     - Each page is loaded twice and the second load judged against the budget, the first printed as
       *cold*. Each load prints one line to the log, so every promote also measures the pages: the
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
