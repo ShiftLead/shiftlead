@@ -2,20 +2,20 @@
  "id": "TD-2662",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2662",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-2662-design",
  "pr": 5300,
- "entered_at": "2026-12-05T07:57:52Z",
+ "entered_at": "2026-12-05T08:02:05Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:ship": 4,
   "second-read:changes-wanted": 1,
-  "second-read:ship": 2,
+  "second-read:ship": 3,
   "fact-check:changes-wanted": 2
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "3def0a8ef5ce9e461e267e3669e78c33f0b156da",
+   "head": "fc125e07ff7e320499aa0961a027fa97a5208548",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -1084,6 +1084,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:57:52Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at fc125e07f: the Done when is met by the design, and the claims I checked against main's code hold (BACKUP_MEMBERS and backup_store, INTENT_FIELDS, the grow-only merge, the tick's adoption and its pass over a closed record, mark_stopped and the reset's by-until rule, the settings push and a node's take, the roster and switch-over paths, the watch starting only the user manager). Four non-blocking findings, one new. (1, new) 4.4a Restoring gives only a whole-store restore, though the damage it names is one file (a definition deleted, a bad hand edit, a file cut short): followed as written, a person who lost one flow puts every record back to the tarball's day, loses the mail and home-owned changes since, and ends most live sessions on the home's host. Say that one file may be taken alone, with the host agent running (tar -xzf <tarball> <path>), and that for a tracked file the home's own git history is a third source beside the two named, finer than a day and with nothing else disturbed: the tick commits a hand edit or deletion, so the earlier commit holds the file in exactly the cases the tarball covers, the home's directory still standing (4.9 What is left at the home has a history). (2-4) The first read's three stand unfixed at this head and I confirm each in code: the node's settings.yml copied back 'where it is the newer' puts the damage back when the damage is a Save, which set_settings pushes to every linked node at once; a closed record older than CLOSED_KEEP (1 day) is forgotten on the first tick and its pane adopted as a bare shell (agent_tick._reconcile), so 'adopts no pane under it' holds only within the day; ended_runs is written only by _end_run, so spans since the tarball are not 'noted again'. The build entry TD-2865 can carry all four as wording fixes when it takes the marks out.",
+   "by": "ao-shiftlead-second-read-td-2662",
+   "to": "fact-check",
+   "head": "fc125e07ff7e320499aa0961a027fa97a5208548",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2662",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:58:58Z",
+    "ended": "2026-12-05T08:02:05Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1237902,
+      "cache_write": 96194,
+      "input": 28,
+      "output": 9685,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7179
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 118,
+      "output": 45541,
+      "cache_read": 5587577,
+      "cache_write": 310013,
+      "turns": 59,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.8754
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T08:02:05Z"
   }
  ],
  "intent": null,
