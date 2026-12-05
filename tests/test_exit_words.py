@@ -241,12 +241,14 @@ def test_every_why_the_tick_closes_with_has_its_words():
     found = set(re.findall(r'closer(?:: [^=]+)? ?= ?\{"by": "tick", "why": "([^"]+)"\}', text))
     found |= set(re.findall(r'_finished_close\([^)]*?"([^"]+)"\)', text))
     found |= set(re.findall(r'_finished_close\([^)]*?why="([^"]+)"', text))
-    found |= set(re.findall(r'stage_start\.end\(call, holder, "([^"]+)"\)', text))
-    found |= set(re.findall(r'def end\(call: Any, holder: str, why: str = "([^"]+)"\)', text))
+    found |= set(re.findall(r'stage_start\.end\(call, holder, "([^"]+)"(?:, ask=True)?\)', text))
+    found |= set(
+        re.findall(r'def end\(call: Any, holder: str, why: str = "([^"]+)"(?:, \*, ask: bool = False)?\)', text)
+    )
     # a why handed by name: `end(call, holder, FINISHED)` and the stage pass's `stage_start.NO_HOLDER` (TD-2679)
     from shiftlead import stage_start
 
-    named = set(re.findall(r"\bend\(call, holder, ([A-Z][A-Z_]+)\)", text))
+    named = set(re.findall(r"\bend\(call, holder, ([A-Z][A-Z_]+)(?:, ask=True)?\)", text))
     named |= set(re.findall(r"\bstage_start\.([A-Z][A-Z_]+)\b", text))
     found |= {getattr(stage_start, n) for n in named if isinstance(getattr(stage_start, n, None), str)}
     assert {stage_start.FINISHED, stage_start.NO_HOLDER} <= found
