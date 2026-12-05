@@ -907,6 +907,14 @@ class HostAgent(
         self._killed_run_at: dict[str, float] = {}
         self._derive_task: asyncio.Task[None] | None = None
         self._prune_task: asyncio.Task[None] | None = None  # the hourly sweep's pass (TD-1506, TD-1945)
+        # an adopted session's run log (§4.1, TD-2855): the detached pass, the ids it holds, the paths (a log and its
+        # `.part`) an attempt is making — replaced whole on the loop, never changed in place, so the sweep's thread
+        # copies it safely — and the failures, by id, with the ids already logged once in this run
+        self._log_task: asyncio.Task[None] | None = None
+        self._logging: set[str] = set()
+        self._log_paths: set[str] = set()
+        self._log_failed: dict[str, float] = {}
+        self._log_told: set[str] = set()
         self._sweep_roots: list[str] = []  # the registered repos the cache and worktree rules read, set by the tick
         # the worktree rule's place (§4.6 *The disk sweep*, TD-1945): the path of the last worktree a pass weighed,
         # held in memory only, so a restart starts at the first; and its scope, None reading `default_home()` (a test

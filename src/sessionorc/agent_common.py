@@ -43,6 +43,7 @@ from sessionorc.models import (
     report_line,
     winding,
 )
+from sessionorc.start_hooks import START_HOOKS_LAUNCH_TIMEOUT
 
 log = logging.getLogger("shiftlead.agent")
 
@@ -98,6 +99,13 @@ WORK_STARTS_DAY = 3
 WORK_DAY = timedelta(hours=24)
 WORK_EARLY = timedelta(minutes=30)
 CREATE_GRACE = timedelta(seconds=10)  # a pane snapshot older than a session cannot judge it
+# An adopted session's run log (design §4.1 *An adopted session has a run log from its adoption*, TD-2855): a create
+# stamps its run log's name (`agent.py`, the create's attempt loop) before the repo's start hooks run, bounded whole at
+# `START_HOOKS_LAUNCH_TIMEOUT`, and before `_start` makes the pane, so a log of a piping pane's id stamped up to
+# seventy seconds before its `session_created` is still the create's. `LOG_RETRY` is the least time between a
+# record's failed attempt and its next.
+LOG_STAMP_LEAD = timedelta(seconds=START_HOOKS_LAUNCH_TIMEOUT) + CREATE_GRACE
+LOG_RETRY = timedelta(seconds=60)
 SEND_STALL_SECONDS = 5.0  # `send(wait=True)`: no sign of the prompt being taken within this → prompt-stalled
 PASTE_SHOW_SECONDS = 1.0  # `send`: how long the pasted text gets to appear in the composer before Enter (TD-027)
 SUBMIT_SECONDS = 1.5  # `send`: how long the composer gets to empty after Enter, per try (TD-027)
