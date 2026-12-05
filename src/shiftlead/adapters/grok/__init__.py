@@ -210,7 +210,7 @@ class GrokAdapter:
     implements: frozenset[str] = frozenset(
         {
             *("composer", "title", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
-            *("models", "model_family", "model_arg", "new_home", "make_home", "handoff"),
+            *("models", "model_family", "model_arg", "new_home", "make_home", "handoff", "credentials_ok"),
         }
     )
     # its title does not tell a question tool's wait from a turn's spinner (§4.3 *The title as the check*)

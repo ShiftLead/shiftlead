@@ -637,7 +637,7 @@ class ClaudeCodeAdapter:
         {
             *("background", "composer", "context", "conversations", "links", "prompts", "spend", "title"),
             *("usage_report", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
-            *("models", "model_family", "new_home", "make_home", "handoff"),
+            *("models", "model_family", "new_home", "make_home", "handoff", "credentials_ok"),
         }
     )
     marks_errors = True  # a tool result's `is_error` (design §4.3 `read_transcript`, TD-1491)

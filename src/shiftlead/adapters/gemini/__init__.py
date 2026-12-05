@@ -310,7 +310,7 @@ class GeminiAdapter:
         {
             *("background", "composer", "context", "conversations", "links", "mail", "spend", "title"),
             *("find", "home_env", "install_command", "signin_command", "is_home", "identity", "models"),
-            *("model_family", "new_home", "make_home", "env_signin", "handoff"),
+            *("model_family", "new_home", "make_home", "env_signin", "handoff", "credentials_ok"),
         }
     )
 
