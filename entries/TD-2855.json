@@ -2,22 +2,29 @@
  "id": "TD-2855",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2855",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2855",
  "pr": 5388,
- "entered_at": "2026-12-05T01:45:10Z",
+ "entered_at": "2026-12-05T01:55:01Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "845f1c3b423d1a1a527c09628a35584e19df34c4",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T01:45:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 845f1c3b4. The build follows the entry; one test it adds is badly flaky, which must be fixed before merge. 1. BLOCKING: tests/test_agent_paths.py::test_the_size_rule_keeps_an_attempt_s_log fails about half the time. Run alone 20 times it failed 10 (also once in a run of the whole file, 37 passed / 1 failed): FileNotFoundError on `ended.stat()` at the `attempt.stat().st_mtime < ended.stat().st_mtime` assert. Cause: the hand-taken `await agent.tick()` can start the hourly sweep (the first tick sweeps), which with runs_keep_mb 1 removes the 2 MB `ended` log in a thread beside the test. With TickMixin._sweep stubbed out, 0 of 20 failed. It also means the final `not ended.exists()` can be satisfied by that background pass instead of the test's own _prune_runs. Its green precheck was chance, and main's precheck would go red the same way. Cure: keep the tick from sweeping in the tests that call _prune_runs themselves (e.g. set agent._pruned_at to now before the tick). test_the_age_rule_keeps_an_attempt_s_log and test_a_dead_pane_s_backdated_log_goes_as_an_ended_run_s tick the same way with a sweep able to run beside them (25 runs of the two did not fail), so give them the same. 2. Not blocking, cheap to fix in the same push: src/sessionorc/agent_tick.py `_log_pass` adds every candidate id to `_logging` up front, but `_log_runs` discards only the id in hand (try/finally inside the for loop). If one `_log_one` raises (`self.store.save(s)` in either branch is outside any except, e.g. a full disk; or a non-OSError from `_found_run_log`), the loop ends and every later id in that batch stays in `_logging` for the life of the host agent, so those records are never candidates again until a restart. That is against the entry's 'a run_log from the tick after it is seen without one' and the retry rule. Cure: catch per record inside the loop, or discard all of the batch's ids in an outer finally.",
+   "by": "ao-shiftlead-review-td-2855",
+   "to": "build",
+   "head": "845f1c3b423d1a1a527c09628a35584e19df34c4",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2855",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T01:45:47Z",
+    "ended": "2026-12-05T01:55:01Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 702760,
+      "cache_write": 103819,
+      "input": 16,
+      "output": 7136,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6272
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T01:55:01Z"
   }
  ],
  "intent": null,
