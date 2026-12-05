@@ -2,22 +2,29 @@
  "id": "TD-2918",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2918",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2918",
  "pr": 5426,
- "entered_at": "2026-12-05T06:17:35Z",
+ "entered_at": "2026-12-05T06:21:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "56e4338c28c3435ce5b9a77ed5b3666c37ae4cfe",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:17:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 56e4338c: exit 75 leaves a standing failure with no rollback, for a promote and a rollback; other exits unchanged; design marked built; 146 promote/ledger/docs tests passed. 1 nit, not blocking, for TD-2919: _said's 200-character cap (promote.py:1327) is applied to the smoke's last line before 'smoke could not judge:' is dropped, so a long no-verdict line, e.g. 'running build unknown \u2014 <read's words> \u2014 <host load>', would lose the host load at its end, which design \u00a76 says the failed note carries.",
+   "by": "ao-shiftlead-review-td-2918",
+   "to": "protected-read",
+   "head": "56e4338c28c3435ce5b9a77ed5b3666c37ae4cfe",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2918",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:18:48Z",
+    "ended": "2026-12-05T06:21:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 415013,
+      "cache_write": 82107,
+      "input": 12,
+      "output": 4330,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4548
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:21:30Z"
   }
  ],
  "intent": null,
