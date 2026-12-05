@@ -2,19 +2,19 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2522",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-05T06:24:54Z",
+ "entered_at": "2026-12-05T06:31:03Z",
  "counts": {
   "design:work-pushed": 10,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "01351d9556742158635a722a90b78c7483709e9d",
+   "head": "c98571ce41f2ad01464119407c60f64aa530310e",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -1201,6 +1201,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:24:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read of #5081 at c98571ce4. Ship: the eighth read's F1 and F2 are answered (4.10 and TD-2562 steps 3 and 5), and 5 smaller findings remain, none blocking. F1: 4.9d \"A change of either reaches the seat's record\", TD-2530 step 3 and the history line justify rewriting a record with seat_filled by \"a tags seat's swept and asks entries are never pruned\". A tags seat has neither: agent_tick._fill records a cause only for team, prompt and swept triggers or a tag fill, so a tech lead (trigger asks, tags) holds tag entries alone, and _tag_cause prunes those. Only the sweeper's swept entries are never pruned. The rule still holds for the sweeper; the stated reason is wrong. F2: TD-2530 step 3 and 4.9d carry seat_filled on every held create with keep_mail over a seat record. A first-shape person's Start writes a manager on call that way (teamrun on_call_gate with keep_mail_for), so after this build a Start would also inherit its filled causes and not fill for them again. Neither the text nor the tests say so; limit the carry to builtin records or say it. F3: 4.5a \"Inbox row: orphaned question\": for a node's asker with no home checkout the standing now says there is no board, but both Go with it confirms (and TD-2562 step 8) still say the default is written on the board, and the press is then refused. F4: 4.9b, the trial's \"Who, and how long\", still names docs/briefs/grinder-ao-1.md as the repo's grinder brief, which TD-2531 step 6 archives without listing this line (the PR body says 4.9b names no archived file). F5: Unbuilt behaviour reads as built with no build named: the new 4.9d section (the primer key, the seat rewrite, the four role files, archive/, the test that holds them: TD-2530, TD-2531) and 4.10 \"A look is settled by neither\" (TD-2533).",
+   "by": "ao-shiftlead-first-read-td-2522",
+   "to": "second-read",
+   "head": "c98571ce41f2ad01464119407c60f64aa530310e",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:25:39Z",
+    "ended": "2026-12-05T06:31:03Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3091840,
+      "cache_write": 219199,
+      "input": 38,
+      "output": 22591,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7211
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 522,
+      "output": 252891,
+      "cache_read": 46901294,
+      "cache_write": 1958414,
+      "turns": 261,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 19.7439
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:31:03Z"
   }
  ],
  "intent": null,
