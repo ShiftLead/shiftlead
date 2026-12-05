@@ -2,22 +2,29 @@
  "id": "TD-2741",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2741",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2741",
  "pr": 5458,
- "entered_at": "2026-12-05T12:54:00Z",
+ "entered_at": "2026-12-05T12:56:16Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "859f6288bb0c2af9f6bba24566e87157903d01d3",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T12:54:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 859f6288. 1 finding, blocking. src/shiftlead/briefs/manager.md, step 1, needs-you with a permission: the standing manager is told that where the org has a director seat, identified as the session `director` in `ao status`, it leaves every unattended member's permission alone 'since the home fills the director for it'. That is false for a director that does not stand. design 6-policies.md rule 3 'pending' stands the manager aside only while a director seat stands (a prompt seat rule 3 would fill: not suspended, sat out or refused its last fill), and agent_tick.py _is_director agrees (suspended, sit_out, unfillable such as a fill ceiling or paused profile: passed by, and a manager on call IS filled for the prompt). A suspended or ceilinged director's record is still in `ao status`, so under this text the standing manager leaves the prompt and nobody but the person answers it, unlike the on-call manager; before this PR the standing manager answered it. The closing words 'only where no director stands' do not cure it, because the brief's only test of a director is the session's presence and never says what standing means. Fix: have the brief say a director that cannot be filled is no director, naming what the manager can read on its record (suspended, sit_out, restart_ceiling; a paused profile where it can tell), and then the manager triages; keep \u00a74.9b's sentence consistent ('a director seat that stands', as \u00a76 says).",
+   "by": "ao-shiftlead-review-td-2741",
+   "to": "build",
+   "head": "859f6288bb0c2af9f6bba24566e87157903d01d3",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2741",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T12:54:43Z",
+    "ended": "2026-12-05T12:56:16Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 286058,
+      "cache_write": 73796,
+      "input": 10,
+      "output": 2822,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3806
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T12:56:16Z"
   }
  ],
  "intent": null,
