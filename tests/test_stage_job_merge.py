@@ -104,10 +104,10 @@ def land_of(why=None):
     return land, landed
 
 
-def a_run(store, *, head=HEAD, doc=None, gate=None, land=None, line=None, now=NOW):
+def a_run(store, *, head=HEAD, doc=None, gate=None, land=None, line=None, now=NOW, reread=None):
     gate = gate or gate_of()[0]
     land = land or land_of()[0]
-    return stage_job_merge.run(store, KEY, head, doc or flow(), gate, land, line or Lines(), now)
+    return stage_job_merge.run(store, KEY, head, doc or flow(), gate, land, line or Lines(), now, reread=reread)
 
 
 def test_merging_lists_the_open_jobs_waiting_on_the_merge():
@@ -200,6 +200,38 @@ def test_a_row_only_a_person_can_cure_goes_to_the_person_spending_no_limit(faile
     made = a_run(store, gate=gate_of("fail", failed)[0], doc=flow(refused="build"), line=lines)
     r = store.records[KEY]
     assert made.made and r["waits"] == "person" and not r.get("counts") and "needs a person" in lines.written[0][1]
+
+
+def test_a_job_whose_reading_lags_its_push_is_read_again_and_merged_at_the_pushed_head():
+    """TD-2772: the job turned `merging` after the pass's pull requests were read, so the rows still show the old head.
+    Its pull request is read again by its number, and the gate runs and the merge lands at the head it pushed."""
+    store = Store(merging_record())
+    gate, ran = gate_of()
+    land, landed = land_of()
+    asked: list[int] = []
+    made = a_run(store, head="d" * 40, gate=gate, land=land, reread=lambda n: asked.append(n) or HEAD)
+    assert made.made and asked == [41] and ran == [(41, HEAD)] and landed == [(41, HEAD)]
+    assert store.records[KEY]["waits"] == "merging" and not store.records[KEY].get("counts")
+
+
+def test_a_job_head_read_again_that_still_differs_is_refused_and_one_not_read_is_no_reading():
+    store = Store(merging_record())
+    made = a_run(store, head="d" * 40, doc=flow(refused="build"), reread=lambda _n: "e" * 40)
+    assert made.made and store.records[KEY]["history"][-1]["reason"].startswith("the head is eeeeeeeeeeee")
+    store = Store(merging_record())
+    gate, ran = gate_of()
+    assert not a_run(store, head="d" * 40, gate=gate, reread=lambda _n: None).made and not ran
+    assert store.records[KEY]["waits"] == "merging" and store.records[KEY]["merging"]["unread_since"]
+
+
+def test_the_tick_reads_a_lagging_head_again_through_its_reread():
+    store = Store(merging_record())
+    gate, ran = gate_of()
+    land, _ = land_of()
+    reach = JobReach(lambda r, c: None, lambda h, r: None, Lines(), lambda i: None, lambda h: None)
+    rows = [{"number": 41, "state": "open", "head": "d" * 40}]
+    got = stage_job_tick.merges(store, rows, {"core": flow()}, (gate, land), reach, lambda _n: HEAD)
+    assert ran == [(41, HEAD)] and got["unheld-pull-requests"][0].made.made
 
 
 def test_no_reading_waits_an_hour_and_then_goes_to_the_person():

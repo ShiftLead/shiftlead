@@ -186,12 +186,23 @@ def _reach(
             claim=lambda holder, tid: stage_start.claim(call, holder, tid),
             end=lambda holder: stage_start.end(call, holder),
             finish=lambda holder, stamp: stage_start.finish(call, holder, stamp),
+            head=stage_merge.head_of(root),
         )
     host = str(entry.get("host") or local)
     at = flow_file(root, str(entry.get("flow") or ""))
     place, flow_dir = (at[1], at[0].parent) if at is not None else ("package", None)
     got = stage_pass.reach_for(
-        call, read, teamdef, dict(doc), gate, land, host=host, here=local, place=place, flow_dir=flow_dir
+        call,
+        read,
+        teamdef,
+        dict(doc),
+        gate,
+        land,
+        head=stage_merge.head_of(root),
+        host=host,
+        here=local,
+        place=place,
+        flow_dir=flow_dir,
     )
     return dataclasses.replace(got, look=look) if look is not None else got
 
@@ -438,6 +449,7 @@ def _jobs(
         gate_land=gate_land,
         waits=waits,
         cannot=lambda: board_cannot_run(call, repo),
+        reread=stage_merge.head_of(root),
     )
 
 

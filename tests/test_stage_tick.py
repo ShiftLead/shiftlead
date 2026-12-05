@@ -257,7 +257,9 @@ def test_a_team_launches_from_the_flow_the_pass_runs(
     (d / flow3.FILE).write_text("not: a flow\n", encoding="utf-8")
     stage_tick._reach(never, root, {**TEAM, "flow": "failing"}, "h", Kept(), "t", lambda: org, copy)
     assert given[1][0] == copy and given[1][1]["place"] == "repo" and given[1][1]["flow_dir"] == d
+    assert callable(given[0][1]["head"]), "an entry's merge reads a lagging head again by its number (TD-2772)"
     alone = stage_tick._reach(never, root, TEAM, "h", Kept(), "u", lambda: org, copy)
+    assert callable(alone.head)
     assert len(given) == 2 and alone.start("build", object()) is None, "a team the org lacks starts nothing"
     assert alone.briefs is None and alone.spent is None, "nor reads a brief to hash (TD-2158)"
 
@@ -386,9 +388,11 @@ def test_the_jobs_reach_is_given_each_teams_flow_place_and_directory(
     (mine / flow3.FILE).write_text((flow3.PACKAGE_DIR / "build" / flow3.FILE).read_text(encoding="utf-8"))
     given: list[dict[str, Any]] = []
     monkeypatch.setattr(stage_tick.stage_job_tick, "reach_for", lambda *a, **k: given.append(k) or "reach")
-    monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda *a, **k: {})
+    ran: list[dict[str, Any]] = []
+    monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda *a, **k: ran.append(k) or {})
     teams = {"t": TEAM, "m": {**TEAM, "flow": "jobs-own"}, "n": {**TEAM, "flow": "nowhere"}}
     a_pass(root, Kept(), teams=teams, orders=[], pr_orders=[], boards={"boards": []})
+    assert callable(ran[0]["reread"]), "a job's merge reads a lagging head again by its number (TD-2772)"
     assert given[0]["flows_at"] == {
         "t": ("package", flow3.PACKAGE_DIR / "build"),
         "m": ("repo", mine),
