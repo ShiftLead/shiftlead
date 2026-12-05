@@ -23,9 +23,11 @@
 10. **Phone triage**: the Sessions page works on a phone over a private network or an authenticated
     tunnel (§4.5) — state, pending question, one-tap answers — so a blocked session can be
     unblocked from anywhere. The embedded terminal is a desktop feature.
-11. **Ready to close, decided by the person**: a per-repo checklist (PR merged, branch pushed,
-    tree clean, no subagents or background tasks running, ledger/attention board updated) says
-    when a session is *ready* to close; only the person closes it (**Close** kills the session,
+11. **Ready to close, decided by the person**: a checklist (agent not working, tree clean, branch
+    pushed, no subagents or background shells running, outcomes reported, mail read, no live members;
+    §4.2) says when a session is *ready* to close — a merged PR and an updated ledger/attention board
+    among its rows, and each repo picking its own rows, are *designed, not built* (TD-2740: today every
+    session reads the same fixed rows); only the person closes it (**Close** kills the session,
     reaps the worktree when nothing in it would be lost, and moves the card to `closed`;
     §4.1 *A close reaps the worktree*). An exit that fails the checklist is
     shown as `exited` with the failing items. The tool never declares work done.

@@ -543,7 +543,8 @@ director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The di
 ```
 
 A repo without the file gets defaults: `adapter: claude-code`, worktrees under
-`.claude/worktrees`, `ready_when: [tree_clean, branch_pushed, no_subagents]`, no commands, no
+`.claude/worktrees`, `ready_when: [tree_clean, branch_pushed, no_subagents]` (read by nothing yet, like the key
+itself: §4.2's checklist is one fixed list for every session), no commands, no
 unattended mode, the built-in presets (§4.8's table of presets, `PRESETS` in `repoconfig.py`) with the package's brief templates, and
 the ledger by the default rule (§4.4 *Either layout*). No window or stop time is read from `.shiftlead.yml`: a
 team's stop time is `settings.yml`'s `teams.<team>.until` (or `ao team until`), a session's is `ao until`, kept on
@@ -552,8 +553,9 @@ person's, in `settings.yml`. The run window is not built (§6, §7), and the `un
 accepted and read by nothing (*Read by nothing yet*, above). The repo file's durations are its own: a
 team seat's `trigger: {every: 6h}` (§4.9b) and a role's `review:` bound (§4.9b *The reader*, default 2h); the one
 that overrides a `settings.yml` key is `settle:`, which wins over `settings.yml`'s key by key (above). A `roles:` preset never carries a schedule, and a
-grant never carries one either. A directory session (no repo) reduces to `ready_when:
-[no_subagents]`.
+grant never carries one either. A directory session (no repo) is to reduce to `ready_when:
+[no_subagents]` — *designed, not built* (TD-2740): today it reads §4.2's fixed rows, the git rows left out
+for want of a checkout.
 
 - **Test knobs, not settings**: `SHIFTLEAD_TICK` — the host agent's tick in seconds (default 2),
   read once at its start — exists for the test suite, which runs agents on a faster clock; nothing a
