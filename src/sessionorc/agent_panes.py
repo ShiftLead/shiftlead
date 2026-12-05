@@ -106,11 +106,16 @@ class PaneEndMixin:
 
     def _pane_mode_unattended_read(self, sid: str) -> str | None:
         """A flip to unattended, off the loop: the directory of the name's live pane, where it exists. Nothing is
-        written here: the flip writes on the loop once the read is back (`_pane_mode_unattended`)."""
+        written here: the flip writes on the loop once the read is back (`_pane_mode_unattended`). The pid is read
+        from the pane list, of a pane tmux shows alive: `display-message #{pane_pid}` answers a remain-on-exit dead
+        pane's pid too, and true for a dead pane's directory would end an interactive run's leftovers (§9
+        invariant 5)."""
         server = self._pane_server()
         if server is None:
             return None
-        pid = self.tmux.pane_pid(sid)  # type: ignore[attr-defined]
+        panes = self.tmux.every_pane()  # type: ignore[attr-defined]
+        live = sorted((p.window, p.pane, p.pane_pid) for p in panes or () if p.session == sid and not p.dead)
+        pid = live[0][2] if live else None
         if not pid:
             return None
         d = identity.pane_dir_name(sid, pid)

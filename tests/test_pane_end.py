@@ -5,6 +5,7 @@ scratch home; the record a name has when the end comes is never read."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -60,7 +61,8 @@ class FakeTmux:
         return None if self.fail else list(self.panes)
 
     def pane_pid(self, name: str) -> int | None:
-        return next((p.pane_pid for p in self.panes if p.session == name and not p.dead), None)
+        """As real tmux's `display-message #{pane_pid}`: the pane's pid, dead (remain-on-exit) or alive."""
+        return next((p.pane_pid for p in self.panes if p.session == name), None)
 
 
 class Harness(PaneEndMixin):
@@ -316,14 +318,9 @@ async def test_a_flip_to_unattended_writes_nothing_where_the_record_changed_whil
             h.sessions["ao-x"] = rec("ao-x", unattended=False)
             new.append(start(h, "ao-x", 200, 400))
 
-    real = h.tmux.pane_pid
-
-    def pane_pid(name):
-        during_read()
-        return real(name)
-
-    h.tmux.pane_pid = pane_pid
+    h.tmux.during = during_read
     await h._pane_mode_unattended(r)
+    h.tmux.during = None
     assert all(v is False for v in verdicts(h).values())
     if meanwhile == "back":
         kill(h, "ao-x", 100)
@@ -548,6 +545,24 @@ async def test_flipped_to_unattended_then_killed_is_ended(h, clock):
     assert ended(h, d)
 
 
+async def test_a_flip_to_unattended_on_a_dead_pane_ends_nothing(h, clock):
+    """An interactive run's pane dead under remain-on-exit, its leftovers running: tmux still answers the dead pane's
+    pid, but the flip writes true only for a pane tmux shows alive, so nothing it left is ended."""
+    r = rec("ao-x", unattended=False)
+    d = start(h, "ao-x", 100, 300, record=r)
+    await tick(h, clock)
+    h.tmux.panes = [pane("ao-x", 100, dead=True)]  # the program exited; the pane stays, dead
+    h.proc.running.pop(100)
+    (h.base / d / "cgroup.procs").write_text("300\n")
+    await tick(h, clock)
+    assert h.tmux.pane_pid("ao-x") == 100, "real tmux answers a dead pane's pid"
+    r.unattended = True
+    await h._pane_mode_unattended(r)
+    assert verdicts(h) == {d: False}
+    await past_grace(h, clock)
+    assert not ended(h, d)
+
+
 async def test_the_verdict_is_read_back_by_a_restarted_host_agent(h, clock, tmp_path):
     d = start(h, "ao-x", 100, 300, record=rec("ao-x", unattended=True))
     await tick(h, clock)
@@ -585,3 +600,32 @@ async def test_the_create_and_a_flip_write_the_verdict(agent, tmp_path, monkeypa
         finally:
             await c.call("kill", id=a["id"])
             await c.call("kill", id=sh["id"])
+
+
+async def test_a_flip_to_unattended_on_an_exited_interactive_pane_writes_no_true(agent, tmp_path, monkeypatch):
+    """Real tmux: an interactive run's program exits, its pane stays dead (remain-on-exit) and `display-message`
+    still answers its pid; the flip to unattended leaves that directory's verdict false."""
+    await park_ticks(agent)
+    root = tmp_path / "cgroup"
+    (root / SYSTEM.strip("/")).mkdir(parents=True)
+    agent.cgroup_root = str(root)
+    monkeypatch.setattr(agent.proc, "cgroup", lambda pid: SYSTEM)
+    async with LocalClient() as c:
+        a = await c.call(
+            "create", name="a", dir=str(tmp_path), adapter="agentshell", unattended=False, argv=["sleep", "1"]
+        )
+        try:
+            pid = agent.tmux.pane_pid(a["id"])
+            da = identity.pane_dir_name(a["id"], pid)
+            assert (root / SYSTEM.strip("/") / da).is_dir(), "the create made the pane's directory"
+            for _ in range(100):
+                if any(p.session == a["id"] and p.dead for p in agent.tmux.every_pane() or ()):
+                    break
+                await asyncio.sleep(0.1)
+            else:
+                pytest.fail("the pane never died")
+            assert agent.tmux.pane_pid(a["id"]) == pid, "tmux answers a dead pane's pid"
+            await c.call("set_mode", id=a["id"], unattended=True)
+            assert agent._pane_verdicts_read().get(da) is not True
+        finally:
+            await c.call("kill", id=a["id"])
