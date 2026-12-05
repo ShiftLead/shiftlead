@@ -2,18 +2,19 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2522",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-05T05:35:43Z",
+ "entered_at": "2026-12-05T05:39:36Z",
  "counts": {
   "design:work-pushed": 9,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -29,6 +30,11 @@
    "head": "01351d9556742158635a722a90b78c7483709e9d",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "01351d9556742158635a722a90b78c7483709e9d",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -1105,6 +1111,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T05:35:43Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Fact-check of #5081 at 01351d955: changes wanted, 3 findings, 1 blocking. F1 (blocking, new). Writing an ended tech lead or sweeper record again drops what the director's rewrite protects. \u00a74.9d \"A change of either reaches the seat's record\" and TD-2530 step 3 guard only \"ended and not suspended\" and say it is done \"as it does a director's whose model or logins changed\". The director's is not: stage_seats._persons skips a record that is suspended, past its restart ceiling, or holding seat_filled, and \u00a74.9b says such a record is never written again. A held create with keep_mail (agent.py, the held-record path) builds a new Session with no restart_ceiling or seat_filled, and _move_mail moves neither. So naming the primer (TD-2532) would write a tech lead past its ceiling again with the ceiling gone, so the tick fills a seat that \u00a76 rule 3 had left to the person, and would forget its tag coverage (_tag_cause fills again for ids already filled for); a sweeper written again loses its by: swept entry, which _swept_met reads so that a run that ended without stamping is not refilled. TD-2530's tests name no such case. Cure, in \u00a74.9d, TD-2530 step 3 and its tests: leave a record past its restart ceiling, and carry seat_filled onto the new record (skipping every record with seat_filled, as _persons does, would likely never rewrite a seat that has been filled, since swept and asks entries of a tags seat are not pruned). F2 (from the second read, checked, agreed). TD-2531 step 6 moves docs/briefs/director.md to archive/, while TD-2837 (open, on main) deletes it and says it is not to be archived; TD-2837 step 2 also edits the README paragraph TD-2531 step 7 removes. Drop director.md from step 6 or order the two on both entries. F3 (from the second read, checked, agreed). mail.orphan_standing names the board from the last part of orphaned.repo, a node path for a node's asker, and TD-2562 step 7 changes the standing only for a build stage's look. So a node asker's row can name the wrong board, or promise one where the home has no checkout and the press is refused. Have step 7 name the board as step 5 does and say the no-checkout standing; the synopsis's refusal line should say Works on a builder's look still closes.",
+   "by": "ao-shiftlead-fact-check-td-2522",
+   "to": "design",
+   "head": "01351d9556742158635a722a90b78c7483709e9d",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2522",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T05:36:33Z",
+    "ended": "2026-12-05T05:39:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2323584,
+      "cache_write": 173226,
+      "input": 36,
+      "output": 14767,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3054
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T05:39:36Z"
   }
  ],
  "intent": null,
