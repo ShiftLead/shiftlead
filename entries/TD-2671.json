@@ -2,17 +2,17 @@
  "id": "TD-2671",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2671",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2671",
  "pr": 5391,
- "entered_at": "2026-12-05T04:34:50Z",
+ "entered_at": "2026-12-05T04:42:17Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "22529f978bfe7c958fdcb1fd69d63db2f1283695",
+   "head": "bca4c20de0f8e2869e094bb271a8187b5eb8a714",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T04:34:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Third read of #5391 at bca4c20de: changes wanted. 2 findings, 2 blocking. The earlier reads' findings are addressed. 1 (blocking). The new `stop_held` `by: unserved` has readers the design and TD-2936 leave out, and they would print something false. src/sessionorc/unanswered.py `read` takes any seat's stored `stop_held` as state `held` with `stopped_by` = `by`, and `words` writes `by you` for `person` and `at its stop time` for everything else. So a question taken to the person from a tech lead held as unserved reads \"<seat> waits for its team's Start: <team> was stopped (at its stop time)\", though the team is started and nothing stopped it. A repo's seat (`team` empty) falls to the bare \"<name> did not answer.\", losing the cause. \u00a74.9b *Why it did not answer* (the `held` state) defines only the stopped sentence and is not amended, and TD-2936's Location and fix omit unanswered.py. A node has the same gap: agent_mail `_held_words` in node mode builds `read_when`'s `held` from the pushed mark, not `_builtin_hold` (fix 8 names only the latter), and mail.read_when renders `by: unserved` as \"its team <t> is stopped (at its stop time)\". Say in \u00a74.9b (and \u00a74.10 for a node's seat) what a `by: unserved` mark reads, and carry both into TD-2936's fix, Location and Done when. 2 (blocking). TD-2936 fix 8 never holds the seats of a team on a node. It reads the hold from \"a record whose repo (`self._repos[s.repo]`) reads unserved\". `self._repos` is keyed only by the home's registered checkouts (`_refresh_repos` reads `hosts.local_host().repos()`), while a node seat's `repo` is the node's checkout path (`_repo_teams` already falls back to the path's last name for this). With the fix's own \"no reading is served\", a started node team's sweeper is still filled in an unserved repo, and no `stop_held` is written. That contradicts \u00a74.9d: \"The reading is the home's, of its registered checkout of the team's repo, whatever the team's host\", and the sweeper \"is not filled\". It also contradicts TD-2936's own definition of \"the reading\" (by the team's `repo` name), and its Done when uses only a home scratch repo, so no test would catch it. Have fix 8 (and `_tag_cause`) find the reading by the repo's name (the seat's team's `repo`, or the record's repo name) and add a node seat to Done when. Checked and found right: refusal words against teamrun.unserved; never-unserved-on-a-guess against seams.unserved; `merging` records gated only through stage_merge.run (jobs' ones already skipped, job_readings being empty); `_first_offer`/`choose`/`_offer_again` all gated by `may_start`; `rpc_team_mark` and `_schedule_switched` read no repo facts today; `new_team_form` is handed the readings.",
+   "by": "ao-shiftlead-first-read-td-2671",
+   "to": "design",
+   "head": "bca4c20de0f8e2869e094bb271a8187b5eb8a714",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2671",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T04:39:36Z",
+    "ended": "2026-12-05T04:42:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1386703,
+      "cache_write": 153761,
+      "input": 26,
+      "output": 13619,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0286
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 56,
+      "output": 27266,
+      "cache_read": 3036527,
+      "cache_write": 271520,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9662
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T04:42:17Z"
   }
  ],
  "intent": null,
