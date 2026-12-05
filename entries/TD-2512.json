@@ -2,18 +2,19 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2512",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-05T06:10:51Z",
+ "entered_at": "2026-12-05T06:17:28Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -627,6 +633,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:10:51Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5325 at fb97b002d44b5d5123aa067da8e6bb4f5c8868dd: ready. I read the design text, both build entries, the synopsis and the history against the code (create and the eviction in agent.py, the link's error path, memory.py, stage_start, stage_make, stage_pass, stage_tick, the job and audit passes, agent_stage); I ran no tests (cadence/precheck is green on this head). The design's claims about the code hold where I checked them: all three callers of stage_start.start are the four kinds named, every such launch names a worktree, _server_refusal comes before ensure_worktree, a node's act drops an unknown parameter, error_data reaches the stage call's AgentError, and an audit's Offer again ends only a holder not yet ended while a job's ends its holder whatever its state. The first read's 5 findings are all true of the code and are not answered at this head (it is the same commit); the builds still need them. 4 more findings, none blocking, all for the build entries. 1. TD-2886's Location leaves out src/shiftlead/stage_job_tick.py, where the jobs' reach is built: its start calls stage_start.start (line 116) and its end calls stage_start.end (line 127). room_out and freed have to pass through there, and through JobReach.start, AuditReach.start and the two end callables, which today return nothing; the Fix names none of those signatures. 2. TD-2886 says stage_make.offer catches NoRoom \"before their general catch\". offer has no catch around its start call (stage_make.py line 600): the error reaches stage_pass.step's catch-all, which returns Made(False, \"the act failed: \u2026\"), a counted refusal with no room. The catch has to be added in offer itself. 3. TD-2886 says the audits go last \"as today\". Today stage_tick.run runs the audits before the seat records and the jobs; only the stages come before them. The Fix's own call order is right, so this is the wording alone. 4. TD-2887's Location and Fix name src/shiftlead/help.py; the file is src/shiftlead/ui/help.py.",
+   "by": "ao-shiftlead-second-read-td-2512",
+   "to": "fact-check",
+   "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:11:13Z",
+    "ended": "2026-12-05T06:17:28Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2802110,
+      "cache_write": 179825,
+      "input": 42,
+      "output": 21743,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.3846
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:17:28Z"
   }
  ],
  "intent": null,
