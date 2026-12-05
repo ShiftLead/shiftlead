@@ -2,17 +2,17 @@
  "id": "TD-2727",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2727",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2727",
  "pr": 5422,
- "entered_at": "2026-12-05T06:00:06Z",
+ "entered_at": "2026-12-05T06:04:46Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "37c21acdcc4467734f9c07d82ac51f1d20e051de",
+   "head": "b555b58270b072873f5887dd5f4d521203732eee",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:00:06Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b555b58270b072873f5887dd5f4d521203732eee. The marks and their 'today' text check out against src, and cadence/precheck passes on that head. BLOCKING (1): the PR conflicts with origin/main (GitHub: CONFLICTING/DIRTY): #5423 (55e44071b) added tests at the same place, the end of tests/test_design_doc.py. Rebase and keep both blocks, main's TD-2605 road test and this PR's td_2599 helpers and test, then precheck the new head. Not blocking (2): the 2026-12-05 Log lines on TD-2679 and TD-2680 say the td_2599 cases 'go quiet once' the build lands, but since b555b5827 they assert the mark is gone and fail while it remains. Correct it with a further ledger.py note on each: the cases fail until the landed build's marks are removed.",
+   "by": "ao-shiftlead-review-td-2727",
+   "to": "build",
+   "head": "b555b58270b072873f5887dd5f4d521203732eee",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2727",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:01:21Z",
+    "ended": "2026-12-05T06:04:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 951723,
+      "cache_write": 100379,
+      "input": 22,
+      "output": 10689,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6988
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 10668,
+      "cache_read": 1311147,
+      "cache_write": 109417,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8066
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:04:46Z"
   }
  ],
  "intent": null,
