@@ -2,17 +2,18 @@
  "id": "TD-2727",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2727",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2727",
  "pr": 5422,
- "entered_at": "2026-12-05T06:42:39Z",
+ "entered_at": "2026-12-05T06:46:32Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b555b58270b072873f5887dd5f4d521203732eee",
+   "head": "dd9e560cd4e8a5fecde67e6c41df9e401e6449e8",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:42:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at dd9e560cd. The TD-2599 passages carry the not-built mark and what they say holds today matches the code (stage_fetch.stranded, stage_audit_pass.make, rpc_transcript, the Transcript page); tests/test_design_doc.py and test_ledger.py pass (47), all 8 new cases fail against main's design text, and all 8 fail if a build counts as landed with its mark left. One nit, not blocking: both TD-2679 Log notes say its marks are in \u00a74.1, '\u00a74.6 twice' and \u00a74.9c, but \u00a74.6 has one TD-2679 mark (line 990); the ended.json paragraph (line 1442) is marked TD-2680 only, though it also speaks of TD-2679's close ('the closes this design adds bring to them runs').",
+   "by": "ao-shiftlead-review-td-2727",
+   "to": "protected-read",
+   "head": "dd9e560cd4e8a5fecde67e6c41df9e401e6449e8",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2727",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:43:48Z",
+    "ended": "2026-12-05T06:46:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1119152,
+      "cache_write": 111196,
+      "input": 24,
+      "output": 9224,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7609
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 60,
+      "output": 23630,
+      "cache_read": 2918907,
+      "cache_write": 219100,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6966
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:46:32Z"
   }
  ],
  "intent": null,
