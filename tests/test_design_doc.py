@@ -340,3 +340,45 @@ def test_td_1920_mentions_are_each_in_the_table():
         loose += [f"§{num}: …{text[max(0, t.start() - 80) : t.end()]}" for t in re.finditer(r"TD-1920\b", text)
                   if not any(a <= t.start() <= b for a, b in spans)]  # fmt: skip
     assert not loose, "a passage names TD-1920 with no row in _UNBUILT_1920:\n" + "\n".join(loose)
+
+
+# TD-2354's design (a repo whose main cannot be read keeps the `promote:` block last read at main's head, in
+# `block.json`, and so its promote row, its standing wait and the press's words) is designed and its build, TD-2363,
+# is open (TD-2731). Each passage it added says *designed, not built* and names TD-2363 just after the phrase below
+# (which stops short of the mark's own semicolon, so it outlives the mark) while TD-2363 is in the ledger and not
+# archived; TD-2363 removes the marks and archives its entry in the same pull request.
+_UNBUILT_2354 = [
+    ("6", "a block already read stands while main cannot be read (below"),
+    ("6", "**A main that cannot be read keeps its block** (TD-2354"),
+    ("6", "or unread (*A main that cannot be read keeps its block*"),
+    ("6", "since *Which commit* asks `origin/main` (TD-2354"),
+    ("6", "it asks only that main be read at all (above, TD-2354"),
+    ("4.5a", "the block the home keeps (§6 *A main that cannot be read keeps its block*, TD-2354"),
+    ("4.5a", "or main cannot be read (§6 *A main that cannot be read keeps its block*"),
+    ("4.5a", "**While main cannot be read** (TD-2354"),
+    ("4.7", "while main is unread (§6 *A main that cannot be read keeps its block*, TD-2354"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("num", "named"), _UNBUILT_2354, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2354)])
+def test_td_2354_passages_say_they_are_not_built(num, named):
+    text = _td1920_texts()[num]
+    assert text.count(named) == 1, f"§{num} names {named!r} {text.count(named)} times, not once"
+    after = text[text.find(named) + len(named) :][:60]
+    marked = re.search(r"\*designed, not built\*, TD-2363\b", after)
+    if (_LEDGER / "TD-2363.md").exists():
+        assert marked, f"§{num} states {named!r} as working while TD-2363 is open: mark it *designed, not built*"
+    else:
+        assert not marked, f"TD-2363 is archived: remove §{num}'s *designed, not built* mark after {named!r}"
+
+
+def test_td_2354_mentions_are_each_in_the_table():
+    """While TD-2363 is open, a new passage naming TD-2354 needs a row above, so it cannot read as built unmarked."""
+    if not (_LEDGER / "TD-2363.md").exists():
+        return
+    loose = []
+    for num, text in _td1920_texts().items():
+        spans = [(a, a + len(n)) for m, n in _UNBUILT_2354 if m == num and (a := text.find(n)) >= 0]
+        loose += [f"§{num}: …{text[max(0, t.start() - 80) : t.end()]}" for t in re.finditer(r"TD-2354\b", text)
+                  if not any(a <= t.start() <= b for a, b in spans)]  # fmt: skip
+    assert not loose, "a passage names TD-2354 with no row in _UNBUILT_2354:\n" + "\n".join(loose)
