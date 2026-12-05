@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": null,
+ "holder": "ao-shiftlead-fact-check-td-2512",
  "branch": "design-td-2512",
  "pr": 5325,
  "entered_at": "2026-12-05T06:17:28Z",
@@ -14,7 +14,7 @@
   "second-read:ship": 1
  },
  "moves": 5,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -705,7 +705,8 @@
     }
    }
   },
-  "ao-shiftlead-second-read-td-2512": {}
+  "ao-shiftlead-second-read-td-2512": {},
+  "ao-shiftlead-fact-check-td-2512": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
