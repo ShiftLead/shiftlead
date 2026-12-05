@@ -28,7 +28,8 @@ it; `tests/test_primer.py` holds its pointers to ones that exist.
 **A session launched by hand.** Standing a team up is not here — run `ao team --skill` (TD-067). The one case it does
 not cover is a *single* session launched by hand with `ao new`, in a role, from the main checkout (the session gets
 its own worktree and branch, design §4.5a, New session "Where: new worktree"); the role's file here is filled in as
-it is for a stage:
+it is for a stage, and its *With no stage held* paragraph (`builder.md`, `designer-ao-1.md`) says what such a session does in
+place of a stage's ending:
 
 ```
 pdm run ao new -d ~/shiftlead -w builder-1 --unattended --role grinder builder-1
