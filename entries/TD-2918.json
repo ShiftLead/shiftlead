@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2918",
+ "holder": null,
  "branch": "build-td-2918",
  "pr": 5426,
  "entered_at": "2026-12-05T06:21:30Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "56e4338c28c3435ce5b9a77ed5b3666c37ae4cfe",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "56e4338c28c3435ce5b9a77ed5b3666c37ae4cfe",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:21:30Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 56e4338c: _judge_smoke takes exit 75 to fail() with 'smoke could not judge <sha7>: <why>', its own opening dropped, never reaching _smoke_failed, so no rollback for a promote or a rollback; other nonzero exits unchanged; the three tests for 75 fail without the change; design \u00a76, \u00a75 and \u00a74.5a marked built match the code; precheck green on this head. No new findings.",
+   "by": "ao-shiftlead-protected-read-td-2918",
+   "to": "merge",
+   "head": "56e4338c28c3435ce5b9a77ed5b3666c37ae4cfe",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2918",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:22:40Z",
+    "ended": "2026-12-05T06:24:23Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 147842,
+      "cache_write": 47147,
+      "input": 6,
+      "output": 957,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0278
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:24:23Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-2918": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "56e4338c28c3435ce5b9a77ed5b3666c37ae4cfe",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
