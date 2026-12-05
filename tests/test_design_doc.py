@@ -268,3 +268,75 @@ def test_td_2544_config_sample_says_it_is_not_built():
     text = section("5")
     marked = "never a built-in seat's or a job's (§4.9d; designed, not built, TD-2624)" in text
     assert marked != _records_carry_login_set(), "§5's teams.<team>.reserve comment: mark it while TD-2624 is open"
+
+
+# TD-1920's design (a person's own step reads *yours to <verb>*, its card *yours*, in indigo) is designed and its
+# builds are open (TD-2730): TD-1951 builds the reading, the words, `start` and the owner predicate, TD-1952 the indigo.
+# Each passage that states one as working says *designed, not built* and names that build within a few words after
+# the phrase below (which stops short of the mark's own comma or semicolon, so it outlives the mark), while the build
+# is in the ledger and not archived. Each build removes its own marks and archives its entry in the same pull request;
+# the other build's marks stay until it lands.
+_UNBUILT_1920 = [
+    ("4.4", "the same for every repo the home reads (TD-1920", "TD-1951"),
+    ("4.4", "an open entry the person owns that nothing holds, *The card's status*; TD-1920", "TD-1951"),
+    ("4.4", "where the blocker is a person's step (*The card's status*, TD-1920", "TD-1951"),
+    ("4.4", "(*yours*, a person's step, TD-1920, below", "TD-1951"),
+    ("4.4", "(*after your TD-n* where it is a person's step, TD-1920", "TD-1951"),
+    ("4.4", "(*yours* where a member is a person's step, TD-1920", "TD-1951"),
+    ("4.4", "accepted. A person's step (TD-1920", "TD-1951"),
+    ("4.4", "(*after your TD-n* for a person's step", "TD-1951"),
+    ("4.4", "**A person's step reads as theirs, never *ready*** (TD-1920", "TD-1951"),
+    ("4.4", "its colour is its own, **indigo** (`--yours`, §4.5 screen 1 *Colour*", "TD-1952"),
+    ("4.4", "and each person's step (*The card's status*, TD-1920", "TD-1951"),
+    ("4.4", "else its first person's step by key (*The card's status*, TD-1920", "TD-1951"),
+    ("4.4", "the person's owner words of *The page's kinds*, TD-1920", "TD-1951"),
+    ("4.5", "that nothing holds and nothing asks (§4.4 *The card's status*, TD-1920", "TD-1952"),
+    ("4.5", "for a *yours* status (a person's step, §4.4 *The card's status*, TD-1920", "TD-1952"),
+    ("4.5", "(*yours*, indigo, TD-1920", "TD-1952"),
+    ("4.5", "indigo a person's step (*yours to <verb>*, TD-1920", "TD-1952"),
+    ("4.5", "a person's step included (§4.4 *The card's status*, TD-1920", "TD-1951"),
+    ("4.5", "(teal *waiting*, indigo *yours*, the latter", "TD-1952"),
+    ("4.5a", "| display only (TD-1920", "TD-1951"),
+    ("4.5a", "its indigo", "TD-1952"),
+    ("4.5a", "a settling, claimed or waiting row, and a person's step (TD-1920", "TD-1951"),
+    ("4.5a", "so a card whose one item is a step draws the header's (TD-1920", "TD-1951"),
+    ("glossary", "(design §4.4 *The card's status*, TD-1920", "TD-1951"),
+    ("glossary", "its indigo", "TD-1952"),
+]  # fmt: skip
+
+
+def _td1920_texts() -> dict[str, str]:
+    """Each design file by its section number, and the glossary, whitespace folded."""
+    paths = {p.name.split("-", 1)[0]: p for p in DIR.glob("*.md")} | {"glossary": DIR.parent / "glossary.md"}
+    return {num: re.sub(r"\s+", " ", p.read_text(encoding="utf-8")) for num, p in paths.items()}
+
+
+@pytest.mark.parametrize(("num", "named", "build"), _UNBUILT_1920, ids=[f"{n}:{b}:{i}" for i, (n, _, b) in
+                         enumerate(_UNBUILT_1920)])  # fmt: skip
+def test_td_1920_passages_say_they_are_not_built(num, named, build):
+    text = _td1920_texts()[num]
+    at = text.find(named)
+    open_ = (_LEDGER / f"{build}.md").exists()
+    if at < 0 and not open_:
+        return  # the phrase was the mark's own clause, removed with it
+    assert at >= 0, f"§{num} no longer names {named!r}"
+    after = text[at + len(named) : at + len(named) + 60]
+    marked = re.search(rf"\*?designed, not built\*?, {build}\b", after)
+    if open_:
+        assert marked, f"§{num} states {named!r} as working while {build} is open: mark it *designed, not built*"
+    else:
+        assert not marked, f"{build} is archived: remove §{num}'s *designed, not built* mark after {named!r}"
+
+
+def test_td_1920_mentions_are_each_in_the_table():
+    """While a build is open, a new passage naming TD-1920 needs a row above, so it cannot read as built unmarked: a
+    mention counts as covered only from a row's phrase to its mark's window (60 characters past it, as the per-row
+    test reads), so an unmarked one written just after a marked one is still caught."""
+    if not any((_LEDGER / f"{b}.md").exists() for _, _, b in _UNBUILT_1920):
+        return  # both built: the table's rows check that the marks are gone
+    loose = []
+    for num, text in _td1920_texts().items():
+        spans = [(a, a + len(n) + 60) for m, n, _ in _UNBUILT_1920 if m == num and (a := text.find(n)) >= 0]
+        loose += [f"§{num}: …{text[max(0, t.start() - 80) : t.end()]}" for t in re.finditer(r"TD-1920\b", text)
+                  if not any(a <= t.start() <= b for a, b in spans)]  # fmt: skip
+    assert not loose, "a passage names TD-1920 with no row in _UNBUILT_1920:\n" + "\n".join(loose)
