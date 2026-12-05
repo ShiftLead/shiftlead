@@ -7,8 +7,8 @@ metadata:
 
 When the person answers a held entry's question while its filing PR is still open (TD-1581, 2026-11-10):
 - `board_edit.py decide --id <id> --answer … --by paul --no-commit` (the id from `board_edit.py list`; `--line`/`--expect` were retired with ledgerboard v3.0) lifts the gate in the entry and writes a lifted line to its Log.
-- `decide` leaves each entry's `**Ask:**` section in place, and an Ask with no gate keeps the entry waiting on the person: remove it with `ledger.py edit TD-n --section Ask --remove` (TD-2894, 2026-12-04). `decide` takes no `--said`.
-- Then drop the item's file under `docs/user_attention/` from the PR, since main never held it: `decide` moves it to `archive/<YYYY-MM>/`, so delete that copy. The merge gate's `board` row fails a closed item that closes nothing open on main, and the `gates` row passes without the item, since main never held the gate.
+- `decide` lifts the gate but leaves a stale `**Ask:**` in each entry: remove it with `ledger.py edit TD-n --section Ask --remove`, which the helper allows once Blocked by names no decision (TD-2894, 2026-12-04). `decide` takes no `--said`.
+- Then drop the item's file under `docs/user_attention/` from the PR, since main never held it: an answer that lifts its one gate closes it and moves it to `archive/<YYYY-MM>/`, so delete that copy. The merge gate's `board` row fails a closed item that closes nothing open on main, and the `gates` row passes without the item, since main never held the gate.
 
 `ledger.py new` and `ledger.py edit` refuse a paragraph that opens in bold, because it reads as a section of its own (`**X:**` / `**X.**`). Open with plain words, and keep bold for inside a sentence or a list item.
 
