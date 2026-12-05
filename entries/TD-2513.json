@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 0,
- "waits": "parts",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -65,7 +65,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-05T07:41:17Z",
  "spent_before": {
   "ao-shiftlead-design-td-2513": {}
  },
