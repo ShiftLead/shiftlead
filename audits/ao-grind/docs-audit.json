@@ -1,7 +1,12 @@
 {
  "base": "97d414004ebb3ac8c176e23e80114a6892117ac1",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-05T01:47:55Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "nothing-found",
+  "reason": "Looked at docs against code at 97d414004ebb: design, glossary, README and team-recipe changes since the last audit's read (d7a04d232260) and the PRs behind them (TD-2643, TD-2650, TD-2652, TD-2657, TD-2611); scripted sweeps for missing paths, ao commands and options, code symbols and stale not-built marks, with candidates spot-checked; README, mockup, synopsis, history, ledger and brief notes. Candidates that held up were already open entries (TD-2481, TD-2620, TD-2644, TD-2645, TD-2727, TD-2863). Not every design section was read whole."
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-05T01:40:21Z"
 }
