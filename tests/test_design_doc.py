@@ -382,3 +382,28 @@ def test_td_2354_mentions_are_each_in_the_table():
         loose += [f"§{num}: …{text[max(0, t.start() - 80) : t.end()]}" for t in re.finditer(r"TD-2354\b", text)
                   if not any(a <= t.start() <= b for a, b in spans)]  # fmt: skip
     assert not loose, "a passage names TD-2354 with no row in _UNBUILT_2354:\n" + "\n".join(loose)
+
+
+# TD-2740: the Ready to close checklist is one fixed list in the pages' view (`ready_to_close`); a passage naming a
+# merged PR, the ledger, or a repo's `ready_when` as a check says it is not built, until a build makes it so.
+_UNBUILT_2740 = [
+    ("2", "a merged PR and an updated ledger/attention board"),
+    ("4.2", "`.shiftlead.yml`'s `ready_when` naming them"),
+    ("4.2", "`gh pr view --json state` merged (when the branch has a PR)"),
+    ("4.2", "The ledger/attention board touched since the session started (agent-cadence repos)"),
+    ("4.2", "Each item is to be a named check in `.shiftlead.yml`"),
+    ("5", "A directory session (no repo) is to reduce to `ready_when: [no_subagents]`"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("num", "named"), _UNBUILT_2740, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2740)])
+def test_td_2740_ready_to_close_passages_say_they_are_not_built(num, named):
+    text = _td1920_texts()[num]
+    assert text.count(named) == 1, f"§{num} names {named!r} {text.count(named)} times, not once"
+    after = text[text.find(named) + len(named) :][:200]
+    assert re.search(r"\*designed, not built\*", after), f"§{num} states {named!r} as built: mark it"
+
+
+def test_td_2740_the_skill_names_the_checklist_not_ready_when():
+    skill = (pathlib.Path(__file__).parents[1] / "src/shiftlead/skill.md").read_text(encoding="utf-8")
+    assert "ready_when" not in skill and "**Ready to close** checklist" in skill
