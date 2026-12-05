@@ -349,8 +349,9 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   empty, `ao repo`'s first line and each member's lane note say *unserved: <the lack>* (§4.7 `ao repo`,
   `--json` `serve` on the repo), so each declares out of
   work as on any empty lane, and the person gets one `system` note when a served repo turns unserved,
-  *<repo> is unserved: <the lack> — team <t> has no lane until it is cured* (a started switched team: the stage
-  pass offers it no new entry, and its note ends *takes no new entry until it is cured*, §4.9d). A plain session in its directory starts
+  *<repo> is unserved: <the lack> — team <t> has no lane until it is cured* (a started switched team: its stage
+  pass starts no session of it, audits included, and runs no gate of its records at merge, and its note ends
+  *starts nothing until it is cured*, §4.9d). A plain session in its directory starts
   as in any directory (New session takes a path). No reader degrades silently and no slot has a
   sentence for agent-cadence's absence. An external tracker is mapped *into* the ledger by an importer,
   never read in its place. The rest are keys of this file, each with a default:
