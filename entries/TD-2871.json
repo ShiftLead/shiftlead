@@ -2,19 +2,19 @@
  "id": "TD-2871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2871",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2871",
  "pr": 5384,
- "entered_at": "2026-12-05T08:41:21Z",
+ "entered_at": "2026-12-05T08:45:17Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "89513ac4cf26ef38c3f6f46301f34f5612e710f4",
+   "head": "7e6a307f0af2e7b28d4562700a6cabaa8a118ce1",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -404,6 +404,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T08:41:21Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #5384 at 7e6a307f: ready. The five findings of the read at 89513ac4 (and the three beside it) are answered in \u00a74.1, \u00a74.6, \u00a76, TD-2932, TD-2933 and the synopsis; checked against rpc_create, _take_name, rpc_kill, rpc_set_mode, identity.pane_cgroup, tmux.list_panes and tests/conftest.py. 3 findings, none blocking. 1. The new kill is not reconciled with \u00a74.6 *Told what finished sessions left running* (TD-2127). docs/glossary.md *left behind* still says \"ShiftLead names such a process to the person and never stops it\", and its rule 5 takes in an ended unattended run's processes, which \u00a74.1 now ends (after a host agent outage over an hour, processes that already meet that definition). The reading itself still signals nothing; the glossary line, and a pointer in \u00a74.6 to \u00a74.1, should say who now does. A line in TD-2932 would carry it. 2. <home>/pane-cgroups.json has writers on two threads and the design names no lock: the create writes inside _start, which runs under asyncio.to_thread (and the sweep that drops entries runs there too), while the tick and rpc_set_mode write on the loop. \"Written whole, through a temporary file and a rename\" does not stop a create's read-modify-write from putting back ends: true over a flip to interactive made meanwhile; a kill before the next tick then ends a person's leftovers. TD-2932 should require one lock around every read-modify-write. 3. TD-2932 and \u00a74.1 have rpc_set_mode write ends: true on a flip to unattended without the rest of the criterion (kind interactive, not a tools shell). rpc_set_mode refuses only a record with no agent, so a kind: command record with an agent, flipped and killed inside one tick, would be ended though both texts say a command run is left alone. Say the flip writes the same expression the create and tick use.",
+   "by": "ao-shiftlead-first-read-td-2871",
+   "to": "second-read",
+   "head": "7e6a307f0af2e7b28d4562700a6cabaa8a118ce1",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T08:41:48Z",
+    "ended": "2026-12-05T08:45:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 831971,
+      "cache_write": 139724,
+      "input": 18,
+      "output": 17507,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9004
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 74,
+      "output": 59928,
+      "cache_read": 3984499,
+      "cache_write": 412986,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0483
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T08:45:17Z"
   }
  ],
  "intent": null,
