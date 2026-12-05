@@ -5,19 +5,26 @@
  "object": "5376",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5376",
+ "stage": "build",
+ "holder": null,
  "branch": "design-td-2513",
  "pr": 5376,
- "entered_at": "2026-12-05T01:48:11Z",
+ "entered_at": "2026-12-05T01:50:59Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "eb2a8f9fc841c63fbf6f2ab81541a96d8c4b6945",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "eb2a8f9fc841c63fbf6f2ab81541a96d8c4b6945",
    "at": "2026-12-05T01:48:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #5376 at eb2a8f9: changes wanted. 5 findings, 2 blocking. Read by refs against scripts/smoke.py, promote.py, agent_promote.py, service.py and \u00a76; no code run. 1 (blocking) Pressing again on a live build compares it with itself. When live is main's head and a failure blocks it, rpc_promote starts a run with from = that commit (\u00a76 A copy installed by hand), and this is the path the design names after exit 75 (\"the person's next press ... clears it\"). `smoke.py --before` then reads the build under test, and its from equals SHIFTLEAD_PROMOTE_FROM, so the smoke accepts it. A build that hangs a page reads \"slow, as before the install\", passes, gets done and the promote/live tag. The same happens after a smoke whose rollback could not start. That breaks \"a build that breaks a page still is\" caught. Say that where FROM equals SHA there is no reading before the install (or keep an earlier one), in \u00a76 and TD-2919, with a test. 2 (blocking) The running-build check (TD-1041) can be passed over. An ao read slow twice, slow before too, is \"told and fails nothing\", and past DEADLINE what was not reached is \"told\" once a slow-as-before page was told. Neither \u00a76 nor TD-2919 says what build_check does when `ao service status --json` gave no JSON or was never started. On a slow host, a run that installed and then failed its restart (old units still serving, slow as before) can pass, be marked promoted and tagged. A builder keeping today's code would instead fail \"running build unknown\" on a told-slow read. Say that this read and check are never excused (run them first, or fail/75 without them). 3 A UI stopped by hand before the smoke starts is not covered. wait_for fails (\"the UI did not answer ... within 90 s\") before any page or read, and the units are read only \"whenever a page or a read is to fail or to be told slow\" (TD-2919: \"before failing or telling a slow load\"). Built as written, that exits 1 and rolls back, undoing the stop, against the synopsis's promise. Name the port wait among the cases that read the units, with a test. 4 \"inactive with Result=success\" does not mean stopped by hand as stated. `ao service stop` does not exist (service takes install|uninstall|status). With Restart=on-failure, an agent or UI that exits 0 by its own fault also reads inactive/success, so such a build would exit 75 and stay live instead of being put back; an uninstalled unit reads the same. Drop the false command and either accept this in the text or narrow the test. 5 \"another from (a rollback to a commit whose run: makes none ...)\" is wrong: a rollback's run is read from main's head (\u00a76 How it reaches run; agent_promote._rollback passes main's block run), so a rollback runs --before from main's run in the old tree, where an older smoke.py rejects the flag. The example should say that.",
+   "by": "ao-shiftlead-review-job-pr-5376",
+   "to": "build",
+   "head": "eb2a8f9fc841c63fbf6f2ab81541a96d8c4b6945",
+   "at": "2026-12-05T01:50:59Z"
   }
  ],
  "closed_at": null
