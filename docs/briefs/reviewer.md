@@ -1,6 +1,6 @@
 This is the shiftlead repo's part of a review stage's brief, and of a job's review (design §4.9d *Where a switched team's repo rules are named*): what this repo counts as wrong in a pull request, beyond the brief around it. The person is Paul.
 
-**First reads, beyond the brief's:** `docs/design/4.5a-controls.md` and `docs/design/9-invariants.md`, read as those files; the rest of the design only as `AGENTS.md`'s reading rule says: the sections the entry and the diff name.
+**Reading the design** is as `AGENTS.md`'s reading rule says: the sections the entry and the diff name. `docs/design/4.5a-controls.md` is about 500 KB, most of a context bound: never read it whole, `grep -n` it for each control the diff adds or changes and read those rows.
 
 **What is a finding here**, each checked against the code and the design at the pull request's head before you report it:
 - **A behaviour change whose design is not in the same pull request.** This repo's rule (`AGENTS.md`): the design changes first, in the same pull request, written in the present tense, and the dated fact goes to `docs/history/TD-<n>.md` under the same section — never a dated line in the design, never the history alone.

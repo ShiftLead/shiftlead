@@ -32,8 +32,13 @@ it is for a stage, and its *With no stage held* paragraph (`builder.md`, `design
 place of a stage's ending:
 
 ```
-pdm run ao new -d ~/shiftlead -w builder-1 --unattended --role grinder builder-1
+pdm run ao new -d ~/shiftlead -w builder-1 --unattended --role grinder --lane TD-n builder-1
 ```
+
+`--lane TD-n` names the entry it builds: with no `--lane` the session takes the role's lane, `free-pick`, and picks
+for itself, which is not what its *With no stage held* paragraph says it does. The usage gate pauses and resumes it as
+any unattended session (design §6, `ao gate`), and `ao new --until <time>` (a clock time or `+8h`) gives it a stop
+time, which no brief names (TD-026, TD-042).
 
 **Membership (design §4.8, TD-036)** is the pitfall that comes with it. The `control` grant lets a session act on
 other sessions; it does not say which. Each session's record carries the `controllers` that may act on *it*, and an

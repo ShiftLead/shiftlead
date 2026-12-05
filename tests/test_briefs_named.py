@@ -21,6 +21,14 @@ def _named() -> dict[str, str]:
     return {r: v["brief"] for r, v in roles.items() if isinstance(v, dict) and isinstance(v.get("brief"), str)}
 
 
+def _first_reads(brief: str) -> set[str]:
+    """The files under `docs/briefs/` that `brief` tells its session to read: the paths in its *First reads*
+    paragraph, not any mention (a brief that names a file to update sends nobody to read it)."""
+    paras = (BRIEFS / brief).read_text(encoding="utf-8").split("\n\n")
+    reads = " ".join(p for p in paras if p.lstrip().startswith("**First reads"))
+    return {p.name for p in BRIEFS.glob("*.md") if f"docs/briefs/{p.name}" in reads}
+
+
 @pytest.mark.unit
 def test_each_role_this_repo_runs_names_its_file_and_each_named_file_exists():
     named = _named()
@@ -37,13 +45,12 @@ def test_each_role_this_repo_runs_names_its_file_and_each_named_file_exists():
 @pytest.mark.unit
 def test_every_live_brief_is_named_or_read_because_a_named_one_says_so():
     named = {pathlib.Path(rel).name for rel in _named().values()}
-    texts = " ".join((BRIEFS / n).read_text(encoding="utf-8") for n in named)
-    # a file a named brief sends its session to, by its path
-    sent = {p.name for p in BRIEFS.glob("*.md") if f"docs/briefs/{p.name}" in texts}
+    sent = {name for n in named for name in _first_reads(n)}
     live = {p.name for p in BRIEFS.glob("*.md")} - {"README.md"}
     loose = live - named - sent - NOT_YET_GONE
     assert not loose, f"given to no session, read by none, not archived: {sorted(loose)}"
-    assert "techlead-context.md" in sent  # the primer, read because the designer's brief names it (until TD-2532)
+    # the primer, read because the designer's brief names it among its first reads (until TD-2532)
+    assert "techlead-context.md" in _first_reads("designer-ao-1.md")
 
 
 @pytest.mark.unit
