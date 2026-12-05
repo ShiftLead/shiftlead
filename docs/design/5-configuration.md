@@ -54,7 +54,8 @@
     `groom` (`work`, `watch`, `delegate`, `merge_paths`, `review`, `digest_at`), which no call writes; and
     `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
     person to every route (`ao connect cloudflare` is not built, TD-656). A hand
-    edit of any key is read on the next tick, and a call's write keeps a hand edit that parses, reading the file
+    edit of any key is read on the next tick, each key as written: a plain `on:` or `off:` is the key `on` or `off`,
+    never YAML 1.1's boolean, so the switches below read as they are typed (TD-2739); and a call's write keeps a hand edit that parses, reading the file
     before it rewrites it; a file a hand left unparseable reads as empty to `set_settings` and `set_reach`, so
     their next write replaces it and the hand's keys are lost. A key a call writes, `reach` aside, is changed
     through that call while the agent runs, so the two never cross.
