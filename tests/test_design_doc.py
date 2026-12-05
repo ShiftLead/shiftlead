@@ -208,12 +208,14 @@ _UNBUILT_2599 = [
 @pytest.mark.parametrize(("num", "named", "build", "built"), _UNBUILT_2599, ids=[f"{n}:{b}:{i}" for i, (n, _, b, _) in
                          enumerate(_UNBUILT_2599)])  # fmt: skip
 def test_td_2599_passages_say_they_are_not_built(num, named, build, built):
-    if built():
-        return  # landed: the build removes its mark
     text = re.sub(r"\s+", " ", section(num))
     at = text.find(named)
     assert at >= 0, f"§{num} no longer names {named!r}"
     after = text[at + len(named) : at + len(named) + 60]
-    assert re.search(rf"\*designed, not built\*, {build}\b", after), (
-        f"§{num} states {named!r} as working, but {build} has not landed: mark it *designed, not built*, {build}"
-    )
+    marked = re.search(rf"\*designed, not built\*, {build}\b", after)
+    if built():
+        assert not marked, f"{build} has landed: remove §{num}'s *designed, not built* mark after {named!r}"
+    else:
+        assert marked, (
+            f"§{num} states {named!r} as working, but {build} has not landed: mark it *designed, not built*, {build}"
+        )
