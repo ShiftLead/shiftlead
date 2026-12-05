@@ -2,22 +2,29 @@
  "id": "TD-2931",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2931",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2931",
  "pr": 5443,
- "entered_at": "2026-12-05T10:44:28Z",
+ "entered_at": "2026-12-05T10:51:20Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5247f0da5ade9423e6c55de829b2f2b91ffa3237",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T10:44:28Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5247f0da5; precheck green there. Locally tests/test_run_lock.py, test_run_release.py, test_suite_slots.py, test_seat_release.py: 57 passed, 1 skipped, 2 failed only for lack of pytest-xdist in the venv used. The build matches the entry's Fix and Done when. Two findings, neither blocking: (1) tests/conftest.py _take_run_lock: the ftruncate/pwrite of the holder record sits in the same except OSError as flock, so a failed write after the lock is taken (ENOSPC on the tmpfs scratch) closes the fd, releases a lock the run holds, says 'cannot lock', and lets a second run go at once; the design excuses only a file that cannot be made or locked, so a failed record write should warn and keep the lock. (2) No test pins that the run lock is taken before the suite slot (or in the controller alone): swapping the two calls in pytest_sessionstart passes tests/test_run_lock.py, and that order is what the design relies on against deadlock with a precheck.",
+   "by": "ao-shiftlead-review-td-2931",
+   "to": "protected-read",
+   "head": "5247f0da5ade9423e6c55de829b2f2b91ffa3237",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2931",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T10:48:57Z",
+    "ended": "2026-12-05T10:51:20Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 709920,
+      "cache_write": 90879,
+      "input": 18,
+      "output": 8339,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5889
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T10:51:20Z"
   }
  ],
  "intent": null,
