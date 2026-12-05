@@ -83,8 +83,8 @@ def test_a_job_takes_its_host_grants_project_bound_ledger_venv_and_listing_from_
     assert x.context_bound == 150_000
     far = stage_job_start.launch(org, team, builtin("build-review"), BOARD, "sonnet", host="node", here="h").launch
     assert far.host == "node", "a job on another host names it; on this one, none"
-    assert made(world, BOARD).create_params([])["stage"] == "job"  # a job's own session's kind (TD-2562)
     assert venvs == [None, "/venv/node"], "the brief is composed for the node's own venv"
+    assert made(world, BOARD).create_params([])["stage"] == "job"  # a job's own session's kind (TD-2562)
 
 
 def test_the_outcomes_are_work_pushed_and_other_with_each_seats_own_check(world):

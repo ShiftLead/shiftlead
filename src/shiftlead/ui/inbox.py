@@ -2114,8 +2114,13 @@ def look_seat(org: Any, team: str, fleet: Iterable[Mapping[str, Any]], here: str
         return seat, t.techlead.name if seat else ""
     if not team:
         return "", ""
-    for o in fleet:
-        if o.get("builtin") == stage_seats.TECHLEAD and o.get("team") == team and not o.get("superseded_by"):
+    for o in fleet if isinstance(fleet, list) else ():
+        if (
+            isinstance(o, Mapping)
+            and o.get("builtin") == stage_seats.TECHLEAD
+            and o.get("team") == team
+            and not o.get("superseded_by")
+        ):
             return str(o.get("id") or ""), str(o.get("name") or o.get("id") or "")
     return "", ""
 

@@ -2211,7 +2211,7 @@ async def test_an_orphaned_questions_answer_is_read_at_once_on_the_stale_checkou
     _gated(repo)
     pushed = await _registered(agent, repo, tmp_path, monkeypatch)
     o = {"at": "2026-10-02T09:00:00Z", "how": "closed", "ref": "TD-190", "name": "designer", "repo": str(repo),
-         "host": "h", "team": "g"}  # fmt: skip
+         "host": agent.host, "team": "g"}  # fmt: skip  # a home asker: its stamp names the home (TD-2562)
     e = MailEntry(id="m-orph", from_="ao-t-designer", to=["person"], at="2026-10-02T08:00:00Z", kind="ask",
                   text="Shall the widget be blue?", about="TD-190", orphaned=o)  # fmt: skip
     agent.person_inbox.append(e)
@@ -2549,7 +2549,7 @@ def test_the_board_readmes_relative_links_all_resolve():
 
 # -- a build stage's look is read by a job (§4.10, TD-2562) -------------------------------------------------------
 
-LOOK = ["docs/mockups/reviews/2026-12-05-row.png"]
+SHOTS = ["docs/mockups/reviews/2026-12-05-row.png"]
 
 
 async def _look(me, repo, about="TD-149", *, stage="build", lane=None, name="builder", **kw):
@@ -2562,7 +2562,7 @@ async def _look(me, repo, about="TD-149", *, stage="build", lane=None, name="bui
         )
     )["id"]  # fmt: skip
     async with LocalClient(caller=w) as s:
-        mid = (await s.call("msg", to="person", text="The row?\n\nThe two shots.", about=about, shots=LOOK, **kw))[
+        mid = (await s.call("msg", to="person", text="The row?\n\nThe two shots.", about=about, shots=SHOTS, **kw))[
             "entry"
         ]["id"]
     await me.call("close", id=w)
@@ -2710,10 +2710,10 @@ async def test_a_nodes_orphan_is_answered_on_the_homes_checkout_of_its_repo_or_r
         )
 
     orphan("m-1", there)
-    orphan("m-2", there, shots=LOOK, o={"build": True}, answers=["Works", "Not right: <what>."])
+    orphan("m-2", there, shots=SHOTS, o={"build": True}, answers=["Works", "Not right: <what>."])
     orphan("m-3", elsewhere)
-    orphan("m-4", elsewhere, shots=LOOK, o={"build": True})
-    orphan("m-5", elsewhere, shots=LOOK, o={"build": True})
+    orphan("m-4", elsewhere, shots=SHOTS, o={"build": True})
+    orphan("m-5", elsewhere, shots=SHOTS, o={"build": True})
     async with LocalClient() as me:
         read = {e["id"]: e for e in (await me.call("inbox"))["entries"]}
         assert read["m-1"]["orphaned"]["board"] == name and read["m-3"]["orphaned"]["board"] == ""
