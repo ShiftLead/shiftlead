@@ -2,19 +2,19 @@
  "id": "TD-2591",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2591",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2591",
  "pr": 5330,
- "entered_at": "2026-12-05T06:51:29Z",
+ "entered_at": "2026-12-05T06:57:01Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e060817e71602496589dc9f3a336df0b4647f11f",
+   "head": "94293eaf92328436b4de21921ee4eb499a0789c9",
    "stage": "review",
    "outcome": "ship"
   },
@@ -374,6 +374,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:51:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 94293eaf: the commits read at e060817 rebased onto 4b5c7b2a0, the Suites at once note's conflict with #5327 resolved with both sides' words kept. Ready. Run: the PR merged with main at ae985b61e in a scratch clone, serially, test_suites_setting, test_docs_list (new on main since the base), test_design_doc, test_help, test_history, test_cli_doctor, test_doctor, test_ui_settings, test_row_controls, test_suite_slots and test_usage_gate: 191 passed, 1 skipped. Two non-blocking findings. (1) A container node is read as a scratch home: its agent runs with SHIFTLEAD_HOME=/shiftlead/home (containers.INSIDE_HOME) and no CADENCE_SUITE_DIR, so suites.writes_limit() is False; it writes no limit in its own slot directory, and ao doctor there says 'not written: a scratch home keeps no limit ...'. Its holders still read their own default, which is what \u00a76 gives a node, so only the label and \u00a76's 'writes the number to limit' are wrong for it. (2) After the rebase sessionorc holds two readers of the slot files: promote.suite_slot_dir/_slot_records (#5327, TD-2590) beside suites.slot_dir/_records; the former could use the latter. Earlier reads' nits are not counted again.",
+   "by": "ao-shiftlead-review-td-2591",
+   "to": "protected-read",
+   "head": "94293eaf92328436b4de21921ee4eb499a0789c9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2591",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:54:22Z",
+    "ended": "2026-12-05T06:57:01Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1027006,
+      "cache_write": 134271,
+      "input": 22,
+      "output": 11538,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8579
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 46,
+      "output": 19446,
+      "cache_read": 2054335,
+      "cache_write": 206126,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4299
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:57:01Z"
   }
  ],
  "intent": null,
