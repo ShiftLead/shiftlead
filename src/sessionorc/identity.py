@@ -301,7 +301,8 @@ def pane_cgroup(
         return _pane_cgroup(os.fspath(root), server, name, pid, live, swept)
 
 
-# held by every maker and remover of a `pane-*` directory: the create's, and the tick's sweep and end (TD-2932)
+# held by every maker and remover of a `pane-*` directory, the create and the tick's sweep (TD-2932); an end needs
+# none, as a create never makes a directory of a pid already taken
 PANE_CGROUP_LOCK = threading.Lock()
 
 
