@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2739",
+ "holder": null,
  "branch": "build-td-2739",
  "pr": 5453,
  "entered_at": "2026-12-05T12:14:34Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "df0f49b1da1c6ffcb14f97efd73530a976d1c43d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "df0f49b1da1c6ffcb14f97efd73530a976d1c43d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T12:14:34Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at df0f49b1: ready. The change to src/sessionorc is small and does what \u00a75 now says: settings.load and settings.read parse with keys as written, every reader of settings.yml goes through those two (the doctor's parse check and the switch-over's marker only test or rewrite text), values are unchanged, the parse cache keeps the two readings apart, and a hand-typed file saves back as a quoted 'on' key. The design sentence and its history are in the same pull request; no control, page or brief changes. The Done-when test reads \u00a75's own block and its flipped case fails without the change; the settings, yamltext and docs-list tests I ran pass (24). The live settings.yml holds no affected key. Two minor findings, neither blocking, both checked by running them. (1) Merge keys escape src/sessionorc/yamltext.py _KeysAsWritten: 'sweep: {<<: {on: true}}' still reads the key as boolean True, and an anchored mapping merged by a shallower mapping ('a: {x: &b {on: true}}' with 'sweep: {<<: *b}') reads its own key as True too, against \u00a75's 'each key as written'; unlikely in a hand-written settings.yml. (2) A file already rewritten by a write after a hand-typed on: holds true:/false: keys; they now load as the string 'true' and the switch is still silently ignored (notify.push {true: false} leaves push on).",
+   "by": "ao-shiftlead-protected-read-td-2739",
+   "to": "merge",
+   "head": "df0f49b1da1c6ffcb14f97efd73530a976d1c43d",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2739",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T12:14:53Z",
+    "ended": "2026-12-05T12:19:10Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 731903,
+      "cache_write": 76138,
+      "input": 20,
+      "output": 7825,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0972
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T12:19:10Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2739": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "df0f49b1da1c6ffcb14f97efd73530a976d1c43d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
