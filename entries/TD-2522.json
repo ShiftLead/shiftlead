@@ -2,42 +2,21 @@
  "id": "TD-2522",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-2522",
  "pr": 5081,
- "entered_at": "2026-12-04T23:24:32Z",
+ "entered_at": "2026-12-05T03:46:51Z",
  "counts": {
-  "design:work-pushed": 8,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 8
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Carry on": {
-   "blocked": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "8bcb746a3a81",
-  "ask": "First read ended as changes wanted, what next?",
-  "context": "Read of #5081 at 1100d2184. The seventh read's F1 is answered: match by id@host in 4.10, TD-2562 step 3 and its test. Changes wanted: 1 blocking, 1 smaller. F1 (blocking) Orphaning a node's question leaves the person unable to answer it. 4.10 \"A node's record is a gone asker on the home\" and TD-2562 step 3 orphan a node record's referenced questions \"as above\", with orphaned.repo taken from the node record, a path on the node. The orphaned answer road writes a board line first, and 4.10 \"Where the person's answer goes while it is orphaned\" (line 956 at head, on main too) says orphaned.repo must be a checkout in the home's registry, and one that is not, \"a repo on a node included\", is refused. The code agrees: agent_inbox._answer_orphan_one calls _board_root(repo/board), which looks only in hosts.local_host().repos() and never reads orphaned.host. So after step 3, Reply, a suggested answer and Go with it on any node session's TD or PR question are refused once its record closes, and Delete is all that is left (unless the node's path happens to equal a home checkout's). Today the same question stays an ordinary open one and a Reply is accepted into the closed record's mailbox. This also defeats the point for a builder on a node: its look is stamped build: true, but \"Not right\" goes to add_decided against a refused board, so no decided item and no job. Only \"Works\" gets through. No step maps a node path to a board, no test answers a node orphan, and the synopsis says the machine \"keeps its open questions for you, a builder's look on that same road\". Say how a node's orphan is answered (for example, map (host, path) to the home's registered checkout of that repo, as _settle_by_work does through _roots_of and mail_repo, and say what happens where the home has none), or keep a node's questions on an answerable road; add it to the build with a test that answers a node's orphaned ask and its build look \"Not right\", and make the Done when and synopsis match. F2 (smaller) A closed record taken whole by a supersession is never orphaned at that report. TD-2562 step 3 excludes every record \"that report's _take_supersession took whole\", but 4.10 excludes only the one continued (superseded_by) or replaced in place, and otherwise orphans a record after whose report the copy newly reads closed. A node session resumed under another id and then closed while the link was down arrives as a new closed record that supersedes the old: it carries the moved questions, is excluded, and later reports show no change, so they sit open under a closed asker (an answer going to its mailbox, a build look unmarked) until the record is forgotten. Narrow the exclusion to what needs it (such as a replay's held record that keeps its mail), or say this wait is accepted.",
-  "answers": {
-   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-04T23:27:09Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Carry on",
  "verdicts": {
   "first-read": {
    "head": "1100d2184f3532e2a6ddc01b59d1b7249f3f6028",
@@ -967,6 +946,15 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-04T23:27:09Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Carry on",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-05T03:46:51Z"
   }
  ],
  "intent": null,
