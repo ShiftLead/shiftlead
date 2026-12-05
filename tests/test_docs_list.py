@@ -5,8 +5,9 @@ matches its docs globs, so a test that reads such a file and is not in `pyprojec
 request that breaks it pass its check; only main's own precheck would then find it, and that holds a promote. The list
 was built from an audit hook over the whole suite (every open and listdir under docs/); this test keeps it from
 drifting, by reading each test file's text (`reads_docs`): one that imports `design_doc` or a conftest helper that reads
-the checkout's docs, or that has a way to the checkout and names a docs path a glob could match, is either listed or
-excused below with its reason. It reads text, so it errs towards flagging: a file whose `__file__` reaches only src/
+the checkout's docs, or that has a way to the checkout (`_ROOTED` says which) and names a docs path a glob could match
+(each docs literal read on its own, and joined to the string pieces after it), is either listed or excused below with
+its reason. It reads text, so it errs towards flagging: a file whose `__file__` reaches only src/
 and whose docs paths are a scratch repo's is flagged and excused. What it cannot see is a test that reaches docs/
 through code under src/ alone, or through a path it builds with no docs literal: the audit is how such a test is found,
 and it joins the list by hand (`test_ledger_layout.py`, `test_ledgerboard_fixtures.py`, `test_repo_adopt.py` and
@@ -33,6 +34,7 @@ EXCUSED = {
     "tests/test_gate_pair.py": _SCRATCH.format("scripts/"),
     "tests/test_judge.py": "reads docs/judgment/, and docs at each case's pinned commit, never the checkout's",
     "tests/test_ledger_lift_press.py": _SCRATCH.format("scripts/"),
+    "tests/test_link.py": "its conftest constant is FAST_TICK, a tick; each docs path it names is a scratch repo's",
     "tests/test_pinned_cures.py": _SCRATCH.format("tests/fixtures/shims/"),
     "tests/test_queue_covers_once.py": _SCRATCH.format("src/shiftlead/ui/static/"),
     "tests/test_seams.py": _SCRATCH.format("tests/, for an import"),
@@ -62,12 +64,20 @@ def _globs() -> list[str]:
 
 _STR = r"""[fbr]{0,2}(?:"[^"\n]*"|'[^'\n]*')"""
 # a docs path literal, `"docs"` or `"docs/…"`, with the string pieces joined after it by `/` or `,` (a join over
-# lines, `joinpath("docs", …)`, `os.path.join(ROOT, "docs", …)`)
-_PATH = re.compile(rf"""[fbr]{{0,2}}(["'])(docs(?:/[^"'\n]*)?)\1((?:\s*[/,]\s*{_STR})*)""")
-# a way to the checkout: its own `__file__` (not a module's), a constant from conftest, or a path relative to the
-# working directory, which pytest runs from the checkout
+# lines, `joinpath("docs", …)`, `os.path.join(ROOT, "docs", …)`); a piece that is itself a docs literal ends the join,
+# and the lookahead reads every docs literal on its own too, so one in a tuple or list after another is never consumed
+_NOT_DOCS = r"""(?![fbr]{0,2}["']docs(?:/|["']))"""
+_PATH = re.compile(rf"""(?=[fbr]{{0,2}}(["'])(docs(?:/[^"'\n]*)?)\1((?:\s*[/,]\s*{_NOT_DOCS}{_STR})*))""")
+# a way to the checkout: its own `__file__` (not a module's); a constant from conftest, imported by name (on one line
+# or in parentheses over several) or read as `conftest.X`; or a path from the working directory, which pytest runs
+# from the checkout: `Path.cwd()`, `os.getcwd()`, or a docs literal handed straight to `Path`, `PurePath`, `open`,
+# `os.listdir`, `os.scandir`, `os.walk`, `glob.glob` or `glob.iglob`
 _ROOTED = re.compile(
-    r"""(?<![.\w])__file__|^\s*from\s+\.?conftest\s+import\s+[^\n]*\b[A-Z][A-Z_]+\b|\b(?:Path|PurePath|open)\(\s*[fr]?["']docs""",
+    r"""(?<![.\w])__file__"""
+    r"""|^\s*from\s+\.?conftest\s+import\s+(?:\([^)]*?|[^\n(]*?)\b[A-Z][A-Z_]+\b"""
+    r"""|\bconftest\.[A-Z][A-Z_]+\b"""
+    r"""|\b(?:Path\.cwd|os\.getcwd)\(\)"""
+    r"""|\b(?:Path|PurePath|open|listdir|scandir|walk|glob|iglob)\(\s*[fr]?["']docs""",
     re.M,
 )
 _CONFTEST = re.compile(r"^\s*from\s+\.?conftest\s+import\s+(\([^)]*\)|[^\n]*)", re.M)
@@ -166,6 +176,20 @@ SEES = {
     '    / "decisions"\n).glob("*.md")\n',
     "the cwd": 'text = Path("docs/briefs/x.md").read_text()\n',
     "conftest's root": 'from conftest import ROOT, wait_for\n(ROOT / "docs" / "history").iterdir()\n',
+    "conftest's root over lines": "from conftest import (\n    ROOT,\n    wait_for,\n)\n"
+    '(ROOT / "docs/briefs/x.md").read_text()\n',
+    "conftest's module": 'import conftest\n(conftest.ROOT / "docs/briefs/x.md").read_text()\n',
+    "Path.cwd": 'text = (Path.cwd() / "docs/briefs/x.md").read_text()\n',
+    "os.listdir": 'names = os.listdir("docs/briefs")\n',
+    "glob.glob": 'names = glob.glob("docs/briefs/*.md")\n',
+    # a tuple of two docs paths, each read on its own, not joined into one
+    "two docs paths": 'ROOT = Path(__file__).parents[1]\nfor rel in ("docs/glossary.md", "docs/design.md"):\n'
+    "    (ROOT / rel).read_text()\n",
+    "two over lines": 'ROOT = Path(__file__).parents[1]\nFILES = [\n    "docs/glossary.md",\n    "docs/design.md",\n]\n'
+    "for rel in FILES:\n    (ROOT / rel).read_text()\n",
+    # the first names a file no glob matches, the second one a glob does
+    "unmatched first": 'ROOT = Path(__file__).parents[1]\nfor rel in ("docs/cadence.toml", "docs/briefs/x.md"):\n'
+    "    (ROOT / rel).read_text()\n",
     "conftest's helper": "from conftest import (\n    park_ticks,\n    repo_ledger,\n)\nledger, _ = repo_ledger()\n",
 }
 
