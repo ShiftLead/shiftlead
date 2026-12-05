@@ -8242,6 +8242,9 @@ class TickMixin:
         for s, pane in todo:
             try:
                 await self._log_one(s, pane)
+            except Exception:  # noqa: BLE001 — one record's failure (a save, a read) never strands the batch's others
+                self._log_failed[s.id] = time.monotonic()
+                log.exception("%s: the adopted run log's attempt failed: tried again in a minute", s.id)
             finally:
                 self._logging.discard(s.id)
 

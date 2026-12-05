@@ -426,6 +426,14 @@ async def _log_tick(a) -> None:
         await a._log_task
 
 
+async def _no_sweep(a) -> None:
+    """Keep the hourly sweep out of a test that runs `_prune_runs` itself: any pass in flight drained, and the next
+    one an hour away, so no tick taken by hand starts one in a thread beside the test (the first tick sweeps)."""
+    if a._prune_task is not None:
+        await a._prune_task
+    a._pruned_at = datetime.now(UTC)
+
+
 async def _shell(agent, sid: str, cwd, marker: str | None = None, logfile: Path | None = None) -> None:
     """A hand-made `ao-*` pane running bash; with `marker`, it prints `<marker>-42` (the typed line says
     `<marker>-$((40+2))`, so only the output holds the marker) and the test waits to see it."""
@@ -662,6 +670,26 @@ async def test_a_failed_capture_leaves_no_file_and_is_retried(agent, tmp_path, m
     assert agent.sessions[sid].run_log and Path(agent.sessions[sid].run_log).exists()
 
 
+async def test_one_record_s_raise_leaves_the_batch_s_others_candidates(agent, tmp_path, monkeypatch):
+    await park_ticks(agent)
+    await _shell(agent, "ao-batch-1", tmp_path, "one")
+    await _shell(agent, "ao-batch-2", tmp_path, "two")
+    real, failed = agent._log_one, []
+
+    async def once(s, pane):  # an attempt's own save raising, as on a full disk
+        if not failed:
+            failed.append(s.id)
+            raise OSError("disk full")
+        return await real(s, pane)
+
+    monkeypatch.setattr(agent, "_log_one", once)
+    await _log_tick(agent)
+    (bad,) = failed
+    (good,) = {"ao-batch-1", "ao-batch-2"} - {bad}
+    assert agent._logging == set() and bad in agent._log_failed and agent.sessions[bad].run_log is None
+    assert agent.sessions[good].run_log and Path(agent.sessions[good].run_log).exists()
+
+
 async def test_a_failed_pipe_leaves_no_file_and_the_retry_pipes(agent, tmp_path, monkeypatch):
     from sessionorc import agent_common
 
@@ -828,6 +856,7 @@ async def _held_at_the_pipe(agent, monkeypatch):
 
 async def test_the_size_rule_keeps_an_attempt_s_log(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
+    await _no_sweep(agent)
     (paths.home() / "hosts.yml").write_text("local:\n  runs_keep_days: 0\n  runs_keep_mb: 1\n")
     sid = "ao-size-1"
     await _shell(agent, sid, tmp_path, "made")
@@ -852,6 +881,7 @@ async def test_the_size_rule_keeps_an_attempt_s_log(agent, tmp_path, monkeypatch
 
 async def test_the_age_rule_keeps_an_attempt_s_log(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
+    await _no_sweep(agent)
     (paths.home() / "hosts.yml").write_text("local:\n  runs_keep_days: 1\n  runs_keep_mb: 0\n")
     sid = "ao-age-1"
     await _shell(agent, sid, tmp_path, "made")
@@ -881,6 +911,7 @@ async def test_the_age_rule_keeps_an_attempt_s_log(agent, tmp_path, monkeypatch)
 
 async def test_a_dead_pane_s_backdated_log_goes_as_an_ended_run_s(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
+    await _no_sweep(agent)
     (paths.home() / "hosts.yml").write_text("local:\n  runs_keep_days: 1\n  runs_keep_mb: 0\n")
     sid = "ao-dead-4"
     await _dead(agent, sid, tmp_path, "gone")
