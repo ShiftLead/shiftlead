@@ -286,6 +286,32 @@ def team_pass(
     return joined(first, new_sweep(store, repo, reach, first, rooms.get(repo.team)))
 
 
+def read_rooms(
+    store: StageStore,
+    flows: Mapping[str, tuple[str | None, Collection[str]]],
+    limits: Mapping[str, stage_size.Limits],
+) -> dict[str, stage_size.Room]:
+    """Each team's one `Room` for a repo's pass, read once as the pass begins (§4.9 *Room on a host*, TD-2512): from
+    the team's open records and the run records of its audits in the flow its records run (`team_flow`), all of one
+    tip, and apart from whether the team's entries can be read, so its audits take it even where its stage sweeps
+    have no reading. A team whose records or runs cannot be read has no `Room`: its audits start none and settle no
+    wait."""
+    rooms: dict[str, stage_size.Room] = {}
+    try:
+        with store.reading():
+            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
+            for team, numbers in limits.items():
+                current, problems = flows.get(team, (None, ()))
+                try:
+                    flow = team_flow(current, problems, store.flow(team))
+                    rooms[team] = stage_size.room(store, numbers, records, team, flow.doc if flow is not None else None)
+                except (StateError, ValueError):
+                    log.exception("the room of team %s could not be read", team)
+    except (StateError, ValueError):
+        log.exception("the stage records could not be read for the teams' room")
+    return rooms
+
+
 def open_sweep(
     store: StageStore,
     repo: RepoFacts,

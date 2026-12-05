@@ -398,3 +398,185 @@ async def test_a_nodes_create_refusal_crosses_with_its_room_alone(monkeypatch):
     with pytest.raises(link.LinkError) as e:
         await node._act({"rpc": "create", "params": {"name": "w", "why": "name"}})
     assert e.value.data == {} and "held" in str(e.value)
+
+
+# -- a full host, through the passes' own reaches -------------------------------------------------------------------
+
+
+class FullHost(World):
+    """A stage reach whose start goes through `stage_start.start` with the pass's `room_out`, on a host `call`."""
+
+    def __init__(self, call: Call, out: dict[str, Any]) -> None:
+        super().__init__()
+        self.call, self.out = call, out
+
+    def start(self, _key: str, _work: Any) -> str | None:
+        made = stage_start.start(self.call, None, SimpleNamespace(name="t"), launch(), room_out=self.out)
+        return "s-new" if made else None
+
+
+def job_reach(call: Call, out: dict[str, Any], *, live: bool = True, ended: list | None = None) -> Any:
+    from shiftlead import stage_job_make
+
+    def start(_record, _came, freed=False):
+        made = stage_start.start(call, None, SimpleNamespace(name="t"), launch(), room_out=out, freed=freed)
+        return "s-new" if made else None
+
+    def end(holder):
+        if ended is not None:
+            ended.append(holder)
+        return live
+
+    return stage_job_make.JobReach(
+        start=start, claim=lambda *_a: None, line=lambda *_a: None, close_line=lambda _i: None, end=end
+    )
+
+
+def job(store, key: str, act: JobAct, reach: Any, s: Any = None) -> Made:
+    from shiftlead import stage_job_make
+    from shiftlead.stage_job import JobReading
+
+    obj = key.removeprefix("board-")
+    return stage_job_make.make(
+        store,
+        key,
+        act,
+        s or JobReading(may_start=True),
+        reach,
+        seat="board-answers",
+        obj=obj,
+        team="t",
+        opened_at="2026-11-24",
+    )
+
+
+def test_a_full_host_with_five_pickable_entries_and_three_queued_jobs_takes_one_refused_create(
+    store, read_as_given, started
+):
+    full = Call(refuse=AgentError("no-room: kmaster is full", {"room": ROOM}))
+    out: dict[str, Any] = {}
+    world = FullHost(full, out)
+    entries = [row(f"TD-{n}") for n in range(1, 6)]
+    got = stage_pass.team_pass(store, repo_facts(store, *entries), no_sessions(), world.reach, local="h")
+    assert [s.made.room for s in got.steps] == [ROOM] * 5
+    reach = job_reach(full, out)
+    made = [job(store, f"board-{n}a2b3c4d", JobAct("offer", "new"), reach) for n in range(1, 4)]
+    assert [m.room for m in made] == [ROOM] * 3
+    assert len(full.creates) == 1, "one refused create a host, never one per entry or job"
+    assert store.jobs() == {} and all(store.entry(f"TD-{n}") is None for n in range(1, 6))
+
+
+def lost_job(store) -> tuple[str, Any]:
+    from shiftlead import stage_job
+    from shiftlead.stage_acts import Holder
+    from shiftlead.stage_job import JobReading
+
+    record = {**stage_job.new_job("board-answers", "1a2b3c4d", "t", "2026-11-24"), "holder": "s-0", "offers": 1}
+    store.put_job(record, "test")
+    s = JobReading(may_start=True, holder=Holder(ended=True))
+    assert stage_job.choose(store.job(record["id"]), s) == JobAct("offer-again", "lost")
+    return record["id"], s
+
+
+def test_a_jobs_offer_again_on_a_full_host_starts_its_replacement_in_its_holders_place(store, started):
+    key, s = lost_job(store)
+    out = {"kmaster": ROOM}  # the host refused an earlier start of this pass
+    call, ended = Call(), []
+    got = job(store, key, JobAct("offer-again", "lost"), job_reach(call, out, ended=ended), s)
+    assert got.made and ended == ["s-0"] and len(call.creates) == 1
+    assert (store.job(key)["holder"], store.job(key)["offers"]) == ("s-new", 2)
+
+
+def test_a_jobs_offer_again_refused_for_memory_leaves_its_offers_and_holder_as_they_were(store, started):
+    key, s = lost_job(store)
+    short = {**ROOM, "why": "memory", "share_free": 0.14}
+    out = {"kmaster": ROOM}
+    call = Call(refuse=AgentError("no-room: kmaster is short of memory", {"room": short}))
+    got = job(store, key, JobAct("offer-again", "lost"), job_reach(call, out), s)
+    assert got.room == short and not got.made and len(call.creates) == 1
+    assert (store.job(key)["holder"], store.job(key)["offers"]) == ("s-0", 1)
+    assert out == {"kmaster": short}, "its refusal replaces the host's in `room_out`"
+
+
+def test_a_jobs_end_answer_reaches_its_start_as_freed_through_its_reach(store, started):
+    """The end's answer, not the act's kind, lifts the `room_out` hold: a holder already gone frees no place."""
+    for live, creates in ((True, 1), (False, 0)):
+        key, s = lost_job(store)
+        call = Call(refuse=AgentError("no-room: kmaster is full", {"room": ROOM}))
+        got = job(store, key, JobAct("offer-again", "lost"), job_reach(call, {"kmaster": ROOM}, live=live), s)
+        assert got.room == ROOM and len(call.creates) == creates, live
+
+
+def test_an_audits_end_answer_reaches_its_start_as_freed_through_its_reach(store, started):
+    import test_stage_audit_pass as ap
+
+    from sessionorc.models import ProgressEntry
+
+    for live, creates in ((True, 1), (None, 0)):
+        store.put_audit("t", "docs", ap.stage_audit.started("s-9", "beef", ap.NOW - ap.timedelta(hours=14)))
+        s9 = ap.session("s-9")  # a lapsed lease on a session that still runs: ended before the offer again
+        s9.progress = [ProgressEntry(ref=ap.LEASE, at=ap.stamp(ap.NOW - ap.timedelta(hours=13)))]
+        call = Call(refuse=AgentError("no-room: kmaster is full", {"room": ROOM}))
+        out = {"kmaster": ROOM}
+        w = ap.World()
+        base = w.reach()
+
+        def start(team, key, base_, came, freed=False, call=call, out=out):
+            made = stage_start.start(call, None, SimpleNamespace(name=team), launch(), room_out=out, freed=freed)
+            return "s-new" if made else None
+
+        reach = stage_audit_pass.AuditReach(start, base.claim, lambda _h, v=live: v, base.head, base.merged_since)
+        (got,) = stage_audit_pass.audit_pass(store, ap.facts(sessions={"s-9": s9}), reach)
+        assert got.act.name == "offer-again" and got.made.room == ROOM, live
+        assert len(call.creates) == creates, live
+        assert store.audit("t", "docs")["holder"] == "s-9", "no run written for a start held"
+
+
+def test_with_most_two_an_audits_lost_holder_held_on_offer_again_leaves_the_second_audit_its_place(store):
+    import test_stage_audit_pass as ap
+
+    store.put_audit("t", "docs", ap.stage_audit.started("s-9", "beef", ap.NOW - ap.timedelta(hours=1)))  # lost
+    f = ap.facts(docs={"t": ap.two_audits()}, limits={"t": stage_size.Limits({}, 2)})
+    w = ap.World()
+    base = w.reach()
+
+    def start(team, key, base_, came, freed=False):
+        if key == "docs":
+            raise NoRoom(ROOM)
+        return base.start(team, key, base_, came)
+
+    reach = stage_audit_pass.AuditReach(start, base.claim, base.end, base.head, base.merged_since)
+    rooms = {"t": stage_size.room(store, stage_size.Limits({}, 2), {}, "t", f.docs["t"])}
+    assert rooms["t"].audits == 1, "the lost run still names its holder"
+    docs, code = stage_audit_pass.audit_pass(store, f, reach, rooms)
+    assert (docs.act.name, docs.made.room) == ("offer-again", ROOM)
+    assert code.act.name == "start" and code.made.made, "the held offer again took no second place"
+    assert rooms["t"].audits == 2
+
+
+def test_an_audit_of_a_team_whose_room_was_not_read_has_no_reading_and_starts_nothing(store):
+    import test_stage_audit_pass as ap
+
+    w = ap.World()
+    f = ap.facts(limits={"t": stage_size.Limits()})
+    (got,) = stage_audit_pass.audit_pass(store, f, w.reach(), {})
+    assert got.act is None and not got.read and w.started == []
+    (got,) = stage_audit_pass.audit_pass(store, f, w.reach(), {"t": stage_size.Room(stage_size.Limits())})
+    assert got.read and got.made.made
+
+
+def test_a_pass_at_the_cap_holds_an_entry_and_the_pass_after_a_session_ends_offers_it(store, read_as_given, started):
+    state = stage_pass.RepoState()
+    full = Call(refuse=AgentError("no-room: kmaster is full", {"room": ROOM}))
+    got = stage_pass.team_pass(
+        store, repo_facts(store, row("TD-7")), no_sessions(), FullHost(full, {}).reach, local="h"
+    )
+    assert [s.made.room for s in got.steps] == [ROOM] and store.entry("TD-7") is None
+    stage_pass.note_refusals(state, "t", got.steps, NOW)
+    room_again = Call()  # a session on the host ended: the next pass, its `room_out` empty, finds the place
+    got = stage_pass.team_pass(
+        store, repo_facts(store, row("TD-7")), no_sessions(), FullHost(room_again, {}).reach, local="h"
+    )
+    assert got.steps[0].made.made and store.entry("TD-7")["holder"] == "s-new"
+    stage_pass.note_refusals(state, "t", got.steps, NOW)
+    assert state.spells == {} and len(room_again.creates) == 1

@@ -12,7 +12,8 @@ in*, TD-2512): every team's open records (`repo_pass`'s `open`); then the built-
 reading's work orders, pull request orders and boards, the two seats' passes over their jobs (`stage_job_tick`,
 TD-2053); then every team's new entries (`repo_pass`'s `new`); last, act 6 over the started teams' audits
 (`stage_audit_pass`, TD-2053), a rested run's note to the person being the caller's. With no orders there are no jobs.
-Each team's `Room` is read once, in its open records' sweep, and carried to its new entries' and its audits; the hosts
+Each team's `Room` is read once, as the pass begins, and carried to its open records', its new entries' and its
+audits' sweeps, whether or not the team's entries can be read; the hosts
 that refused a start for room (`room_out`) hold every later start of the pass there. The pass says what it held for
 room, did not read and settled (`accounts`).
 
@@ -315,7 +316,6 @@ def run(
     # the hosts that refused a start of this pass for room, shared by its stages', jobs' and audits' starts and kept
     # for this pass alone (§4.9 *Room on a host*, TD-2512); each team's one `Room` for the pass, in `carry`
     room_out: dict[str, dict[str, Any]] = {}
-    carry = stage_pass.Carry()
 
     def reach(team: str, doc: Mapping[str, Any]) -> Reach:
         entry = teams.get(team) or {}
@@ -327,6 +327,11 @@ def run(
         store.ask()
     except StateError:  # every read that must ask raises in its turn, as each did before
         log.warning("the stage pass of %s: origin's state branch could not be read", root, exc_info=True)
+    # each team's one `Room` for the pass, read as it begins and whether or not its entries can be read, carried to
+    # its sweeps and its audits (§4.9 *Room on a host*, TD-2512)
+    carry = stage_pass.Carry(
+        rooms=stage_pass.read_rooms(store, flows, {t: stage_size.limits(e) for t, e in teams.items()})
+    )
     # the four sweeps, in the order a short room is shared in (§4.9 *The order a short room is shared in*, TD-2512):
     # every team's open records, the seats' records and jobs, every team's new entries, then the audits
     stage_pass.repo_pass(
@@ -641,7 +646,7 @@ def _audits(
     own brief read from the flow's directory as `_reach` reads a stage's; the head and the count are read at `ref`. No
     team started reads nothing, not even a team's flow. Each team's room is its one `Room` of the pass (`rooms`), and
     a start is held where `room_out` holds its host (§4.9 *Room on a host*, TD-2512); `visited` gains the teams whose
-    audits were swept."""
+    audits were swept with their room read."""
     read = org()
     started = sorted(
         t for t in teams if read is not None and t in read.teams and stage_start.team_started(host_teams, t)
@@ -703,8 +708,8 @@ def _audits(
         limits={t: stage_size.limits(teams.get(t)) for t in started},
     )
     steps = stage_audit_pass.audit_pass(store, f, reach, rooms)
-    if visited is not None:
-        visited.extend(started)
+    if visited is not None:  # a team with no room read had its audits' starts untested: its scope is not read in full
+        visited.extend(t for t in started if t in (rooms or {}))
     return steps
 
 

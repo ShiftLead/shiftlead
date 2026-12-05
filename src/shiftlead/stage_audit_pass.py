@@ -257,7 +257,8 @@ def step(
     counted: bool = True,
 ) -> AuditStep:
     """Take the audit's one act this pass, if it has one. With `room`, a start waits while the team has no room under
-    its limit, and one made is taken from it; `counted` False: the team's room could not be counted, so none starts."""
+    its limit, and one made is taken from it; `counted` False: the team's room could not be counted, so none starts,
+    and a step left with no act has no reading (§4.9 *What waits is said*, TD-2512)."""
     key = flow3.key_of(audit.get("name"))
     every = stage_audit.clock(audit.get("every"))
     try:
@@ -271,8 +272,8 @@ def step(
     if not counted or room is not None:
         s = replace(s, within_size=counted and room is not None and room.audit_fits())
     act = stage_audit.choose(run, every, s, f.now)
-    if act is None:
-        return AuditStep(team, key)
+    if act is None:  # with no room counted, whether it would have started is unread: no wait it holds is settled
+        return AuditStep(team, key, read=counted)
     try:
         made = make(store, team, key, every, act, s, f, reach, was=str((run or {}).get("holder") or ""))
     except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
@@ -306,7 +307,8 @@ def audit_pass(
     no audit, and its runs' records are left as they stand. A team in `f.limits` takes its room from `rooms`, the
     team's one `Room` carried from the pass's start, with every stage start of the pass taken from it, so its stages
     have gone first and a place a stage act frees during the pass reaches the next pass's audits, not this one's (§4.9
-    *Room on a host*, TD-2512); a team with none there (its stage records were not read) starts none of its audits."""
+    *Room on a host*, TD-2512); a team with none there (its records could not be read for it) starts none of its
+    audits, and those with no act have no reading."""
     steps = []
     for team in sorted(f.started):
         doc = f.docs.get(team) or {}
