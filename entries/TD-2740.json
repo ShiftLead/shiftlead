@@ -2,22 +2,29 @@
  "id": "TD-2740",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2740",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2740",
  "pr": 5455,
- "entered_at": "2026-12-05T12:40:40Z",
+ "entered_at": "2026-12-05T12:43:06Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "6432e7632d43c944c44e6735fac9a2c1f5ca4410",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T12:40:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 6432e763: \u00a72/\u00a74.2/\u00a75 and the skill match ready_to_close, the unbuilt rows are marked, the 7 new tests and cadence/precheck pass. Two non-blocking nits: (1) docs/design/4.2-state-feed.md:616-617 says the checklist is read 'for a session idle or exited', but cards.py:767 computes it for every agent record in any state (the first row then fails), as the next bullet says; (2) src/shiftlead/skill.md:120 tells a session to ao close once the Ready to close checklist passes, but only the pages compute it and no ao command shows it, so an agent has to check the rows itself.",
+   "by": "ao-shiftlead-review-td-2740",
+   "to": "protected-read",
+   "head": "6432e7632d43c944c44e6735fac9a2c1f5ca4410",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2740",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T12:41:31Z",
+    "ended": "2026-12-05T12:43:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 251526,
+      "cache_write": 85950,
+      "input": 8,
+      "output": 3279,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4269
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T12:43:06Z"
   }
  ],
  "intent": null,
