@@ -2,17 +2,18 @@
  "id": "TD-2730",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2730",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2730",
  "pr": 5437,
- "entered_at": "2026-12-05T09:34:05Z",
+ "entered_at": "2026-12-05T09:38:58Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3fe9d4d9f4150f3d00021f1134fd2c30cadf6dd9",
+   "head": "6231545eeda39f1dd71d03299657b15b802fe1ad",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -309,6 +310,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T09:34:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 6231545ee: ready. The marks match the code (compares with PERSON_OWNER alone; pickable_on reads person; an unheld person-owned entry reads ready); test_design_doc.py + test_ledger.py 89 passed, cadence/precheck green. Two non-blocking findings. (1) tests/test_design_doc.py test_td_1920_mentions_are_each_in_the_table: the covered span is phrase + 60 chars, not up to the mark, so the docstring's and PR body's claim that an unmarked mention just after a marked one fails is false: inserting '; TD-1920' directly after each of the 25 marks (in memory) passed 25 of 25, each window leaving 28-31 chars. Fix: end each span at the regex match of the mark, or drop the claim. (2) docs/design/4.4-host-agent.md, 'The second word widens more than the step': a gated Owner: person entry 'is now the person's - its item Do, yours to do, Done - on the Queue, the Inbox and agent_inbox's road' (and just above, lane_gap 'reads the owner words') still reads as built; today those compare with paul alone. Only the bullet's lead, some 60 lines up, and the page-kinds mark cover it; a short mark there would help.",
+   "by": "ao-shiftlead-review-td-2730",
+   "to": "protected-read",
+   "head": "6231545eeda39f1dd71d03299657b15b802fe1ad",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2730",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T09:35:09Z",
+    "ended": "2026-12-05T09:38:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 797837,
+      "cache_write": 109946,
+      "input": 18,
+      "output": 10558,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7049
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 38,
+      "output": 22613,
+      "cache_read": 1552208,
+      "cache_write": 185056,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2769
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T09:38:58Z"
   }
  ],
  "intent": null,
