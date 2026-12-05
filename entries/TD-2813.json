@@ -2,17 +2,17 @@
  "id": "TD-2813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2813",
+ "stage": "design",
+ "holder": null,
  "branch": "td-2813-design",
  "pr": 5444,
- "entered_at": "2026-12-05T13:12:12Z",
+ "entered_at": "2026-12-05T13:16:02Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "45e89d030b4e9033d7b613a9e25e1d4252330dd4",
+   "head": "4e3bf2c8c04689910a2a20703fd6762659062622",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T13:12:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #5444 at 4e3bf2c8c against the code. One finding to fix before ship, two smaller. 1 (blocking) A resumed session on a node loses the word at its next replay. \u00a74.9e *A stage's prompts rides the record and its launch record* says the launch record keeps it so every replay hands it back, and a resume carries it. For a node session the home writes the launch record from the home's own call params (agent_remote.py _route_act, about lines 742-757: made = launch_params(params)), then re-adds only the carried seat, builtin and scale from the replica, because the resume carry runs in the node's create and the call never names them. Resume, Resume with changes\u2026 and ao new --resume send no permission_prompts, so the node record would hold ask/all while the home launch record lacks it. A later restart or login move replays that record with no resume (_replay), so nothing carries it and the session launches skipping. The contractmatch node is where grind-ask ran. Neither the design nor TD-2973 says this: its Location omits agent_remote.py, and its tests (a node's login move, a resume) would pass without it. Fix: say in \u00a74.9e that for a node session the home's launch record takes the carried word from the replica, as it does builtin and scale; add that to TD-2973's Fix, Location and a test (resume on a node, then restart, still asks). 2 (minor) The resume rule is stated more widely than it is. \u00a74.9e carries the word only from the name's own record holding the conversation, but then says Resume, Resume with changes\u2026 and ao new --resume launch a stage's session asking 'wherever they leave it unattended'. A Resume with changes\u2026 or ao new --resume under another name (or none) finds no such record and launches unattended skipping. \u00a74.2a says 'from the record holding the conversation', which reads as any record (as supervised and start_context are carried, agent.py), and the synopsis says 'a session meant to ask never comes back skipping'. Either carry from the newest record holding the conversation, or say in \u00a74.2a, \u00a74.9e and the synopsis that a resume under another name skips. 3 (minor) \u00a74.9b *The director seat answers permission prompts* (about line 1322: 'let a profile launch unattended without the skip \u2014 a profile's permission_prompts') and \u00a76 *What is left is judgement* (about 6-policies.md:576) still name only a profile's word, with no pointer that on a switched home it is the flow stage's prompts.",
+   "by": "ao-shiftlead-first-read-td-2813",
+   "to": "design",
+   "head": "4e3bf2c8c04689910a2a20703fd6762659062622",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T13:13:20Z",
+    "ended": "2026-12-05T13:16:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1254984,
+      "cache_write": 144684,
+      "input": 24,
+      "output": 14095,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9707
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 34,
+      "output": 19931,
+      "cache_read": 2006375,
+      "cache_write": 153715,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2155
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T13:16:02Z"
   }
  ],
  "intent": null,
