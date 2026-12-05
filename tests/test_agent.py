@@ -1436,18 +1436,34 @@ async def test_a_session_past_its_stop_time_is_wrapped_up_then_killed(agent, tmp
         await person.call("remove", id=sid)
 
 
-async def test_a_session_stopped_on_a_dialog_is_not_typed_at(agent, tmp_path):
-    """A worker sitting on a permission prompt at its stop time cannot wrap up, and typing at it
-    would answer the dialog rather than reach the composer — which is why `send` refuses too (§4.2).
-    Nobody is coming to answer it, so it is stopped instead of asked."""
+@pytest.mark.parametrize(
+    ("kind", "text"), [("permission", "Bash · rm -rf"), ("question", "Which branch should I use?")]
+)
+async def test_a_session_stopped_on_a_dialog_is_not_typed_at(agent, tmp_path, kind, text):
+    """A worker sitting on a permission prompt or a question at its stop time cannot wrap up, and typing at
+    it would answer the dialog rather than reach the composer — which is why `send` refuses too (§4.2).
+    Nobody is coming to answer it, so it is stopped instead of asked (design §6 *Stop time*).
+
+    The session runs an agent (`agentshell`): a record with none is killed by the earlier branch with
+    nothing typed, which would pass this test with the dialog branch gone (TD-2786). The tick loop is
+    parked so the state under test is the one set here, and every `_submit` is counted."""
     async with LocalClient() as person:
+        await park_ticks(agent)
         sid = (await person.call(
-            "create", name="w3", dir=str(tmp_path), adapter="shell", argv=["bash", "--norc", "--noprofile"],
+            "create", name="w3", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc", "--noprofile"],
             unattended=True, run_until="2026-09-13T06:00:00Z", wrapup_prompt="wrap up",
         ))["id"]  # fmt: skip
         rec = agent.sessions[sid]
-        rec.set_state("needs-you", confidence="hook", pending=Pending(kind="permission", text="Bash · rm -rf"))
+        submit, typed = agent._submit, []
+
+        async def counted_submit(sid_, *a, **k):
+            typed.append(sid_)
+            return await submit(sid_, *a, **k)
+
+        agent._submit = counted_submit
+        rec.set_state("needs-you", confidence="hook", pending=Pending(kind=kind, text=text))
         await agent._enforce_stop_times(datetime.now(UTC))
+        assert typed == [], f"nothing is typed at a session on a pending {kind}"
         assert rec.state == "exited" and rec.wrapup_sent_at is None, "stopped without being asked"
         await person.call("remove", id=sid)
 
