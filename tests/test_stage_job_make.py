@@ -46,7 +46,7 @@ class World:
         self.end_fails = False
 
     def reach(self) -> stage_job_make.JobReach:
-        def start(record, came):
+        def start(record, came, freed=False):
             self.started.append((dict(record), came))
             return self.holder
 
@@ -274,7 +274,7 @@ def test_offer_again_with_no_session_started_keeps_the_count_for_the_next_pass(s
 def test_a_start_that_raises_is_that_jobs_failure(store):
     w = World()
 
-    def boom(_r, _c):
+    def boom(_r, _c, freed=False):
         raise RuntimeError("tmux")
 
     reach = w.reach()
@@ -341,7 +341,7 @@ class Creating(World):
 
         base = super().reach()
 
-        def start(record, came):
+        def start(record, came, freed=False):
             t = threading.Thread(target=lambda: self.done.append(self.during()), daemon=True)
             t.start()
             t.join(20)

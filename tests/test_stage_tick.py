@@ -851,7 +851,7 @@ def test_a_pass_hands_its_second_look_to_an_entrys_a_jobs_and_an_audits_offer(
     monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", repo_pass)
     monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda _s, reach, **_k: reaches.update(job=reach) or {})
     monkeypatch.setattr(
-        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach: reaches.update(audit=reach) or ()
+        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach, _rooms=None: reaches.update(audit=reach) or ()
     )
     git(root, "fetch", "-q", "origin")
     a_pass(
@@ -902,7 +902,7 @@ def test_a_jobs_and_an_audits_look_compares_the_copy_read_where_the_teams_turn_g
     reaches: dict[str, Any] = {}
     monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda _s, reach, **_k: reaches.update(job=reach) or {})
     monkeypatch.setattr(
-        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach: reaches.update(audit=reach) or ()
+        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach, _rooms=None: reaches.update(audit=reach) or ()
     )
     a_pass(
         root,

@@ -57,6 +57,7 @@ READS = frozenset(
         "paths",
         "git_files",
         "occupancy",
+        "room",
         "name_check",
         "disk",
         "disk_dry_run",

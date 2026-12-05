@@ -508,6 +508,17 @@ class RemoteMixin:
             "git": bool(got.get("git")),
         }
 
+    async def rpc_host_room(self, host: str) -> dict[str, Any]:
+        """`host`'s room for one more session (§4.9 *Room on a host*, TD-2512): the test a waiting create makes there,
+        without taking a slot — this host's `room`, or a node's over the link method of that name, as
+        `host_occupancy` is read. In `modes.HOME_ONLY`: it reads another host."""
+        if not host or host == self.host:
+            return await self.rpc_room()
+        got = await self._ask_node(host, "room")
+        if not isinstance(got, dict) or "room" not in got:
+            raise RpcError(f"{host} answered its room with no reading")
+        return {**got, "host": host}
+
     def worktrees_here(self, repo: str) -> list[dict[str, Any]]:
         """`repo`'s worktrees on this host — the directories under its main checkout's
         `.claude/worktrees/` that git knows, by name — each with whether anyone is in it, the
@@ -702,7 +713,8 @@ class RemoteMixin:
         try:
             reply = await mux.request("act", timeout=timeout, rpc=method, params=sent, caller=who)
         except link.LinkError as e:
-            raise RpcError(f"{host}: {e}") from None
+            # the node's data rides along: its `room` alone, which the node's `_act` let through (§4.9, TD-2512)
+            raise RpcError(f"{host}: {e}", **e.data) from None
         except link.LinkClosed:
             raise RpcError(
                 f"the link to {host} dropped while {method} was out: its verdict is unknown — read the record"

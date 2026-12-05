@@ -32,7 +32,7 @@ from sessionorc import board
 from shiftlead import flow3
 from shiftlead.stage_acts import Act, Reading, choose, closed_expired
 from shiftlead.stage_end import ARCHIVE, _apply, _stage_or_none, destination
-from shiftlead.stage_start import Work
+from shiftlead.stage_start import NoRoom, Work
 from shiftlead.stagerecord import (
     ANY,
     HOME,
@@ -55,6 +55,9 @@ class Made:
     why: str = ""
     end: str | None = None  # the session this write took the record from
     moved: bool = False  # the write found the state branch moved (`StateMoved`): nothing written, chosen again
+    # the start was held for want of room on its host (§4.9 *Room on a host*, TD-2512): the refusal's `room`, nothing
+    # written, no refusal of the act; the next pass offers it again
+    room: dict[str, Any] | None = None
 
 
 MOVED = "the state branch moved under the offer; nothing was written, and it is chosen again"
@@ -597,7 +600,10 @@ def offer(
             return Made(False, "the flow has no stage that takes this entry")
         came, answer = _came(record, key) if record is not None and not first else (None, None)
     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
-    holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
+    try:
+        holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
+    except NoRoom as e:  # held for room: no record written, no refusal counted (§4.9 *Room on a host*, TD-2512)
+        return Made(False, "held for room on its host", room=e.room)
     if holder is None:
         return Made(False, "no session was started")
     sums = _spent_at_offer(spent, holder, tid)

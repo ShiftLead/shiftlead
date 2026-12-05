@@ -34,11 +34,12 @@ from typing import Any
 
 from sessionorc import gitinfo
 from sessionorc.models import Session
-from shiftlead import flow3, stage_audit, stage_size
+from shiftlead import flow3, stage_audit
 from shiftlead.stage_audit import AuditAct, AuditReading
 from shiftlead.stage_make import CREATE_MOVED, MOVED, Made
 from shiftlead.stage_read import holder_on
 from shiftlead.stage_size import Limits, Room
+from shiftlead.stage_start import NoRoom
 from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
@@ -48,16 +49,17 @@ CAME = {"lost": "lost", "silent": "silent", "stopped": "stopped"}  # how a run's
 
 @dataclass(frozen=True)
 class AuditReach:
-    """How an audit's act reaches the world. `start(team, audit, base, came)` starts the run's session and returns its
-    address, or None; `claim(holder, ref)` writes the holder's claim on the run's lease and returns why it was refused,
-    or None; `end(holder)` ends a session; `head()` is the default branch's head (None: not read); `merged_since(base)`
-    the pull requests merged since `base` (None: not read); `look(team)`, a start's second look once its session is
-    created, says what moved of the team's flow pick, its flow as read now and its copy of its flow, or None (§4.9c
-    act 5); None reads none."""
+    """How an audit's act reaches the world. `start(team, audit, base, came, freed=False)` starts the run's session
+    and returns its address, or None — `freed` where an offer again's end freed its live holder's place, and `NoRoom`
+    raised where the start is held for room (§4.9 *Room on a host*, TD-2512); `claim(holder, ref)` writes the holder's
+    claim on the run's lease and returns why it was refused, or None; `end(holder)` ends a session and says whether it
+    was live; `head()` is the default branch's head (None: not read); `merged_since(base)` the pull requests merged
+    since `base` (None: not read); `look(team)`, a start's second look once its session is created, says what moved of
+    the team's flow pick, its flow as read now and its copy of its flow, or None (§4.9c act 5); None reads none."""
 
-    start: Callable[[str, str, str | None, str | None], str | None]
+    start: Callable[..., str | None]
     claim: Callable[[str, str], str | None]
-    end: Callable[[str], None]
+    end: Callable[[str], Any]
     head: Callable[[], str | None]
     merged_since: Callable[[str], int | None]
     look: Callable[[str], str | None] | None = None
@@ -160,6 +162,7 @@ def _offer(
     f: AuditFacts,
     r: AuditReach,
     was: Mapping[str, Any] | None,
+    freed: bool = False,
 ) -> Made:
     """A start or an offer again: a session holds the run, with its claim, and the record says so. Called with the
     repo's lock let go (§4.9c act 5): once the session is created and claimed, the lock is taken again and the run is
@@ -174,7 +177,9 @@ def _offer(
     else:
         base = str(run.get("base") or "") or None
     try:
-        holder = r.start(team, key, base, CAME.get(act.case) if act.name == "offer-again" else None)
+        holder = r.start(team, key, base, CAME.get(act.case) if act.name == "offer-again" else None, freed=freed)
+    except NoRoom as e:  # held for room: nothing written (§4.9 *Room on a host*, TD-2512)
+        return Made(False, "held for room on its host", room=e.room)
     except Exception as e:  # noqa: BLE001 — one audit's failure is that audit's
         return Made(False, f"the session could not be started: {e}")
     if holder is None:
@@ -225,9 +230,10 @@ def make(
             base = reach.head()
             if not base:
                 return Made(False, "the default branch's head could not be read")
+        freed = False
         if held and s.holder is not None and not s.holder.ended:
             try:  # a holder may still run: it is ended before another takes the run (§4.9c, act 4)
-                reach.end(held)
+                freed = bool(reach.end(held))  # a live holder's place is the replacement's (TD-2512)
             except Exception as e:  # noqa: BLE001 — nothing is started beside it; the next pass tries again
                 return Made(False, f"the session holding the run could not be ended: {e}")
         if act.name == "rest":
@@ -237,7 +243,7 @@ def make(
             return Made(False, f"{act.name} is no audit's act")
         was = deepcopy(run)
     # the lock is let go while the session is created (§4.9c act 5)
-    return _offer(store, team, key, None if act.name == "start" else run, act, f, reach, was)
+    return _offer(store, team, key, None if act.name == "start" else run, act, f, reach, was, freed)
 
 
 def step(
@@ -281,8 +287,8 @@ def step(
         log.info(
             "the audit act %s %s on %s/%s found the state branch moved; chosen again", act.name, act.case, team, key
         )
-    if room is not None and act.name == "start" and made.made:
-        room.take_audit()
+    if room is not None and act.name == "start" and (made.made or made.room is not None):
+        room.take_audit()  # a start held for room keeps its place; an offer again's holder is counted already
     if not made.end:
         return AuditStep(team, key, act=act, made=made)
     try:
@@ -293,25 +299,21 @@ def step(
     return AuditStep(team, key, act=act, made=made)
 
 
-def audit_pass(store: StageStore, f: AuditFacts, reach: AuditReach) -> tuple[AuditStep, ...]:
+def audit_pass(
+    store: StageStore, f: AuditFacts, reach: AuditReach, rooms: Mapping[str, Room] | None = None
+) -> tuple[AuditStep, ...]:
     """One pass over the audits of each started team, by team and then in its flow's order. A team not started runs
-    no audit, and its runs' records are left as they stand. A team in `f.limits` has its room counted from the stage
-    records as they stand after the stage pass, so its stages have gone first; records that cannot be read start
-    none of its audits."""
-    records: Mapping[str, Mapping[str, Any]] | None = None
-    if f.limits:
-        try:
-            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
-        except Exception:  # noqa: BLE001 — no count is no room, and never the pass's failure
-            log.exception("the stage records could not be read for the audits' room")
+    no audit, and its runs' records are left as they stand. A team in `f.limits` takes its room from `rooms`, the
+    team's one `Room` carried from the pass's start, with every stage start of the pass taken from it, so its stages
+    have gone first and a place a stage act frees during the pass reaches the next pass's audits, not this one's (§4.9
+    *Room on a host*, TD-2512); a team with none there (its stage records were not read) starts none of its audits."""
     steps = []
     for team in sorted(f.started):
         doc = f.docs.get(team) or {}
         room, counted = None, True
         if team in f.limits:
-            counted = records is not None
-            if counted:
-                room = stage_size.room(store, f.limits[team], records or {}, team, doc)
+            room = (rooms or {}).get(team)
+            counted = room is not None
         for audit in doc.get("audits") or []:
             if isinstance(audit, Mapping) and audit.get("name"):
                 steps.append(step(store, team, audit, f, reach, room, counted=counted))

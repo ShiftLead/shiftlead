@@ -633,7 +633,8 @@ def test_the_flow_copy_is_stored_once_the_records_are_read(store, read_as_given)
     store.entries = lambda: (order.append("read"), entries())[1]  # type: ignore[method-assign]
     store.put_flow = lambda team, text, **kw: (order.append("put"), put_flow(team, text, **kw))[1]  # type: ignore[method-assign]
     stage_pass.team_pass(store, repo_facts(store), no_sessions(), World().reach, local="h", put="name: f\n")
-    assert order == ["read", "put"] and store.flow("t") == "name: f\n"
+    # the new entries' sweep reads the records again for its acts (§4.9 *The order a short room is shared in*)
+    assert order == ["read", "put", "read"] and store.flow("t") == "name: f\n"
 
 
 def test_a_stranded_session_never_holds_back_the_acts_on_an_open_record(store, read_as_given, monkeypatch):
@@ -997,7 +998,7 @@ def test_a_team_pass_with_no_reading_keeps_its_refusal_runs(store, read_as_given
     state, teams = stage_pass.RepoState(), Teams(store)
     no = Step("TD-7", act=Act("answer"), made=Made(False, "x"))
     stage_pass.note_refusals(state, "t", [no], NOW)
-    monkeypatch.setattr(stage_pass, "team_pass", lambda *a, **k: stage_pass.TeamPass(read=False))
+    monkeypatch.setattr(stage_pass, "open_sweep", lambda *a, **k: stage_pass.TeamPass(read=False))
     got = stage_pass.repo_pass(store, state, {"t": (GOOD, [])}, teams.facts, no_sessions(), teams.reach, local="h")
     assert got.refused == () and state.spells[("t", "TD-7")].passes == 1
     for m in (5, 11):

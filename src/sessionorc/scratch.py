@@ -759,6 +759,9 @@ PRESSURE_HOLDERS = 3
 # told when memory runs short (§4.6, TD-2127, built by TD-2136): read every `PRESSURE_EVERY` too (`sessionorc.memory`)
 MEMORY_LOW = 0.10  # two readings running under this share free make a half *turning*
 MEMORY_CLEAR = 0.20  # the first reading over this ends it
+# a host's room for the home's own starts (§4.9 *Room on a host*, TD-2512, built by TD-2886)
+SESSION_MEMORY = 512 * 1024**2  # bytes each session not yet holding its memory is counted at (the cap's own figure)
+SESSION_WARM = 120  # seconds after its `created` a live record is still counted at `SESSION_MEMORY`
 LEFT_EVERY = 600  # seconds between walks of `/proc` (§4.6 *The process reading*)
 LEFT_WALK_S = 10.0  # one walk's bound; twice this and it is cut with no holders
 LEFT_SLACK = 60  # seconds a process may start before its record's `created` and still be that run's

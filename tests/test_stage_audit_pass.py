@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from sessionorc.models import ProgressEntry, Session
-from shiftlead import stage_audit, stage_audit_pass, stage_tick
+from shiftlead import stage_audit, stage_audit_pass, stage_size, stage_tick
 from shiftlead.stage_audit_pass import AuditFacts, AuditReach
 from shiftlead.stage_fetch import SessionsRead
 from shiftlead.stagerecord import StageStore
@@ -60,7 +60,7 @@ class World:
         self.counted: list[str] = []
 
     def reach(self) -> AuditReach:
-        def start(team, key, base, came):
+        def start(team, key, base, came, freed=False):
             self.started.append((team, key, base, came))
             return f"s-{len(self.started)}"
 
@@ -94,8 +94,18 @@ def facts(every: str = "10 merged-pull-requests", **kw) -> AuditFacts:
     return AuditFacts(**{**base, **kw})
 
 
+def rooms(store: StageStore, f: AuditFacts) -> dict:
+    """Each team's one `Room` of the pass, as its open records' sweep reads it at the pass's start (§4.9 *Room on a
+    host*, TD-2512): none where the records cannot be read."""
+    try:
+        records = {k: r for k, r in store.entries().items() if isinstance(r, dict)}
+    except Exception:  # noqa: BLE001 — no reading, no room
+        return {}
+    return {t: stage_size.room(store, lim, records, t, f.docs.get(t)) for t, lim in f.limits.items()}
+
+
 def one(store: StageStore, f: AuditFacts, w: World) -> stage_audit_pass.AuditStep:
-    (got,) = stage_audit_pass.audit_pass(store, f, w.reach())
+    (got,) = stage_audit_pass.audit_pass(store, f, w.reach(), rooms(store, f))
     return got
 
 
@@ -197,7 +207,7 @@ def test_a_lapsed_lease_whose_session_still_runs_is_ended_before_the_run_is_offe
     order = []
     base = w.reach()
     reach = AuditReach(
-        lambda *a: order.append("start") or base.start(*a),
+        lambda *a, **_k: order.append("start") or base.start(*a),
         base.claim,
         lambda h: order.append(f"end {h}"),
         base.head,
@@ -332,11 +342,21 @@ def test_the_tick_starts_a_started_teams_audit_on_its_host_through_the_launch(st
     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, _t: True)
     monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
     monkeypatch.setattr(stage_tick.stage_audit_start, "launch", launch)
-    monkeypatch.setattr(stage_tick.stage_start, "start", lambda _c, _o, _t, _g: {"id": "s-1"})
+    monkeypatch.setattr(stage_tick.stage_start, "start", lambda _c, _o, _t, _g, **_k: {"id": "s-1"})
     monkeypatch.setattr(stage_tick, "second_look", lambda *_a, **_k: lambda _tid=None: None)  # nothing moved
     read = SessionsRead({}, frozenset(), frozenset())
     got = stage_tick._audits(
-        store, root, "HEAD", {"t": {"flow": "x", "host": "n2"}}, {"t": ("", ())}, read, "here", call, lambda: org, NOW
+        store,
+        root,
+        "HEAD",
+        {"t": {"flow": "x", "host": "n2"}},
+        {"t": ("", ())},
+        read,
+        "here",
+        call,
+        lambda: org,
+        NOW,
+        rooms={"t": stage_size.Room(stage_size.Limits())},  # the team's one room of the pass (TD-2512)
     )
     assert [(s.act.name, s.made.made) for s in got] == [("start", True)]
     assert launched == [(org, teamdef, "docs", "n2", head, None)]
@@ -369,7 +389,7 @@ def test_the_audits_share_what_is_left_under_the_limit_and_another_teams_session
     held_stage(store, "TD-2", team="u")
     w = World()
     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits({}, 2)})
-    got = stage_audit_pass.audit_pass(store, f, w.reach())
+    got = stage_audit_pass.audit_pass(store, f, w.reach(), rooms(store, f))
     assert [(s.audit, s.act.name if s.act else None) for s in got] == [("docs", "start"), ("code", None)]
 
 
@@ -377,14 +397,14 @@ def test_an_audit_whose_start_fails_takes_no_room_from_the_next(store):
     w = World()
     base = w.reach()
 
-    def start(team, key, came_base, came):
+    def start(team, key, came_base, came, freed=False):
         if key == "docs":
             raise RuntimeError("the launch refused")
         return base.start(team, key, came_base, came)
 
     reach = AuditReach(start, base.claim, base.end, base.head, base.merged_since)
     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits({}, 1)})
-    docs, code = stage_audit_pass.audit_pass(store, f, reach)
+    docs, code = stage_audit_pass.audit_pass(store, f, reach, rooms(store, f))
     assert docs.act.name == "start" and not docs.made.made and "the launch refused" in docs.made.why
     assert code.act.name == "start" and code.made.made and w.started == [("t", "code", "c0ffee", None)]
 
@@ -393,7 +413,7 @@ def test_a_team_with_no_limit_starts_every_audit_whatever_its_stages_hold(store)
     held_stage(store, "TD-1")
     w = World()
     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits()})
-    assert [s.act.name for s in stage_audit_pass.audit_pass(store, f, w.reach())] == ["start", "start"]
+    assert [s.act.name for s in stage_audit_pass.audit_pass(store, f, w.reach(), rooms(store, f))] == ["start"] * 2
 
 
 def test_stage_records_that_cannot_be_read_start_no_audit_of_a_team_with_numbers(store, monkeypatch):
@@ -411,7 +431,7 @@ def test_the_tick_hands_the_audits_each_started_teams_numbers(store, root, monke
     seen: list[AuditFacts] = []
     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, t: t == "t")
     monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
-    monkeypatch.setattr(stage_tick.stage_audit_pass, "audit_pass", lambda _s, f, _r: seen.append(f) or ())
+    monkeypatch.setattr(stage_tick.stage_audit_pass, "audit_pass", lambda _s, f, _r, _rooms: seen.append(f) or ())
     teams = {"t": {"flow": "x", "most": 3, "at_once": {"build": 2}}, "u": {"flow": "x", "most": 1}}
     read = SessionsRead({}, frozenset(), frozenset())
     stage_tick._audits(store, root, "HEAD", teams, {"t": ("", ()), "u": ("", ())}, read, "here", None, lambda: org, NOW)
@@ -434,7 +454,7 @@ class Creating(World):
 
         base = super().reach()
 
-        def start(*a):
+        def start(*a, **_k):
             t = threading.Thread(target=lambda: self.done.append(self.during()), daemon=True)
             t.start()
             t.join(20)
