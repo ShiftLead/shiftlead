@@ -250,6 +250,7 @@ not mix:
   process that creates, kills or types into `ao-*` tmux sessions (invariant 1). Always written in
   full; never shortened to *agent*. Command and module names are unchanged. — **decided**
   2026-09-16 (Paul).
+- **room** (on a host) — whether a host may take one more session the home starts on its own, tested inside `create` on that host as it starts: one more session within `scale.live` (its live count below the cap, or at it with an extra seat the eviction closes), and memory for one more above 20% free (design §4.9 *Room on a host*, TD-2512). A start with none waits; the person's own never does. *Not:* a team's numbers (`at_once`, `most`), which hold beneath it. — *proposed* 2026-12-04.
 - **UI host** — the machine running `shiftlead[ui]`. — *proposed*.
 - **unserved** — a registered repo that lacks what ShiftLead requires of it — agent-cadence's tree (at or
   after the oldest commit the build reads), its gate, or a ledger that parses — so the home runs nothing
