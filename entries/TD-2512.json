@@ -2,20 +2,20 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2512",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-05T07:34:37Z",
+ "entered_at": "2026-12-05T07:38:50Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7074ae214ee8c97e7abc6ed3bcecdcae07c6e592",
+   "head": "d2f6de5f2431059029a354974db7fb388c7ef65d",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
@@ -872,6 +872,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:34:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read d2f6de5f. Ready; 3 findings, none blocking. 1 (TD-2886 / \u00a74.9 \"What waits is said\") A new unheld-pull-request job held for room can be dropped by a pass that never read it. In stage_job_tick.run, held_read returning None (a node with a checkout of the repo unread) empties objects[\"unheld-pull-requests\"]. A refused offer wrote no record, so seat_pass makes no step for that pr job: it is neither held nor unread. jobs:unheld-pull-requests still counts as read in full (_jobs gave rows, orders given), so the ref is settled. The entry case under the same condition is kept as unread (facts_on gives None). With a flapping node, a lone pr-job wait loses its since and may never reach ROOM_WAIT, against \"only on what the pass read\". Fix in the build: with held None, do not settle that seat scope (or name its pr refs unread), with a test. 2 (docs/synopses/TD-2512.md) \"set aside for that start and closed only when the start is sure, so a start that fails closes nothing\" overclaims. The design closes the seat just before the launch and promises only that a create failing before then closes none; in rpc_create, ad.launch and the pane start come after _evict_for_room and can still fail. 3 (synopsis, the \u00a74.5a row, TD-2887 Done when) \"work of a team you stopped, or took out of the switched teams, goes at the repo next pass\": where the team taken out was the repo last switched team there is no next pass (_stage_pass visits only by_repo), and the ref lapses after ROOM_STALE, as \u00a74.9 *A ref's time, and its lapse* itself says.",
+   "by": "ao-shiftlead-first-read-td-2512",
+   "to": "second-read",
+   "head": "d2f6de5f2431059029a354974db7fb388c7ef65d",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T07:35:10Z",
+    "ended": "2026-12-05T07:38:50Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1550959,
+      "cache_write": 182305,
+      "input": 24,
+      "output": 16747,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2069
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 248,
+      "output": 171950,
+      "cache_read": 17021277,
+      "cache_write": 1302316,
+      "turns": 124,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.3335
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T07:38:50Z"
   }
  ],
  "intent": null,
