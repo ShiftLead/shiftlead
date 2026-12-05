@@ -2055,8 +2055,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   changes what `run` and `smoke` are and the text of `check` (TD-2314; `check` still runs in the checkout,
   so a `check` naming a repo-relative script runs the checkout's copy of it — this repo's names the live
   venv's path); no `origin/main` yet, or no `.shiftlead.yml` at main's head, is no block
-  (no row, as for a repo without one) — but a block already read stands while main cannot be read (below), and a block that main's head itself cannot use is logged and the
-  repo skipped, as ever. **A main that cannot be read keeps its block** (TD-2354): a pass that reads a
+  (no row, as for a repo without one) — but a block already read stands while main cannot be read (below; *designed, not built*, TD-2363), and a block that main's head itself cannot use is logged and the
+  repo skipped, as ever. **A main that cannot be read keeps its block** (TD-2354; *designed, not built*, TD-2363: today `survey` sets no block where `read_main`
+  answers no `main` and skips the repo, so no `block.json` is written or read, the repo has no row, no standing wait
+  and no note, and a press answers that it has no `promote:` block): a pass that reads a
   block at main's head writes it to `~/.shiftlead/promotes/<repo>/block.json` (`{sha, run, check, smoke}`,
   `sha` the head it was read at, written when any of the four differs from the file, so a new head is a
   write), and one that reads main's head with no block removes the file; a block main's head cannot use
@@ -2207,7 +2209,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   `promote.run` is the person's there by this paragraph, and its own guide says so or not.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
-  never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
+  never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*; *designed, not built*, TD-2363: today an unread main drops the repo from the readings, so no such wait is counted or told), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
   `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
@@ -2453,7 +2455,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   never the page's, since the page may be what broke, and the policy's only after a failed smoke
   (*The smoke* below). A press of one while main cannot be read is refused in `unmet`'s words, *main
   cannot be read: <why>*, before its commit is resolved, since *Which commit* asks `origin/main`
-  (TD-2354).
+  (TD-2354; *designed, not built*, TD-2363: today it is refused, as a plain press is, as having no `promote:` block).
   - **Which commit.** The home fetches, then resolves the commit in the checkout. It is refused when
     it is not hex (a branch, a tag or `HEAD` would be read in the person's checkout, not on main),
     when it names no commit or more than one, when it is **not an ancestor of `origin/main`** (a
@@ -2483,7 +2485,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     how far main is ahead.
   - **What stands in its way.** Precondition (1) is the commit, resolved as above: the checkout's tree
     is not what is installed, so a rollback, as a promote, goes through with a branch checked out there
-    or a change left in it; it asks only that main be read at all (above, TD-2354).
+    or a change left in it; it asks only that main be read at all (above, TD-2354; *designed, not built*, TD-2363).
     (2) is the person's word, as on any press, and the reply says what the checks read on *that*
     commit. Of (3), a run in flight refuses it and **a failure never does**: the rollback clears it
     as it starts, as any press does (*Promote*).
