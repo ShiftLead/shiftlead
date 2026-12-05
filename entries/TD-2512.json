@@ -2,20 +2,20 @@
  "id": "TD-2512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2512",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2512",
  "pr": 5325,
- "entered_at": "2026-12-05T06:53:50Z",
+ "entered_at": "2026-12-05T06:58:27Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
+   "head": "7074ae214ee8c97e7abc6ed3bcecdcae07c6e592",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "fb97b002d44b5d5123aa067da8e6bb4f5c8868dd",
@@ -770,6 +770,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T06:53:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5325 at 7074ae214ee8c97e7abc6ed3bcecdcae07c6e592: changes wanted. 3 findings, 1 blocking. Read by refs against the code; no tests run (design-only diff). 1 (blocking) The renewal added in this head can keep a wait alive for good. \u00a74.9 \"A pass under way keeps its repo's refs\" and TD-2887 set EVERY ref of a repo to now, on every host, each minute `_stage_pass` leaves that repo out. That includes refs the running pass will never read or settle. (a) A team's audit is held for room, then the person stops the team (still switched). Its stage scope is read and settled, but `audits:<team>` never is: `stage_tick._audits` and `stage_audit_pass.audit_pass` visit only started teams, and a scope is settled only when the sweep read that team's run records. (b) A team taken out of the switched teams, while the repo has others, is never read again. Either ref should lapse after `ROOM_STALE`, but any pass of the same repo that runs past a minute (a merge gate takes up to 5, a create up to 8) resets its clock. With one such pass every 30 minutes the *Waiting for room* row never ends, for work that no longer waits. As worded, the renewal also revives a ref already past `ROOM_STALE` that no write has dropped yet. This contradicts \"a part that keeps failing ... lapses by time alone\" and \u00a74.5a \"one no pass reads lapses\". The summary sentence (\"only `ROOM_STALE` after both its last hold and the end of its repo's last pass\", repeated in \u00a74.5a, TD-2887's Done when and the synopsis) is not what the mechanism does either: a pass shorter than a minute renews nothing, and passes that keep ending would never let such a ref lapse if the sentence were built literally. Fix: say which refs a running pass may renew (never a lapsed one, and none that its teams cannot read), or settle the audits of a team not started and the scopes of a team no longer switched; state the lapse as the mechanism does; give TD-2887 a test of a stopped team's held audit in a repo whose passes overrun. 2 (not blocking) The Inbox row's line and `ao disk` list refs bare (`TD-n` for an entry), one row per host across repos. The record keeps them by repo, but \u00a74.5a, \u00a74.9 and TD-2887 never say the line names it. Entry ids are per repo, so on a host two switched repos share, \"TD-5\" does not say which entry waits, and two of them print alike. Name the repo with an entry ref (or wherever the host holds more than one). 3 (not blocking) The head conflicts with origin/main in docs/design/4.9c-flows.md (act 4: main's TD-2522 passage under *Lost* against this PR's added sentence on a job's or audit's fresh session; `gh` reads CONFLICTING). It needs a rebase that keeps both, so the head that merges will not be the one read here. The earlier reads' other points read as answered at this head; the 7074ae214 changes on act 4 and on a node's login match the code (`_offer_again` ends the holder through `Made.end`; `rpc_create` runs `_pick_here` before the argument checks).",
+   "by": "ao-shiftlead-first-read-td-2512",
+   "to": "design",
+   "head": "7074ae214ee8c97e7abc6ed3bcecdcae07c6e592",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.337 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-05T06:54:14Z",
+    "ended": "2026-12-05T06:58:27Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2162469,
+      "cache_write": 183753,
+      "input": 32,
+      "output": 27417,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4418
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 212,
+      "output": 141835,
+      "cache_read": 14431788,
+      "cache_write": 1108103,
+      "turns": 106,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.7375
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-05T06:58:27Z"
   }
  ],
  "intent": null,
