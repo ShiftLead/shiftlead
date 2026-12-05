@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5425",
+ "holder": null,
  "branch": "record/2026-12-05",
  "pr": 5425,
- "entered_at": "2026-12-05T05:56:56Z",
+ "entered_at": "2026-12-05T05:57:59Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "1e16022570f0e2b402dfc76206c2a04f44403e2b",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1e16022570f0e2b402dfc76206c2a04f44403e2b",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "1e16022570f0e2b402dfc76206c2a04f44403e2b",
    "at": "2026-12-05T05:56:56Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 1e1602257. The diff touches docs/reviews/TD-2894.md alone, two header lines: Go by pending -> paul, Decided pending -> 2026-12-05. Both match the body's record line and TD-2894's newest decision gate line on origin/main (2026-12-05: gate lifted: decision (paul) \u2014 by paul; answer \"Go\"), a Go's lift with no later gate line, as design \u00a74.4 'The same pass records a design's Go' asks. No held path is touched. No findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-5425",
+   "to": "merge",
+   "head": "1e16022570f0e2b402dfc76206c2a04f44403e2b",
+   "at": "2026-12-05T05:57:59Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "1e16022570f0e2b402dfc76206c2a04f44403e2b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
