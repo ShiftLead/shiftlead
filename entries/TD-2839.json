@@ -2,18 +2,19 @@
  "id": "TD-2839",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2839",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2839",
  "pr": 5484,
- "entered_at": "2026-12-08T19:45:31Z",
+ "entered_at": "2026-12-08T19:51:08Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "b31b684701cbeb0ed2c670434672d94e27e3bc5f",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "b31b684701cbeb0ed2c670434672d94e27e3bc5f",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T19:45:31Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at b31b6847, design-only, no tests run. Ship: I checked the design against the code at that commit and it holds. Every reader of as_person, by_person, own_end, person_session and taken_over in src/ is named in TD-3015 (mail.py, agent_common.person_only, agent_serve._view/_taken_view/_held_mail, unanswered.read via agent_mail._unanswered_at, stuck.persons_own, modes.offline_refusal; switchover and _set_by_person left on purpose); a pushed record's host is the link's (_take_records drops any other), so reading the flag by Session.host cannot be dodged by the node; send and ledger_decide are in modes.FORWARDED, so TD-3015's forwarded tests can reach the gate; every designed-not-built marker the diff adds is on TD-3015's removal list; no dated line in the design, history filed by section; synopsis has the shape (34 non-blank lines, none over 120, no code). Three non-blocking findings, the same three the first read raised, each confirmed independently. (1) \u00a74.4a 'An ao run in such a shell acts as a session with no grant', \u00a74.5a 'Focus: Open shell here' and the synopsis's 'runs no command that needs your rights' hold only where the node's own hosts.yml also says local: {person: false}: a node's dispatch (agent_serve._dispatch_inner) reads modes.offline_refusal and then its own gate with as_person over its own records, so on a machine node marked person: false at the home alone, send, keys, kill, close and create on that node's own sessions are still served from that shell, by the node, link up or down. Say the refusal of acts on the node's own sessions needs the node's own flag (containers get it from provisioning; a machine node's is written by hand). (2) Synopsis 'a session you start there with no team or lead looks as it does today' leaves out that stuck.persons_own turns false for it, so work waiting on it can be listed as stuck (\u00a76 rule 13); \u00a74.4a names that reader. (3) docs/glossary.md 'the person's own session' still defines it with no host condition and counts Open shell here; TD-3015's Fix and Location do not name the glossary, so the build would leave it stale. Note for whoever merges: nothing carries these to TD-3015's builder but this comment; they are one clause each in the design row, the synopsis and TD-3015's list.",
+   "by": "ao-shiftlead-second-read-td-2839",
+   "to": "fact-check",
+   "head": "b31b684701cbeb0ed2c670434672d94e27e3bc5f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2839",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T19:46:05Z",
+    "ended": "2026-12-08T19:51:08Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2921909,
+      "cache_write": 150052,
+      "input": 46,
+      "output": 19438,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.7039
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T19:51:08Z"
   }
  ],
  "intent": null,
