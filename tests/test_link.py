@@ -2866,3 +2866,30 @@ async def test_a_superseded_node_record_keeps_its_questions_and_a_closed_success
     agent._take_records("laptop", [gone], whole=False)
     e = _held(agent, "m-2")
     assert e.from_ == "ao-y-w2@laptop" and e.orphaned["name"] == "y2" and e.orphaned["host"] == "laptop"
+
+
+async def test_a_host_a_node_wrote_in_its_caller_is_dropped_and_the_caller_is_that_nodes_session(agent):
+    """TD-2794 (§4.4a: a caller's identity comes from the channel it arrived on): a node's call whose `caller`
+    carries `@<home>`, or another node's host, is judged as the node's own session, never as a home session of the
+    same id — so it neither reads the home session's mail nor says the home session's word."""
+    from sessionorc.models import Session
+
+    agent._take_records("laptop", [record(kind="interactive", unattended=True)], whole=True)
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")
+    home_rec = Session(id="ao-x-w", name="w", kind="interactive", adapter="shell", dir="/tmp", host=agent.host)
+    agent.sessions["ao-x-w"] = home_rec
+    for caller in (f"ao-x-w@{agent.host}", "ao-x-w@cm", "ao-x-w@laptop", "ao-x-w"):
+        resp = await agent._forwarded("laptop", {"rpc": "inbox", "params": {}, "caller": caller, "token": ""})
+        assert resp.get("result", {}).get("id") == "ao-x-w@laptop", (caller, resp)
+    home_id = f"ao-x-w@{agent.host}"
+    resp = await agent._forwarded(
+        "laptop", {"rpc": "doing", "params": {"id": home_id, "text": "not mine"}, "caller": home_id}
+    )
+    assert "only ao-x-w may say what it is doing" in resp.get("error", ""), resp
+    assert not home_rec.doing
+    # the node's own record, named by the node's session with the home's host written in, is still its own
+    resp = await agent._forwarded(
+        "laptop", {"rpc": "doing", "params": {"id": "ao-x-w", "text": "mine"}, "caller": home_id}
+    )
+    assert "error" not in resp, resp
+    assert agent.remote["laptop"]["ao-x-w"].doing["text"] == "mine" and not home_rec.doing
