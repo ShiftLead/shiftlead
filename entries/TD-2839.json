@@ -2,22 +2,29 @@
  "id": "TD-2839",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2839",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2839",
  "pr": 5484,
- "entered_at": "2026-12-08T13:23:28Z",
+ "entered_at": "2026-12-08T13:26:05Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "461b1927173771ba9f15adfc142d425d1c0a8da7",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:23:28Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #5484, read at 461b1927. The decision (no shell on a personless node is the person's) is sound; three things must change. 1. BLOCKING. The design and TD-3015 change only the person_shell/as_person reading, but a person-shaped record is also a person's session and an own end (mail.person_session, own_end, by_person). With the node-reported record ao-s@laptop under person: false, all of person_shell, person_session and own_end read True (by_person None, derived; an adopted record also takes the node's own by_person). So it still passes person_only(session_ok) on ledger_decide's Done/Back to design roads, passes `thread` (own_end_ok: every side of a person-inbox thread), and its mail reads [person-session], which binds as the person's. That contradicts the new \u00a74.4a text (\"a session at the home like any other\", \"never past person_only\"), the synopsis (\"an ordinary session\") and TD-3015's Done when. It is also a regression as specified: today _forwarded's node bound refuses ledger_decide from such a caller (\"a person at laptop may ledger_decide only laptop's sessions\"); with TD-3015's as_person false the bound is skipped and the call passes person_only (probed: it then fails only on the repo name). Say in \u00a74.4a/\u00a74.8 (and \u00a74.10 where own end is defined, history, synopsis) what by_person/own end/person's session read on a personless host, for any record there and not only a shell-shaped one, and put it in TD-3015 with tests for ledger_decide, thread and from_role. 2. BLOCKING. \u00a79 invariant 15 (docs/design/9-invariants.md:109-110) and \u00a74.8a (4.8a-identity.md:21-22) still say \"one gap open: a record the node shapes as the person's shell ... TD-2839\" / \"is still taken as the person\". The design now contradicts itself, and TD-3015 names neither. Update both in this PR (with their history lines). 3. Non-blocking. TD-3015's test expects `inbox` naming `person` from the shell to be refused with the new words, but its Fix puts the words only in person_only and the acting gate; a session's inbox read of `person` is refused in rpc_inbox (\"nobody reads another session's inbox\"). \u00a74.4a says \"where a gate refuses it\". Name that refusal in the Fix, or drop the words from that assertion.",
+   "by": "ao-shiftlead-first-read-td-2839",
+   "to": "design",
+   "head": "461b1927173771ba9f15adfc142d425d1c0a8da7",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2839",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T13:24:27Z",
+    "ended": "2026-12-08T13:26:05Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1066321,
+      "cache_write": 109877,
+      "input": 24,
+      "output": 9699,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7498
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T13:26:05Z"
   }
  ],
  "intent": null,
