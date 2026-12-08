@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2788",
+ "holder": null,
  "branch": "build-td-2788",
  "pr": 5464,
  "entered_at": "2026-12-08T13:42:52Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "0babf67c4e7f71cb4657908661dfcc7264af9986",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0babf67c4e7f71cb4657908661dfcc7264af9986",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -254,6 +259,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:42:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready to ship, read at 0babf67. The protected change in src/sessionorc does what the entry asks: every git runner whose output the home parses is headed by gitinfo.GIT, and I found no remaining plain git runner in src whose parsed output colour could change (the rest read rev-parse, cat-file, porcelain, blobs, exit codes or fixed formats). In a scratch clone the five changed test files gave 247 passed as written; with GIT reduced to plain git exactly the 8 colour-forced runs failed and 239 passed, so the tests do fail without the change. No design text, control or page is touched, and sessionorc imports nothing from shiftlead. One non-blocking finding: Done when names seven tests and six pass under colour. The pinned-script test in tests/test_worktree_sweep.py still fails until the agent-cadence pin (887abcf on main and on this head) carries agent-cadence's TD-310 fix, the entry is archived Resolved, and nothing in the ledger or on the board at main or at this head names that pin bump, so nothing will show when the seventh passes.",
+   "by": "ao-shiftlead-protected-read-td-2788",
+   "to": "merge",
+   "head": "0babf67c4e7f71cb4657908661dfcc7264af9986",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2788",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T13:43:51Z",
+    "ended": "2026-12-08T18:13:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 967875,
+      "cache_write": 132149,
+      "input": 18,
+      "output": 7996,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2849
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T18:13:12Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-protected-read-td-2788": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "0babf67c4e7f71cb4657908661dfcc7264af9986",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
