@@ -2,18 +2,19 @@
  "id": "TD-2833",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2833",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2833",
  "pr": 5480,
- "entered_at": "2026-12-08T13:44:33Z",
+ "entered_at": "2026-12-08T18:13:25Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "5dba62c7e77be984aeef65d961df0c7df658021c",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "5dba62c7e77be984aeef65d961df0c7df658021c",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -254,6 +260,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:44:33Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship, read at 5dba62c7e. The design meets TD-2833's Done when, and what it says of the code holds: the home's refusal order (person-only, cut-over, no switched team, version), team_show's switched, version, flow.read and no_such_stage, both calls forwarded from a node, a stage's number 1 where absent, flow3.key_of, the review record's shape, the synopsis's length and width; precheck is green on this head. Three non-blocking findings, none changes the design. (1) and (2) are the first read's, which I confirm: 'From a node's shell the command does the same' leaves out a node that carries no person, and TD-3001 item 1 must load settings and check the version after its await of rpc_tools, as rpc_team_new re-reads after its wait, or a write made in between is overwritten. (3) The synopsis says 'the team guide teaches it'; that is in TD-3001 and the history only, not in the design text (\u00a74.7, \u00a74.9d), so either the design names the team skill or the synopsis drops the clause.",
+   "by": "ao-shiftlead-second-read-td-2833",
+   "to": "fact-check",
+   "head": "5dba62c7e77be984aeef65d961df0c7df658021c",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2833",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T13:45:59Z",
+    "ended": "2026-12-08T18:13:25Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 605550,
+      "cache_write": 90772,
+      "input": 18,
+      "output": 5306,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2323
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T18:13:25Z"
   }
  ],
  "intent": null,
