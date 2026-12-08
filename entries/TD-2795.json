@@ -2,22 +2,29 @@
  "id": "TD-2795",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2795",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2795",
  "pr": 5487,
- "entered_at": "2026-12-08T13:39:35Z",
+ "entered_at": "2026-12-08T18:27:37Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5a2dd8996aeba6f4da853e5b8db1a72f7a120cf7",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:39:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5a2dd8996. The change meets Done when: with bind_route on 0.0.0.0 the three named tests fail and 21 pass; unmutated, all 24 pass. 1 (blocking). tests/test_ui_listener.py, test_the_route_port_stays_on_loopback_whatever_bind_says, is racy. It waits only for the route port (_up(route)), then asserts the plain port is already in _listening. In listener.serve() the route socket listens BEFORE the plain port: bind_route() binds and listens synchronously while uvicorn is still awaiting its own create_server (observed order: ROUTE listening, then PLAIN listening). So the read can land before the plain port exists. Reproduced by adding asyncio.sleep(0.5) before servers[0].serve() in a copy: the test fails with held == {route: '127.0.0.1'} and held.get(plain) is None. The natural gap is small, so it would fail now and then on a loaded machine, in the suite that gates every merge. Fix: wait for the plain port too, on 127.0.0.2 (e.g. give _up a host argument and assert _up(plain, proc, host='127.0.0.2') and _up(route, proc)) before reading _listening.",
+   "by": "ao-shiftlead-review-td-2795",
+   "to": "build",
+   "head": "5a2dd8996aeba6f4da853e5b8db1a72f7a120cf7",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2795",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T18:26:08Z",
+    "ended": "2026-12-08T18:27:37Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 134443,
+      "cache_write": 67775,
+      "input": 6,
+      "output": 1049,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3085
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T18:27:37Z"
   }
  ],
  "intent": null,
