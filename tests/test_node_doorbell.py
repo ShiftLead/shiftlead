@@ -117,6 +117,29 @@ async def test_a_node_record_is_rung_once_per_idle_stretch_with_the_homes_line(a
         assert len(node.rings) == 2 and node.rings[1]["line"] == mail.unread_line(2)
 
 
+async def test_a_spent_budget_rings_nothing_on_a_node_and_an_uncharged_lapse_still_rings(agent, monkeypatch):
+    """§4.10 *Metered*, §9 invariant 13: a node's record whose wake budget is spent is not routed a ring — no wake,
+    no bell, the watermark kept — and a lapsed steer's note, whose wake is uncharged, still rings through the node,
+    its wake recorded uncharged (TD-2799)."""
+    async with _linked(agent) as node:
+        monkeypatch.setattr(mail, "WAKE_BUDGET", 0)
+        _mail(agent)
+        home = agent.remote[HOST][RID]
+        mark = home.mail_decided
+        await _ring(agent)
+        assert node.rings == [] and home.wakes == [] and ADDR not in agent._bells
+        assert home.mail_decided == mark
+        # a steer's lapse lands as an uncharged note: rung though the budget is spent
+        home.inbox.append(
+            MailEntry(id="m-lapse", from_="system", to=[ADDR], at=_iso(datetime.now(UTC)), kind="note", text="lapsed")
+        )
+        home.inbox[-1].uncharged = True
+        await _ring(agent)
+        assert len(node.rings) == 1 and node.rings[0]["line"] == mail.unread_line(2)
+        assert [(w["charged"], w["covered"], w["via"]) for w in home.wakes] == [(False, 2, "doorbell")]
+        assert home.mail_decided["id"] == "m-lapse"
+
+
 async def test_busy_charges_nothing_and_is_looked_at_again(agent):
     async with _linked(agent) as node:
         _mail(agent)
