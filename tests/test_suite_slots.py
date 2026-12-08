@@ -146,7 +146,6 @@ def test_a_killed_runs_tree_is_dropped_from_the_precheck_dir(tmp_path, monkeypat
     assert "precheck-" not in listed
 
 
-
 @pytest.mark.parametrize("miss", ["commit", "root", "prefix", "head"])
 def test_a_killed_runs_cleanup_leaves_a_worktree_that_misses_on_one_condition(miss, tmp_path, monkeypatch):
     """TD-2806, design §6 *The precheck on main*: only the worktree at the killed run's commit whose path is
@@ -178,6 +177,7 @@ def test_a_killed_runs_cleanup_leaves_a_worktree_that_misses_on_one_condition(mi
     listed = subprocess.run([*g, "worktree", "list", "--porcelain"], capture_output=True, text=True).stdout
     assert not gone.parent.exists() and f"worktree {gone}\n" not in listed
     assert (kept / ".git").exists() and f"worktree {kept}\n" in listed
+
 
 def _main_reading(**kw) -> dict:
     return {"main": "a" * 40, "live": "b" * 40, "tree": None, "precheck": "absent", "checks": "unknown", **kw}
