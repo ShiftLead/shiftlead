@@ -5,19 +5,26 @@
  "object": "5483",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5483",
+ "stage": "build",
+ "holder": null,
  "branch": "ledger-card-fix-and-flaky-cull",
  "pr": 5483,
- "entered_at": "2026-12-08T19:37:34Z",
+ "entered_at": "2026-12-08T19:41:08Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a1c6de3756a03131c055c1319d2ee2197d1d978f",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "a1c6de3756a03131c055c1319d2ee2197d1d978f",
    "at": "2026-12-08T19:37:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at a1c6de375. TD-3012's code claims hold. The flake cull rests on \"none of the ten failed again since filing\", which is false for two of them. 1 (blocking). TD-1229 recurred. Its own Log, archived in this PR, says \"2026-11-30: seen again in #5043's precheck on caf58ab58 ... the one failure of 10,917\", and archive/TD-2505 names TD-1229 among #5039's failures too. By the PR's own rule it stays open, raised to Medium like the six: unarchive it, drop it from TD-3013, and correct the new archive line \"failed once, never again since filing\". 2 (blocking). TD-2099 recurred. Witness record w-20261204T181502Z-150d and commit status 60692408853: #5300's precheck at 022948679672 (a design and ledger PR) failed on tests/test_recent_files.py::test_the_tick_reads_the_list_when_the_status_moves_and_a_shell_session_shows_it on 2026-12-04, eleven days after filing; the rerun on the same head passed. Same cure; put that failure in its Log. The counts \"ten\" and \"six\" in TD-3013 (title, Why, list), the six notes and the PR's title and body then change with 1 and 2. 3 (non-blocking). TD-3013's Fix says a session whose precheck fails \"greps the ledger for the test, which finds this entry\". Seven of its ten lines give only the file (TD-2099, 2156, 2211, 2248, 2249, 2373, 2883), so a grep for the failing test's name finds only the archived entry. Give each line its full node id. 4 (non-blocking). TD-1229, 1237 and 2023 each had a host-log precheck-fail event gate, which the home checks by itself; TD-3013 keeps only an until date and a manual grep, so a recurrence no longer surfaces on its own. Say so in TD-3013, or keep the gated ones as their own entries. Checked for the other eight: their Logs, the ledger by test name, the witness log, and the latest precheck statuses of PRs back to 2026-11-16 (a rerun overwrites a failure there, so that is not exhaustive). No later failure found.",
+   "by": "ao-shiftlead-review-job-pr-5483",
+   "to": "build",
+   "head": "a1c6de3756a03131c055c1319d2ee2197d1d978f",
+   "at": "2026-12-08T19:41:08Z"
   }
  ],
  "closed_at": null
