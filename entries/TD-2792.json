@@ -2,22 +2,29 @@
  "id": "TD-2792",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2792",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2792",
  "pr": 5465,
- "entered_at": "2026-12-08T13:17:56Z",
+ "entered_at": "2026-12-08T18:18:55Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4dc53aaae334f36b3207078d57c95ff2cc56dac4",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -103,6 +110,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:17:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 4dc53aaae. The new test passes and tests/test_link.py is 83 green; it fails with the 'say hello first' refusal removed, and with 'forward' exempted from it, so Done when is met. Two non-blocking findings. (1) tests/test_link.py, the refused-hello cases rely on timing: both requests must finish within the 0.2 s before _serve_link closes a refused link. A 0.25 s time.sleep added after the refused hello fails the test with LinkClosed, so a stalled loop on a loaded machine could flake it. (2) 'not agent._forwarded_calls' can never fail: the test sends token='' and _forwarded records a call only under a non-empty token, popping it when done. The pytest.raises on forward is what proves no call ran.",
+   "by": "ao-shiftlead-review-td-2792",
+   "to": "protected-read",
+   "head": "4dc53aaae334f36b3207078d57c95ff2cc56dac4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2792",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T18:16:10Z",
+    "ended": "2026-12-08T18:18:55Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 195669,
+      "cache_write": 47522,
+      "input": 8,
+      "output": 2801,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2572
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T18:18:55Z"
   }
  ],
  "intent": null,
