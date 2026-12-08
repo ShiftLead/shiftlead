@@ -1,7 +1,12 @@
 {
  "base": "4f18cff8b37c7871912a19cfc0a605653d2ff8b0",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-08T18:51:26Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-3021 (merged in #5493); docs of the 10 pull requests 31a79adb2d02..4f18cff8b37c"
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-08T18:28:48Z"
 }
