@@ -2,22 +2,29 @@
  "id": "TD-2148",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2148",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2148",
  "pr": 5481,
- "entered_at": "2026-12-08T13:04:23Z",
+ "entered_at": "2026-12-08T13:06:43Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a4c87d4d2d5254cbe7e7dfde562cc31cd4e65410",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:04:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at a4c87d4d2. The look itself holds: my own walk finds the same 5 entries outside TD-2146's kept-by-name list (node, pct, gao2, agent-cadence-1000, shiftlead-1000), and none is a session's new working file. Archiving TD-2148 is right. Two findings. 1 (blocking). TD-3002's Why says neither folder is \"a git tree\" and \"TD-2146's rule would have proposed both by name\". The second is false. TD-2146's Fix checks a directory otherwise proposed for a .git anywhere below it, and sends it to Needs your word where such a tree has unpushed work or cannot be read. ~/.cache/pct holds 1156 .git entries (152 with commits on no remote, 498 unreadable to rev-list). /var/tmp/gao2 holds 1201 (215 and 485). So the rule would have put both under Needs your word, not Proposed. The paths I sampled are pytest fixture repos, so removing them may well be right, but the person is asked to delete on this text. Change: say both hold nested test repos that TD-2146's rule would have sent to Needs your word, so only the person's answer naming them removes them; and have the Fix say those nested repos are expected and do not cause a skip (its re-check names kept-by-state rules only). The board item's Context should say they hold throwaway test git repos. 2 (minor). \"Each holds two ... files a test dates in 2065\" is wrong: in each folder one file is dated 2065-01-23 and the other 2033-05-17. The same claim is in TD-3002's Why, the board item's Context, TD-2148's two 2026-12-08 Log lines and the PR body. Say \"dated in the future\". TD-3002 is where it matters. While there: the Log's \"~/ao-shots: nothing but pwlib written\" reads as if pwlib was written; nothing under ~/ao-shots has a file write since the merge. The board's \"Recommended: Remove both \u2014 Remove both.\" gives no reason (the writer adds the label itself, so --detail's recommended takes only the reason), and \"TD-2148s\" lacks its apostrophe.",
+   "by": "ao-shiftlead-review-td-2148",
+   "to": "build",
+   "head": "a4c87d4d2d5254cbe7e7dfde562cc31cd4e65410",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2148",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T13:04:42Z",
+    "ended": "2026-12-08T13:06:43Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 811699,
+      "cache_write": 81226,
+      "input": 22,
+      "output": 8483,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5721
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T13:06:43Z"
   }
  ],
  "intent": null,
