@@ -407,3 +407,25 @@ async def test_a_node_refuses_an_act_it_does_not_know_in_the_words_the_home_read
     with pytest.raises(link.LinkError) as refused:
         await agent._act({"rpc": "chime", "params": {"id": RID}})
     assert str(refused.value) == f"'chime'{link.UNKNOWN_ACT}"  # TD-1095: an older node's refusal of `ring` reads so
+
+
+@pytest.mark.parametrize("move", ["since", "replaced"])
+async def test_a_record_that_moves_while_the_screen_is_read_is_busy_and_nothing_is_typed(here, monkeypatch, move):
+    """§4.10: the ring is *busy* when the record moved, and the doorbell rings only at a hook-confirmed idle. The
+    node's second look, after the screen is read, catches a state change — or the record replaced — in that read
+    (TD-2800)."""
+    agent, s, fake, typed = here
+
+    def capture(*a, **kw):
+        if move == "since":
+            s.state, s.since = "working", "2026-10-26T10:00:05Z"
+        else:
+            agent.sessions[RID] = Session(
+                id=RID, name="w", kind="interactive", adapter="fake", dir="/x/w", host=agent.host, unattended=True
+            )
+        return ["> "]
+
+    monkeypatch.setattr(agent.tmux, "capture_tail", capture)
+    got = await agent._ring_here(_act())
+    assert got["result"] == "busy" and typed == []
+    assert s.doorbell_failed is None
