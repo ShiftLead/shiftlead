@@ -2,17 +2,18 @@
  "id": "TD-2788",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2788",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2788",
  "pr": 5464,
- "entered_at": "2026-12-08T13:15:04Z",
+ "entered_at": "2026-12-08T13:42:52Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3d141a0c5bd8419f78c81eb9af28b6b133583728",
+   "head": "0babf67c4e7f71cb4657908661dfcc7264af9986",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -200,6 +201,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:15:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready to ship, read at 0babf67. The colour override does what the entry asks: with GIT reduced to plain git the 8 new colour runs fail (239 others pass), and a full-suite run with color.ui=always showed no product reading broken by colour. Two non-blocking findings. (1) Done when says seven tests pass and six do: the pinned-script test in tests/test_worktree_sweep.py still fails under colour. agent-cadence has fixed its side (its TD-310, PR #303), but the entry is archived Resolved and I saw nothing in this PR tracking the pin bump that makes the seventh pass. (2) tests/test_ui_orphaned.py also fails under color.ui=always, because the test's own 'git grep -l' is coloured; adding --no-color there makes the file pass. It is test-only and not one of the seven.",
+   "by": "ao-shiftlead-review-td-2788",
+   "to": "protected-read",
+   "head": "0babf67c4e7f71cb4657908661dfcc7264af9986",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2788",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T13:16:09Z",
+    "ended": "2026-12-08T13:42:52Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2016507,
+      "cache_write": 107602,
+      "input": 40,
+      "output": 10716,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9409
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 8525,
+      "cache_read": 833030,
+      "cache_write": 77090,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5603
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T13:42:52Z"
   }
  ],
  "intent": null,
