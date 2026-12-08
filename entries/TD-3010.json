@@ -2,17 +2,17 @@
  "id": "TD-3010",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3010",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3010-seat-runs",
  "pr": 5492,
- "entered_at": "2026-12-08T19:23:00Z",
+ "entered_at": "2026-12-08T19:25:25Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "6932f57abdeef559096d6938eef96a73187e875d",
+   "head": "9e00e4af43356aee2d982421664f216f2200497f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T19:23:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9e00e4af43356aee2d982421664f216f2200497f. The four findings of the first read are answered, and both mechanisms fit the code (pressure rule 1 and the hourly release both read listed runs through _candidates). One thing must change; two smaller. 1. BLOCKING \u2014 TD-3018's test spec cannot pass where a session runs it. A seat's TMPDIR is the seat itself (/tmp/shiftlead-<uid>/<token>, holding owner.json), so every tmp_path (and `short`) lies below a real seat. With the new ancestor lookup, the existing test_the_mark_and_list_are_written_only_for_a_given_basetemp_under_the_seat fails: its `outside` case (tmp_path/outside, SHIFTLEAD_SCRATCH set elsewhere) climbs to the real seat, writes a list file there and gets _run_list_file. Step 3's negative cases (no such ancestor, symlinked owner.json, another uid's parent) fail the same way, since a rejected ancestor is passed over and the climb reaches the real seat. They would pass in the precheck, whose TMPDIR is /var/tmp/pc.*. Step 1 says every existing safety test is unchanged. Say that these cases, the existing one included, make their base temps outside any seat (for example a tempfile directory under bare /tmp, removed after), or give another way to bound the lookup in tests, and that the real seat's run list is never written by a test. 2. Design \u00a74.6 part 2 and the synopsis overstate what escapes: \"Under a seat: another repo's suite ... nothing removes those\" (synopsis: \"another repository's test run inside a seat's space\"). Another repo's suite with pytest's default base temp under the seat's TMPDIR is in pytest-of-<user>/, which _test_runs takes in both passes whatever the repo. Only its own --basetemp escapes; say that. 3. TD-3018 step 3's parenthetical is wrong that a subprocess pytest cannot exercise the change: test_a_real_suite_leaves_a_list_file_only_when_it_fails already does, dropping PYTEST_* and loading the conftest with -p conftest. (My first read's finding 2 put this too strongly.) Correct it; a case there with SHIFTLEAD_SCRATCH dropped and a failing test would show the entry's Done when end to end.",
+   "by": "ao-shiftlead-first-read-td-3010",
+   "to": "design",
+   "head": "9e00e4af43356aee2d982421664f216f2200497f",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3010",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T19:23:40Z",
+    "ended": "2026-12-08T19:25:25Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 849200,
+      "cache_write": 93074,
+      "input": 20,
+      "output": 8599,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6282
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 10895,
+      "cache_read": 1082108,
+      "cache_write": 116424,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7911
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T19:25:25Z"
   }
  ],
  "intent": null,
