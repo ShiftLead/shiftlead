@@ -2,22 +2,29 @@
  "id": "TD-2801",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2801",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2801",
  "pr": 5495,
- "entered_at": "2026-12-08T19:09:06Z",
+ "entered_at": "2026-12-08T19:12:37Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7ec2a5d1d3a799f9861e05e6abf10dba28367f05",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T19:09:06Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 7ec2a5d. The new test passes (6 of 6 runs), fails with DID NOT RAISE when _rollback's unmet(kind=rollback) check is replaced by 'if False:', and the five related files pass (238). One non-blocking finding: tests/test_promote.py, test_a_rollback_is_refused_while_a_run_is_in_flight: the run's gate loop 'while [ -e gate ]' has no bound, and the try/finally that removes the gate starts after the merge, the press and its assert. A failure there leaves a detached shell looping until pytest prunes the tmp dir. _gated_block bounds its loop at 600 passes; do the same, or open the try right after gate.write_text.",
+   "by": "ao-shiftlead-review-td-2801",
+   "to": "protected-read",
+   "head": "7ec2a5d1d3a799f9861e05e6abf10dba28367f05",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2801",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T19:10:02Z",
+    "ended": "2026-12-08T19:12:37Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 307117,
+      "cache_write": 77828,
+      "input": 10,
+      "output": 3118,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4039
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T19:12:37Z"
   }
  ],
  "intent": null,
