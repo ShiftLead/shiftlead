@@ -16,7 +16,7 @@
  },
  "moves": 2,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
@@ -59,10 +59,11 @@
    "at": "2026-12-08T12:59:02Z"
   }
  ],
- "closed_at": null,
+ "closed_at": "2026-12-08T13:01:53Z",
  "merging": {
   "head": "e8b69230a019d3e2da44d280044e1b8328205c76",
   "stage": "protected-read",
   "outcome": "ship"
- }
+ },
+ "closed_holder": null
 }
