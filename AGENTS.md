@@ -109,8 +109,9 @@ $V/pip install --upgrade '/home/kmaster/shiftlead[ui]' && $V/ao service install
 pair replaces client and host agent together and restarts both units (sessions live in tmux and
 survive it), and writes the wheel of what it installed to `~/.shiftlead/wheels/`, which is what a
 container node is provisioned from (`ao host up`, design §4.4a). One thing
-is still read from the checkout: a team's `brief:` files under `docs/briefs/`, at team start, so
-a team still follows the branch checked out here at that moment.
+is still read from a checkout: a role's file under `docs/briefs/` (`.shiftlead.yml`'s `roles:`), which a stage's, an
+audit's or a job's session gets from the team's checkout as it stands at the launch, and a seat's fill or a restart
+on the home gets as merged, at origin's default branch (design §4.9d *Where a switched team's repo rules are named*).
 
 **Going back** (design §6 *A rollback*, TD-226): `ao promote shiftlead --back`, or `--sha <commit>` for a
 commit of `origin/main`, makes that commit live from a detached worktree and leaves this checkout as
@@ -126,6 +127,23 @@ R=/home/kmaster/shiftlead T=~/.shiftlead/promotes/shiftlead/tree V=~/.local/shar
 git -C $R fetch -q origin && git -C $R worktree remove --force $T; git -C $R worktree add --detach $T <commit>
 $V/pip install --upgrade "$T[ui]" && $V/ao service install
 ```
+
+## Every role's rules here
+
+What a build, review, audit or design session is told as *This repo's rules* is its role's file under `docs/briefs/`
+(`docs/briefs/README.md` lists which); what every role needs is here, once:
+
+- **Never read the design (`docs/design/`, every file) or the ledger whole** (design §4.8 *The bound has two layers*,
+  TD-249): each is about 200k tokens, most of a session's context bound. Read the one entry — its own file,
+  `docs/ledger/TD-NNN.md` (`docs/ledger/archive/TD-NNN.md` once archived) — and the design sections it names, each a
+  file of `docs/design/` (`grep -rn` the directory for a phrase, and read a long section as a range). The same goes
+  for the design's history: `scripts/history.py <section> --grep <id>`, or grep `docs/history/` and the frozen
+  `docs/design-history.md` for the id.
+- **`gh pr edit` fails in this repo** (projectCards): `gh api -X PATCH repos/ShiftLead/shiftlead/pulls/N --input -`.
+- **A conflict in a ledger entry** resolves by taking main's copy and running the helper's command again on it; one
+  **on the board** as *Session Hygiene* below says (design §4.4 *Two PRs' records merge in either order*).
+- **An unattended session never** restarts the `shiftlead-agent` / `shiftlead-ui` user units, creates or kills `ao-*` tmux
+  sessions, edits `~/.claude/settings.json` or `~/.claude.json`, or prechecks or merges a fork's pull request.
 
 ## Session Hygiene — Never Strand Work
 

@@ -1069,17 +1069,86 @@ class InboxMixin:
         finally:
             self._board_adding.discard(e.id)
 
-    async def _answer_orphan_one(self, e: MailEntry, answer: str, reason: str, picked: int | None) -> dict[str, Any]:
+    def _node_asker(self, o: Mapping[str, Any]) -> str:
+        """The node an orphaned question's asker ran on, or "" for one on the home (§4.10, TD-2562)."""
+        host = str(o.get("host") or "")
+        return host if host and host != self.host else ""
+
+    async def _orphan_board(self, o: Mapping[str, Any], stamped: Any = None) -> tuple[str, str]:
+        """The home's checkout of a **node's** asker's repo (design §4.10 *Where the person's answer goes while it is
+        orphaned*, TD-2562): `(name, root)`, the pair (`orphaned.host`, `orphaned.repo`) named through that host's
+        roster (`_roots_of`, `queue.record_repo`), else the entry's own stamped `repo` (`stamped`), and that name's root
+        in the home's registry (`queue.repo_roots`); `root` "" where the home holds no checkout of it, `name` "" where
+        nothing names it. The press, and the person inbox's read (`orphaned.board`), name the board by it."""
+        names = queue_mod.repo_roots(self._repos)
+        path = str(o.get("repo") or "")
+        name = ""
+        if path:
+            name = queue_mod.record_repo(path, None, await self._roots_of(o.get("host")), names) or ""
+        name = name or str(stamped or "")
+        return name, names.get(name, "") if name else ""
+
+    def _no_checkout(self, o: Mapping[str, Any], name: str) -> str:
+        """The words of a node's asker whose repo the home holds no checkout of (§4.10, TD-2562)."""
+        label = name or str(o.get("repo") or "").rstrip("/").rsplit("/", 1)[-1] or "its repo"
+        return f"{label} on {self._node_asker(o)} has no checkout on this host"
+
+    async def _orphan_repo(self, e: MailEntry) -> tuple[str, str]:
+        """The checkout an orphaned question's answer is written in (§4.10 *Where the person's answer goes while it is
+        orphaned*): `(path, "")`, its asker's repo, a node's asker's being the home's checkout of it by name (TD-2562);
+        `("", words)` where there is none, `words` the press's refusal."""
         o = dict(e.orphaned or {})
-        repo, ref = str(o.get("repo") or ""), str(o.get("ref") or e.about or "")
+        repo = str(o.get("repo") or "")
         if not repo:
-            raise RpcError(
+            return "", (
                 f"{e.id}'s asker had no repo, so there is no board to write your answer on: Delete declines it "
                 "(design §4.10)"
             )
+        if self._node_asker(o):  # a node's path is not the home's: its checkout here, by name (TD-2562)
+            name, home_root = await self._orphan_board(o, e.repo)
+            if not home_root:
+                return "", (
+                    f"{self._no_checkout(o, name)}, so there is no board to write your answer on: register one here, "
+                    "or Delete declines it (design §4.10)"
+                )
+            repo = home_root
+        return repo, ""
+
+    async def _orphan_live_check(self, e: MailEntry) -> bool:
+        """Whether an orphaned build stage's look is a **live check's** (§4.10 *A live check's look keeps the road
+        above*, TD-2562): its repo's reading shows its reference open with `Kind: live-check`. A look with no repo,
+        a repo the home cannot read, and any other question, are none."""
+        o = dict(e.orphaned or {})
+        if not (e.shots and o.get("build")):
+            return False
+        repo, _ = await self._orphan_repo(e)
+        if not repo:
+            return False
+        try:
+            root, _ = self._board_root(str(Path(repo) / workorders.board_rel(repo)))
+        except RpcError:
+            return False
+        return self._live_check(str(root), str(o.get("ref") or e.about or ""))
+
+    async def _answer_orphan_one(self, e: MailEntry, answer: str, reason: str, picked: int | None) -> dict[str, Any]:
+        o = dict(e.orphaned or {})
+        ref = str(o.get("ref") or e.about or "")
+        # a build stage's look (§4.10 *A build stage's look is read by a job*, TD-2562): Works closes it, before any
+        # board is asked for; any other answer is a decided line a job takes. A live check's look keeps the open
+        # line's road whatever the answer, since its own `decide` item moves it
+        build = bool(e.shots) and bool(o.get("build")) and not await self._orphan_live_check(e)
+        if build and mail.is_works(e.default if reason == "go_with_it" else answer):
+            got = self._orphan_works(e, reason, picked)
+            await self._push_changes()
+            return got
+        repo, refused = await self._orphan_repo(e)
+        if refused:
+            raise RpcError(refused)
         root, board = self._board_root(str(Path(repo) / workorders.board_rel(repo)))
         first = " ".join(e.text.strip().split("\n\n", 1)[0].split())
         today = datetime.now().date().isoformat()
+        if build:
+            return await self._orphan_decided(e, answer, reason, picked, root, board, first, ref, today)
         try:
             done = await asyncio.to_thread(
                 board_mod.add,
@@ -1156,6 +1225,81 @@ class InboxMixin:
             "note": toast,
             **({"mail_refused": mail_refused} if mail_refused else {}),
             **({"asker_refused": asker_refused} if asker_refused else {}),
+        }
+
+    def _live_check(self, root: str, ref: str) -> bool:
+        """Whether the repo's reading shows `ref` open with `Kind: live-check` (§4.10, TD-2562): such an entry already
+        waits on the person by its own `decide` item, so its look keeps the open line's road. A reading that cannot be
+        had is no live check."""
+        view = self._repos.get(root) or next(
+            (r for k, r in self._repos.items() if isinstance(r, Mapping) and str(r.get("root") or k) == root), None
+        )
+        entries = (((view if isinstance(view, Mapping) else {}).get("ledger") or {}).get("entries")) or ()
+        return any(isinstance(x, Mapping) and x.get("id") == ref and x.get("kind") == "live-check" for x in entries)
+
+    def _orphan_works(self, e: MailEntry, reason: str, picked: int | None) -> dict[str, Any]:
+        """An orphaned build stage's look answered *Works* (§4.10 *A build stage's look is read by a job*, TD-2562):
+        closed, nothing written and nobody mailed, its outcome `asker_gone`."""
+        at = now_iso()
+        self._close_entry(e.id, reason, at)
+        said = "answered Works: nothing more is owed"
+        self._mark(e.id, outcome={"state": "asker_gone", "text": said, "at": at, "by": ""}, answer=picked)
+        return {
+            "id": PERSON,
+            "msg": e.id,
+            "closed": e.id,
+            "closed_reason": reason,
+            "sent": [],
+            "delivered": [],
+            "works": True,
+            "note": "closed: nothing more is owed",
+        }
+
+    async def _orphan_decided(
+        self,
+        e: MailEntry,
+        answer: str,
+        reason: str,
+        picked: int | None,
+        root: Path,
+        board: Path,
+        first: str,
+        ref: str,
+        today: str,
+    ) -> dict[str, Any]:
+        """Any other answer to an orphaned build stage's look (§4.10 *A build stage's look is read by a job*, TD-2562):
+        one **decided** line, as the answer to a ledger entry is (`board.add_decided`) — its title the question's first
+        paragraph, its `Context:` the reference, its answers and default the question's, `Decided:` the answer — so the
+        board-answers job carries it out. Nobody is mailed, and no team's `work_waiting` is written: the line is the
+        work. A refused write refuses the press and touches nothing."""
+        read = mail.read_answers({"answers": list(e.answers), "default": e.default, "kind": e.kind})
+        labels = [str(a) for a in read.get("answers") or ()]
+        cons = [str(c) for c in read.get("consequences") or [""] * len(labels)]
+        lines = [f"{lab}{mail.CONSEQUENCE_SEP}{c}" if c else lab for lab, c in zip(labels, cons, strict=False)]
+        default = read.get("recommended") if lines else None
+        try:
+            done = await asyncio.to_thread(
+                board_mod.add_decided, root, first, ref, lines, default, " ".join(answer.split()), today
+            )
+        except board_mod.Refused as err:
+            raise RpcError(str(err)) from None
+        log.info("board %s: %s", root, done["message"])
+        await self._reread_board(root)
+        at = now_iso()
+        self._close_entry(e.id, reason, at)
+        said = f"decided on {root.name}'s board: a session picks it up"
+        self._mark(e.id, outcome={"state": "asker_gone", "text": said, "at": at, "by": ""}, answer=picked)
+        await self._push_changes()
+        return {
+            "id": PERSON,
+            "msg": e.id,
+            "closed": e.id,
+            "closed_reason": reason,
+            "board": str(board),
+            **done,
+            "sent": [],
+            "delivered": [],
+            "note": "written on the board: a session picks it up",
         }
 
     async def rpc_ledger_decide(

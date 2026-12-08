@@ -54,7 +54,8 @@
     `groom` (`work`, `watch`, `delegate`, `merge_paths`, `review`, `digest_at`), which no call writes; and
     `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
     person to every route (`ao connect cloudflare` is not built, TD-656). A hand
-    edit of any key is read on the next tick, and a call's write keeps a hand edit that parses, reading the file
+    edit of any key is read on the next tick, each key as written: a plain `on:` or `off:` is the key `on` or `off`,
+    never YAML 1.1's boolean, so the switches below read as they are typed (TD-2739); and a call's write keeps a hand edit that parses, reading the file
     before it rewrites it; a file a hand left unparseable reads as empty to `set_settings` and `set_reach`, so
     their next write replaces it and the hand's keys are lost. A key a call writes, `reach` aside, is changed
     through that call while the agent runs, so the two never cross.
@@ -85,7 +86,7 @@ teams:                                        # per team, by the name org.yml or
   ao-grind:
     schedule: {start: reset, profile: grind, window: week}   # §6 *Schedule* (TD-133)
     until: "2026-09-26T06:00:00-06:00"        # §6 *Team stop time*: every member and seat stops here
-    reserve: 10                               # §6 *Usage gate*: added to grind's reserve for this team's own sessions, never a built-in seat's or a job's (§4.9d)
+    reserve: 10                               # §6 *Usage gate*: added to grind's reserve for this team's own sessions, never a built-in seat's or a job's (§4.9d; designed, not built, TD-2624)
     on_work: start                            # §6 rule 8: start | ask | off, when a wound-down team's lanes, or a finished member's lane, gain work; start when absent
     flow: build-review                        # §4.9c: which of the team's flows it runs now; absent, the first
     balance: {prs: 10, oldest: 2d, review: true}   # §6 *Balance*: over any of these the team's members take no new claim; absent, no rule
@@ -542,7 +543,8 @@ director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The di
 ```
 
 A repo without the file gets defaults: `adapter: claude-code`, worktrees under
-`.claude/worktrees`, `ready_when: [tree_clean, branch_pushed, no_subagents]`, no commands, no
+`.claude/worktrees`, `ready_when: [tree_clean, branch_pushed, no_subagents]` (read by nothing yet, like the key
+itself: §4.2's checklist is one fixed list for every session), no commands, no
 unattended mode, the built-in presets (§4.8's table of presets, `PRESETS` in `repoconfig.py`) with the package's brief templates, and
 the ledger by the default rule (§4.4 *Either layout*). No window or stop time is read from `.shiftlead.yml`: a
 team's stop time is `settings.yml`'s `teams.<team>.until` (or `ao team until`), a session's is `ao until`, kept on
@@ -551,8 +553,9 @@ person's, in `settings.yml`. The run window is not built (§6, §7), and the `un
 accepted and read by nothing (*Read by nothing yet*, above). The repo file's durations are its own: a
 team seat's `trigger: {every: 6h}` (§4.9b) and a role's `review:` bound (§4.9b *The reader*, default 2h); the one
 that overrides a `settings.yml` key is `settle:`, which wins over `settings.yml`'s key by key (above). A `roles:` preset never carries a schedule, and a
-grant never carries one either. A directory session (no repo) reduces to `ready_when:
-[no_subagents]`.
+grant never carries one either. A directory session (no repo) is to reduce to `ready_when:
+[no_subagents]` — *designed, not built* (TD-2740): today it reads §4.2's fixed rows, the git rows left out
+for want of a checkout.
 
 - **Test knobs, not settings**: `SHIFTLEAD_TICK` — the host agent's tick in seconds (default 2),
   read once at its start — exists for the test suite, which runs agents on a faster clock; nothing a

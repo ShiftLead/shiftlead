@@ -2211,7 +2211,7 @@ async def test_an_orphaned_questions_answer_is_read_at_once_on_the_stale_checkou
     _gated(repo)
     pushed = await _registered(agent, repo, tmp_path, monkeypatch)
     o = {"at": "2026-10-02T09:00:00Z", "how": "closed", "ref": "TD-190", "name": "designer", "repo": str(repo),
-         "host": "h", "team": "g"}  # fmt: skip
+         "host": agent.host, "team": "g"}  # fmt: skip  # a home asker: its stamp names the home (TD-2562)
     e = MailEntry(id="m-orph", from_="ao-t-designer", to=["person"], at="2026-10-02T08:00:00Z", kind="ask",
                   text="Shall the widget be blue?", about="TD-190", orphaned=o)  # fmt: skip
     agent.person_inbox.append(e)
@@ -2545,3 +2545,245 @@ def test_the_board_readmes_relative_links_all_resolve():
     relative = [t for t in targets if t and "://" not in t and not t.startswith("mailto:")]
     assert relative, "the README links the ledger"
     assert [t for t in relative if not (readme.parent / t).exists()] == []
+
+
+# -- a build stage's look is read by a job (§4.10, TD-2562) -------------------------------------------------------
+
+SHOTS = ["docs/mockups/reviews/2026-12-05-row.png"]
+
+
+async def _look(me, repo, about="TD-149", *, stage="build", lane=None, name="builder", **kw):
+    """A look about `about` from a session of `stage`'s kind in `repo`, orphaned by closing it: its id and its entry."""
+    lane = ["TD-149"] if lane is None else lane
+    w = (
+        await me.call(
+            "create", name=name, dir=str(repo), adapter="agentshell", argv=["bash", "--norc"], stage=stage,
+            lane=lane,
+        )
+    )["id"]  # fmt: skip
+    async with LocalClient(caller=w) as s:
+        mid = (await s.call("msg", to="person", text="The row?\n\nThe two shots.", about=about, shots=SHOTS, **kw))[
+            "entry"
+        ]["id"]
+    await me.call("close", id=w)
+    return mid, [e for e in (await me.call("inbox"))["entries"] if e["id"] == mid][0]
+
+
+async def test_an_orphaned_build_looks_works_closes_it_and_writes_nothing(agent, repo, tmp_path):
+    """TD-2562 (§4.10 *A build stage's look is read by a job*): a build stage's look is stamped `build: true` at its
+    orphaning, and *Works* — a suggested answer, a one-word Reply, the default **Go with it** takes — closes it with no
+    board written and nobody mailed, even where its repo has no board at all (no registry here)."""
+    async with LocalClient() as me:
+        q, e = await _look(me, repo, kind="ask", answers=["Works", "Not right: <what>."])
+        assert e["orphaned"]["build"] is True and e["orphaned"]["ref"] == "TD-149"
+        before = on_origin(repo, "rev-parse", "origin/main")
+        got = await me.call("msg", text="Works", kind="reply", reply_to=q, answer=0)
+        assert got["closed"] == q and got["works"] and got["note"] == "closed: nothing more is owed"
+        assert "board" not in got and got["sent"] == []
+        e = [e for e in (await me.call("inbox"))["entries"] if e["id"] == q][0]
+        assert e["closed_reason"] == "replied"
+        assert e["outcome"] == {**e["outcome"], "state": "asker_gone", "text": "answered Works: nothing more is owed"}
+        # a one-word Reply, and a steer whose default is Works under Go with it
+        r, _ = await _look(me, repo, kind="ask")
+        assert (await me.call("msg", text="works.", kind="reply", reply_to=r))["works"]
+        s, _ = await _look(me, repo, kind="steer", default="Works")
+        assert (await me.call("inbox_go_with_it", msg=s))["works"]
+        assert on_origin(repo, "rev-parse", "origin/main") == before  # nothing written
+        asker = next(r.id for r in agent.sessions.values() if r.name == "builder")
+        assert not [x for x in (await me.call("inbox", id=asker))["entries"] if x["from"] == "person"]
+
+
+async def test_an_orphaned_build_looks_other_answer_is_one_decided_line_a_job_takes(agent, repo, tmp_path):
+    """TD-2562: *Not right: …* and a **Go with it** whose default is another label each land one decided item — its
+    title the question's first paragraph, its Context the reference, its answers the question's — which the repo's
+    work orders list and the board-answers job takes; nobody is mailed, not even a holder of the entry."""
+    from sessionorc import workorders
+    from shiftlead import stage_job
+
+    _registry(tmp_path, repo)
+    async with LocalClient() as me:
+        h = (await me.call("create", name="holder", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc"]))[
+            "id"
+        ]
+        async with LocalClient(caller=h) as s:
+            await s.call("progress", id=h, ref="TD-149")
+        q, _ = await _look(me, repo, kind="ask", answers=["Works", "Not right: <what>."])
+        got = await me.call("msg", text="Not right: the row overflows.", kind="reply", reply_to=q)
+        assert got["sent"] == [] and got["note"] == "written on the board: a session picks it up"
+        it = origin_item(repo, got["key"])
+        assert it.words == "The row?" and it.context == "TD-149" and it.decided[0] == "Not right: the row overflows."
+        assert it.answers == ["Works", "Not right: <what>."]
+        s, _ = await _look(me, repo, kind="steer", default="Not right: too dark.")
+        got2 = await me.call("inbox_go_with_it", msg=s)
+        assert origin_item(repo, got2["key"]).decided[0] == "go with the default: Not right: too dark."
+        reading = workorders.read_boards(repo, fetch=True)
+        orders = workorders.orders(reading)
+        assert {got["key"], got2["key"]} <= {o["id"].removeprefix(workorders.PREFIX) for o in orders} | {
+            o["id"] for o in orders
+        }
+        assert len(stage_job.board_objects(orders, {})) >= 2
+        assert not [x for x in (await me.call("inbox", id=h))["entries"] if x["from"] == "person"]  # nobody mailed
+        e = [e for e in (await me.call("inbox"))["entries"] if e["id"] == q][0]
+        assert e["closed_reason"] == "replied" and e["outcome"]["state"] == "asker_gone"
+        await me.call("kill", id=h)
+
+
+async def test_an_orphaned_look_of_another_kind_or_a_live_check_keeps_the_open_lines_road(agent, repo, tmp_path):
+    """TD-2562: the build road is a build stage's one-entry lane's look alone — a design stage's look, a build
+    session's look about another entry than its lane, and a build's question with no shots are stamped without
+    `build`; and a build look whose entry the repo reads as a live check takes the open line's road, as before, its
+    *Works* too, and its standing is that road's."""
+    from sessionorc import mail
+
+    _registry(tmp_path, repo)
+    async with LocalClient() as me:
+        _, d = await _look(me, repo, stage="design", kind="ask", name="d")
+        _, other = await _look(me, repo, about="TD-150", kind="ask", name="o")
+        _, two = await _look(me, repo, lane=["TD-149", "TD-150"], kind="ask", name="t")
+        for e in (d, other, two):
+            assert "build" not in e["orphaned"]
+        w = (
+            await me.call(
+                "create", name="plain", dir=str(repo), adapter="agentshell", argv=["bash", "--norc"], stage="build",
+                lane=["TD-149"],
+            )
+        )["id"]  # fmt: skip
+        async with LocalClient(caller=w) as s:
+            plain = (await s.call("msg", to="person", text="Which?", about="TD-149", kind="ask"))["entry"]["id"]
+        await me.call("close", id=w)
+        assert (await me.call("msg", text="that", kind="reply", reply_to=plain))["note"].startswith(
+            "written on the board"
+        )  # no shots: the open line
+        # a design's look answered Not right: an open line, not a decided one
+        got = await me.call("msg", text="Not right: x", kind="reply", reply_to=d["id"])
+        assert origin_item(repo, got["key"]).decided is None
+
+        # a live check's look keeps the open line too (§4.10 *A live check's look keeps the road above*), *Works*
+        # among its answers: each way of answering Works writes the open line and mails the entry's holder, and the
+        # person inbox's read marks it `live_check`, so its standing is the open line's, naming the holder
+        def live():  # the repo's reading, set again before each read: a session's create or close reads it anew
+            agent._repos[str(repo)] = {
+                **(agent._repos.get(str(repo)) or {}),
+                "name": repo.name,
+                "ledger": {"entries": [{"id": "TD-149", "kind": "live-check"}]},
+            }
+
+        h = (await me.call("create", name="holder", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc"]))[
+            "id"
+        ]
+        async with LocalClient(caller=h) as s:
+            await s.call("progress", id=h, ref="TD-149")
+        q, _ = await _look(me, repo, kind="ask", name="lc", answers=["Works", "Not right: <what>."])
+        live()
+        got = await me.call("msg", text="Not right: y", kind="reply", reply_to=q)
+        assert origin_item(repo, got["key"]).decided is None
+        suggested, _ = await _look(me, repo, kind="ask", name="lc2", answers=["Works", "Not right: <what>."])
+        live()
+        read = [e for e in (await me.call("inbox"))["entries"] if e["id"] == suggested][0]
+        assert read["orphaned"]["live_check"] is True and read["orphaned"]["build"] is True
+        st = mail.orphan_standing(read, await me.call("list"), datetime.now(UTC))
+        assert "build" not in st and [x["id"] for x in st["holders"]] == [h] and "Works closes it" not in st["text"]
+        word, _ = await _look(me, repo, kind="ask", name="lc3")
+        steer, _ = await _look(me, repo, kind="steer", default="Works", name="lc4")
+        for press, kw in (
+            ("msg", {"text": "Works", "kind": "reply", "reply_to": suggested, "answer": 0}),
+            ("msg", {"text": "works.", "kind": "reply", "reply_to": word}),
+            ("inbox_go_with_it", {"msg": steer}),
+        ):
+            live()
+            got = await me.call(press, **kw)
+            assert "works" not in got and got["sent"] == [h] and got["note"].startswith("written on the board")
+            it = origin_item(repo, got["key"])
+            assert it.decided is None and it.context == "TD-149"
+        notes = [x for x in (await me.call("inbox", id=h))["entries"] if x["from"] == "person"]
+        assert len(notes) == 4 and all(x["about"] == "TD-149" for x in notes)  # the Not right above, and three Works
+        await me.call("kill", id=h)
+
+
+async def test_a_nodes_orphan_is_answered_on_the_homes_checkout_of_its_repo_or_refused_without_one(
+    agent, repo, tmp_path, monkeypatch
+):
+    """TD-2562 (§4.10 *Where the person's answer goes while it is orphaned*): a node's asker's `orphaned.repo` is a
+    path on its node, so the home names it through the node's roster and writes on its own checkout of that name — a
+    Reply as an open line, a build look's *Not right* as a decided item — and refuses, leaving it open, where it holds
+    no checkout; a build look's *Works* still closes. The person inbox's read names the board (`orphaned.board`) and
+    the standing reads it, or the no-checkout words, never the node path's last part."""
+    from sessionorc import mail
+    from sessionorc.models import MailEntry
+
+    _registry(tmp_path, repo)
+    agent._repos.setdefault(str(repo), {"root": str(repo)})
+    name = repo.name  # the home's checkout's name, which the node's checkout of the repo is named by its roster
+    there = tmp_path / "node" / "elsewhere-on-the-node"
+    there.mkdir(parents=True)
+    elsewhere = tmp_path / "node" / "contractmatch"
+    elsewhere.mkdir()
+
+    async def roots_of(host):
+        return [str(there), str(elsewhere)] if host == "laptop" else [str(repo)]
+
+    monkeypatch.setattr(agent, "_roots_of", roots_of)
+    monkeypatch.setattr(
+        "sessionorc.queue.record_repo",
+        lambda path, _d, roots, names: {str(there): name, str(elsewhere): "contractmatch"}.get(str(path)),
+    )
+
+    def orphan(mid, path, **kw):
+        o = {"at": "t", "how": "closed", "ref": "TD-149", "name": "w", "repo": str(path), "host": "laptop", "team": ""}
+        agent.person_inbox.append(
+            MailEntry(
+                id=mid,
+                from_="ao-x-w@laptop",
+                to=["person"],
+                at="2026-12-05T00:00:00Z",
+                kind="ask",
+                text="Which?",
+                about="TD-149",
+                orphaned={**o, **kw.pop("o", {})},
+                **kw,
+            )  # fmt: skip
+        )
+
+    orphan("m-1", there)
+    orphan("m-2", there, shots=SHOTS, o={"build": True}, answers=["Works", "Not right: <what>."])
+    orphan("m-3", elsewhere)
+    orphan("m-4", elsewhere, shots=SHOTS, o={"build": True})
+    orphan("m-5", elsewhere, shots=SHOTS, o={"build": True})
+    async with LocalClient() as me:
+        read = {e["id"]: e for e in (await me.call("inbox"))["entries"]}
+        assert read["m-1"]["orphaned"]["board"] == name and read["m-3"]["orphaned"]["board"] == ""
+        now = datetime.now(UTC)
+        assert f"{name}'s board" in mail.orphan_standing(read["m-1"], [], now)["text"]
+        assert "elsewhere-on-the-node" not in mail.orphan_standing(read["m-1"], [], now)["text"]
+        assert mail.orphan_standing(read["m-3"], [], now)["text"] == (
+            "its session was closed — contractmatch on laptop has no checkout on this host, so there is no board for "
+            "your answer: register one here, or Delete declines it"
+        )
+        assert mail.orphan_standing(read["m-4"], [], now)["text"] == (
+            "its session has ended: Works closes it; any other answer needs a board, and contractmatch on laptop has "
+            "no checkout on this host — register one here, or Delete declines it"
+        )
+        assert mail.orphan_standing(read["m-2"], [], now)["text"] == (
+            f"its session has ended: Works closes it, and any other answer goes on {name}'s board, where a session "
+            "picks it up"
+        )
+        got = await me.call("msg", text="the first", kind="reply", reply_to="m-1")
+        it = origin_item(repo, got["key"])
+        assert it.context == "TD-149" and it.decided is None and it.replies[0][2] == "the first"
+        got = await me.call("msg", text="Not right: x", kind="reply", reply_to="m-2")
+        assert origin_item(repo, got["key"]).decided[0] == "Not right: x"
+        for mid in ("m-3", "m-4"):
+            with pytest.raises(AgentError, match="contractmatch on laptop has no checkout on this host, so there is"):
+                await me.call("msg", text="Not right: y", kind="reply", reply_to=mid)
+            assert _held_open(agent, mid)
+        assert (await me.call("msg", text="Works", kind="reply", reply_to="m-5"))["works"]
+        # a checkout registered later is named at the next read
+        agent._repos[str(elsewhere)] = {"name": "contractmatch", "root": str(elsewhere)}
+        read = {e["id"]: e for e in (await me.call("inbox"))["entries"]}
+        assert read["m-3"]["orphaned"]["board"] == "contractmatch"
+        assert "board" not in next(e for e in agent.person_inbox if e.id == "m-3").orphaned  # never stored
+
+
+def _held_open(agent, mid):
+    e = next(e for e in agent.person_inbox if e.id == mid)
+    return e.open and e.orphaned

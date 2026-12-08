@@ -18,9 +18,9 @@ def parses(monkeypatch):
     seen: list[str] = []
     real = yamltext.load
 
-    def load(text):
+    def load(text, *a, **k):
         seen.append(text)
-        return real(text)
+        return real(text, *a, **k)
 
     monkeypatch.setattr(yamltext, "load", load)
     monkeypatch.setattr(yamltext, "_parsed", {})

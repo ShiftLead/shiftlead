@@ -219,3 +219,191 @@ def test_td_2599_passages_say_they_are_not_built(num, named, build, built):
         assert marked, (
             f"§{num} states {named!r} as working, but {build} has not landed: mark it *designed, not built*, {build}"
         )
+
+
+def _records_carry_login_set() -> bool:
+    """TD-2624 has landed once a session record carries `login_set`."""
+    from sessionorc.models import Session
+
+    return "login_set" in Session.__dataclass_fields__
+
+
+# The passages the TD-2544 design wrote in the present tense (TD-2729): a session on a built-in set's list is under no
+# team's reserve at a node's fill, the gate and the move, and its record carries `login_set`. Only the home's fill is
+# built; each other passage says *designed, not built*, TD-2624, right after the phrase that names it, until it lands.
+_UNBUILT_2544 = [
+    ("4.4a", "a launch on a login was sent with, §4.9e, §4.9d; `login_set`"),
+    ("4.5a", "which is under its account's reserve alone (§6 *Usage gate*, TD-2544;"),
+    ("4.5a", "for no built-in seat's or job's (§6 *Usage gate*, TD-2544;"),
+    ("4.7", "never a built-in seat's or a job's, TD-2544;"),
+    ("4.9d", "are not under it (*The login a seat starts on*;"),
+    ("4.9d", "**A session on a set's list is under no team's reserve, wherever it is read** (TD-2544;"),
+    ("4.9e", "on a seat's or a job's launch from a set's list, §4.9d;"),
+    ("4.9e", "with `login_set` on a launch from a built-in set's list ("),
+    ("4.9e", "or `builtin` with its `login_list`, as at the gate, §6 *Usage gate*;"),
+    ("4.9e", "on a seat's or a job's launch, §4.9d;"),
+    ("4.9e", "team the record carries (§4.9d *The login a seat starts on*, TD-2544;"),
+    ("6", "before it (*Usage gate*, TD-2544;"),
+    ("6", "never a session on a built-in set's list ("),
+    ("6", "whether it is over its line (§4.9d *The login a seat starts on*, TD-2544;"),
+    ("glossary", "never for a built-in seat's or a job's (TD-2544;"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("num", "named"), _UNBUILT_2544, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2544)])
+def test_td_2544_passages_say_they_are_not_built(num, named):
+    raw = (DIR.parent / "glossary.md").read_text(encoding="utf-8") if num == "glossary" else section(num)
+    text = re.sub(r"\s+", " ", raw)
+    at = text.find(named)
+    assert at >= 0, f"§{num} no longer names {named!r}"
+    marked = re.match(r" ?\*designed, not built\*, TD-2624\b", text[at + len(named) :])
+    if _records_carry_login_set():
+        assert not marked, f"TD-2624 has landed: remove §{num}'s *designed, not built* mark after {named!r}"
+    else:
+        assert marked, f"§{num} states {named!r} as working, but TD-2624 has not landed: mark it *designed, not built*"
+
+
+def test_td_2544_config_sample_says_it_is_not_built():
+    """§5's `teams.<team>.reserve` comment, in a code block, carries the plain mark."""
+    text = section("5")
+    marked = "never a built-in seat's or a job's (§4.9d; designed, not built, TD-2624)" in text
+    assert marked != _records_carry_login_set(), "§5's teams.<team>.reserve comment: mark it while TD-2624 is open"
+
+
+# TD-1920's design (a person's own step reads *yours to <verb>*, its card *yours*, in indigo) is designed and its
+# builds are open (TD-2730): TD-1951 builds the reading, the words, `start` and the owner predicate, TD-1952 the indigo.
+# Each passage that states one as working says *designed, not built* and names that build within a few words after
+# the phrase below (which stops short of the mark's own comma or semicolon, so it outlives the mark), while the build
+# is in the ledger and not archived. Each build removes its own marks and archives its entry in the same pull request;
+# the other build's marks stay until it lands.
+_UNBUILT_1920 = [
+    ("4.4", "the same for every repo the home reads (TD-1920", "TD-1951"),
+    ("4.4", "an open entry the person owns that nothing holds, *The card's status*; TD-1920", "TD-1951"),
+    ("4.4", "where the blocker is a person's step (*The card's status*, TD-1920", "TD-1951"),
+    ("4.4", "(*yours*, a person's step, TD-1920, below", "TD-1951"),
+    ("4.4", "(*after your TD-n* where it is a person's step, TD-1920", "TD-1951"),
+    ("4.4", "(*yours* where a member is a person's step, TD-1920", "TD-1951"),
+    ("4.4", "accepted. A person's step (TD-1920", "TD-1951"),
+    ("4.4", "(*after your TD-n* for a person's step", "TD-1951"),
+    ("4.4", "**A person's step reads as theirs, never *ready*** (TD-1920", "TD-1951"),
+    ("4.4", "its colour is its own, **indigo** (`--yours`, §4.5 screen 1 *Colour*", "TD-1952"),
+    ("4.4", "and each person's step (*The card's status*, TD-1920", "TD-1951"),
+    ("4.4", "else its first person's step by key (*The card's status*, TD-1920", "TD-1951"),
+    ("4.4", "the person's owner words of *The page's kinds*, TD-1920", "TD-1951"),
+    ("4.5", "that nothing holds and nothing asks (§4.4 *The card's status*, TD-1920", "TD-1952"),
+    ("4.5", "for a *yours* status (a person's step, §4.4 *The card's status*, TD-1920", "TD-1952"),
+    ("4.5", "(*yours*, indigo, TD-1920", "TD-1952"),
+    ("4.5", "indigo a person's step (*yours to <verb>*, TD-1920", "TD-1952"),
+    ("4.5", "a person's step included (§4.4 *The card's status*, TD-1920", "TD-1951"),
+    ("4.5", "(teal *waiting*, indigo *yours*, the latter", "TD-1952"),
+    ("4.5a", "| display only (TD-1920", "TD-1951"),
+    ("4.5a", "its indigo", "TD-1952"),
+    ("4.5a", "a settling, claimed or waiting row, and a person's step (TD-1920", "TD-1951"),
+    ("4.5a", "so a card whose one item is a step draws the header's (TD-1920", "TD-1951"),
+    ("glossary", "(design §4.4 *The card's status*, TD-1920", "TD-1951"),
+    ("glossary", "its indigo", "TD-1952"),
+]  # fmt: skip
+
+
+def _td1920_texts() -> dict[str, str]:
+    """Each design file by its section number, and the glossary, whitespace folded."""
+    paths = {p.name.split("-", 1)[0]: p for p in DIR.glob("*.md")} | {"glossary": DIR.parent / "glossary.md"}
+    return {num: re.sub(r"\s+", " ", p.read_text(encoding="utf-8")) for num, p in paths.items()}
+
+
+@pytest.mark.parametrize(("num", "named", "build"), _UNBUILT_1920, ids=[f"{n}:{b}:{i}" for i, (n, _, b) in
+                         enumerate(_UNBUILT_1920)])  # fmt: skip
+def test_td_1920_passages_say_they_are_not_built(num, named, build):
+    text = _td1920_texts()[num]
+    at = text.find(named)
+    open_ = (_LEDGER / f"{build}.md").exists()
+    if at < 0 and not open_:
+        return  # the phrase was the mark's own clause, removed with it
+    assert at >= 0, f"§{num} no longer names {named!r}"
+    after = text[at + len(named) : at + len(named) + 60]
+    marked = re.search(rf"\*?designed, not built\*?, {build}\b", after)
+    if open_:
+        assert marked, f"§{num} states {named!r} as working while {build} is open: mark it *designed, not built*"
+    else:
+        assert not marked, f"{build} is archived: remove §{num}'s *designed, not built* mark after {named!r}"
+
+
+def test_td_1920_mentions_are_each_in_the_table():
+    """While a build is open, a new passage naming TD-1920 needs a row above, so it cannot read as built unmarked: a
+    mention counts as covered only from a row's phrase to its mark's window (60 characters past it, as the per-row
+    test reads), so an unmarked one written just after a marked one is still caught."""
+    if not any((_LEDGER / f"{b}.md").exists() for _, _, b in _UNBUILT_1920):
+        return  # both built: the table's rows check that the marks are gone
+    loose = []
+    for num, text in _td1920_texts().items():
+        spans = [(a, a + len(n) + 60) for m, n, _ in _UNBUILT_1920 if m == num and (a := text.find(n)) >= 0]
+        loose += [f"§{num}: …{text[max(0, t.start() - 80) : t.end()]}" for t in re.finditer(r"TD-1920\b", text)
+                  if not any(a <= t.start() <= b for a, b in spans)]  # fmt: skip
+    assert not loose, "a passage names TD-1920 with no row in _UNBUILT_1920:\n" + "\n".join(loose)
+
+
+# TD-2354's design (a repo whose main cannot be read keeps the `promote:` block last read at main's head, in
+# `block.json`, and so its promote row, its standing wait and the press's words) is designed and its build, TD-2363,
+# is open (TD-2731). Each passage it added says *designed, not built* and names TD-2363 just after the phrase below
+# (which stops short of the mark's own semicolon, so it outlives the mark) while TD-2363 is in the ledger and not
+# archived; TD-2363 removes the marks and archives its entry in the same pull request.
+_UNBUILT_2354 = [
+    ("6", "a block already read stands while main cannot be read (below"),
+    ("6", "**A main that cannot be read keeps its block** (TD-2354"),
+    ("6", "or unread (*A main that cannot be read keeps its block*"),
+    ("6", "since *Which commit* asks `origin/main` (TD-2354"),
+    ("6", "it asks only that main be read at all (above, TD-2354"),
+    ("4.5a", "the block the home keeps (§6 *A main that cannot be read keeps its block*, TD-2354"),
+    ("4.5a", "or main cannot be read (§6 *A main that cannot be read keeps its block*"),
+    ("4.5a", "**While main cannot be read** (TD-2354"),
+    ("4.7", "while main is unread (§6 *A main that cannot be read keeps its block*, TD-2354"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("num", "named"), _UNBUILT_2354, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2354)])
+def test_td_2354_passages_say_they_are_not_built(num, named):
+    text = _td1920_texts()[num]
+    assert text.count(named) == 1, f"§{num} names {named!r} {text.count(named)} times, not once"
+    after = text[text.find(named) + len(named) :][:60]
+    marked = re.search(r"\*designed, not built\*, TD-2363\b", after)
+    if (_LEDGER / "TD-2363.md").exists():
+        assert marked, f"§{num} states {named!r} as working while TD-2363 is open: mark it *designed, not built*"
+    else:
+        assert not marked, f"TD-2363 is archived: remove §{num}'s *designed, not built* mark after {named!r}"
+
+
+def test_td_2354_mentions_are_each_in_the_table():
+    """While TD-2363 is open, a new passage naming TD-2354 needs a row above, so it cannot read as built unmarked."""
+    if not (_LEDGER / "TD-2363.md").exists():
+        return
+    loose = []
+    for num, text in _td1920_texts().items():
+        spans = [(a, a + len(n)) for m, n in _UNBUILT_2354 if m == num and (a := text.find(n)) >= 0]
+        loose += [f"§{num}: …{text[max(0, t.start() - 80) : t.end()]}" for t in re.finditer(r"TD-2354\b", text)
+                  if not any(a <= t.start() <= b for a, b in spans)]  # fmt: skip
+    assert not loose, "a passage names TD-2354 with no row in _UNBUILT_2354:\n" + "\n".join(loose)
+
+
+# TD-2740: the Ready to close checklist is one fixed list in the pages' view (`ready_to_close`); a passage naming a
+# merged PR, the ledger, or a repo's `ready_when` as a check says it is not built, until a build makes it so.
+_UNBUILT_2740 = [
+    ("2", "a merged PR and an updated ledger/attention board"),
+    ("4.2", "`.shiftlead.yml`'s `ready_when` naming them"),
+    ("4.2", "`gh pr view --json state` merged (when the branch has a PR)"),
+    ("4.2", "The ledger/attention board touched since the session started (agent-cadence repos)"),
+    ("4.2", "Each item is to be a named check in `.shiftlead.yml`"),
+    ("5", "A directory session (no repo) is to reduce to `ready_when: [no_subagents]`"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("num", "named"), _UNBUILT_2740, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2740)])
+def test_td_2740_ready_to_close_passages_say_they_are_not_built(num, named):
+    text = _td1920_texts()[num]
+    assert text.count(named) == 1, f"§{num} names {named!r} {text.count(named)} times, not once"
+    after = text[text.find(named) + len(named) :][:200]
+    assert re.search(r"\*designed, not built\*", after), f"§{num} states {named!r} as built: mark it"
+
+
+def test_td_2740_the_skill_names_the_checklist_not_ready_when():
+    skill = (pathlib.Path(__file__).parents[1] / "src/shiftlead/skill.md").read_text(encoding="utf-8")
+    assert "ready_when" not in skill and "**Ready to close** checklist" in skill

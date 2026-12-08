@@ -1017,6 +1017,7 @@ def cmd_roles(args: argparse.Namespace) -> int:
                 f"profile: {r.profile or 'default'}",
                 f"controllers: {', '.join(r.controllers or cfg.controllers) or 'nobody'}",
                 f"brief: {r.brief or '-'}",
+                *([f"primer: {r.primer}"] if r.primer else []),  # the tech lead's (design §4.9d, TD-2530)
                 f"label: {r.display}",  # what the page shows for it (design §4.8 *The names*)
             ]
             if r.review:  # who reads its PRs (design §4.9b *The reader*)

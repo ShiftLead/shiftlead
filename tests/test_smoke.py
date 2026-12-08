@@ -6,6 +6,7 @@ from __future__ import annotations
 import gzip
 import importlib.util
 import json
+import re
 import sys
 import threading
 import time
@@ -55,7 +56,8 @@ def first_byte(monkeypatch):
 @pytest.fixture
 def stub():
     """A UI that answers every page with `TIMING` as its `Server-Timing`, and `behave[route]` to break one: an
-    int is its status, `cut` a body with no `</html>`, `short` a body cut short of its Content-Length, a float
+    int is its status, a list one of these a request in turn, `cut` a body with no `</html>`, `short` a body cut
+    short of its Content-Length, a float
     seconds of delay, `big` a page past the budget's
     150 KB sent plain, `gzip` the same page gzipped to a request that takes it, `badgzip` that gzip with its
     deflate stream broken. `seen` is every route asked."""
@@ -66,6 +68,8 @@ def stub():
         def do_GET(self):
             seen.append(self.path)
             b = behave.get(self.path)
+            if isinstance(b, list):  # a plan, one item a request; spent, the page answers
+                b = b.pop(0) if b else None
             if isinstance(b, float):
                 time.sleep(b)
             body = PAGE[:20] if b == "cut" else BIG if b in ("big", "gzip") else PAGE
@@ -84,6 +88,7 @@ def stub():
             pass
 
     srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.handle_error = lambda *a: None  # a load the smoke cut at its bound leaves its writer a broken pipe
     threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     yield srv.server_address[1], behave, seen
     srv.shutdown()
@@ -96,19 +101,77 @@ def _unit(tmp_path: Path, port: int, bind: str = "127.0.0.1") -> Path:
     return u
 
 
-def _ao(tmp_path: Path, fail: str | None = None, prose: str | None = None) -> str:
-    """A stub `ao` that answers JSON, or exits 2 on the subcommand `fail`, or exits 0 printing prose on the
-    subcommand `prose`; it logs every argv."""
+AO = """#!{python}
+import json, pathlib, sys, time
+d = pathlib.Path({tmp!r})
+with open(d / "ao.log", "a") as f:
+    f.write(" ".join(sys.argv[1:]) + "\\n")
+plan_file = d / "ao-plan.json"
+plan = json.loads(plan_file.read_text()) if plan_file.exists() else {{}}
+q = plan.get(sys.argv[1]) or []
+m = q.pop(0) if q else "ok"
+plan_file.write_text(json.dumps(plan))
+if m == "hang":
+    time.sleep(5)
+if m == "fail":
+    sys.exit(print("boom: " + sys.argv[1], file=sys.stderr) or 2)
+if m == "down":
+    sys.exit(print("the host agent is not answering", file=sys.stderr) or 3)
+if m == "prose":
+    sys.exit(print("not json") or 0)
+if m.startswith("build:"):
+    sys.exit(print(json.dumps({{"build": {{"built_from": {{"commit": m[6:]}}}}}})) or 0)
+print('{{"ok": true}}')
+"""
+
+
+def _ao(tmp_path: Path, fail: str | None = None, prose: str | None = None, plan: dict | None = None) -> str:
+    """A stub `ao` that answers JSON, or follows `plan`: each subcommand's list, one item a call — `hang` (5 s),
+    `fail` (exit 2), `down` (exit 3), `prose` (exit 0, not JSON), `build:<sha>`, `ok` — then answers. `fail` and
+    `prose` name a subcommand that does so on every call. It logs every argv."""
+    plan = dict(plan or {})
+    for name, how in ((fail, "fail"), (prose, "prose")):
+        if name:
+            plan[name] = [how] * 9
+    (tmp_path / "ao-plan.json").write_text(json.dumps(plan))
     a = tmp_path / "ao"
-    a.write_text(
-        "#!/bin/sh\n"
-        f'echo "$*" >> {tmp_path}/ao.log\n'
-        f'[ "$1" = "{fail}" ] && {{ echo "boom: $1" >&2; exit 2; }}\n'
-        f'[ "$1" = "{prose}" ] && {{ echo "not json"; exit 0; }}\n'
-        "echo '{\"ok\": true}'\n"
-    )
+    a.write_text(AO.format(python=sys.executable, tmp=str(tmp_path)))
     a.chmod(0o755)
     return str(a)
+
+
+ACTIVE = {"LoadState": "loaded", "ActiveState": "active", "Result": "success"}
+AGENT_MEM = {"MemoryCurrent": str(int(7.9 * 2**30)), "MemoryMax": str(8 * 2**30)}
+LOAD = "host: load 14.2 on 4 CPUs, swap 3.0 GB used, agent 7.9 of 8 GB"
+
+
+def _systemctl(tmp_path: Path, agent: dict | None = None, ui: dict | None = None, how: str = "ok") -> str:
+    """A fake `systemctl` answering `show` with each unit's properties (active, by default), or failing as with no
+    user bus (`how="nobus"`), or hanging (`how="hang"`); it logs every call."""
+    d = tmp_path / "sysd"
+    d.mkdir(exist_ok=True)
+    blocks = [
+        "\n".join(f"{k}={v}" for k, v in ({**ACTIVE, **AGENT_MEM, **(agent or {})}).items()),
+        "\n".join(
+            f"{k}={v}" for k, v in ({**ACTIVE, "MemoryCurrent": "1", "MemoryMax": "infinity", **(ui or {})}).items()
+        ),
+    ]
+    (d / "out").write_text("\n\n".join(blocks) + "\n")
+    (d / "log").unlink(missing_ok=True)
+    f = d / "systemctl"
+    body = {"ok": f"cat {d}/out", "nobus": 'echo "Failed to connect to bus: No medium found" >&2; exit 1',
+            "hang": "exec sleep 5"}[how]  # fmt: skip
+    f.write_text(f'#!/bin/sh\necho "$*" >> {d}/log\n{body}\n')
+    f.chmod(0o755)
+    return str(f)
+
+
+def _proc(tmp_path: Path) -> Path:
+    d = tmp_path / "proc"
+    d.mkdir(exist_ok=True)
+    (d / "loadavg").write_text("14.20 9.10 5.00 3/900 12345\n")
+    (d / "meminfo").write_text("MemTotal: 16000000 kB\nSwapTotal: 4194304 kB\nSwapFree: 1048576 kB\n")
+    return d
 
 
 def _run(tmp_path, port, capsys, **kw):
@@ -116,6 +179,13 @@ def _run(tmp_path, port, capsys, **kw):
     kw.setdefault("venv", tmp_path / "no-venv")
     if "ao" not in kw:
         kw["ao"] = _ao(tmp_path)
+    if "systemctl" not in kw:
+        kw["systemctl"] = _systemctl(tmp_path)
+    if "proc" not in kw:
+        kw["proc"] = _proc(tmp_path)
+    kw.setdefault("cpus", 4)
+    kw.setdefault("pause", 0.05)
+    kw.setdefault("before_file", tmp_path / sm.BEFORE_FILE)
     code = sm.smoke(wait_bound=kw.pop("wait_bound", 3.0), **kw)
     lines = capsys.readouterr().out.strip().splitlines()
     return code, lines
@@ -352,9 +422,11 @@ def test_the_reach_url_is_read_from_settings_and_handed_to_the_smoke(tmp_path, m
     got: dict = {}
     monkeypatch.setattr(sm, "smoke", lambda **kw: got.update(kw) or 0)
     monkeypatch.delenv("SHIFTLEAD_PROMOTE_SHA", raising=False)  # a smoke run by hand
-    assert sm.main([]) == 0 and got == {"reach": "https://home.example.ts.net", "sha": None}
+    monkeypatch.delenv("SHIFTLEAD_PROMOTE_FROM", raising=False)
+    assert sm.main([]) == 0 and got == {"reach": "https://home.example.ts.net", "sha": None, "frm": None}
     monkeypatch.setenv("SHIFTLEAD_PROMOTE_SHA", "a" * 40)  # the promote's: the running build is checked against it
-    assert sm.main([]) == 0 and got["sha"] == "a" * 40
+    monkeypatch.setenv("SHIFTLEAD_PROMOTE_FROM", "b" * 40)  # and the reading before the install is the run's from's
+    assert sm.main([]) == 0 and got["sha"] == "a" * 40 and got["frm"] == "b" * 40
     settings.write_text("reach: {route: tailscale, url: 'http://home.example.ts.net', allow: [paul]}\n")
     assert sm.reach_url() is None  # a malformed route: no reach loads, failing nothing
     settings.write_text("other: 1\n")
@@ -362,10 +434,12 @@ def test_the_reach_url_is_read_from_settings_and_handed_to_the_smoke(tmp_path, m
 
 
 class _Page:
-    """A fake Playwright page: `script` fires its `pageerror` during the load, `never` raises from `goto`."""
+    """A fake Playwright page: `script` fires its `pageerror` during the load, `never` times out every `goto`,
+    `once` times out the first, `refused` raises another error."""
 
-    def __init__(self, behave: dict[str, str], error: type):
-        self.behave, self.error, self.handlers, self.loads = behave, error, {}, 0
+    def __init__(self, behave: dict[str, str], error: type, timeout: type):
+        self.behave, self.error, self.timeout, self.handlers, self.loads = behave, error, timeout, {}, 0
+        self.gotos = 0
 
     def on(self, event, fn):
         self.handlers[event] = fn
@@ -375,8 +449,11 @@ class _Page:
         assert wait_until == "load" and timeout == 500
         if b == "script":
             self.handlers["pageerror"](RuntimeError("TypeError: x is undefined\n    at app.js:1"))
-        if b == "never":
-            raise self.error("Timeout 500ms exceeded.\n=== logs ===")
+        self.gotos += 1
+        if b == "never" or (b == "once" and self.gotos == 1):
+            raise self.timeout("Timeout 500ms exceeded.\n=== logs ===")
+        if b == "refused":
+            raise self.error("net::ERR_CONNECTION_REFUSED at http://ui/\n=== logs ===")
         self.loads += 1
 
     def evaluate(self, script):
@@ -394,9 +471,12 @@ def _playwright(monkeypatch, behave: dict[str, str], launch_error: Exception | N
     class Error(Exception):
         pass
 
+    class TimeoutError(Error):  # noqa: A001 - Playwright's own name
+        pass
+
     class Browser:
         def new_page(self):
-            return _Page(behave, Error)
+            return _Page(behave, Error, TimeoutError)
 
         def close(self):
             log.append("browser closed")
@@ -415,6 +495,7 @@ def _playwright(monkeypatch, behave: dict[str, str], launch_error: Exception | N
 
     api = types.ModuleType("playwright.sync_api")
     api.Error = Error
+    api.TimeoutError = TimeoutError
     api.sync_playwright = lambda: types.SimpleNamespace(start=PW)
     pkg = types.ModuleType("playwright")
     pkg.sync_api = api
@@ -423,15 +504,24 @@ def _playwright(monkeypatch, behave: dict[str, str], launch_error: Exception | N
     return log
 
 
-def test_browse_reports_a_script_error_and_a_load_that_never_fired(monkeypatch, capsys):
-    log = _playwright(monkeypatch, {"/inbox": "script", "/queue": "never"})
-    assert sm.browse("http://ui", bound=0.5) == 0
+def test_browse_reports_a_script_error_and_retries_a_load_that_never_fired(monkeypatch, capsys):
+    """A `load` that does not fire is retried once a page, unless the HTTP half spent the retry (TD-2513)."""
+    log = _playwright(
+        monkeypatch,
+        {"/inbox": "script", "/queue": "never", "/": "once", "/repo/shiftlead": "never", "/settings": "refused"},
+    )
+    assert sm.browse("http://ui", bound=0.5, pause=0, retried={"/repo/shiftlead"}) == 0
     rows = {r["route"]: r for r in map(json.loads, capsys.readouterr().out.strip().splitlines())}
     assert list(rows) == [r for _, r in sm.PAGES]
-    assert rows["/inbox"]["error"] == "script error: TypeError: x is undefined"
-    assert rows["/queue"]["error"] == "load never fired within 0.5 s: Timeout 500ms exceeded."
-    assert rows["/"]["error"] is None and rows["/settings"]["error"] is None
-    assert rows["/"]["dom"] == [300, 120] and rows["/queue"]["dom"] == []  # each page loaded twice, in one page
+    assert rows["/inbox"]["error"] == "script error: TypeError: x is undefined" and not rows["/inbox"]["slow"]
+    assert rows["/queue"]["error"] == "load never fired within 0.5 s, twice: Timeout 500ms exceeded."
+    assert rows["/queue"]["slow"] and rows["/queue"]["retry"] is None and rows["/queue"]["dom"] == []
+    assert rows["/"]["error"] is None and isinstance(rows["/"]["retry"], float)  # fired on its retry
+    assert rows["/"]["dom"] == [300, 120]  # its two loads, in one page
+    assert rows["/repo/shiftlead"]["error"] == "load never fired within 0.5 s: Timeout 500ms exceeded."
+    assert rows["/repo/shiftlead"]["slow"]  # its retry spent by the HTTP half: not tried again
+    assert rows["/settings"]["error"] == "load failed: net::ERR_CONNECTION_REFUSED at http://ui/"
+    assert not rows["/settings"]["slow"]  # another error is no slowness: never retried
     assert log == ["browser closed", "stopped"]
 
 
@@ -464,3 +554,384 @@ def test_the_running_build_must_be_the_promoted_commit(tmp_path, stub, capsys):
     port, _, _ = stub
     code, lines = _run(tmp_path, port, capsys, sha=sha)  # the stub `ao` answers no build
     assert code == 1 and lines[-1] == "smoke failed: running build unknown"
+
+
+# TD-2513 (design §6 *This repo's smoke*, built by TD-2919): a slow load is retried, then judged against the reading
+# before the install; the units say whether the smoke can judge at all; the deadline never passes what it leaves.
+
+FROM, SHA = "f" * 40, "a" * 40
+
+
+def _before(tmp_path: Path, loads: dict | None = None, ao: dict | None = None, frm: str = FROM) -> Path:
+    """The reading before the install, as `--before` writes it."""
+    f = tmp_path / sm.BEFORE_FILE
+    f.write_text(json.dumps({"from": frm, "at": "2026-12-04T00:00:00+00:00", "loads": loads or {}, "ao": ao or {}}))
+    return f
+
+
+def test_the_constants_are_the_designs():
+    assert (sm.RETRY_PAUSE, sm.DEADLINE, sm.UNITS_BOUND, sm.AO_BOUND) == (15.0, 480.0, 10.0, 60.0)
+    assert sm.browser_timeout() == 435.0  # 5 × (2 × 20 + 15 + 20) + 60
+    from sessionorc import promote
+
+    assert sm.NO_VERDICT == promote.SMOKE_NO_VERDICT == 75
+
+
+def test_a_slow_page_answered_on_its_retry_passes_and_is_told(tmp_path, stub, capsys):
+    port, b, seen = stub
+    b["/queue"] = [0.8]
+    code, lines = _run(tmp_path, port, capsys, bound=0.5)
+    assert code == 0, lines[-1]
+    told = [t for t in lines[-1].split("; ") if "slow once" in t]
+    assert len(told) == 1 and re.fullmatch(r"Queue /queue slow once: answered in \d+\.\d s on its retry", told[0])
+    assert seen.count("/queue") == 3  # the slow load, its retry, the judged load
+
+
+def test_a_page_slow_before_and_after_the_install_passes_and_is_told_with_the_load(tmp_path, stub, capsys):
+    port, b, _ = stub
+    b["/queue"] = [0.8, 0.8]
+    _before(tmp_path, loads={"/": 0.1, "/queue": None})
+    code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM)
+    assert code == 0, lines[-1]
+    assert f"Queue /queue slow, as before the install (no answer within 0.5 s) — {LOAD}" in lines[-1].split("; ")
+    assert lines[0] == "a reading before the install"
+    b["/queue"] = 0.8  # every load: its judged load is slow too, and told once on the last line
+    code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM)
+    assert code == 0 and sum("Queue /queue slow, as before" in t for t in lines[-1].split("; ")) == 1
+
+
+def test_a_page_answered_before_the_install_and_hung_after_fails(tmp_path, stub, capsys):
+    port, b, _ = stub
+    b["/queue"] = [0.8, 0.8]
+    _before(tmp_path, loads={"/queue": 12.0})
+    code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM)
+    assert code == 1
+    assert lines[-1] == f"smoke failed: Queue /queue: no answer within 0.5 s, twice; 12.0 s before the install — {LOAD}"
+
+
+@pytest.mark.parametrize("frm", [None, SHA, "e" * 40])
+def test_no_reading_where_from_is_empty_or_the_commit_itself_or_another_so_a_hung_page_fails(
+    tmp_path, stub, capsys, frm
+):
+    """A build compared with itself would pass its own hung page; a file of another `from` is a smoke run by hand."""
+    port, b, _ = stub
+    b["/queue"] = [0.8, 0.8]
+    _before(tmp_path, loads={"/queue": None}, frm=SHA if frm in (None, SHA) else FROM)
+    code, lines = _run(
+        tmp_path, port, capsys, bound=0.5, frm=frm, sha=SHA, ao=_ao(tmp_path, plan={"service": [f"build:{SHA}"]})
+    )
+    assert code == 1
+    assert (
+        lines[-1]
+        == f"smoke failed: Queue /queue: no answer within 0.5 s, twice; no reading before the install — {LOAD}"
+    )
+
+
+def test_a_page_whose_retry_passed_and_whose_later_load_is_slow_is_judged_against_the_reading(tmp_path, stub, capsys):
+    port, b, _ = stub
+    b["/queue"] = [0.8, None, 0.8]  # slow, its retry answers, then the judged load is slow with the retry spent
+    _before(tmp_path, loads={"/queue": None})
+    code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM)
+    assert code == 0, lines[-1]
+    told = lines[-1].split("; ")
+    assert any(t.startswith("Queue /queue slow once:") for t in told)
+    assert f"Queue /queue slow, as before the install (no answer within 0.5 s) — {LOAD}" in told
+    b["/queue"] = [0.8, None, 0.8]
+    _before(tmp_path, loads={"/queue": 3.5})
+    code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM)
+    assert code == 1
+    want = (
+        f"smoke failed: Queue /queue: no answer within 0.5 s, again, its retry spent; 3.5 s before the install — {LOAD}"
+    )
+    assert lines[-1] == want
+
+
+def test_the_build_read_comes_first_and_is_retried_where_its_json_has_no_build(tmp_path, stub, capsys):
+    port, _, seen = stub
+    ao = _ao(tmp_path, plan={"service": ["ok", f"build:{SHA}"]})
+    code, lines = _run(tmp_path, port, capsys, sha=SHA, ao=ao)
+    assert code == 0, lines[-1]
+    log = (tmp_path / "ao.log").read_text().splitlines()
+    assert log == ["service status --json"] * 2 + ["status --json", "repo --json", "promote status --json"]
+    assert "running build aaaaaaa is the promoted one" in lines
+    ao = _ao(tmp_path, plan={"service": ["b" * 40 and f"build:{'b' * 40}"]})
+    code, lines = _run(tmp_path, port, capsys, sha=SHA, ao=ao)
+    assert code == 1 and lines[-1] == "smoke failed: running build bbbbbbb is not the promoted aaaaaaa"  # at once
+
+
+def test_a_build_read_that_does_not_answer_unanswered_before_too_cannot_judge_and_never_passes(tmp_path, stub, capsys):
+    port, _, seen = stub
+    _before(tmp_path, ao={"ao service status --json": None})
+    ao = _ao(tmp_path, plan={"service": ["hang", "hang"]})
+    code, lines = _run(tmp_path, port, capsys, sha=SHA, frm=FROM, ao=ao, ao_bound=0.3)
+    assert code == sm.NO_VERDICT
+    read = "ao service status --json: no answer within 0.3 s, twice"
+    want = f"smoke could not judge: running build unknown — {read} — {LOAD}"
+    assert lines[-1] == want
+    assert seen == []  # before any page
+    # answered before the install, or no reading of it: it fails, naming the running build unknown
+    for reading, at in (
+        ({"ao service status --json": 0.4}, "0.4 s before the install"),
+        ({}, "no reading before the install"),
+    ):
+        _before(tmp_path, ao=reading)
+        ao = _ao(tmp_path, plan={"service": ["hang", "hang"]})
+        code, lines = _run(tmp_path, port, capsys, sha=SHA, frm=FROM, ao=ao, ao_bound=0.3)
+        assert code == 1
+        assert lines[-1] == (f"smoke failed: running build unknown — {read}; {at} — {LOAD}")
+
+
+def test_an_ao_read_slow_once_passes_and_slow_twice_is_judged_as_a_page_is(tmp_path, stub, capsys):
+    port, _, _ = stub
+    code, lines = _run(tmp_path, port, capsys, ao=_ao(tmp_path, plan={"repo": ["hang"]}), ao_bound=0.3)
+    assert code == 0 and any(t.startswith("ao repo --json slow once: answered in") for t in lines[-1].split("; "))
+    _before(tmp_path, ao={"ao repo --json": None})
+    ao = _ao(tmp_path, plan={"repo": ["hang", "hang"]})
+    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=0.3, frm=FROM)
+    assert code == 0
+    assert f"ao repo --json slow, as before the install (no answer within 0.3 s) — {LOAD}" in lines[-1].split("; ")
+
+
+def test_ao_exiting_3_twice_with_both_units_active_fails_and_with_the_agent_stopped_by_hand_cannot_judge(
+    tmp_path, stub, capsys
+):
+    port, _, _ = stub
+    ao = _ao(tmp_path, plan={"status": ["down", "down"]})
+    code, lines = _run(tmp_path, port, capsys, ao=ao)
+    assert code == 1
+    assert lines[-1] == f"smoke failed: ao status --json exited 3: the host agent is not answering, twice — {LOAD}"
+    ao = _ao(tmp_path, plan={"status": ["down", "down"]})
+    stopped = _systemctl(tmp_path, agent={"ActiveState": "inactive", "Result": "success"})
+    code, lines = _run(tmp_path, port, capsys, ao=ao, systemctl=stopped)
+    assert code == sm.NO_VERDICT and lines[-1] == "smoke could not judge: the host agent was stopped by hand"
+    # exit 3 once is retried, and its answer passes
+    code, lines = _run(tmp_path, port, capsys, ao=_ao(tmp_path, plan={"status": ["down"]}))
+    assert code == 0
+
+
+def test_the_uis_port_unanswered_with_the_ui_stopped_by_hand_cannot_judge(tmp_path, capsys):
+    stopped = _systemctl(tmp_path, ui={"ActiveState": "inactive", "Result": "success"})
+    code, lines = _run(tmp_path, sm_free_port(), capsys, wait_bound=0, systemctl=stopped)
+    assert code == sm.NO_VERDICT and lines[-1] == "smoke could not judge: the UI was stopped by hand"
+    code, lines = _run(tmp_path, sm_free_port(), capsys, wait_bound=0)  # both active: the build's
+    assert code == 1 and lines[-1].startswith("smoke failed: the UI did not answer on") and lines[-1].endswith(LOAD)
+
+
+@pytest.mark.parametrize(
+    ("agent", "said"),
+    [
+        (
+            {"LoadState": "not-found", "ActiveState": "inactive", "Result": "success"},
+            "the host agent is not loaded (not-found)",
+        ),
+        ({"ActiveState": "failed", "Result": "exit-code"}, "the host agent failed (Result=exit-code)"),
+        ({"ActiveState": "activating", "Result": "exit-code"}, "the host agent is restarting (activating)"),
+        (
+            {"ActiveState": "failed", "Result": "oom-kill"},
+            "the host agent was killed out of memory (Result=oom-kill, failed)",
+        ),
+    ],
+)
+def test_a_unit_down_by_itself_fails_naming_its_state(tmp_path, stub, capsys, agent, said):
+    port, b, _ = stub
+    b["/queue"] = 500
+    code, lines = _run(tmp_path, port, capsys, systemctl=_systemctl(tmp_path, agent=agent))
+    assert code == 1 and lines[-1] == f"smoke failed: Queue /queue: status 500 — {said}"
+    # a slow page told as before the install fails too where a unit is down by itself
+    b["/queue"] = [0.8, 0.8]
+    _before(tmp_path, loads={"/queue": None})
+    code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM, systemctl=_systemctl(tmp_path, agent=agent))
+    assert (
+        code == 1
+        and lines[-1].startswith("smoke failed: Queue /queue slow, as before the install")
+        and said in lines[-1]
+    )
+
+
+def test_unreadable_and_hanging_units_change_no_verdict(tmp_path, stub, capsys):
+    port, b, _ = stub
+    b["/queue"] = 500
+    nobus = _systemctl(tmp_path, how="nobus")
+    code, lines = _run(tmp_path, port, capsys, systemctl=nobus)
+    bus = "systemctl exited 1: Failed to connect to bus: No medium found"
+    want = f"smoke failed: Queue /queue: status 500 — units not read: {bus}"
+    assert code == 1 and lines[-1] == want
+    code, lines = _run(tmp_path, port, capsys, systemctl=str(tmp_path / "no-systemctl"))
+    assert code == 1 and lines[-1].startswith("smoke failed: Queue /queue: status 500 — units not read: no systemctl")
+    # a slow page told as before stays told, and a call with no answer is the last one made
+    b["/queue"] = [0.8, 0.8]
+    b["/settings"] = [0.8, 0.8]
+    _before(tmp_path, loads={"/queue": None, "/settings": None})
+    hang = _systemctl(tmp_path, how="hang")
+    code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM, systemctl=hang, units_bound=0.2)
+    assert code == 0, lines[-1]
+    told = [t for t in lines[-1].split("; ") if "as before the install" in t]
+    said = "units not read: no answer within 0.2 s — host: load 14.2 on 4 CPUs, swap 3.0 GB used"  # no agent memory
+    assert told == [
+        f"Queue /queue slow, as before the install (no answer within 0.5 s) — {said}",
+        f"Settings /settings slow, as before the install (no answer within 0.5 s) — {said}",
+    ]
+    assert len((tmp_path / "sysd" / "log").read_text().splitlines()) == 1
+
+
+def test_the_hosts_load_drops_each_part_it_cannot_read(tmp_path):
+    proc = _proc(tmp_path)
+    units = {"shiftlead-agent.service": {"MemoryCurrent": str(2**30), "MemoryMax": "infinity"}}
+    assert sm.host_load(proc, 4, units) == "host: load 14.2 on 4 CPUs, swap 3.0 GB used"
+    assert sm.host_load(tmp_path / "none", None, None) == ""
+    assert sm.host_load(tmp_path / "none", 2, {"shiftlead-agent.service": AGENT_MEM}) == "host: agent 7.9 of 8 GB"
+
+
+def test_a_deadline_after_an_excused_page_cannot_judge(tmp_path, stub, capsys):
+    port, b, _ = stub
+    b["/"] = [1.6, 1.6]  # its load and its retry slow, told as before; its judged load would end past the deadline
+    _before(tmp_path, loads={"/": None})
+    code, lines = _run(tmp_path, port, capsys, bound=1.0, frm=FROM, deadline=3.0)
+    assert code == sm.NO_VERDICT
+    assert lines[-1].startswith(
+        "smoke could not judge: not reached by the deadline: Sessions, Inbox, Queue, Repo, Settings"
+    )
+    assert lines[-1].endswith(f"ao promote status --json, ao service status --json — {LOAD}")
+    assert f"told: Sessions / slow, as before the install (no answer within 1 s) — {LOAD}" in lines
+
+
+def test_a_deadline_after_loads_that_passed_on_their_retry_cannot_judge(tmp_path, stub, capsys):
+    port, b, _ = stub
+    b["/"] = [1.6, 0.8]  # slow, then answered on its retry; the judged load would end past the deadline
+    code, lines = _run(tmp_path, port, capsys, bound=1.0, deadline=2.8)
+    assert code == sm.NO_VERDICT and lines[-1].startswith(
+        "smoke could not judge: not reached by the deadline: Sessions,"
+    )
+    assert any(ln.startswith("told: Sessions / slow once: answered in") for ln in lines)
+
+
+def test_a_deadline_after_only_excused_reads_cannot_judge(tmp_path, stub, capsys):
+    port, _, _ = stub
+    _before(tmp_path, ao={"ao status --json": None})
+    ao = _ao(tmp_path, plan={"status": ["hang", "hang"]})
+    code, lines = _run(tmp_path, port, capsys, frm=FROM, ao=ao, ao_bound=1.0, deadline=2.9, bound=0.1)
+    assert code == sm.NO_VERDICT
+    assert lines[-1] == (
+        "smoke could not judge: not reached by the deadline: ao repo --json, ao promote status --json, "
+        f"ao service status --json — {LOAD}"
+    )
+    assert any(ln.startswith("told: ao status --json slow, as before the install") for ln in lines)
+
+
+def test_a_retry_the_deadline_leaves_no_room_for_is_unreached(tmp_path, stub, capsys):
+    port, b, _ = stub
+    b["/"] = [1.6]  # its first load fits; its retry, 1.05 s on from the bound at the earliest, does not
+    code, lines = _run(tmp_path, port, capsys, bound=1.0, deadline=2.0)
+    assert code == sm.NO_VERDICT and "not reached by the deadline: Sessions (its retry), Inbox, Queue," in lines[-1]
+
+
+def _sleepy_venv(tmp_path: Path, rows: list[dict], sleep: float) -> Path:
+    """A smoke venv whose browser half reports `rows`, then hangs."""
+    v = tmp_path / "venv"
+    (v / "bin").mkdir(parents=True)
+    py = v / "bin" / "python"
+    out = "".join(f"echo '{json.dumps(r)}'\n" for r in rows)
+    py.write_text(f'#!/bin/sh\n[ "$2" = "--browser" ] || exit 9\n{out}exec sleep {sleep}\n')
+    py.chmod(0o755)
+    return v
+
+
+def test_a_browser_half_cut_short_by_the_deadline_keeps_its_script_error_and_leaves_the_rest_unreached(
+    tmp_path, stub, capsys
+):
+    port, _, _ = stub
+    bad = [{"page": "Sessions", "route": "/", "error": "script error: TypeError: x", "dom": [], "slow": False}]
+    code, lines = _run(
+        tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "a", bad, 30), deadline=3.0, bound=0.5, ao_bound=0.3
+    )
+    assert code == 1 and lines[-1] == "smoke failed: Sessions /: script error: TypeError: x"
+    ok = [{"page": "Sessions", "route": "/", "error": None, "dom": [100, 90], "slow": False}]
+    code, lines = _run(
+        tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "b", ok, 30), deadline=3.0, bound=0.5, ao_bound=0.3
+    )
+    assert code == sm.NO_VERDICT
+    assert lines[-1] == (
+        "smoke could not judge: not reached by the deadline: the browser half's Inbox, the browser half's Queue, "
+        f"the browser half's Repo, the browser half's Settings — {LOAD}"
+    )
+
+
+def test_a_browser_half_outlasting_its_uncut_timeout_fails(tmp_path, stub, capsys, monkeypatch):
+    port, _, _ = stub
+    monkeypatch.setattr(sm, "BROWSER_SLACK", 0.0)  # uncut: 5 × (3 × 0.1 + 0.05) = 1.75 s
+    code, lines = _run(tmp_path, port, capsys, venv=_sleepy_venv(tmp_path, [], 30), bound=0.1)
+    assert code == 1 and lines[-1].startswith("smoke failed: the browser half did not finish")
+
+
+def test_a_browser_load_that_never_fires_is_judged_against_the_routes_http_reading(tmp_path, stub, capsys):
+    port, _, _ = stub
+    slow = [
+        {"page": "Queue", "route": "/queue", "error": "load never fired within 20 s, twice: T", "dom": [], "slow": True}
+    ]
+    _before(tmp_path, loads={"/queue": None})
+    code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / "a", slow), frm=FROM)
+    assert code == 0
+    assert f"Queue /queue slow, as before the install (its load did not fire within 20 s) — {LOAD}" in lines[-1].split(
+        "; "
+    )
+    _before(tmp_path, loads={"/queue": 2.0})
+    code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / "b", slow), frm=FROM)
+    assert code == 1 and lines[-1] == (
+        f"smoke failed: Queue /queue: its load did not fire within 20 s, twice; 2.0 s before the install — {LOAD}"
+    )
+    fired = [{"page": "Queue", "route": "/queue", "error": None, "dom": [1, 1], "slow": False, "retry": 4.2}]
+    code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / "c", fired))
+    assert code == 0 and "Queue /queue slow once: its load fired in 4.2 s on its retry" in lines[-1].split("; ")
+
+
+def test_before_writes_the_reading_and_a_refused_port_leaves_its_pages_out(tmp_path, stub, capsys):
+    port, b, _ = stub
+    b["/queue"] = 0.8
+    out = tmp_path / "r.json"
+    ao = _ao(tmp_path, plan={"repo": ["hang"], "promote": ["fail"]})
+    assert sm.before(unit=_unit(tmp_path, port), ao=ao, frm=FROM, sha=SHA, out=out, bound=0.5, ao_bound=0.3) == 0
+    r = json.loads(out.read_text())
+    assert r["from"] == FROM and set(r) == {"from", "at", "loads", "ao"}
+    assert r["loads"]["/queue"] is None and isinstance(r["loads"]["/"], float) and len(r["loads"]) == 5
+    assert r["ao"]["ao repo --json"] is None and "ao promote status --json" not in r["ao"]  # failed another way: out
+    assert isinstance(r["ao"]["ao status --json"], float)
+    assert (tmp_path / "ao.log").read_text().splitlines() == [
+        "status --json",
+        "repo --json",
+        "promote status --json",
+        "service status --json",
+    ]
+    # a refused port: no reading of any page, so a slow page then fails
+    dead = tmp_path / "dead"
+    dead.mkdir()
+    assert sm.before(unit=_unit(dead, sm_free_port()), ao=_ao(dead), frm=FROM, sha=SHA, out=out, bound=0.5) == 0
+    assert json.loads(out.read_text())["loads"] == {}
+    b["/queue"] = [0.8, 0.8]
+    code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM, before_file=out)
+    assert code == 1 and "no reading before the install" in lines[-1]
+
+
+def test_before_reads_nothing_where_from_is_empty_or_the_commit_itself_and_always_exits_0(tmp_path, capsys):
+    out = tmp_path / "r.json"
+    for frm in (None, "", SHA):
+        assert sm.before(unit=tmp_path / "u", ao="/nonexistent", frm=frm, sha=SHA, out=out) == 0
+        assert not out.exists()
+    unit = _unit(tmp_path, sm_free_port())  # never the live UI's port
+    assert sm.before(unit=unit, ao="/nonexistent", frm=FROM, sha=SHA, out=tmp_path / "no" / "dir.json", bound=0.5) == 0
+    assert capsys.readouterr().out.strip().splitlines()[-1].startswith("no reading before the install:")
+
+
+def test_the_run_takes_the_reading_before_the_install_and_git_ignores_it(monkeypatch, tmp_path):
+    import yaml
+
+    root = SCRIPT.parent.parent
+    run = yaml.safe_load((root / ".shiftlead.yml").read_text())["promote"]["run"]
+    first, _, rest = run.partition("; ")
+    first, _, rest = rest.partition("; ")  # past `V=…`
+    assert first == '"$V/python" scripts/smoke.py --before' and rest.startswith('"$V/pip" install')
+    assert ".smoke-before.json" in (root / ".gitignore").read_text().splitlines()
+    got: dict = {}
+    monkeypatch.setattr(sm, "before", lambda **kw: got.update(kw) or 0)
+    monkeypatch.setenv("SHIFTLEAD_PROMOTE_FROM", FROM)
+    monkeypatch.setenv("SHIFTLEAD_PROMOTE_SHA", SHA)
+    assert sm.main(["--before"]) == 0 and got == {"frm": FROM, "sha": SHA}

@@ -42,7 +42,7 @@ from typing import Any, Literal, NamedTuple
 from sessionorc import board, held, ledger, ledgerboard, work, workorders
 from sessionorc.agent_common import OPEN_TOOL_CEILING, _parse, shells_live, subagents_live
 from sessionorc.mail import LEASE_TTL
-from sessionorc.models import Session
+from sessionorc.models import Session, normalize_ref
 from shiftlead.flow3 import key_of
 from shiftlead.stage_acts import Holder, Reading
 from shiftlead.stage_work import EntryWork, entry_work
@@ -311,17 +311,50 @@ def _instant(value: str | None) -> datetime | None:
     return at.replace(tzinfo=UTC) if at is not None and at.tzinfo is None else at
 
 
+def _same_ref(about: str | None, tid: str) -> bool:
+    """Whether a message's `about` names `tid`, both read as `normalize_ref` writes a claim's reference."""
+    try:
+        return bool(about) and normalize_ref(str(about)) == normalize_ref(tid)
+    except ValueError:
+        return False
+
+
+def _own_question(s: Session, tid: str) -> tuple[bool, datetime | None]:
+    """The holder's own questions about `tid` (design §4.9c *Lost*: a question of its own holds the lease, TD-2898):
+    whether an `ask` or `steer` in its outbox about `tid` is open, and the newest instant one of them closed — its
+    `expired_at` where an `ask` expired at its bound, else its `closed_at` (an answer, a Go with it, a withdrawal, a
+    `steer`'s lapse, which writes no `expired_at`)."""
+    is_open, closed = False, None
+    for e in s.outbox:
+        if e.kind not in ("ask", "steer") or not _same_ref(e.about, tid):
+            continue
+        if e.open:
+            is_open = True
+        elif (at := _instant(e.closed_at or e.expired_at)) is not None and (closed is None or at > closed):
+            closed = at
+    return is_open, closed
+
+
 def _lapsed(s: Session, tid: str, now: datetime) -> bool:
-    """Whether the session's claim on `tid` ran out unrenewed. A derived claim holds no clock, as `_lease` reads it."""
+    """Whether the session's claim on `tid` ran out unrenewed. A derived claim holds no clock, as `_lease` reads it.
+    Its own open question about `tid` holds the lease, and that question's close counts as one more claim instant
+    (design §4.9c *Lost*, TD-2898)."""
     claims = [p for p in s.progress if p.ref == tid and p.status == "claimed"]
     if not claims or any(p.source != "declared" for p in claims):
         return False
-    return not any((at := _instant(p.at)) is not None and now - at < LEASE_TTL for p in claims)
+    is_open, closed = _own_question(s, tid)
+    if is_open:
+        return False
+    instants = [at for p in claims if (at := _instant(p.at)) is not None] + ([closed] if closed else [])
+    return not any(now - at < LEASE_TTL for at in instants)
 
 
-def _idle_for(s: Session, now: datetime) -> timedelta:
-    """How long since the session last took a turn or did work; never negative, since a node's clock may run ahead."""
+def _idle_for(s: Session, tid: str, now: datetime) -> timedelta:
+    """How long since the session last took a turn or did work, or its own question about `tid` closed (design §4.9c
+    *Lost*: the close counts as a turn for silent, TD-2898); never negative, since a node's clock may run ahead."""
     seen = [at for v in (s.work_at, s.turn_at, s.created) if (at := _instant(v)) is not None]
+    if (closed := _own_question(s, tid)[1]) is not None:
+        seen.append(closed)
     return max(now - max(seen), timedelta(0)) if seen else timedelta(0)
 
 
@@ -342,7 +375,7 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
         held=bool(s.suspended or s.moving) or (not ended and live_hold),  # a move's mark: neither lost nor silent
         stopped=ended and work._how_stopped(s) is not None,
         person=not ended and not s.unattended,
-        idle_for=_idle_for(s, now),
+        idle_for=_idle_for(s, tid, now),
         waiting=open_ask or busy or any(p.kind != "permission" for p in open_prompts),
         permission=permission,
         never_took=_never_took(s),

@@ -190,3 +190,115 @@ def test_the_inbox_row_and_the_reply_route_for_an_orphaned_question(subprocess_a
         assert out.startswith("written on the board · left in asker's mailbox for its next run\ncommitted ")
     finally:
         (home / "hosts.yml").unlink()
+
+
+# -- a build stage's look (§4.10 *A build stage's look is read by a job*, TD-2562) --------------------------------
+
+SHOT = ["docs/mockups/reviews/row.png"]
+
+
+def build_look(mid="m-9", kind="ask", **kw):
+    return orphan(mid, kind, shots=SHOT, orphaned={"build": True}, **kw)
+
+
+@pytest.mark.unit
+def test_a_build_looks_row_names_no_holder_and_its_go_with_it_confirms_by_its_default():
+    """§4.5a *Inbox row: orphaned question*: a build stage's look's standing names no holder; its steer's clock
+    reads *then its default stands*; **Go with it**'s confirm is by its default's label; every orphaned row's
+    standing hover reads *where your answer goes (design §4.10)*, and another row's confirm is as before."""
+    fleet = [rec("ao-a", "review-td-149", "working", claim("TD-149"))]
+    ask = build_look()
+    st = mail.orphan_standing(ask, fleet, NOW)
+    assert st["holders"] == [] and st["build"] is True
+    assert st["text"] == (
+        "its session has ended: Works closes it, and any other answer goes on agentorc's board, where a session "
+        "picks it up"
+    )
+    works = build_look("m-10", "steer", default="Works", bound=iso(NOW + timedelta(minutes=21)))
+    other = build_look("m-11", "steer", default="Not right: too dark.", bound=None)
+    plain = orphan("m-12", "steer", default="drop it", bound=None)
+    for e in (ask, works, other, plain):
+        e["standing"] = mail.orphan_standing(e, fleet, NOW)
+    works["left"] = "21m"
+    html = rows("steering", [works])
+    assert "21m left, then its default stands" in html and 'data-then="then its default stands"' in html
+    assert 'data-confirm="Go with it? Works closes it: nothing is written and nobody is told."' in html
+    html = rows("needs", [other, plain, ask])
+    assert 'data-confirm="Go with it? Its default is written on the board, where a session picks it up."' in html
+    assert (
+        'data-confirm="Go with it? Its default is written on the board as your answer, and sent to whoever holds '
+        'TD-149."' in html
+    )
+    assert html.count('title="where your answer goes (design §4.10)"') == 3
+
+
+@pytest.mark.unit
+def test_an_orphaned_look_ask_draws_send_to_reviewer_with_a_switched_teams_tech_lead():
+    """TD-2562: an orphaned look that is an `ask` draws **Send to reviewer**, its seat read for the team its stamp
+    names; a switched team names no techlead in `org.yml`, so the seat is its built-in tech lead from the records the
+    page holds (`techlead-<team>`), never a superseded one; a team with neither draws none."""
+    from types import SimpleNamespace
+
+    from shiftlead.ui.inbox import look_review, look_seat
+
+    org = SimpleNamespace(teams={"ao-grind": SimpleNamespace(techlead=None, host="")})
+    fleet = [
+        {"id": "ao-old", "name": "techlead-ao-grind", "builtin": "techlead", "team": "ao-grind", "superseded_by": "x"},
+        {"id": "ao-tl", "name": "techlead-ao-grind", "builtin": "techlead", "team": "ao-grind"},
+        {"id": "ao-other", "name": "techlead-other", "builtin": "techlead", "team": "other"},
+    ]
+    assert look_seat(org, "ao-grind", fleet, "kmaster") == ("ao-tl", "techlead-ao-grind")
+    assert look_seat(org, "nobody", fleet[:1], "kmaster") == ("", "")
+    assert look_seat(org, "", fleet, "kmaster") == ("", "")
+    e = build_look()
+    e["standing"] = mail.orphan_standing(e, [], NOW)
+    look_review(e, *look_seat(org, e["orphaned"]["team"], fleet, "kmaster"), {})
+    assert e["review_seat"] == "ao-tl"
+    e["team"] = "ao-grind"
+    html = rows("needs", [e])
+    assert 'data-act="hand_look"' in html and "Send to reviewer" in html and 'data-name="techlead-ao-grind"' in html
+    steer = build_look("m-13", "steer", default="Works")
+    look_review(steer, "ao-tl", "techlead-ao-grind", {})
+    assert "review_seat" not in steer  # a steer is not handed (as on any look)
+
+
+@pytest.mark.unit
+def test_an_orphaned_look_on_a_card_has_send_to_reviewer_behind_its_dots():
+    """TD-2562 (§4.5a *Inbox row: orphaned question*, **Send to reviewer** *as on any look*): on the Queue and a card's
+    page the orphaned look `ask` is drawn whole, its answer bar's ⋯ holding Delete and Send to reviewer, as the
+    ordinary `ask`'s does; one with no seat holds Delete alone."""
+    import re
+
+    from test_queue_item_shape import card
+
+    def dots(html):
+        return re.findall(r'class="qdotsbtn"[^>]*aria-label="the team\'s controls: ([^"]*)"', html)
+
+    e = build_look(answers=["Works", "Not right: <what>"])
+    e["standing"] = mail.orphan_standing(e, [], NOW)
+    bare = card(e, "decide")
+    assert dots(bare) == ["Delete"] and 'data-act="hand_look"' not in bare
+    html = card({**e, "review_seat": "ao-tl", "review_name": "techlead-ao-grind", "team": "ao-grind"}, "decide")
+    assert dots(html) == ["Delete, Send to reviewer"]
+    menu = html.split('class="qdotsbtn"', 1)[1]
+    assert 'role="menuitem" type="button" data-act="hand_look"' in menu and 'data-name="techlead-ao-grind"' in menu
+
+
+@pytest.mark.unit
+def test_a_live_checks_orphaned_look_keeps_the_open_lines_standing():
+    """TD-2562 (§4.10 *A live check's look keeps the road above*): a build stage's look whose entry the person inbox's
+    read marks `live_check` names its holders and the board as any orphaned row does, and its steer's clock and
+    **Go with it**'s confirm are the open line's, never *Works closes it* or *then its default stands*."""
+    fleet = [rec("ao-a", "grinder-ao-2", "working", claim("TD-149"))]
+    e = build_look("m-20", "steer", default="Works", bound=iso(NOW + timedelta(minutes=21)))
+    e["orphaned"] = {**e["orphaned"], "live_check": True}
+    st = mail.orphan_standing(e, fleet, NOW)
+    assert "build" not in st and st["holders"] == [{"id": "ao-a", "name": "grinder-ao-2"}]
+    assert st["text"] == (
+        "its session was closed — grinder-ao-2 holds TD-149: your answer reaches it, and agentorc's board"
+    )
+    e["standing"], e["left"] = st, "21m"
+    html = rows("steering", [e])
+    assert "21m left, then it waits on you" in html and "then its default stands" not in html
+    assert "Works closes it" not in html
+    assert 'data-confirm="Go with it? Its default is written on the board as your answer, and sent to whoever' in html

@@ -2105,6 +2105,34 @@ def test_the_nightly_tarball_holds_the_store_and_the_orgs_files_and_nothing_else
     assert not list((home / "backups").glob(".*.part"))
 
 
+def test_the_nightly_tarball_holds_what_the_person_wrote_at_the_home(tmp_path, monkeypatch):
+    """§4.4a *When the home is lost* (TD-2865): the org's flows, roles and briefs, the roster, the switch-over's
+    answers and the home's `host` record go in, each under its home-relative path; a symlink under `briefs/`, a
+    node's `env` and the rest of `switch-over/` stay out."""
+    import tarfile
+
+    from sessionorc.agent import backup_store
+
+    home = tmp_path / "h"
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    for rel, text in {
+        "flows/hunt/flow.yml": "stages: []", "flows/hunt/hunt.md": "hunt", "roles/hunter/role.yml": "kind: member",
+        "briefs/grind.md": "---\nkind: build\n---\ngrind", "repos.txt": "/src/a\n",
+        "switch-over/answers.yml": "teams: {}", "host.json": '{"teams": {"ao": {"started": {}}}}',
+        "nodes/cm/env": "GH_TOKEN=secret", "switch-over/journal.json": "{}", "switch-over/before/org.yml": "a: 1",
+        "outside.md": "not the home's brief",
+    }.items():  # fmt: skip
+        (home / rel).parent.mkdir(parents=True, exist_ok=True)
+        (home / rel).write_text(text)
+    (home / "briefs" / "linked.md").symlink_to(home / "outside.md")
+    with tarfile.open(backup_store("2026-12-05")) as tar:
+        names = set(tar.getnames())
+    assert names == {
+        "flows/hunt/flow.yml", "flows/hunt/hunt.md", "roles/hunter/role.yml", "briefs/grind.md", "repos.txt",
+        "switch-over/answers.yml", "host.json",
+    }  # fmt: skip
+
+
 async def test_the_homes_tick_takes_the_tarball_and_a_nodes_does_not(agent):
     from datetime import datetime
 
@@ -2711,3 +2739,86 @@ async def test_a_looks_shot_read_carries_its_branch_to_the_node_and_cleans_and_r
             monkeypatch.setattr(shots, "reading", lambda *a, **k: {"exists": False})
             got = await person.call("host_shot", host="laptop", repo="proj", name="a.png")
             assert (got["at"], got["from"], got["exists"]) == (None, "", False), "no `default` for a miss"
+
+
+# -- a node's record is a gone asker on the home (§4.10, TD-2562) ---------------------------------------------------
+
+
+def _q(mid: str, asker: str, about: str | None = "TD-1", **kw):
+    """An open question in the home's person inbox from `asker` (an address)."""
+    from sessionorc.models import MailEntry
+
+    return MailEntry(id=mid, from_=asker, to=["person"], at="2026-12-05T00:00:00Z", kind="ask", text="?", about=about,
+                     **kw)  # fmt: skip
+
+
+def _held(agent, mid: str):
+    return next(e for e in agent.person_inbox if e.id == mid)
+
+
+async def test_a_node_record_closed_by_its_report_orphans_its_questions_on_the_home(agent):
+    """TD-2562: a report after which the home's copy of a node's record reads `closed` orphans that record's open
+    questions about a reference (`how: closed`, its node's `host`), a build stage's look stamped `build: true`, and
+    closes one with no reference `asker_gone`; a home session's questions under the same bare id are its own and
+    stay open; an owed outcome of the node's record stays owed; the forget a day later keeps the first stamp."""
+    agent._take_records("laptop", [record(stage="build", lane=["TD-001"], team="t")], whole=True)
+    answered = _q("m-4", "ao-x-w@laptop", closed_at="2026-12-05T00:01:00Z", closed_reason="replied")
+    agent.person_inbox[:] = [
+        _q("m-1", "ao-x-w@laptop", shots=["docs/mockups/reviews/row.png"]),
+        _q("m-2", "ao-x-w@laptop", about=None),
+        _q("m-3", "ao-x-w"),  # a home session of the same bare id
+        _q("m-5", "ao-x-w", about=None),
+        answered,
+    ]
+    assert answered.owes
+    agent._take_records("laptop", [record(state="closed", stage="build", lane=["TD-001"])], whole=False)
+    o = _held(agent, "m-1").orphaned
+    assert (o["how"], o["host"], o["ref"], o["build"], o["team"]) == ("closed", "laptop", "TD-001", True, "t")
+    assert _held(agent, "m-2").closed_reason == "asker_gone"
+    for mid in ("m-3", "m-5"):
+        assert _held(agent, mid).open and not _held(agent, mid).orphaned
+    assert _held(agent, "m-4").owes and _held(agent, "m-4").outcome is None
+    first = dict(o)
+    agent._take_records("laptop", [record("ao-x-other")], whole=True)  # the snapshot omits it: forgotten
+    assert _held(agent, "m-1").orphaned == first
+    assert _held(agent, "m-3").open and not _held(agent, "m-3").orphaned
+
+
+@pytest.mark.parametrize("how", ["omitted", "gone", "adopted-closed"])
+async def test_a_node_record_forgotten_or_adopted_closed_orphans_its_questions(agent, how):
+    """TD-2562: a snapshot that omits a node's record and the node's `gone` orphan its questions `how: forgotten`; a
+    record the home first sees already closed orphans them `how: closed`. None is a build stage's: no `build`."""
+    if how != "adopted-closed":
+        agent._take_records("laptop", [record()], whole=True)
+    agent.person_inbox[:] = [_q("m-1", "ao-x-w@laptop"), _q("m-3", "ao-x-w")]
+    if how == "omitted":
+        agent._take_records("laptop", [], whole=True)
+    elif how == "gone":
+        agent._forget_remote("laptop", "ao-x-w")
+    else:
+        agent._take_records("laptop", [record(state="closed")], whole=False)
+    o = _held(agent, "m-1").orphaned
+    assert o["how"] == ("closed" if how == "adopted-closed" else "forgotten") and o["host"] == "laptop"
+    assert "build" not in o
+    assert _held(agent, "m-3").open and not _held(agent, "m-3").orphaned
+
+
+async def test_a_superseded_node_record_keeps_its_questions_and_a_closed_successor_orphans_them(agent):
+    """TD-2562: a node record a resume continued in the same report is no gone asker — its question moves to the
+    successor with its mail, open and unorphaned, while that successor is live; a successor that arrives already
+    closed orphans the questions moved to it under its own name."""
+    old = record("ao-x-w", state="exited")
+    agent._take_records("laptop", [old], whole=True)
+    agent.person_inbox[:] = [_q("m-1", "ao-x-w@laptop")]
+    new = record("ao-x-w2", name="w2", supersedes=[{"id": "ao-x-w", "mail": True, "at": "2026-12-05T00:00:00Z"}])
+    agent._take_records("laptop", [{**old, "state": "closed"}, new], whole=False)
+    e = _held(agent, "m-1")
+    assert e.open and not e.orphaned and e.from_ == "ao-x-w2@laptop"
+
+    agent._take_records("laptop", [record("ao-y-w", name="y", state="exited")], whole=False)
+    agent.person_inbox.append(_q("m-2", "ao-y-w@laptop"))
+    gone = record("ao-y-w2", name="y2", state="closed",
+                  supersedes=[{"id": "ao-y-w", "mail": True, "at": "2026-12-05T00:00:00Z"}])  # fmt: skip
+    agent._take_records("laptop", [gone], whole=False)
+    e = _held(agent, "m-2")
+    assert e.from_ == "ao-y-w2@laptop" and e.orphaned["name"] == "y2" and e.orphaned["host"] == "laptop"

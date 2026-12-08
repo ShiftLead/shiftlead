@@ -373,6 +373,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     live_look,  # noqa: F401
     look_pair,  # noqa: F401
     look_review,  # noqa: F401
+    look_seat,
     look_shots,  # noqa: F401
     memory_low_rows,
     needs_person,  # noqa: F401
@@ -1978,10 +1979,13 @@ class Readings:
                     e.get("shots_ref") or "",
                 )
                 # §4.5a **Send to reviewer** (TD-292 slice 4b): the seat is the sender's team's
-                # techlead as this page reads it from `org.yml`; a look already with one reads so
-                t = (await self.defs()).teams.get(str(e.get("team") or ""))
-                seat = teams.seat_id(await self.defs(), t, t.host or here, here) if t is not None else ""
-                look_review(e, seat, t.techlead.name if seat and t and t.techlead else "", handed_by)
+                # techlead (`look_seat`); a look already with one reads so. An orphaned look's team is its
+                # stamp's (TD-2562), since its asker is gone
+                team = str(e.get("team") or (e.get("orphaned") or {}).get("team") or "")
+                seat, seat_name = look_seat(await self.defs(), team, fleet, here)
+                if seat and not e.get("team"):
+                    e["team"] = team  # the press names the team, as on any look
+                look_review(e, seat, seat_name, handed_by)
             if isinstance(lb := e.get("looked_by"), dict) and lb.get("seat"):
                 # the seat's reading names it by the name it is known by, as a sender is (§4.5a)
                 e["looked_by"] = {**lb, "name": names.get(str(lb["seat"]), str(lb["seat"]))}
@@ -6909,7 +6913,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             org = await h.defs()
             t = org.teams.get(team)
             here = host_name()
-            seat = teams.seat_id(org, t, t.host or here, here) if t is not None else ""
+            # a switched team names no techlead in `org.yml`: its built-in one, from the records (TD-2562)
+            fleet = [] if t is not None and t.techlead is not None else await call("list")
+            seat = look_seat(org, team, fleet, here)[0]
             got = await call("inbox_hand", msg=ref, seat=seat)
             return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
         if action == "board":

@@ -220,3 +220,52 @@ def test_the_smoke_reads_through_the_adapters_method_in_its_own_env(tmp_path, mo
     assert cw.smoke_version(object()) == "version unknown", "an adapter without the method"
     seat_run = (ROOT / "scripts" / "seat_run.py").read_text()
     assert "def tool_version" not in seat_run, "seat_run's own read is gone: the method replaces it"
+
+
+async def test_a_launchs_kind_is_kept_on_the_record_and_its_launch_record_and_reads_the_version(
+    agent, tmp_path, versioned
+):
+    """TD-2562 (§4.10 *A build stage's look is read by a job*): a create's `stage` text is the launch's kind, kept as
+    the record's `stage` and in its launch record, and each kind reads its tool's version; an older caller's `True`
+    still reads it and is kept as no kind; a person's session has none. `stage` is an identity field."""
+    from sessionorc.models import IDENTITY
+
+    seen, _ = versioned
+    async with LocalClient() as person:
+        kinds = {}
+        for kind in ("build", "design", "review", "job", "audit", True):
+            name = f"k-{kind}".lower()
+            sid = (await person.call("create", **_params(tmp_path, name, stage=kind)))["id"]
+            kinds[kind] = sid
+            rec = agent.sessions[sid]
+            assert rec.stage == ("" if kind is True else kind) and rec.tool_version == "3.4.5 (stub)"
+            assert agent._read_launch(sid).get("stage") == (None if kind is True else kind)
+        mine = (await person.call("create", **_params(tmp_path, "mine", supervised=False)))["id"]
+    assert agent.sessions[mine].stage == "" and len(seen) == 6
+    assert "stage" in IDENTITY
+
+
+async def test_a_build_session_restarted_keeps_its_kind_and_its_look_is_still_stamped(agent, tmp_path, versioned):
+    """TD-2562: a build stage's session made again from its launch record — the person's Restart — keeps `stage:
+    build`, and its look, orphaned after the replay, is stamped `build: true`."""
+    async with LocalClient() as person:
+        sid = (await person.call("create", **_params(tmp_path, "build-td-1", stage="build", lane=["TD-1"])))["id"]
+        rec = agent.sessions[sid]
+        rec.state, rec.pane, rec.exit_code = "exited", True, 1
+        rec.git = {"branch": "w", "dirty": 0, "unpushed": 0, "upstream": "origin/w"}
+        agent.store.save(rec)
+        was = rec.created
+        got = await person.call("restart", id=sid)
+        again = agent.sessions[sid]
+        assert again.state == "working" and again.previous_run, (got, was)  # made again from its launch record
+        assert again.stage == "build" and again.lane == ["TD-001"]
+        async with LocalClient(caller=sid) as s:
+            q = (
+                await s.call(
+                    "msg", to="person", kind="ask", text="the row?", about="TD-1",
+                    shots=["docs/mockups/reviews/row.png"],
+                )
+            )["entry"]["id"]  # fmt: skip
+        await person.call("close", id=sid)
+        e = [e for e in (await person.call("inbox"))["entries"] if e["id"] == q][0]
+        assert e["orphaned"]["build"] is True

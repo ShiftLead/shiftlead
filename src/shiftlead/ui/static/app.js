@@ -2366,7 +2366,8 @@
       if (action === "wrapup") say("wrap-up sent — it finishes, pushes and reports; you close it when Ready to close passes", true);
       // an orphaned question's answer (§4.10, TD-216): no reply entry — the home wrote it on the board
       // and mailed the holders, and `note` is its sentence, the row's standing as a result
-      const orphanNote = ["reply", "answer", "gowithit"].includes(action) && res.board ? res.note : "";
+      // (a build stage's look answered Works writes no board: `works` says so, TD-2562)
+      const orphanNote = ["reply", "answer", "gowithit"].includes(action) && (res.board || res.works) ? res.note : "";
       if (orphanNote) say(orphanNote, true);
       else if (action === "message" || action === "reply") say(`mailed to ${(res.delivered || []).join(", ")} — lands in the inbox, nothing typed`, true);
       if (action === "answer" && !orphanNote) say(`answered ${(res.delivered || []).join(", ")} — the reply is the answer you pressed`, true);

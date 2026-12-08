@@ -1129,9 +1129,15 @@ class RemoteMixin:
     def _take_records(self, host: str, records: list[Any], *, whole: bool) -> int:
         """A node's snapshot or report (§4.4a): only records whose `host` is the name this link's
         key is bound to; a known one takes the node-owned fields, an unknown one is adopted whole;
-        and a snapshot is the truth about which sessions that host has."""
+        and a snapshot is the truth about which sessions that host has.
+
+        **A node's record is a gone asker on the home** (§4.10, TD-2562): a record whose copy reads `closed` after the
+        report where it did not before — a known one `apply_node` turned closed, or one adopted already closed (a new
+        id, a replacement of its id, a supersession's successor) — has its open questions orphaned, once the whole list
+        is taken, so a record the report's supersession continued (`superseded_by`) is left alone."""
         mine = self.remote.setdefault(host, {})
         seen: set[str] = set()
+        closed_now: list[str] = []
         for raw in records:
             if not isinstance(raw, dict) or not raw.get("id"):
                 continue
@@ -1140,6 +1146,8 @@ class RemoteMixin:
                 continue
             rid = str(raw["id"])
             seen.add(rid)  # listed, whether or not it could be taken: a snapshot forgets only what it omits
+            before = mine.get(rid)
+            was_closed = before is not None and before.state == "closed"
             carried = False  # a supersession taken: the new record holds the mail it carried, so its save syncs
             try:
                 if self._take_supersession(host, mine, rid, raw):
@@ -1161,6 +1169,12 @@ class RemoteMixin:
                 log.warning("link from %s: could not take %s: %s", host, rid, e)
                 continue
             self._remote_store(host).save(mine[rid], sync=carried)
+            if mine[rid].state == "closed" and (mine[rid] is not before or not was_closed):
+                closed_now.append(rid)
+        for rid in closed_now:
+            rec = mine.get(rid)
+            if rec is not None and rec.state == "closed" and not rec.superseded_by:
+                self._asker_gone(rec, self._address(rec), how="closed", keep_debt=True)
         if whole:
             for rid in [r for r in mine if r not in seen]:
                 self._forget_remote(host, rid)
@@ -1202,6 +1216,8 @@ class RemoteMixin:
                 log.warning("link from %s: %s took the name of suspended %s — the mark stands on it", host, rid, old_id)
             if x.get("mail"):
                 self._move_mail(old, new)
+                if old.seat and not new.seat_filled:  # a seat's, as the home's own create carries it (TD-2530)
+                    new.seat_filled = [dict(e) for e in old.seat_filled]
             elif old is held:
                 self._attention_gone(old, "forgotten")
                 self._settle_owed(self._address(old))  # its mail is not carried: nobody left to report (TD-1485)
@@ -1251,6 +1267,12 @@ class RemoteMixin:
                     self._remote_store(host).save(r)
 
     def _forget_remote(self, host: str, rid: str) -> None:
+        """A node's record the home lets go of: a snapshot that omits it, the node's `gone`, a routed act's reply that
+        calls it gone. Its open questions are orphaned first, `how: forgotten` (§4.10 *A node's record is a gone asker
+        on the home*, TD-2562); its owed outcomes are left as they are."""
+        rec = self.remote.get(host, {}).get(rid)
+        if rec is not None:
+            self._asker_gone(rec, self._address(rec), how="forgotten", keep_debt=True)
         if self.remote.get(host, {}).pop(rid, None) is None:
             return
         self._drop_launch(f"{rid}@{host}")

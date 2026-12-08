@@ -221,7 +221,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      stop time has passed — Resume with changes…*), and one whose profile is over its usage line
      (the gate would pause what the press started), read with the reserve the gate reads for that launch record —
      none of a team's for one on a built-in set's list, which only a job's record reaches, a seat being refused
-     before it (*Usage gate*, TD-2544). Every refusal is made before anything is
+     before it (*Usage gate*, TD-2544; *designed, not built*, TD-2624). Every refusal is made before anything is
      touched. A create that fails after the close is told to the person as the press's answer:
      the record stays `closed` with its marks, so the row stands and the press can be made again —
      a run-only record too, since the close a restart makes writes no `run_ended` (§4.9, TD-1149).
@@ -461,7 +461,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      first closes the host's longest-idle extra seat that is idle at the composer, with nothing dirty or
      unpushed, no live subagent or shell, no PR of its own waiting within `SEAT_PR_WAIT`, and no unread mail in its mailbox, then starts. A start **needs the room** when the host's live count is at or
      above `scale.live` as it starts; the eviction runs in the host agent's `create`, which every start goes
-     through (the person's `ao new` and the UI's New session among them), the start itself never refused; an
+     through (the person's `ao new` and the UI's New session among them), a start that does not wait for room never
+     refused (one the home starts on its own waits for room and may be, §4.9 *Room on a host*, TD-2512); an
      extra seat's fill never evicts an extra of its own seat. A
      team that winds down or stops closes its extras with the rest, held for the next run. Its record stays,
      held, with its mailbox. The seat's own record is no extra, and closes and fills as it always has. The fill
@@ -572,7 +573,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   failure earns one, none typed by a session. What is left reads a screen or weighs words: an
   `ask` addressed to the manager, a permission on an unattended member (rare, since an unattended
   launch skips them — the Claude Code adapter's `--dangerously-skip-permissions`, §4.8; a profile's
-  `permission_prompts: ask` or `all` does not, §4.2a, and its prompts go to the person's rules and the director seat
+  `permission_prompts: ask` or `all` does not, on a switched home a flow stage's or audit's `prompts`, §4.2a *On a
+  switched home the word is a flow seat's*, and its prompts go to the person's rules and the director seat
   before a manager, §4.9b *The director seat*), a `stalled?` member, one *idle · open work* after the nudge, and the
   prose of an escalation. So **the manager is a seat on call** unless its definition says
   otherwise (`on_call`, §4.9, whose default is the `manager` role's alone), filled by rule 3's
@@ -2054,8 +2056,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   changes what `run` and `smoke` are and the text of `check` (TD-2314; `check` still runs in the checkout,
   so a `check` naming a repo-relative script runs the checkout's copy of it — this repo's names the live
   venv's path); no `origin/main` yet, or no `.shiftlead.yml` at main's head, is no block
-  (no row, as for a repo without one) — but a block already read stands while main cannot be read (below), and a block that main's head itself cannot use is logged and the
-  repo skipped, as ever. **A main that cannot be read keeps its block** (TD-2354): a pass that reads a
+  (no row, as for a repo without one) — but a block already read stands while main cannot be read (below; *designed, not built*, TD-2363), and a block that main's head itself cannot use is logged and the
+  repo skipped, as ever. **A main that cannot be read keeps its block** (TD-2354; *designed, not built*, TD-2363: today `survey` sets no block where `read_main`
+  answers no `main` and skips the repo, so no `block.json` is written or read, the repo has no row, no standing wait
+  and no note, and a press answers that it has no `promote:` block): a pass that reads a
   block at main's head writes it to `~/.shiftlead/promotes/<repo>/block.json` (`{sha, run, check, smoke}`,
   `sha` the head it was read at, written when any of the four differs from the file, so a new head is a
   write), and one that reads main's head with no block removes the file; a block main's head cannot use
@@ -2206,7 +2210,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   `promote.run` is the person's there by this paragraph, and its own guide says so or not.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
-  never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
+  never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*; *designed, not built*, TD-2363: today an unread main drops the repo from the readings, so no such wait is counted or told), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
   `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
@@ -2452,7 +2456,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   never the page's, since the page may be what broke, and the policy's only after a failed smoke
   (*The smoke* below). A press of one while main cannot be read is refused in `unmet`'s words, *main
   cannot be read: <why>*, before its commit is resolved, since *Which commit* asks `origin/main`
-  (TD-2354).
+  (TD-2354; *designed, not built*, TD-2363: today it is refused, as a plain press is, as having no `promote:` block).
   - **Which commit.** The home fetches, then resolves the commit in the checkout. It is refused when
     it is not hex (a branch, a tag or `HEAD` would be read in the person's checkout, not on main),
     when it names no commit or more than one, when it is **not an ancestor of `origin/main`** (a
@@ -2482,7 +2486,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     how far main is ahead.
   - **What stands in its way.** Precondition (1) is the commit, resolved as above: the checkout's tree
     is not what is installed, so a rollback, as a promote, goes through with a branch checked out there
-    or a change left in it; it asks only that main be read at all (above, TD-2354).
+    or a change left in it; it asks only that main be read at all (above, TD-2354; *designed, not built*, TD-2363).
     (2) is the person's word, as on any press, and the reply says what the checks read on *that*
     commit. Of (3), a run in flight refuses it and **a failure never does**: the rollback clears it
     as it starts, as any press does (*Promote*).
@@ -2674,7 +2678,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
-    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, not built). A load past
+    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, built 2026-12-05 by TD-2919). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
       does not fire within it — is retried, then judged against the old build:
       - It is tried once more after `RETRY_PAUSE` (15 seconds): one retry a page, across its two loads
@@ -2699,7 +2703,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       read beside it and told, never failed: a failed smoke puts back what was live, and a slow page is
       not a broken one, so rolling back a working build over a budget would cost more than the slowness
       (the reach loads are told for the same reason).
-    - **The reading before the install** (`smoke.py --before`, TD-2513, designed, not built) is the
+    - **The reading before the install** (`smoke.py --before`, TD-2513, built by TD-2919) is the
       first step of this repo's `run:`, before its `pip install`, joined by `;` so that nothing it reads
       stops the install. Against the copy still live it loads each page of the smoke's once and makes
       each `ao` read once, under the smoke's bounds, prints a line per load to the run's log as the
@@ -2734,7 +2738,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       (*What the host agent not answering means*, below), a unit stopped by hand making it exit 75, and
       otherwise it fails, both units active with the agent not answering its socket included. Any other
       nonzero exit, and output that is not JSON, fails at once.
-    - **The running build is never excused** (TD-2513, designed, not built). Where `SHIFTLEAD_PROMOTE_SHA`
+    - **The running build is never excused** (TD-2513, built by TD-2919). Where `SHIFTLEAD_PROMOTE_SHA`
       is set, the smoke makes its `ao service status --json` read and the build check (TD-1041) first, once
       the port answers and before any page, so the deadline never leaves it unreached. The read is retried
       as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
@@ -2802,7 +2806,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04 but for the page's memory numbers, TD-2892; the setting and its page by TD-2591). A host runs at most **N** full test suites at a time.
   A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
   repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
-  however it was started (`pytest -n 8` on one file is one). Anything smaller is none. The host agent starts and stops
+  however it was started (`pytest -n 8` on one file is one). Anything smaller is none, and a session runs those
+  one at a time (*A session runs one test run at a time*, below). The host agent starts and stops
   nothing for it: whoever runs a suite takes a slot for it first.
   - **The slots.** `~/.cache/agent-cadence/suites/` (`CADENCE_SUITE_DIR` names another: this repo's pytest controller
     names a temp one to what it runs, after its own take, so a test that starts `precheck.py` never waits in the real
@@ -2879,6 +2884,32 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     inherits it; agent-cadence's precheck does the same for the command it runs (its own entry). Raising needs no
     privilege; a write that fails (another system, no `/proc`) is ignored. Nothing lowers a session's. A worker the
     killer takes fails its run, which is run again; a session it takes loses its conversation.
+  - **A session runs one test run at a time** (TD-2871, designed 2026-12-04, built 2026-12-05 by TD-2931). The slots count a run by its workers, so
+    runs of one to three workers each count as none however many go at once: on 2026-12-04 an audit's mutation run
+    started ten single-worker `pytest -x` runs together, more than two suites' work, and with their worker trees and
+    homes on the `tmpfs` the sessions' unit went from 1.7 GB to 5.6 GB of shmem and the OOM killer ended 25 of its
+    processes. So this repo's pytest controller also takes **the session's run lock** before its run: an exclusive
+    `flock` on `$SHIFTLEAD_SCRATCH/.test-run.lock`, taken in `pytest_sessionstart` before the suite slot (a suite takes
+    both, the lock first), held by the controller's open file until its process ends, so any end frees it, a kill
+    included. It writes `{pid, start, argv}` into the file, the start as the slots read it and the argv cut to 200
+    characters. A second run of the same session waits for it: it looks again every 5 s and says so at once and each
+    minute through the terminal reporter, *waiting for this session's other test run: pid 4242, 3m (pytest -x
+    tests/test_agent_tick.py), 1m so far — a session runs one test run at a time*, the holder read from the file without
+    a lock and named only while its pid and start time are a live process's. The wait counts against the caller's own
+    time limit, as a slot's does. Whatever the run's size, a run of one worker included, it takes the lock when it runs
+    as a session's: `SHIFTLEAD_SESSION` and `SHIFTLEAD_SCRATCH` both set, in the controller (never an xdist worker), not
+    inside a test (`PYTEST_CURRENT_TEST` unset), and not inside a holder (`CADENCE_SUITE_SLOT` naming a live process,
+    which counts the run already). A run in the person's own shell sets neither variable and takes none. A scratch whose
+    lock file cannot be made or locked is one warning line, and the run goes on uncounted, as a slot directory's failure
+    is. The lock keys on the scratch, so a reviewer subagent's run in a review clone waits for its session's own, since
+    a subagent shares the session's scratch. Waiters keep no order and a waiter looks only every 5 s, so it can wait out
+    a loop that starts each run the moment the last ends; a mutation loop leaves 15 s between its runs for that (§4.6).
+    A session that wants two runs at once has none: it runs them one after the other, or as one run of the files of
+    both. **One exception:** a session's own precheck (`precheck.py`) holds a suite slot and its inner pytest takes no
+    lock, so it can run beside the session's one locked run. It stays open because closing it deadlocks: a run holding
+    the lock and waiting for a slot would wait on a precheck holding the slot and waiting for the lock. What escapes the
+    lock is still counted, since each precheck takes one of the host's N slots, so a session runs at most one run the
+    slots do not count, beside prechecks they do.
   - **Not here.** Weights per repo, an order or a priority among waiters, other repos' runs by hand, a limit across
     two users, and the suites of a container with its own home (the contractmatch node), which are counted in its own
     directory and beside the host's. A host with no room for one more session (TD-2512) and who sets the units' memory
@@ -3365,7 +3396,7 @@ teams:
     labels from the node calls made under its key; with none and no profile, a set is refused naming
     the account as one this home has not seen.
   - **A team's reserve priority stays the team's** (below): the one way to make some sessions on an
-    account stop sooner — the team's own, never a session on a built-in set's list.
+    account stop sooner — the team's own, never a session on a built-in set's list (*designed, not built*, TD-2624).
   - **The migration** — the host agent's second write of `settings.yml` outside `set_settings` (§5),
     beside the td-max one (§4.9 *On by default*), which it leaves as it is. Once per tick, first in the
     home's part of the tick, before any pass that reads a reserve (the detached usage refresh may read
@@ -3432,7 +3463,7 @@ teams:
   — a built-in seat's on a login, the tech lead's among them, or a job's, each read by its record's `login_set`, or
   its `builtin` with a `login_list` (before the cut-over a seat on a profile keeps its team's reserve) —
   which is under its account's reserve alone, at the gate as at its fill, its move and every policy's reading of
-  whether it is over its line (§4.9d *The login a seat starts on*, TD-2544), so its mark never carries `team_extra`; for the rest, the mark carries `team_extra: {team,
+  whether it is over its line (§4.9d *The login a seat starts on*, TD-2544; *designed, not built*, TD-2624: until it lands the gate adds the team's reserve to every unattended record that carries a team, the tech lead's included), so its mark never carries `team_extra`; for the rest, the mark carries `team_extra: {team,
   n}`: with claude-code:paul at 30 on the session window and ao-grind at 10, ao-grind's sessions pause at 60%
   and the account's others at 70%, so two teams on one account pause at different lines; the chip
   still shows the account's line, and a session paused under its team's line says *paused · usage

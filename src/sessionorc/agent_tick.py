@@ -494,6 +494,7 @@ class TickMixin:
 
     async def tick(self) -> None:
         snapshot_at = datetime.now(UTC)
+        self._pane_tick_begun()  # a tick that never reached the pane pass clears its gone marks (§4.1, TD-2932)
         self._read_cut_over()
         if self.mode == "home":
             # first in the home's part of the tick, before any pass reads a reserve (§6 *The migration*)
@@ -517,6 +518,10 @@ class TickMixin:
         )
         self._reconcile(panes, tails, snapshot_at)
         self._log_pass(panes)  # an adopted session's run log (§4.1, TD-2855): detached, never failing the tick
+        try:  # what a gone unattended pane left is ended (§4.1, TD-2932)
+            await self._pane_end_pass()
+        except Exception:  # noqa: BLE001 — a fault here is a log line, never the tick's
+            log.exception("the pane cgroup pass failed")
         self._note_tick(snapshot_at)
         self._note_attention(snapshot_at)
         try:

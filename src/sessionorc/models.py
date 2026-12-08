@@ -233,7 +233,7 @@ HOME_OWNED = frozenset(
 )
 IDENTITY = frozenset({
     "id", "name", "kind", "adapter", "dir", "profile", "repo", "worktree", "adapter_id", "transcript", "created",
-    "host", "start_context", "start_parts", "model_file", "scratch", "log",
+    "host", "start_context", "start_parts", "model_file", "scratch", "log", "stage",
 })  # fmt: skip
 
 # Urgent-first order (design §4.5). Lower sorts first. `unreachable` is placed by the UI
@@ -1634,6 +1634,11 @@ class Session:
     # session on this same host are stored bare; only another host's are stored `id@host`
     # (`naming.qualify`). The host agent fills it at create and backfills it on load.
     host: str = ""
+    # The kind of work a launch of the home's made this session for (design §4.10 *A build stage's look is read by a
+    # job*, TD-2562): a flow stage's `does` (`build`, `design`, `review`), `job` for a job's own session, `audit` for an
+    # audit's run; "" for every other session. Set once at the create, an identity field, so a node's report carries
+    # it to the home's copy; the launch record keeps it, so a login move or a Restart keeps the kind.
+    stage: str = ""
     # Mail (design §4.10, TD-052 step 1). `inbox` lives on the *recipient*, on the same rule as
     # `controllers`: persisted with the record, dies when it is forgotten, moves with a resume.
     # `outbox` is the sender's own copy of what it sent, so "the sender's entry" — the one that
