@@ -720,6 +720,37 @@ async def test_a_rollback_runs_in_a_worktree_and_leaves_the_checkout_alone(agent
     assert promote.last("repo")["sha"] == old
 
 
+async def test_a_rollback_is_refused_while_a_run_is_in_flight(agent, checkout):
+    """TD-2801, §6 *A rollback*: a run in flight refuses a press, `--back` and `--sha` among them — a second
+    run would remove the first's tree and overwrite its in-flight record."""
+    await park_ticks(agent)
+    _register(checkout)
+    gate = checkout.parent / "gate"  # while it exists, `run` waits: the run stays in flight
+    _rollback_block(checkout, run_extra=f"while [ -e {gate} ]; do sleep 0.05; done; ")
+    old = _git(checkout, "rev-parse", "HEAD")
+    _merge(checkout, "b")
+    async with LocalClient() as person:
+        await _promote_to_main(agent, person, checkout)
+        assert promote.last("repo")["from"] == old  # `--back` would go to `old`
+        gate.write_text("")
+        main = _merge(checkout, "c")
+        started = await person.call("promote", repo="repo")
+        assert started["sha"] == main
+        flight = dict(agent._promotes["repo"]["inflight"])
+        tree = Path(flight["tree"])
+        try:
+            for how in ({"back": True}, {"sha": old}, {"sha": old[:9]}):
+                with pytest.raises(AgentError, match="in flight.*precondition: inflight"):
+                    await person.call("promote", repo="repo", **how)
+                assert agent._promotes["repo"]["inflight"] == flight, how
+                assert tree.is_dir() and _git(tree, "rev-parse", "HEAD") == main, how
+        finally:
+            gate.unlink()
+        await _settle(agent)
+    r = agent._promotes["repo"]
+    assert r["live"] == main and r["inflight"] is None and not r.get("held")
+
+
 async def test_the_commit_is_refused_by_name(agent, checkout):
     await park_ticks(agent)
     _register(checkout)
