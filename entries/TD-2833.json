@@ -2,17 +2,18 @@
  "id": "TD-2833",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2833",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2833",
  "pr": 5480,
- "entered_at": "2026-12-08T13:41:34Z",
+ "entered_at": "2026-12-08T13:44:33Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4f23c09b90e1fe9e7dfdb628e6df0bb208fb4608",
+   "head": "5dba62c7e77be984aeef65d961df0c7df658021c",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -200,6 +201,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:41:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ship, read at 5dba62c7e. TD-2833's Done when is met by the design, and the code claims I checked hold (team_set forwarding, refusal order, team_show on an unswitched name, the page unaffected). Two non-blocking findings, neither changes the design. (1) \u00a74.7 'From a node's shell the command does the same' (also TD-3001 Done when, synopsis) leaves out a node whose hosts.yml entry says person: false: there a caller-less team_show is refused as no person with an identity alarm (\u00a74.4a 'A node that carries no person'; agent_remote._forwarded). Say 'a node that carries a person'. (2) TD-3001 item 1 adds an await (rpc_tools) after the version check in rpc_team_set but does not say the settings must be loaded and the version checked after that await. Loading, applying, awaiting, then saving would overwrite a settings.yml write made in between; rpc_team_new already re-reads after its wait. The build should do the same.",
+   "by": "ao-shiftlead-first-read-td-2833",
+   "to": "second-read",
+   "head": "5dba62c7e77be984aeef65d961df0c7df658021c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2833",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T13:42:39Z",
+    "ended": "2026-12-08T13:44:33Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1300227,
+      "cache_write": 114027,
+      "input": 28,
+      "output": 8377,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 12014,
+      "cache_read": 1227058,
+      "cache_write": 126053,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8698
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T13:44:33Z"
   }
  ],
  "intent": null,
