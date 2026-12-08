@@ -2,22 +2,29 @@
  "id": "TD-2833",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2833",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2833",
  "pr": 5480,
- "entered_at": "2026-12-08T13:08:37Z",
+ "entered_at": "2026-12-08T13:10:45Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "4f23c09b90e1fe9e7dfdb628e6df0bb208fb4608",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -103,6 +110,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:08:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #5480 at 4f23c09b9. Changes wanted: 1 blocking, 3 not. 1 (blocking). \u00a74.7 `ao team set` and TD-3001 step 2: dropping unchanged options before sending skips every refusal the paragraph promises. The command reads `team_show` (open to any caller, no existence check; for an unknown or unswitched team it returns label, most, flow = none and logins = []), drops options equal to that read, and with none left sends nothing. So `ao team set <typo> --most none` (or `--label ''`, `--logins ''`) prints *nothing to change* and exits 0; so does the same on an unswitched team, and a session whose options match the current values. TD-3001 says the gate is the RPC's and the CLI adds no check, so nothing catches it. This contradicts *refused to every session*, *after the switch-over* and *a team that is not switched*. Also `--at-once` on an unswitched team reads flow = none and is refused as an unread flow, not with the home's words. Fix: the design says an unknown or unswitched team is refused from the read, before any option check, and a session is refused even with nothing to change; TD-3001 tests both. 2. The login check does not work from a node's shell, where `team_show` and `team_set` are forwarded to the home but `tools` is not (`modes.FORWARDED`): the command would check *the home's tools read* against the node's logins. The reply of `team_show` names no home host either (only the note *not checked: a node's logins are not read here*, set by the home). Say what the command does there, or where it gets the home's logins. 3. TD-3001 leaves `src/shiftlead/team_skill.md` behind: A4, A5 and rule 3 teach the page as the only way to set the logins and the numbers. Add it to Location and Fix. 4. (nit) The same stage given twice after name-to-key reading (`--at-once build=2 --at-once Build=3`) is unspecified, so one silently wins; a repeated login is refused, so refuse this too.",
+   "by": "ao-shiftlead-first-read-td-2833",
+   "to": "design",
+   "head": "4f23c09b90e1fe9e7dfdb628e6df0bb208fb4608",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2833",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T13:09:01Z",
+    "ended": "2026-12-08T13:10:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 940743,
+      "cache_write": 123418,
+      "input": 20,
+      "output": 10438,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7862
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T13:10:45Z"
   }
  ],
  "intent": null,
