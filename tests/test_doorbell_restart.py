@@ -340,3 +340,19 @@ async def test_last_read_at_is_the_homes_and_never_pushed_to_a_node():
     from sessionorc.models import GROWS, HOME_OWNED
 
     assert "last_read_at" in HOME_OWNED and "last_read_at" not in INTENT_FIELDS and "last_read_at" not in GROWS
+
+
+async def test_mail_to_a_record_whose_brief_is_due_rings_nothing_until_the_brief_is_in(home):
+    """§4.3 *No send until it is in* (TD-2798): the doorbell's line would take the brief's place as the pane's first
+    prompt, so a hook-idle record with a brief neither sent nor given up on is not rung whatever lands; once the brief
+    is in, the same mail rings."""
+    agent, pane = home
+    _rec(agent).first_prompt = "the brief"
+    _mail(agent)
+    assert agent._bell_blocked(_rec(agent), datetime.now(UTC)) == "its brief is not typed yet"
+    await _ring(agent)
+    assert pane.typed == [] and _rec(agent).wakes == [], "rung before the brief was typed"
+    _rec(agent).first_prompt_sent_at = now_iso()
+    _stretch(agent)
+    await _ring(agent)
+    assert pane.typed == [mail.unread_line(1)] and _wakes(agent) == [("doorbell", True, 1)]
