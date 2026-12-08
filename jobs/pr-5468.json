@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5468",
+ "holder": null,
  "branch": "lift/TD-1580/until-2026-12-06",
  "pr": 5468,
- "entered_at": "2026-12-08T13:35:08Z",
+ "entered_at": "2026-12-08T13:36:13Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "c4e405f80001be53d44dbd2891b40d372e0fce21",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c4e405f80001be53d44dbd2891b40d372e0fce21",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "c4e405f80001be53d44dbd2891b40d372e0fce21",
    "at": "2026-12-08T13:35:08Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c4e405f80001be53d44dbd2891b40d372e0fce21: one commit, one file; removes TD-1580's 'until 2026-12-06' gate and adds the sweep's 'gate lifted' Log line, nothing else. The date is reached (today 2026-12-08), origin/main still carries exactly that gate, and the line matches the sweep's form (as #5467's). No held path, design, control or UI touched.",
+   "by": "ao-shiftlead-protected-read-job-pr-5468",
+   "to": "merge",
+   "head": "c4e405f80001be53d44dbd2891b40d372e0fce21",
+   "at": "2026-12-08T13:36:13Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "c4e405f80001be53d44dbd2891b40d372e0fce21",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
