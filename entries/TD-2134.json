@@ -2,22 +2,29 @@
  "id": "TD-2134",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2134",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2134",
  "pr": 5478,
- "entered_at": "2026-12-08T12:53:40Z",
+ "entered_at": "2026-12-08T12:57:07Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "aa70e34fabe8e0f6720f104193d8ada061ee20cf",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T12:53:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at aa70e34f. The seat count (443), the table's figures and the five notes match disk.json and the transcripts. The account of the 598,426 reading does not, so \"nothing to file\" does not hold. 1. BLOCKING: the 598k reading was not a brief spike from two suites at once, and the next pass did not clear it. It filled /tmp. In the tests-audit seat's transcript (ao-shiftlead-audit-ao-grind-tests-audit, session ec8cba76, 2026-11-29): - At 16:18:41Z a command could not start: ENOSPC on /tmp. - At 16:19Z the seat removed its own $S/bt/* trees by hand. At 16:20Z it mailed its team that /tmp had run out of inodes, with about 630k of 1M held by the kept trees of its own three failed full test runs. - The 16:38 pass read 30,634 only because of that removal. The pressure lines in disk.json between 15:59 and 16:10 removed 0 bytes. The seat got no note. Why nothing reclaimed them: its run.sh ran pytest under `env -i`, which drops SHIFTLEAD_SCRATCH, with `--basetemp=$S/bt/<name>`. tests/conftest.py `_mark_run` then writes the mark but no run-list file. A mark two levels down, with no list entry, is found by neither pressure rule 1 nor part 3 (design \u00a74.6). So TD-2126's \"a killed or failed hand-run suite is reclaimed without waiting for the seat to end\" did not hold in this case, in the week being read. Needed: correct the PR body and the entry's Log to say this, and file what is wrong, as TD-2134's Fix asks (an id from `ao td reserve`). The entry should cover a hand-run suite with a stripped environment going unlisted and unreclaimed, and a single reading holding most of the pool being told to nobody. Whether TD-2126 can close should rest on that. 2. Non-blocking: the record names only tests-audit as passing the budget untold. grinder-ao-1 also had single untold readings: 383,516 (2026-11-25 06:35Z, the max in its table row) and 306,645 (2026-11-26 05:35Z). Neither is in any of its three spells. The one-reading rule explains them, but the Fix asks for every pass over the budget without a note to be written down.",
+   "by": "ao-shiftlead-review-td-2134",
+   "to": "build",
+   "head": "aa70e34fabe8e0f6720f104193d8ada061ee20cf",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2134",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T12:54:26Z",
+    "ended": "2026-12-08T12:57:07Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 499043,
+      "cache_write": 83339,
+      "input": 14,
+      "output": 5747,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4907
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T12:57:07Z"
   }
  ],
  "intent": null,
