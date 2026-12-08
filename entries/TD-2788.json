@@ -2,22 +2,29 @@
  "id": "TD-2788",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2788",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2788",
  "pr": 5464,
- "entered_at": "2026-12-07T15:59:48Z",
+ "entered_at": "2026-12-08T12:44:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "3d141a0c5bd8419f78c81eb9af28b6b133583728",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -103,6 +110,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-07T15:59:48Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3d141a0c5. The runners it changes are right: test_board, test_repo_facts and test_worktree_sweep pass (174), and with GIT=('git',) the six colour-always cases fail. But two parsed readings still run a bare git, so the entry (and its archive line, 'git commands whose output the home parses turn colour off') is not met. Both reproduced with color.ui=always. (1) BLOCKING src/sessionorc/reports.py:208 _git: _ledger_rows_on_main parses 'git show -U0' patch lines (line 1316, a one-file v1 ledger) by startswith('+'). On a merged PR that added TD-002 it returns ['TD-002'] plain and [] under colour. Head that runner with gitinfo.GIT and test it with git_colour. (2) BLOCKING src/shiftlead/stagerecord.py:298 _git: its push (line 497) feeds board._push_refusal, the parser the entry's board case names. On a refused push the reason is 'GH006: Protected branch update failed' plain, but only 'pre-receive hook declined' under colour. Use gitinfo.GIT there too, and look through the other bare ['git', ...] runners in src for any more parsed output. (3) minor, gitinfo.py:29: NO_COLOUR omits color.advice, so with color.advice=always a refused push's hint lines still carry escape codes through GIT (git 2.48.1), against the comment's 'each command's own key'. (4) nit, gitinfo.py:667: _run prefixes GIT to any argv starting 'git', and its callers in gitinfo already pass [*GIT, ...], so the 10 -c pairs are doubled; do one or the other. Not counted: Done when's seventh test still fails on agent-cadence's pinned reap_worktrees.sh, as the PR body says.",
+   "by": "ao-shiftlead-review-td-2788",
+   "to": "build",
+   "head": "3d141a0c5bd8419f78c81eb9af28b6b133583728",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2788",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T12:40:20Z",
+    "ended": "2026-12-08T12:44:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 645378,
+      "cache_write": 73783,
+      "input": 18,
+      "output": 6655,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4908
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T12:44:15Z"
   }
  ],
  "intent": null,
