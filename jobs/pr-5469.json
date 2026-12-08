@@ -5,19 +5,26 @@
  "object": "5469",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5469",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-2086/until-2026-12-07",
  "pr": 5469,
- "entered_at": "2026-12-08T13:44:45Z",
+ "entered_at": "2026-12-08T13:45:31Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "363f2799c0e1b1ec022681a838d5c87310b6c0c8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "363f2799c0e1b1ec022681a838d5c87310b6c0c8",
    "at": "2026-12-08T13:44:45Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-job-pr-5469",
+   "to": "protected-read",
+   "head": "363f2799c0e1b1ec022681a838d5c87310b6c0c8",
+   "at": "2026-12-08T13:45:31Z"
   }
  ],
  "closed_at": null
