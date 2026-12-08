@@ -5,17 +5,17 @@
  "object": "5483",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-5483",
+ "stage": "review",
+ "holder": null,
  "branch": "ledger-card-fix-and-flaky-cull",
  "pr": 5483,
- "entered_at": "2026-12-08T19:41:08Z",
+ "entered_at": "2026-12-08T19:54:10Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -43,6 +43,15 @@
    "to": "build",
    "head": "a1c6de3756a03131c055c1319d2ee2197d1d978f",
    "at": "2026-12-08T19:41:08Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-5483",
+   "to": "review",
+   "head": "145dd8e2d0647d0e51696aa11ec06db8a0a70b5e",
+   "at": "2026-12-08T19:54:10Z"
   }
  ],
  "closed_at": null
