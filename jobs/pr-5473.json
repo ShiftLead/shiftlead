@@ -1,0 +1,21 @@
+{
+ "id": "pr-5473",
+ "kind": "sweep",
+ "seat": "unheld-pull-requests",
+ "object": "5473",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-shiftlead-job-pr-5473",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-07T00:03:09.675551+00:00",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "person_line": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
+}
