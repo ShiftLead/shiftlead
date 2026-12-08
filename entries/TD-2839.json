@@ -2,17 +2,17 @@
  "id": "TD-2839",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2839",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2839",
  "pr": 5484,
- "entered_at": "2026-12-08T18:15:32Z",
+ "entered_at": "2026-12-08T18:19:40Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "461b1927173771ba9f15adfc142d425d1c0a8da7",
+   "head": "efe181f108b472919011c604e8580d508dcc8868",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T18:15:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5484 at efe181f10. The design's decision holds up against the code: a node's record `host` is checked against its link (_take_records), so a node cannot report its way out of the rule. Changes wanted: 6 findings, 2 blocking. BLOCKING 1. TD-3015 leaves out a reader. `unanswered.read` calls `taken_over(r, agent)` (src/sessionorc/unanswered.py:120, reached from agent_mail._unanswered_at), and \u00a74.5 *A taken-over member is marked* names it as one of the three readers of that test. TD-3015 passes `records` to taken_over only from agent_serve._taken_view/_held_mail, and \u00a74.4a's list of readers omits it too. Built as written, a by_person team record on a personless node is marked held on its card and Inbox row, while a question to it (and rule 13's stamp) does not read `taken_over`. No listed test would catch it. Add the reader to TD-3015 (and to its tests). 2. The design says the gap is closed while the code still has it. \u00a74.8a and \u00a79 invariant 15 drop their \"one gap open ... TD-2839\" and \u00a74.4a, \u00a74.8, \u00a74.10 state the rule as current behaviour, with no *designed, not built* (TD-3015) marker. At this head the home still takes such a record as the person, and the design is what says what is true now; this is the wall TD-075 waits on. Mark the new text *designed, not built*, TD-3015, keeping the open gap named in \u00a74.8a and \u00a79 until the build, and have TD-3015 remove the markers. NOT BLOCKING 3. docs/design/4.5a-controls.md *Focus: Open shell here* is unchanged: it says the shell is the person's own, so `ao promote` and every person act run from its prompt. This design makes that false for a member on an agents-only node. \u00a74.5's \"A person's own session is never marked\" gains the same unstated exception. 4. The synopsis says \"Nothing on a page, beyond a session on an agents-only machine no longer drawn as started by you\". With by_person false, an interactive session you started in a team (or under a controller) there reads as a member held by you: the taken-over card mark, the team header's count, the Inbox's held-mail row, Hand back (mail.taken_over; ui/cards.py:690,711). Say so. 5. The PR body and docs/reviews/TD-2839.md still describe the first pass. The body gives the old refusal words (*no shell there is the person's*) and no by_person / own end / person's session widening. The record's **Design:** line omits \u00a74.10, \u00a74.8a and \u00a79, and its **Reach:** says only the person's-shell exception is narrowed. 6. TD-3015's tests name `mail.edge`; the function is `mail.message_edge`.",
+   "by": "ao-shiftlead-first-read-td-2839",
+   "to": "design",
+   "head": "efe181f108b472919011c604e8580d508dcc8868",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2839",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T18:17:23Z",
+    "ended": "2026-12-08T18:19:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1255355,
+      "cache_write": 131871,
+      "input": 24,
+      "output": 12382,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9024
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 10038,
+      "cache_read": 1195330,
+      "cache_write": 111214,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7844
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T18:19:40Z"
   }
  ],
  "intent": null,
