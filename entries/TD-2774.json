@@ -13,10 +13,23 @@
  },
  "moves": 2,
  "offers": 2,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "a594daf13c5a",
+  "ask": "Two sessions in a row were lost on this entry, what next?",
+  "context": "The sessions holding it in the stage build ended or went silent twice.",
+  "answers": {
+   "Back to Build \u2014 a session starts this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-08T12:41:17Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -209,18 +222,7 @@
    "at": "2026-12-08T12:41:17Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Two sessions in a row were lost on this entry, what next?",
-  "context": "The sessions holding it in the stage build ended or went silent twice.",
-  "answers": {
-   "Back to Build \u2014 a session starts this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-08T12:41:17Z",
-  "nonce": "a594daf13c5a",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2774": {
