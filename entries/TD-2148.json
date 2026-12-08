@@ -2,17 +2,18 @@
  "id": "TD-2148",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2148",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2148",
  "pr": 5481,
- "entered_at": "2026-12-08T13:25:40Z",
+ "entered_at": "2026-12-08T18:14:22Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "a4c87d4d2d5254cbe7e7dfde562cc31cd4e65410",
+   "head": "e0bdf1479d483921e93c69a84e10a729075a9ddb",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T13:25:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at e0bdf1479. Checked read-only on kmaster: the same 5 entries outside TD-2146's kept-by-name list (node, agent-cadence-1000, shiftlead-1000, pct, gao2), neither pct nor gao2 has a non-future write since TD-2145 merged, sizes, .git counts and dates match; Done when is met. Three minor findings, none blocking. (1) TD-3002 and board item 2026-12-08-f97f941d call both folders test-run leftovers only; ~/.cache/pct also holds designer-ao-1's landing scripts and precheck logs for PRs 2393 and 2398 (land*.sh/.log, pre*.txt, chk2398.txt). Both PRs are merged, so the recommendation stands. (2) TD-2148's Log says 'since TD-306': that is agent-cadence#TD-306 (cadence \u00a72.2); this repo has its own TD-306. (3) TD-3002's Fix relies on 'TD-2146's kept-by-state rules', but archive/TD-2146.md has no Fix section; the rules are only in git (43fbf38e4^:docs/ledger/TD-2146.md).",
+   "by": "ao-shiftlead-review-td-2148",
+   "to": "protected-read",
+   "head": "e0bdf1479d483921e93c69a84e10a729075a9ddb",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2148",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T13:46:38Z",
+    "ended": "2026-12-08T18:14:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 321723,
+      "cache_write": 110092,
+      "input": 16,
+      "output": 2975,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5345
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 9692,
+      "cache_read": 1013045,
+      "cache_write": 82803,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6308
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T18:14:22Z"
   }
  ],
  "intent": null,
