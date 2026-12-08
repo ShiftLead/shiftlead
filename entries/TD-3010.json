@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "design",
- "holder": null,
+ "holder": "ao-shiftlead-design-td-3010",
  "branch": "design-td-3010-seat-runs",
  "pr": 5492,
  "entered_at": "2026-12-08T18:37:12Z",
@@ -12,7 +12,7 @@
   "first-read:changes-wanted": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -108,7 +108,19 @@
  "intent": null,
  "closed_at": null,
  "spent_before": {
-  "ao-shiftlead-design-td-3010": {},
+  "ao-shiftlead-design-td-3010": {
+   "claude-opus-5-5": {
+    "input": 94,
+    "output": 25899,
+    "cache_read": 4658210,
+    "cache_write": 104694,
+    "turns": 46,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 2.2875
+    }
+   }
+  },
   "ao-shiftlead-first-read-td-3010": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
