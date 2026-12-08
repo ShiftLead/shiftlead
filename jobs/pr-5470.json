@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5470",
+ "holder": null,
  "branch": "lift/TD-2099/until-2026-12-07",
  "pr": 5470,
- "entered_at": "2026-12-08T18:27:13Z",
+ "entered_at": "2026-12-08T18:28:15Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "755485f5be153d36d70282a39ea7f09acc68409f",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "755485f5be153d36d70282a39ea7f09acc68409f",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "755485f5be153d36d70282a39ea7f09acc68409f",
    "at": "2026-12-08T18:27:13Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read head 755485f5b: one file, docs/ledger/TD-2099.md, loses its 'Blocked by: until 2026-12-07' line and gains the Log line for the lift. The UTC day is past (now 2026-12-08), origin/main at 49f16cac8 still carries the gate, the merge is clean and cadence/precheck is green. No held path, code, design or page is touched. Not a finding: open #5483 archives TD-2099 and will conflict on this file once this merges; it resolves by main's copy and the archive again.",
+   "by": "ao-shiftlead-protected-read-job-pr-5470",
+   "to": "merge",
+   "head": "755485f5be153d36d70282a39ea7f09acc68409f",
+   "at": "2026-12-08T18:28:15Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "755485f5be153d36d70282a39ea7f09acc68409f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
