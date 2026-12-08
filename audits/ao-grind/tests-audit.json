@@ -1,7 +1,12 @@
 {
  "base": "bf7493122e7d201fc8e6c739bc261b5334dcbdbd",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-tests-audit",
+ "ended": {
+  "at": "2026-12-08T13:07:23Z",
+  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-3003, TD-3004, TD-3005, TD-3006, TD-3007, TD-3008, TD-3009 (tests audit of b6f970d3c..bf7493122, merged in PR #5482)"
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-08T12:39:58Z"
 }
