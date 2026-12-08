@@ -2,17 +2,17 @@
  "id": "TD-2839",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2839",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2839",
  "pr": 5484,
- "entered_at": "2026-12-08T19:01:54Z",
+ "entered_at": "2026-12-08T19:05:42Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "efe181f108b472919011c604e8580d508dcc8868",
+   "head": "c99bf07ab8f5cf982ad3d042b9cc2e91c67e0ee0",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T19:01:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5484 at c99bf07ab. The decision and TD-3015's reader list hold against the code; two things must change. BLOCKING 1. docs/design/4.8a-identity.md:443-448 (*A session never gains a person-only act by crossing a channel*) is unchanged and now contradicts \u00a74.4a: it says without condition that \"a person's own shell at a node passes as it does here\", and that a person's session at a node passes its one name. On a person: false node neither does. Bind both to a node that carries a person, marked designed, not built (TD-3015); add the sentence to TD-3015's list of markers to remove, and name it in the review record and history. BLOCKING 2. docs/synopses/TD-2839.md *What you will see*: \"A session on an agents-only machine is no longer drawn as started by you\" is not so. card.html:20 and :56 draw the person glyph with \"yours: an interactive session\" / \"interactive: yours\" from `unattended` alone, not by_person, and neither the design nor TD-3015 changes that. A shell, or a hand-started session with no team or controller, looks as before. Drop or correct the sentence (or design the change). The next sentence's \"One you start there in a team\" also needs to exclude a shell, which is never marked (taken_over needs an agent). NON-BLOCKING 3. \u00a74.5a row *Focus: Open shell here*: the reopen rule still tests that the holder \"is the person's own shell\", and refuses one that is not. By the new \u00a74.8 no record on an agents-only host is, so read literally a second press there is refused. The code tests shape alone (ui/app.py not_own_shell). Say the reopen goes by that shape on every host. NON-BLOCKING 4. Synopsis overclaims twice. \"Changing a machine back ... takes effect at once\" holds for the home only: the node's own agent reads local: person at start (agent.py:684), and a container's is written at provision. \"A command ... that needs your rights is refused with words naming the machine\" holds only where person_only or the acting gate refuses; \u00a74.4a keeps other gates' own words (the inbox's).",
+   "by": "ao-shiftlead-first-read-td-2839",
+   "to": "design",
+   "head": "c99bf07ab8f5cf982ad3d042b9cc2e91c67e0ee0",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2839",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T19:02:51Z",
+    "ended": "2026-12-08T19:05:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1907275,
+      "cache_write": 157939,
+      "input": 30,
+      "output": 18392,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1972
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 54,
+      "output": 25190,
+      "cache_read": 2754519,
+      "cache_write": 247309,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7921
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T19:05:42Z"
   }
  ],
  "intent": null,
