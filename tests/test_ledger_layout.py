@@ -346,6 +346,7 @@ def test_a_ledger_born_v2_opens_its_first_files(tmp_path):
     assert life and {e["id"] for e in lb.entries(LEDGER)} <= set(life)
 
 
+@pytest.mark.usefixtures("git_colour")
 def test_the_rows_a_merged_pr_added_read_a_v2_ledger(tmp_path):
     """§4.4 *Either layout*: `_ledger_rows_on_main` takes the `TD-NNN.md` files a squash commit adds directly
     under the directory, none for the split, none for a move into `archive/`; a carried v1 path still reads."""

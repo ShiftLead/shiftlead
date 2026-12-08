@@ -231,6 +231,7 @@ def test_origin_out_of_reach_refuses_the_press_and_lands_nothing(repo, monkeypat
         board.write_back(repo, 7, ITEM, "done")
 
 
+@pytest.mark.usefixtures("git_colour")
 def test_a_push_the_forge_refuses_reads_apart_from_an_unreachable_origin(repo, tmp_path, monkeypatch):
     """TD-1242, design §4.4 *Board write-back*: a push origin took and refused reads *origin refused the push
     (<the forge's reason>)*, its `remote: error:` line else its status line's parenthesis, the tree reset and no

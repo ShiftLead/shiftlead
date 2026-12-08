@@ -130,7 +130,9 @@ def _git(root: str | Path, *args: str, timeout: float = GIT_TIMEOUT) -> tuple[st
     """`(stdout stripped, "")` or `(None, why)`."""
     try:
         env = gitinfo.read_only_env() if args[:1] == ("status",) else None
-        cp = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, env=env)
+        cp = subprocess.run(
+            [*gitinfo.GIT, "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, env=env
+        )
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, f"git {args[0]}: {type(e).__name__}"
     if cp.returncode != 0:
@@ -1710,7 +1712,7 @@ def _git_why(root: str | Path, *args: str) -> tuple[bool, str]:
     """`(True, "")` or `(False, why)` — git's own first line, its `error:`/`fatal:` prefix dropped: a
     refused fast-forward's last line is *Aborting*, its first says what would be overwritten."""
     try:
-        cp = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT)
+        cp = subprocess.run([*gitinfo.GIT, "-C", str(root), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, f"git {args[-1]}: {type(e).__name__}"
     if cp.returncode == 0:

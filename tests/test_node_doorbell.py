@@ -117,6 +117,29 @@ async def test_a_node_record_is_rung_once_per_idle_stretch_with_the_homes_line(a
         assert len(node.rings) == 2 and node.rings[1]["line"] == mail.unread_line(2)
 
 
+async def test_a_spent_budget_rings_nothing_on_a_node_and_an_uncharged_lapse_still_rings(agent, monkeypatch):
+    """§4.10 *Metered*, §9 invariant 13: a node's record whose wake budget is spent is not routed a ring — no wake,
+    no bell, the watermark kept — and a lapsed steer's note, whose wake is uncharged, still rings through the node,
+    its wake recorded uncharged (TD-2799)."""
+    async with _linked(agent) as node:
+        monkeypatch.setattr(mail, "WAKE_BUDGET", 0)
+        _mail(agent)
+        home = agent.remote[HOST][RID]
+        mark = home.mail_decided
+        await _ring(agent)
+        assert node.rings == [] and home.wakes == [] and ADDR not in agent._bells
+        assert home.mail_decided == mark
+        # a steer's lapse lands as an uncharged note: rung though the budget is spent
+        home.inbox.append(
+            MailEntry(id="m-lapse", from_="system", to=[ADDR], at=_iso(datetime.now(UTC)), kind="note", text="lapsed")
+        )
+        home.inbox[-1].uncharged = True
+        await _ring(agent)
+        assert len(node.rings) == 1 and node.rings[0]["line"] == mail.unread_line(2)
+        assert [(w["charged"], w["covered"], w["via"]) for w in home.wakes] == [(False, 2, "doorbell")]
+        assert home.mail_decided["id"] == "m-lapse"
+
+
 async def test_busy_charges_nothing_and_is_looked_at_again(agent):
     async with _linked(agent) as node:
         _mail(agent)
@@ -384,3 +407,25 @@ async def test_a_node_refuses_an_act_it_does_not_know_in_the_words_the_home_read
     with pytest.raises(link.LinkError) as refused:
         await agent._act({"rpc": "chime", "params": {"id": RID}})
     assert str(refused.value) == f"'chime'{link.UNKNOWN_ACT}"  # TD-1095: an older node's refusal of `ring` reads so
+
+
+@pytest.mark.parametrize("move", ["since", "replaced"])
+async def test_a_record_that_moves_while_the_screen_is_read_is_busy_and_nothing_is_typed(here, monkeypatch, move):
+    """§4.10: the ring is *busy* when the record moved, and the doorbell rings only at a hook-confirmed idle. The
+    node's second look, after the screen is read, catches a state change — or the record replaced — in that read
+    (TD-2800)."""
+    agent, s, fake, typed = here
+
+    def capture(*a, **kw):
+        if move == "since":
+            s.state, s.since = "working", "2026-10-26T10:00:05Z"
+        else:
+            agent.sessions[RID] = Session(
+                id=RID, name="w", kind="interactive", adapter="fake", dir="/x/w", host=agent.host, unattended=True
+            )
+        return ["> "]
+
+    monkeypatch.setattr(agent.tmux, "capture_tail", capture)
+    got = await agent._ring_here(_act())
+    assert got["result"] == "busy" and typed == []
+    assert s.doorbell_failed is None

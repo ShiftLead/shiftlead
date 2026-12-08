@@ -1016,8 +1016,8 @@ async def test_a_members_change_with_mail_alongside_is_a_free_wake(agent, tmp_pa
 
 async def test_a_persons_act_refills_the_budget_and_nothing_a_session_does(agent, tmp_path, monkeypatch):
     """Design §4.10 "Time and a person restore it; nothing a session does does": a person's
-    message refills in full; a controller's message, a session's own traffic and a person looking
-    (`seen`, reading the Inbox panel) refill nothing."""
+    message refills in full; a controller's message, its `send` to the pane, a session's own traffic
+    and a person looking (`seen`, reading the Inbox panel) refill nothing (§9 invariant 13)."""
     monkeypatch.setattr(mail, "WAKE_BUDGET", 1)
     async with LocalClient() as person:
         lead, worker = await _team(person, tmp_path)
@@ -1028,6 +1028,10 @@ async def test_a_persons_act_refills_the_budget_and_nothing_a_session_does(agent
         assert (await person.call("get", id=worker))["mail"]["wake_budget_spent"] is True
         async with LocalClient(caller=lead) as ld:
             await ld.call("msg", to=worker, text="and again")  # a controller's mail refills nothing
+        await person.call("set_grants", id=lead, add=["control"])
+        async with LocalClient(caller=lead) as ld:
+            await ld.call("send", id=worker, text="echo and a prompt")  # nor its send to the pane (TD-2797)
+        await wait_state(person, worker, "idle")
         await person.call("seen", id=worker)
         await person.call("inbox", id=worker)
         assert (await person.call("get", id=worker))["mail"]["wake_budget_spent"] is True

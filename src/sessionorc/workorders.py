@@ -146,7 +146,7 @@ def _git(root: Path, args: list[str], timeout: float) -> subprocess.CompletedPro
         "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=5",
         **(gitinfo.READ_ONLY_ENV if args[:1] == ["status"] else {}),
     }
-    argv = ["git", "-C", str(root), *args]
+    argv = [*gitinfo.GIT, "-C", str(root), *args]
     with subprocess.Popen(
         argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
         start_new_session=True,

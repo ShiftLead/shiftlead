@@ -315,7 +315,12 @@ def _git(
         if c_locale:
             env = {**(os.environ if env is None else env), "LC_ALL": "C"}
         return subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, check=False, env=env
+            [*gitinfo.GIT, "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env=env,
         )
     except subprocess.TimeoutExpired:
         raise Refused(f"git {args[0]} did not finish in {timeout:g} s in {root}") from None
