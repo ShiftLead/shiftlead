@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5474",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-08T00:03:09.910411+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-2148 was archived on main (Resolved by #5481) before the lift merged; no gate left to lift",
+   "by": "ao-shiftlead-job-pr-5474",
+   "to": "closed",
+   "head": "ff5c7bc778692a396b1328ef919449426c025604",
+   "at": "2026-12-08T18:49:15Z"
+  }
+ ],
+ "closed_at": "2026-12-08T18:49:15Z",
+ "closed_holder": "ao-shiftlead-job-pr-5474"
 }
