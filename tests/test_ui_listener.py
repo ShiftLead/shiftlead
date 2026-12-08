@@ -397,11 +397,11 @@ def _upgrade(port: int) -> str:
         return s.recv(200).decode("latin-1")
 
 
-def _up(port: int, proc: subprocess.Popen, timeout: float = 20) -> bool:
+def _up(port: int, proc: subprocess.Popen, timeout: float = 20, host: str = "127.0.0.1") -> bool:
     end = time.monotonic() + timeout
     while time.monotonic() < end and proc.poll() is None:
         try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+            with socket.create_connection((host, port), timeout=0.3):
                 return True
         except OSError:
             time.sleep(0.1)
@@ -486,7 +486,8 @@ def test_the_route_port_stays_on_loopback_whatever_bind_says(home):
     plain, route = _free_port(), _free_port()
     proc = _ui(home, "--bind", "127.0.0.2", "--port", str(plain), "--route-port", str(route))
     try:
-        assert _up(route, proc)
+        # the route socket listens before uvicorn's own: wait for both, or the read can beat the plain port
+        assert _up(plain, proc, host="127.0.0.2") and _up(route, proc)
         held = _listening(proc.pid)
         assert held.get(plain) == "127.0.0.2" and held.get(route) == "127.0.0.1", held
     finally:
