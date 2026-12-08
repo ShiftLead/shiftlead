@@ -2,22 +2,29 @@
  "id": "TD-2798",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2798",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2798",
  "pr": 5489,
- "entered_at": "2026-12-08T18:32:22Z",
+ "entered_at": "2026-12-08T18:34:05Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "fe6d2c8fe1805af4dac6e3aad222062f86af079a",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T18:32:22Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at fe6d2c8fe. The TD-2798 test is good: 16 pass at head; with the _bell_blocked brief return replaced by pass it fails, and still fails on 'rung before the brief was typed' with the reason-string assert removed. One finding (blocking): docs/ledger/TD-3017.md duplicates TD-2977, already open on main: same test (test_a_dead_pane_that_piped_is_neither_closed_nor_piped), same FileNotFoundError on outside.log, same cause, fix and Done when. Merging it leaves two pickable entries for one fix. Fix: remove TD-3017.md from this PR, add the #5489 precheck failure (at 3c1ac64f3) to TD-2977 with 'agent-cadence run ledger.py note', and update the PR body if it names TD-3017.",
+   "by": "ao-shiftlead-review-td-2798",
+   "to": "build",
+   "head": "fe6d2c8fe1805af4dac6e3aad222062f86af079a",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2798",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T18:33:14Z",
+    "ended": "2026-12-08T18:34:05Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 213424,
+      "cache_write": 62859,
+      "input": 8,
+      "output": 1700,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3111
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T18:34:05Z"
   }
  ],
  "intent": null,
