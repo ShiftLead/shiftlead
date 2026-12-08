@@ -107,7 +107,9 @@
     on one host the connecting process's pane (§4.8a): *no caller* is a person only from outside
     every pane, and only on a host that carries one. Inside one OS account that is
     tamper-evidence, and the design says so; the wall is a node that carries no person, none of whose
-    records is the person's, whatever shape the node reports (TD-2839). While a
+    records is to be the person's, whatever shape the node reports (TD-2839; one gap open until TD-3015
+    builds it: a record the node shapes as the person's shell, or reports as started by the person, is still
+    taken as the person's). While a
     node's link is down its sessions neither send mail, act on another session nor create one —
     refused, visibly — its stopping policies keep running, and a person at that host may still
     act through it.
