@@ -2,22 +2,29 @@
  "id": "TD-3010",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3010",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3010-seat-runs",
  "pr": 5492,
- "entered_at": "2026-12-08T18:34:43Z",
+ "entered_at": "2026-12-08T18:37:12Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "6932f57abdeef559096d6938eef96a73187e875d",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T18:34:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6932f57abdeef559096d6938eef96a73187e875d. Both mechanisms fit the code (_listed_base takes any path strictly under the seat; the home delivers an open spell within a minute). One thing must change; three smaller. 1. BLOCKING \u2014 a false claim of cover. Design \u00a74.6 part 2 says what escapes the run list (a --basetemp outside every seat, among others) is \"covered only by the budget note below\"; the synopsis says \"Those are covered only by the warning to the seat\", and the PR body the same. The budget note counts only what is under the seat's own scratch (scratch.keep_alive -> _touch(path=the seat)). A tree outside every seat (worktree, bare /tmp, another repo's suite with a /tmp basetemp, the dropped-TMPDIR default) is counted by no seat and raises no note. Say that nothing covers those, and keep \"budget note\" for the cases that lie under a seat (another repo's suite there, pre-rule base temps). 2. TD-3018 step 3's test, as specified, would not exercise _mark_run: a subprocess pytest inherits PYTEST_CURRENT_TEST (conftest.py _mark_run returns at once), and a \"failing one-test file\" in a temp directory does not load tests/conftest.py. The two \"writes no list file\" cases would then pass with or without the change. The entry should say to drop PYTEST_CURRENT_TEST, load that conftest, and assert the mark was written in the negative cases. 3. TD-3019 steps 3-4: seat_step rebuilds each spell from {passes, inodes, largest, since} on every pass (run: a spell carrying share/pool loses both on the next pass). The entry sets them only on opening, so a note not yet delivered by the next hourly pass (node link down) loses the share sentence the design promises. Say to carry share and pool over while the spell is open, with a test. 4. Synopsis: it says a seat over a third of the space is told on the first reading, and that the third \"sits above the existing budget\". The design also requires over 250,000 files; on a pool of under 750,000 the third is below the budget, so a seat over a third is not told at once. State both conditions.",
+   "by": "ao-shiftlead-first-read-td-3010",
+   "to": "design",
+   "head": "6932f57abdeef559096d6938eef96a73187e875d",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3010",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T18:35:24Z",
+    "ended": "2026-12-08T18:37:12Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 818117,
+      "cache_write": 112023,
+      "input": 20,
+      "output": 8087,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6926
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T18:37:12Z"
   }
  ],
  "intent": null,
