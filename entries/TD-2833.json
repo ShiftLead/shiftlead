@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2833",
+ "holder": null,
  "branch": "design-td-2833",
  "pr": 5480,
  "entered_at": "2026-12-08T18:13:25Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "5dba62c7e77be984aeef65d961df0c7df658021c",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "5dba62c7e77be984aeef65d961df0c7df658021c",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -301,6 +306,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T18:13:25Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 5dba62c7e: ready. The design meets TD-2833's Done when and its claims about the code hold (team_set's present gates and one-key rule, team_show's switched/version/flow.read/no_such_stage, team_set and team_show forwarded to the home, flow3.key_of, LABEL_MAX, GONE, the skill's A4/A5/rule 3); precheck green, merges cleanly with main. Four non-blocking findings. (1) \u00a74.7 'From a node's shell the command does the same' leaves out a node that carries no person (\u00a74.4a), where the write is refused. (2) TD-3001 item 1 adds an await of rpc_tools inside rpc_team_set but does not say to load settings and check the version after it, as rpc_team_new does; a write made during the wait would be overwritten. (3) The synopsis says 'the team guide teaches it', which the design text does not (only TD-3001 and the history). (4) A stage with no number held runs 1 at once (\u00a74.9d Sessions at once), but \u00a74.7 does not say how 'was' prints then; by its other examples it would read '(was none)', which looks like no limit \u2014 TD-3001 should print it as 1.",
+   "by": "ao-shiftlead-fact-check-td-2833",
+   "to": "merge",
+   "head": "5dba62c7e77be984aeef65d961df0c7df658021c",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2833",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T18:14:19Z",
+    "ended": "2026-12-08T18:15:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 478850,
+      "cache_write": 90272,
+      "input": 14,
+      "output": 6442,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5213
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T18:15:39Z"
   }
  ],
  "intent": null,
@@ -336,5 +382,10 @@
   "ao-shiftlead-fact-check-td-2833": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5dba62c7e77be984aeef65d961df0c7df658021c",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
