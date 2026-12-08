@@ -2,17 +2,18 @@
  "id": "TD-2839",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2839",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2839",
  "pr": 5484,
- "entered_at": "2026-12-08T19:42:16Z",
+ "entered_at": "2026-12-08T19:45:31Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c99bf07ab8f5cf982ad3d042b9cc2e91c67e0ee0",
+   "head": "b31b684701cbeb0ed2c670434672d94e27e3bc5f",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T19:42:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at b31b6847. Ship: the design closes the gap TD-2839 names, its reader list matches the code, and the new text is marked designed-not-built. I ran no tests (design-only PR). Three non-blocking findings, for TD-3015's builder. (1) \u00a74.5a 'Focus: Open shell here' (and the synopsis's 'runs no command that needs your rights') overclaim for a machine node marked person: false only in the home's hosts.yml. local: {person: false} is written only by container provisioning (containers.write_node_config), and modes.offline_refusal reads as_person over the node's own records, so ao send / ao close / ao new on that node's own sessions are still served by the node from that shell. Say the refusal there needs the node's own local: flag. (2) Synopsis: 'a session you start there with no team or lead looks as it does today' leaves out one effect. stuck.persons_own turns false for it (by_person), so an unanswered question to it can now be listed as stuck work (\u00a76 rule 13); \u00a74.4a lists that reader, the synopsis does not. (3) docs/glossary.md 'the person's own session' still counts Open shell here and the person's own shell with no host condition; TD-3015 does not list the glossary.",
+   "by": "ao-shiftlead-first-read-td-2839",
+   "to": "second-read",
+   "head": "b31b684701cbeb0ed2c670434672d94e27e3bc5f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2839",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T19:42:50Z",
+    "ended": "2026-12-08T19:45:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1115399,
+      "cache_write": 110022,
+      "input": 24,
+      "output": 8734,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7505
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 88,
+      "output": 45415,
+      "cache_read": 5027208,
+      "cache_write": 407622,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0903
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T19:45:31Z"
   }
  ],
  "intent": null,
