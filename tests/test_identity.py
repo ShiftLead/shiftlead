@@ -946,6 +946,28 @@ async def test_host_files_from_under_a_pane_is_that_session_never_the_person(age
         assert got["error"] == "params must be an object"  # and the connection answered, not dropped
 
 
+async def test_a_read_from_under_a_pane_is_that_session_and_refused_a_tools_shell(agent, tmp_path):
+    """§4.8a: from under a pane even a read runs as that pane's session — no refusal, no alarm, only no
+    borrowed name — and §4.2b rests on it: a `tail` or `explain` with no caller, or one claiming the
+    person, sent from a session's pane, is that session's, so a tools shell's pane is refused it (TD-2793)."""
+    agent.identity_mode = "enforce"
+    tools = (await agent.rpc_tools_install("claude-code"))["id"]
+    async with LocalClient() as me:
+        a = (await me.call("create", name="a", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc"]))["id"]
+        assert isinstance(await me.call("tail", id=tools, lines=3), list)  # the person, from outside every pane
+        for method in ("tail", "explain"):
+            for tag, claim in (("bare", None), ("person", "person")):
+                req = {"id": 1, "method": method, "params": {"id": tools}}
+                if claim:
+                    req["caller"] = claim
+                got = await _probe(me, tmp_path, a, f"{method}-{tag}", req)
+                assert "error" in got and "tools shell" in got["error"] and a in got["error"], (method, tag, got)
+            # a read of its own pane is served as itself, with no alarm
+            got = await _probe(me, tmp_path, a, f"{method}-own", {"id": 1, "method": method, "params": {"id": a}})
+            assert "result" in got, (method, got)
+        assert (await me.call("get", id=a))["identity_alarms"] == []
+
+
 # -- the host's own list persists, and Acknowledge (TD-077 step 2) ---------------------------------
 
 
