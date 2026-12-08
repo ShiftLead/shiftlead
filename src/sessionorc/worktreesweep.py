@@ -195,7 +195,7 @@ def weigh(
 
 def remove(wt: Path, repo: Path, timeout: float = STEP) -> bool:
     """`git worktree remove` without `--force`: git itself refuses a worktree with changes or a lock."""
-    cp = gitinfo._run(["git", "-C", str(repo), "worktree", "remove", str(wt)], timeout)
+    cp = gitinfo._run([*gitinfo.GIT, "-C", str(repo), "worktree", "remove", str(wt)], timeout)
     return cp is not None and cp.returncode == 0
 
 

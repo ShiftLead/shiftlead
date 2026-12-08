@@ -26,7 +26,19 @@ READ_ONLY_ENV = {"GIT_OPTIONAL_LOCKS": "0"}
 # own key too, since a `color.diff = always` outranks `color.ui` (TD-2788). `GIT` is the head of every such argv.
 NO_COLOUR = tuple(
     arg
-    for key in ("ui", "diff", "status", "branch", "showBranch", "grep", "push", "remote", "transport", "interactive")
+    for key in (
+        "ui",
+        "diff",
+        "status",
+        "branch",
+        "showBranch",
+        "grep",
+        "push",
+        "remote",
+        "transport",
+        "interactive",
+        "advice",
+    )
     for arg in ("-c", f"color.{key}=false")
 )
 GIT = ("git", *NO_COLOUR)
@@ -664,8 +676,6 @@ def _run(
     """One call bounded by `timeout`, or None when it could not be run or ran out."""
     try:
         env = {**(os.environ if env is None else env), "LC_ALL": "C"}  # git's refusals are matched in English
-        if argv[:1] == ["git"]:  # a sweep's own git argv takes colour off as the runners here do (TD-2788)
-            argv = [*GIT, *argv[1:]]
         return subprocess.run(argv, capture_output=True, text=True, timeout=max(timeout, 0.1), cwd=cwd, env=env)
     except (OSError, subprocess.TimeoutExpired):
         return None

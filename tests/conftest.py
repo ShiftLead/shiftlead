@@ -1410,6 +1410,8 @@ def git_colour(request, tmp_path_factory, monkeypatch):
         cfg = tmp_path_factory.mktemp("git-colour") / "gitconfig"
         own = Path.home() / ".gitconfig"
         base = own.read_text() if own.is_file() else ""
-        cfg.write_text(base + "[color]\n\tui = always\n\tdiff = always\n\tpush = always\n\ttransport = always\n")
+        cfg.write_text(
+            base + "[color]\n\tui = always\n\tdiff = always\n\tpush = always\n\ttransport = always\n\tadvice = always\n"
+        )
         monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
     return request.param
