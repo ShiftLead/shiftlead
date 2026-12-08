@@ -938,6 +938,42 @@ def node_banner(info: dict[str, Any] | None) -> str:
     )
 
 
+def _down_since(iso: Any, now: datetime | None = None) -> str:
+    """A host's `host_link.since` in local time as its banner row says it (design §4.2, TD-2972): `HH:MM`
+    today and `MM-DD HH:MM` on another day; "" for none, or one this cannot read."""
+    at = _instant(iso)
+    if at is None:
+        return ""
+    at, today = at.astimezone(), (now or datetime.now(UTC)).astimezone().date()
+    return at.strftime("%H:%M") if at.date() == today else at.strftime("%m-%d %H:%M")
+
+
+def host_down_rows(vs: Collection[Mapping[str, Any]], now: datetime | None = None) -> list[dict[str, Any]]:
+    """The home's Sessions page's banner rows (design §4.2 *`unreachable` is a host's*, TD-2972): one per host
+    whose views read `unreachable` over a `host_link` (`cards.view`'s `down_host`), by host name — `rest` the
+    words after the host's name: the volatile note, *unreachable since <time>* (no *since* at none), the link's
+    why, and how many of its records were live, the count left out at none. `app.js`'s `AO.hostDownRows`
+    draws the same from the cards."""
+    hosts_: dict[str, dict[str, Any]] = {}
+    for v in vs:
+        down = v.get("down_host")
+        if not down:
+            continue
+        h = hosts_.setdefault(str(v.get("host") or ""), {"since": down["since"], "why": down["why"], "n": 0})
+        h["volatile"] = h.get("volatile") or down["volatile"]
+        h["n"] += 1 if down["live"] else 0
+    rows = []
+    for host in sorted(hosts_):
+        h = hosts_[host]
+        when = _down_since(h["since"], now)
+        rest = (" (a volatile host: asleep?)" if h["volatile"] else "") + " unreachable"
+        rest += f" since {when}" if when else ""
+        rest += f" — {h['why']}" if h["why"] else ""
+        rest += f" · {h['n']} session{'' if h['n'] == 1 else 's'}" if h["n"] else ""
+        rows.append({"host": host, "rest": rest, "n": h["n"]})
+    return rows
+
+
 def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
     """The top bar's **build** chip on every page (design §4.5a, TD-539): `build.chip` over the
     running host agent's `built_from` from `host`, always drawn. How far main is ahead, the live

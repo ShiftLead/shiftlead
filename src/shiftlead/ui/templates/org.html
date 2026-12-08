@@ -20,6 +20,9 @@
   {# design §4.5a *Sessions: rollup* (TD-176 slice 4, TD-924): counts the page's sessions and sums the live teams, re-sent with the groups #}
   <div id="rollup">{% with ro = rollup %}{% include "rollup.html" %}{% endwith %}</div>
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} · last states kept <span class="grow"></span><button class="btn sm ghost" id="retry">Retry</button></div>
+  {# design §4.2 *`unreachable` is a host's* (TD-2972): one row per unreachable node, redrawn by app.js from the
+     cards; no Retry — the home has no ssh to a node, which dials home itself — and hidden under the down banner #}
+  <div id="hostdown"{% if agent_down %} hidden{% endif %}>{% for r in host_rows %}<div class="warn" data-host="{{ r.host }}">⚠ <b>{{ r.host }}</b>{{ r.rest }}</div>{% endfor %}</div>
   {# design §4.4a: a node's page says whose org it is part of and whether its link is up #}
   {% if node_banner %}<div class="warn" id="nodebanner">⚠ <b>{{ host }}</b>: {{ node_banner }}</div>{% endif %}
   {# design §5 (TD-149): name, home and identity are the agent's from its start — a hand edit since is pending #}

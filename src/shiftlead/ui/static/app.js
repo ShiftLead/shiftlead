@@ -3219,6 +3219,7 @@
     downShown = down;
     const dot = $("#hostdot"); if (dot) dot.classList.toggle("down", down);
     const b = $("#agentdown"); if (b) b.classList.toggle("hidden", !down);
+    const hd = $("#hostdown"); if (hd) hd.hidden = down;  // the views are the last kept: the down banner says why (TD-2972)
   }
   function setDown(down) {
     if (down) { if (!downTimer && !downShown) downTimer = setTimeout(() => { downTimer = null; drawDown(true); }, AO.DOWN_GRACE); return; }
@@ -3226,6 +3227,44 @@
     drawDown(false);  // a banner the server rendered at load included
   }
   AO.setDown = setDown;
+  // design §4.2 *`unreachable` is a host's* (TD-2972): one banner row per unreachable node, from the cards'
+  // `data-down-*` (`cards.view`'s `down_host`), the same rows `common.host_down_rows` draws at load — host
+  // name order, the volatile note, *since* in local time (`HH:MM` today, `MM-DD HH:MM` on another day, left
+  // out with the word at none), the link's why, and the live records counted, the filter box aside.
+  AO.downSince = function (iso, now) {
+    const at = iso ? new Date(iso) : null; if (!at || isNaN(at)) return "";
+    now = now || new Date();
+    const p = (n) => String(n).padStart(2, "0"), hm = `${p(at.getHours())}:${p(at.getMinutes())}`;
+    const today = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
+    return today ? hm : `${p(at.getMonth() + 1)}-${p(at.getDate())} ${hm}`;
+  };
+  AO.hostDownRows = function (cards, now) {
+    const hosts = {};
+    cards.forEach((c) => {
+      if (!c.downHost) return;
+      const h = hosts[c.downHost] || (hosts[c.downHost] = { since: c.downSince || "", why: c.downWhy || "", n: 0, volatile: false });
+      h.volatile = h.volatile || !!c.downVolatile;
+      if (c.downLive) h.n += 1;
+    });
+    return Object.keys(hosts).sort().map((host) => {
+      const h = hosts[host], when = AO.downSince(h.since, now);
+      let rest = (h.volatile ? " (a volatile host: asleep?)" : "") + " unreachable";
+      if (when) rest += ` since ${when}`;
+      if (h.why) rest += ` — ${h.why}`;
+      if (h.n) rest += ` · ${h.n} session${h.n === 1 ? "" : "s"}`;
+      return { host, rest, n: h.n };
+    });
+  };
+  AO.hostDownHtml = function (rows) {
+    const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    return rows.map((r) => `<div class="warn" data-host="${e(r.host)}">⚠ <b>${e(r.host)}</b>${e(r.rest)}</div>`).join("");
+  };
+  function drawHostDown() {
+    const box = $("#hostdown"); if (!box) return;
+    const html = AO.hostDownHtml(AO.hostDownRows($$("#groups .sc:not(.plus)").map((c) => c.dataset)));
+    if (box.innerHTML !== html) box.innerHTML = html;
+    box.hidden = downShown;
+  }
 
   // ---- Org (design §4.5 screen 1) ----
   // The page is one or more `.tgroup` sections, each an optional header plus its own `.grid`: one
@@ -3256,6 +3295,7 @@
     if ($("#badges")) $("#badges").innerHTML = [["needs-you", "needs", "needs you"], ["limited", "limited", "limited"], ["stalled?", "stalled", "stalled"]]
       .filter(([k]) => counts[k]).map(([k, cls, l]) => `<span class="pill s-${cls}"><span class="dot"></span>${counts[k]} ${l}</span>`).join("");
     syncTeams();
+    drawHostDown();
   }
   // The Org's filter box (§4.5a **filter…**, TD-418, built by TD-428): words, each one a test, and a
   // card is shown when it passes them all. `team:<name>` is the form the card's team badge writes: an
