@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5475",
+ "holder": null,
  "branch": "lift/TD-2156/until-2026-12-08",
  "pr": 5475,
- "entered_at": "2026-12-08T18:54:24Z",
+ "entered_at": "2026-12-08T18:55:56Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "7c9eb92f60e89b3ab2a2b5b2cd9bef86a6ede350",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "7c9eb92f60e89b3ab2a2b5b2cd9bef86a6ede350",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "7c9eb92f60e89b3ab2a2b5b2cd9bef86a6ede350",
    "at": "2026-12-08T18:54:24Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 7c9eb92f6: one file, docs/ledger/TD-2156.md, drops 'Blocked by: until 2026-12-08' and adds the Log line 'gate lifted: until 2026-12-08 \u2014 by kmaster; date reached'. Re-ran the check: design \u00a74.4 holds an until gate only while its date is after today's UTC date, and today is 2026-12-08 UTC, so the date is reached. Same shape as the merged lift #5471; no held path, code or design touched; cadence/precheck is green on this head. Not a finding: once pickable, the entry's Fix still waits on the test failing again.",
+   "by": "ao-shiftlead-protected-read-job-pr-5475",
+   "to": "merge",
+   "head": "7c9eb92f60e89b3ab2a2b5b2cd9bef86a6ede350",
+   "at": "2026-12-08T18:55:56Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "7c9eb92f60e89b3ab2a2b5b2cd9bef86a6ede350",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
