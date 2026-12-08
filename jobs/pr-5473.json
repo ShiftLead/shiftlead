@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5473",
+ "holder": null,
  "branch": "sweep/2026-12-07",
  "pr": 5473,
- "entered_at": "2026-12-08T18:49:53Z",
+ "entered_at": "2026-12-08T18:51:56Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "7926daaaef73ad81f2ed2e6050ebda3416499b3c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "7926daaaef73ad81f2ed2e6050ebda3416499b3c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "7926daaaef73ad81f2ed2e6050ebda3416499b3c",
    "at": "2026-12-08T18:49:53Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 7926daaaef73ad81f2ed2e6050ebda3416499b3c against origin/main 5b557610b. The diff is five new board items and touches no held path. Each is the sweep's 'still' item as ledgerboard's sweep() writes it (same shape as the open TD-1202 one); each entry is open on main with its event gate added 2026-11-06, over the 30-day age limit on the sweep's day; no entry has a 'kept waiting' line, no open or recently answered item has the same Context, TD-1305's other blocker TD-1304 is resolved, and no earlier sweep/ PR is open. Precheck green. Two non-blocking notes for the person answering, both checked against the witness log and the entries: (1) TD-1004: the awaited event has happened. The witness log holds press 'host-rebuild contractmatch' at 2026-11-06T23:44:10Z, the same UTC day the gate was added, so the check reads not yet; 'Drop the gate' and running the live check fits better than the recommended Keep waiting. (2) TD-1229: its Log records the flake seen again on 2026-11-30 in #5043's precheck, before a PR's failure could be witnessed (TD-2499, 2026-12-04), so 'not yet' does not mean it has not recurred; weigh 'Drop the gate'. TD-292, TD-1237 and TD-1305 have no matching witness record: Keep waiting stands.",
+   "by": "ao-shiftlead-protected-read-job-pr-5473",
+   "to": "merge",
+   "head": "7926daaaef73ad81f2ed2e6050ebda3416499b3c",
+   "at": "2026-12-08T18:51:56Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "7926daaaef73ad81f2ed2e6050ebda3416499b3c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
