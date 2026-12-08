@@ -5,19 +5,26 @@
  "object": "5470",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5470",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-2099/until-2026-12-07",
  "pr": 5470,
- "entered_at": "2026-12-08T18:25:42Z",
+ "entered_at": "2026-12-08T18:27:13Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "755485f5be153d36d70282a39ea7f09acc68409f",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "755485f5be153d36d70282a39ea7f09acc68409f",
    "at": "2026-12-08T18:25:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read head 755485f5b: it only removes TD-2099's 'until 2026-12-07' gate and adds the Log line. The UTC date is reached, origin/main still carries the gate, and the merge with main is clean. Not a finding on this PR: open #5483 archives TD-2099 as superseded by TD-3013 and will conflict on that one file once this merges; #5483 resolves it by taking main's copy and archiving again.",
+   "by": "ao-shiftlead-review-job-pr-5470",
+   "to": "protected-read",
+   "head": "755485f5be153d36d70282a39ea7f09acc68409f",
+   "at": "2026-12-08T18:27:13Z"
   }
  ],
  "closed_at": null
