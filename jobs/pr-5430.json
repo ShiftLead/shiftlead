@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5430",
+ "holder": null,
  "branch": "td2969-docs-audit",
  "pr": 5430,
- "entered_at": "2026-12-08T12:57:38Z",
+ "entered_at": "2026-12-08T12:59:02Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "e8b69230a019d3e2da44d280044e1b8328205c76",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e8b69230a019d3e2da44d280044e1b8328205c76",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "e8b69230a019d3e2da44d280044e1b8328205c76",
    "at": "2026-12-08T12:57:38Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at e8b69230a: one new ledger file, docs/ledger/TD-2969.md, no held path changed. Every claim in the entry holds at the head and on main: set_settings takes scale.suites (agent_settings.py rpc_set_settings, _scale_change), the Hosts card has the field and Save (settings.html, app.py /api/settings/suites); design \u00a75 line 53 still lists scale.suites under the person's hand and leaves scale out of set_settings' keys; \u00a74.5 screen 8 line 1910 still says Hosts is read-only; \u00a74.5a's row, \u00a76 and \u00a74.5 line 3972 agree with the code; TD-2647 is open and asks for that check. ledger.py --check --since the merge-base: 0 errors; fmt: nothing to change. No other PR is in flight on these passages.",
+   "by": "ao-shiftlead-protected-read-job-pr-5430",
+   "to": "merge",
+   "head": "e8b69230a019d3e2da44d280044e1b8328205c76",
+   "at": "2026-12-08T12:59:02Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "e8b69230a019d3e2da44d280044e1b8328205c76",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
