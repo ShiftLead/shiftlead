@@ -500,6 +500,20 @@ def test_a_board_more_visible_than_this_repo_is_not_written(other):
     assert _forge(x)["prs"] == {}
 
 
+def test_a_board_whose_visibility_cannot_be_read_is_not_written(other, monkeypatch):
+    # TD-2804: an unread visibility writes nothing, never taken as private (design §4.4)
+    root, x = other
+    _set_forge(x, visibility="PRIVATE", visibility_fails=True)
+    got, _ = gatesweep.sweep(root, [x], today_utc=UTC, today_local=LOCAL, by="kmaster")
+    (line,) = [a for a in got["applied"] if a.startswith("board ") and "x" in a.split(":")[0]]
+    assert "not done" in line and "its visibility on its forge could not be read" in line, line
+    assert _forge(x)["prs"] == {}
+    assert _git("-C", str(x), "branch", "--list", "notices/*") == "", "no branch is made there"
+    monkeypatch.setattr(gatesweep, "forge_visibility", lambda root, remote: None)
+    with pytest.raises(gatesweep.SweepError, match="could not be read"):
+        gatesweep.visibility(root)
+
+
 def test_a_board_with_no_registered_clone_is_said_not_done(repo):
     root, _ = repo
     p = {"own": "r", "repo": "o/r", "base": "origin/main", "lifts": [], "to_file": {"o/x": [{}]}, "to_close": {}}
