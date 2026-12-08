@@ -901,3 +901,26 @@ def test_against_the_real_reader_a_press_today_lifts_a_gate_added_yesterday_and_
     rec = witness.append("press", "o/r", "apply ao-grind", at=now, root=log_dir)
     got = gatesweep.host_log(root, gate, conf=conf, host=host)
     assert got["outcome"] == "passed" and got["evidence"] == f"witnessed/{rec['id']}", got
+
+
+def test_a_local_branch_of_the_sweeps_name_is_refused_and_kept_with_its_commit(tmp_path):
+    """TD-2803: the tree refuses a branch name that exists locally (*someone's work: left alone*), and the
+    refusal's clean-up deletes no branch it did not make: the person's branch and its unpushed commit stay."""
+    root = tmp_path / "r"
+    root.mkdir()
+    who = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+    _git("init", "-q", "-b", "main", str(root))
+    _git("-C", str(root), *who, "commit", "-q", "--allow-empty", "-m", "seed")
+    _git("-C", str(root), "branch", "lift/TD-7/x-merged")
+    _git("-C", str(root), "checkout", "-q", "lift/TD-7/x-merged")
+    _git("-C", str(root), *who, "commit", "-q", "--allow-empty", "-m", "the person's own, unpushed")
+    _git("-C", str(root), "checkout", "-q", "main")
+    mine = _git("-C", str(root), "rev-parse", "lift/TD-7/x-merged").strip()
+    tree = gatesweep.Tree(root, "main", "lift/TD-7/x-merged")
+    with pytest.raises(gatesweep.SweepError, match="left alone"), tree:
+        pass
+    assert _git("-C", str(root), "rev-parse", "lift/TD-7/x-merged").strip() == mine
+    assert not tree.dir.exists()
+    with gatesweep.Tree(root, "main", "sweep/2026-11-05") as made:  # one it made is gone after it
+        assert made.is_dir()
+    assert _git("-C", str(root), "branch", "--list", "sweep/2026-11-05") == ""
