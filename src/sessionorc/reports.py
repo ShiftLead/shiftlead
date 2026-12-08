@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-from sessionorc import adapters, cadence, held, ledger
+from sessionorc import adapters, cadence, gitinfo, held, ledger
 from sessionorc import ledgerboard as lb
 from sessionorc.models import PR_CLOSED, FindingEntry, ProgressEntry, normalize_ref
 
@@ -205,7 +205,9 @@ def _closed(pr: dict[str, Any]) -> bool:
 def _git(directory: Path | str, *args: str, timeout: float = 10.0) -> str | None:
     """stdout, or None for anything that went wrong — including a non-zero exit."""
     try:
-        cp = subprocess.run(["git", "-C", str(directory), *args], capture_output=True, text=True, timeout=timeout)
+        cp = subprocess.run(
+            [*gitinfo.GIT, "-C", str(directory), *args], capture_output=True, text=True, timeout=timeout
+        )
     except (OSError, subprocess.TimeoutExpired):
         return None
     return cp.stdout if cp.returncode == 0 else None

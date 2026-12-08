@@ -170,6 +170,19 @@ def test_a_push_the_forge_refuses_is_the_flows_reason(repo, monkeypatch):
     assert store.tip() is None
 
 
+@pytest.mark.usefixtures("git_colour")
+def test_a_push_origins_hook_refuses_reads_the_forges_line_whatever_the_colour_setting(repo):
+    """TD-2788: the refusal is read from the push's own output, which a `color.ui = always` would colour: the
+    `remote: error:` line is the reason, never the bare *pre-receive hook declined*."""
+    hook = Path(git(repo, "remote", "get-url", "origin")) / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'error: GH006: Protected branch update failed.' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    store = StageStore(repo)
+    with pytest.raises(StateRefused) as e:
+        store.ensure_branch()
+    assert e.value.reason == "GH006: Protected branch update failed."
+
+
 def test_a_push_that_lost_the_race_writes_nothing_and_raises_moved(repo, tmp_path):
     store = StageStore(repo)
     store.ensure_branch()

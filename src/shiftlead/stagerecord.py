@@ -44,7 +44,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import board
+from sessionorc import board, gitinfo
 from sessionorc.agent_ids import origin_key
 
 BRANCH = "shiftlead/state"
@@ -295,7 +295,7 @@ class StageStore:
     ) -> subprocess.CompletedProcess[str]:
         try:
             return subprocess.run(
-                ["git", "-C", str(self.root), *args],
+                [*gitinfo.GIT, "-C", str(self.root), *args],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",  # a flow version's text is kept as its exact UTF-8 bytes, whatever the locale

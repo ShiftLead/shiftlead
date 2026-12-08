@@ -72,7 +72,7 @@ def _call(repo: Path, *args: str, stdin: str | None = None) -> subprocess.Comple
     """One read-only git command with its exit code, or None when it could not be run."""
     try:
         return subprocess.run(
-            ["git", "-C", str(repo), *args],
+            [*gitinfo.GIT, "-C", str(repo), *args],
             capture_output=True,
             text=True,
             timeout=STEP,
@@ -323,7 +323,7 @@ def _delete(ctx: _Repo, branch: str, tip: str, commits: list[str], hold: Hold | 
     try:
         if _tip(ctx, branch) != tip or _reflog(ctx, branch) != commits:
             return MOVED
-        cp = gitinfo._run(["git", "-C", str(ctx.path), "branch", "-D", "--", branch], STEP)
+        cp = gitinfo._run([*gitinfo.GIT, "-C", str(ctx.path), "branch", "-D", "--", branch], STEP)
         if cp is None:
             return NOT_WEIGHED
         if cp.returncode == 0:

@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from sessionorc import cadence, reports
+from sessionorc import cadence, gitinfo, reports
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc.ledgerboard import board as lb_board
@@ -105,7 +105,7 @@ def eligible(root: Path | str) -> tuple[bool, str | None]:
 
 def _git(cwd: Path | str, *args: str, ident: list[str] | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", *(ident or []), "-C", str(cwd), *args],
+        [*gitinfo.GIT, *(ident or []), "-C", str(cwd), *args],
         capture_output=True,
         text=True,
         timeout=GIT_TIMEOUT,
