@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2839",
+ "holder": null,
  "branch": "design-td-2839",
  "pr": 5484,
  "entered_at": "2026-12-08T19:51:08Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "b31b684701cbeb0ed2c670434672d94e27e3bc5f",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "b31b684701cbeb0ed2c670434672d94e27e3bc5f",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T19:51:08Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at b31b684701cbeb0ed2c670434672d94e27e3bc5f. Ship: the design's core claims hold against the code (graph readers, the session gates behind every forwarded PERSON_NODE_BOUND name, container provisioning of local person:false, the markers and TD-3015's list); merge with origin/main is clean; synopses, ledger, person-only, person-shell, design-doc and history tests: 263 pass. Four non-blocking findings. (1) New: rank_move is not covered. agent_rank._rank_caller passes any caller whose record is not unattended, it is forwarded and not node-bound, so a record an agents-only node reports as interactive, the person-shaped shell included, can still reorder the person's Queue rank; design 4.4 'A move lands' allows interactive sessions because the person is at its keyboard, which is false on such a host. The design neither closes this nor says it stays, and the synopsis's 'runs no command that needs your rights' misses it. (2) 4.5a 'Focus: Open shell here', 4.4a 'An ao run in such a shell acts as a session with no grant' and the synopsis hold for the node's own sessions only where the node's own hosts.yml also says local: {person: false}: agent_serve._dispatch_inner reads offline_refusal and its gate over its own records, so on a machine node marked at the home alone, send, kill, close and create there are still served from that shell (containers get the flag from provisioning). (3) Synopsis 'a session you start there with no team or lead looks as it does today' leaves out that stuck.persons_own turns false for it, so rule 13 can list work waiting on it as stuck. (4) docs/glossary.md 'the person's own session' has no host condition, and TD-3015's Fix and Location do not name it, so the build would leave it stale. (2) to (4) confirm the second read's three.",
+   "by": "ao-shiftlead-fact-check-td-2839",
+   "to": "merge",
+   "head": "b31b684701cbeb0ed2c670434672d94e27e3bc5f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2839",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T19:52:04Z",
+    "ended": "2026-12-08T19:54:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1064153,
+      "cache_write": 129322,
+      "input": 22,
+      "output": 10577,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8359
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-08T19:54:39Z"
   }
  ],
  "intent": null,
@@ -492,5 +538,10 @@
   "ao-shiftlead-fact-check-td-2839": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b31b684701cbeb0ed2c670434672d94e27e3bc5f",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
