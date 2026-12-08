@@ -69,7 +69,9 @@
      chip and the Inbox's Promote row agree; the hover lists what is not live yet. The Inbox poll
      redraws it, and draws it when the agent did not answer at load (an empty, hidden span). #}
   {% if build_chip %}<span class="mono {{ build_chip.cls }}" id="buildchip" title="{{ build_chip.title }}"{% if build_chip.at %} data-at="{{ build_chip.at }}" data-rest="{{ build_chip.rest }}"{% endif %}{% if build_chip.href %} data-href="{{ build_chip.href }}" data-link="{{ build_chip.link }}"{% endif %}>{% if build_chip.href and build_chip.text.endswith(build_chip.link) %}{{ build_chip.text[:build_chip.text|length - build_chip.link|length] }}<a href="{{ build_chip.href }}" title="the Inbox's promote row">{{ build_chip.link }}</a>{% else %}{{ build_chip.text }}{% endif %}</span>{% else %}<span class="mono hidden" id="buildchip"></span>{% endif %}
-  <span class="mono dim" id="hostchip">{{ host }} <span id="hostdot">●</span></span>
+  {# the page's own host; its dot the `stalled?` colour while the host agent is down: drawn so here when the page
+     renders with `agent_down` (beside its banner), turned by `drawDown` and the Inbox poll after (§4.2, TD-2979) #}
+  <span class="mono dim" id="hostchip">{{ host }} <span id="hostdot"{% if agent_down %} class="down"{% endif %}>●</span></span>
   </span>
   {# **the tools**: Settings as a gear (not a tab: Settings is read and set, not worked in), ◐ and ?, at the
      bar's button height with no border; then + New ▾, the bar's one filled button #}
