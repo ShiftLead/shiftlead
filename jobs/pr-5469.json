@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5469",
+ "holder": null,
  "branch": "lift/TD-2086/until-2026-12-07",
  "pr": 5469,
- "entered_at": "2026-12-08T13:45:31Z",
+ "entered_at": "2026-12-08T13:46:47Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "363f2799c0e1b1ec022681a838d5c87310b6c0c8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "363f2799c0e1b1ec022681a838d5c87310b6c0c8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "363f2799c0e1b1ec022681a838d5c87310b6c0c8",
    "at": "2026-12-08T13:45:31Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 363f2799c: one file, docs/ledger/TD-2086.md; removes 'Blocked by: until 2026-12-07' and adds the 'gate lifted' Log line in the shape of the merged sweep lifts (#5467, #5468). The date is reached (today 2026-12-08), main's copy is unchanged since the base, no held path or behaviour is touched, cadence/precheck is green.",
+   "by": "ao-shiftlead-protected-read-job-pr-5469",
+   "to": "merge",
+   "head": "363f2799c0e1b1ec022681a838d5c87310b6c0c8",
+   "at": "2026-12-08T13:46:47Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "363f2799c0e1b1ec022681a838d5c87310b6c0c8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
