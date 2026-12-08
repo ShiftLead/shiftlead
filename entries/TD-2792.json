@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -167,7 +167,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-08T18:22:59Z",
  "spent_before": {
   "ao-shiftlead-build-td-2792": {
    "claude-opus-5-5": {
