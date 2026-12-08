@@ -128,6 +128,9 @@ def _call(argv: list[str], origin: str, state_file: Path) -> int:
         print(json.dumps(rows))
         return 0
     if argv[:2] == ["repo", "view"]:  # the gate sweep's visibility read (TD-1376): `--json visibility --jq …`
+        if state.get("visibility_fails"):  # the forge did not answer (TD-2804)
+            print("fake gh: repo view failed", file=sys.stderr)
+            return 1
         print(state.get("visibility", "PRIVATE"))
         return 0
     if argv[:2] == ["pr", "diff"]:
