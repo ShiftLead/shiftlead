@@ -167,6 +167,7 @@ class ServeMixin:
                 v["prs_waiting"] = None  # the home's to count: a node holds no inbox (§4.4a)
             v.update(self._taken_view(s, v, graph))
             v.update(self._forget_view(s, s.id))  # type: ignore[attr-defined]  # §4.4 *What the card says* (TD-3025)
+            v.update(self._killed_view(s, s.id))
             return v
         v["asks_waiting"] = s.asks_waiting(home=self.host)  # a bare `to` here names this host's session
         v["prs_waiting"] = s.prs_waiting(home=self.host)
@@ -185,7 +186,18 @@ class ServeMixin:
                 v["pending"] = {**v["pending"], "host_unreachable": True}
         v.update(self._taken_view(s, v, graph))
         v.update(self._forget_view(s, f"{s.id}@{s.host}"))  # type: ignore[attr-defined]  # §4.4 (TD-3025)
+        v.update(self._killed_view(s, v["id"]))
         return v
+
+    def _killed_view(self, s: Session, addr: str) -> dict[str, Any]:
+        """`killed_row: <key>` while the record has a line not settled on a *sessions killed* incident whose row is
+        shown (§4.2 *What the clients read*, TD-2820), read off the pass's index by the record's address and its
+        `ended.at`; the home's alone, never a node's, so a node's own view carries none."""
+        if self.mode == "node":
+            return {}
+        at = str((s.ended or {}).get("at") or "") if isinstance(s.ended, dict) else ""
+        key = self._killed_rows.get((addr, at)) if at else None
+        return {"killed_row": key} if key else {}
 
     def _taken_view(self, s: Session, v: dict[str, Any], graph: dict[str, Session] | None) -> dict[str, Any]:
         """The taken-over mark's reading (design §4.5 *A taken-over member is marked*, TD-1568), on the

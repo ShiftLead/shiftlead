@@ -64,6 +64,7 @@ from sessionorc import balance as balance_mod
 from sessionorc import briefs as briefs_mod
 from sessionorc import cadence as cadence_mod
 from sessionorc import digest as digest_mod
+from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import memory as memory_mod
 from sessionorc import scratch as scratch_mod
@@ -1166,6 +1167,12 @@ class HostAgent(
         # kept here, and written by the tick where marked and on the agent's stop
         self._ended: dict[str, list[dict[str, Any]]] = endedbook.load()
         self._ended_marked = False
+        # `killed.json` (§4.2 *A session the machine ended*, TD-2820): the incidents, the home's; loaded once, written
+        # by the tick where marked, at a Dismiss and on the agent's stop. `_killed_rows` is the view's `killed_row`
+        # index, recomputed by the pass
+        self._killed: dict[str, Any] = killed_mod.load()
+        self._killed_marked = False
+        self._killed_rows: dict[tuple[str, str], str] = {}
         # the cut-over's marker, read before the first RPC or tick; a file that does not read keeps the record's (§4.9e)
         self._first_shape_off = self._host_rec.get("first_shape_off") is True
         self._first_shape_cut = self._host_rec.get("first_shape_cut")
@@ -1345,6 +1352,12 @@ class HostAgent(
                     self._ended_marked = False
                 except OSError:
                     log.exception("writing ended.json at the stop failed")
+            if self._killed_marked:  # `killed.json` on the agent's stop (§4.2, TD-2820)
+                try:
+                    killed_mod.write(self._killed)
+                    self._killed_marked = False
+                except OSError:
+                    log.exception("writing killed.json at the stop failed")
             if self._tools_task is not None:
                 self._tools_task.cancel()
             if self._tools_poll_task is not None:
@@ -1729,6 +1742,8 @@ class HostAgent(
             out["memory_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("memory_low") or {}).items())}
             # the *processes left behind* rows' spells (§4.6 *Told what finished sessions left running*, TD-2137)
             out["left_behind"] = {k: dict(v) for k, v in sorted((self._host_rec.get("left_behind") or {}).items())}
+            # the *sessions killed* rows' incidents whose row stands (§4.2 *What the clients read*, TD-2820)
+            out["killed"] = killed_mod.standing(self._killed, datetime.now(UTC))
             # rule 13's stuck work, for the Queue's and the Inbox's readers (§6 *Stuck work*, TD-1496)
             # with its `waiting_until` where this tick read one (never stored)
             out["stuck"] = {

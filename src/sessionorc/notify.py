@@ -149,6 +149,14 @@ def memory_low_line(spell: dict[str, Any]) -> str:
     return f"{PREFIX} · {memory_low_text(spell)}"
 
 
+def killed_line(inc: dict[str, Any]) -> str:
+    """The message for a *sessions killed* incident (§4.10 *What is told*, TD-2820): *shiftlead · <host>: <n> sessions
+    killed · out of memory — <k> of yours*."""
+    from sessionorc.killed import notify_text
+
+    return f"{PREFIX} · {notify_text(inc)}"
+
+
 def left_behind_text(spell: dict[str, Any]) -> str:
     """A left-behind spell's words, the Inbox row's and the message's (§4.5a *Inbox row: processes left behind*):
     *<host>: <n> processes left behind by finished sessions, holding <size>. Largest: <three, by name and size>*, a
