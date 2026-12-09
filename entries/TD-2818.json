@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2818",
+ "holder": null,
  "branch": "build-td-2818",
  "pr": 5613,
  "entered_at": "2026-12-09T07:25:51Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "c77f9e676bb22f6d6e87a4375cb45dba3d6cf878",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c77f9e676bb22f6d6e87a4375cb45dba3d6cf878",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T07:25:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c77f9e676bb22f6d6e87a4375cb45dba3d6cf878: ready. The code does what TD-2818's Done when and design \u00a74.2 *A session the machine ended* (items 1-3) and \u00a74.5 row 5 (b) say. Checked: the pane list's two new fields and the 3.2 shape; _observe_dead's replacement rules (pane and tool replaced, the tool reason kept, kill and signal left) and the DEAD_SETTLE wait; _oom_pass before _reconcile, one bounded journalctl read, the [dead-10 s, dead+2 s] window, the miss logged once a run, and no path that re-reads the journal every tick (a kill or a close removes the tmux session); machine_ended; the words, the closed form, the hover and ao status -v; rule 1 unchanged and tested. sessionorc imports nothing of shiftlead. The design marker moves in the same PR and the dated lines are in docs/history/TD-2818.md; no \u00a74.5a control is added or changed; nothing under src/shiftlead/ui/ changed, and both screenshots match their UI check lines (killed \u00b7 SIGKILL; closed by you \u00b7 after killed \u00b7 SIGKILL). Two findings, neither blocking: (1) no test covers the tick handing _oom_pass's matches to _observe: the tests call _oom_pass and _observe(\u2026, oom) apart, and the real kill -9 test reads no OOM line, so a break in tick()'s wiring (self._oom_hits set, read in _reconcile, cleared after) would pass the suite; (2) killed.machine_ended's docstring says anything malformed is False, but a signal ending with no signal or a non-integer one ({\"how\": \"signal\"}, signal \"9\") returns True; TD-2819 and TD-2820 read this predicate, so either the words or the result should change with them. Noted, not counted: claude-code's /exit was not checked live (it needs a login the scratch home lacks, as the PR says); Ctrl-C and Ctrl-D read no signal.",
+   "by": "ao-shiftlead-protected-read-td-2818",
+   "to": "merge",
+   "head": "c77f9e676bb22f6d6e87a4375cb45dba3d6cf878",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2818",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T07:26:09Z",
+    "ended": "2026-12-09T07:31:07Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1066895,
+      "cache_write": 99987,
+      "input": 24,
+      "output": 11772,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8553
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T07:31:07Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2818": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c77f9e676bb22f6d6e87a4375cb45dba3d6cf878",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
