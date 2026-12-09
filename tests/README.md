@@ -63,7 +63,11 @@ so its green is not the whole suite; main's precheck runs the full suite. GitHub
 - The anchor rule (design §9 invariant 2) reads the default Claude Code profile's session
   registry under `~/.claude` to see sessions started outside shiftlead. Tests create sessions in
   temp directories, which no real session occupies, so this is harmless but not isolated.
-- `test_gitinfo` sets its own git identity per repo; every other test has the temp `HOME`'s `.gitconfig`.
+- `test_gitinfo` sets its own git identity per repo; every other test has the temp `HOME`'s `.gitconfig`,
+  and nothing else of git's (TD-2787): `GIT_CONFIG_GLOBAL` names that file, `GIT_CONFIG_NOSYSTEM` turns the system
+  config off, and a runner's `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_PARAMETERS` and `GIT_CONFIG_COUNT` settings are
+  dropped, so a runner whose git signs every commit neither signs nor fails a test's. A test that builds a git
+  environment from scratch keeps the temp `HOME` and so its `.gitconfig`, but reads the system config again.
 - `TestClient` keeps a portal thread alive, so `ptyprocess`'s `forkpty()` in the `/term` tests
   runs in a multi-threaded process and Python warns it may deadlock the child. The child only
   execs `tmux attach`, so the exposure is accepted and the warning is filtered in

@@ -80,3 +80,42 @@ def test_this_runs_git_init_uses_the_small_template(tmp_path):
     repo = tmp_path / "r"
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     assert not list((repo / ".git").rglob("*.sample"))
+
+
+SIGNS = """import subprocess
+
+def test_commits(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    seen = subprocess.run(
+        ["git", "-C", str(tmp_path), "config", "--show-origin", "--list"], capture_output=True, text=True
+    ).stdout
+    assert "gpgsign" not in seen and "gpg.program" not in seen, seen
+"""
+
+
+@pytest.mark.parametrize("by", ["global", "system", "environment"])
+def test_a_runners_git_settings_never_reach_the_tests_git(tmp_path, by):
+    """TD-2787: a runner whose git signs every commit, with a signer that fails, through its global config, its
+    system config or settings in the environment: the run's own git config stands in for all of them, so a test's
+    commit neither signs nor fails."""
+    signing = tmp_path / "signing.gitconfig"
+    signing.write_text("[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /bin/false\n")
+    env = {
+        "global": {"GIT_CONFIG_GLOBAL": str(signing)},
+        "system": {"GIT_CONFIG_SYSTEM": str(signing)},
+        "environment": {
+            "GIT_CONFIG_COUNT": "2",
+            "GIT_CONFIG_KEY_0": "commit.gpgsign",
+            "GIT_CONFIG_VALUE_0": "true",
+            "GIT_CONFIG_KEY_1": "gpg.program",
+            "GIT_CONFIG_VALUE_1": "/bin/false",
+        },
+    }[by]
+    with pytest.MonkeyPatch.context() as mp:
+        for n in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"):
+            mp.delenv(n, raising=False)
+        for n, v in env.items():
+            mp.setenv(n, v)
+        r = _run(tmp_path, SIGNS)
+    assert r.returncode == 0, r.stdout + r.stderr
