@@ -2,22 +2,29 @@
  "id": "TD-2902",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2902",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2902",
  "pr": 5628,
- "entered_at": "2026-12-09T08:30:18Z",
+ "entered_at": "2026-12-09T08:32:25Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c9f4e9461ba20cd78625dbe9f0c59d42f41699d7",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T08:30:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c9f4e94. The code and tests match design \u00a74.5 screen 16, and I found no behaviour bug. Blocking: the UI check cites screenshots that do not show what it claims. It says 'At 420 the rows stack and the fields stay their content's width: \u2026-team-light.png', but team-light.png is 1440 light and When it runs appears in no 420 shot (team-420.png is dark and ends at the logins card). It also says the Built-in seats seats stack and its footer wraps at 420, with no committed shot, and there is no 420 light shot. Commit the 420 shots of When it runs and of Built-in seats, and correct the citations. Nit: the PR body says the three-across repos grid was seen with one cell only, and a team on a node was not drawn. The tests cover the grid but the screenshots do not.",
+   "by": "ao-shiftlead-review-td-2902",
+   "to": "build",
+   "head": "c9f4e9461ba20cd78625dbe9f0c59d42f41699d7",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2902",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T08:31:24Z",
+    "ended": "2026-12-09T08:32:25Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 371216,
+      "cache_write": 62594,
+      "input": 12,
+      "output": 1473,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3394
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T08:32:25Z"
   }
  ],
  "intent": null,
