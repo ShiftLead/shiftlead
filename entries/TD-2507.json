@@ -2,17 +2,17 @@
  "id": "TD-2507",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2507",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2507",
  "pr": 5561,
- "entered_at": "2026-12-09T04:23:59Z",
+ "entered_at": "2026-12-09T04:29:31Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "30af65c51f2f9adeb3da7efc012e39d28a7ea445",
+   "head": "000150195d3df72b89ef11bb14f328621568b041",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -312,6 +312,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T04:23:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 000150195. 1 (blocking). TD-3043 asks Paul for a profile that already exists, on a premise that is false. TD-3043's Why and board item, and TD-2507's new Log line, say no session can take it and only Paul's sudo can. On 2026-12-08 at 17:05-17:10, TD-2576's build session ran 'sudo -n /home/kmaster/.local/bin/py-spy record --nonblocking --pid 2050 --duration 300 --rate 50 --format raw --threads' on the live agent (a0d12766b), and it worked (TD-2576's Log, #5510). I counted its raw capture: usage_report is in 8 of 5,359 samples (0.15%), against TD-2507's bar of under 5%. So the open item in Done when is met. Change: write that reading on TD-2507 with ledger.py (time, build, pid, 8 of 5,359), keep it archived as Resolved, and drop TD-3043 and its board item (docs/user_attention/2026-12-08-a8e35a2c.md) from this PR. The capture is at /tmp/shiftlead-1000/4c025342/.gone-prof/live.raw (due for removal); I copied it to /tmp/shiftlead-1000/c20e5eff/prof-td2507/live.raw. No new profile or sudo run is needed. For Paul: unattended sessions on kmaster have passwordless sudo. Whether they should use it is yours to decide; nothing here depends on it. The audit seat's question about this same profile (m-e707613d1995) is not needed either. My note to you was refused because your inbox holds 1000 FYIs. 2 (not blocking). The PR title and body call TD-3043 Paul's, 'a live-check owned by Paul', but the head writes Owner: grinder. This goes away if TD-3043 is dropped; the title and body then need rewriting either way. Checked and correct: #5072, #5095, #5096, #5103, #5106 and #5107 are merged and in a0d1276; the journal since 2026-12-07 08:34 has two stack dumps (08:55 and 12-08 06:44) with no usage_report frame; ledger.py --check flags neither entry.",
+   "by": "ao-shiftlead-review-td-2507",
+   "to": "build",
+   "head": "000150195d3df72b89ef11bb14f328621568b041",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2507",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T04:25:44Z",
+    "ended": "2026-12-09T04:29:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1179437,
+      "cache_write": 104311,
+      "input": 26,
+      "output": 9546,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7486
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 52,
+      "output": 18664,
+      "cache_read": 2267806,
+      "cache_write": 199474,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4382
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T04:29:31Z"
   }
  ],
  "intent": null,
