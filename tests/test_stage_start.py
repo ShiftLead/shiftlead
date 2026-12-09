@@ -138,6 +138,49 @@ def test_a_build_entrys_session_is_told_nothing_of_a_live_check(world):
     assert CHECK not in text and "check-waits" not in text
 
 
+DESIGN_PR = "**A design's pull request is recorded on its entry and carries its synopsis**"
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_design_stage_with_no_designer_supplement_is_told_to_record_its_pr_and_write_its_synopsis(world, own):
+    # TD-2811: the world's only supplement is the grinder's, so the design stage is told the steps by the package
+    _, _, root = world
+    doc, kw = builtin("design-wise"), {}
+    if own:
+        flow = root / ".shiftlead" / "flows" / "mine"
+        (flow / "briefs").mkdir(parents=True)
+        (flow / "briefs" / "own.md").write_text("---\nkind: design\n---\nDESIGN THE THING\n")
+        stage_start.stage_of(doc, "design")["brief"] = "own"
+        kw = {"place": "repo", "flow_dir": flow}
+    text = made(world, doc, "design", stage_start.Work("TD-7"), **kw).launch.prompt
+    assert "THE REPO RULES" not in text
+    assert DESIGN_PR in text and text.index(DESIGN_PR) < text.index("## Your brief")
+    assert "*TD-7 design: …*" in text
+    assert 'ledger.py edit TD-7 --section "Design PR" --from <file>' in text
+    assert "`docs/synopses/TD-7.md`" in text and "`# TD-7: <the entry's title>`" in text
+    for section in ("What it does", "The key choices, and why", "What it rules out", "What you will see"):
+        assert f"*{section}*" in text
+    for rule in (  # the shape and rule docs/synopses/README.md states, for a repo that has no README
+        "in the present tense",
+        "the title with its backticks dropped",
+        "at most 40 non-blank lines wrapped at 120 columns",
+        "no finding id, function, file, path, line reference or backtick",
+        "a ledger id only where it names other work the person knows by it",
+    ):
+        assert rule in text, rule
+    assert ("DESIGN THE THING" in text) is own
+
+
+@pytest.mark.parametrize(("flow", "key"), [("build-review", "build"), ("build-review", "review")])
+def test_only_a_design_stage_is_told_the_design_prs_steps(world, flow, key):
+    assert DESIGN_PR not in made(world, builtin(flow), key).launch.prompt
+
+
+def test_a_live_check_at_a_design_stage_is_told_the_checks_rules_not_the_designs(world):
+    text = made(world, builtin("design-wise"), "design", stage_start.Work("TD-7", live_check=True)).launch.prompt
+    assert CHECK in text and DESIGN_PR not in text
+
+
 def test_a_review_stage_holding_a_live_check_is_offered_no_check_waits(world):
     text = made(world, builtin("build-review"), "review", stage_start.Work("TD-7", live_check=True)).launch.prompt
     assert CHECK not in text and "check-waits" not in text

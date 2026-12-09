@@ -68,6 +68,24 @@ LIVE_CHECK = (
     "a new branch, its name holding the entry's id and not already on origin, and reads the entry's Log first."
 )
 
+DESIGN_PR = (
+    "\n**A design's pull request is recorded on its entry and carries its synopsis**, whatever the brief below says "
+    "(design §4.9c *The designer records its PR* and *The designer writes the synopsis*):\n"
+    "- Title the pull request with the entry's id and the word *design*: *{id} design: …*. Once it is open, its "
+    "number being the forge's, append that number to the entry's `Design PR:` section, "
+    '`agent-cadence run ledger.py edit {id} --section "Design PR" --from <file>`, the file the old list with '
+    "`, #<n>` after it (`#<n>` alone for the first), committed in that pull request. A number already on the list is "
+    "not appended again.\n"
+    "- Write the design's synopsis, `docs/synopses/{id}.md`, last, after the design's text: the design in plain words "
+    "for the person, in the present tense, a `# {id}: <the entry's title>` heading, the title with its backticks "
+    "dropped, and then four `##` sections in this order, *What it does*, *The key choices, and why*, *What it rules "
+    "out* and *What you will see*, at most 40 non-blank lines wrapped at 120 columns. Its writing rule: plain words, "
+    "no finding id, function, file, path, line reference or backtick, and a ledger id only where it names other work "
+    "the person knows by it. A pass sent back by a review rewrites it whole, so it says what the design says at the "
+    "pull request's head. Where the repo has `docs/synopses/README.md`, its shape and rule are the ones to follow. A "
+    "design that ends `no-design-needed` writes neither."
+)
+
 
 @dataclass(frozen=True)
 class Work:
@@ -203,6 +221,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> s
     if check:
         lines.append(f"- `{CHECK_WAITS}`: {CHECK_WAITS_FACT}")
         lines.append(LIVE_CHECK)
+    elif kind == "design":
+        lines.append(DESIGN_PR.format(id=work.entry))
     if adds_review:
         lines.append(
             "\n**Before `work-pushed`, run the cadence's independent review** of your work (a fresh subagent on the "
