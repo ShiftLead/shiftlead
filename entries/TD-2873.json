@@ -2,18 +2,19 @@
  "id": "TD-2873",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2873",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2873",
  "pr": 5516,
- "entered_at": "2026-12-09T02:16:32Z",
+ "entered_at": "2026-12-09T02:21:49Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "f8b63a7d0a99a81cae599bb14f4fbde6b808826b",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "f8b63a7d0a99a81cae599bb14f4fbde6b808826b",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:16:32Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at f8b63a7d0. The adoption, the Go rule and the resting refusal check out against stage_acts._reconcile/_merged/_lifted, stage_make._answer/_gate_again/_ask, stagerecord.land_intent, stage_read.answer_on/reading_on, board._ask_in_tree, gatesweep.is_go, stage_job.board_objects and stage_pass.note_refusals; the entry's Done when is met by the design. Six findings, none blocking, for TD-3029's build or a follow-up. The first three are the first read's, which I checked and confirm. 1. asked.kept: TD-3029 only sets after_merge where the pull request had merged at gate-again; if it was open then and merges before the answer, _answer's 'merged and not _knew_merge' check calls _unapplied, against the design's 'never applied to nothing'. _answer should skip that check for asked.kept, with a test of that order. 2. \u00a74.9c 'An answer that does not lift' says One more round and Hold 'close the item as decided'; ledgerboard closes() returns False for them, so the item stays open and decided, which is the only reason board_objects sees it. The waiting-only answers do close the item, so no job carries those out. 3. TD-3029 says stage_pass and stage_tick fill Reading's gate fields; only stage_read.reading_on builds a Reading, from answer_on, whose early return for a standing gate must first read mark and lifts. 4. New: the Go branch does not look at the record's pull request. Reconcile's cases says a design waiting for its parts on an adopted answer 'names no pull request', while the paragraph above calls a merged one the usual case; and where the record names an open pull request (a hold lifted with Go now or Yes mid-review, on a design with open parts) the record goes to waits: parts with no holder, nobody reads that pull request, and TD-3029's release ('none named') never archives it. Say what Go does with an open pull request: back to the stage, as a design with no parts. 5. New: *What ends a design's rounds* and *A bought round's entry* say that under a flow no end-of-rounds item is raised and no round is bought, yet the new paragraph rests its Go, One more round and Hold on that item and has the board-answers job run a round; one sentence should say the item is one a session wrote all the same. 6. New: the synopsis heading is not the entry's title (docs/synopses/README.md's shape); the test does not compare it. Its four sections, 34 lines and writing rule hold, and it says nothing the design does not.",
+   "by": "ao-shiftlead-second-read-td-2873",
+   "to": "fact-check",
+   "head": "f8b63a7d0a99a81cae599bb14f4fbde6b808826b",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2873",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:17:43Z",
+    "ended": "2026-12-09T02:21:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1996930,
+      "cache_write": 119209,
+      "input": 40,
+      "output": 18702,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8189
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:21:49Z"
   }
  ],
  "intent": null,
