@@ -2,17 +2,18 @@
  "id": "TD-2679",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2679",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2679",
  "pr": 5610,
- "entered_at": "2026-12-09T06:38:26Z",
+ "entered_at": "2026-12-09T06:44:05Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "2e891c2a59a2a3b6636bc3a059f31bf5f28049dc",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2e891c2a59a2a3b6636bc3a059f31bf5f28049dc",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -114,6 +120,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T06:38:26Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Protected read of #5610 at 2e891c2a59a2a3b6636bc3a059f31bf5f28049dc: changes wanted, one finding, small. 1 (blocking). The new close's why has no words on the card. stage_start.close_ended closes with why NO_HOLDER, \"no open record names it\", and src/shiftlead/ending.py's TICK_WHY has no entry for it, so closer_words gives a bare \"closed by the tick\" for every ended session the pass closes because nothing names it (card and ao status -v). Design 4.5 (docs/design/4.5-ui.md, the card's ending, row 5 (b)) says the tick's closes are \"every one with its words (ending.TICK_WHY, held by a test that reads each why the code closes with)\". At this head that sentence is false, and the test that holds it (tests/test_exit_words.py::test_every_why_the_tick_closes_with_has_its_words) still passes only because its source scan matches literal whys and stage_start.end's sentences, not a constant handed to close_ended. The finished close did this in its build (TICK_WHY[\"its part is over\"], asserted in tests/test_stage_pass.py). Wanted: a TICK_WHY entry for NO_HOLDER, a test that fails without it (an assertion on ending.TICK_WHY[stage_start.NO_HOLDER], or the scan widened to read NO_HOLDER and FINISHED), and the new words in 4.5's list if that list is kept as the full set. Checked and found sound, against design 4.9c act 5 and the entry's Fix: - sessionorc (the held path): rpc_close and _close take if_ended only from a call with no session caller; _close answers left before the scheduled and closed branches, so no retry's reap runs; ended_unheld reads exited, unattended, unsuspended, not moving. The node's _act hands if_ended to _close (it is a named parameter, so _drop_unknown keeps it). _route_act refuses a session's if_ended, skips a node at another build with nothing sent, leaves closed_for before the request and stamps no closer on a left reply. The stage pass's call (_stage_call) carries no caller, so the gate passes it. No sessionorc import of shiftlead, no tool name outside an adapter. - stage_fetch.stranded: the ended branch runs after the holder and node-not-read tests, a twice-lost id falls through and is left, the name patterns match what stage_job_start.name_of, review_name and stage_audit_start.name_of write and their lanes, and by_person is read only on the name branch. A team has one repo (org.TeamDef.repo), so the pull request's note on two repos does not arise. - team_pass reads job and audit holders inside the lock span, closes only what both passes read, keeps ended through a pass with no reading; repo_pass drops a gone team's. stage_audit_pass.make ends an exited holder and leaves a closed or gone one. - The three designed-not-built marks are gone, the history is in docs/history/TD-2679.md under each section, no control of 4.5a is added or changed, no page under src/shiftlead/ui changes. - Run in a clone of the head: tests/test_stage_ended.py, test_close_if_ended.py, test_stage_audit_pass.py, test_design_doc.py (184 passed) and test_exit_words.py (11 passed).",
+   "by": "ao-shiftlead-protected-read-td-2679",
+   "to": "build",
+   "head": "2e891c2a59a2a3b6636bc3a059f31bf5f28049dc",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2679",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T06:39:09Z",
+    "ended": "2026-12-09T06:44:05Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 4003783,
+      "cache_write": 191042,
+      "input": 52,
+      "output": 19857,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.8152
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T06:44:05Z"
   }
  ],
  "intent": null,
