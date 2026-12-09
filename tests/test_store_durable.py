@@ -134,10 +134,12 @@ def test_the_mount_is_read_from_mountinfo():
 
 _MOUNTINFO = """\
 22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw,errors=remount-ro
+21 22 0:6 / /td2943/nest/deep rw,nodev shared:7 - tmpfs tmpfs rw,size=64k
 23 22 0:5 / /td2943/fast rw,nosuid shared:2 - tmpfs tmpfs rw,size=1024k
 24 22 8:2 / /td2943/my\\040disk rw,noatime shared:3 - xfs /dev/sdb1 rw,attr2
 25 22 8:3 / /td2943/over rw,relatime shared:4 - ext4 /dev/sdc1 rw
 26 22 8:4 / /td2943/over ro,relatime shared:5 - btrfs /dev/sdd1 rw,space_cache
+27 22 8:5 / /td2943/nest rw,relatime shared:6 - xfs /dev/sde1 rw,attr2
 """
 
 
@@ -151,6 +153,8 @@ _MOUNTINFO = """\
         ("/td2943/fastlane/home", "ext4", {"rw", "relatime", "errors=remount-ro"}),  # a name's prefix is no mount
         ("/td2943/my disk/home", "xfs", {"rw", "noatime", "attr2"}),  # `\040` is a space
         ("/td2943/over/home", "btrfs", {"ro", "relatime", "rw", "space_cache"}),  # the later mount on a point wins
+        ("/td2943/nest/deep/x", "tmpfs", {"rw", "nodev", "size=64k"}),  # deeper, though its parent is listed later
+        ("/td2943/nest/x", "xfs", {"rw", "relatime", "attr2"}),
     ],
 )
 def test_the_mount_holding_a_path_is_the_deepest_and_latest_in_mountinfo(monkeypatch, path, fstype, opts):
