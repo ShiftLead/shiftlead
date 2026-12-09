@@ -2,18 +2,18 @@
  "id": "TD-2688",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2688",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2688",
  "pr": 5689,
- "entered_at": "2026-12-09T18:00:50Z",
+ "entered_at": "2026-12-09T18:06:13Z",
  "counts": {
   "build:work-pushed": 2,
   "review:ship": 2,
-  "protected-read:changes-wanted": 1
+  "protected-read:changes-wanted": 2
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "d373771e4d3b9268ace5e75231aa193a07728a44",
+   "head": "7fe5d8098653e5968d1d61233f17cdc5b6ab546f",
    "stage": "protected-read",
    "outcome": "changes-wanted"
   }
@@ -285,6 +285,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:00:50Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 7fe5d8098653e5968d1d61233f17cdc5b6ab546f. The code does what the entry and design \u00a74.10 say, and I found nothing wrong in it; one thing blocks the merge. BLOCKING 1 \u2014 the branch conflicts with main in docs/design/4.10-messages.md (GitHub: CONFLICTING), since TD-2686 merged as #5684 (d89af0c9f) after this branch's base (666202d66). Rebase, and resolve so that no pass-up or Not clear mark is left. Main now names TD-2688 as the only road still *designed, not built* in three places, and one of them is outside the conflict, so a rebase will not touch it by itself: (a) main line 2818, \"and lands none twice (a move: *designed, not built*, below)\" \u2014 with this build every move is built, so the parenthesis goes; (b) the bullet's lead at main line 2967, \"*designed, not built*: TD-2688, each of its roads' marks below naming it\u2026\"; (c) *What this does not do* at main line 3089, \"the pass up and its undo *designed, not built*, TD-2688\". Left as they are, the design would say unbuilt what this pull request builds. Run tests/test_design_doc.py after the rebase. Non-blocking 2 \u2014 `ao msg --pass-up` prints the same prose line for a repeat as for a first pass (cli.py `_pass_up`): only `--json` shows `repeat: true`. The design asks for no more, so this is a suggestion: say \"already passed up\" on a repeat, as `ao msg`'s folded send does. Checked and found right: both roads build the landing copy from the passer's own copy with the pass applied, save it first, and change nothing else if that save raises (the director's appended copy is taken back); `_mark_pass` skips a copy already holding the passer's pass and saves only what it changed; the landed-pass search sits after the checks on the passer's copy and before the recommendation, depth and road choice, and answers `repeat: true` with no `answers`; `_not_clear_undo` clears the session copies and resumes a paused steer through `_mark(person=False)`, then the asker's note, then the drop (memory after the save), then the passer's note. Design, history (docs/history/TD-2688.md) and the archived entry are in the pull request; sessionorc imports nothing from shiftlead; no page or \u00a74.5a control changes. Tests: tests/test_pass_up_lands_first.py with the not_clear, pass_to_director, design_doc and briefs_pass_up suites, 113 passed at the head; its 7 tests all fail against main's source, so none passes without the change, and each Done-when clause has one.",
+   "by": "ao-shiftlead-protected-read-td-2688",
+   "to": "build",
+   "head": "7fe5d8098653e5968d1d61233f17cdc5b6ab546f",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2688",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:03:08Z",
+    "ended": "2026-12-09T18:06:13Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 777042,
+      "cache_write": 76980,
+      "input": 20,
+      "output": 9633,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2157
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 11093,
+      "cache_read": 942229,
+      "cache_write": 93934,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6691
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:06:13Z"
   }
  ],
  "intent": null,
