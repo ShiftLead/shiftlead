@@ -2,17 +2,17 @@
  "id": "TD-2868",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2868",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
- "entered_at": "2026-12-09T01:21:17Z",
+ "entered_at": "2026-12-09T01:24:47Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f2314b7a71c46010562efea9796f53b9ffea464a",
+   "head": "24fd54fb7999cea0b7d336dc5688aea0adee4629",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T01:21:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5512 at 24fd54fb7: changes wanted. 4 findings, 2 blocking. Code read at origin/main. 1 (blocking). The longer holds cannot happen for a closed record. \u00a74.4 and TD-3025 keep each host's _reconcile \"CLOSED_KEEP (a day) for every closed record, unchanged\". That code (agent_tick.py:8178-8181) bare-_forgets every closed record a day after closed_at and reads no hold. So a closed built-in seat's or director's record (a held one has closed_at = created, agent.py ~2512), a closed record whose worktree was kept, a closed holder of a stopped team and a closed record of an unread store all go after a day, on the home and on nodes. That contradicts \u00a74.4 \"Nothing names or holds it\", \u00a74.5, \u00a74.6 (\"a built-in seat's never while its team ... is defined\"), \u00a74.9a, \u00a74.9c \"What stays until Forget\", the synopsis and TD-3025's Done when. Its test \"a built-in tech lead's record ... stays, held or closed\" passes only while the close is under a day old. Decide whether _reconcile honours the holds (and how a node learns them) or whether the holds end at a day, and make every passage agree. 2 (blocking). The seat-spend hold can never be met. A record goes only once _seat_read[(adapter, profile)] is later than its end. But the seat pass reads only live | _seat_ended (agent_spend.py:424-448), that is, pairs with a live session now or at the pass before. Both sets are in memory. So \"empty after a start, so every record then waits for the first pass\" is false: the first pass reads no pair that has no live session. The same holds for a run that started and ended between two passes on an otherwise idle profile, and for an adapter with no agent (_usage_live filters on has_agent). Such an exited record (the `gone` ones after a restart among them) stays until another session runs on that profile, possibly forever; a closed one waits for the day backstop, not \"a minute or two\". Say that the pass also reads the pairs of ended records awaiting a forget (or what else releases the hold), and give TD-3025 a test with a restart and no live session. 3. The card's words are wrong for most holds. forget_at is end + keep, and named is true \"while something names it\", shown as \"forgotten by itself at <time> \u00b7 once no stage holds it\". A seat's record, an exited one with work left and a closed one with a kept worktree are held past that time by something that is not a stage, so the card names a past time and either no condition or the wrong one. Say what forget_at/named carry for each hold, in \u00a74.4, \u00a74.5, TD-3025 and TD-3026. 4. The hold for \"a member with team and no seat that \u00a76 rule 1 may restart\" is empty: the pass runs only on a cut-over home, where rule 1 reaches only built-in seats and the director (_rules_reach, agent_tick.py:1368; \u00a74.9e). Drop it from \u00a74.4 and TD-3025, or say which record it means.",
+   "by": "ao-shiftlead-first-read-td-2868",
+   "to": "design",
+   "head": "24fd54fb7999cea0b7d336dc5688aea0adee4629",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T01:22:26Z",
+    "ended": "2026-12-09T01:24:47Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1005075,
+      "cache_write": 134167,
+      "input": 20,
+      "output": 9115,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8288
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 82,
+      "output": 39166,
+      "cache_read": 5655642,
+      "cache_write": 358352,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9564
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T01:24:47Z"
   }
  ],
  "intent": null,
