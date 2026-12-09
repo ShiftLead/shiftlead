@@ -746,13 +746,15 @@ class StageStore:
         blocked: Any = None,
         base: dict[str, Any] | None = None,
         after_merge: bool = False,
+        kept: bool = False,
     ) -> dict[str, Any]:
         """The first of the move's three writes: that the entry is to go to the person, with the answer map (each
         offered `<label> — <consequence>` to the move it makes) and what was `blocked`. Returns at once; the tick
         lands it. *Something else* is always offered, its move the record's default. `base` is the record as a caller
         holding the lock has already changed it, so the move and its intent are one commit.
         `after_merge`: the question is asked knowing the pull request has merged, so that merge does not make its
-        answer one applied to nothing."""
+        answer one applied to nothing. `kept`: the question is set again in place of a standing decision the record
+        adopted, so its wait stays the gate's (§4.9c *A decision already standing is adopted*, TD-3029)."""
         record = base if base is not None else self.entry(tid)
         if record is None:
             raise StateError(f"{tid} has no stage record")
@@ -766,6 +768,7 @@ class StageStore:
             "at": _now(),
             "nonce": uuid.uuid4().hex[:12],  # names this question in the entry's Log, so it is never landed twice
             "after_merge": after_merge,
+            **({"kept": True} if kept else {}),
         }
         record["blocked"] = blocked
         self.put_entry(record, "to the person: intent")
@@ -817,14 +820,21 @@ class StageStore:
             self.put_entry(record, "to the person: the entry is gone")
             return got
         record["waits"] = "person"
-        record["answers"] = {a.split(" — ", 1)[0]: move for a, move in intent["answers"].items()}
-        record["asked"] = {
-            **{k: intent[k] for k in ("nonce", "ask", "context", "answers")},
-            "at": intent.get("at"),
-            "after_merge": bool(intent.get("after_merge")),
-        }
+        record["answers"], record["asked"] = asked_from(intent)
         self.put_entry(record, "waits on the person")
         return got
+
+
+def asked_from(intent: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The record's `answers` (each label to its move) and `asked` as a landed or adopted `intent` writes them."""
+    answers = {a.split(" — ", 1)[0]: move for a, move in intent["answers"].items()}
+    asked = {
+        **{k: intent[k] for k in ("nonce", "ask", "context", "answers")},
+        "at": intent.get("at"),
+        "after_merge": bool(intent.get("after_merge")),
+        **({"kept": True} if intent.get("kept") else {}),
+    }
+    return answers, asked
 
 
 HOME = "home"  # the `by` of a row the home writes (§4.9c)

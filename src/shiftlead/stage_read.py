@@ -39,7 +39,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, NamedTuple
 
-from sessionorc import board, held, ledger, ledgerboard, work, workorders
+from sessionorc import board, gatesweep, held, ledger, ledgerboard, work, workorders
 from sessionorc.agent_common import OPEN_TOOL_CEILING, _parse, shells_live, subagents_live
 from sessionorc.mail import LEASE_TTL
 from sessionorc.models import Session, normalize_ref
@@ -55,23 +55,32 @@ class EntryAnswer(NamedTuple):
     gate: bool
     lifted: str | None
     lifted_for: str | None
+    mark: str | None = None  # the nonce of the Log's last `asked by the stage record:` note
+    lifts: int = 0  # the Log's lifts of the gate, labelled or not
+    go: bool = False  # the last of those lifts is a design's Go (`gatesweep.is_go`)
 
 
 def answer_on(text: str, person: str) -> EntryAnswer:
-    """`Reading.gate`, `.lifted` and `.lifted_for` from the entry's `text`, for the gate `decision (<person>)`.
-    Raises `ledgerboard.Refused` on a text that is not one readable entry: the caller has no reading of that entry this
-    pass and acts on nothing, because reading it as *no gate, no answer* would ask the person a question again."""
+    """`Reading.gate`, `.lifted`, `.lifted_for`, `.mark`, `.lifts` and `.go` from the entry's `text`, for the gate
+    `decision (<person>)`. `mark`, `lifts` and `go` are read with the gate standing too, so a decision the home did not
+    write can be adopted with the count of its lifts at that moment (§4.9c *A decision already standing is adopted,
+    never asked over*, TD-3029). Raises `ledgerboard.Refused` on a text that is not one readable entry: the caller has
+    no reading of that entry this pass and acts on nothing, because reading it as *no gate, no answer* would ask the
+    person a question again."""
     gate = f"decision ({person})"
-    if ledgerboard._carried(text, gate) is not None:
-        return EntryAnswer(True, None, None)
     key = ledgerboard._gate_key(gate)
     asked = lifted = lifted_for = None
+    lifts, last = 0, None
     for line in ledgerboard.log_lines(text):
         if line.get("kind") == "gate-lifted" and ledgerboard._gate_key(str(line.get("gate"))) == key:
+            lifts, last = lifts + 1, line
             lifted, lifted_for = (line["label"], asked) if line.get("label") is not None else (None, None)
         elif line.get("kind") == "note" and (mark := _ASKED.fullmatch(str(line.get("text")))):
             asked, lifted, lifted_for = mark.group(1), None, None
-    return EntryAnswer(False, lifted, lifted_for)
+    go = gatesweep.is_go(last)
+    if ledgerboard._carried(text, gate) is not None:
+        return EntryAnswer(True, None, None, asked, lifts, go)
+    return EntryAnswer(False, lifted, lifted_for, asked, lifts, go)
 
 
 class EntryLedger(NamedTuple):
@@ -467,6 +476,9 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         "gate": answer.gate,
         "lifted": answer.lifted,
         "lifted_for": answer.lifted_for,
+        "mark": answer.mark,
+        "lifts": answer.lifts,
+        "go": answer.go,
         "may_start": f.may_start,
         "within_size": f.within_size,
         "holds_new": f.holds_new,

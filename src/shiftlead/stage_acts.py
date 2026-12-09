@@ -102,6 +102,10 @@ class Reading:
     gate: bool = False  # the entry carries the home's `decision` gate
     lifted: str | None = None  # the label of the person's answer that lifted it
     lifted_for: str | None = None  # the nonce of the question that answer lifted, from the entry's Log
+    mark: str | None = None  # the nonce of the entry Log's last `asked by the stage record:` note
+    lifts: int = 0  # the entry Log's lifts of the gate, labelled or not
+    go: bool = False  # the last of those lifts is a design's Go (`gatesweep.is_go`)
+    landing_rests: bool = False  # the record's last refused landing was tried under an hour ago (the home's memory)
     nothing_to_read: bool = False  # an `only-when` stage with nothing to read
     holder: Holder | None = None
     may_start: bool = False  # the team is started, inside its schedule and not held by the usage gate
@@ -123,8 +127,17 @@ class Act:
 _SETTLED = "settled"  # reconcile found the record as it should be, and no later act may take it
 
 
+def _gates_wait(record: Mapping[str, Any]) -> bool:
+    """Whether the record's question is a standing decision it adopted, or the one set again in its place, whose wait
+    is the gate's alone (§4.9c *A decision already standing is adopted, never asked over*, TD-3029)."""
+    asked = record.get("asked") or {}
+    return bool(asked.get("adopted") or asked.get("kept"))
+
+
 def _merged(record: Mapping[str, Any], s: Reading) -> str | None:
     waits = record.get("waits")
+    if waits == "person" and _gates_wait(record):  # only the gate's answer moves it
+        return None
     if s.design:
         if s.open_parts:
             return _SETTLED if waits == "parts" else "wait-for-parts"
@@ -134,8 +147,12 @@ def _merged(record: Mapping[str, Any], s: Reading) -> str | None:
 
 
 def _lifted(record: Mapping[str, Any], s: Reading) -> str | None:
-    """The lifted label, unless it answered an earlier question than the one the record now asks."""
+    """The lifted label, unless it answered an earlier question than the one the record now asks. On a record that
+    adopted a standing decision, only a lift past the count the adoption read is its answer (TD-3029)."""
     asked = record.get("asked")
+    adopted = (asked or {}).get("adopted")
+    if adopted:
+        return s.lifted if s.lifts > int(adopted.get("lifts") or 0) else None
     return None if asked and s.lifted_for != asked.get("nonce") else s.lifted
 
 
@@ -178,10 +195,16 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
         return "close"
     if checked(record, s):  # a live check's merge closes its record with the entry open, ahead of any intent
         return "check-merged"
-    if record.get("intent"):
+    if intent := record.get("intent"):
+        if s.gate and s.mark != intent.get("nonce"):  # a decision the home did not write: adopted, never asked over
+            return "adopt-gate"
+        if intent.get("refused") and s.landing_rests:  # a refused landing is tried again no sooner than an hour
+            return _SETTLED
         return "land-intent"
     settled = False
-    if s.pr_state == "merged":
+    # a design released to its parts by the person's Go on a gate it adopted names no merged pull request (TD-3029)
+    parts_wait = waits == "parts" and s.design and not record.get("pr")
+    if s.pr_state == "merged" or parts_wait:
         case = _merged(record, s)
         if case == _SETTLED:
             settled = True  # no later act takes it, but a later case of reconcile still may
@@ -202,7 +225,7 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
             return "mark-waiting"
     elif not s.gate and _lifted(record, s) is None:
         return "gate-again"
-    if not record.get("pr") and s.work.state in ("take", "wait"):  # its holder opened one: the record names it
+    if not record.get("pr") and s.work.state in ("take", "wait") and not _gates_wait(record):  # its holder opened one
         return "found-pr"
     return _SETTLED if settled else None
 

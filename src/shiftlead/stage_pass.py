@@ -100,7 +100,9 @@ class Step:
     """What one entry's turn did. `read` False: no reading of it this pass. `act` None: nothing to do. `unended`: a
     session the act took the record from and that could not be ended, which no record names any more. `moved`: the
     act's write found the branch moved under it (`StateMoved`), so nothing was written and the act is chosen again at
-    the next pass; it counts toward no standing refusal (§4.9c *A write is made only over the tip its act read*)."""
+    the next pass; it counts toward no standing refusal (§4.9c *A write is made only over the tip its act read*).
+    `resting`: the record's refused landing waits out its hour, which neither counts toward nor ends a standing
+    refusal (§4.9c *A refused landing is said once*, TD-3029)."""
 
     tid: str
     read: bool = True
@@ -108,6 +110,19 @@ class Step:
     made: Made | None = None
     unended: str | None = None
     moved: bool = False
+    resting: bool = False
+
+
+LANDING_RETRY = timedelta(hours=1)  # a refused landing is tried again no sooner than this after its last try
+LAND = Act("reconcile", "land-intent")
+
+
+def _rests(record: Mapping[str, Any] | None, tid: str, now: datetime, tries: Mapping[str, datetime] | None) -> bool:
+    """Whether `record`'s intent carries a refused landing last tried under `LANDING_RETRY` ago, by `tries`, the
+    home's memory of each record's last try: a restart, which remembers none, tries once at its first pass."""
+    intent = (record or {}).get("intent") or {}
+    last = (tries or {}).get(tid)
+    return bool(intent.get("refused")) and last is not None and now - last < LANDING_RETRY
 
 
 def _make(
@@ -165,10 +180,13 @@ def step(
     room: stage_size.Room | None = None,
     *,
     copy: str | None | object = ANY,
+    tries: dict[str, datetime] | None = None,
 ) -> Step:
     """Take `f.tid`'s one act this pass, if it has one. With `room`, whether an offer is within the team's size is read
     from it for the stage the offer would start in, and an offer made is taken from it (§4.9d *Sessions at once*).
-    `copy` is the team's copy of its flow as its turn left it, which an offer's second look compares (§4.9c act 5)."""
+    `copy` is the team's copy of its flow as its turn left it, which an offer's second look compares (§4.9c act 5).
+    `tries` is the home's memory of each record's last landing tried, by its id, which this step reads and writes
+    (§4.9c *A refused landing is said once*)."""
     s = reading_on(record, f)
     if s is None:
         return Step(f.tid, read=False)
@@ -176,9 +194,13 @@ def step(
     if room is not None:
         at = offer_stage(record, s, f.doc)
         s = replace(s, within_size=room.stage_fits(at))
+    if rests := _rests(record, f.tid, f.now, tries):
+        s = replace(s, landing_rests=True)
     act = choose(record, s)
     if act is None:
-        return Step(f.tid)
+        return Step(f.tid, resting=rests)
+    if act == LAND and tries is not None:
+        tries[f.tid] = f.now
     try:
         made = _make(store, act, s, f, reach, copy)
     except StateMoved:
@@ -189,6 +211,8 @@ def step(
     except Exception as e:  # noqa: BLE001 — one entry's failure must not stop the pass over the others
         log.exception("the stage act %s %s on %s failed", act.name, act.case, f.tid)
         return Step(f.tid, act=act, made=Made(False, f"the act failed: {e}"))
+    if act == LAND and made.made and tries is not None:  # landed: nothing left to rest
+        tries.pop(f.tid, None)
     if made.moved:  # an offer's write moved: its started session is ended below, and no refusal counted
         log.info(
             "the stage act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, f.tid
@@ -260,6 +284,7 @@ def team_pass(
     rested: Mapping[str, str] | None = None,
     put: str | None = None,
     kept: str | None | object = ANY,
+    tries: dict[str, datetime] | None = None,
 ) -> TeamPass:
     """One pass over `repo.team`'s entries. `read` was taken before this call, so a session an offer starts after it
     cannot read as stranded; the records are read under the store's lock. `put` is the flow text to store as the team's
@@ -321,7 +346,10 @@ def team_pass(
             continue
         try:
             f = facts_on(repo, tid, record)
-            steps.append(step(store, record, f, reach, room, copy=left) if f is not None else Step(tid, read=False))
+            got = (
+                step(store, record, f, reach, room, copy=left, tries=tries) if f is not None else Step(tid, read=False)
+            )
+            steps.append(got)
         except Exception:  # noqa: BLE001 — a failed read is no reading of this entry and never stops the pass
             log.exception("reading the stage entry %s failed", tid)
             steps.append(Step(tid, read=False))
@@ -422,6 +450,7 @@ class RepoState:
     finished: dict[str, Mapping[str, str]] = field(default_factory=dict)  # by team: each finished session's idle stamp
     told: dict[str, tuple[str, ...]] = field(default_factory=dict)
     spells: dict[tuple[str, str], Spell] = field(default_factory=dict)  # by (team, entry): an act refused alike
+    tries: dict[str, datetime] = field(default_factory=dict)  # by entry: when its stage record's landing was last tried
 
 
 STANDING_PASSES = 3  # a refusal the same on this many passes running, over at least STANDING_SPAN, is standing
@@ -460,7 +489,7 @@ def note_refusals(state: RepoState, team: str, steps: Iterable[Step], now: datet
     stepped: set[str] = set()
     for s in steps:
         stepped.add(s.tid)
-        if not s.read or s.moved:  # a moved act is no refusal: its spell is left as it was
+        if not s.read or s.moved or s.resting:  # a moved act is no refusal, nor a landing at rest: the spell stands
             continue
         refused = s.act is not None and s.made is not None and not s.made.made
         if not refused:
@@ -599,6 +628,7 @@ def _repo_team(
         rested=state.finished.get(team),
         put=flow.put,
         kept=kept,
+        tries=state.tries,
     )
     state.seen[team] = got.seen
     state.finished[team] = got.finished

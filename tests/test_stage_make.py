@@ -1291,3 +1291,138 @@ def test_a_found_pull_request_is_written_and_an_offer_after_the_loss_carries_it(
     assert act_on(store, lost).made  # offer again: the holder cleared, the offer counted
     got, started, _ = offer_it(store, replace(READY, pr_state="open"))
     assert got.made and started == [("build", Work(TID, "build-td-7", 5127))]
+
+
+# -- a decision already standing is adopted, never asked over; a refused landing is said once (§4.9c, TD-3029) --
+
+ANSWERS_OFFERED = {"Back to build — a session starts this stage again": "build", f"{OTHER} — words": None}
+
+
+def intent_on(store: StageStore, **over: Any) -> dict[str, Any]:
+    intent = {"person": "paul", "nonce": "n1", "ask": "Design ended as other, what next?", "context": "c"}
+    return put(store, holder=None, intent={**intent, "answers": ANSWERS_OFFERED, "at": "2026-12-08T00:00:00Z"}, **over)
+
+
+def adopt(store: StageStore, lifts: int = 1, **over: Any) -> dict[str, Any]:
+    intent_on(store, **over)
+    assert act_on(store, Reading(gate=True, lifts=lifts, design=True)).made
+    return store.entry(TID)
+
+
+def test_an_adoption_writes_only_the_record_with_the_gate_and_its_lifts(store, monkeypatch, caplog):
+    monkeypatch.setattr(board, "ask_on_entry", lambda *_a, **_kw: pytest.fail("no question is landed"))
+    intent_on(store)
+    tip = store.tip()
+    with caplog.at_level("INFO"):
+        assert act_on(store, Reading(gate=True, lifts=2, design=True)).made
+    got = store.entry(TID)
+    assert commits_since(store, tip) == 1
+    assert got["intent"] is None and got["waits"] == "person"
+    assert got["asked"]["adopted"] == {"gate": "decision (paul)", "lifts": 2} and got["asked"]["nonce"] == "n1"
+    assert got["answers"] == {"Back to build": "build", OTHER: None}
+    assert any("adopted the standing decision (paul)" in r.getMessage() for r in caplog.records)
+    assert choose(got, Reading(gate=True, lifts=2, design=True)) is None
+
+
+GO_PARTS = Reading(lifted="Go", lifts=2, go=True, design=True, open_parts=2, had_parts=True)
+
+
+@pytest.mark.parametrize("pr", [None, 4])
+def test_a_go_on_an_adopted_design_with_open_parts_waits_for_them(store, pr):
+    adopt(store, pr=pr)
+    reading = replace(GO_PARTS, pr_state="merged" if pr else None)
+    assert act_on(store, reading).made
+    got = store.entry(TID)
+    assert (got["waits"], got["answer"], got["asked"], got["answers"], got["holder"]) == (
+        "parts",
+        "Go",
+        None,
+        None,
+        None,
+    )
+    row = got["history"][-1]
+    assert (row["outcome"], row["reason"], row["by"], row["to"]) == ("answer", "Go", "paul", "build")
+    assert choose(got, replace(reading, lifted=None, go=False)) is None  # no offer, no session
+    done = Reading(design=True, had_parts=True, pr_state="merged" if pr else None)
+    assert named_act(choose(got, done)) == ("reconcile", "archive-design")
+
+
+def named_act(act: Any) -> tuple[str, str] | None:
+    return (act.name, act.case) if act else None
+
+
+def test_a_go_on_an_adopted_design_whose_parts_are_archived_archives_it_and_leaves_the_record(store, monkeypatch):
+    before = adopt(store)
+    asked: list[str] = []
+    monkeypatch.setattr(store, "archive", lambda tid, why: asked.append(why) or {"pr": 5})
+    reading = Reading(lifted="Go", lifts=2, go=True, design=True, had_parts=True)
+    assert act_on(store, reading).made
+    assert store.entry(TID) == before and asked == ["the person's answer: Go"]
+    assert named_act(choose(store.entry(TID), reading)) == ("answer", "")  # still open: archived again, never moved
+    assert act_on(store, reading).made and len(asked) == 2 and store.entry(TID) == before
+
+
+@pytest.mark.parametrize(
+    "reading",
+    [
+        Reading(lifted="B", lifts=2, design=True, open_parts=2),  # a session's own choices: words for the stage
+        Reading(lifted="Go", lifts=2, go=True),  # not a design
+        Reading(lifted="Go", lifts=2, go=True, design=True),  # a design with no parts at all
+    ],
+)
+def test_any_other_answer_to_an_adopted_decision_is_words_for_the_stage_that_asked(store, reading):
+    adopt(store, stage="polish")
+    assert act_on(store, reading).made
+    got = store.entry(TID)
+    assert (got["stage"], got["waits"], got["answer"], got["asked"]) == ("polish", None, reading.lifted, None)
+
+
+def test_a_lift_with_no_label_on_an_adopted_record_sets_its_question_again_kept(store, monkeypatch):
+    adopt(store, pr=4)
+    gone = Reading(lifts=2, design=True, open_parts=2, had_parts=True, pr_state="merged")
+    assert named_act(choose(store.entry(TID), gone)) == ("reconcile", "gate-again")
+    assert act_on(store, gone).made
+    intent = store.entry(TID)["intent"]
+    assert intent["kept"] and intent["after_merge"] and intent["nonce"] != "n1"
+    monkeypatch.setattr(board, "ask_on_entry", lambda *_a, **_kw: {"pr": 7})
+    assert act_on(store, gone).made  # landed
+    got = store.entry(TID)
+    assert got["asked"]["kept"] and got["asked"]["after_merge"] and "adopted" not in got["asked"]
+    waiting = replace(gone, gate=True, mark=got["asked"]["nonce"], work=EntryWork("take", {"number": 9, "branch": "b"}))
+    assert choose(got, waiting) is None  # no parts wait, no found pull request
+    lifted = replace(gone, lifted="Back to build", lifted_for=got["asked"]["nonce"], lifts=3)
+    assert act_on(store, lifted).made
+    after = store.entry(TID)
+    assert (after["stage"], after["waits"], after["answer"]) == ("build", None, "Back to build")
+
+
+def test_a_question_refused_is_written_on_the_intent_once_and_warned_once(store, monkeypatch, caplog):
+    intent_on(store)
+
+    def refuse(*_a: Any, **_kw: Any) -> None:
+        raise board.QuestionRefused("TD-7 already waits on decision (sam): it is asked once at a time")
+
+    monkeypatch.setattr(board, "ask_on_entry", refuse)
+    with caplog.at_level("WARNING"):
+        got = act_on(store, Reading())
+        assert not got.made and "already waits on decision (sam)" in got.why
+        refused = store.entry(TID)["intent"]["refused"]
+        assert refused["why"] == got.why and refused["at"]
+        tip = store.tip()
+        again = act_on(store, Reading())
+    assert not again.made and again.why == got.why and store.tip() == tip
+    warned = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warned) == 1 and warned[0].exc_info is None
+
+
+def test_a_plain_refusal_of_the_landing_is_raised_and_writes_nothing(store, monkeypatch):
+    intent_on(store)
+
+    def refuse(*_a: Any, **_kw: Any) -> None:
+        raise board.Refused("origin is out of reach")
+
+    monkeypatch.setattr(board, "ask_on_entry", refuse)
+    tip = store.tip()
+    with pytest.raises(board.Refused, match="out of reach"):
+        act_on(store, Reading())
+    assert store.tip() == tip and "refused" not in store.entry(TID)["intent"]

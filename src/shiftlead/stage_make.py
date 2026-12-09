@@ -4,7 +4,7 @@
 write. The record is read again under that lock and the choice made again, so an `ao stage end` that landed after the
 home's reading is never overwritten: the act is simply not made, and the next pass reads afresh.
 
-It makes reconcile's cases that start no session (`close`, `renumbered`, `land-intent`, `wait-for-parts`,
+It makes reconcile's cases that start no session (`close`, `renumbered`, `land-intent`, `adopt-gate`, `wait-for-parts`,
 `mark-waiting`, `rewrite-flow`, `found-pr`, `re-enter`, `archive-design`, `team-moved`) and those that put a question
 to the person
 (`merged-entry-open`, `pr-closed`, `stage-gone`, `gate-again`), a live check's merge closing its record with the
@@ -41,6 +41,7 @@ from shiftlead.stagerecord import (
     StateMoved,
     _now,
     answer_move,
+    asked_from,
     bare,
     new_record,
     run_of,
@@ -93,7 +94,40 @@ def _renumbered(
 def _land_intent(
     store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[str, Any], *, run: Run = None
 ) -> Made:
-    store.land_intent(str(record["id"]))
+    """The intent's question landed on the entry. A landing refused because the question cannot be put on the entry as
+    it stands (`board.QuestionRefused`) keeps the intent and writes the refusal on it once, with one warning and no
+    traceback; the same words again write and log nothing (§4.9c *A refused landing is said once*, TD-3029). Any other
+    failure is raised to the pass as before, writing nothing on the intent."""
+    tid = str(record["id"])
+    try:
+        store.land_intent(tid)
+    except board.QuestionRefused as e:
+        words = str(e)
+        intent = record.get("intent") or {}
+        if (intent.get("refused") or {}).get("why") != words:
+            intent["refused"] = {"why": words, "at": _now()}
+            record["intent"] = intent
+            store.put_entry(record, f"the question could not be asked: {words}")
+            log.warning("%s: the question to the person could not be asked: %s", tid, words)
+        return Made(False, words)
+    return Made(True)
+
+
+def _adopt_gate(
+    store: StageStore, record: dict[str, Any], s: Reading, _doc: dict[str, Any], *, run: Run = None
+) -> Made:
+    """The entry already waits on the intent's person's decision, which the home did not write: the record adopts it
+    in one write, its answer map and `asked` the intent's, and `asked.adopted` naming the gate and the count of its
+    lifts the Log holds now. No ledger write, no pull request, no board item (§4.9c *A decision already standing is
+    adopted, never asked over*, TD-3029)."""
+    intent = record["intent"]
+    gate = f"decision ({intent.get('person')})"
+    answers, asked = asked_from(intent)
+    record.update(
+        intent=None, waits="person", answers=answers, asked={**asked, "adopted": {"gate": gate, "lifts": s.lifts}}
+    )
+    store.put_entry(record, f"waits on the person: adopts the standing {gate}")
+    log.info("%s: adopted the standing %s in place of asking again", record["id"], gate)
     return Made(True)
 
 
@@ -321,11 +355,13 @@ def _stage_gone(
 
 
 def _gate_again(
-    store: StageStore, record: dict[str, Any], _s: Reading, doc: dict[str, Any], person: str, *, run: Run = None
+    store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str, Any], person: str, *, run: Run = None
 ) -> Made:
     """The gate and its item are gone with no answer: the same question again, under a new mark. Its question already
-    has its `ask` row, so it writes none (§4.9c)."""
+    has its `ask` row, so it writes none (§4.9c). One set again in place of a decision the record adopted is `kept`,
+    put knowing its pull request merged where it has, so its wait stays the gate's (TD-3029)."""
     asked = record.get("asked") or {}
+    kept = bool(asked.get("adopted") or asked.get("kept"))
     ask = asked.get("ask") or "This entry was waiting on you and its question is gone, what next?"
     context = asked.get("context") or "The entry's decision was removed with no answer recorded."
     answers = asked.get("answers") or _to_stages(doc)
@@ -337,7 +373,9 @@ def _gate_again(
         answers,
         blocked=record.get("blocked"),
         base=record,
-        after_merge=_knew_merge(record),  # the same question: a merge since it was asked still moved it on
+        # the same question: a merge since it was asked still moved it on, but for an adopted wait, which is the gate's
+        after_merge=(kept and s.pr_state == "merged") or _knew_merge(record),
+        kept=kept,
     )
     return Made(True)
 
@@ -355,6 +393,7 @@ _RECONCILE: dict[str, Callable[..., Made]] = {
     "close": _close,
     "renumbered": _renumbered,
     "land-intent": _land_intent,
+    "adopt-gate": _adopt_gate,
     "wait-for-parts": _wait_for_parts,
     "mark-waiting": _mark_waiting,
     "rewrite-flow": _rewrite_flow,
@@ -397,9 +436,54 @@ def _answer(store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str
     The move is not counted. `run` is the holder's that `_mark_waiting` kept, None where the question cleared it: an
     answer that moves the stage, or asks again, is the write that ends it and its row carries it (§4.9c)."""
     label = str(s.lifted)
+    if (record.get("asked") or {}).get("adopted"):
+        return _adopted_answer(store, record, s, doc, person, run)
     if s.pr_state == "merged" and not _knew_merge(record):
         return _unapplied(store, record, label)
     move, words = answer_move(record.get("answers") or {}, label)
+    return _move(store, record, s, doc, person, run, label, move, words)
+
+
+def _adopted_answer(
+    store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str, Any], person: str, run: Run
+) -> Made:
+    """The answer to a standing decision the record adopted, which its answer map does not hold and which is applied
+    whether or not the pull request merged since (§4.9c *A decision already standing is adopted*, TD-3029). A Go on a
+    design with open parts sends it to wait for them, the label kept as an `answer` row; one on a design whose parts are
+    all archived archives it, the record left as it was until the ledger reads it so. Every other label, and a Go on an
+    entry that is not a design or on a design with no parts at all, is words for the stage that asked."""
+    label = str(s.lifted)
+    if s.go and s.design and s.open_parts:
+        key = record["stage"]
+        row = {"from": key, "outcome": "answer", "reason": label, "by": person, "to": key, "head": None}
+        record.setdefault("history", []).append({**row, "at": _now(), **({"run": run} if run is not None else {})})
+        record.update(
+            answers=None, asked=None, blocked=None, answer=label, waits="parts", holder=None, gate_after_merge=False
+        )
+        store.put_entry(record, "the person's answer: Go, waits for its parts")
+        return Made(True)
+    if s.go and s.design and s.had_parts:
+        try:
+            store.archive(str(record["id"]), f"the person's answer: {label}")
+        except board.Refused as e:  # the record still waits, so the next pass tries again
+            return Made(False, f"the entry could not be archived: {e}")
+        return Made(True)  # the record closes when the ledger reads the entry archived
+    return _move(store, record, s, doc, person, run, label, None, label)
+
+
+def _move(
+    store: StageStore,
+    record: dict[str, Any],
+    s: Reading,
+    doc: dict[str, Any],
+    person: str,
+    run: Run,
+    label: str,
+    move: Any,
+    words: str,
+) -> Made:
+    """The move an answer makes: `move` from the answer map (None: *Something else*, back to the stage that asked, or
+    the blocked move where `blocked` is set), with the person's `words` kept for the next session."""
     if isinstance(move, dict) and move.get("merge"):
         return _merge_again(store, record, words)
     blocked = record.get("blocked") or {}
