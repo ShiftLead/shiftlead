@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3045",
+ "holder": null,
  "branch": "td-3045-merge-conflict-refused",
  "pr": 5579,
  "entered_at": "2026-12-09T04:38:31Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "b83bb9c4d983def106d9d633e67b0d014840956d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b83bb9c4d983def106d9d633e67b0d014840956d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T04:38:31Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b83bb9c4d983def106d9d633e67b0d014840956d, the protected path src/sessionorc/sync.py among it. sync.mergeable is one gh read and imports nothing of shiftlead; land reads it before the merge (CONFLICTING merges nothing) and again after a failed merge; both runs send a conflict, read from CONFLICT or from gh's own words (the last stderr line _gh keeps is gh's hint, printed only for a conflicting pull request), to _refused, which counts the limit and the cap; UNKNOWN, no read and any other land failure stay no reading. Each case of Done when has a test that fails without the change, in both the stage's and the job's merge. Section 4.9c says it in the present tense, the dated line is in docs/history/TD-3045.md, no control or page changes, and the primer says nothing at this level. cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-protected-read-td-3045",
+   "to": "merge",
+   "head": "b83bb9c4d983def106d9d633e67b0d014840956d",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3045",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T04:39:48Z",
+    "ended": "2026-12-09T04:41:20Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 220660,
+      "cache_write": 64092,
+      "input": 8,
+      "output": 4236,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5489
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T04:41:20Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-3045": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b83bb9c4d983def106d9d633e67b0d014840956d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
