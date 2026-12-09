@@ -316,3 +316,14 @@ def test_the_tick_reads_the_age_against_the_registry_and_carries_it(tmp_path, mo
     assert again[r]["seams"]["cadence_age"] == age
     calls = (bin_ / "gh.calls").read_text() if (bin_ / "gh.calls").exists() else ""
     assert "compare" not in calls
+
+
+def test_the_pr_wait_line_in_the_cli_section_names_the_gate_for_either_layout():
+    """TD-2660, §4.7 *ao pr wait*: the line a session copies to wait on its PR runs the gate that exists in a pinned
+    repo (`PINNED_GATE`'s command) and names the copied layout's (`DEFAULT_GATE`'s) beside it."""
+    text = (Path(__file__).parents[1] / "docs" / "design" / "4.7-cli.md").read_text()
+    line = next(ln for ln in text.splitlines() if "ao pr wait N --fresh --head $(git rev-parse HEAD) &&" in ln)
+    pinned = cadence.PINNED_GATE.removesuffix(" --json").replace("{pr}", "N")
+    copied = cadence.DEFAULT_GATE.removesuffix(" --json").replace("{pr}", "N")
+    assert f"&& {pinned}`" in line, "a pinned repo's session copies a command that exists"
+    assert f"`{copied}`" in line, "the copied layout's form is named beside it"
