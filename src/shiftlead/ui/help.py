@@ -62,7 +62,7 @@ HELP: tuple[Help, ...] = (
     Help(
         "fold",
         "the fold",
-        "*n sessions* on a team's card, and a click on its header",
+        "*n live · m ended* on a team's card, and a click on its header",
         (
             "Shows or hides a team's cards and its summary; a stopped team's are folded away by default, and its "
             "summary draws only the facets that hold something. "

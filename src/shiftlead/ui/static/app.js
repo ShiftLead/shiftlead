@@ -3790,7 +3790,10 @@
       const body = [$(".tsum", sec), $(".grid", sec)].filter(Boolean);
       body.forEach((el) => { if (!el.id) el.id = `tgrid-${team}`; });
       if (b) {
-        b.textContent = `${folded ? "▸" : "▾"} ${b.dataset.n} session${b.dataset.n === "1" ? "" : "s"}`;
+        // live and ended apart, as the server drew it (§4.5a *team card: fold*, TD-3042; cards.fold_label)
+        const live = +b.dataset.live || 0, ended = +b.dataset.ended || 0;
+        const words = [live ? `${live} live` : "", ended ? `${ended} ended` : ""].filter(Boolean).join(" · ");
+        b.textContent = `${folded ? "▸" : "▾"} ${words || "0 live"}`;
         b.setAttribute("aria-expanded", folded ? "false" : "true");
         b.setAttribute("aria-controls", body.map((el) => el.id).join(" "));
       }

@@ -1736,6 +1736,32 @@ def state_counts(members: list[dict[str, Any]]) -> list[str]:
     return [f"{tally[k]} {label}" for k, label in COUNT_ORDER if tally.get(k)]
 
 
+def live_ended(members: Collection[dict[str, Any]]) -> tuple[int, int]:
+    """A team fold's two numbers (§4.5a *team card: fold*, TD-3042): how many of its records are live and how many
+    ended. A record is ended where its raw `state` is `exited` or `closed` — not the pill word `state_counts` reads —
+    and live otherwise; a seat with nobody in it is a seat on call, not a session, and counts in neither."""
+    live = ended = 0
+    for m in members:
+        if m.get("seat"):
+            continue
+        if m.get("state") in DEAD:
+            ended += 1
+        else:
+            live += 1
+    return live, ended
+
+
+def fold_label(live: int, ended: int) -> str:
+    """The fold's words after its chevron (TD-3042): *7 live · 157 ended*, a part at 0 left out, so *12 ended* on a
+    team with nothing live; a team of empty seats alone reads *0 live*. `syncTeams()` in app.js writes the same."""
+    parts = [f"{live} live"] if live else []
+    parts += [f"{ended} ended"] if ended else []
+    return " · ".join(parts) or "0 live"
+
+
+templates.env.globals["fold_label"] = fold_label  # the group header draws it (TD-3042)
+
+
 def unseen_count(members: Collection[dict[str, Any]]) -> int:
     """How many of a team header's cards carry the **unseen** mark (§4.5a *card: unseen mark*, TD-1228): the
     *n unseen* the folded header draws after its counts by pill, over the same cards. A seat is never one."""

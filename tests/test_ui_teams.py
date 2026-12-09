@@ -347,7 +347,7 @@ def test_a_stopped_teams_card_reads_wound_down_where_it_would_have_read_stopped(
     head = html[html.index('<section class="tgroup" data-team="ao-grind"') :]
     assert 'data-live="0"' in head[:200]  # what the fold and the quieter card key on
     head, grid = head.split('<div class="grid">', 1)
-    assert 'data-fold="ao-grind" data-n="2"' in head and "2 sessions" in head
+    assert 'data-fold="ao-grind" data-n="2" data-live="0" data-ended="2"' in head and "▸ 2 ended</button>" in head
     assert 'data-team-act="start"' in head and 'data-team-act="stop' not in head
     assert "declared it was out of work" in head  # the hover says why the word is different
     assert "orc-ao" in grid  # the dead cards are the team's
@@ -373,7 +373,8 @@ def test_a_concluded_team_is_drawn_like_a_stopped_one_with_start_alone(world, cl
     assert 'data-live="2"' in sec[:200]  # what the fold's default keys on: still live, so open
     head = sec[: sec.index('<div class="grid">')]
     assert "concluded" in head and "ago · restart wanted" in head and ">stopped<" not in head
-    assert 'data-fold="ao-grind" data-n="2" aria-expanded="true"' in head and "▾ 2 sessions" in head
+    assert 'data-fold="ao-grind" data-n="2" data-live="2" data-ended="0" aria-expanded="true"' in head
+    assert "▾ 2 live</button>" in head
     assert "teammail" not in head  # nothing unread
     assert 'data-team-act="start"' in head and 'data-team-act="stop' not in head
     assert "It first closes grind-1, orc-ao" in head  # the confirm names what the Start closes
@@ -430,7 +431,8 @@ def test_a_live_teams_card_carries_stop_and_stop_now_and_its_fold(world, client)
     assert ">Wind down</button>" in head and ">Stop</button>" not in head  # the label says how it differs from Stop now
     assert 'data-team-act="stopnow" data-team="ao-grind" title' in head
     assert 'data-team-act="start"' not in head
-    assert 'data-fold="ao-grind" data-n="1" aria-expanded="true"' in head and "▾ 1 session<" in head
+    assert 'data-fold="ao-grind" data-n="1" data-live="1" data-ended="0" aria-expanded="true"' in head
+    assert "▾ 1 live<" in head
     # A badge with no definition has nothing `ao team start|stop` could read: no control at all.
     adhoc = html[html.index('<section class="tgroup" data-team="adhoc"') :]
     adhoc = adhoc[: adhoc.index('<div class="grid">')]
@@ -1163,7 +1165,8 @@ def test_the_header_is_one_row_and_the_definition_is_on_its_i_panel(world, clien
         row, panel = row_and_panel()
         assert ">flow: build-review</a>" in row and "data-flow-pick" not in row and "<select" not in row
         assert "✉ 3" in row and "foldmail" not in row  # every header, folded or not
-        assert "· 1 session" not in row and row.count(" 1 session</button>") == 1  # the fold's count alone
+        word = "live" if live else "ended"  # the fold's count alone, live and ended apart (TD-3042)
+        assert "· 1 live" not in row and "· 1 ended" not in row and row.count(f" 1 {word}</button>") == 1
         assert "foldonly" in row and "unfoldonly" not in row  # the counts by state: the fold's
         assert "data-members" not in row and ">Members…<" not in row
         assert "Open file" not in row and "not concluded:" not in row
