@@ -2,19 +2,19 @@
  "id": "TD-3036",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3036",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3036",
  "pr": 5551,
- "entered_at": "2026-12-09T18:11:41Z",
+ "entered_at": "2026-12-09T18:13:22Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 2,
+  "first-read:ship": 3,
   "second-read:changes-wanted": 2
  },
- "moves": 13,
- "offers": 1,
+ "moves": 14,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a934895a5e695d5fdd3a69dd3dd3b3b2ea4d96ca",
+   "head": "819d1e4b366030909b96581cc5d4ccb46fee0c4c",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -661,6 +661,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:11:41Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #5551 at 819d1e4: design in the same PR, history dated, 4.5a row updated, synopsis 39 lines and clean, builds filed Part of. One nit: PR body names the fix branch audit-fix/<audit>-<base>, the design says audit-fix/<team>/<audit>/<start>.",
+   "by": "ao-shiftlead-first-read-td-3036",
+   "to": "second-read",
+   "head": "819d1e4b366030909b96581cc5d4ccb46fee0c4c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3036",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:12:40Z",
+    "ended": "2026-12-09T18:13:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 108,
+      "output": 64758,
+      "cache_read": 5260036,
+      "cache_write": 582601,
+      "turns": 54,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0302
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:13:22Z"
   }
  ],
  "intent": null,
