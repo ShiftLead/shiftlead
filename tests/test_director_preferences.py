@@ -535,6 +535,38 @@ def test_the_listing_is_package_then_yours_then_each_repo(tmp_path, monkeypatch)
     assert "last committed" in prefs.listing([])[1].note
 
 
+def _commit(root: Path, name: str) -> None:
+    (root / name).write_text(name)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(
+        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name], check=True
+    )
+
+
+@pytest.mark.unit
+def test_clone_state_reads_not_pushed_and_behind_against_the_upstream(tmp_path):
+    """TD-2698, §4.5a **Director** card, §4.7 `ao prefs`: a layer clone one commit ahead of its upstream and one
+    behind it, as last fetched, reads *1 not pushed* and *1 behind* beside its last commit's date; level with its
+    upstream it reads neither."""
+    origin, other = tmp_path / "origin.git", tmp_path / "other"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    mine = _layer(tmp_path, "- mine\n")
+    root = mine.parent.parent
+    subprocess.run(["git", "-C", str(root), "branch", "-qM", "main"], check=True)
+    subprocess.run(["git", "-C", str(root), "remote", "add", "origin", str(origin)], check=True)
+    subprocess.run(["git", "-C", str(root), "push", "-q", "-u", "origin", "main"], check=True)
+    level = prefs.clone_state(mine)
+    assert level.startswith("last committed ") and "not pushed" not in level and "behind" not in level
+    subprocess.run(["git", "clone", "-q", str(origin), str(other)], check=True)
+    _commit(other, "theirs")
+    subprocess.run(["git", "-C", str(other), "push", "-q"], check=True)
+    _commit(root, "ours")
+    subprocess.run(["git", "-C", str(root), "fetch", "-q"], check=True)
+    got = prefs.clone_state(mine)
+    assert got.startswith("last committed ")
+    assert got.endswith(", 1 not pushed, 1 behind")
+
+
 @pytest.mark.unit
 def test_with_no_layer_yours_names_why(tmp_path, monkeypatch):
     from shiftlead import layers
@@ -605,13 +637,20 @@ def test_ao_prefs_prints_the_layers_and_the_level(tmp_path, monkeypatch, capsys)
 
     from shiftlead import cli
 
-    two = [prefs.Layer("package", prefs.PACKAGE, True), prefs.Layer("yours", None, False, "no layer")]
+    beta = tmp_path / "beta" / prefs.REPO_REL
+    two = [
+        prefs.Layer("package", prefs.PACKAGE, True),
+        prefs.Layer("yours", None, False, "no layer"),
+        prefs.Layer("beta", beta, False),
+    ]
     monkeypatch.setattr(prefs, "listing", lambda roots=None: two)
     doc = {"director": {"level": "extrapolate"}, "repos": {"alpha": {"director": {"level": "liberal"}}}}
     monkeypatch.setattr(settings_mod, "read", lambda: doc)
     assert cli.cmd_prefs(argparse.Namespace(json=False)) == 0
     out = capsys.readouterr().out
     assert f"package: {prefs.PACKAGE}" in out and "yours: no layer" in out
+    assert f"beta: {beta} · none written\n" in out, "TD-2698: an unwritten repo layer says so"
+    assert f"package: {prefs.PACKAGE}\n" in out, "a written layer says nothing of it"
     assert "level: extrapolate" in out and "alpha: liberal" in out and "groom every: 7d" in out
 
 
