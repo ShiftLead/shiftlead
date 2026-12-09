@@ -16,13 +16,30 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Carry on": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "f95a964e214e",
+  "ask": "First read ended as changes wanted, what next?",
+  "context": "Read #5512 at 2615f7213. Changes wanted: 1 blocking, 3 to take with it. 1. BLOCKING: a team mid-switch loses the records its stage records name. \u00a74.4 *What the stage passes tell it* (and TD-3025's Fix) takes `_stage_teams` from `stage_teams`, and reads a team not in it as named by no stage record. But `stage_teams` (src/sessionorc/agent_stage.py:53-64) leaves out a team whose flow switch is under way (`switching`), while its stage, job and audit records stay open. A stage pass that begins during a switch therefore drops the team from `_stage_teams` until the next pass, 60 s or more later, so the forget tick removes every ended record of it past its keep, lost holders included (a stopped team's holders have waited far longer than the keep). Their Resume goes. This contradicts \"a record is never forgotten because its holder was not seen\" and the synopsis's \"no session is forgotten while an open stage, job or audit names it\". Fix: take `_stage_teams` from every switched team in settings.yml, switching ones included, so such a team reads `unread` or keeps its last reading; add that test to TD-3025. 2. An exited record whose directory is gone or is not a git checkout is held for good. The `work` hold counts an unread git as work left; `_refresh_git` writes `git = None` when `git_info` fails (gitinfo.py:248), and `work_left(None)` is UNKNOWN. Nothing clears that for a removed worktree or a non-repo directory, so a bad end never goes without a press (against the entry's Done when) and its card says \"it has work left\". Say what a missing directory or non-repo reads, or show it as unknown. 3. The `work` hold may read a git reading taken before the end. The stage and seat holds require a reading begun after `record_end`; `work` does not, and git is read every 10 s (GIT_EVERY). A cleanly exited session with a seat and stage pass just after its end (or a shell with no team, which neither holds) can be forgotten on the pre-exit \"clean\" reading, and its *exited with unpushed work* row never appears. Require a git reading begun after the end. 4. Unbuilt behaviour stated as built, with no *designed, not built* mark: \u00a74.6 *Told what finished sessions left running* (\"A closed record is forgotten after its keep\"), \u00a74.5 screen 16's Repos section (**keep ended sessions**), and \u00a75's `unattended_keep` line.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T02:30:11Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -615,20 +632,7 @@
    "at": "2026-12-09T02:30:11Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "First read ended as changes wanted, what next?",
-  "context": "Read #5512 at 2615f7213. Changes wanted: 1 blocking, 3 to take with it. 1. BLOCKING: a team mid-switch loses the records its stage records name. \u00a74.4 *What the stage passes tell it* (and TD-3025's Fix) takes `_stage_teams` from `stage_teams`, and reads a team not in it as named by no stage record. But `stage_teams` (src/sessionorc/agent_stage.py:53-64) leaves out a team whose flow switch is under way (`switching`), while its stage, job and audit records stay open. A stage pass that begins during a switch therefore drops the team from `_stage_teams` until the next pass, 60 s or more later, so the forget tick removes every ended record of it past its keep, lost holders included (a stopped team's holders have waited far longer than the keep). Their Resume goes. This contradicts \"a record is never forgotten because its holder was not seen\" and the synopsis's \"no session is forgotten while an open stage, job or audit names it\". Fix: take `_stage_teams` from every switched team in settings.yml, switching ones included, so such a team reads `unread` or keeps its last reading; add that test to TD-3025. 2. An exited record whose directory is gone or is not a git checkout is held for good. The `work` hold counts an unread git as work left; `_refresh_git` writes `git = None` when `git_info` fails (gitinfo.py:248), and `work_left(None)` is UNKNOWN. Nothing clears that for a removed worktree or a non-repo directory, so a bad end never goes without a press (against the entry's Done when) and its card says \"it has work left\". Say what a missing directory or non-repo reads, or show it as unknown. 3. The `work` hold may read a git reading taken before the end. The stage and seat holds require a reading begun after `record_end`; `work` does not, and git is read every 10 s (GIT_EVERY). A cleanly exited session with a seat and stage pass just after its end (or a shell with no team, which neither holds) can be forgotten on the pre-exit \"clean\" reading, and its *exited with unpushed work* row never appears. Require a git reading begun after the end. 4. Unbuilt behaviour stated as built, with no *designed, not built* mark: \u00a74.6 *Told what finished sessions left running* (\"A closed record is forgotten after its keep\"), \u00a74.5 screen 16's Repos section (**keep ended sessions**), and \u00a75's `unattended_keep` line.",
-  "answers": {
-   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-09T02:30:11Z",
-  "nonce": "f95a964e214e",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2868": {
