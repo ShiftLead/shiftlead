@@ -2,22 +2,29 @@
  "id": "TD-1218",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-1218",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-1218",
  "pr": 5511,
- "entered_at": "2026-12-09T00:43:15Z",
+ "entered_at": "2026-12-09T00:46:51Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8ae9fd592e8f3ad4173345a133dac0c2357712b8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T00:43:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready, read at 8ae9fd592. The cause holds: with a 1 s delay after _start the base test fails with the recorded line and the fixed test passes; tests/test_first_prompt.py 14/14; cadence/precheck green. Three non-blocking findings. (1) test_no_hook_since_launch_survives_an_agent_restart keeps a second load race of the same family: FIRST_PROMPT_BOUND 3.0 runs from 'created', so if more than about 3 s pass between launching 'empty' and shrinking the bounds (four launches plus the new wait), the tick marks 'empty' instead of sending it and the test fails 'never sent'. Reproduced with a 3.5 s delay on both base and head, so the PR did not introduce it; it is worth a follow-up entry. (2) The ledger note and PR body say every recorded failure printed a 'sent' time; the first one (#2647) printed none, as that message was added afterwards. (3) The archived entry dates the resolution 2026-12-09; the commits and this machine's local date are 2026-12-08.",
+   "by": "ao-shiftlead-review-td-1218",
+   "to": "protected-read",
+   "head": "8ae9fd592e8f3ad4173345a133dac0c2357712b8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-1218",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T00:44:13Z",
+    "ended": "2026-12-09T00:46:51Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 369970,
+      "cache_write": 68467,
+      "input": 12,
+      "output": 4979,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3977
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T00:46:51Z"
   }
  ],
  "intent": null,
