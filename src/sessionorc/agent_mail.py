@@ -126,6 +126,31 @@ def _fillable(r: Session) -> bool:
     return bool(r.supervised and r.unattended) and not r.suspended and not r.sit_out and not work_mod.sat_out(r)
 
 
+def _key(records: Any, rec: Session) -> str:
+    """A record's address in the graph (`id`, or `id@host` for another host's)."""
+    return next((k for k, v in records.items() if v is rec), rec.id)
+
+
+def _moved_to(records: Any, seat: list[Session], e: MailEntry, left: Session, dest: Session) -> list[str]:
+    """A seat move's mark of `to` (§4.10 *A move outside a send saves the side the mail lands on first*, its mover,
+    TD-2687): `dest` in place of `left` where `to` names `left`; where it does not (a kill cut a mark short), `dest`
+    added and every record of the seat that no longer holds the entry in its inbox dropped. Every other name kept,
+    none twice — so a copy a send put on two records of one seat stays named on both."""
+    gone = {_key(records, left), left.id}
+    here = _key(records, dest)
+    if gone & set(e.to):
+        out = [here if x in gone else x for x in e.to]
+    else:
+        drop = {
+            n
+            for h in seat
+            if h is not dest and not any(x.id == e.id for x in h.inbox)
+            for n in (_key(records, h), h.id)
+        }
+        out = [*(x for x in e.to if x not in drop), here]
+    return list(dict.fromkeys(out))
+
+
 def _hhmmz(at: datetime) -> str:
     return at.astimezone(UTC).strftime("%H:%MZ")
 
@@ -753,6 +778,8 @@ class MailMixin:
                     continue  # filled on its cause, as today
                 if r is not own and (r.state not in seat_send.DEAD or (r.state == "exited" and self._crashed(r, now))):
                     continue  # live, or rule 1's to restart: it reads its own mail
+                if self._seat_leftovers(records, [own, *extras], r):
+                    changed = True
                 # an `entry` envelope is a techlead seat's, routed by its own rules (§4.9b), never moved here
                 for e in [x for x in r.inbox if x.kind == "ask" and x.open and not x.read_at and not x.entry]:
                     if self._seat_move_one(records, own, r, e):
@@ -779,18 +806,56 @@ class MailMixin:
         if to is None:
             return False
         if to is not r:
+            # the side the mail lands on is saved first, and the side it leaves changed only once that save has
+            # returned (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2687): a kill
+            # between leaves a repeat, which the leftover rule (`_seat_leftovers`) clears, never a loss
+            if not any(x.id == e.id for x in to.inbox):
+                to.inbox.append(e)
+                try:
+                    self._save(to, sync=True)
+                except Exception:
+                    to.inbox = [x for x in to.inbox if x is not e]
+                    raise
             r.inbox = [x for x in r.inbox if x is not e]
-            to.inbox.append(e)
             self._save(r, sync=True)
-            self._save(to, sync=True)
-            seat_ids = {own.id, *(x.id for x in seat_send.extras_in_place(own, records.values()))}
-            self._mark(e.id, to=[*(x for x in e.to if x not in seat_ids), choice.to])  # other addressees kept
+            seat = [own, *seat_send.extras_in_place(own, records.values())]
+            self._mark(e.id, to=_moved_to(records, seat, e, r, to))
             log.info("%s: unread ask %s moved to %s (§4.9 Mail to a scaled seat)", r.id, e.id, choice.to)
         if choice.fill is not None:
             extra = choice.fill
             self._move_filled[extra.id] = time.monotonic()
             self._send_filling[extra.id] = asyncio.create_task(self._send_fill(extra, own.name, own.id))
         return True
+
+    def _seat_leftovers(self, records: dict[str, Session], seat: list[Session], r: Session) -> bool:
+        """The mover's leftover rule (§4.10 *A move outside a send saves the side the mail lands on first*, its
+        mover, TD-2687), on a record `r` of the seat the mover reads, before it chooses: an unread entry of any kind in
+        `r`'s inbox whose id another record H of the seat holds in its **inbox**, while neither the entry's `to` nor
+        its `copies` names H, is the second copy a kill between a move's saves left — dropped from `r`, `r` saved,
+        and `to` marked with H by the move's rule (`_moved_to`). Nothing is appended and nothing filled. Outboxes never
+        count, and a copy a send put on two records of the seat names both. Read one entry at a time against the
+        records as they then stand. Returns whether anything changed."""
+        changed = False
+        for e in list(r.inbox):
+            if e.read_at or not any(x is e for x in r.inbox):
+                continue
+            named = {*e.to, *e.copies}
+            holder = next(
+                (
+                    h
+                    for h in seat
+                    if h is not r and not ({_key(records, h), h.id} & named) and any(x.id == e.id for x in h.inbox)
+                ),
+                None,
+            )
+            if holder is None:
+                continue
+            r.inbox = [x for x in r.inbox if x is not e]
+            self._save(r, sync=True)
+            self._mark(e.id, to=_moved_to(records, seat, e, r, holder))
+            log.info("%s: leftover %s dropped, %s holds it (§4.10 a move's leftover)", r.id, e.id, holder.id)
+            changed = True
+        return changed
 
     async def _reroute_waiting(self, now: datetime) -> None:
         """Once a tick, at the home (§4.9b *A question already waiting*, TD-1480): an open `ask` already waiting on
@@ -2291,10 +2356,19 @@ class MailMixin:
         back = [e for e in extra.inbox if not e.read_at]
         if not back:
             return
+        # the seat's own record, which the mail lands on, is saved before the extra it leaves (§4.10 *A move outside
+        # a send saves the side the mail lands on first*, TD-2687); the mover's leftover rule clears a kill's repeat
+        held = {x.id for x in own.inbox}
+        landing = [e for e in back if e.id not in held]
+        if landing:
+            own.inbox.extend(landing)
+            try:
+                self._save(own, sync=True)
+            except Exception:
+                own.inbox = [x for x in own.inbox if not any(x is e for e in landing)]
+                raise
         extra.inbox = [e for e in extra.inbox if e.read_at]
-        own.inbox.extend(back)
         self._save(extra, sync=True)
-        self._save(own, sync=True)
         for e in back:
             self._mark(e.id, to=[own_id])
         log.info("%s: the send's fill failed: %d unread back on %s", extra.id, len(back), own_id)
