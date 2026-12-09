@@ -229,21 +229,39 @@ def test_the_hosts_card_shows_copies_root(roots):
     assert rows["copies_root"]["value"] == "off" and rows["copies_root"]["default"]
 
 
-@pytest.mark.unit
-def test_look_home_puts_a_scratch_home_under_the_runs_copies_and_its_sessions_root_short(tmp_path, monkeypatch):
+def _look_home():
     spec = importlib.util.spec_from_file_location("look_home_t", ROOT / "scripts" / "look_home.py")
     lh = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(lh)
-    (tmp_path / "copies").mkdir()
-    monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(tmp_path))
+    return lh
+
+
+@pytest.mark.unit
+def test_look_home_puts_a_scratch_home_under_the_runs_copies_and_its_sessions_root_short(short, monkeypatch):
+    """TD-2944: the scratch is `short`, under the run's short root, never `tmp_path`, whose length turns on `TMPDIR`
+    and the xdist worker, so `copies/<name>/agent.sock` fits the 100 bytes whatever the machine's path."""
+    lh = _look_home()
+    (short / "copies").mkdir()
+    monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(short))
     home = lh.scratch_home("aoj-")
-    assert home.parent == tmp_path / "copies"
+    assert home.parent == short / "copies"
+    assert len(os.fsencode(str(home / "agent.sock"))) <= 100
     sroot = lh.sessions_root(Path("/x/" + "y" * 50))
-    try:
-        assert sroot is not None and sroot.parent == tmp_path
-    finally:
-        sroot.rmdir()
+    assert sroot is not None and sroot.parent == short
     assert lh.sessions_root(Path("/tmp/aolook-1")) is None
+
+
+@pytest.mark.unit
+def test_look_home_puts_a_scratch_home_under_the_scratch_where_copies_is_too_long_for_a_socket(short, monkeypatch):
+    """TD-2944, the other side of the length rule: a `copies/` whose `<name>/agent.sock` would pass 100 bytes is
+    passed over, and the home lies under the scratch itself."""
+    lh = _look_home()
+    scratch_dir = short / ("x" * 90)
+    (scratch_dir / "copies").mkdir(parents=True)
+    assert len(os.fsencode(str(scratch_dir / "copies" / "aoj-12345678" / "agent.sock"))) > 100
+    monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(scratch_dir))
+    home = lh.scratch_home("aoj-")
+    assert home.parent == scratch_dir
 
 
 @pytest.mark.unit
