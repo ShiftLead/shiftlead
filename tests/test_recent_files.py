@@ -112,7 +112,7 @@ def test_a_merged_branch_lists_nothing_and_a_tree_with_no_origin_lists_its_own(t
     assert changed_files(tmp_path / "not-a-repo", None, RECENT_FILES) is None
 
 
-def test_a_rename_lists_its_new_path_alone(tmp_path):
+def test_a_rename_lists_its_new_path_alone(tmp_path, git_renames):
     repo = cloned(tmp_path)
     run("git", "mv", "old.txt", "new name.txt", cwd=repo)
     assert [os.path.basename(f["path"]) for f in changed_files(repo, "origin/main", RECENT_FILES)] == ["new name.txt"]

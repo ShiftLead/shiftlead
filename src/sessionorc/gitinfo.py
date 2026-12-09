@@ -41,7 +41,11 @@ NO_COLOUR = tuple(
     )
     for arg in ("-c", f"color.{key}=false")
 )
-GIT = ("git", *NO_COLOUR)
+# A person's `diff.renames = false` (or `status.renames = false`) makes a staged rename read as an add and a delete,
+# and the home's readings name a rename by its new path alone: every git command run here asks for renames, git's own
+# default, whatever the person's config says (TD-2789).
+RENAMES = ("-c", "diff.renames=true", "-c", "status.renames=true")
+GIT = ("git", *NO_COLOUR, *RENAMES)
 
 
 def read_only_env() -> dict[str, str]:

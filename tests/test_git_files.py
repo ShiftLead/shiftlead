@@ -137,7 +137,7 @@ def test_a_path_git_would_quote_comes_whole(tmp_path):
         assert pick_files(repo, "origin/main", pick)["files"] == [{"code": "??", "path": "naïve file.txt"}]
 
 
-def test_a_staged_rename_is_one_entry_by_its_new_path(tmp_path):
+def test_a_staged_rename_is_one_entry_by_its_new_path(tmp_path, git_renames):
     repo = cloned(tmp_path)
     run("git", "mv", "ren.txt", "moved.txt", cwd=repo)
     assert pick_files(repo, "origin/main", "tree")["files"] == [{"code": "R", "path": "moved.txt"}]
