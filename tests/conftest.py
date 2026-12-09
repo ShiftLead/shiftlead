@@ -1469,3 +1469,17 @@ def git_colour(request, tmp_path_factory, monkeypatch):
         )
         monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
     return request.param
+
+
+@pytest.fixture(params=["plain", "renames-off"])
+def git_renames(request, tmp_path_factory, monkeypatch):
+    """Runs the test twice: once on the temp HOME's git config, once on a copy of it that turns rename detection off
+    (`diff.renames`, `status.renames`) and drops diff's `a/` `b/` prefixes. The home's readings name a rename by its new
+    path alone, so each holds only while every git command it runs asks for renames (TD-2789)."""
+    if request.param == "renames-off":
+        cfg = tmp_path_factory.mktemp("git-renames") / "gitconfig"
+        own = Path.home() / ".gitconfig"
+        base = own.read_text() if own.is_file() else ""
+        cfg.write_text(base + "[diff]\n\trenames = false\n\tnoprefix = true\n[status]\n\trenames = false\n")
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
+    return request.param

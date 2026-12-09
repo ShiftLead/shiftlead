@@ -10,7 +10,7 @@ def run(*args, cwd):
     subprocess.run(args, cwd=cwd, check=True, capture_output=True)
 
 
-def test_git_info_paths_with_spaces_and_renames(tmp_path):
+def test_git_info_paths_with_spaces_and_renames(tmp_path, git_renames):
     repo = tmp_path / "r"
     repo.mkdir()
     run("git", "init", "-q", "-b", "main", cwd=repo)
@@ -31,7 +31,7 @@ def test_git_info_paths_with_spaces_and_renames(tmp_path):
     assert info.dirty == 3
 
 
-def test_git_info_keeps_a_path_git_would_quote_whole(tmp_path):
+def test_git_info_keeps_a_path_git_would_quote_whole(tmp_path, git_renames):
     """Read with -z (TD-869): a non-ASCII name and a tab come unquoted, and a rename's source is no entry."""
     repo = tmp_path / "r"
     repo.mkdir()
@@ -49,7 +49,7 @@ def test_git_info_keeps_a_path_git_would_quote_whole(tmp_path):
     assert info.dirty == 2
 
 
-def test_git_info_skips_a_rename_source_that_reads_as_an_entry(tmp_path):
+def test_git_info_skips_a_rename_source_that_reads_as_an_entry(tmp_path, git_renames):
     """A rename's source is a field of its own under -z (TD-883): one named `? old.txt` is not read as untracked."""
     repo = tmp_path / "r"
     repo.mkdir()
