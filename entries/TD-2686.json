@@ -2,17 +2,18 @@
  "id": "TD-2686",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2686",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2686",
  "pr": 5684,
- "entered_at": "2026-12-09T17:20:50Z",
+ "entered_at": "2026-12-09T17:27:47Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "1b8e8757fe3cc48858b8446d6f58cf715a211eee",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1b8e8757fe3cc48858b8446d6f58cf715a211eee",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T17:20:50Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Protected read of #5684 at 1b8e8757f. The code and tests do what TD-2686's Done when asks; one thing blocks the merge. 1. BLOCKING: the head no longer merges onto main. #5685 (TD-2687) merged after this branch was cut and rewrote the same sentences of docs/design/4.10-messages.md: the bullet's lead (*A move outside a send saves the side the mail lands on first*) and the closing *What this does not do* line. `git merge-tree origin/main 1b8e8757f` reports a content conflict there. Rebase, and reconcile both sentences so they say the carry (TD-2686) and the mover and failed fill's move back (TD-2687) are built and only TD-2688 is *designed, not built*; this head's text still names TD-2687 as not built. No source file conflicts (#5685 touched agent_mail.py only). 2. Not blocking: in rpc_create, `_carry_filled(holder, s)` runs after `_move_mail` has made the record's first, synced save, and the save that then writes `seat_filled` is unsynced (before this PR it was `sync=True`; tests/test_store_durable.py was changed to accept `_move_mail` as the synced writer). So the first write holds the mail without the seat's `seat_filled`, and a kill between the two leaves a seat record that fills again for causes already filled; the heal skips a same-id entry, so nothing repairs it. `_take_supersession` has the same order. Calling `_carry_filled` before `_move_mail` puts it in the first save, as the design says of the rest of the carry that is not mail. 3. Not blocking: `_move_mail` now takes the later of the two `last_read_at` stamps (it copied the old record's before). The design's carry sub-bullet lists how each field is added (`sends`, `wake_refilled_at`, tallies, `mail_decided`, `wakes`) and does not name `last_read_at`; add it to that list or say why it differs. Checked and found right: each road saves the receiver before the old record and empties the old record only after that save returns (rpc_seat_moved, _succeed, _supersede, _take_supersession, same-id entry first); the create moves the holder's mail before its first save under the same condition as before; the move is additive as the design lists; the heal's guards (no `at`, not found, `superseded_by` set, same id, `created` not before `at`) and its save order; `_carry(mark=False)` leaves the tick's caller unchanged; the `id@host` entry is the entry alone. tests/test_carry_receiver_first.py covers every line of Done when; all 24 pass at the head and all 24 fail against main's source for the reasons they name. The touched tests and test_design_doc.py pass; cadence/precheck is green on this head. The design mark is removed, the history line is in docs/history/TD-2686.md, the entry is archived; no control, page or primer change is involved.",
+   "by": "ao-shiftlead-protected-read-td-2686",
+   "to": "build",
+   "head": "1b8e8757fe3cc48858b8446d6f58cf715a211eee",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2686",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T17:23:39Z",
+    "ended": "2026-12-09T17:27:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1299855,
+      "cache_write": 108565,
+      "input": 28,
+      "output": 15466,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2698
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T17:27:47Z"
   }
  ],
  "intent": null,
