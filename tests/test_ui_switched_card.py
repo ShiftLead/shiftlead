@@ -151,3 +151,37 @@ def test_a_started_switched_team_with_no_live_session_draws_its_over_its_line_no
     assert 'title="no new entry is offered to it until it clears · Settings"' in head(g)
     g = [g for g in team_groups(gone, (), team_marks=STOPPED, balance={"lb-grind": mark}) if g["team"] == "lb-grind"][0]
     assert g["balance_note"] == "" and "overline" not in head(g)
+
+
+def test_the_repo_page_draws_a_switched_teams_button_by_its_mark(tmp_path, monkeypatch):
+    """TD-2631, §4.5 screen 11: the Repo page's team cards are the Org's, so a switched team's reads its mark too."""
+    from test_ui_repo_page import client as repo_client
+    from test_ui_repo_page import fake, reading, rec
+
+    root = str(tmp_path / "ledgerboard")
+    settings = {"teams": {}, "cut_over": {"at": "2026-11-28"}, "switched_teams": {"lb-grind": "ledgerboard"}}
+    for marks, want in ((STARTED, "stop"), (STOPPED, "start")):
+        base = fake({root: {**reading(root), "name": "ledgerboard"}}, [rec("b-1", root, team="lb-grind")])
+
+        class Fake(base):
+            async def call(self, method, _marks=marks, **kw):
+                if method == "settings":
+                    return settings
+                got = await super().call(method, **kw)
+                return {**got, "team_marks": _marks} if method == "host" else got
+
+        html = repo_client(monkeypatch, tmp_path, Fake).get("/repo/ledgerboard").text
+        at = html.index('data-key="team:lb-grind"')
+        card = html[at : html.index("</section>", at)]
+        assert {a for a in ("start", "stop", "stopnow") if f'data-team-act="{a}"' in card} == {want}
+
+
+def test_a_switched_teams_press_reads_the_page_again_since_no_delta_redraws_its_card():
+    """TD-2573 (held by source, as the rest of the team press's script is): a switched team's button carries
+    `data-run`, and its press reloads the page once no dialog is open."""
+    import pathlib
+
+    js = (pathlib.Path(__file__).resolve().parent.parent / "src/shiftlead/ui/static/app.js").read_text()
+    press = js[js.index("if (btn.dataset.run !== undefined) setTimeout(") :]
+    assert press[: press.index("}, 1200);")].endswith('{ if (!$("dialog[open]")) location.reload(); ')
+    assert "data-run" in head(one(live(), STARTED))
