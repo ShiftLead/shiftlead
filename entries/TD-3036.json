@@ -2,22 +2,29 @@
  "id": "TD-3036",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3036",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3036",
  "pr": 5551,
- "entered_at": "2026-12-09T03:05:10Z",
+ "entered_at": "2026-12-09T03:10:53Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "17a3502c7c43af3c6bed0b00d63af9f2673d56ca",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T03:05:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5551 at 17a3502c. 12 findings; 1-4 block. The four keys are all designed and their builds filed; what fails is below. Section names are in docs/design/4.9c-flows.md unless said. BLOCKING 1. (Coverage, \"At the end\") A figure below its goal forces a NEW \"coverage goal\" entry every run: findings-filed counts only entries filed in this run and nothing-found is refused. A whole-goal that stays unmet files a duplicate Medium entry about 4 times a day, the cost this entry exists to cut. Let an open coverage-goal entry satisfy the check. 2. (Coverage, \"The two figures\") \"changed\" counts only changed lines a report lists. A new file no test imports, left out of the report by the tool, has no uncovered lines, and the goal over no lines is met: exactly the new untested code the rule is for passes silently. TD-3041's run does not require --cov=src either. Say a measured changed file absent from its tool's report ends the run `other` (or counts as uncovered), and test it in TD-3040. 3. (Coverage, measure) The stale bound is the tools' timeouts plus 10 minutes from the start of \"measure: running\", and that includes the wait for a suite slot. \u00a76 \"Suites at once\" lets the home's runs wait 60 minutes and a holder run 45, with 2 slots on kmaster. A healthy measure that is queueing ends `other` with a board line. Count the bound from the slot take and bound the wait separately. 4. (\u00a74.9d \"An audit's fix pull request is a job too\") The job has `audit` in place of a seat and no `kind`, but a rework job session's brief is \"that work order's words, by its kind\" (red, filing, sync, lift, sweep, record; \u00a74.4 lists the same). Nothing says what the rework session is told. Name a kind and its words, and put it in TD-3039. NOT BLOCKING 5. read_from: existing run records (ao-grind's two audits) have a base and no read_from; only \"no run record yet\" is defined, and TD-3037 removes auditor.md's history rule. Say what the first run after the build reads. 6. docs/design/4.7-cli.md is unchanged: its `ao stage end` signature lacks --fix-pr, --filing and --waive. 7. (The built-in flows) \"158 of 285 merges changed more than those records\" is wrong: git over 12-03/04 with the five exclusions gives 152 (285, 120 and 112 reproduce). 158 is 285 less the 127 ledger/board-only merges. 8. Rule 10 lets `fixes.to` name an `only-when: protected-files` review stage. A docs PR is then passed with no session and no review comment, so the gate's review row refuses it; \"that stage offers it a fresh session\" is false. Refuse it in the check. 9. Waivers on a `nothing-found` end have no filing PR, so no reviewer reads them, though the breach table says one does. Require a PR, or findings-filed, when anything is waived. 10. A finding's <where> may be a bare path, which covers every uncovered changed line in the file, and a bare-path Cause lets unrelated findings in one file batch. Both pass the home's checks. Require line ranges under coverage, or say the check does not catch it. 11. Coverage for a node team: the home measures in its own ~/.shiftlead tree and tells the session the result's path, which a session on a node cannot read. Say it is refused there or how the result reaches it. 12. The goal entry is \"one finding\" whose <where> is \"the tool's name\": with two tools below their own goals there is no one name. Say which.",
+   "by": "ao-shiftlead-first-read-td-3036",
+   "to": "design",
+   "head": "17a3502c7c43af3c6bed0b00d63af9f2673d56ca",
+   "findings": {
+    "all": 12,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3036",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T03:08:11Z",
+    "ended": "2026-12-09T03:10:53Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 764353,
+      "cache_write": 134103,
+      "input": 16,
+      "output": 17762,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8669
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T03:10:53Z"
   }
  ],
  "intent": null,
