@@ -1,10 +1,11 @@
-"""TD-2507: an event loop that misses its beat has every thread's stack written, and nothing is written for one that
-keeps it or once it has ended."""
+"""TD-2507, TD-3071: an event loop that misses its beat has every thread's stack written once, by a thread of the
+watch's own under the interpreter's lock; nothing is written for one that keeps it or once it has ended, and nothing
+in `src/` arms the C library's timer."""
 
 from __future__ import annotations
 
 import asyncio
-import faulthandler
+import pathlib
 import time
 
 import pytest
@@ -12,6 +13,8 @@ import pytest
 from sessionorc import stall
 
 pytestmark = pytest.mark.unit
+
+SRC = pathlib.Path(__file__).resolve().parents[1] / "src"
 
 
 @pytest.fixture
@@ -22,46 +25,73 @@ def out(tmp_path, monkeypatch):
     monkeypatch.setattr(stall, "BEAT", 0.05)
     monkeypatch.setattr(stall.sys, "__stderr__", f)
     yield lambda: (f.flush(), (tmp_path / "err").read_text())[1]
-    faulthandler.cancel_dump_traceback_later()
     f.close()
+
+
+@pytest.fixture
+def watches(monkeypatch):
+    """Every `Watch` a `watched` makes."""
+    made: list[stall.Watch] = []
+
+    class Kept(stall.Watch):
+        def __init__(self):
+            super().__init__()
+            made.append(self)
+
+    monkeypatch.setattr(stall, "Watch", Kept)
+    return made
 
 
 def blocks_the_loop():
     time.sleep(1)
 
 
-def test_a_loop_that_stops_answering_has_its_stack_written(out):
+def test_a_loop_that_stops_answering_has_its_stack_written_once(out):
     async def serving():
         await asyncio.sleep(0.1)
         blocks_the_loop()
         return "done"
 
     assert asyncio.run(stall.watched(serving())) == "done"
-    assert "blocks_the_loop" in out()
+    text = out()
+    assert "blocks_the_loop" in text
+    assert text.count("Stall: the event loop has not beaten") == 1, "one stall, one write, however long it lasts"
+    assert "stall-watch" not in text, "the watch's own thread is left out"
 
 
-def test_a_loop_that_keeps_its_beat_writes_nothing(out, monkeypatch):
-    monkeypatch.setattr(stall, "LATE", 2.0)  # run past it, so a timer never re-armed would fire; a gap under 2 s is not
-
+def test_a_second_stall_after_a_beat_is_written_again(out):
     async def serving():
-        await asyncio.sleep(4)
+        await asyncio.sleep(0.1)
+        blocks_the_loop()
+        await asyncio.sleep(0.3)  # the loop beats between the two stalls
+        blocks_the_loop()
+
+    asyncio.run(stall.watched(serving()))
+    assert out().count("Stall: the event loop has not beaten") == 2
+
+
+def test_a_loop_that_keeps_its_beat_writes_nothing(out):
+    async def serving():
+        await asyncio.sleep(1.5)  # five times LATE, beaten every BEAT
 
     asyncio.run(stall.watched(serving()))
     assert out() == ""
 
 
-def test_the_timer_is_off_once_the_serving_ends_or_fails(out, monkeypatch):
-    off: list[int] = []
-    real = faulthandler.cancel_dump_traceback_later
-    monkeypatch.setattr(stall.faulthandler, "cancel_dump_traceback_later", lambda: (off.append(1), real()))
-
+def test_the_thread_ends_once_the_serving_ends_or_fails(out, watches):
     async def fails():
         await asyncio.sleep(0.1)
         raise RuntimeError("serve failed")
 
+    async def serves():
+        await asyncio.sleep(0.1)
+        return "done"
+
     with pytest.raises(RuntimeError):
         asyncio.run(stall.watched(fails()))
-    assert off, "the timer is cancelled on the way out"
+    assert asyncio.run(stall.watched(serves())) == "done"
+    assert len(watches) == 2
+    assert not any(w.alive for w in watches), "each watch's thread has ended"
 
 
 def test_a_late_beat_says_how_late(out, monkeypatch, caplog):
@@ -76,11 +106,11 @@ def test_a_late_beat_says_how_late(out, monkeypatch, caplog):
     assert any("the event loop was" in r.message for r in caplog.records)
 
 
-def test_a_timer_that_will_not_arm_ends_the_watch_and_never_the_serving(out, monkeypatch, caplog):
-    def no_thread(*_a, **_k):
+def test_a_thread_that_will_not_start_ends_the_watch_and_never_the_serving(out, monkeypatch, caplog):
+    def no_thread(_self):
         raise RuntimeError("can't start new thread")
 
-    monkeypatch.setattr(stall.faulthandler, "dump_traceback_later", no_thread)
+    monkeypatch.setattr(stall.Watch, "start", no_thread)
 
     async def serving():
         await asyncio.sleep(0.3)
@@ -88,3 +118,9 @@ def test_a_timer_that_will_not_arm_ends_the_watch_and_never_the_serving(out, mon
 
     assert asyncio.run(stall.watched(serving())) == "done"
     assert any("could not be armed" in r.message for r in caplog.records)
+
+
+def test_nothing_in_src_arms_the_c_librarys_timer():
+    """TD-3071: `faulthandler.dump_traceback_later` wrote the stacks from outside the interpreter and crashed the UI."""
+    hits = [str(p) for p in SRC.rglob("*.py") if "dump_traceback_later(" in p.read_text()]
+    assert hits == []
