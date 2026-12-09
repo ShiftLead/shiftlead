@@ -292,6 +292,26 @@ def test_a_failing_ao_is_refused():
         fr.gather_names([], ao, env={})
 
 
+@pytest.mark.parametrize(
+    ("code", "out", "err", "why"),
+    [
+        (2, '{"repos": []}\n', "boom\n", "boom"),  # a non-zero exit, though its stdout is JSON
+        (0, '{"error": "no such team"}\n', "", "no such team"),  # an error reply, exit 0
+        (0, "not json\n", "", "exit 0"),  # no JSON
+    ],
+)
+def test_run_ao_refuses_a_failed_listing(monkeypatch, code, out, err, why):
+    """Design §4.7 *Feedback*: a listing that failed gives no names, so the report stops (TD-2951)."""
+    monkeypatch.setattr(fr.subprocess, "run", lambda cmd, **_kw: subprocess.CompletedProcess(cmd, code, out, err))
+    with pytest.raises(fr.Refused, match=f"^ao org --json failed: {why}$"):
+        fr.run_ao(["org"])
+
+
+def test_run_ao_returns_a_good_listing(monkeypatch):
+    monkeypatch.setattr(fr.subprocess, "run", lambda cmd, **_kw: subprocess.CompletedProcess(cmd, 0, "[1]\n", ""))
+    assert fr.run_ao(["org"]) == [1]
+
+
 # ── pass 3: patterns ─────────────────────────────────────────────────────────────────────────
 
 
