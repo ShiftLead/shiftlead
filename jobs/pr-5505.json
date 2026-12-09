@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-shiftlead-job-pr-5505",
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-09T00:04:28.169978+00:00",
@@ -16,17 +16,6 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "closed-unmerged",
-   "reason": "TD-2211 was archived on main (Superseded by TD-3013, #5483), so the lift has nothing to lift; #5505 closed with that comment",
-   "by": "ao-shiftlead-job-pr-5505",
-   "to": "closed",
-   "head": "cd70a8374d6ac9f92f5bae133e374d5b0670d921",
-   "at": "2026-12-09T00:07:39Z"
-  }
- ],
- "closed_at": "2026-12-09T00:07:39Z",
- "closed_holder": "ao-shiftlead-job-pr-5505"
+ "history": [],
+ "closed_at": null
 }
