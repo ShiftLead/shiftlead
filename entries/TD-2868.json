@@ -2,20 +2,20 @@
  "id": "TD-2868",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2868",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
- "entered_at": "2026-12-09T03:58:17Z",
+ "entered_at": "2026-12-09T04:02:42Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b826e67fcabb2ff8c2b318e50fcb8c1aed9956a7",
+   "head": "73bd9581d5d2abb63c711c74eca27bb7cf1f596c",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -770,6 +770,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T03:58:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #5512 at 73bd9581d. The last read's node finding is answered: git_end is written by the record's own host, and I checked it against _refresh_git and record_end. Changes wanted: 1 blocking, 1 minor. 1. BLOCKING: the last commit garbled \u00a74.4's list of holds (docs/design/4.4-host-agent.md, about lines 1582-1605). The (work) hold stops mid-word, '(a close's reap then keeps its / worktr', and the (git) bullet is glued onto that line, so (git) is no longer a list item. The words 'worktree, below). A clean exit with work left is held the same.' are lost. After the (git) bullet a stray line, ' Forget ends it. A record with no dir needs no reading.', repeats its text. Restore the end of (work), start (git) on its own line and delete the stray line. 2. Minor, same bullet: 'The host saves the record only where the stamp changes'. _refresh_git also saves when git, cwd_root or files change, and must keep doing so: read literally, an exited record whose work is pushed later is never saved or reported home, so the work hold never lifts for a node's record. Say the stamp adds a save only where it changes, as TD-3025's Fix does. Not counted again: the earlier non-blocking reads still stand, among them that rpc_remove's body awaits twice (main_panes, kill_session) before _forget, while \u00a74.4 and TD-3025 ask for no await between the if_end test and _forget.",
+   "by": "ao-shiftlead-first-read-td-2868",
+   "to": "design",
+   "head": "73bd9581d5d2abb63c711c74eca27bb7cf1f596c",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T04:00:43Z",
+    "ended": "2026-12-09T04:02:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 400063,
+      "cache_write": 104645,
+      "input": 12,
+      "output": 2318,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5218
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 208,
+      "output": 107725,
+      "cache_read": 13753148,
+      "cache_write": 969926,
+      "turns": 104,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.708
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T04:02:42Z"
   }
  ],
  "intent": null,
