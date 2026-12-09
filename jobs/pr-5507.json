@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-shiftlead-job-pr-5507",
+ "holder": null,
  "branch": "lift/TD-2576/until-2026-12-09",
  "pr": 5507,
  "entered_at": "2026-12-09T00:20:02Z",
@@ -43,7 +43,17 @@
    "to": "build",
    "head": "48da0ea10c399fcf644448fc7b59e5bcbcaf4072",
    "at": "2026-12-09T00:20:02Z"
+  },
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-2576 is archived on main (resolved by #5510), so the lift has no gate left to lift",
+   "by": "ao-shiftlead-job-pr-5507",
+   "to": "closed",
+   "head": "48da0ea10c399fcf644448fc7b59e5bcbcaf4072",
+   "at": "2026-12-09T00:21:25Z"
   }
  ],
- "closed_at": null
+ "closed_at": "2026-12-09T00:21:25Z",
+ "closed_holder": "ao-shiftlead-job-pr-5507"
 }
