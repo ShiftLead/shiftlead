@@ -177,7 +177,7 @@ def _fake_run(answers):
 
 def test_a_live_server_with_no_session_reads_as_empty_and_a_failure_as_unknown(monkeypatch):
     t = Tmux(socket_name="unused")
-    line = "mine\t0\tbash\t77\t0\t\t0\t0\t/dev/pts/1\t%1\t0\t0\ttitle\n"
+    line = "mine\t0\tbash\t77\t0\t\t0\t0\t/dev/pts/1\t%1\t0\t0\t\t\ttitle\n"
     monkeypatch.setattr(t, "run", _fake_run({"list-panes": (0, line), "list-sessions": (0, "")}))
     got = t.every_pane()
     assert [(p.session, p.pane_pid) for p in got] == [("mine", 77)], "any name, never filtered by `ao-`"

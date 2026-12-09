@@ -96,6 +96,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     CONTEXT_AGAIN,  # noqa: F401
     CONTEXT_EVERY,  # noqa: F401
     CREATE_GRACE,  # noqa: F401
+    DEAD_SETTLE,  # noqa: F401
     DERIVE_EVERY,  # noqa: F401
     DIGEST_READS,  # noqa: F401
     DIGEST_TIMEOUT,
@@ -138,6 +139,8 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     NODE_ACTS,  # noqa: F401
     NODE_READS,  # noqa: F401
     NOTICE_LAG,  # noqa: F401
+    OOM_MATCH,  # noqa: F401
+    OOM_READ_S,  # noqa: F401
     OPEN_TOOL_CEILING,  # noqa: F401
     ORPHAN_AFTER,  # noqa: F401
     OWED_NAMED,  # noqa: F401
