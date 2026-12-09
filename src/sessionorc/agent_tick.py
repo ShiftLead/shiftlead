@@ -499,6 +499,42 @@ class TickMixin:
             await self._tick_pass()
         finally:  # `ended.json`, once at the tick's end where marked, so a pass that raises does not skip it (§4.6)
             await self._ended_write()
+            await self._killed_write()  # `killed.json` the same way (§4.2, TD-2820)
+
+    async def _killed_write(self) -> None:
+        """Write `killed.json` where it is marked (§4.2 *The incident store*, TD-2820): a copy taken here, on the loop,
+        written whole off it; a failed write is the next tick's retry."""
+        if not self._killed_marked:
+            return
+        self._killed_marked = False
+        book = copy.deepcopy(self._killed)
+        try:
+            await asyncio.to_thread(killed_mod.write, book)
+        except OSError:
+            self._killed_marked = True
+            log.exception("writing killed.json failed")
+
+    def _killed_pass(self, now: datetime) -> None:
+        """The incident pass (§4.2 *A session the machine ended*, *The pass* to *Settled*, TD-2820), the home's: right
+        after the records are read and the nodes' copies merged, before §6's rules and any close the stage, job or audit
+        passes make, so a session that ended in a tick is taken in that tick whatever the rules then do to it. It takes
+        and joins, tells, settles and drops, marks the book for the tick's write where it changed, and recomputes the
+        view's `killed_row` index."""
+        if self.mode != "home":
+            return
+        graph = self._graph()
+
+        def opened(rec: Session) -> Any:
+            return ((self._repos.get(rec.repo or "") or {}).get("prs") or {}).get("open")
+
+        book = self._killed
+        changed = killed_mod.take(book, graph, now, home=self.host, opened=opened)
+        changed = killed_mod.tell(book, now) or changed
+        changed = killed_mod.settle(book, graph, now) or changed
+        changed = killed_mod.drop(book, graph, now) or changed
+        if changed:
+            self._killed_marked = True
+        self._killed_rows = killed_mod.rows_of(book, now)
 
     async def _ended_write(self) -> None:
         """Write `ended.json` where it is marked (§4.6 *Told what finished sessions left running*, TD-2680): a copy
@@ -547,6 +583,10 @@ class TickMixin:
             await self._pane_end_pass()
         except Exception:  # noqa: BLE001 — a fault here is a log line, never the tick's
             log.exception("the pane cgroup pass failed")
+        try:  # the sessions the machine ended, before any rule or close reads them (§4.2, TD-2820)
+            self._killed_pass(snapshot_at)
+        except Exception:  # noqa: BLE001 — a fault here is a log line, never the tick's
+            log.exception("the killed sessions pass failed")
         self._note_tick(snapshot_at)
         self._note_attention(snapshot_at)
         try:

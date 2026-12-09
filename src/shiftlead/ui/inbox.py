@@ -23,6 +23,7 @@ from sessionorc import board as board_mod
 from sessionorc import cadence as cadence_mod
 from sessionorc import held as held_mod
 from sessionorc import hosts, ledgerboard
+from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
@@ -51,6 +52,8 @@ from sessionorc.models import (
 from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
 from shiftlead import stage_job, stage_seats, teamrun, teams
+from shiftlead.ending import clock as ending_clock
+from shiftlead.ending import exit_words
 
 from . import render as rendermod
 from . import uiconf
@@ -163,8 +166,9 @@ def state_kind(v: dict[str, Any]) -> str:
         return "limited"
     if state == "exited" and v.get("flag") and [name for name, ok in (v.get("ready") or []) if not ok]:
         # "exited with unpushed work" (§4.5a, TD-069): what Ready to close says, in its own words —
-        # the row goes when the work is pushed or the session is forgotten.
-        return "unpushed"
+        # the row goes when the work is pushed or the session is forgotten — but not while its line on a standing
+        # *sessions killed* row is not settled (`killed_row`, TD-2820): that row names the same work
+        return "" if v.get("killed_row") else "unpushed"
     return ""
 
 
@@ -1061,6 +1065,137 @@ def left_behind_rows(spells: Mapping[str, Any] | None, now: datetime | None = No
                 "age": _age(since, at),
                 "text": text,
                 "find": f"Processes left behind {text}",
+            }
+        )
+    return out
+
+
+def _git_files(files: Any) -> list[str]:
+    """A `git` reading's porcelain lines as paths, each status code stripped, at most `HOLDS_FILES`."""
+    got = files if isinstance(files, list) else []
+    return [f.strip().split(" ", 1)[-1].strip() for f in got if isinstance(f, str) and f.strip()][
+        : killed_mod.HOLDS_FILES
+    ]
+
+
+def killed_held(holds: Mapping[str, Any], live: Mapping[str, Any] | None = None) -> list[str]:
+    """What a *sessions killed* line held, in §4.5a's words: *holds TD-2621*, *branch td-node-logins*, *PR #5121*,
+    *1 uncommitted: docs/ledger/TD-2621.md*, *2 unpushed* — each left out where the line has none — and *nothing
+    uncommitted or unpushed* where the reading says so. `live` is the record's current `git` reading, read in place of
+    the incident's copy while the record is `exited` and still that run."""
+    out = [f"holds {', '.join(str(c) for c in holds['claims'])}"] if holds.get("claims") else []
+    if live is not None:
+        branch = (
+            live.get("branch") if isinstance(live.get("branch"), str) and live.get("branch") != "(detached)" else None
+        )
+        dirty, unpushed, files = live.get("dirty"), live.get("unpushed"), _git_files(live.get("files"))
+    else:
+        branch, dirty, unpushed, files = (
+            holds.get("branch"),
+            holds.get("dirty"),
+            holds.get("unpushed"),
+            holds.get("files"),
+        )
+    if branch:
+        out.append(f"branch {branch}")
+    if isinstance(holds.get("pr"), int):
+        out.append(f"PR #{holds['pr']}")
+    dirty = dirty if isinstance(dirty, int) and not isinstance(dirty, bool) else None
+    unpushed = unpushed if isinstance(unpushed, int) and not isinstance(unpushed, bool) else None
+    if dirty:
+        out.append(f"{dirty} uncommitted" + (f": {', '.join(files)}" if files else ""))
+    if unpushed:
+        out.append(f"{unpushed} unpushed")
+    if dirty == 0 and unpushed == 0:
+        out.append("nothing uncommitted or unpushed")
+    return out
+
+
+def killed_title(inc: Mapping[str, Any], now: datetime | None = None) -> str:
+    """The row's first line (§4.5a *Inbox row: sessions killed*): *<host>: <n> sessions killed, <from>–<to>* (*<host>: 1
+    session killed at <from>*), then the cause every line shares, *· out of memory* or *· panes gone*."""
+    n = len(inc.get("sessions") or [])
+    host, start, end = inc.get("host"), ending_clock(inc.get("from"), now), ending_clock(inc.get("to"), now)
+    if n == 1:
+        words = f"{host}: 1 session killed at {start}"
+    else:
+        words = (
+            f"{host}: {n} sessions killed, {start}–{end}" if start != end else f"{host}: {n} sessions killed at {start}"
+        )
+    if c := killed_mod.cause(inc):
+        words += f" · {c}"
+    return words
+
+
+def killed_rows(
+    incidents: Any, views: Collection[dict[str, Any]] = (), now: datetime | None = None
+) -> list[dict[str, Any]]:
+    """design §4.5a **Inbox row: sessions killed** (§4.2 *A session the machine ended*, TD-2820): one row per
+    incident the home's `host` read carries (`killed`), under *Needs you*, counted, keyed as the incident
+    (`killed:<host>:<from>`), which is the message's `?row=`. One line per session in the order they ended: its name,
+    its ending in row 5 (b)'s words, *a member of <team>* where it is not `attended`, and what it held, read live
+    from the record's view while it is `exited` and still that run; a line not settled draws **Resume** where the
+    Focus banner would (a record holding a tool session id) and **Open**, a settled one its word and **Open** while
+    its record stands. No Snooze."""
+    at = now or datetime.now(UTC)
+    out: list[dict[str, Any]] = []
+    if not isinstance(incidents, list):  # a host record a hand or another build left odd costs the rows, not the page
+        return out
+    by_id = {str(v.get("id")): v for v in views if isinstance(v, Mapping) and v.get("id")}
+    for inc in incidents:
+        if not isinstance(inc, Mapping) or not isinstance(inc.get("key"), str) or inc.get("dismissed"):
+            continue
+        lines: list[dict[str, Any]] = []
+        sessions = [
+            ln for ln in inc.get("sessions") or [] if isinstance(ln, Mapping) and isinstance(ln.get("ended"), Mapping)
+        ]
+        for ln in sorted(sessions, key=lambda x: str(x["ended"].get("at") or "")):
+            sid = str(ln.get("id") or "")
+            v = by_id.get(sid)
+            settled = ln.get("settled") if isinstance(ln.get("settled"), Mapping) else None
+            ended_at = str(ln["ended"].get("at") or "")
+            same = (
+                v is not None
+                and v.get("state") == "exited"
+                and str((v.get("ended") or {}).get("at") or "") == ended_at
+                and not settled
+            )
+            holds = ln.get("holds") if isinstance(ln.get("holds"), Mapping) else {}
+            live = (v.get("git") or {}) if same and isinstance(v.get("git"), Mapping) else None
+            lines.append(
+                {
+                    "id": sid,
+                    "name": str(ln.get("name") or sid),
+                    "ending": exit_words({"ended": dict(ln["ended"])}, None, at),
+                    "member": "" if ln.get("attended") else str(ln.get("team") or ""),
+                    "attended": bool(ln.get("attended")),
+                    "held": killed_held(holds, live),
+                    "settled": str(settled.get("word") or "") if settled else "",
+                    "resume": not settled and v is not None and bool(v.get("adapter_id")),
+                    "resume_confirm": str((v or {}).get("resume_confirm") or "") if not settled else "",
+                    "open": v is not None,
+                }
+            )
+        if not lines:
+            continue
+        key = str(inc["key"])
+        text = killed_title(inc, at)
+        since = str(inc.get("from") or "")
+        out.append(
+            {
+                "row": "killed",
+                "sid": key,
+                "id": key,
+                "key": key,
+                "name": str(inc.get("host") or ""),
+                "host": str(inc.get("host") or ""),
+                "subject": kind_subject("Sessions killed"),
+                "team": "",
+                "at": since,
+                "age": _age(since, at),
+                "text": text,
+                "lines": lines,
+                "find": f"Sessions killed {text} " + " ".join(ln["name"] for ln in lines),
             }
         )
     return out

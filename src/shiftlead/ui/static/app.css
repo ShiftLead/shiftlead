@@ -378,6 +378,9 @@ details.fold > summary:hover { color: var(--fg); }
 details.fold[open] > summary { margin-bottom: 3px; }
 /* a kind mark says what a row is and is never pressable (TD-071 item 8): no cursor, no hover */
 .inboxpage .badge.kindmark { cursor: default; text-transform: lowercase; }
+/* §4.5a *Inbox row: sessions killed* (TD-2820): a line per session, its controls at its end */
+.killedlines { list-style: none; margin: 4px 0; padding: 0; }
+.killedlines .killedline { padding: 2px 0; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
 .inboxpage .promotelog { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14em; overflow: auto; margin: 0; }
 /* §4.5 screen 6 *Layout* (Paul's rule, 2026-09-19): what says **what a row is** — the kind mark,
    the role badge, the state pill (which never had a border) — is flat and unbordered; everything

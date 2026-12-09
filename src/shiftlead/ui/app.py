@@ -366,6 +366,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     horizon_of,  # noqa: F401
     idle_open_mark,  # noqa: F401
     inbox_sections,  # noqa: F401
+    killed_rows,
     kind_subject,  # noqa: F401
     lanes_hold,  # noqa: F401
     lanes_rows,  # noqa: F401
@@ -1840,6 +1841,8 @@ class Readings:
             + memory_low_rows(home.get("memory_low"))
             # §4.5a *Inbox row: processes left behind* (TD-2137): the home's spells, a row per host
             + left_behind_rows(home.get("left_behind"))
+            # §4.5a *Inbox row: sessions killed* (TD-2820): the home's incidents, a row each, lines read off the views
+            + killed_rows(home.get("killed"), views)
             # §4.5a *Queue card / Inbox: stuck row* (§6 rule 13, TD-1497): the home's stuck asks, Open where held
             + stuck_rows(home.get("stuck"), records=fleet)
         )
@@ -2549,6 +2552,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += memory_low_rows(None if agent_down else (info or {}).get("memory_low"))
         # …and a host's processes left behind by finished sessions (§4.5a *Inbox row: processes left behind*, TD-2137)
         promos += left_behind_rows(None if agent_down else (info or {}).get("left_behind"))
+        # …and the sessions the machine ended, an incident a row (§4.5a *Inbox row: sessions killed*, TD-2820)
+        promos += killed_rows(None if agent_down else (info or {}).get("killed"), vs)
         # …and stuck work the person is asked to see (§4.5a *Queue card / Inbox: stuck row*, TD-1497)
         promos += stuck_rows(None if agent_down else (info or {}).get("stuck"), records=sessions)
         h.needs_cache["rows"] = []  # the host agent down, or nothing waiting: no *asked you* line (TD-354)
@@ -7109,6 +7114,14 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if not ids:
                 raise HTTPException(400, "dismiss names the entries to dismiss, by id")
             got = await call("inbox_dismiss", msg=ids)
+            return JSONResponse({"ok": True, **got})
+        if action == "killed_dismiss":
+            # design §4.5a **Inbox row: sessions killed** (TD-2820): **Dismiss**, the person's own, by the incident's
+            # key; it changes no session
+            key = str(body.get("key") or "").strip()
+            if not key:
+                raise HTTPException(400, "killed_dismiss names the incident's key")
+            got = await call("killed_dismiss", key=key)
             return JSONResponse({"ok": True, **got})
         if action == "attention_snooze":
             # design §4.5a **Inbox row: state** / §4.10: a **state row's** snooze — `stalled?` and

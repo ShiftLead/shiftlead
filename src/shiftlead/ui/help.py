@@ -572,6 +572,15 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "killed-dismiss",
+        "Dismiss",
+        "Inbox row: sessions killed",
+        (
+            "Takes this row away. It changes no session: a session still ended stays so, and Resume on its card brings "
+            "it back."
+        ),
+    ),
+    Help(
         "stuck-open",
         "Open",
         "Queue card / Inbox: stuck row",
@@ -1183,6 +1192,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "disk-low-snooze",
             "memory-low-snooze",
             "left-behind-snooze",
+            "killed-dismiss",
             "stuck-open",
             "board-answers",
             "board-go-with-it",

@@ -1290,7 +1290,7 @@
     board_done: "checking off…", board_snooze: "snoozing…", board_decide: "deciding…", board_hand: "handing…", board_reply: "sending…",
     board_notright: "deciding…", board_add: "writing…", ledger: "deciding…", ledger_reply: "deciding…", ledger_start: "starting…", snooze: "snoozing…", attention_snooze: "snoozing…",
     dismiss: "dismissing…", identity_ack: "dismissing…", clear_work: "dismissing…",
-    clear_mark: "dismissing…", unmail: "deleting…", allow: "sending…", deny: "sending…",
+    clear_mark: "dismissing…", killed_dismiss: "dismissing…", unmail: "deleting…", allow: "sending…", deny: "sending…",
     reply: "sending…", answer: "sending…", gowithit: "sending…", notclear: "sending back…", "not-clear": "sending back…", hand_look: "sending…", identity_log: "logging…",
     suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", work_start: "starting…", restart: "restarting…",
     resume: "resuming…", "reopen-push": "resuming…", "resume-form": "resuming…", pause: "pausing…",
@@ -1301,13 +1301,13 @@
   const PRESS_NOT = {
     board_done: "checked off", board_snooze: "snoozed", snooze: "snoozed", attention_snooze: "snoozed",
     dismiss: "dismissed", identity_ack: "dismissed", clear_work: "dismissed",
-    clear_mark: "dismissed", unmail: "deleted", allow: "allowed", deny: "denied",
+    clear_mark: "dismissed", killed_dismiss: "dismissed", unmail: "deleted", allow: "allowed", deny: "denied",
     gowithit: "sent", notclear: "sent back", identity_log: "logged", restart: "restarted", resume: "resumed", "reopen-push": "resumed",
   };
   // the presses that take their row away: it leaves as the request leaves (rule 3); a state or board
   // row leaves on any answer but Suspend and a decide, as it did on the answer before
   const PRESS_LEAVES = ["board_done", "board_snooze", "snooze", "attention_snooze", "dismiss", "identity_ack",
-    "clear_work", "clear_mark", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
+    "clear_work", "clear_mark", "killed_dismiss", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
     "reopen-push"];
   AO.pressKey = (action, boardAct) => (action === "board" ? `board_${boardAct || ""}` : action);
   AO.pressVerb = (key) => PRESS_VERBS[key] || key;
@@ -2041,6 +2041,8 @@
       // §4.5a **Inbox row: cadence check failed** / **merged without its read** (TD-258): **Dismiss**
       // is `clear_mark` on the member's record — the PR for the first, every standing crossing for the second
       if (action === "clear_mark") body = { sid: b.dataset.sid, kind: b.dataset.kind, pr: b.dataset.pr ? Number(b.dataset.pr) : null };
+      // §4.5a **Inbox row: sessions killed** (TD-2820): **Dismiss** is `killed_dismiss` with the incident's key alone
+      if (action === "killed_dismiss") body = { key: b.dataset.key };
       // a team that runs on (§6 rule 8 *A member that finished while its team runs on*, TD-466): **Start**
       // is `work_start` with the team, which replays the named members alone; a bound's refusal is the row's words
       if (action === "work_start" && b.dataset.running) body = { team: b.dataset.team };
@@ -2414,6 +2416,7 @@
       if (action === "ci_rerun") say(`re-run asked of ${res.asked} run${res.asked === 1 ? "" : "s"} in ${res.owner || b.dataset.owner}${res.refused ? ` — GitHub refused ${res.refused}${res.why ? `: ${res.why}` : ""}` : ""}; the row stays while they run`, !res.refused);
       if (action === "ci_rerun" && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
       if (action === "clear_work") say(res.cleared ? `dismissed — ${(res.ids || []).join(", ") || "those entries"} will not ask again; a later entry does` : "nothing was waiting any more", true);
+      if (action === "killed_dismiss") say("dismissed — no session changed; an ended one keeps its Resume on its card", true);
       if (action === "clear_mark") say(!(res.cleared || []).length ? "nothing was standing any more" : res.kind === "held" ? "dismissed — the crossings stay on the record; the next one is a note again" : "dismissed — the read stays on the record; a later failing read is a row again", true);
       if (action === "suspend") say(`${b.dataset.name || "it"} is suspended — only you lift it, by resuming it or forgetting it`, true);
       if (action === "board" && body.action === "decide") say(`decided: ${body.answer} — landed on the board on origin; the item stays, as its session's work order`, true);

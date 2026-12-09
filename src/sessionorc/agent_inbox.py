@@ -12,6 +12,7 @@ import os
 import re
 import time
 from collections.abc import AsyncIterator, Iterable, Mapping
+from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,7 @@ from sessionorc import (
 from sessionorc import board as board_mod
 from sessionorc import cadence as cadence_mod
 from sessionorc import held as held_mod
+from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import queue as queue_mod
 from sessionorc import seams as seams_mod
@@ -342,6 +344,25 @@ class InboxMixin:
             self.attention_snoozed.pop(key, None)
         self.attention_store.save(self.trail, self.attention_snoozed)
         return {"id": PERSON, "row": key, "snoozed_until": self.attention_snoozed.get(key)}
+
+    async def rpc_killed_dismiss(self, key: str, caller: Any = None) -> dict[str, Any]:
+        """**Dismiss** on the *sessions killed* row (design §4.5a *Inbox row: sessions killed*, §4.2 *What the clients
+        read*, TD-2820): sets the incident's `dismissed`, so its row leaves and, dismissed before it was ready, it is
+        never told. It changes no session. The person's own; served at the home, which holds `killed.json`, and
+        forwarded from a node as the home-owned edits are. The row has no Snooze, so this is no attention kind."""
+        agent_common.person_only(caller, "dismiss a sessions killed row", "§4.5a", self._graph())
+        now = datetime.now(UTC)
+        inc = killed_mod.dismiss(self._killed, str(key), now)
+        if inc is None:
+            raise RpcError(f"no sessions killed row {key!r}: it was dismissed or has left")
+        self._killed_rows = killed_mod.rows_of(self._killed, now)
+        try:
+            await asyncio.to_thread(killed_mod.write, deepcopy(self._killed))
+        except OSError:
+            self._killed_marked = True  # the tick writes it
+            log.exception("writing killed.json at a Dismiss failed")
+        await self._push_changes()  # the record's `killed_row` is gone, and its state row returns
+        return {"id": PERSON, "key": inc["key"], "dismissed": inc["dismissed"]}
 
     async def rpc_board_edit(
         self,

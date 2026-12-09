@@ -1623,6 +1623,37 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 {%- endmacro %}
 
+{# ── design §4.5a **Inbox row: sessions killed** (§4.2 *A session the machine ended*, TD-2641, built by TD-2820) ──
+   One row per incident of sessions a signal or a vanished tmux session ended (`inbox.killed_rows`): its first line the
+   host, the count, the times and the cause they share; then a line per session in the order they ended — its name, its
+   ending, *a member of <team>* where it is not the person's, what it held — with **Resume** (the Focus banner's
+   one-press Resume, confirming on a member) and **Open** while it is not settled, its settled word and **Open** after.
+   **Dismiss** is `killed_dismiss`: the row leaves and no session changes. No Snooze. #}
+{% macro killed_row(e, section) -%}
+<div class="row gap wrap mhead">
+  <span class="ref" title="the host whose sessions were ended">{{ e.host }}</span>
+  <span class="badge kindmark k-stuck">{% call cap() %}killed{% endcall %}</span>
+  <span class="grow"></span>
+  {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="the first ended">{{ e.age or '' }}</span>{% endif %}
+</div>
+{{ subj(e) }}
+<div class="body">{{ e.text }}</div>
+<ul class="killedlines">
+  {%- for ln in e.lines %}
+  <li class="row gap wrap killedline" data-sid="{{ ln.id }}">
+    <span><b>{{ ln.name }}</b> · {{ ln.ending }}{% if ln.member %} · a member of {{ ln.member }}{% endif %}{% for h in ln.held %} · {{ h }}{% endfor %}{% if ln.settled %} · <span class="st">{{ ln.settled }}</span>{% endif %}</span>
+    <span class="grow"></span>
+    {%- if ln.resume %}<button class="btn sm primary" data-act="resume" data-id="{{ ln.id }}"{% if ln.resume_confirm %} data-confirm="{{ ln.resume_confirm }}"{% endif %}>Resume</button>{% endif %}
+    {%- if ln.open %}<a class="btn sm ghost" href="/focus/{{ ln.id }}" title="Focus on {{ ln.name }}">Open</a>{% endif %}
+  </li>
+  {%- endfor %}
+</ul>
+<div class="row gap wrap mfoot">
+  <span class="grow"></span>
+  <button class="btn sm ghost" data-act="killed_dismiss" data-id="person" data-key="{{ e.key }}" title="{{ help_title('killed-dismiss') }}">Dismiss</button>
+</div>
+{%- endmacro %}
+
 {# ── design §4.5a **Queue card / Inbox: stuck row** (§6 rule 13 *Stuck work*, TD-1470, built by TD-1497) ──
    Work open past its wait with no live session able to act on it: *stuck <age>: <the work> — <reason>*, the
    reason the actor's in `unanswered.words`' fixed words or rule 13's own (`inbox.stuck_rows`). A Do item on the
@@ -1969,6 +2000,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- elif e.row == 'memory_low' %}{{ memory_low_row(e, section) }}
 {%- elif e.row == 'left_behind' %}{{ left_behind_row(e, section) }}
 {%- elif e.row == 'stuck' %}{{ stuck_row(e, section) }}
+{%- elif e.row == 'killed' %}{{ killed_row(e, section) }}
 {%- elif e.row in ('alarm', 'alarm_host') %}{{ alarm(e, section) }}{% else %}{{ state(e, section) }}{% endif %}
 <div class="st rowerr" role="alert" hidden></div>
 </div>

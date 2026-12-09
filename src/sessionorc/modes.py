@@ -57,8 +57,10 @@ from sessionorc.mail import as_person, self_decide_refusal
 # and the spell it writes is on the home's `host` record.
 # **`keep`** (§4.9 *A team's size*, TD-1164): clears `run_only`, which the home owns, on the record and in
 # the launch record the home holds.
+# **`killed_dismiss`** (§4.5a *Inbox row: sessions killed*, TD-2820): `killed.json` is the home's.
 HOME_EDITS = frozenset(
     {
+        "killed_dismiss",
         "set_controllers",
         "set_grants",
         "set_stop",
@@ -262,6 +264,7 @@ FORWARDED = frozenset(
         "clear_work",
         "work_start",
         "clear_mark",
+        "killed_dismiss",
         "commit_defs",
         "restart",
         "relaunch",
