@@ -7723,7 +7723,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 await ws.send_bytes(
                     f"\r\n[shiftlead] runs on {s['host']}: no terminal reaches it from here "
                     "(a container node's reach comes with its link; a machine node's waits for the terminal "
-                    "over the link, TD-057 *Later*).\r\n".encode()
+                    "over the link, which nothing tracks yet).\r\n".encode()
                 )
                 await ws.close(code=4404)
                 return

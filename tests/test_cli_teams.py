@@ -1412,7 +1412,9 @@ def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes
     ]
     assert argv[9] == "=ao-repo-w:"
     assert cli.main(["focus", "ao-repo-l@laptop"]) == 1
-    assert "runs on laptop: no terminal reaches it from here" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "runs on laptop: no terminal reaches it from here" in err
+    assert "over the link, which nothing tracks yet)" in err and "TD-057" not in err
 
 
 # ── `ao team --skill`: the recipe for standing a team up (TD-067) ────────────────────────────────

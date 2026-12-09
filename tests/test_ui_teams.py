@@ -745,6 +745,7 @@ def test_the_terminal_of_another_hosts_session_is_refused_by_name(world, client)
     with client.websocket_connect("/term/ao-w@laptop") as ws:
         got = ws.receive_bytes()
     assert b"runs on laptop: no terminal reaches it from here" in got
+    assert got.endswith(b"over the link, which nothing tracks yet).\r\n") and b"TD-057" not in got
 
 
 def test_a_container_nodes_session_is_reached_by_docker_exec_and_vs_code_attaches_to_it(world, client, monkeypatch):
