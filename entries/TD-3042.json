@@ -2,22 +2,29 @@
  "id": "TD-3042",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3042",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3042",
  "pr": 5558,
- "entered_at": "2026-12-09T03:32:53Z",
+ "entered_at": "2026-12-09T03:59:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "cca82c15a95e2f36340692945436d8d25a2e20f7",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T03:32:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read cca82c15a: the fold does what TD-3042's Done when asks (server and syncTeams words, empty seat in neither, data-n whole, \u00a74.5a, help.py); cadence/precheck green; four screenshots match their UI-check lines. Two non-blocking findings. (1) \u00a74.5a says a team with nothing live reads '\u25b8 m ended' (rows team groups, Forget all), but 'nothing live' is read over unattended sessions while the fold counts a person's live ones too (repo.py live vs cards.live_ended): such a team reads 'stopped \u2026 \u25b8 3 live \u00b7 2 ended', as the PR's own screenshots show. (2) Stale words: app.js:3539 comment still says '*n sessions* button'; \u00a74.5a team card: fold still says 'in place of the session count'. Merge note, not counted: the PR now conflicts with origin/main c71aa74f2 in docs/design/4.5a-controls.md, so it needs a rebase before it can merge.",
+   "by": "ao-shiftlead-review-td-3042",
+   "to": "protected-read",
+   "head": "cca82c15a95e2f36340692945436d8d25a2e20f7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3042",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T03:58:11Z",
+    "ended": "2026-12-09T03:59:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 387524,
+      "cache_write": 84825,
+      "input": 12,
+      "output": 3971,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4565
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T03:59:30Z"
   }
  ],
  "intent": null,
