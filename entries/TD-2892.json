@@ -53,9 +53,30 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T07:18:16Z"
+  },
+  {
+   "from": "build",
+   "to": "person",
+   "outcome": "ask",
+   "by": "home",
+   "reason": "merged-entry-open",
+   "at": "2026-12-09T03:46:01Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Its pull request merged but the entry is still open, what next?",
+  "context": "Pull request 5431 merged and did not archive this entry.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T03:46:01Z",
+  "nonce": "0dea35c2dbd6",
+  "after_merge": true
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2892": {}
