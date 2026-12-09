@@ -4728,6 +4728,8 @@
       else if (!shown && !inboxDownWait && !inboxDownLong) inboxDownWait = setTimeout(() => { inboxDownWait = null; inboxDownLong = true; refreshInbox(); }, AO.DOWN_GRACE);
       if (!isDown || shown || inboxDownLong) {
         down.classList.toggle("hidden", !isDown);
+        // the top bar's host dot turns with the banner, as the stream's `drawDown` turns it (TD-2979)
+        const dot = $("#hostdot"); if (dot) dot.classList.toggle("down", isDown);
         if (isDown && got.why) $("#agentdownwhy").textContent = got.why;
       }
     }
