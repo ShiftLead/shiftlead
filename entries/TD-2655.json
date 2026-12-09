@@ -16,7 +16,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": "person",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Archive the entry": {
@@ -24,19 +24,7 @@
   },
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "9d829c1b853a",
-  "ask": "Its pull request merged but the entry is still open, what next?",
-  "context": "Pull request 5275 merged and did not archive this entry.",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-04T10:32:39Z",
-  "after_merge": true
- },
+ "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -483,7 +471,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-09T05:15:19Z",
  "spent_before": {
   "ao-shiftlead-design-td-2655": {
    "claude-opus-5-5": {
