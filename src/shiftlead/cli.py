@@ -4201,7 +4201,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         elif check == "suites":
             rows += doctor.suites(reading.get("suites"))  # §6 *Suites at once*, TD-2591
         elif check == "route":
-            rows += connect.route_line(_reach(), node=node)
+            rows += connect.route_line(_reach(), *service.unit_ports(), node=node)  # TD-2925
         elif check == "repos":
             rows += doctor.repos(_doctor_repos(node))
         else:

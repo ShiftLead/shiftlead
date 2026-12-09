@@ -268,6 +268,7 @@ def agent(monkeypatch):
     monkeypatch.setattr(cli.service, "watch_reading", lambda: state["watch"])
     # the route line asks the UI's ports: never this machine's (its own test is test_connect.py)
     monkeypatch.setattr(cli, "_reach", lambda: None)
+    monkeypatch.setattr(cli.service, "unit_ports", lambda: (8765, 8766))
     monkeypatch.setattr(
         cli.connect, "route_line", lambda reach, *a, node=False, **k: [doctor._row("route", doctor.OK, "route — faked")]
     )
@@ -506,3 +507,18 @@ def test_the_agent_line_says_whether_the_watch_stands(agent, capsys):
     assert doctor.agent("0.3.1", None, {}, True, None)[0]["verdict"] == "home only", "a node reads no watch"
     standing = {"loaded": True, "active": "active", "last": "n/a"}
     assert doctor.agent("0.3.1", None, {"ahead": 0}, False, standing)[0]["text"].endswith("last run none yet")
+
+
+def test_the_route_line_asks_the_ports_the_installed_unit_names(agent, monkeypatch, capsys):
+    """TD-2925: `ao doctor route` passes the installed UI unit's ports, so a `--route-port` install is asked
+    on its own port."""
+    got = {}
+    monkeypatch.setattr(cli.service, "unit_ports", lambda: (8765, 9123))
+
+    def line(reach, plain=0, route=0, *, node=False, **k):
+        got.update(plain=plain, route=route)
+        return [doctor._row("route", doctor.OK, "route — faked")]
+
+    monkeypatch.setattr(cli.connect, "route_line", line)
+    assert cli.main(["doctor", "route"]) == 0
+    assert got == {"plain": 8765, "route": 9123}

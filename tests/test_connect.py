@@ -431,3 +431,21 @@ def test_a_lack_is_one_line_and_json_carries_it(monkeypatch, capsys):
         "no route: the UI is reached over `ssh -L` — `ao connect tailscale`",
         "warning: route — none set",
     ]
+
+
+def test_the_route_line_asks_the_port_it_is_given_and_none_at_route_port_0():
+    """TD-2925: on an install with `--route-port 9123` the line asks 9123, never the default; with
+    `--route-port 0` there is no listener to ask, and the line says so."""
+    asked = []
+    tailscale = {"route": "tailscale", "url": f"https://{DNS}", "allow": ["paul@example.com"]}
+
+    def ask(port: int) -> dict:
+        asked.append(port)
+        listener = "plain" if port == 8765 else "route"
+        return {"port": port, "state": "ui", "status": 200, "listener": listener, "refused": None}
+
+    (row,) = connect.route_line(tailscale, 8765, 9123, ask=ask, run=Tailscale(serve=_serve("http://127.0.0.1:9123")))
+    assert asked == [8765, 9123] and row["verdict"] == "ok"
+    asked.clear()
+    (row,) = connect.route_line(tailscale, 8765, 0, ask=ask, run=Tailscale())
+    assert asked == [8765] and row["verdict"] == "lacking" and "no route listener" in row["text"]
