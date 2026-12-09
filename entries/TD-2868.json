@@ -2,20 +2,20 @@
  "id": "TD-2868",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2868",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
- "entered_at": "2026-12-09T04:32:01Z",
+ "entered_at": "2026-12-09T04:41:47Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1,
   "first-read:changes-wanted": 2
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
+   "head": "531cebfa3f67aed606a2096ebdcddec164479abb",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -925,6 +925,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T04:32:01Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #5512 at 531cebfa3, second read. Ready: no blocking finding. I checked the design against the source at that head: stage_teams and switching, _stage_pass and _stage_repo (board_waits), repo_pass and _repo_team's unread roads, team_pass's read flag, stage_tick.run's None roads, record_end, by_person, cut_over, _rules_reach, _finished_close and every close reason written (its part is over, seat, held, stop time, wanted, cache, login-move, its stage record no longer names it, its create did not answer), _refresh_git (it reads exited records every GIT_EVERY and skips closed ones), work_left, _clear_gone_kept, the seat pass (_usage_live, _seat_ended, _read_seats' reasons, _seats_to_home), _close's push between the closed save and the reap, rpc_remove and _retire_anchors. No stage, job or audit start resumes an ended record of its name, so a forget at the close costs the next offer nothing. On the live home 227 of 243 closed unattended records were closed \"its part is over\" and none is exited, so the rule reaches the pile the entry names. The precheck on this head is green. 5 non-blocking findings, for the build entries or a touch-up: 1. \u00a74.4 *How it goes* and TD-3025 contradict each other on the remove. _remove_record is \"rpc_remove's body past its checks\", which awaits twice before _forget (tmux.main_panes and tmux.kill_session, each in a thread, src/sessionorc/agent.py rpc_remove), and the pane must be killed before the forget or the next tick adopts it. The same paragraph asks for \"no await between the test and _forget\". A builder who lifts the body as it is and tests before it leaves the gap the paragraph rules out: a Resume that lands during the two awaits has its new pane killed and its record forgotten, now on every ended record at its keep and not only at a person's press. Say the order: look the pane up and kill a dead one first, then test again and _forget in one step with no await; or forget first with the _removed guard set before the kill. Add a test that resumes the record while the pane lookup is held. 2. The seat hold keeps the director's record \"while org.yml has director:\", and TD-3025 tests it, but the pass is sessionorc's and the host agent reads no org.yml (src/sessionorc/teamstore.py, agent_inbox.py say so). The design names the seam for the stage holders and none for this. Either say the director's exited record is always held and \u00a74.9d's own remove (stage_seats, once the key is gone and no session is live) ends it, or carry the fact on the stage pass's answer as holds is carried. 3. TD-3025's Done when says ao team status \"lists only live sessions, the seats' records, the named holders and the bad ends within the keep\". By the design's own holds it also lists records held for work left, a kept worktree, a day's mail, an unread store and an unread checkout. That is not rare: 20 of the 243 closed unattended records on the live home carry worktree_kept today (ignored files in other repos' worktrees) and would stay up to their day. As written the Done when cannot be met; give it the list \u00a74.9c and the synopsis have. 4. Synopsis (docs/synopses/README.md). Its heading is not the entry's title. *What it does* names \"the sessions a flow starts, and the on-call seats' sessions\", and *What it rules out* says no session you started or took over goes sooner than a day; the design takes every unattended record the person did not start by hand (\u00a74.9c *What stays until Forget*: \"whoever started it\"), so a worker one of the person's own sessions starts with --unattended and closes goes in 30 minutes, not a day. The person would weigh that; one clause says it. It stands at the 40-line cap, so a line has to give. 5. docs/design/4.4-host-agent.md line 966 (*a team defined and not started*) still says an ended record's lane is read \"only until the record is forgotten, a day after it closed (CLOSED_KEEP)\", with no pointer or mark, while the PR body says every reader that leaned on a day says what holds it now. If that reading is the first shape's alone, say so there; if a cut-over home makes it too, give it the mark the other readers carry.",
+   "by": "ao-shiftlead-second-read-td-2868",
+   "to": "fact-check",
+   "head": "531cebfa3f67aed606a2096ebdcddec164479abb",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T04:33:39Z",
+    "ended": "2026-12-09T04:41:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 4143596,
+      "cache_write": 220679,
+      "input": 48,
+      "output": 26570,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.7784
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 58,
+      "output": 23732,
+      "cache_read": 3251726,
+      "cache_write": 133739,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6749
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T04:41:47Z"
   }
  ],
  "intent": null,
