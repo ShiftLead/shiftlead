@@ -39,6 +39,18 @@ stages:
     only-when: protected-files
     ship: {to: merge, refused: {to: build, limit: 3}}
     changes-wanted: {to: build, limit: 3}
+# Each audit counts the merges that change more than the cadence's own records (§4.9c *An audit counts the merges that
+# touch its paths*, TD-3037). A glob led by `!` is quoted: unquoted, YAML reads it as a tag.
 audits:
-  - {name: Docs audit, model: sonnet, every: 10 merged-pull-requests, brief: docs}
-  - {name: Tests audit, model: sonnet, every: 6 hours, brief: tests}
+  - name: Docs audit
+    model: sonnet
+    every: 20 merged-pull-requests
+    touching: ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**", "!docs/reviews/**"]
+    batch: {by: cause, max: 5}
+    brief: docs
+  - name: Tests audit
+    model: sonnet
+    every: 20 merged-pull-requests
+    touching: ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**", "!docs/reviews/**"]
+    batch: {by: cause, max: 5}
+    brief: tests
