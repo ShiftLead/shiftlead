@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Design": "design",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "a7ac0bec8872",
+  "ask": "Design ended as other, what next?",
+  "context": "TD-857 needs no new design: it was designed in #2644 (design \u00a74.9b The fact-check), and all four of its parts are resolved and archived: TD-1212 (#2645), TD-1213 (#2870, live check #3335), TD-1214 (#3283) and TD-1580 (#5686, merged 2026-12-09 17:22Z, which records the trial's end, Back, in \u00a74.9b). Nothing is left to design or build. The entry is a design entry with no open part, which \u00a74.9c 'Who archives the entry' archives; it is still open only because #5686 archived TD-1580 but not TD-857. Archive it.",
+  "answers": {
+   "Back to Design \u2014 a session takes it back to this stage": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T18:13:28Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -43,18 +56,7 @@
    "at": "2026-12-09T18:13:28Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Design ended as other, what next?",
-  "context": "TD-857 needs no new design: it was designed in #2644 (design \u00a74.9b The fact-check), and all four of its parts are resolved and archived: TD-1212 (#2645), TD-1213 (#2870, live check #3335), TD-1214 (#3283) and TD-1580 (#5686, merged 2026-12-09 17:22Z, which records the trial's end, Back, in \u00a74.9b). Nothing is left to design or build. The entry is a design entry with no open part, which \u00a74.9c 'Who archives the entry' archives; it is still open only because #5686 archived TD-1580 but not TD-857. Archive it.",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-09T18:13:28Z",
-  "nonce": "a7ac0bec8872",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-857": {}
