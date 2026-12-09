@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "294e4f815a37",
+  "ask": "Build ended as other, what next?",
+  "context": "#5639 is done (test only; the three mutants of _mount_of each fail it; archives TD-2943) but its precheck reads red from main, not from it: tests/test_briefs_page.py fails on main since #5638 (filed TD-3067 in #5645, precheck green), and TD-3065's top-bar inbox test now fails every full run, the same with #5639's test taken out. Re-precheck #5639 once main is green.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T10:55:52Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,18 +68,7 @@
    "at": "2026-12-09T10:55:52Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as other, what next?",
-  "context": "#5639 is done (test only; the three mutants of _mount_of each fail it; archives TD-2943) but its precheck reads red from main, not from it: tests/test_briefs_page.py fails on main since #5638 (filed TD-3067 in #5645, precheck green), and TD-3065's top-bar inbox test now fails every full run, the same with #5639's test taken out. Re-precheck #5639 once main is green.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-09T10:55:52Z",
-  "nonce": "294e4f815a37",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2943": {}
