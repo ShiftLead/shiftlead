@@ -24,7 +24,8 @@ def screen(name: str) -> list[str]:
 def test_rule_semantics():
     r = Rule(id="r", state="limited", any=["limit"], all=["429"], not_=["resolved"], region=3)
     assert r.match(["429 too many", "limit hit", "ok"]) == ["429 too many", "limit hit"]
-    assert r.match(["429 too many", "limit hit", "resolved", "x"]) is None  # `not` vetoes
+    assert r.match(["429 too many", "limit hit", "resolved"]) is None  # `not` vetoes: all three lines in the region
+    assert r.match(["429 too many", "limit hit"]) == ["429 too many", "limit hit"]  # the same lines, no veto: a match
     assert r.match(["429 too many", "x", "y", "limit hit"]) is None  # 429 fell outside the region
     assert r.match(["limit hit"]) is None  # `all` missing
     assert Rule(id="empty", state="idle").match(["anything"]) is None  # no positive pattern never fires
