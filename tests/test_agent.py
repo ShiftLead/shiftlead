@@ -2274,8 +2274,9 @@ async def test_a_view_past_the_line_limit_is_dropped_from_the_stream_not_the_str
         big = await c.call("create", name="wide", dir=str(tmp_path), adapter="shell")
         await c.call("progress", id=big["id"], ref="TD-1", status="claimed", why="x" * 4_000)
         small = await c.call("create", name="thin", dir=str(tmp_path), adapter="shell")
-        # between the two: the thin card is ~3 KB since the view carries the reap's fields (TD-979), the wide ~7 KB
-        monkeypatch.setattr(link, "FRAME_LIMIT", 4_096)
+        # between the two: the thin card is ~4 KB since the view carries the reap's fields (TD-979) and `git_end`
+        # (TD-3025), the wide ~7 KB
+        monkeypatch.setattr(link, "FRAME_LIMIT", 5_120)
         await sub.call("subscribe")
         seen = set()
         while small["id"] not in seen:

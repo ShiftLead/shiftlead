@@ -370,6 +370,7 @@ class SettingsMixin:
             "sweep": settings_mod.sweep(doc),
             "director": settings_mod.director(doc),
             "reach": settings_mod.reach(doc),
+            "unattended_keep": settings_mod.unattended_keep(doc),  # minutes (§5, TD-3025)
             "permissions": self._permissions_read(doc),
             # **suites at once** (§6 *Suites at once*, TD-2591): the number, its default and what holds and waits
             "suites": await asyncio.to_thread(self._suites_reading),
@@ -583,6 +584,7 @@ class SettingsMixin:
         caller: Any = None,
         director: dict[str, Any] | None = None,
         scale: dict[str, Any] | None = None,
+        unattended_keep: Any = None,
     ) -> dict[str, Any]:
         """Write the home's `settings.yml` (design §5, §4.7 `ao gate` / `ao team until` / `ao team
         reserve`, the Settings page; TD-100, TD-146): any subset of its keys, each validated before
@@ -625,16 +627,34 @@ class SettingsMixin:
           1 or more, or None for the host's own default; the number is written for every suite's holder at once.
           `scale.live` is written by hand and `scale.migrated` by the home, so neither is taken here.
 
+        - `unattended_keep`: minutes an unattended record that ended badly is kept after its end (§5, §4.4 *An ended
+          unattended record goes by how it ended*, TD-3025), a whole number from 5 to 1440; a value out of bounds is
+          refused.
+
         `reach` is refused, naming `ao connect`: `set_reach` is the one RPC that writes it (§4.7, TD-648)."""
         agent_common.person_only(caller, "change the settings", "§5 settings.yml", self._graph())
         if reach is not None:
             raise RpcError("set_settings does not write reach: — `ao connect` does, through set_reach (design §4.7)")
         if all(
-            v is None for v in (reserves, teams, repos, person, usage, notify, settle, spend, sweep, director, scale)
+            v is None
+            for v in (
+                reserves,
+                teams,
+                repos,
+                person,
+                usage,
+                notify,
+                settle,
+                spend,
+                sweep,
+                director,
+                scale,
+                unattended_keep,
+            )
         ):
             raise RpcError(
-                "set_settings needs reserves, teams, repos, person, usage, notify, settle, spend, sweep, director "
-                "or scale (design §5 settings.yml)"
+                "set_settings needs reserves, teams, repos, person, usage, notify, settle, spend, sweep, director, "
+                "scale or unattended_keep (design §5 settings.yml)"
             )
         doc = settings_mod.load()
         if (
@@ -732,6 +752,12 @@ class SettingsMixin:
         if scale is not None:
             doc["scale"] = self._scale_change(doc.get("scale"), scale)
             out["scale"] = settings_mod.scale(doc)
+        if unattended_keep is not None:
+            try:
+                doc["unattended_keep"] = settings_mod.parse_unattended_keep(unattended_keep)
+            except ValueError as e:
+                raise RpcError(str(e)) from None
+            out["unattended_keep"] = doc["unattended_keep"]
         for key in ("teams", "repos", "person", "usage", "notify", "settle", "spend", "sweep", "director", "scale"):
             if key in doc and not doc[key]:
                 doc.pop(key)
@@ -763,6 +789,7 @@ class SettingsMixin:
                 "sweep",
                 "director",
                 "scale",
+                "unattended_keep",
             )
             if k in doc
         ]

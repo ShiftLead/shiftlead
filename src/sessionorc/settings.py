@@ -319,6 +319,29 @@ def usage(doc: dict[str, Any]) -> dict[str, Any]:
 
 # -- spend (§5 `spend.weights`, §4.4 *Spend per seat*, TD-830) ---------------------------------------
 
+# -- unattended_keep: how long an unattended record that ended badly is kept (§5, §4.4 *An ended unattended record goes
+# by how it ended*, TD-3025) ------------------------------------------------------------------------------------------
+UNATTENDED_KEEP = (5, 1440)  # minutes, from five to a day
+UNATTENDED_KEEP_DEFAULT = 30
+
+
+def parse_unattended_keep(value: Any) -> int:
+    """`unattended_keep:` as `set_settings` takes it: a whole number of minutes from 5 to 1440."""
+    lo, hi = UNATTENDED_KEEP
+    if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+        raise ValueError(f"unattended_keep is a whole number from {lo} to {hi} minutes, not {value!r}")
+    return value
+
+
+def unattended_keep(doc: dict[str, Any]) -> int:
+    """The minutes an unattended record that ended badly is kept after its end (§5 `unattended_keep`): the file's
+    value, else `UNATTENDED_KEEP_DEFAULT`, which a value the file cannot hold reads too."""
+    try:
+        return parse_unattended_keep(doc.get("unattended_keep", UNATTENDED_KEEP_DEFAULT))
+    except ValueError:
+        return UNATTENDED_KEEP_DEFAULT
+
+
 SPEND_KEYS = ("weights",)
 WEIGHT_KINDS = ("input", "output", "cache_read", "cache_write")
 

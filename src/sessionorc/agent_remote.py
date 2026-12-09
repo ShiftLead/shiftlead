@@ -677,6 +677,14 @@ class RemoteMixin:
             ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
             if not ours or theirs != ours:
                 return {"id": params.get("id"), "left": True, "skipped": "build"}
+        if method == "remove" and params.get("if_end") is not None:
+            # the forget pass's remove (§4.4 *How it goes*, TD-3025): the home's word alone, sent only to a node at this
+            # home's build — an older node would drop `if_end` unread and forget whatever it holds
+            if not mail.is_person(caller):
+                raise RpcError("a remove's if_end is the home's word: a session forgets without it")
+            ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
+            if not ours or theirs != ours:
+                return {"id": params.get("id"), "left": True, "skipped": "build"}
         home_copy = self.remote.get(host, {}).get(rid) if method == "close" else None
         if home_copy is not None and not if_ended:
             # any close clears the tick's mark; the tick writes its own after this returns (§6 rule 2, TD-237)
