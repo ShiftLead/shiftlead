@@ -103,6 +103,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     closed_keep,  # noqa: F401
     fill_words,  # noqa: F401
     flow_mark,  # noqa: F401
+    fold_label,  # noqa: F401
     gated_view,  # noqa: F401
     git_head,  # noqa: F401
     group_place,  # noqa: F401
@@ -110,6 +111,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     host_volatile,  # noqa: F401
     keep_line,  # noqa: F401
     keep_words,  # noqa: F401
+    live_ended,  # noqa: F401
     mode_line,  # noqa: F401
     mode_part,
     next_act,  # noqa: F401
