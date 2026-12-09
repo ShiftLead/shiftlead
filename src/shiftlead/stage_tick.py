@@ -418,6 +418,7 @@ def run(
             rooms=carry.rooms,
             room_out=room_out,
             visited=visited,
+            gate_land=kept.gate_land or stage_merge.gate_and_land(root),
         )
         got = dataclasses.replace(got, audits=audits)
     except Exception:  # noqa: BLE001 — the audits' pass failing is a log line and never the teams' pass
@@ -671,12 +672,14 @@ def _audits(
     rooms: Mapping[str, stage_size.Room] | None = None,
     room_out: dict[str, dict[str, Any]] | None = None,
     visited: list[str] | None = None,
+    gate_land: tuple[stage_merge.Gate, stage_merge.Land] | None = None,
 ) -> tuple[stage_audit_pass.AuditStep, ...]:
     """Act 6 over the started teams' audits. A run's session launches on its team's host from the flow in force, its
     own brief read from the flow's directory as `_reach` reads a stage's; the head and the count are read at `ref`. No
     team started reads nothing, not even a team's flow. Each team's room is its one `Room` of the pass (`rooms`), and
     a start is held where `room_out` holds its host (§4.9 *Room on a host*, TD-2512); `visited` gains the teams whose
-    audits were swept with their room read."""
+    audits were swept with their room read. `gate_land` is the repo's one gate and land, with which an accepted filing
+    pull request is merged (TD-3038)."""
     read = org()
     started = sorted(
         t for t in teams if read is not None and t in read.teams and stage_start.team_started(host_teams, t)
@@ -731,6 +734,9 @@ def _audits(
         day_before=stage_audit_pass.day_before(root),
         pr_state=stage_audit_pass.pr_state(root),
         older=stage_audit_pass.older(root),
+        gate=gate_land[0] if gate_land else None,
+        land=gate_land[1] if gate_land else None,
+        reread=stage_merge.head_of(root),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     f = stage_audit_pass.AuditFacts(

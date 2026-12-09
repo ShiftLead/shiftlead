@@ -17,7 +17,7 @@ session's lane and releases its claim once the end is written (`sessionorc.agent
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -76,6 +76,31 @@ def filed_in_run(given: Iterable[Mapping[str, Any]], holder: str, started_at: An
     return out
 
 
+def filing_refusal(outcome: str, filed: Sequence[str], filing: int | None, cap: int | None) -> str | None:
+    """Why `--filing` does not go with the end (§4.9c *Findings that share a cause share an entry*, TD-3038), or None:
+    it is `findings-filed`'s alone, under `batch:` alone, and there it goes with an entry named, and an entry named
+    with it."""
+    if filing is not None and outcome != "findings-filed":
+        return "`--filing` goes with `findings-filed` alone"
+    if outcome != "findings-filed":
+        return None
+    if filing is not None and cap is None:
+        return "`--filing` is for an audit with `batch:`; this audit files as before, with no filing pull request"
+    if cap is None:
+        return None
+    if filing is not None and not filed:
+        return (
+            "`--filing` goes with an entry named: name each entry the filing pull request adds in `--reason` "
+            "(`TD-n`, …); a run whose every finding is wording ends with its fix pull request alone"
+        )
+    if filed and filing is None:
+        return (
+            "under `batch:` `findings-filed` names its filing pull request: `ao stage end findings-filed --filing <n> "
+            '--reason "<the ids>"`, the pull request open and adding each entry named'
+        )
+    return None
+
+
 def line_text(team: str, audit: str, run: Mapping[str, Any], reason: str) -> str:
     """The home's plain board line for an audit's `other`: the audit, the run (by its start) and the reason."""
     started = str(run.get("started_at") or "").replace("T", " ").removesuffix("Z")
@@ -95,11 +120,18 @@ def end_audit(
     line: Callable[[str], str | None],
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     leased: bool = False,
+    filing: int | None = None,
+    cap: Callable[[str, str], int | None] = lambda _team, _key: None,
+    check_filing: Callable[[Sequence[str], int, Mapping[str, Any], int], tuple[str | None, str]] | None = None,
 ) -> dict[str, Any]:
     """Check an audit session's `outcome` and write the run's end: `{entry, outcome, went, repeat}`, `entry` the run's
     lease, or `Refused` with nothing written. `team` is the calling session's; `given()` the home's handed-out ids of
     the repo (`ids.json`'s `given`); `line(text)` writes the home's plain board line and returns its id. The line is
-    written before the record, so a record that then fails to be written leaves a line the retry writes again."""
+    written before the record, so a record that then fails to be written leaves a line the retry writes again.
+
+    `filing` is `--filing <n>`; `cap(team, key)` the audit's `batch:` cap (None: no `batch:`); `check_filing(named,
+    n, run, cap)` reads the filing pull request and returns `(why it is refused or None, the head it read)`
+    (`stage_audit_filing.refusal`, TD-3038)."""
     if outcome == CLOSED_UNMERGED:
         raise Refused(PR_JOB_ALONE)
     parts = split_ref(ref)
@@ -122,6 +154,9 @@ def end_audit(
                 raise Refused(NOT_RECORDED)
             raise Refused("this run is not yours" if run.get("holder") else "the run is over")
         filed = named(said) if outcome == "findings-filed" else []
+        batch = cap(owner, key)
+        if refused := filing_refusal(outcome, filed, filing, batch):
+            raise Refused(refused)
         if refused := stage_audit.end_refusal(outcome, said, filed):
             raise Refused(refused)
         if filed:
@@ -131,6 +166,13 @@ def end_audit(
                     f"{', '.join(stray)} {'was' if len(stray) == 1 else 'were'} not filed in this run: name only the "
                     "entries whose ids `ao td reserve` gave you since the run started"
                 )
+        head = None
+        if filing is not None and batch is not None:
+            if check_filing is None:
+                raise Refused("the filing pull request could not be read: try again")
+            why, head = check_filing(filed, filing, run, batch)
+            if why:
+                raise Refused(why)
         got = None
         if outcome == "other":
             try:
@@ -139,5 +181,11 @@ def end_audit(
                 raise Refused(f"the home's board line could not be written ({e}): try again") from None
             if not got:
                 raise Refused("the home's board line could not be written: try again")
-        store.put_audit(owner, key, stage_audit.finished(run, outcome, said, now(), by=caller, line=got))
+        store.put_audit(
+            owner,
+            key,
+            stage_audit.finished(
+                run, outcome, said, now(), by=caller, line=got, filing=filing if head else None, filing_head=head
+            ),
+        )
     return {"entry": ref, "outcome": outcome, "went": PERSON if outcome == "other" else DONE, "repeat": False}

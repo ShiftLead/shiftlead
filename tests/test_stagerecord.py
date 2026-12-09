@@ -150,6 +150,8 @@ def test_audits_and_the_last_good_flow_are_kept_apart(repo):
     assert store.audit("ao-grind", "docs") == {"holder": "s2"}
     assert store.flow("ao-grind") == "format: 3\n"
     assert store.entries() == {}
+    store.put_audit("core", "tests", {"filing": 7})
+    assert store.audits() == {("ao-grind", "docs"): {"holder": "s2"}, ("core", "tests"): {"filing": 7}}  # TD-3038
     with pytest.raises(ValueError):
         store.put_flow("../main", "x")
 

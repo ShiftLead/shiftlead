@@ -46,9 +46,11 @@ audits:
     model: sonnet
     every: 20 merged-pull-requests
     touching: ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**", "!docs/reviews/**"]
+    batch: {by: cause, max: 5}
     brief: docs
   - name: Tests audit
     model: sonnet
     every: 20 merged-pull-requests
     touching: ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**", "!docs/reviews/**"]
+    batch: {by: cause, max: 5}
     brief: tests

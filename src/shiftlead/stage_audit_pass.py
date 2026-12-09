@@ -35,6 +35,7 @@ its team is started (`stage_start.team_started`, TD-2065).
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
@@ -53,6 +54,8 @@ from shiftlead.stage_start import NoRoom, NotStarted
 from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
+STATE_EVERY = 300.0  # an open handed pull request's state is read at most this often, in seconds
+_STATES: dict[tuple[str, int], tuple[float, str]] = {}  # (checkout, number) → (when read, its state)
 
 # how a run's last session went, as told()'s `came`
 CAME = {
@@ -76,7 +79,9 @@ class AuditReach:
     and its copy of its flow, or None (§4.9c act 5); None reads none. The start is given `read_from=`, the commit the
     run reads from. `day_before(base)` is the default branch's first-parent commit a day before `base` (None: not
     read); `pr_state(n)` a pull request's state on the forge, `MERGED`, `CLOSED` or `OPEN` (None: not read); `older(a,
-    b)` whether `a` is an ancestor of `b` (None: not read). Each left out reads nothing."""
+    b)` whether `a` is an ancestor of `b` (None: not read). `gate`, `land` and `reread` are the repo's merge gate, its
+    merge and a pull request's open head (`stage_merge`'s), with which an accepted filing pull request is merged
+    (`land_filing`, TD-3038). Each left out reads nothing."""
 
     start: Callable[..., str | None]
     claim: Callable[[str, str], str | None]
@@ -87,6 +92,9 @@ class AuditReach:
     day_before: Callable[[str], str | None] | None = None
     pr_state: Callable[[int], str | None] | None = None
     older: Callable[[str, str], bool | None] | None = None
+    gate: Callable[[int, str], Mapping[str, Any] | None] | None = None
+    land: Callable[[int, str], str | None] | None = None
+    reread: Callable[[int], str | None] | None = None
 
 
 @dataclass(frozen=True)
@@ -156,17 +164,27 @@ def day_before(root: Path | str, timeout: float = 10.0) -> Callable[[str], str |
     return before
 
 
-def pr_state(root: Path | str) -> Callable[[int], str | None]:
-    """`AuditReach.pr_state`: a pull request's state on the repo's forge, as `gh` gives it from its checkout."""
+def pr_state(root: Path | str, every: float = STATE_EVERY) -> Callable[[int], str | None]:
+    """`AuditReach.pr_state`: a pull request's state on the repo's forge, as `gh` gives it from its checkout. An open
+    one is read at most once every `every` seconds across passes (its last reading kept in `_STATES`), so a handed
+    pull request left open costs one `gh` call each few minutes, not each pass (TD-3038's Log); a merged or closed one
+    stays so and is kept as read."""
 
     def state(number: int) -> str | None:
         from shiftlead.stage_end import ForgeFacts, Refused  # the forge's reader; read only for a handed pull request
 
+        key = (str(root), number)
+        kept = _STATES.get(key)
+        if kept is not None and (kept[1] != "OPEN" or time.monotonic() - kept[0] < every):
+            return kept[1]
         try:
             pr = ForgeFacts(root).pull_request(None, number)
         except Refused:
             return None
-        return pr.state if pr is not None else None
+        got = pr.state if pr is not None else None
+        if got is not None:
+            _STATES[key] = (time.monotonic(), got)
+        return got
 
     return state
 
@@ -279,6 +297,82 @@ def give_back(store: StageStore, team: str, key: str, run: Mapping[str, Any] | N
             return None
         store.put_audit(team, key, now)
     return now
+
+
+def land_filing(
+    store: StageStore, team: str, key: str, run: Mapping[str, Any] | None, r: AuditReach, now: datetime
+) -> dict | None:
+    """Merge the run's accepted filing pull request by the merge gate's steps at `filing_head` (§4.9c *Findings that
+    share a cause share an entry*, TD-3038): the gate's script, then cadence step 5's merge (`stage_merge.
+    gate_and_land`). It passes and merges: `merged`. A refusal of any cause (a row failed, a conflict, a head moved, the
+    pull request no longer open): `refused`. No reading leaves the mark for the next pass; past an hour since the end
+    marked it, `unread`. Each end but `merged` leaves the pull request to the seat for pull requests nobody holds, as a
+    `filing` order past §4.4's bounds. Returns the record as written, or None where nothing was."""
+    pr = stage_audit.filing_merging(run)
+    if run is None or pr is None or r.gate is None or r.land is None:
+        return None
+    head = str(run.get("filing_head") or "")
+
+    def unread(why: str) -> dict | None:
+        if not stage_audit.filing_unread_long(run, now):
+            log.info("audit %s/%s: the filing pull request #%s had no reading (%s); tried again", team, key, pr, why)
+            return None
+        return _write_filing(store, team, key, run, "unread", f"no reading for an hour: {why}", now)
+
+    def refused(why: str) -> dict | None:
+        return _write_filing(store, team, key, run, "refused", why, now)
+
+    if not head:
+        return refused("the record names no head the end read")
+    if r.reread is not None:
+        try:
+            now_head = r.reread(pr)
+        except Exception:  # noqa: BLE001 — a read that cannot run is no reading, whatever it raised
+            return unread("the pull request could not be read")
+        if not now_head:
+            state = r.pr_state(pr) if r.pr_state is not None else None
+            if state is None or state == "OPEN":
+                return unread("the pull request could not be read open")
+            return _write_filing(store, team, key, run, "merged" if state == "MERGED" else "refused", state, now)
+        if now_head != head:
+            return refused(f"the head is {now_head[:12]}, not {head[:12]}, the one the end read")
+    try:
+        got = r.gate(pr, head)
+    except Exception as e:  # noqa: BLE001 — a gate that cannot run is no reading
+        return unread(f"the gate could not run: {e}")
+    verdict = (got or {}).get("verdict")
+    if verdict == "fail":
+        rows = ", ".join(str(x) for x in (got or {}).get("failed") or []) or "a row"
+        return refused(f"the merge gate failed on {rows}")
+    if verdict != "pass":
+        return unread("the merge gate gave no reading")
+    try:
+        why = r.land(pr, head)
+    except Exception as e:  # noqa: BLE001 — a merge that cannot run is tried again
+        why = f"the merge could not run: {e}"
+    if why is None:
+        return _write_filing(store, team, key, run, "merged", f"merged at {head[:12]}", now)
+    from shiftlead.stage_merge import conflicts
+
+    return refused(why) if conflicts(why) else unread(why)
+
+
+def _write_filing(
+    store: StageStore, team: str, key: str, run: Mapping[str, Any], outcome: str, reason: str, now: datetime
+) -> dict | None:
+    """The gate's end on the record, where it still names the filing the gate read; else None (the next pass reads it
+    again)."""
+    with store.locked():
+        current = store.audit(team, key)
+        if not current or stage_audit.filing_merging(current) != stage_audit.filing_merging(run):
+            return None
+        if current.get("filing_head") != run.get("filing_head"):
+            return None
+        out = stage_audit.filing_ended(current, outcome, reason, now)
+        store.put_audit(team, key, out)
+    if outcome != "merged":
+        log.info("audit %s/%s: filing pull request #%s %s (%s)", team, key, run.get("filing"), outcome, reason)
+    return out
 
 
 def _offer(
@@ -406,6 +500,11 @@ def step(
     except (StateError, ValueError):
         log.exception("the run record of audit %s/%s could not be read", team, key)
         return AuditStep(team, key, read=False)
+    try:
+        if (landed := land_filing(store, team, key, run, reach, f.now)) is not None:
+            run = landed
+    except (StateError, ValueError):  # the mark stands as read; the next pass tries again
+        log.exception("the filing pull request of audit %s/%s could not be written", team, key)
     try:
         if (back := give_back(store, team, key, run, reach)) is not None:
             run = back

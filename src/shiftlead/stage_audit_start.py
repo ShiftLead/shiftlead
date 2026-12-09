@@ -42,11 +42,25 @@ def told(
 ) -> str:
     """How the run is taken and ended: the `{flow}` of its session's prompt. Its range is said as both commits and the
     audit's `touching:` pathspecs (§4.9c *The run reads from `read_from` to its base*, TD-3037)."""
-    lines = [
-        f"You hold one run of the audit **{audit['name']}** of team {team}, every {audit['every']}.",
-        "You look where your brief says, file each problem you find as an entry of its own (its id from "
-        "`ao td reserve`, filed with `ledger.py new` in a pull request of ledger files alone), and fix nothing.",
-    ]
+    cap = flow3.batch_of(audit)
+    lines = [f"You hold one run of the audit **{audit['name']}** of team {team}, every {audit['every']}."]
+    if cap is None:
+        lines.append(
+            "You look where your brief says, file each problem you find as an entry of its own (its id from "
+            "`ao td reserve`, filed with `ledger.py new` in a pull request of ledger files alone), and fix nothing."
+        )
+    else:
+        lines.append(
+            f"You look where your brief says, group the findings by cause, at most {cap} an entry, and fix nothing "
+            "(design §4.9c *Findings that share a cause share an entry*). Each entry's id comes from `ao td reserve`, "
+            "filed with `ledger.py new`, and carries two sections written with `ledger.py edit`: `**Cause:**`, one "
+            "line, a path followed by the words in it the findings share (`src/x.py entry_role`), or `#<n>`, a "
+            "pull request merged in your range; and `**Findings:**`, one line a finding, "
+            "`- <where> — <what> (Cause: <cause>)`, `<where>` a path, `<path>:<n>` or `<path>:<n>-<m>`. Findings with "
+            f"different causes are never in one entry, and a cause's entries are as few as {cap} a piece allows. You "
+            "file every entry in **one filing pull request** of ledger files alone, rebase it on the default branch, "
+            "post its fact-check, and end with it open: never merge it, since the home merges it after your end."
+        )
     if base:
         lines.append(f"The run counts from `{base[:12]}`, the default branch's head when it started.")
         lines.extend(_range(audit, base, read_from))
@@ -60,10 +74,17 @@ def told(
         "run it you are working. The home checks each outcome's fact and refuses one the facts contradict, saying "
         "which, and you carry on. The outcomes, and what each is checked on:"
     )
-    lines.append(
-        "- `findings-filed`: `--reason` names each entry you filed in this run (`TD-n`, …), at least one, and each "
-        "was filed in it."
-    )
+    if cap is None:
+        lines.append(
+            "- `findings-filed`: `--reason` names each entry you filed in this run (`TD-n`, …), at least one, and each "
+            "was filed in it."
+        )
+    else:
+        lines.append(
+            "- `findings-filed --filing <n>`: `--reason` names each entry you filed in this run (`TD-n`, …), at "
+            "least one, each filed in it; `<n>` is your filing pull request, still open, adding the file of each "
+            "entry named and of no other, and each entry's cause and findings are as above."
+        )
     lines.append("- `nothing-found`: `--reason` says where you looked.")
     lines.append(
         "- `other`: a reason is given, and the home puts one plain line on the board naming the audit and the run; "
