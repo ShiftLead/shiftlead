@@ -2,17 +2,18 @@
  "id": "TD-2868",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2868",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
- "entered_at": "2026-12-09T01:56:06Z",
+ "entered_at": "2026-12-09T01:58:56Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "24fd54fb7999cea0b7d336dc5688aea0adee4629",
+   "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T01:56:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at b7d4a1bbb. The third read's four findings are answered; the new holds, _seat_owed and the day cap were checked against the code. Ready. 4 non-blocking findings for the builder or a touch-up. 1. \u00a74.4 *How it goes* and TD-3025: _remove_record is rpc_remove's body past its checks, which awaits twice (tmux main_panes and kill_session, both to_thread, agent.py rpc_remove) before _forget, yet the same text requires no await between the if_end test and _forget. Lifted as written, a Resume or new run under the id during those awaits has its pane killed and its record forgotten. The builder must make the tmux calls synchronous, or guard the id across them, and test it. 2. \u00a74.4 *What the card says*, TD-3025/3026: an ended record on a node whose link is down or that runs another build is never removed, but it carries forget_at and no held, so its card reads *forgotten by itself in a minute or two* for as long as that lasts. 3. \u00a74.4, the (close) hold: after the inserted sentence that no rule restarts or closes a member there, *Their close reaps the worktree* now reads as the members' close; it means the stage, job and audit sessions. 4. \u00a74.9c *What stays until Forget* says every other unattended record goes at its keep, but its list leaves out suspended records, which the pass never takes, and the exited holders a stopped team's open records name.",
+   "by": "ao-shiftlead-first-read-td-2868",
+   "to": "second-read",
+   "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T01:57:06Z",
+    "ended": "2026-12-09T01:58:56Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 748619,
+      "cache_write": 109897,
+      "input": 18,
+      "output": 8884,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6782
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 110,
+      "output": 54571,
+      "cache_read": 7320604,
+      "cache_write": 508454,
+      "turns": 55,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0439
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T01:58:56Z"
   }
  ],
  "intent": null,
