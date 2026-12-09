@@ -3528,9 +3528,9 @@ teams:
   **Credential lapse**: a launch's pick takes no login whose state is not *signed in* (§4.9d *The logins, in
   order*, TD-2060), read fresh before the pick (§4.2b *A launch's pick reads the logins*, TD-2734), and a
   running session whose login lapses is moved to the next login (§4.9e, TD-2069). Only the send is not
-  built — phase 3: running workers get a send when fresh credentials land (tdgrind's `.nudged` marker). **Stall**
-  (Not built — phase 3): `working` with no output past `stall_after` → flag `stalled?`, send one
-  prompt, then wrap up. **Exit reap** (Not built — phase 3): a worker whose tool exited sits on a
+  built — phase 3: running workers get a send when fresh credentials land (tdgrind's `.nudged` marker). **Stall**: `working` with
+  nothing new on the screen past `STALL_AFTER` (twenty minutes, one bound for every tool) is flagged `stalled?`
+  — built, §4.2 *Liveness cross-check*; sending it one prompt, then wrapping it up, is not built (phase 3). **Exit reap** (Not built — phase 3): a worker whose tool exited sits on a
   sleep; reap it and keep the run log. **Worktree reap**: a closed record's own worktree
   is reaped by its close (§4.1 *A close reaps the worktree*, TD-978), and the rest by the host agent's
   hourly sweep, which removes each registered repo's landed, clean, idle, old worktrees under
