@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3025",
+ "holder": null,
  "branch": "build-td-3025",
  "pr": 5624,
  "entered_at": "2026-12-09T08:41:51Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "6ad121a97b1d7845d7a5a4f1c8e8291074fabf6c",
+   "head": "5cfb369a28d857d0328e4840d823fb219757a188",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -285,6 +285,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T08:41:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5624 at 5cfb369a28d857d0328e4840d823fb219757a188: ready. The four findings of the read at 6ad121a are answered. (1) The forget tests now drive the code that makes the reading: _stage_pass and _stage_repo run with a stubbed stage_tick for a read team, a team left out of holds, a run answering None and a switching team across two passes (which fails if _stage_teams kept stage_teams' keys); a real home seat pass charges the ended record's turn before it goes; a node's _seats_to_home is run for each way a read ends. (2) The primer says an unattended exit a controller started is forgotten at its keep. (3) A node's record is checked with _still_unheld before its remove is sent, with a test. (4) The director's hold whatever org.yml says is named as a departure in \u00a74.4, \u00a74.9c, the history and the PR body, and its test writes an org.yml with no director. The new work.begun_past is right: now_iso truncates to the second, so only a reading begun in a later second is surely past the end; it is used in all four comparisons (_forget_ready, _forget_hold, _seat_owed, _read_past_end) and has a test. cadence/precheck is green at this head. One finding, not blocking: docs/design/4.5-ui.md line 3461 still says the pass holds the director's record 'while org.yml has one', which the departure in \u00a74.4 now contradicts (it is held whatever org.yml says); the sentence gives a minimum, so nothing it promises breaks, but the words should follow \u00a74.4, in TD-3026's pass over the card's words or sooner.",
+   "by": "ao-shiftlead-protected-read-td-3025",
+   "to": "merge",
+   "head": "5cfb369a28d857d0328e4840d823fb219757a188",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3025",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T08:42:41Z",
+    "ended": "2026-12-09T08:44:11Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 430727,
+      "cache_write": 63782,
+      "input": 14,
+      "output": 2656,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5163
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 52,
+      "output": 30833,
+      "cache_read": 3742156,
+      "cache_write": 176946,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.0166
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T08:44:11Z"
   }
  ],
  "intent": null,
@@ -342,5 +395,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5cfb369a28d857d0328e4840d823fb219757a188",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
