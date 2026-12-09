@@ -2,19 +2,20 @@
  "id": "TD-2868",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2868",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
- "entered_at": "2026-12-09T02:04:59Z",
+ "entered_at": "2026-12-09T02:08:17Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -457,6 +463,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:04:59Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at b7d4a1bbb (fact-check). Verdict: one change before it ships. (1) BLOCKING, \u00a74.4 *How it goes* and TD-3025's _reaping: the guard starts too late. _close (agent.py) saves state closed, then awaits _push_changes() (a node's _report_home among its awaits), and only then calls _reap, so between the closed save and _reap's start the record is closed, not in _reaping and has no worktree_kept. An exited record that a pass closes later (TD-2679's close_ended, then FINISHED) already has record_end = ended.at, its keep of 0 passed and its seat read done, so nothing holds it in that window: forget_ended or an if_end remove can forget it, and the reap's save then writes it back, or a kept worktree loses its record. This is the failure the paragraph says it prevents, and TD-3025 specifies the late mark word for word. Cure: _close adds the id to _reaping before the closed save (dropped in a finally after the reap), or the pass's test covers a close still in flight; say so in \u00a74.4 and TD-3025 and add a test that holds _push_changes and tries the forget. Non-blocking: (2) \u00a74.4 says forget_ended runs after the stage passes and before the reconcile's own forgets, and reads team_pass read: false on this tick. In tick() _reconcile runs first; _stage_due comes later and only starts a detached per-repo thread, at most once a minute, whose result carries no holders and no read flags back to sessionorc, which cannot import shiftlead (the stage stores, FINISHED). Name the seam (a shiftlead.home_calls read, or a cache from the stage pass), say what holds before the first read after a start, and cover the roads that never reach read: false (team_turn returns None where store.flow raises or there are no facts). (3) *What stays readable* says every turn is charged before a record goes, and TD-3025's Done when says its last turns are charged to it; _read_seats answers None on any adapter error or exception, and the design writes _seat_read then too, so one failed read releases the record and its last turns go to outside shiftlead. Hold on a failed read or say the loss. (4) The new \u00a74.4 bullet carries dated facts (Paul, 2026-12-04 and its quote; On 2026-12-04 one team listed 309 closed...); this repo puts those in docs/history/TD-2868.md, never the design. The second read's five findings stand and are not counted again.",
+   "by": "ao-shiftlead-fact-check-td-2868",
+   "to": "design",
+   "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:05:24Z",
+    "ended": "2026-12-09T02:08:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1369561,
+      "cache_write": 134550,
+      "input": 26,
+      "output": 13848,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9506
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:08:17Z"
   }
  ],
  "intent": null,
