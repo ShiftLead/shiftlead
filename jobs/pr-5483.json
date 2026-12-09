@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5483",
+ "holder": null,
  "branch": "ledger-card-fix-and-flaky-cull",
  "pr": 5483,
- "entered_at": "2026-12-08T19:57:16Z",
+ "entered_at": "2026-12-09T00:01:07Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
   "review:ship": 1
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "145dd8e2d0647d0e51696aa11ec06db8a0a70b5e",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "145dd8e2d0647d0e51696aa11ec06db8a0a70b5e",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -62,7 +67,21 @@
    "to": "protected-read",
    "head": "145dd8e2d0647d0e51696aa11ec06db8a0a70b5e",
    "at": "2026-12-08T19:57:16Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "SHIP at 145dd8e2d (ledger files only; precheck green, mergeable clean, main has not moved under any of the 18 files). Checked at the head: all eight node ids in TD-3013 exist as tests and match the test each archived entry names; no open entry is blocked by or part of an archived one; each of the eight kept entries has a logged later failure; TD-3012's references hold (repo.py:894 defined = team in defs, app.py:1145, org_item.html:10, the 4.5a row and the 4.5 and 4.9 'defined team's grid' mentions, TD-2056's 2026-12-03 note, ao team list marking every team [settings.yml]). TD-2249's test is also named in archived TD-2246 and TD-2247, but those failures are from its filing day and TD-2246 was a different, resolved cause, so 'no later failure since filing' stands. 1 non-blocking, carried from the earlier read and still true: TD-3013's Fix says to reopen an archived entry but not to lift its Blocked by, which reopen keeps (it changes Status and moves the file), so a reopened TD-1237 or TD-2023 comes back waiting on its event gate, and TD-2211, 2248, 2249 or 2373 on an until date if not yet reached; add 'and lift its Blocked by'.",
+   "by": "ao-shiftlead-protected-read-job-pr-5483",
+   "to": "merge",
+   "head": "145dd8e2d0647d0e51696aa11ec06db8a0a70b5e",
+   "at": "2026-12-09T00:01:07Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "145dd8e2d0647d0e51696aa11ec06db8a0a70b5e",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
