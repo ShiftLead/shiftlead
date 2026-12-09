@@ -8,6 +8,7 @@ such a server itself. These tests run the agent on a private socket with the uni
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import sys
 from datetime import UTC, datetime, timedelta
 
@@ -366,3 +367,46 @@ async def test_a_unit_server_gone_after_the_check_and_before_ensure_server_is_no
     assert reached, "`_ensure_server`'s check did not pass, so the window was never reached"
     assert await asyncio.to_thread(agent.tmux.server_pid) is None, "the create started a server outside the unit"
     assert not [s for s in agent.sessions.values() if s.name == "windowed"]
+
+
+# TD-2843: each test above sets the unit file on an agent already serving, so an agent that did not serve while the
+# unit is down passed them all. This one starts the agent with the unit installed and no server.
+
+
+async def test_an_agent_started_with_the_unit_installed_and_down_serves_and_refuses_a_create(tmp_path, monkeypatch):
+    from conftest import FAST_TICK, wait_for
+
+    from sessionorc import paths
+    from sessionorc.agent import HostAgent
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)
+    monkeypatch.setattr("sessionorc.agent_common.TICK_SECONDS", FAST_TICK)
+    sock_name = private_socket_name()
+    monkeypatch.setenv("SHIFTLEAD_TMUX_SOCKET", sock_name)
+    tmux = Tmux(socket_name=sock_name)
+    a = HostAgent(tmux=tmux)
+    unit = tmp_path / "shiftlead-tmux.service"
+    unit.write_text("[Service]\n")
+    a.tmux_unit_file = unit  # before `serve`: the unit is installed and no server runs
+    assert tmux.server_pid() is None
+
+    async def no_push_child(secrets, mode, stdin=""):
+        return [], "no push child in tests", False
+
+    a._push_run = no_push_child
+    task = asyncio.create_task(a.serve(paths.socket_path()))
+    try:
+        assert await wait_for(lambda: paths.socket_path().exists() and a._ticker is not None or task.done(), 5.0)
+        assert not task.done(), f"the agent did not serve with the unit down: {task.exception()!r}"
+        async with LocalClient() as person:
+            assert await person.call("list") == [], "the agent does not answer a call"
+        with pytest.raises(AgentError, match="shiftlead-tmux.service is installed and not running"):
+            await _create("down", tmp_path)
+        assert await asyncio.to_thread(tmux.server_pid) is None, "serving made a server outside the unit"
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
+        kill_private_server(tmux)
