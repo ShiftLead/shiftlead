@@ -242,13 +242,14 @@ def test_an_orphaned_look_ask_draws_send_to_reviewer_with_a_switched_teams_tech_
     from shiftlead.ui.inbox import look_review, look_seat
 
     org = SimpleNamespace(teams={"ao-grind": SimpleNamespace(techlead=None, host="")})
-    fleet = [
+    fleet = [  # another team's seat first, so a seat read without the team match is the wrong one (TD-2994)
+        {"id": "ao-other", "name": "techlead-other", "builtin": "techlead", "team": "other"},
         {"id": "ao-old", "name": "techlead-ao-grind", "builtin": "techlead", "team": "ao-grind", "superseded_by": "x"},
         {"id": "ao-tl", "name": "techlead-ao-grind", "builtin": "techlead", "team": "ao-grind"},
-        {"id": "ao-other", "name": "techlead-other", "builtin": "techlead", "team": "other"},
     ]
     assert look_seat(org, "ao-grind", fleet, "kmaster") == ("ao-tl", "techlead-ao-grind")
-    assert look_seat(org, "nobody", fleet[:1], "kmaster") == ("", "")
+    assert look_seat(org, "other", fleet, "kmaster") == ("ao-other", "techlead-other")
+    assert look_seat(org, "nobody", fleet, "kmaster") == ("", "")
     assert look_seat(org, "", fleet, "kmaster") == ("", "")
     e = build_look()
     e["standing"] = mail.orphan_standing(e, [], NOW)
@@ -260,6 +261,74 @@ def test_an_orphaned_look_ask_draws_send_to_reviewer_with_a_switched_teams_tech_
     steer = build_look("m-13", "steer", default="Works")
     look_review(steer, "ao-tl", "techlead-ao-grind", {})
     assert "review_seat" not in steer  # a steer is not handed (as on any look)
+
+
+SWITCHED_FLEET = [  # a switched team's built-in tech lead, after another team's (TD-2994)
+    {"id": "ao-other", "name": "techlead-other", "builtin": "techlead", "team": "other"},
+    {"id": "ao-tl", "name": "techlead-ao-grind", "builtin": "techlead", "team": "ao-grind"},
+]
+
+
+def switched_org():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(teams={"ao-grind": SimpleNamespace(techlead=None, host="")})
+
+
+@pytest.mark.unit
+def test_send_to_reviewer_on_a_switched_team_hands_the_look_to_its_built_in_tech_lead(tmp_path, monkeypatch):
+    """TD-2994 (§4.5a *Inbox row: a look*, TD-2562): the press for a team that names no techlead in `org.yml` reads
+    the records, and `inbox_hand` receives that team's built-in tech lead — never "" and never another team's."""
+    from fastapi.testclient import TestClient
+
+    from shiftlead.ui import app as uiapp
+
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    (home / "hosts.yml").write_text("local:\n  name: kmaster\n  local: true\n")
+    monkeypatch.setattr(uiapp, "org_here", lambda: (switched_org(), []))
+    calls: list[tuple[str, dict]] = []
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def call(self, method, **params):
+            calls.append((method, params))
+            if method == "list":
+                return [dict(o) for o in SWITCHED_FLEET]
+            return {"id": "person", "msg": params.get("msg"), "handed": "m-9", "to": params.get("seat")}
+
+    monkeypatch.setattr(uiapp, "LocalClient", FakeClient)
+    with TestClient(uiapp.create_app()) as c:
+        got = c.post("/api/person/hand_look", json={"msg": "m-9", "team": "ao-grind"})
+        assert got.status_code == 200
+        assert [p for m, p in calls if m == "inbox_hand"] == [{"msg": "m-9", "seat": "ao-tl"}]
+
+
+@pytest.mark.unit
+def test_the_page_reads_an_orphaned_looks_seat_from_its_stamps_team(monkeypatch):
+    """TD-2994 (TD-2562): an orphaned look carrying no `team` of its own is read for the team its stamp names, so the
+    page draws **Send to reviewer** with that team's tech lead and the press names the team."""
+    import asyncio
+
+    from shiftlead.ui import app as uiapp
+
+    monkeypatch.setattr(uiapp, "org_here", lambda: (switched_org(), []))
+    monkeypatch.setattr(uiapp, "look_shots", lambda *a, **k: [{"name": "row.png", "url": "/repo/x/shot/row.png"}])
+    e = build_look()
+    assert not e.get("team") and e["orphaned"]["team"] == "ao-grind"
+
+    async def call(method, **params):
+        return {"entries": [e], "trail": [], "handed": []} if method == "inbox" else []
+
+    got = asyncio.run(uiapp.Readings(call).person_inbox([dict(o) for o in SWITCHED_FLEET]))
+    (row,) = got["entries"]
+    assert (row["review_seat"], row["review_name"], row["team"]) == ("ao-tl", "techlead-ao-grind", "ao-grind")
 
 
 @pytest.mark.unit
