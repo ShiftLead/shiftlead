@@ -57,6 +57,35 @@ def test_bash_rules_prefix_exact_and_compound(tmp_path):
         assert not m("Bash(rm -rf:*)", "Bash", {"command": dodge}), dodge
 
 
+# each separator and nested form, with an argument between the allowed prefix and it, so that a rule
+# whose split lost it would allow the whole line (TD-2844)
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pdm run test -q && rm -rf x",
+        "pdm run test -q; rm -rf x",
+        "pdm run test -q | sh",
+        "pdm run test -q || rm -rf x",
+        "pdm run test -q & rm -rf x",
+        "pdm run test -q\nrm -rf x",
+        "pdm run test -q $(rm -rf x)",
+        "pdm run test -q `rm -rf x`",
+        "pdm run test -q <(rm -rf x)",
+        "pdm run test -q >(rm -rf x)",
+    ],
+)
+def test_an_allow_never_covers_a_second_command(command):
+    assert not rules_mod.matches("Bash(pdm run test:*)", "Bash", {"command": command})
+
+
+def test_an_exact_allow_covers_each_part_of_a_chain():
+    # `&&` is the one separator whose loss the cases above cannot see: the single `&` still splits it,
+    # leaving `git status &`, which an exact rule does not cover
+    for command in ("git status && git status", "git status || git status", "git status; git status"):
+        assert rules_mod.matches("Bash(git status)", "Bash", {"command": command}), command
+    assert rules_mod.matches("Bash(pdm run test:*)", "Bash", {"command": "pdm run test -q &>/dev/null"})
+
+
 def test_path_web_and_mcp_rules(tmp_path):
     m = rules_mod.matches
     assert m("Edit(src/**)", "Edit", {"file_path": str(tmp_path / "src" / "a" / "b.py")}, cwd=tmp_path)
