@@ -63,6 +63,7 @@ class Child:
         self.public: str | None = PUBLIC  # None: the config holds no key
         self.status: dict[str, object] = {}  # endpoint → status; absent, 201
         self.fail: str | None = None  # the child failed before a line (Doppler not logged in)
+        self.reading: str | None = None  # a first line of *no key* or *unreadable: <why>*, as the child words it
         self.calls: list[tuple[str, tuple, object]] = []
 
     async def __call__(self, secrets, mode, stdin=""):
@@ -70,7 +71,9 @@ class Child:
         if self.fail:
             return [], self.fail, False
         first = {"key": "key", "public_key": self.public} if self.public else {"key": "no key"}
-        if mode[0] != "--push" or not self.public:
+        if self.reading:
+            first = {"key": self.reading}
+        if mode[0] != "--push" or first["key"] != "key":
             return [first], None, False
         job = json.loads(stdin)
         out = [first] + [{"device": d["id"], "i": i, "status": self.status.get(d["endpoint"], 201)}
@@ -256,7 +259,47 @@ async def test_a_failed_send_child_writes_the_reading(agent, tmp_path, child, se
         agent.sessions.pop(s.id, None)
 
 
+READINGS = [push_mod.NO_KEY, "unreadable: Doppler Error: you must be logged in"]
+
+
+@pytest.mark.parametrize("reading", READINGS)
+async def test_a_send_child_that_answers_no_key_or_unreadable_keeps_it_and_pauses(
+    agent, tmp_path, child, sent, reading
+):
+    """TD-2675: a send child whose first line reads *no key* or *unreadable* — a reading the home did not hold —
+    leaves that reading kept, the public key and devices kept, and *push is paused*."""
+    _settings()
+    _store(EP1)
+    child.reading = reading
+    t0 = datetime.now(UTC)
+    s = _session(agent, tmp_path, 1, t0)
+    try:
+        await _pass(agent, t0 + timedelta(seconds=61))
+        assert len(child.pushes()) == 1
+        doc = push_mod.load()
+        assert doc["key"] == reading and doc["public_key"] == PUBLIC
+        assert doc["last_line"] == f"push is paused: {reading}"
+        assert [d["id"] for d in doc["devices"]] == [push_mod.device_id(EP1)]
+        assert doc["devices"][0]["last_ok"] is None and doc["devices"][0]["last_error"] is None
+    finally:
+        agent.sessions.pop(s.id, None)
+
+
 # -- the key's reading -----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("reading", READINGS)
+async def test_a_public_read_that_answers_no_key_or_unreadable_keeps_it_and_the_devices(agent, child, reading):
+    """TD-2675: a `--public` child whose first line reads *no key* or *unreadable*, over a config that had no
+    reading, leaves that reading kept with the public key and devices as they were."""
+    _settings()
+    _store(EP1, key=None)
+    child.reading = reading
+    await _pass(agent, datetime.now(UTC))
+    assert [c[1] for c in child.calls] == [("--public",)]
+    doc = push_mod.load()
+    assert doc["key"] == reading and doc["public_key"] == PUBLIC
+    assert [d["id"] for d in doc["devices"]] == [push_mod.device_id(EP1)]
 
 
 async def test_a_key_already_in_the_config_is_read_in_the_background_before_any_send(agent, child):
