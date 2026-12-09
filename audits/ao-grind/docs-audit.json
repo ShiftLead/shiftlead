@@ -1,12 +1,7 @@
 {
- "base": "da418f28517d512a5c4ebb6707c6fd3a51ef618e",
- "ended": {
-  "at": "2026-12-09T00:41:59Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "nothing-found",
-  "reason": "docs of the 10 PRs f990be8b6..da418f285 (TD-2972, TD-2979, TD-3010 design, TD-3018, TD-2806, TD-2576, TD-2809's archive, TD-2507's ask and lift, the TD-3027/3028 filing): design \u00a74.2, \u00a74.5, \u00a74.5a, \u00a74.6, \u00a74.9c against the UI templates, app.js, common.py and tests/conftest.py; their history files, archived entries' Resolved lines and tests, the role briefs' test-run line, TD-3010's synopsis, and TD-938 and TD-3016 where they name the host dot. TD-3019's rule is in \u00a74.6 ahead of its code, with its build PR #5514 open; TD-3016 and TD-938's Log already cover what is stale about the dot."
- },
- "holder": null,
+ "base": "66bcc6f6bf67b142f35808ab3225401a3125eb48",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
- "started_at": "2026-12-09T00:38:57Z"
+ "started_at": "2026-12-09T04:51:15Z"
 }
