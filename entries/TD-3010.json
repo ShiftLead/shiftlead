@@ -2,17 +2,18 @@
  "id": "TD-3010",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3010",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3010-seat-runs",
  "pr": 5492,
- "entered_at": "2026-12-08T19:56:19Z",
+ "entered_at": "2026-12-09T00:01:29Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9e00e4af43356aee2d982421664f216f2200497f",
+   "head": "9a60fabafa40ee6a6b487982326a88396e5c4d31",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-08T19:56:19Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready at 9a60fab. Design and builds meet TD-3010's Done when; checked against conftest._mark_run and scratch.py. 3 non-blocking findings. 1. TD-3018 step 3 misses existing subprocess tests that already write the real seat's run list in a session, since they inherit SHIFTLEAD_SCRATCH and put --basetemp under it: test_run_release's failed run (list file stays), test_agent_child_owner's SIGKILLed run (stays), test_run_release's passing runs (written, then removed, so an after-the-run assert cannot see it). The step says only the 'outside' case moves and that base temps SHIFTLEAD_SCRATCH holds stay; those runs must move under 'bare'. The precheck would not show it. 2. \u00a74.6 part 2 says nothing removes base temps made before the rule with no list file. False for one directly under the seat (e.g. $SHIFTLEAD_SCRATCH/bt): _test_runs reads its mark and both passes take it. Only deeper ones are left; the synopsis's 'leftovers made before this change' needs the same limit. 3. For what escapes, the design relies on the seat note, but seat_note ends 'test runs go by themselves within two hours', untrue for an unlisted deeper base temp or another repo's --basetemp. TD-3019 could reword it.",
+   "by": "ao-shiftlead-first-read-td-3010",
+   "to": "second-read",
+   "head": "9a60fabafa40ee6a6b487982326a88396e5c4d31",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3010",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.339 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-08T19:57:22Z",
+    "ended": "2026-12-09T00:01:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 740945,
+      "cache_write": 225581,
+      "input": 22,
+      "output": 7436,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1249
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 48,
+      "output": 22476,
+      "cache_read": 2168295,
+      "cache_write": 214521,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5166
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T00:01:29Z"
   }
  ],
  "intent": null,
