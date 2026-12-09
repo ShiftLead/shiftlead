@@ -75,6 +75,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     FLOW_STAGES,  # noqa: F401
     FLOW_WHATS,  # noqa: F401
     FLOWS,  # noqa: F401
+    HOLD_WORDS,  # noqa: F401
     MEMBER_HOLD,  # noqa: F401
     MODE_KEYS,  # noqa: F401
     MODE_VIA_WORDS,  # noqa: F401
@@ -107,6 +108,8 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     group_place,  # noqa: F401
     held_words,  # noqa: F401
     host_volatile,  # noqa: F401
+    keep_line,  # noqa: F401
+    keep_words,  # noqa: F401
     mode_line,  # noqa: F401
     mode_part,
     next_act,  # noqa: F401

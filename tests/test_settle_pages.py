@@ -150,8 +150,9 @@ def test_the_keep_ended_sessions_field_writes_unattended_keep_through_set_settin
 
     with TestClient(create_app()) as c:
         page = c.get("/settings").text
-        pair = page.split('class="setpair"')[1].split('data-section="repos"')[0]
-        assert pair.index('id="setsettle"') < pair.index('id="setkeep"')  # beside settle, above the table
+        both = page.split('class="setpair"')[1]
+        assert both.index('id="setsettle"') < both.index('id="setkeep"')  # beside settle, in one row
+        pair = both.split('id="setkeep"')[1].split("</form>")[0]  # the keep card alone
         # no min or max on the field: the browser would refuse in its own words, the card shows the RPC's
         assert 'name="unattended_keep" inputmode="numeric" value=""' in pair and "max=" not in pair
         assert "the built-in: 30 minutes" in pair and 'data-info="set-keep"' in pair
