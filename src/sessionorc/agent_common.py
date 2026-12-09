@@ -99,6 +99,13 @@ WORK_STARTS_DAY = 3
 WORK_DAY = timedelta(hours=24)
 WORK_EARLY = timedelta(minutes=30)
 CREATE_GRACE = timedelta(seconds=10)  # a pane snapshot older than a session cannot judge it
+# A session the machine ended (design §4.2, TD-2818): a dead pane with neither status nor signal is not judged for
+# `DEAD_SETTLE` from when the agent first saw it dead, since tmux can show a pane dead before it has either; the
+# kernel's log is read once a tick, bounded by `OOM_READ_S`, and a `Killed process` line matches a pane whose dead
+# time is no more than `OOM_MATCH` seconds after the line's and no more than 2 s before it
+DEAD_SETTLE = timedelta(seconds=10)
+OOM_READ_S = 5.0
+OOM_MATCH = 10
 # An adopted session's run log (design §4.1 *An adopted session has a run log from its adoption*, TD-2855): a create
 # stamps its run log's name (`agent.py`, the create's attempt loop) before the repo's start hooks run, bounded whole at
 # `START_HOOKS_LAUNCH_TIMEOUT`, and before `_start` makes the pane, so a log of a piping pane's id stamped up to

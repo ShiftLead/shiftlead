@@ -254,3 +254,44 @@ def test_every_why_the_tick_closes_with_has_its_words():
     assert closer_words({"id": "ao-w", "closer": {"by": "tick", "why": "login-move"}}) == (
         "closed by the tick · to move to another login"
     )
+
+
+@pytest.mark.unit
+def test_a_signal_ending_reads_killed_and_how(monkeypatch, capsys):
+    """§4.5 row 5 (b), §4.2 *A session the machine ended* (TD-2818): *killed · out of memory* where the kernel's
+    line matched, *killed · SIGKILL* by the signal's name, *killed · signal n* for a number with no name; *· after
+    wrap-up* as for any ending; a closed record so ended adds them after its closer, on the hover and in `ao status
+    -v` too."""
+    from shiftlead.ending import closer_words
+
+    assert exit_words(_exited(how="signal", signal=9, oom=_at(minutes=30)), None, NOW) == "killed · out of memory"
+    assert exit_words(_exited(how="signal", signal=9), None, NOW) == "killed · SIGKILL"
+    assert exit_words(_exited(how="signal", signal=15, reason="other"), None, NOW) == "killed · SIGTERM"
+    assert exit_words(_exited(how="signal", signal=99), None, NOW) == "killed · signal 99"
+    assert exit_words(_exited(how="signal", signal="9"), None, NOW) == "killed"
+    wrapped = {**_exited(how="signal", signal=9), "wrapup_at": _at(hours=1)}
+    assert exit_words(wrapped, None, NOW) == "killed · SIGKILL · after wrap-up"
+    oom = {"how": "signal", "signal": 9, "oom": _at(minutes=30), "at": _at(minutes=30)}
+    closed = {
+        "id": "ao-r-w-1",
+        "state": "closed",
+        "closed_at": _at(minutes=20),
+        "closer": {"by": "tick", "why": "its stage record no longer names it"},
+        "ended": oom,
+    }
+    words = "closed by the tick · stage record moved on · after killed · out of memory"
+    assert closer_words(closed) == words
+    assert ending_hover(closed, None, NOW) == f"{words} · {clock(_at(minutes=20), NOW)}"
+    assert closer_words({**closed, "ended": {"how": "pane", "code": 1}}) == "closed by the tick · stage record moved on"
+    at = (datetime.datetime.now(UTC) - datetime.timedelta(minutes=5)).isoformat()
+    records = [
+        {"id": "ao-r-a", "name": "a", "state": "exited", "confidence": "tick", "since": at, "adapter": "shell",
+         "ended": {"how": "signal", "signal": 9, "oom": at, "at": at}},
+        {"id": "ao-r-b", "name": "b", "state": "exited", "confidence": "tick", "since": at, "adapter": "shell",
+         "ended": {"how": "signal", "signal": 9, "at": at}},
+    ]  # fmt: skip
+    monkeypatch.setattr(cli, "call_sync", lambda method, **_: records if method == "list" else {})
+    assert cli.main(["status", "-v"]) == 0
+    out = capsys.readouterr().out
+    assert re.search(r"^\s+killed · out of memory 5m ago$", out, re.M)
+    assert re.search(r"^\s+killed · SIGKILL 5m ago$", out, re.M)

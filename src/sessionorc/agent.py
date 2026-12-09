@@ -922,6 +922,12 @@ class HostAgent(
         # it does not observe a session that is already gone (TD-063). Dropped as soon as a
         # snapshot newer than the kill arrives, so it holds at most one tick's worth of ids.
         self._killed_at: dict[str, datetime] = {}
+        # A session the machine ended (§4.2, TD-2818): when the agent first saw each dead pane with neither status nor
+        # signal, by id and pane creation, so it is judged only past `DEAD_SETTLE`; the kernel's OOM lines matched this
+        # tick, by id, for `_observe`; and whether a miss of that read has been logged this run
+        self._dead_seen: dict[tuple[str, int], float] = {}
+        self._oom_hits: dict[str, str] = {}
+        self._oom_missed = False
         # When a `kill` ended each id's run (TD-822), kept past `_scrub`: a resume that takes the id at once
         # must still know that the killed run's own `SessionEnd`, landing late, is not the new run's end.
         self._killed_run_at: dict[str, float] = {}

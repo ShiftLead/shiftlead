@@ -23,9 +23,10 @@ HISTORY_LIMIT = 50000
 GRID_DEFAULT = (120, 40)
 _FMT = (
     "#{session_name}\t#{session_created}\t#{pane_current_command}\t#{pane_pid}\t#{pane_dead}\t#{pane_dead_status}"
-    "\t#{window_index}\t#{pane_index}\t#{pane_tty}\t#{pane_id}\t#{pane_pipe}\t#{window_activity}\t#{pane_title}"
+    "\t#{window_index}\t#{pane_index}\t#{pane_tty}\t#{pane_id}\t#{pane_pipe}\t#{window_activity}"
+    "\t#{pane_dead_signal}\t#{pane_dead_time}\t#{pane_title}"
 )
-_FIELDS = 13  # fields in `_FMT`; the title is last, so a tab inside it cannot shift the ones before
+_FIELDS = 15  # fields in `_FMT`; the title is last, so a tab inside it cannot shift the ones before
 ARG_LIMIT = 120_000  # bytes in one argument: under the kernel's 128 KB (MAX_ARG_STRLEN), with room to spare
 LONG_COMMAND = 8192  # bytes of argv past which `new_session` launches through a script (tmux's limit is ~16 KB)
 MIN_VERSION = (3, 2)  # `new-session -e` and `paste-buffer -p`
@@ -90,6 +91,11 @@ class PaneInfo:
     pane_id: str = ""
     piped: bool = False
     activity: int = 0
+    # The signal that ended a dead pane's process (`#{pane_dead_signal}`) and when it died (`#{pane_dead_time}`,
+    # epoch seconds): None unless the pane is dead and tmux printed digits, as tmux 3.2 prints neither (design
+    # §4.2 *A session the machine ended*, TD-2818).
+    dead_signal: int | None = None
+    dead_time: int | None = None
 
 
 class Tmux:
@@ -446,7 +452,7 @@ def _parse_panes(text: str, prefix: str) -> list[PaneInfo]:
         parts = line.split("\t", _FIELDS - 1)
         if len(parts) != _FIELDS or not parts[0].startswith(prefix):
             continue
-        name, created, cmd, pid, dead, dead_status, win, pane, tty, pane_id, piped, activity, title = parts
+        name, created, cmd, pid, dead, dead_status, win, pane, tty, pane_id, piped, activity, sig, died, title = parts
         out.append(
             PaneInfo(
                 session=name,
@@ -462,6 +468,8 @@ def _parse_panes(text: str, prefix: str) -> list[PaneInfo]:
                 pane_id=pane_id,
                 piped=piped == "1",
                 activity=int(activity or 0),
+                dead_signal=int(sig) if dead == "1" and sig.isdigit() else None,
+                dead_time=int(died) if dead == "1" and died.isdigit() else None,
             )
         )
     return out
