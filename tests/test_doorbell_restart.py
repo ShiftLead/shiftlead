@@ -356,3 +356,37 @@ async def test_mail_to_a_record_whose_brief_is_due_rings_nothing_until_the_brief
     _stretch(agent)
     await _ring(agent)
     assert pane.typed == [mail.unread_line(1)] and _wakes(agent) == [("doorbell", True, 1)]
+
+
+@pytest.mark.parametrize("ends", ["typed", "failed"])
+@pytest.mark.parametrize("meanwhile", ["forgotten", "superseded"])
+async def test_a_record_forgotten_or_superseded_while_its_line_types_gets_nothing_written(home, meanwhile, ends):
+    """`_ring_typing` reads the record again after the typing (TD-2941): a record forgotten while its line typed, or
+    whose id a new record took, gets no commit when the line lands and no failed try recorded when it fails, so the
+    store keeps no file for the forgotten record and the new record's file is left as it was saved."""
+    agent, pane = home
+    _mail(agent)
+    if ends == "failed":
+        pane.fail = True
+        await _ring(agent)  # the first try fails: the retry's failure is the one that would save
+        assert pane.tries == 1 and _rec(agent).doorbell_failed is None
+    new = Session(id=SID, name="w-new", kind="interactive", adapter="fake", dir="/x/w2", host=agent.host)
+    saved: list[str] = []
+
+    def during():
+        if meanwhile == "forgotten":
+            agent._forget(SID)
+            return
+        agent.sessions[SID] = new
+        agent._save(new)
+        saved.append(agent.store.path(SID).read_text(encoding="utf-8"))
+
+    pane.during = during
+    await _ring(agent)
+    assert pane.tries == (2 if ends == "failed" else 1)
+    if meanwhile == "forgotten":
+        assert SID not in agent.sessions
+        assert not agent.store.path(SID).exists(), "the forgotten record was written back to the store"
+    else:
+        assert agent.sessions[SID] is new and new.wakes == [] and new.doorbell_failed is None
+        assert agent.store.path(SID).read_text(encoding="utf-8") == saved[0], "the old record overwrote the new one"
