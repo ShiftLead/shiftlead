@@ -18,7 +18,7 @@ from typing import Any
 import yaml
 
 from sessionorc import adapters, briefs, cadence, paths, teamstore
-from shiftlead import audit_globs, repoconfig
+from shiftlead import audit_globs, coverage, repoconfig
 
 FORMAT = 3
 FILE = "flow.yml"
@@ -37,7 +37,7 @@ CAN_MERGE = ("work-pushed", "ship")
 WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
 STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
-AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "prompts", "brief", "also")
+AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "coverage", "prompts", "brief", "also")
 # whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
 PROMPTS = ("skip", "ask", "all")
 TAKES = ("design-first", "other", "any")
@@ -237,6 +237,13 @@ def _audits(
                 bad.append(f"{name}: `touching:` {why} (rule 10)")
         if "batch" in a and (why := _batch_problem(a["batch"])) is not None:
             bad.append(f"{name}: `batch:` {why} (rule 10)")
+        if "coverage" in a:
+            if why := coverage.problem(a["coverage"]):
+                bad.append(f"{name}: `coverage:` {why} (rule 10)")
+            elif "batch" not in a:
+                bad.append(
+                    f"{name}: `coverage:` stands only beside `batch:`: its findings are read line by line (rule 10)"
+                )
         if not a.get("brief"):
             bad.append(
                 f"{name}: an audit needs a `brief:`: docs, tests, code, or a brief of the person's own (rule 10)"
@@ -607,10 +614,22 @@ def builtins(used: bool | None = None) -> list[dict[str, Any]]:
     return out
 
 
+def coverage_on_node(doc: Any, team: str, node: str) -> str | None:
+    """Why a team on `node` cannot follow a flow whose audit carries `coverage:` (§4.9c *Coverage*, TD-3040): the home
+    measures in a tree of its own and hands the session a file there, which a session on a node cannot read."""
+    for a in (doc.get("audits") or []) if isinstance(doc, Mapping) else []:
+        if isinstance(a, Mapping) and "coverage" in a:
+            return f"{a.get('name')} measures coverage on the home's host, and {team} runs on {node}"
+    return None
+
+
 def node_reasons(doc: Any, place: str, flow_dir: Path, team: str, node: str, read: Reader) -> tuple[list[str], bool]:
     """Why a team on `node` cannot follow this flow (§4.9c *An org flow or role is not usable by a team on a node*),
     with whether the answer is known: an org flow never reaches a node, and a repo's is read from the node's checkout
-    through `read`, so a file it does not hold is *not followable* and a node that does not answer is *unknown*."""
+    through `read`, so a file it does not hold is *not followable* and a node that does not answer is *unknown*. An
+    audit with `coverage:` is measured on the home's host, whatever the flow's place (TD-3040)."""
+    if measured := coverage_on_node(doc, team, node):
+        return [measured], True
     if place == "org":
         return [f"an org flow, and {team} runs on {node} — define it in the repo"], True
     if place != "repo":

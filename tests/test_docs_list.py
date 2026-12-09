@@ -26,6 +26,7 @@ _SCRATCH = "its own checkout path reaches only {}; every docs path it names is a
 
 # A test file this check flags that reads no file the docs globs match, each with why.
 EXCUSED = {
+    "tests/test_audit_coverage.py": _SCRATCH.format("the pinned agent-cadence tree, through docs/cadence.toml"),
     "tests/test_board_edit.py": _SCRATCH.format("src/shiftlead/briefs/"),
     "tests/test_cadence_pin.py": _SCRATCH.format("pyproject.toml, and a shim's own directory"),
     "tests/test_design_prep.py": _SCRATCH.format("scripts/design_prep.py"),

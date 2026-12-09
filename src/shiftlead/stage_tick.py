@@ -35,7 +35,9 @@ from sessionorc import builtinstore, gitinfo, ledger, paths, reports, teamstore,
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
+    coverage,
     flow3,
+    stage_audit_measure,
     stage_audit_pass,
     stage_audit_start,
     stage_end,
@@ -689,7 +691,13 @@ def _audits(
     docs, copies = _docs(store, {t: flows[t] for t in started if t in flows})
 
     def start(
-        team: str, key: str, base: str | None, came: str | None, freed: bool = False, read_from: str | None = None
+        team: str,
+        key: str,
+        base: str | None,
+        came: str | None,
+        freed: bool = False,
+        read_from: str | None = None,
+        measured: Mapping[str, Any] | None = None,
     ) -> str | None:
         got_org = org()
         teamdef = got_org.teams.get(team) if got_org is not None else None
@@ -709,6 +717,7 @@ def _audits(
             base=base,
             came=came,
             read_from=read_from,
+            measured=measured,
             place=place,
             flow_dir=flow_dir,
         )
@@ -737,6 +746,8 @@ def _audits(
         gate=gate_land[0] if gate_land else None,
         land=gate_land[1] if gate_land else None,
         reread=stage_merge.head_of(root),
+        measure=lambda team, key, audit, record: _measure(store, root, team, key, audit, record),
+        other=lambda team, key, run, reason: _measure_other(store, root, team, key, run, reason),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     f = stage_audit_pass.AuditFacts(
@@ -748,11 +759,46 @@ def _audits(
         docs=docs,
         may_start=True,
         limits={t: stage_size.limits(teams.get(t)) for t in started},
+        agent_start=stage_audit_measure.AGENT_START,
     )
     steps = stage_audit_pass.audit_pass(store, f, reach, rooms)
     if visited is not None:  # a team with no room read had its audits' starts untested: its scope is not read in full
         visited.extend(t for t in started if t in (rooms or {}))
     return steps
+
+
+def _measure_other(store: StageStore, root: Path, team: str, key: str, run: Mapping[str, Any], reason: str) -> Any:
+    """A run under measure ended `other` before any session, with the home's board line (TD-3040)."""
+    from shiftlead import stage_audit_end
+
+    return stage_audit_end.end_other(
+        store,
+        team,
+        key,
+        run,
+        reason,
+        line=lambda text: stage_end._home_line(Path(root), text),
+        line_open=stage_end._line_open(str(root)),
+        close=stage_end._close_line(str(root)),
+    )
+
+
+def _measure(
+    store: StageStore, root: Path, team: str, key: str, audit: Mapping[str, Any], record: Mapping[str, Any]
+) -> Any:
+    """Begin a run's measure in a thread of its own (§4.9c *The home measures before the session starts*, TD-3040)."""
+    cfg = coverage.config_of(audit)
+    if cfg is None:
+        raise ValueError(f"the audit {key} has no `coverage:` the check accepts")
+    reach = stage_audit_measure.MeasureReach(
+        take_slot=stage_audit_measure.slot_taker(root),
+        files_at=stage_audit_measure.files_at(root),
+        diff=stage_audit_measure.diff(root),
+        checkout=stage_audit_measure.checkout(root),
+        run_tool=stage_audit_measure.run_tool,
+        other=lambda run, reason: _measure_other(store, root, team, key, run, reason),
+    )
+    return stage_audit_measure.spawn(store, team, key, cfg, record, reach)
 
 
 def call(**kwargs: Any) -> RepoPass | None:
