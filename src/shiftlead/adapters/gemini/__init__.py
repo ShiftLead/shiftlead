@@ -343,8 +343,11 @@ class GeminiAdapter:
         name: str = "",
         start_context: str | None = None,
         model: str | None = None,
+        permission_prompts: str | None = None,
     ) -> LaunchSpec:
         prof = profiles_mod.get(profile or None)
+        # a flow stage's word from the record, in the profile's place (§4.3 `launch(permission_prompts=…)`, TD-2973)
+        prompts = permission_prompts or prof.permission_prompts
         adapter_id = resume or str(uuid.uuid4())
         # a resume names an id the tool finds by its project, so it launches from the record's directory
         argv = [self.binary, *(["--resume", resume] if resume else ["--session-id", adapter_id])]
@@ -353,7 +356,7 @@ class GeminiAdapter:
         argv += prof.extra_args
         if unattended:
             args = prof.unattended_args or YOLO
-            argv += args if prof.permission_prompts == "skip" else _without_yolo(args)
+            argv += args if prompts == "skip" else _without_yolo(args)
         layer = machine_reading()
         if layer["state"] in ("missing", "insecure", "unresolved"):
             # a session with no hooks never leaves its launch state (design §4.3 *A launch reads…*)

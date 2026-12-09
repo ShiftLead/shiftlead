@@ -127,4 +127,6 @@ def launch(
         prompt_from=made,
         unlisted=unlisted,
     )
-    return StageLaunch(x, str(audit["model"]), ("audits", flow3.key_of(audit["name"])), kind="audit")
+    return StageLaunch(
+        x, str(audit["model"]), ("audits", flow3.key_of(audit["name"])), kind="audit", prompts=flow3.prompts_of(audit)
+    )

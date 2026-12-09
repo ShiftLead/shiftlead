@@ -23,9 +23,11 @@ import shlex
 import sys
 import tempfile
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from sessionorc import logins as logins_mod
+from sessionorc import settings as settings_mod
 from sessionorc.adapters import (
     HANDOFF_TURNS,
     LaunchSpec,
@@ -237,19 +239,22 @@ class GrokAdapter:
         cwd: Path,
         name: str = "",
         model: str | None = None,
+        permission_prompts: str | None = None,
     ) -> LaunchSpec:
         """The binary by absolute path, refused in words where it is missing; `--session-id` with an id of
         ShiftLead's, or `--resume <id>` from the record's directory; `-m` for the profile's model;
         `--always-approve` on an unattended launch under `permission_prompts: skip` only, `asking_args` under
         `all`, refused where a Claude Code file the tool reads would set its mode or env (§4.3). `GROK_HOME` is the
         profile's `config_dir`, and the hook file is written into it first; `HOME` is the launch home, made or
-        refreshed here, at create and at resume, and a launch whose launch home cannot be made is refused."""
+        refreshed here, at create and at resume, and a launch whose launch home cannot be made is refused.
+        `permission_prompts`, a flow stage's word from the record, is read in the profile's place (TD-2973)."""
         prof = profiles_mod.get(profile or None)
+        prompts = permission_prompts or prof.permission_prompts
         if not prof.config_dir:
             raise ValueError(f"{NO_HOME} ({prof.name})")
         if not Path(self.binary).is_file():
             raise ValueError(f"Grok Build is not installed at {self.binary} — the person installs it: {INSTALL_LINE}")
-        if unattended and prof.permission_prompts == "all":
+        if unattended and prompts == "all":
             why = launch_home_mod.all_refusal(cwd, MANAGED_SETTINGS, prof.name, env_keys=ENV_KEYS)
             if why:
                 raise ValueError(why)
@@ -270,8 +275,8 @@ class GrokAdapter:
         argv += prof.extra_args
         if unattended:
             args = prof.unattended_args or ALWAYS_APPROVE
-            argv += args if prof.permission_prompts == "skip" else [a for a in args if a not in ALWAYS_APPROVE]
-            if prof.permission_prompts == "all":
+            argv += args if prompts == "skip" else [a for a in args if a not in ALWAYS_APPROVE]
+            if prompts == "all":
                 argv += self.asking_args
         env = {"GROK_HOME": str(home), "HOME": str(launch_home), **LAUNCH_ENV}
         # the prompt is typed at the composer by the host agent once `SessionStart` reports (§4.1, TD-339)
@@ -487,6 +492,7 @@ class GrokAdapter:
         mine = launch_home_mod.home_settings(PERSON_HOME)
         rules = [p for p, doc in mine if _has_rules(doc)]
         modes = [p for p, doc in mine if _has_mode(doc)]
+        flows = _flow_words() if logins_mod.switched() else None
         out: list[dict] = []
         for prof in profs.values():
             if prof.adapter != self.name:
@@ -508,12 +514,14 @@ class GrokAdapter:
                     f"the permissions rules in {' and '.join(map(str, rules))} do not reach {prof.name}: a Grok "
                     "launch runs in its launch home, which holds neither file"
                 )
-            if prof.permission_prompts == "ask" and modes:
+            # on a switched host a login holds no word: the teams' flows that list it say it (§4.2a, TD-2973)
+            words = {prof.permission_prompts} if flows is None else flows(self._login_key(prof.name))
+            if "ask" in words and modes:
                 notes.append(
                     f"the defaultMode in {' and '.join(map(str, modes))} does not reach {prof.name}: its mode is the "
                     "managed file's or a project's defaultMode, else its home's config.toml's, else the tool's default"
                 )
-            if prof.permission_prompts == "all":
+            if "all" in words:
                 why = launch_home_mod.file_refusal(MANAGED_SETTINGS, prof.name, env_keys=ENV_KEYS)
                 if why:
                     notes.append(f"every unattended launch is refused: {why}")
@@ -521,6 +529,11 @@ class GrokAdapter:
                 row["note"] = "; ".join(notes)
             out.append(row)
         return out
+
+    def _login_key(self, profile: str) -> str:
+        """The login key a switched host's profile is read under (`logins.profile_name`): its bare name, or the key
+        itself where two tools share the name."""
+        return profile if ":" in profile else logins_mod.key(self.name, profile)
 
     def setup_note(self) -> dict | None:
         """What the host agent tells the person once per key (§4.3 `launch`): None with no Grok profile; `key` None
@@ -546,6 +559,14 @@ class GrokAdapter:
 def _has_rules(doc: dict) -> bool:
     perms = doc.get("permissions")
     return isinstance(perms, dict) and any(perms.get(k) for k in ("allow", "deny", "ask"))
+
+
+def _flow_words() -> Callable[[str], set[str]]:
+    """A login key's `prompts` words from the teams' flows, read once a `doctor_profiles` (§4.3, TD-2973)."""
+    from shiftlead import stage_tick  # the stage pass's reading, imported at the call: an adapter loads early
+
+    doc = settings_mod.load()
+    return lambda login: stage_tick.login_prompts(login, doc)
 
 
 def _has_mode(doc: dict) -> bool:
