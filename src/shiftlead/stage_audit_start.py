@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from shiftlead import audit_globs, flow3, repoconfig, teams
+from shiftlead import audit_globs, coverage, flow3, repoconfig, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_audit import lease_ref
 from shiftlead.stage_start import StageLaunch, brief_for
@@ -38,11 +38,20 @@ def name_of(team: str, audit: Mapping[str, Any]) -> str:
 
 
 def told(
-    audit: Mapping[str, Any], *, team: str, base: str | None, came: str | None = None, read_from: str | None = None
+    audit: Mapping[str, Any],
+    *,
+    team: str,
+    base: str | None,
+    came: str | None = None,
+    read_from: str | None = None,
+    measured: Mapping[str, Any] | None = None,
 ) -> str:
     """How the run is taken and ended: the `{flow}` of its session's prompt. Its range is said as both commits and the
-    audit's `touching:` pathspecs (§4.9c *The run reads from `read_from` to its base*, TD-3037)."""
+    audit's `touching:` pathspecs (§4.9c *The run reads from `read_from` to its base*, TD-3037). Under `coverage:` the
+    figures the home measured, the result file's path and `--waive <file>` among the end's options (§4.9c *Coverage*,
+    TD-3040)."""
     cap = flow3.batch_of(audit)
+    cfg = coverage.config_of(audit)
     lines = [f"You hold one run of the audit **{audit['name']}** of team {team}, every {audit['every']}."]
     if cap is None:
         lines.append(
@@ -66,6 +75,8 @@ def told(
         lines.extend(_range(audit, base, read_from))
     if came:
         lines.append(f"It came back to you because the run's last session was {came}.")
+    if cfg is not None:
+        lines.extend(_coverage(cfg, measured))
     lines.append(
         f'A question goes to your team\'s tech lead: `ao msg --kind ask --team {team} "…"`. Nobody controls you.'
     )
@@ -85,12 +96,53 @@ def told(
             "least one, each filed in it; `<n>` is your filing pull request, still open, adding the file of each "
             "entry named and of no other, and each entry's cause and findings are as above."
         )
-    lines.append("- `nothing-found`: `--reason` says where you looked.")
+    if cfg is not None:
+        lines.append(
+            f"- `findings-filed … --waive <file>`: your waivers, one a line `<path>:<n>[-<m>] — <reason>`, each "
+            f"of uncovered changed lines alone, at most {cfg.waive_max} lines in all, listed under `Waived:` in the "
+            "filing pull request's body."
+        )
+        lines.append(
+            "- `nothing-found`: `--reason` says where you looked; refused with `--waive`, and refused while an "
+            "uncovered changed line is in no open entry's finding or a goal below has no open `coverage goal` entry."
+        )
+    else:
+        lines.append("- `nothing-found`: `--reason` says where you looked.")
     lines.append(
         "- `other`: a reason is given, and the home puts one plain line on the board naming the audit and the run; "
         "the last choice."
     )
     return "\n".join(lines)
+
+
+def _coverage(cfg: coverage.Config, measured: Mapping[str, Any] | None) -> list[str]:
+    """What a run under `coverage:` is told of its measure (§4.9c *Coverage*, TD-3040)."""
+    if not measured:
+        return ["The home measures this audit's coverage before its session starts, and its figures were not given."]
+    figures = measured.get("figures") or {}
+
+    def pct(v: Any) -> str:
+        return "no lines" if v is None else f"{v}%"
+
+    below = measured.get("below") or []
+    out = [
+        f"The home measured this run's coverage at its base: changed lines {pct(figures.get('changed'))}, whole "
+        f"{pct(figures.get('whole'))}; {measured.get('uncovered_lines', 0)} uncovered changed lines; "
+        f"{measured.get('ignored', 0)} files left out by `ignore:`, {measured.get('unlisted', 0)} by `unlisted: "
+        f"ignore`, {measured.get('unresolved', 0)} report names unresolved. The result, every uncovered changed line "
+        f"by file, is `{measured.get('result')}`.",
+        "Every uncovered changed line is in a finding's `<path>:<n>` or `<path>:<n>-<m>` (a bare path covers only a "
+        "file its tool's report did not list), of an entry you file or one open at the default branch's head, or "
+        f"in a waiver: at most {cfg.waive_max} lines waived, each a line only the live system reaches.",
+    ]
+    if below:
+        said = ", ".join(f"{b['where']} {b['figure']} {b['got']}% (goal {b['goal']}%)" for b in below)
+        out.append(
+            f"Goals below: {said}. Each needs an entry with `**Cause:** coverage goal`, Priority Medium, a "
+            "`**Findings:**` line per goal below, its `<where>` the tool's name (`coverage` for the list's goal): one "
+            "you file, or one open at the default branch's head with that tool's line."
+        )
+    return out
 
 
 def _range(audit: Mapping[str, Any], base: str, read_from: str | None) -> list[str]:
@@ -124,6 +176,7 @@ def launch(
     base: str | None = None,
     came: str | None = None,
     read_from: str | None = None,
+    measured: Mapping[str, Any] | None = None,
     place: str = "package",
     flow_dir: Path | None = None,
     files: teams.Files | None = None,
@@ -142,7 +195,7 @@ def launch(
     line = next((m for m in team.members if m.role == role.name), None)
     person, unlisted = teams._person(org, team.repo, role, here, where)
     under = repoconfig.UnderFlow(
-        told(audit, team=team.name, base=base, came=came, read_from=read_from),
+        told(audit, team=team.name, base=base, came=came, read_from=read_from, measured=measured),
         brief=brief_for(audit, place, flow_dir, read),
     )
     try:

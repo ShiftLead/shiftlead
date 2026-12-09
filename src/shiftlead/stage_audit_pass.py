@@ -45,7 +45,7 @@ from typing import Any
 
 from sessionorc import gitinfo
 from sessionorc.models import Session
-from shiftlead import audit_globs, flow3, stage_audit
+from shiftlead import audit_globs, coverage, flow3, stage_audit
 from shiftlead.stage_audit import AuditAct, AuditReading
 from shiftlead.stage_make import CREATE_MOVED, MOVED, Made
 from shiftlead.stage_read import holder_on
@@ -81,7 +81,9 @@ class AuditReach:
     read); `pr_state(n)` a pull request's state on the forge, `MERGED`, `CLOSED` or `OPEN` (None: not read); `older(a,
     b)` whether `a` is an ancestor of `b` (None: not read). `gate`, `land` and `reread` are the repo's merge gate, its
     merge and a pull request's open head (`stage_merge`'s), with which an accepted filing pull request is merged
-    (`land_filing`, TD-3038). Each left out reads nothing."""
+    (`land_filing`, TD-3038). `measure(team, key, audit, record)` begins the measure of a run under `coverage:` in a
+    thread of its own, and `other(team, key, run, reason)` ends a run `other` before any session, with the home's board
+    line (§4.9c *Coverage*, TD-3040). Each left out reads nothing."""
 
     start: Callable[..., str | None]
     claim: Callable[[str, str], str | None]
@@ -95,6 +97,8 @@ class AuditReach:
     gate: Callable[[int, str], Mapping[str, Any] | None] | None = None
     land: Callable[[int, str], str | None] | None = None
     reread: Callable[[int], str | None] | None = None
+    measure: Callable[[str, str, Mapping[str, Any], Mapping[str, Any]], Any] | None = None
+    other: Callable[[str, str, Mapping[str, Any], str], Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,7 @@ class AuditFacts:
     docs: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     may_start: bool = False
     limits: Mapping[str, Limits] = field(default_factory=dict)
+    agent_start: str = ""  # the host agent's own start, which a measure's `measure_by` names (TD-3040)
 
 
 @dataclass(frozen=True)
@@ -227,6 +232,7 @@ def reading_on(
     f: AuditFacts,
     reach: AuditReach,
     touching: Sequence[str] | None = None,
+    audit: Mapping[str, Any] | None = None,
 ) -> AuditReading | None:
     """The audit's `AuditReading`. None: its holder's node was not read. The count is read only where it can decide a
     start: a `merged-pull-requests` clock, and a run with a base and no holder; with `touching`, only the merges that
@@ -241,7 +247,15 @@ def reading_on(
     count = None
     if run and not run.get("holder") and every is not None and every.unit == "merged-pull-requests" and run.get("base"):
         count = reach.merged_since(str(run["base"]), touching_of(touching))
-    return AuditReading(holder=holder, merged_since=count, may_start=may_start)
+    cfg = coverage.config_of(audit)
+    return AuditReading(
+        holder=holder,
+        merged_since=count,
+        may_start=may_start,
+        measures=cfg is not None,
+        agent_start=f.agent_start,
+        measure_bound=float(cfg.timeout) if cfg is not None else 0.0,
+    )
 
 
 def touching_of(raw: Any) -> list[str] | None:
@@ -392,7 +406,9 @@ def _offer(
     written only where its record still has the content `run` the act read (or is absent, as then) and the reach's
     second look finds nothing moved; else nothing is written and the session is named, with `moved`, for the caller
     to end. A session whose claim or record could not be written is named for the caller to end; the next pass offers
-    afresh. `prior` is the audit's record a start read, whose `read_from` and `handed` the new run carries."""
+    afresh. `prior` is the audit's record a start read, whose `read_from` and `handed` the new run carries. A measured
+    run's session (`start-session`, TD-3040) is offered as an offer again is, its base the measure's, and told its
+    figures."""
     fresh = run is None or act.name == "start"
     if fresh:
         base = r.head()
@@ -403,8 +419,11 @@ def _offer(
         base = str(run.get("base") or "") or None
         read_from = stage_audit.read_from_of(run) or (_read_from(store, team, key, run, base, r) if base else None)
     came = CAME.get(act.case) if act.name == "offer-again" else None
+    measured = (run or {}).get("coverage") if not fresh else None
     try:
-        holder = r.start(team, key, base, came, freed=freed, read_from=read_from)
+        holder = r.start(
+            team, key, base, came, freed=freed, read_from=read_from, **({"measured": measured} if measured else {})
+        )
     except NoRoom as e:  # held for room: nothing written (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
     except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
@@ -433,6 +452,51 @@ def _offer(
     return Made(True)
 
 
+def _queue(
+    store: StageStore,
+    team: str,
+    key: str,
+    run: Mapping[str, Any] | None,
+    act: AuditAct,
+    f: AuditFacts,
+    reach: AuditReach,
+    audit: Mapping[str, Any] | None,
+) -> Made:
+    """A start under `coverage:`, or a measure begun again (§4.9c *The home measures before the session starts*,
+    TD-3040): the record written `measure: queued` at main's head with no holder, under the lock the caller holds, then
+    the measure begun in a thread of its own. A measure begun again tells nobody and keeps the run's `read_from`."""
+    if reach.measure is None or audit is None:
+        return Made(False, "no measure can be begun on this host")
+    base = reach.head()
+    if not base:
+        return Made(False, "the default branch's head could not be read")
+    if act.name == "measure-again":
+        read_from = stage_audit.read_from_of(run) or _read_from(store, team, key, run, base, reach)
+    else:
+        read_from = _read_from(store, team, key, run, base, reach)
+    record = stage_audit.queued(base, f.now, f.agent_start, read_from=read_from, prior=run)
+    store.put_audit(team, key, record)
+    try:
+        reach.measure(team, key, audit, record)
+    except Exception as e:  # noqa: BLE001 — a queued measure no thread took is begun again past its bound
+        log.exception("the measure of audit %s/%s could not be begun", team, key)
+        return Made(True, f"the measure could not be begun: {e}")
+    return Made(True)
+
+
+def _stale(team: str, key: str, run: Mapping[str, Any], reach: AuditReach, s: AuditReading) -> Made:
+    """A running measure past its tools' timeouts and ten minutes from its slot's take ends as a tool that outlasts
+    its timeout does: `other`, with the home's board line (TD-3040)."""
+    if reach.other is None:
+        return Made(False, "no board line can be written on this host")
+    mins = int((s.measure_bound + stage_audit.STALE_PAST.total_seconds()) // 60)
+    try:
+        reach.other(team, key, run, f"its measure outlasted its tools' timeouts, running {mins} minutes")
+    except Exception as e:  # noqa: BLE001 — the next pass tries again
+        return Made(False, f"the run could not be ended: {e}")
+    return Made(True)
+
+
 def make(
     store: StageStore,
     team: str,
@@ -444,6 +508,7 @@ def make(
     reach: AuditReach,
     *,
     was: str = "",
+    audit: Mapping[str, Any] | None = None,
 ) -> Made:
     """Write `act` on the audit `key` of `team`, if a fresh read under the lock still chooses it and names the holder
     `was` that `s` read. The old holder, ended or live, is ended before anything starts, as `stage_make.make` ends a
@@ -472,7 +537,11 @@ def make(
         if act.name == "rest":
             store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now))
             return Made(True)
-        if act.name not in ("start", "offer-again"):
+        if act.name in ("measure", "measure-again"):
+            return _queue(store, team, key, run, act, f, reach, audit)
+        if act.name == "measure-stale":
+            return _stale(team, key, run or {}, reach, s)
+        if act.name not in ("start", "offer-again", "start-session"):
             return Made(False, f"{act.name} is no audit's act")
         was = deepcopy(run)
     # the lock is let go while the session is created (§4.9c act 5)
@@ -510,7 +579,7 @@ def step(
             run = back
     except (StateError, ValueError):  # the record stands as read; the next pass tries again
         log.exception("the handed pull requests of audit %s/%s could not be written", team, key)
-    s = reading_on(team, key, run, every, f, reach, touching_of(audit.get("touching")))
+    s = reading_on(team, key, run, every, f, reach, touching_of(audit.get("touching")), audit)
     if s is None or every is None:
         return AuditStep(team, key, read=s is not None)
     if not counted or room is not None:
@@ -519,7 +588,7 @@ def step(
     if act is None:  # with no room counted, whether it would have started is unread: no wait it holds is settled
         return AuditStep(team, key, read=counted)
     try:
-        made = make(store, team, key, every, act, s, f, reach, was=str((run or {}).get("holder") or ""))
+        made = make(store, team, key, every, act, s, f, reach, was=str((run or {}).get("holder") or ""), audit=audit)
     except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
         log.info(
             "the audit act %s %s on %s/%s found the state branch moved; chosen again", act.name, act.case, team, key
@@ -532,7 +601,7 @@ def step(
         log.info(
             "the audit act %s %s on %s/%s found the state branch moved; chosen again", act.name, act.case, team, key
         )
-    if room is not None and act.name == "start" and (made.made or made.room is not None):
+    if room is not None and act.name in ("start", "start-session") and (made.made or made.room is not None):
         room.take_audit()  # a start held for room keeps its place; an offer again's holder is counted already
     if not made.end:
         return AuditStep(team, key, act=act, made=made)

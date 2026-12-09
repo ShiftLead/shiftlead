@@ -1,0 +1,289 @@
+"""The home measures an audit's coverage before its session starts (design §4.9c *Coverage finds the changed lines no
+test runs*, TD-3040).
+
+At the start act under `coverage:` the run record is written with its base, `measure: queued`, `measure_by` (the host
+agent's own start, `AGENT_START`) and no holder (`stage_audit.queued`), and `measure` runs in a thread of its own: it
+waits for a suite slot as the home's runs do (§6 *Suites at once*, agent-cadence's `suite_slot.take`), writes `measure:
+running` and `slot_at` once it holds one, checks the repo out detached at the base in its own tree
+(`~/.shiftlead/audits/<team>/<audit>/tree`), runs each tool's `run` there with `SHIFTLEAD_COVERAGE_REPORT` naming the
+file it writes, parses and resolves the reports (`coverage`), frees the slot, writes the result beside the tree
+(`coverage.json`) and `measure: done` with the figures on the record. The next pass starts the session, told the
+figures and the result's path.
+
+A tool that cannot answer (its command fails or outlasts its timeout, its report does not parse or lists no lines,
+none of its names resolves, a file two tools match, a changed file no tool takes while `unlisted` is `ask`) ends the
+run `other` before any session starts, with the home's one board line (`stage_audit_end.other_line`). Every write
+first reads the record again and writes only where it is still this measure (`stage_audit.same_measure`): one begun
+again meanwhile is the newer measure's.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import json
+import logging
+import os
+import signal
+import subprocess
+import threading
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from sessionorc import paths
+from shiftlead import coverage as cov
+from shiftlead import stage_audit
+from shiftlead.stagerecord import StageStore
+
+log = logging.getLogger(__name__)
+AGENT_START = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")  # this host agent's own start: a measure's `measure_by`
+RESULT = "coverage.json"
+GIT_TIMEOUT = 120.0
+
+
+def place(team: str, key: str, home: Path | None = None) -> Path:
+    """The audit's own directory on the home, `~/.shiftlead/audits/<team>/<audit>`: its tree and its result."""
+    return (home or paths.home()) / "audits" / team / key
+
+
+@dataclass(frozen=True)
+class MeasureReach:
+    """How a measure reaches the world. `take_slot(what)` waits for a suite slot and returns it (an object with
+    `release()`), or None for a run uncounted; `files_at(base)` the repo's files at the base; `diff(a, b)` `git diff
+    -U0 a b`; `checkout(tree, base)` the tree detached at the base; `run_tool(tool, tree, report)` runs a tool, raising
+    `coverage.Unanswered` where its command fails or outlasts its timeout; `other(run, reason)` ends the run `other`
+    with the home's board line (where the record is still `run`'s measure)."""
+
+    take_slot: Callable[[str], Any]
+    files_at: Callable[[str], list[str]]
+    diff: Callable[[str, str], str]
+    checkout: Callable[[Path, str], None]
+    run_tool: Callable[[cov.Tool, Path, Path], None]
+    other: Callable[[Mapping[str, Any], str], Any]
+
+
+def measure(
+    store: StageStore,
+    team: str,
+    key: str,
+    cfg: cov.Config,
+    record: Mapping[str, Any],
+    r: MeasureReach,
+    *,
+    home: Path | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> dict[str, Any] | None:
+    """Measure the run `record` names and write how it went; returns the record as written, or None where the record
+    had moved on (another measure's, or the run already ended)."""
+    slot = r.take_slot(f"audit {team}/{key}")
+    try:
+        with store.locked():
+            cur = store.audit(team, key)
+            if not stage_audit.same_measure(cur, record) or (cur or {}).get("measure") != "queued":
+                return None
+            running = stage_audit.measure_running(cur or {}, now())
+            store.put_audit(team, key, running)
+        try:
+            got = _measure(cfg, running, place(team, key, home), r)
+        except cov.Unanswered as e:
+            r.other(running, str(e))
+            return None
+        except Exception as e:  # noqa: BLE001 — a measure that breaks is the run's `other`, never the thread's crash
+            log.exception("the measure of audit %s/%s failed", team, key)
+            r.other(running, f"the measure failed: {e}")
+            return None
+    finally:
+        if slot is not None:
+            slot.release()
+    with store.locked():
+        cur = store.audit(team, key)
+        if not stage_audit.same_measure(cur, running) or (cur or {}).get("measure") != "running":
+            return None
+        done = stage_audit.measure_done(cur or {}, got)
+        store.put_audit(team, key, done)
+    return done
+
+
+def _measure(cfg: cov.Config, run: Mapping[str, Any], at: Path, r: MeasureReach) -> dict[str, Any]:
+    """The figures of `run`'s range, the result written beside the tree; raises `coverage.Unanswered`."""
+    base = str(run["base"])
+    read_from = str(run.get("read_from") or base)
+    files = r.files_at(base)
+    changed = cov.changed_lines(r.diff(read_from, base))
+    known = set(files)
+    changed = {p: v for p, v in changed.items() if p in known}
+    assigned = cov.assign(cfg, files, changed)
+    tree = at / "tree"
+    at.mkdir(parents=True, exist_ok=True)
+    r.checkout(tree, base)
+    reports: dict[str, dict[str, cov.Lines]] = {}
+    unresolved = 0
+    for tool in cfg.tools:
+        mine = assigned.by_tool.get(tool.name) or ()
+        if not mine:
+            continue  # a tool that matches no measured file is not run
+        out = at / f"{tool.name}.report"
+        out.unlink(missing_ok=True)
+        r.run_tool(tool, tree, out)
+        try:
+            text = out.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            raise cov.Unanswered(f"{tool.name} wrote no report at ${cov.REPORT_ENV}") from None
+        try:
+            if tool.format == "cobertura":
+                roots, names = cov.cobertura(text)
+            else:
+                roots, names = None, cov.lcov(text)
+        except ValueError as e:
+            raise cov.Unanswered(f"{tool.name}'s {tool.format} report does not parse: {e}") from None
+        if not any(names.values()):
+            raise cov.Unanswered(f"{tool.name}'s report lists no lines")
+        resolved, stray = cov.resolve(names, str(tree), mine, roots)
+        if not resolved:
+            raise cov.Unanswered(
+                f"none of {tool.name}'s report's file names resolves to a measured file (the first: {stray[0]})"
+            )
+        unresolved += len(stray)
+        reports[tool.name] = resolved
+    result = cov.measured(cfg, assigned, reports, changed)
+    result.update({"unresolved": unresolved, "base": base, "read_from": read_from})
+    path = at / RESULT
+    path.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return {
+        "figures": result["figures"],
+        "tools": result["tools"],
+        "below": result["below"],
+        "uncovered_lines": sum(len(v) for v in result["uncovered"].values()),
+        "ignored": result["ignored"],
+        "unlisted": result["unlisted"],
+        "unresolved": unresolved,
+        "result": str(path),
+    }
+
+
+def result_of(run: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The result file a run's measure wrote, read; None where it has none or it cannot be read."""
+    where = ((run or {}).get("coverage") or {}).get("result")
+    if not where:
+        return None
+    try:
+        got = json.loads(Path(str(where)).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return got if isinstance(got, dict) else None
+
+
+# the world, as the home reaches it
+
+
+def _git(root: Path | str, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False
+    )
+
+
+def files_at(root: Path | str) -> Callable[[str], list[str]]:
+    def read(base: str) -> list[str]:
+        cp = _git(root, "ls-tree", "-r", "--name-only", base)
+        if cp.returncode != 0:
+            raise cov.Unanswered(f"the files at {base[:12]} could not be read")
+        return [line for line in cp.stdout.splitlines() if line]
+
+    return read
+
+
+def diff(root: Path | str) -> Callable[[str, str], str]:
+    def read(a: str, b: str) -> str:
+        if a == b:
+            return ""
+        cp = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", a, b)
+        if cp.returncode != 0:
+            raise cov.Unanswered(f"the diff {a[:12]}..{b[:12]} could not be read")
+        return cp.stdout
+
+    return read
+
+
+def checkout(root: Path | str) -> Callable[[Path, str], None]:
+    """The measuring tree, a worktree of the home's checkout detached at the base; one already there is moved to it
+    and its tracked files put back, its ignored ones (a tool's own environment) kept."""
+
+    def check(tree: Path, base: str) -> None:
+        if (tree / ".git").exists():
+            cp = _git(tree, "checkout", "-q", "--force", "--detach", base)
+            if cp.returncode == 0:
+                _git(tree, "clean", "-fdq")
+                return
+            _git(root, "worktree", "remove", "--force", str(tree))
+        _git(root, "worktree", "prune")
+        cp = _git(root, "worktree", "add", "-q", "--force", "--detach", str(tree), base)
+        if cp.returncode != 0:
+            raise cov.Unanswered(f"the measuring tree could not be checked out at {base[:12]}: {cp.stderr.strip()}")
+
+    return check
+
+
+def run_tool(tool: cov.Tool, tree: Path, report: Path) -> None:
+    """A tool's `run` in the tree, in a process group of its own, `SHIFTLEAD_COVERAGE_REPORT` naming its report;
+    past its timeout the group is killed."""
+    env = {**os.environ, cov.REPORT_ENV: str(report)}
+    env.pop("SHIFTLEAD_SESSION", None)
+    with subprocess.Popen(
+        tool.run,
+        shell=True,
+        cwd=tree,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    ) as p:
+        try:
+            _, err = p.communicate(timeout=tool.timeout)
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(OSError):
+                os.killpg(p.pid, signal.SIGKILL)
+            p.communicate()
+            raise cov.Unanswered(f"{tool.name} outlasted its timeout of {tool.timeout // 60} minutes") from None
+    if p.returncode != 0:
+        said = ((err or "").strip().splitlines() or ["no output"])[-1][:200]
+        raise cov.Unanswered(f"{tool.name}'s command failed (exit {p.returncode}: {said})")
+
+
+def slot_taker(root: Path | str) -> Callable[[str], Any]:
+    """A suite slot taken as the home's runs take one: agent-cadence's `suite_slot.take`, from the repo's pinned tree.
+    Where it cannot be loaded the measure runs uncounted, as a run with no slot directory does."""
+
+    def take(what: str) -> Any:
+        try:
+            from sessionorc import agent_cadence as launcher
+
+            pin = launcher.read_pin(str(root))
+            if pin is None:
+                return None
+            script = Path(launcher.ensure_tree(*pin)) / "files" / "scripts" / "suite_slot.py"
+            spec = importlib.util.spec_from_file_location("_cadence_suite_slot", script)
+            if spec is None or spec.loader is None:
+                return None
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod.take(what, repo=Path(root).name, sid="", say=log.info)
+        except Exception:  # noqa: BLE001 — an uncounted measure, said once in the log
+            log.exception("no suite slot could be taken for %s: it runs uncounted", what)
+            return None
+
+    return take
+
+
+def spawn(
+    store: StageStore, team: str, key: str, cfg: cov.Config, record: Mapping[str, Any], r: MeasureReach
+) -> threading.Thread:
+    """The measure in a thread of its own, so the pass goes on."""
+    t = threading.Thread(
+        target=measure, args=(store, team, key, cfg, dict(record), r), name=f"measure-{team}-{key}", daemon=True
+    )
+    t.start()
+    return t

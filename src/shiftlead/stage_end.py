@@ -638,6 +638,7 @@ def call(
     blocking: int | None = None,
     leased: bool = False,
     filing: int | None = None,
+    waive: str | None = None,
 ) -> dict:
     """The `stage_end` RPC's body, in a thread of the host agent: a refusal is `{refused: <the fact>}`. `seen` is a
     node session's worktree as its node read it; `root` is then the home's checkout of that repo. `tid` is the entry the
@@ -647,7 +648,8 @@ def call(
     rows carry none. `findings` and `blocking` are a review's counts (§4.9c *A review counts its findings*), checked
     here before any route, so an entry's, a job's and an audit's call refuse them alike. `leased`: the caller holds a
     live lease on `tid`, as the host agent read its claims (`_lease_holder`'s reading), for *run it again* (§4.9c act
-    5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038)."""
+    5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038), `waive`
+    the text of its `--waive <file>` (§4.9c *Coverage*, TD-3040)."""
 
     store = StageStore(root)
     try:
@@ -668,6 +670,7 @@ def call(
                 blocking,
                 leased,
                 filing,
+                waive,
             )
     except StateMoved as e:
         return {"refused": f"{e}: run `ao stage end` again"}
@@ -687,6 +690,136 @@ def _audit_cap(store: StageStore, team: str, key: str) -> int | None:
         return stage_audit_filing.cap_of(repoconfig.parse_yaml(text), key)
     except yaml.YAMLError:
         return None
+
+
+def _audit_coverage(store: StageStore, team: str, key: str) -> tuple[bool, int]:
+    """Whether `team`'s audit `key` has `coverage:` in the team's flow on the state branch, and its `waive-max`
+    (TD-3040)."""
+    from shiftlead import coverage as cov
+
+    text = store.flow(team)
+    try:
+        doc = repoconfig.parse_yaml(text) if text is not None else None
+    except yaml.YAMLError:
+        return False, 0
+    for a in (doc or {}).get("audits") or []:
+        if isinstance(a, Mapping) and flow3.key_of(a.get("name")) == key:
+            got = cov.config_of(a)
+            return (got is not None, got.waive_max if got is not None else 0)
+    return False, 0
+
+
+def _findings_of(text: str | None) -> tuple[list[str], list[str]]:
+    """An entry's findings' `<where>`s, and those of a `coverage goal` entry of Priority Medium."""
+    from shiftlead import stage_audit_filing as sf
+
+    if not text:
+        return [], []
+    wheres = []
+    for line in sf.section(text, "Findings") or []:
+        if m := sf.FINDING.fullmatch(line.strip()):
+            wheres.append(m.group("where"))
+    cause = " ".join((sf.section(text, "Cause") or [""])[0].split())
+    medium = re.search(r"^\*\*Priority:\*\*\s*Medium\b", text, re.MULTILINE) is not None
+    return wheres, (wheres if cause == "coverage goal" and medium else [])
+
+
+def _open_entries(root: str, ledger_dir: str) -> list[str]:
+    """The text of each entry open at the default branch's head, as the home's checkout last fetched it: its file
+    under the ledger's directory, not `archive/`."""
+    branch = board.default_branch(Path(root))
+    ref = f"refs/remotes/origin/{branch}"
+    try:
+        cp = subprocess.run(
+            ["git", "-C", root, "ls-tree", "--name-only", ref, f"{ledger_dir}/"],
+            capture_output=True,
+            text=True,
+            timeout=GIT_TIMEOUT,
+            check=False,
+        )
+        names = [n for n in cp.stdout.splitlines() if re.fullmatch(r".*/TD-[1-9]\d*\.md", n)]
+        if cp.returncode != 0 or not names:
+            return []
+        got = subprocess.run(
+            ["git", "-C", root, "cat-file", "--batch"],
+            input="".join(f"{ref}:{n}\n" for n in names),
+            capture_output=True,
+            text=True,
+            timeout=GIT_TIMEOUT,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        raise Refused("the ledger at the default branch's head could not be read: try again") from None
+    out, rest = [], got.stdout
+    while rest:
+        head, _, rest = rest.partition("\n")
+        parts = head.split()
+        if len(parts) < 3 or not parts[2].isdigit():
+            break
+        size = int(parts[2])
+        out.append(rest[:size])
+        rest = rest[size + 1 :]
+    return out
+
+
+def _read_findings(
+    facts: Facts,
+    root: str,
+    store: StageStore,
+    named: list[str] | tuple[str, ...] | Any,
+    filing: int | None,
+    head: str | None,
+) -> tuple[list[str], set[str], str | None]:
+    """What the coverage check reads (§4.9c *Coverage*, TD-3040): the findings' `<where>`s of the entries the run
+    names (at its filing pull request's head), of those open at the default branch's head, and of those a `filing`
+    job's pull request adds; the tools a `coverage goal` entry of Priority Medium names; the filing pull request's
+    body."""
+    from shiftlead import stage_audit_filing as sf
+
+    ledger_dir = Records.of(root).ledger
+    texts: list[str | None] = []
+    if head:
+        texts += [facts.text_at(f"{ledger_dir}/{tid}.md", head) for tid in named]
+    texts += _open_entries(root, ledger_dir)
+    for job in store.jobs().values():
+        if job.get("kind") != "filing" or job.get("closed_at"):
+            continue
+        try:
+            number = int(str(job.get("object") or ""))
+        except ValueError:
+            continue
+        pr = facts.pull_request(None, number)
+        if pr is None or pr.state != "OPEN":
+            continue
+        for tid in sf.added_entries(pr.files, ledger_dir, lambda f, b=pr.base: facts.text_at(f, b) is not None):
+            texts.append(facts.text_at(f"{ledger_dir}/{tid}.md", pr.head))
+    wheres: list[str] = []
+    goals: set[str] = set()
+    for t in texts:
+        w, g = _findings_of(t)
+        wheres += w
+        goals.update(g)
+    body = None
+    if filing is not None and isinstance(facts, ForgeFacts):
+        body = str(json.loads(facts._gh("pr", "view", str(filing), "--json", "body")).get("body") or "")
+    return wheres, goals, body
+
+
+def _line_open(root: str) -> Callable[[str], bool | None]:
+    """Whether the home's board line is still open, read on the board against origin (None: not read)."""
+
+    def is_open(line: str) -> bool | None:
+        from shiftlead.stage_job_tick import lines_open
+
+        got = lines_open(workorders.read_boards(root))
+        return None if got is None else line in got
+
+    return is_open
+
+
+def _close_line(root: str) -> Callable[[str, str], Any]:
+    """Close the home's board line, as a Done of it (§4.4's write-back)."""
+    return lambda line, why: board.write_back(root, None, "", "done", key=f"{workorders.PREFIX}{line}", why=why)
 
 
 def _check_filing(
@@ -747,6 +880,7 @@ def _call(
     blocking: int | None,
     leased: bool = False,
     filing: int | None = None,
+    waive: str | None = None,
 ) -> dict:
     from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
 
@@ -767,7 +901,16 @@ def _call(
             check_filing=lambda named, n, run, cap: _check_filing(
                 ForgeFacts(directory) if seen is None else NodeFacts(root, seen), root, named, n, run, cap
             ),
+            waive=waive,
+            coverage_of=lambda owner, key: _audit_coverage(store, owner, key),
+            read_findings=lambda named, n, head: _read_findings(
+                ForgeFacts(directory) if seen is None else NodeFacts(root, seen), root, store, named, n, head
+            ),
+            line_open=_line_open(root),
+            close_line=_close_line(root),
         )
+    if waive is not None:
+        return {"refused": "`--waive` is an audit's, under `coverage:`"}
     if filing is not None:
         return {"refused": "`--filing` is an audit's, ended with `findings-filed`"}
     text = store.flow(team) if team else None

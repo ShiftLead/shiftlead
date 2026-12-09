@@ -92,3 +92,21 @@ def test_a_batched_audit_groups_by_cause_and_ends_with_its_filing_pull_request(w
     del doc["audits"][0]["batch"]
     plain = made(world, doc=doc, base="c" * 40).launch.prompt
     assert "file each problem you find as an entry of its own (its id" in plain and "--filing" not in plain
+
+
+def test_told_under_coverage_names_the_figures_the_result_and_waive():
+    tool = {"name": "pytest", "paths": ["src/**"], "run": "make cov", "format": "cobertura"}
+    audit = {"name": "Tests", "every": "1 days", "batch": {"by": "cause", "max": 5}}
+    audit["coverage"] = {"tools": [tool], "waive-max": 3}
+    measured = {
+        "figures": {"changed": 50.0, "whole": 80.0},
+        "uncovered_lines": 4,
+        "result": "/home/x/.shiftlead/audits/core/tests/coverage.json",
+        "below": [{"where": "coverage", "figure": "changed", "got": 50.0, "goal": 70.0}],
+    }
+    text = stage_audit_start.told(audit, team="core", base="b" * 40, read_from="a" * 40, measured=measured)
+    assert "changed lines 50.0%" in text and "whole 80.0%" in text
+    assert "/home/x/.shiftlead/audits/core/tests/coverage.json" in text
+    assert "--waive <file>" in text and "at most 3 lines" in text and "refused with `--waive`" in text
+    assert "coverage goal" in text
+    assert "--waive" not in stage_audit_start.told({**audit, "coverage": None}, team="core", base="b" * 40)

@@ -481,6 +481,8 @@ def cannot_pick(
         return f"cannot run here: {row['problems'][0]}"
     node = str(entry.get("host") or here)
     if node != here:
+        if measured := flow3.coverage_on_node(row.get("doc"), team, node):
+            return f"not followable: {measured}"
         if row["place"] == "own":
             return f"not followable: an org flow, and {team} runs on {node} — define it in the repo"
         if row["place"] == "repo":
