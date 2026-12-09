@@ -253,13 +253,15 @@ def keep_alive(
     One elsewhere, not this uid's, or whose `owner.json` names another record or home is left alone. Returns
     the ids past `SWEEP_TOUCH_FILES`, each logged *large scratch* by the caller. `tally` (a `diskbook.Tally`)
     lists each directory touched and takes its size where the walk reached the end, and, where its `seat` is a
-    dict, each record's count of inodes (`seat_count`), which the seat budget reads (TD-2133)."""
+    dict, each record's count of inodes (`seat_count`), which the seat budget reads (TD-2133), with the pool's
+    inode count (`f_files`, read once a call; 0 where `statvfs` fails) as its `pool` (`SEAT_SHARE`, TD-3010)."""
     try:
         p = ensure_parent(root)
     except (ScratchError, OSError):
         if tally is not None:
             tally.seat = None  # no seat walked under this root: the pass moves no spell (TD-2133)
         return []
+    pool = pool_files(p)
     large: list[str] = []
     for record, given in records.items():
         path = Path(given)
@@ -272,7 +274,7 @@ def keep_alive(
                 path.mkdir(mode=0o700)
                 write_owner(path, record, home)
                 if tally is not None and tally.seat is not None:
-                    tally.seat[record] = {"inodes": 0, "largest": [], "cut": False}
+                    tally.seat[record] = {"inodes": 0, "largest": [], "cut": False, "pool": pool}
                 continue
             if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
                 _skipped(tally, record)
@@ -292,7 +294,7 @@ def keep_alive(
         if cut:
             large.append(record)
         if tally is not None and tally.seat is not None:  # §4.6 *A seat is told instead* (TD-2133)
-            tally.seat[record] = seat_count(inodes, cut)
+            tally.seat[record] = seat_count(inodes, cut, pool)
         if tally is not None:
             if size:
                 tally.measure(path, size[0] + st.st_size)  # the directory's own entry too, as `size_of` counts
@@ -313,6 +315,20 @@ def _skipped(tally: Any, record: str) -> None:
 SEAT_BUDGET = 250_000  # inodes a live seat's scratch may hold; over it on two hourly passes running, a spell starts
 SEAT_BUDGET_CLEAR = 200_000  # under it (a walk not cut short) the spell ends
 SEAT_LARGEST = 3  # the largest entries a spell, and its note, names
+SEAT_SHARE = 3  # a count over the budget and over 1/SEAT_SHARE of the pool's inodes opens a spell at once (TD-3010)
+
+
+def pool_files(path: str | Path) -> int:
+    """The inodes the file system under `path` holds (`f_files`), 0 where `statvfs` fails or knows no count."""
+    try:
+        return max(0, int(os.statvfs(path).f_files))
+    except (OSError, ValueError, OverflowError):
+        return 0
+
+
+def over_share(count: int, pool: int) -> bool:
+    """More than a third of a known pool (§4.6 *A seat is told instead*, TD-3010); never where `pool` is 0."""
+    return pool > 0 and count * SEAT_SHARE > pool
 
 
 def _count(v: Any) -> int:
@@ -323,14 +339,16 @@ def _count(v: Any) -> int:
         return 0
 
 
-def seat_count(inodes: dict[str, int], cut: bool) -> dict[str, Any]:
+def seat_count(inodes: dict[str, int], cut: bool, pool: int = 0) -> dict[str, Any]:
     """One seat's reading for `tally.seat`: its total inodes, its `SEAT_LARGEST` largest entries directly under the
-    scratch (`{"name", "inodes"}`, largest first, then by name) and whether the walk was cut short."""
+    scratch (`{"name", "inodes"}`, largest first, then by name), whether the walk was cut short, and the inodes its
+    pool holds (`pool`, 0 where unknown; TD-3010)."""
     top = sorted(inodes.items(), key=lambda kv: (-kv[1], kv[0]))[:SEAT_LARGEST]
     return {
         "inodes": sum(inodes.values()),
         "largest": [{"name": n, "inodes": c} for n, c in top],
         "cut": bool(cut),
+        "pool": _count(pool),
     }
 
 
@@ -341,7 +359,9 @@ def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -
     `SEAT_BUDGET` adds one to the record's run of passes over, and the second running opens the spell (`since`); an
     open spell ends under `SEAT_BUDGET_CLEAR` from a walk that reached the end. A cut walk counts what it saw, a
     lower bound: over the budget it counts, and otherwise it changes nothing, so it can start a spell and never end
-    one. A reading under the budget with no spell open ends the run."""
+    one. A reading under the budget with no spell open ends the run. A count over the budget that is also over a third
+    of its reading's `pool` (`SEAT_SHARE`, TD-3010) opens the spell on this pass, marked `share` with that `pool`,
+    which the spell keeps while it is open; a spell opened by two readings never gains them."""
     out: dict[str, dict[str, Any]] = {}
     for record, got in seats.items():
         was = old.get(record) if isinstance(old.get(record), dict) else {}
@@ -354,9 +374,15 @@ def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -
         count = _count(got.get("inodes"))
         cut = bool(got.get("cut"))
         since = was.get("since") if isinstance(was.get("since"), str) else None
+        share = bool(was.get("share")) if since else False
+        pool = _count(was.get("pool")) if share else 0
         if count > SEAT_BUDGET:
             passes = _count(was.get("passes")) + 1
-            since = since or (now if passes >= 2 else None)
+            if not since:
+                if over_share(count, _count(got.get("pool"))):
+                    since, share, pool = now, True, _count(got.get("pool"))
+                elif passes >= 2:
+                    since = now
         elif since:
             if count < SEAT_BUDGET_CLEAR and not cut:
                 continue
@@ -369,6 +395,8 @@ def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -
         one: dict[str, Any] = {"passes": passes, "inodes": count, "largest": list(got.get("largest") or [])}
         if since:
             one["since"] = since
+        if share:
+            one["share"], one["pool"] = True, pool
         out[record] = one
     return out
 
@@ -387,6 +415,8 @@ def seats_over(spells: dict[str, Any]) -> list[dict[str, Any]]:
                     "largest": [x for x in one.get("largest") or [] if isinstance(x, dict)],
                 }
             )
+            if one.get("share"):
+                out[-1].update(share=True, pool=_count(one.get("pool")))
     return out
 
 
@@ -399,6 +429,12 @@ def seat_note(spell: dict[str, Any]) -> str:
     return (
         f"Your scratch holds {_count(spell.get('inodes')):,} files, over the {SEAT_BUDGET:,} a seat may keep "
         "(design §4.6 *A live seat's rebuildable copies*)."
+        + (
+            f" That is more than a third of the {_count(spell.get('pool')):,} files the shared temporary space holds,"
+            " so it is told at once."
+            if spell.get("share")
+            else ""
+        )
         + (f" The largest entries in it: {largest}." if largest else "")
         + " Move a copy you still need under $SHIFTLEAD_SCRATCH/copies/, release a finished one by renaming it to"
         " $SHIFTLEAD_SCRATCH/copies/.gone-<name> (the next hourly pass removes it), and remove what you no longer"
