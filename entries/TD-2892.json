@@ -10,23 +10,10 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Back to Build": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "43bfba2cc98a",
-  "ask": "Build ended as other, what next?",
-  "context": "Not buildable yet: the fix starts in agent-cadence (suite_slot.py writing the wait's reason), filed there as TD-308 (agent-cadence#299). PR #5431 sets TD-2892 Blocked by agent-cadence#TD-308; nothing built here.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-05T07:18:16Z",
-  "after_merge": false
- },
+ "answers": null,
+ "asked": null,
  "answer": null,
  "verdicts": {},
  "history": [
@@ -74,5 +61,7 @@
   "ao-shiftlead-build-td-2892": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
