@@ -225,6 +225,10 @@ button.unseen-n { background: none; border: 1px solid var(--new); border-radius:
 .badge.needs { color: var(--needs-fg); background: var(--needs-bg); border-color: var(--needs); text-decoration: none; }
 .maildlg { width: min(560px, 92vw); color: var(--fg); } .maildlg::backdrop { background: rgba(0,0,0,.35); }
 .maildlg .row[hidden] { display: none; }
+/* §4.5a *card: Switch profile…*'s dialog (TD-2841): a radio a line, Switch and Cancel under them */
+.switchprofile .spchoices { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 14px; }
+.switchprofile .spchoices label { align-items: center; } .switchprofile h3 { margin: 0 0 6px; }
+.switchprofile p { white-space: normal; overflow: visible; text-overflow: clip; }
 /* the ? overlay (§4.5a, TD-124): the page's keys, filled from the handler's own table */
 .keydlg { width: min(520px, 92vw); color: var(--fg); } .keydlg::backdrop { background: rgba(0,0,0,.35); }
 .keydlg .note[hidden] { display: none; }

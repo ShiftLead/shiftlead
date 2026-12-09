@@ -736,6 +736,14 @@ def view(
         else ""
     )
     d["member_hold"] = MEMBER_HOLD if resumable else ""
+    # a `limited` record's two controls (§4.5a *card: Switch profile…*, *card: Wait*, §4.3 *The limit dialog*, TD-2841):
+    # Switch profile… where the record holds its conversation id to resume, saying Resume's sentences on a member, since
+    # the session it starts is attended; Wait only where the record names its reset — with none there is nothing to
+    # wait until
+    limited = d["agent"] and s.get("state") == "limited"
+    d["switchable"] = bool(limited and s.get("adapter_id"))
+    d["switch_hold"] = MEMBER_HOLD if d["switchable"] and member else ""
+    d["wait_until"] = str(s.get("limited_reset") or "") if limited else ""
     # where the toggle is drawn (TD-964, TD-1408): Take over and Hand back share the acts line's one slot,
     # *Switch to unattended* alone is more ▾'s, and an ended record draws it nowhere (§4.5a *Focus: Take over*)
     if not d["mode_act"] or s.get("state") in ("exited", "closed"):
@@ -1584,12 +1592,14 @@ def next_act(d: dict[str, Any]) -> str:
     exited or a closed session, ready to close or not — there is no process left to close (TD-266);
     `close` for an idle session the checklist passes **when it is the person's own** (§4.5 *Whose session it is*,
     TD-156: an unattended team member is closed by its team, and its Close stays in *more ▾*);
-    `details` when the pane is gone; else `focus`. A `limited`
-    session's *Switch profile…* / *Wait* have no route yet, so it falls to Focus. A seat on call
-    (TD-097) → `message`: asking it is how it comes, and it is never Forget or Close session."""
+    `details` when the pane is gone; else `focus`. A `limited` session that holds its conversation id → `switch`:
+    **Switch profile…**, and **Wait** beside it where it names its reset (TD-2841); one with none falls to Focus. A seat
+    on call (TD-097) → `message`: asking it is how it comes, and it is never Forget or Close session."""
     state = d["state"]
     if state == "needs-you" and answerable(d):
         return "allow"
+    if state == "limited" and d.get("switchable"):
+        return "switch"
     if d.get("seat"):
         return "message"
     if state in ("exited", "closed"):

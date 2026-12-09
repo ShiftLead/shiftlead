@@ -1181,6 +1181,54 @@
       return [`no entry was handed on: ${e.message}`, false];
     }
   };
+  // §4.5a **card: Switch profile…** (§4.3 *The limit dialog*, TD-2841): the dialog of the profiles a `limited` record can
+  // move to, read from the route when it opens — a radio per choice, each with its account, Resume's confirm sentences on
+  // a member (`hold`), and the press's refusal where the record has moved on. Resolves the picked key, or null for
+  // Cancel, Esc or nothing to pick. Built here, once per press: it is opened from the card, the Inbox and the Queue.
+  AO.switchProfile = async function (id, name, hold) {
+    let got = { choices: [], why: "", blocked: "" };
+    const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/switch_profile`);
+    if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
+    got = await r.json();
+    if (got.blocked) throw new Error(got.blocked);
+    const dlg = document.createElement("dialog");
+    dlg.className = "card pad maildlg switchprofile";  // the page's dialog look, as Message…'s
+    dlg.setAttribute("aria-labelledby", "spttl");
+    const form = document.createElement("form");
+    form.method = "dialog";
+    const h = document.createElement("h3"); h.id = "spttl"; h.textContent = `Switch ${name} to another profile`;
+    const say = document.createElement("p"); say.className = "meta";
+    say.textContent = "Its process is killed (the worktree kept) and its conversation resumed under the profile you pick: "
+      + `the same name and record, its mail with it, attended.${hold ? ` ${hold}` : ""}`;
+    form.append(h, say);
+    const list = document.createElement("div"); list.className = "spchoices"; list.setAttribute("role", "radiogroup");
+    (got.choices || []).forEach((c, i) => {
+      const lab = document.createElement("label"); lab.className = "row gap";
+      const inp = document.createElement("input"); inp.type = "radio"; inp.name = "spick"; inp.value = c.key; inp.checked = i === 0;
+      const span = document.createElement("span"); span.textContent = c.label;
+      lab.append(inp, span); list.append(lab);
+    });
+    if (!(got.choices || []).length) {
+      const none = document.createElement("p"); none.className = "st"; none.textContent = got.why || "no other profile to move it to";
+      list.append(none);
+    }
+    const foot = document.createElement("div"); foot.className = "row gap spfoot";
+    const go = document.createElement("button"); go.className = "btn sm primary"; go.value = "go"; go.textContent = "Switch";
+    go.disabled = !(got.choices || []).length;
+    const cancel = document.createElement("button"); cancel.className = "btn sm ghost"; cancel.value = "cancel"; cancel.textContent = "Cancel";
+    foot.append(go, cancel);
+    form.append(list, foot);
+    dlg.append(form);
+    document.body.append(dlg);
+    return new Promise((resolve) => {
+      dlg.addEventListener("close", () => {
+        const picked = form.querySelector("input[name=spick]:checked");
+        resolve(dlg.returnValue === "go" && picked ? picked.value : null);
+        dlg.remove();
+      }, { once: true });
+      dlg.returnValue = ""; dlg.showModal(); (list.querySelector("input:checked") || cancel).focus();
+    });
+  };
   AO.compose = function (o) {
     const dlg = $("#mailbox");
     if (!mailAttach && $("#mailattach")) {
@@ -1294,6 +1342,7 @@
     reply: "sending…", answer: "sending…", gowithit: "sending…", notclear: "sending back…", "not-clear": "sending back…", hand_look: "sending…", identity_log: "logging…",
     suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", work_start: "starting…", restart: "restarting…",
     resume: "resuming…", "reopen-push": "resuming…", "resume-form": "resuming…", pause: "pausing…",
+    "switch-profile": "switching…",  // a `limited` record's Switch profile… (§4.5a, TD-2841)
     mode: "switching…",  // the held row's Hand back (§4.5a *Inbox row: held · mail waiting*, TD-1440)
     // a press with no row (§4.5 screen 6 rule 2, TD-1997): Start now, Kill, Close, Forget, Wrap up, Message
     start: "starting…", kill: "killing…", close: "closing…", remove: "removing…", wrapup: "sending…", message: "sending…",
@@ -1303,6 +1352,7 @@
     dismiss: "dismissed", identity_ack: "dismissed", clear_work: "dismissed",
     clear_mark: "dismissed", killed_dismiss: "dismissed", unmail: "deleted", allow: "allowed", deny: "denied",
     gowithit: "sent", notclear: "sent back", identity_log: "logged", restart: "restarted", resume: "resumed", "reopen-push": "resumed",
+    "switch-profile": "switched",
   };
   // the presses that take their row away: it leaves as the request leaves (rule 3); a state or board
   // row leaves on any answer but Suspend and a decide, as it did on the answer before
@@ -2289,6 +2339,19 @@
           ? `on the board, committed — but the entry stayed: ${res.dismiss_refused}`
           : "on the board — landed on origin; the entry is dismissed", true);
         if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
+        return;
+      }
+      // §4.5a **card: Switch profile…** (TD-2841): the dialog first, then the kill and the resume under the pick; a start
+      // the agent refused after the kill lands on Resume with changes…'s form, as a Resume that cannot be silent does
+      if (action === "switch-profile") {
+        const pick = await AO.switchProfile(id, b.dataset.name || id, b.dataset.hold || "");
+        if (!pick) return;
+        pressed();
+        const r = await act(id, "switch_profile", { profile: pick });
+        if (r.form) { say(`killed, not started under ${pick}: ${r.why}`); moving = true; location.href = r.form; return; }
+        say(`switched to ${r.profile} — same name, same record, its conversation carried over`, true);
+        moving = true;
+        location.href = `/focus/${r.id}${AO.poppedId ? "?window=1" : ""}`;
         return;
       }
       if (action === "resume-form") {

@@ -955,6 +955,49 @@ def resume_blocked(rec: dict[str, Any]) -> str:
     return ""
 
 
+def switch_blocked(rec: Mapping[str, Any]) -> str:
+    """Why **Switch profile…** cannot act on this record, or "" (§4.5a *card: Switch profile…*, TD-2841): it moves a
+    `limited` session that holds its tool's conversation id, and nothing else — a record that left `limited` since the
+    page drew the button is refused before anything is touched."""
+    if str(rec.get("state") or "") != "limited":
+        return f"{rec.get('name') or rec.get('id')} is {rec.get('state')}, not limited: there is no cap to move off"
+    if not str(rec.get("adapter_id") or ""):
+        return "this record holds no tool session id, so there is no conversation to carry to another profile"
+    return ""
+
+
+async def switch_choices(call: Any, rec: Mapping[str, Any]) -> dict[str, Any]:
+    """The profiles **Switch profile…** offers a record (§4.5a *card: Switch profile…*, TD-2841): `{choices: [{key,
+    label, login}], why}`. After the switch-over, the logins of the record's own tool on the home's host — the New
+    session form's Login pick (`login_options`) narrowed to that tool; before it, the `profiles.yml` profiles naming the
+    record's adapter. The record's own is left out. A node's record lists none: the home reads only its own host's
+    logins, and Resume with changes… is that record's road. `why` says why the list is empty."""
+    adapter = str(rec.get("adapter") or "claude-code")
+    host = str(rec.get("host") or "")
+    if host and host != host_name():
+        return {"choices": [], "why": f"{host}'s logins are not read here: switch it from Resume with changes…"}
+    choices: list[dict[str, Any]] = []
+    if await asyncio.to_thread(teamstore.first_shape_off):
+        try:
+            read = await call("tools")
+        except HTTPException as e:
+            return {"choices": [], "why": f"the host agent did not serve its logins: {e.detail}"}
+        own = {str(rec.get("login") or ""), f"{adapter}:{rec.get('profile') or ''}"}
+        for o in login_options(read, {}):
+            if o["key"].rpartition(":")[0] == adapter and o["key"] not in own:
+                choices.append({"key": o["key"], "label": f"{o['key']} · {o['account']}", "login": True})
+    else:
+        try:
+            profs, _default = profiles_mod.load()
+        except ValueError as e:
+            return {"choices": [], "why": f"profiles.yml could not be read: {e}"}
+        for name, prof in profs.items():
+            if prof.adapter == adapter and name != str(rec.get("profile") or ""):
+                choices.append({"key": name, "label": name, "login": False})
+    why = "" if choices else f"no other profile of {adapter} on this host to move it to"
+    return {"choices": choices, "why": why}
+
+
 def resume_form_url(rec: dict[str, Any], why: str = "") -> str:
     """**Resume with changes…**: New session with every field of `resume_create` filled in, which
     is also where a press that cannot be silent lands, with its reason (§4.5a)."""
@@ -4635,6 +4678,54 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             why = str(e.detail).strip('"') or "the host agent refused the resume"
             return JSONResponse({"ok": False, "form": resume_form_url(rec, why), "why": why})
         return JSONResponse({"ok": True, "id": new["id"]})
+
+    @app.get("/api/sessions/{sid}/switch_profile")
+    async def switch_profile_choices(sid: str):
+        """design §4.5a **card: Switch profile…** (TD-2841): the dialog's list, `{choices, why}`, and the refusal the
+        press would meet (`blocked`), read when the dialog opens."""
+        rec = await call("get", id=sid)
+        return JSONResponse({**await switch_choices(call, rec), "blocked": switch_blocked(rec)})
+
+    @app.post("/api/sessions/{sid}/switch_profile")
+    async def switch_profile(sid: str, request: Request):
+        """design §4.5a **card: Switch profile…** (§4.3 *The limit dialog*, TD-2841): a `limited` session re-launched
+        under the picked profile, its conversation carried over. A person's act from the page, as **Resume** is: the
+        record is read again and refused, touching nothing, when it is no longer `limited`, holds no conversation id,
+        or the pick is not among its choices (its own among them); then the process is killed, the worktree kept,
+        and the one-press Resume's create (`resume_create`) made under the pick — the same name, so the same record
+        and its mail, `--resume` its `adapter_id`, attended. A create the agent refuses after the kill answers with
+        Resume with changes…'s form, the pick filled in and the agent's words on it: the record is `exited` by then,
+        and the form starts it again."""
+        body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+        pick = str((body or {}).get("profile") or "").strip()
+        rec = await call("get", id=sid)
+        if why := switch_blocked(rec):
+            raise HTTPException(409, why)
+        got = await switch_choices(call, rec)
+        choice = next((c for c in got["choices"] if c["key"] == pick), None)
+        if choice is None:
+            raise HTTPException(
+                409,
+                f"{pick or 'nothing'} is not a profile this session can move to"
+                + (f": {got['why']}" if got["why"] else ""),
+            )
+        await call("kill", id=sid)
+        rec = await call("get", id=sid)
+        params = resume_create(rec)
+        if choice["login"]:
+            params.update(login=choice["key"], adapter=choice["key"].rpartition(":")[0], profile="")
+        else:
+            params["profile"] = choice["key"]
+        try:
+            new = await call("create", **params)
+        except HTTPException as e:
+            why = str(e.detail).strip('"') or "the host agent refused the start"
+            moved = {**rec, "profile": choice["key"].rpartition(":")[2] if choice["login"] else choice["key"]}
+            form = resume_form_url(moved, f"killed, but not started under {choice['key']}: {why}")
+            if choice["login"]:
+                form += "&" + urlencode({"login": choice["key"]})
+            return JSONResponse({"ok": False, "form": form, "why": why})
+        return JSONResponse({"ok": True, "id": new["id"], "profile": choice["key"]})
 
     @app.post("/api/sessions/{sid}/attach")
     async def attach_file(

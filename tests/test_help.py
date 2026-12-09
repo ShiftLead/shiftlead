@@ -112,7 +112,8 @@ def test_no_paragraph_tells_the_person_to_press_an_unbuilt_control():
         for name, rest in re.findall(r"^\| [^|]+ \| \*\*([^*|]+)\*\* \| (.*)$", section("4.5a"), re.M)
         if rest.startswith("(*designed, not built*")
     }
-    assert {"Switch profile…", "Wait"} <= unbuilt, unbuilt
+    assert not {"Switch profile…", "Wait"} & unbuilt, unbuilt  # built by TD-2841
+    assert "Switch profile…" in {h.name for h in HELP}
     assert not unbuilt & {h.name for h in HELP}, unbuilt & {h.name for h in HELP}
 
 
