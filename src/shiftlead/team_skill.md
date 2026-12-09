@@ -600,10 +600,13 @@ of any size cannot be read per fill. So the seat reads a primer first — this r
   and its fact-check reads the primer against the change.
 - **Who:** a session of **that** repo with its design in front of it, or the person — never a
   session reaching across from another repo, which knows neither its decisions nor its never-list.
-- **Held to its pointers by a test** where the repo can — shiftlead's is `tests/test_primer.py`,
-  four checks, each a few lines in any language: every design section the primer names is a
+- **Held to its pointers by a test** where the repo can — shiftlead's `tests/test_primer.py` holds
+  four pointer checks, each a few lines in any language: every design section the primer names is a
   heading in the design; every invariant it names is in the design's invariant list; every path
   it names exists in the repo; every ledger id it names is an entry in the ledger or its archive.
+  Its other tests hold this repo's primer to its own wording on rules that moved (where a team and
+  the protected files are defined, what starts and ends a stage's session); another repo's primer
+  copies the four, and adds such a test only for a rule of its own.
 
 ## B5. Start it, and read it
 
