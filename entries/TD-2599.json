@@ -12,8 +12,21 @@
  "offers": 1,
  "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Design": "design",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "b1551e082bc2",
+  "ask": "Design ended as other, what next?",
+  "context": "Design merged in #5156 after four review rounds (build-changing 8, 3, 1, 0; closing fact-check clean). Builds TD-2679, TD-2680 filed and held with the design on decision (paul); the end-of-rounds item 2026-12-03-f4c32b64 asks Paul for Go (far-reaching, judge raised).",
+  "answers": {
+   "Back to Design \u2014 a session takes it back to this stage": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-03T18:19:38Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -77,18 +90,7 @@
    "at": "2026-12-03T18:19:38Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Design ended as other, what next?",
-  "context": "Design merged in #5156 after four review rounds (build-changing 8, 3, 1, 0; closing fact-check clean). Builds TD-2679, TD-2680 filed and held with the design on decision (paul); the end-of-rounds item 2026-12-03-f4c32b64 asks Paul for Go (far-reaching, judge raised).",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T18:19:38Z",
-  "nonce": "b1551e082bc2",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2599": {}
