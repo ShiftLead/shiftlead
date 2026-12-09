@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+import threading
 from pathlib import Path
 
 import yaml
@@ -37,6 +38,11 @@ _GIT = (
     "-c", "core.hooksPath=/dev/null",
     "-c", "commit.gpgsign=false",
 )  # fmt: skip
+
+
+# one commit at a time in this process, whoever calls `commit` and from whatever thread (§4.9 *What is left at the home
+# has a history*, TD-2690): two gits at once meet on the index's lock, and one of the two commits is lost
+_COMMIT_LOCK = threading.Lock()
 
 
 def _git(home: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -120,10 +126,16 @@ def commit(message: str, *, home: Path | None = None, files: tuple[str, ...] = D
     YAML is left out until it does; one removed is committed as removed; a home that is no work tree
     commits nothing. A `.gitignore` that lacks one of `IGNORE`'s lines (a file or a directory added to the
     tracked ones after the home became a tree) gains it, in the same commit, so the file is never ignored. A git
-    that fails is logged, never raised: the write it follows has already happened and stands."""
+    that fails is logged, never raised: the write it follows has already happened and stands. Blocking, and one at a
+    time in the process (`_COMMIT_LOCK`): a caller on the event loop runs it in a thread."""
     home = home or paths.home()
     if not is_tree(home):
         return False
+    with _COMMIT_LOCK:
+        return _commit(message, home, files)
+
+
+def _commit(message: str, home: Path, files: tuple[str, ...]) -> bool:
     try:
         tracked = set(_git(home, "ls-files", "-z").stdout.split("\0"))
         if _let_in(home):

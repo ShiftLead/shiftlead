@@ -71,6 +71,53 @@ def test_a_home_made_a_tree_before_logins_were_tracked_lets_the_file_in_on_its_w
     assert sorted(files) == [".gitignore", "logins.yml"]
 
 
+def test_a_tools_pass_s_join_and_a_settings_write_both_land_one_git_at_a_time(monkeypatch, tmp_path):
+    """TD-2690 (§4.9 *What is left at the home has a history*): the tools read's join commits `logins.yml` in its own
+    thread, outside the host agent's async lock; beside a `settings:` commit, the two never run git at once, so neither
+    meets the other's index lock and both land."""
+    import threading
+    import time
+
+    assert defs.init(tmp_path)
+    data = logins.empty()
+    data["logins"]["t:a"] = {"folder": "/a", "account": "t:paul"}
+    data["logins"]["t:b"] = {"folder": "/b"}
+    logins.save(data, "fixture", tmp_path)
+    (tmp_path / "settings.yml").write_text("a: 1\n")
+    real, busy, most, gate = defs._git, [0], [0], threading.Lock()
+
+    def git(home, *args):
+        with gate:
+            busy[0] += 1
+            most[0] = max(most[0], busy[0])
+        try:
+            if args[0] == "add":
+                time.sleep(0.3)  # wide enough that two commits started together overlap unless one waits
+            return real(home, *args)
+        finally:
+            with gate:
+                busy[0] -= 1
+
+    monkeypatch.setattr(defs, "_git", git)
+    start = threading.Barrier(2)
+    jobs = [
+        lambda: tools._write_moves({"t:b": "t:paul"}, {"t:b": None}, tmp_path),
+        lambda: defs.commit("settings: a 1 → 1", home=tmp_path, files=("settings.yml",)),
+    ]
+    threads = [threading.Thread(target=lambda j=j: (start.wait(), j())) for j in jobs]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(20)
+    assert most[0] == 1  # no two gits at once
+    subjects = real(tmp_path, "log", "--format=%s").stdout.splitlines()
+    assert subjects[:2] in (
+        ["logins: t:b joined t:paul", "settings: a 1 → 1"],
+        ["settings: a 1 → 1", "logins: t:b joined t:paul"],
+    )
+    assert real(tmp_path, "status", "--porcelain").stdout == ""  # nothing left to commit as *edited by hand*
+
+
 def test_a_write_on_a_node_commits_nothing(tmp_path):
     assert logins.save(logins.empty(), "first", tmp_path) is False  # a node's home is no tree
     assert (tmp_path / "logins.yml").exists() and not defs.is_tree(tmp_path)
