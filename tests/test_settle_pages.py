@@ -152,7 +152,8 @@ def test_the_keep_ended_sessions_field_writes_unattended_keep_through_set_settin
         page = c.get("/settings").text
         pair = page.split('class="setpair"')[1].split('data-section="repos"')[0]
         assert pair.index('id="setsettle"') < pair.index('id="setkeep"')  # beside settle, above the table
-        assert 'name="unattended_keep" type="number" min="5" max="1440" step="1" value=""' in pair
+        # no min or max on the field: the browser would refuse in its own words, the card shows the RPC's
+        assert 'name="unattended_keep" inputmode="numeric" value=""' in pair and "max=" not in pair
         assert "the built-in: 30 minutes" in pair and 'data-info="set-keep"' in pair
         assert "A clean end is forgotten at once. Your own sessions keep a day after their close." in pair
         assert c.post("/api/settings/keep", json={"unattended_keep": "90"}).json()["ok"]

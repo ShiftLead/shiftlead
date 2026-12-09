@@ -171,7 +171,7 @@
     {% set info_keep = "How long an unattended session that ended badly is kept after its end, and until nothing names it: its card, Resume and its transcript stay readable that long. A clean end is forgotten at once. Your own sessions keep a day after their close." %}
     <form class="card pad setcard" data-section="keep" id="setkeep">
       <label class="setrow"><span class="setlabel">keep ended sessions {{ imark("keep", "keep ended sessions", info_keep) }}</span>
-        <span><input class="input setin setnum" name="unattended_keep" type="number" min="{{ keep_bounds[0] }}" max="{{ keep_bounds[1] }}" step="1" value="{{ keep }}" placeholder="{{ keep_default }}" autocomplete="off"> minutes</span>
+        <span><input class="input setin setnum" name="unattended_keep" inputmode="numeric" value="{{ keep }}" placeholder="{{ keep_default }}" autocomplete="off" spellcheck="false"> minutes</span>
         <span class="note">{% if keep %}an unattended session that ended badly is kept {{ keep }} minutes{% else %}the built-in: {{ keep_default }} minutes{% endif %}; a clean end goes at once</span></label>
       {{ panel("keep", info_keep) }}
       {{ saverow("minutes, from " ~ keep_bounds[0] ~ " to " ~ keep_bounds[1] ~ " · empty for the built-in " ~ keep_default) }}
