@@ -1,7 +1,12 @@
 {
  "base": "e694ad6a85c88fa8672632afafe6f4f1976d22a2",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-09T20:10:10Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "nothing-found",
+  "reason": "Read the 11 first-parent merges after c3005a196 (#5712 to #5724) against design \u00a74.4, \u00a74.7, \u00a74.9c, \u00a74.5a, \u00a74.1, \u00a74.2, the history files, the archived Resolved lines of TD-2664, 2665, 2666, 2669, 3037, 3038 and 3081, and the briefs. Checked the filing_merge, filing_gate and filing_head keys, the five-minute read bound, the design-wise batch cap and the --filing flag against the code. All match. The one stale passage, the run window in \u00a74.5a and director.md, is held by open TD-3091."
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-09T20:08:51Z"
 }
