@@ -245,9 +245,11 @@ def launch(
     flow_dir: Path | None = None,
     files: teams.Files | None = None,
     name: str | None = None,
+    extra: str | None = None,
 ) -> StageLaunch:
     """The session for `key` on `work`, nothing created: the role of the stage's kind, its lane the one entry (or a
-    job's work order, `name` then the session's name, `stage_job_start.review_launch`)."""
+    job's work order, `name` then the session's name, `stage_job_start.review_launch`). `extra` is a section told after
+    the stage's brief: a fix job's words, in place of an entry's (§4.9c *What the review stage reads*, TD-3039)."""
     stage = stage_of(doc, key)
     kind, name = stage["does"], name or f"{key}-{work.entry.lower()}"
     where = f"team {team.name}: {name}"
@@ -260,9 +262,10 @@ def launch(
         raise teams.TeamError(f"{where}: {str(e).strip(chr(34))}") from None
     line = next((m for m in team.members if m.role == role.name), None)
     person, unlisted = teams._person(org, team.repo, role, here, where)
+    brief = brief_for(stage, place, flow_dir, read)
     under = repoconfig.UnderFlow(
         told(stage, key, work, adds_review=key in flow3.independent_review(doc)),
-        brief=brief_for(stage, place, flow_dir, read),
+        brief=f"{brief}\n\n{extra.strip()}" if extra and extra.strip() else brief,
     )
     try:
         prompt, made = role.compose(

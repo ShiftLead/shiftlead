@@ -110,3 +110,42 @@ def test_told_under_coverage_names_the_figures_the_result_and_waive():
     assert "--waive <file>" in text and "at most 3 lines" in text and "refused with `--waive`" in text
     assert "coverage goal" in text
     assert "--waive" not in stage_audit_start.told({**audit, "coverage": None}, team="core", base="b" * 40)
+
+
+def fixing(batch: bool = False) -> dict:
+    doc = wise()
+    doc["audits"][0]["fixes"] = {"paths": ["docs/**"], "to": "Fact-check"}
+    if not batch:
+        del doc["audits"][0]["batch"]
+    return doc
+
+
+def test_an_audit_with_fixes_is_told_its_runs_fix_branch_and_paths_and_fix_pr(world):
+    p = made(world, doc=fixing(), base="c" * 40, started_at="2026-12-09T10:00:00Z").launch.prompt
+    assert "fix nothing" not in p
+    assert "change nothing but the wording `fixes:` allows, on that branch alone" in p
+    assert "`audit-fix/core/docs-audit/20261209T100000Z`" in p and "`docs/**`" in p and "Fact-check" in p
+    assert "- `findings-filed [--fix-pr <n>]`:" in p and "no pull request is open from your fix branch" in p
+    assert "a pull request open from your fix branch is closed" in p
+
+
+def test_a_batched_audit_with_fixes_is_told_both_pull_requests_and_that_wording_alone_needs_no_entry(world):
+    """TD-3038 and TD-3039 together: under `batch:` a wording-only run ends with its fix pull request alone."""
+    p = made(world, doc=fixing(batch=True), base="c" * 40, started_at="2026-12-09T10:00:00Z").launch.prompt
+    assert "group the findings by cause, at most 5 an entry, and change nothing but the wording" in p
+    assert "- `findings-filed [--filing <n>] [--fix-pr <n>]`:" in p
+    assert "names its fix pull request alone, with no entry and no filing pull request" in p
+
+
+def test_an_audit_without_fixes_is_told_no_branch_whatever_its_start(world):
+    p = made(world, base="c" * 40, started_at="2026-12-09T10:00:00Z").launch.prompt
+    assert "fix nothing" in p and "audit-fix/" not in p and "--fix-pr" not in p
+
+
+def test_the_audit_template_and_the_docs_brief_say_what_fixes_allows():
+    from shiftlead import stage_audit_start as s
+
+    template = s.AUDIT_TEMPLATE.read_text(encoding="utf-8")
+    assert "fix nothing" not in template and "`fixes:`" in template
+    docs = (flow3.STANDARD_DIR / "docs.md").read_text(encoding="utf-8")
+    assert "`fixes:`" in docs and "never in that pull request" in docs

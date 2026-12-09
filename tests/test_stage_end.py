@@ -747,6 +747,31 @@ def test_a_review_comment_is_skipped_only_when_it_is_the_latest(monkeypatch):
     assert calls[-1][:3] == ("pr", "comment", "9")
 
 
+def test_closing_a_pull_request_touches_no_local_git_and_deletes_its_branch_on_the_forge(monkeypatch, caplog):
+    """`gh pr close --delete-branch` inside the repo checks out the default branch and deletes the local branch first,
+    which fails where a worktree holds either (TD-3039): the close and the delete are the forge's alone."""
+    facts = stage_end.ForgeFacts("/nowhere")
+    calls: list[tuple] = []
+    monkeypatch.setattr(facts, "_gh", lambda *a: calls.append(a) or "")
+    monkeypatch.setattr(facts, "_git", lambda *a: pytest.fail(f"git {a} run on a close"))
+    facts.close_pull_request(77, "closed by the home", "audit/core/docs-audit-1")
+    assert [c[:3] for c in calls] == [("pr", "comment", "77"), ("pr", "close", "77"), ("api", "-X", "DELETE")]
+    assert calls[1] == ("pr", "close", "77"), "no --delete-branch"
+    assert calls[2][3] == "repos/{owner}/{repo}/git/refs/heads/audit/core/docs-audit-1"
+
+    def gh(*a):
+        calls.append(a)
+        if a[0] == "api":
+            raise stage_end.Refused("the forge did not answer (Reference does not exist): try again")
+        return ""
+
+    monkeypatch.setattr(facts, "_gh", gh)
+    calls.clear()
+    facts.close_pull_request(78, "closed by the home", "gone")  # a failed delete after the close refuses nothing
+    assert [c[:2] for c in calls] == [("pr", "comment"), ("pr", "close"), ("api", "-X")]
+    assert "#78 is closed but its branch gone was not deleted" in caplog.text
+
+
 def test_a_pull_request_of_a_hundred_files_is_read_from_its_diff(monkeypatch):
     facts = stage_end.ForgeFacts("/nowhere")
     monkeypatch.setattr(facts, "_gh", lambda *_a: "a.py\ndocs/ledger/archive/TD-7.md\n")

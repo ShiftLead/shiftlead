@@ -228,11 +228,12 @@ class StageMixin:
         blocking: int | None = None,
         filing: int | None = None,
         waive: str | None = None,
+        fix_pr: int | None = None,
     ) -> dict[str, Any]:
-        """`ao stage end <outcome> [--reason] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]`: only
-        the session itself may end its stage, and the entry is the one it holds. The body checks the outcome's fact, a
-        review's counts, an audit's filing pull request and its waivers (`waive`, the file's text), and writes the
-        move; a refusal changes nothing."""
+        """`ao stage end <outcome> [--reason] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]
+        [--fix-pr <n>]`: only the session itself may end its stage, and the entry is the one it holds. The body checks
+        the outcome's fact, a review's counts, an audit's filing and fix pull requests (TD-3038, TD-3039) and its
+        waivers (`waive`, the file's text), and writes the move; a refusal changes nothing."""
         s = self._find(id)  # type: ignore[attr-defined]
         if not self._is_self(s, caller):  # type: ignore[attr-defined]
             raise RpcError("this entry is not yours: a stage is ended by the session that holds it")
@@ -258,6 +259,7 @@ class StageMixin:
             leased=own_lease(s, tid),
             **({"filing": filing} if filing is not None else {}),
             **({"waive": waive} if waive is not None else {}),
+            **({"fix_pr": fix_pr} if fix_pr is not None else {}),
         )
         # on its origin's own thread, so ends waiting for one repo's lock hold no thread a create or another repo needs
         got = await asyncio.get_running_loop().run_in_executor(pool, body)

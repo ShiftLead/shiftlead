@@ -37,7 +37,7 @@ CAN_MERGE = ("work-pushed", "ship")
 WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
 STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
-AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "coverage", "prompts", "brief", "also")
+AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "coverage", "fixes", "prompts", "brief", "also")
 # whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
 PROMPTS = ("skip", "ask", "all")
 TAKES = ("design-first", "other", "any")
@@ -176,6 +176,7 @@ def check(
     models = model_families()
     audits = _audits(doc.get("audits"), models, place, flow_dir, reader, bad)
     stages, takes = _stages(doc["stages"], audits, models, place, flow_dir, reader, bad)
+    _fixes(doc.get("audits"), stages, bad)
     for kind, who in takes.items():
         if len(who) != 1:
             tip = "; a flow with no design stage writes `takes: any` on its first build stage" if not who else ""
@@ -273,6 +274,33 @@ def batch_of(audit: Mapping[str, Any]) -> int | None:
     entry*, TD-3038), or None where the audit has no `batch:` or one the check refuses."""
     raw = audit.get("batch")
     return int(raw["max"]) if raw is not None and _batch_problem(raw) is None else None
+
+
+def _fixes(raw: Any, stages: Mapping[str, dict[str, Any]], bad: list[str]) -> None:
+    """Rule 10 on each audit's `fixes: {paths: [<globs>], to: <review stage>}` (§4.9c *An audit may fix the docs
+    itself*, TD-3039): `paths` a list of globs, and `to` a review stage of the flow that runs on every pull request,
+    never one with `only-when`, since the fix pull request it reads would otherwise pass no stage at all."""
+    for a in raw if isinstance(raw, list) else []:
+        if not isinstance(a, dict) or "fixes" not in a or not isinstance(a.get("name"), str):
+            continue
+        name, fx = a["name"], a["fixes"]
+        if not isinstance(fx, dict):
+            bad.append(f"{name}: `fixes:` is written `{{paths: [<globs>], to: <review stage>}}` (rule 10)")
+            continue
+        for k in fx:
+            if k not in ("paths", "to"):
+                bad.append(f"{name}: unknown key `{k}` in `fixes:`; it has paths and to (rule 10)")
+        if why := audit_globs.problem(fx.get("paths")):
+            bad.append(f"{name}: `fixes:` `paths` {why} (rule 10)")
+        to = fx.get("to")
+        st = stages.get(key_of(to)) if isinstance(to, str) and to.strip() else None
+        if st is None or st["kind"] != "review":
+            bad.append(f"{name}: `fixes:` `to` names a review stage of this flow, not {to!r} (rule 10)")
+        elif st["only"]:
+            bad.append(
+                f"{name}: `fixes:` `to` names {st['name']}, which reads only some pull requests (`only-when`); "
+                "name a review stage that reads every one (rule 10)"
+            )
 
 
 def _prompts_problem(raw: Mapping[str, Any]) -> str | None:

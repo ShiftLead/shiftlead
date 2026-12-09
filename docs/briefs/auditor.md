@@ -23,6 +23,8 @@ This is the shiftlead repo's part of an audit run's brief (design §4.9d *Where 
 - **A help text that drifted from the design**: §4.5a's help list is bound to `src/shiftlead/ui/help.py` by the doc-bound tests; a pull request that reworded one side only.
 - **A brief that says what a template already says**, or contradicts the design it cites.
 
+**Where the team's flow gives your audit `fixes:`** (design §4.9c *An audit may fix the docs itself*), *This run* names the paths you may change and your run's fix branch: a document that says less than, or other than, what the code already does is fixed there, its wording alone, in one pull request from that branch, which you name at your end (`ao stage end findings-filed --fix-pr <n>`); a review stage of the flow reads it as a job and the home merges it. A finding where the code is wrong is never in that pull request: it is an entry, as above.
+
 ## If your run is the tests audit
 
 **Your area: the tests of the pull requests your run counts.** For each merged pull request in scope, read the code it changed (`gh pr diff <n>`) against the tests under `tests/` that cover it — the ones it added or changed, and those that name the functions it touched (`grep -rn <name> tests/`). The docs are the docs audit's. What is a problem here, beyond the brief's:

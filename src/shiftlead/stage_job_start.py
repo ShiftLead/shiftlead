@@ -12,7 +12,10 @@ the team's started mark (TD-2065).
 A job whose record stands at one of its flow's review stages is read by that stage's own fresh session
 (`review_launch`, §4.9d *Its pull request is reviewed and merged by the team's flow*): a review stage's session as an
 entry's would be (`stage_start.launch`: the reviewer role, the stage's model and brief), holding the job's work order
-and named `<stage>-job-<key>`, so no entry's session takes its name. Its outcomes are the review stage's.
+and named `<stage>-job-<key>`, so no entry's session takes its name. Its outcomes are the review stage's. An audit's fix
+job (`kind: fix`) has no entry and no *Done when*, so its review session is told the fix's own words after the stage's
+brief (`briefs/job/review/fix.md`, §4.9c *What the review stage reads*, TD-3039); its rework, at the job's own stage,
+the fix kind's (`briefs/job/pr/fix.md`).
 """
 
 from __future__ import annotations
@@ -24,12 +27,13 @@ from typing import Any
 from sessionorc import workorders
 from shiftlead import flow3, repoconfig, teams
 from shiftlead import org as orgmod
-from shiftlead.stage_job import PR_KINDS, SEATS, key_of
+from shiftlead.stage_job import FIX, PR_KINDS, SEATS, key_of
 from shiftlead.stage_start import ROLE_OF, StageLaunch, Work
 from shiftlead.stage_start import launch as stage_launch
 
 JOB_TEMPLATE = Path(__file__).resolve().parent / "briefs" / "job.md"
 JOB_BRIEFS = Path(__file__).resolve().parent / "briefs" / "job"
+REVIEW_BRIEFS = JOB_BRIEFS / "review"  # a review stage's own words for a job of a kind, after its brief (TD-3039)
 KIND_MARK = "<!-- kind -->"  # where a pull request's brief takes its kind's section
 SEAT_WORDS = {"board-answers": "board answers", "unheld-pull-requests": "pull requests nobody holds"}
 
@@ -85,6 +89,12 @@ def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str |
         )
         if kind == "sync" and record.get("reason"):
             lines.append(f"Its order's reason, as the first offer read it: {record['reason']}")
+        if kind == FIX and record.get("paths"):
+            globs = ", ".join(f"`{g}`" for g in record["paths"])
+            lines.append(
+                f"It is the fix pull request of the audit `{record.get('audit')}`: every file you change is one these "
+                f"globs take, {globs}, or a new entry's file under an id `ao td reserve` gave you."
+            )
     elif branch or pr:
         where = " and ".join(
             x for x in (f"branch `{branch}`" if branch else "", f"pull request #{pr}" if pr else "") if x
@@ -193,6 +203,14 @@ def launch(
     return StageLaunch(x, model, pick=("builtins", seat) if on_set else None, on_set=on_set, kind="job")
 
 
+def review_words(record: Mapping[str, Any]) -> str | None:
+    """What a review stage's session on the job is told after its stage's brief, in place of an entry's *Done when*:
+    for an audit's fix job, `briefs/job/review/fix.md`; else None."""
+    if record.get("kind") != FIX:
+        return None
+    return (REVIEW_BRIEFS / f"{FIX}.md").read_text(encoding="utf-8").strip()
+
+
 def review_name(record: Mapping[str, Any]) -> str:
     """The name of a review stage's session on the job: the stage's key, `-job-` and the record's key
     (`review-job-pr-12`), which no entry's stage session (`<stage>-td-<n>`) and no job session (`job-<key>`) takes."""
@@ -240,4 +258,5 @@ def review_launch(
         flow_dir=flow_dir,
         files=files,
         name=review_name(record),
+        extra=review_words(record),
     )

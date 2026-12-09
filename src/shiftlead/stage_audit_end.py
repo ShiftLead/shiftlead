@@ -10,6 +10,14 @@ adds the home's one plain board line naming the audit and the run (`line_text`, 
 offers no answers, and closing it does nothing more. A call repeated by the session that ended the run is answered with
 where it went.
 
+**A fix pull request** (§4.9c *An audit may fix the docs itself*, TD-3039): an audit whose flow gives it `fixes:` may
+end `findings-filed --fix-pr <n>`, the pull request checked as a job's `work-pushed` is (`fix_refusal`): open on this
+repo, from the run's fix branch (`stage_audit.fix_branch`), at the worktree's head, named by no open stage or job
+record, every file it changes one `fixes:`' `paths` take, its precheck green. While a pull request is open from the
+run's fix branch, `findings-filed` without `--fix-pr` and `nothing-found` are refused, naming it, and `other` closes it.
+Accepted, the home writes the fix's job record (`fix_job`, `pr-<n>`, `kind: fix`), standing in the review stage
+`fixes:` names, in the same commit as the run's end, which keeps `fix_pr` and adds it to `handed`.
+
 `stage_end.call` routes an audit's reference here, and the host agent's `stage_end` takes an audit run's lease as a
 session's lane and releases its claim once the end is written (`sessionorc.agent_stage`).
 """
@@ -22,9 +30,9 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from shiftlead import stage_audit
+from shiftlead import audit_globs, flow3, stage_audit, stage_job
 from shiftlead.stage_audit import LEASE_PREFIX
-from shiftlead.stage_end import CLOSED_UNMERGED, NOT_RECORDED, PR_JOB_ALONE, Refused
+from shiftlead.stage_end import CLOSED_UNMERGED, NOT_RECORDED, PR_JOB_ALONE, PullRequest, Refused
 from shiftlead.stagerecord import StageStore
 
 log = logging.getLogger(__name__)
@@ -101,6 +109,14 @@ def filing_refusal(outcome: str, filed: Sequence[str], filing: int | None, cap: 
             '--reason "<the ids>"`, the pull request open and adding each entry named'
         )
     return None
+
+
+def _open_fix(facts: Any, branch: str) -> PullRequest | None:
+    """The pull request open on this repo from the run's fix branch, or None (none, or no forge to ask)."""
+    if facts is None:
+        return None
+    pr = facts.pull_request(branch, None)
+    return pr if pr is not None and not pr.fork and pr.state == "OPEN" and pr.branch == branch else None
 
 
 def line_text(team: str, audit: str, run: Mapping[str, Any], reason: str) -> str:
@@ -222,6 +238,63 @@ def coverage_reading(
     return None, said
 
 
+def audit_in(doc: Mapping[str, Any] | None, key: str) -> Mapping[str, Any] | None:
+    """The audit of the flow `doc` whose key is `key`, or None."""
+    for a in (doc or {}).get("audits") or []:
+        if isinstance(a, Mapping) and flow3.key_of(a.get("name")) == key:
+            return a
+    return None
+
+
+def _named_by(store: Any, number: int) -> str | None:
+    """The open stage or job record that names pull request `number`, as `<its key>`, or None."""
+    for kind, records in (("entry", store.entries), ("job", store.jobs)):
+        for key, r in records().items():
+            if isinstance(r, Mapping) and not r.get("closed_at") and str(r.get("pr")) == str(number):
+                return f"{kind} {key}"
+    return None
+
+
+def fix_refusal(pr: PullRequest | None, number: int, branch: str, head: str | None, paths: list[str]) -> str | None:
+    """Why the fix pull request `number` cannot be handed on, or None (§4.9c *An audit may fix the docs itself*): it is
+    open on this repo, its head branch the run's fix branch `branch`, the worktree's `head` its head, every file it
+    changes one `paths` takes, and its precheck green at its head. Whether a record names it is the caller's."""
+    if pr is None:
+        return f"pull request #{number} could not be read on the forge: try again"
+    if pr.fork or pr.state != "OPEN":
+        return f"pull request #{number} is not open on this repo"
+    if pr.branch != branch:
+        return f"pull request #{number} is from `{pr.branch}`, not from this run's fix branch `{branch}`"
+    if head != pr.head:
+        return f"this worktree's head is not pull request #{number}'s head: push your work"
+    for f in pr.files:
+        if not audit_globs.matches(f, paths):
+            return (
+                f"pull request #{number} changes `{f}`, which no glob of the audit's `fixes:` paths takes: take it out "
+                "(filing its finding as an entry) or close the pull request, and end again"
+            )
+    if not pr.precheck:
+        return f"pull request #{number}'s precheck is not green at its head"
+    return None
+
+
+def fix_job(number: int, team: str, key: str, fixes: Mapping[str, Any], branch: str, at: str) -> dict[str, Any]:
+    """The job record of an audit's fix pull request (§4.9d *An audit's fix pull request is a job too*): `pr-<n>`,
+    `kind: fix`, the seat for pull requests nobody holds, the run's lease as `audit` and `fixes:`' `paths`, the audit's
+    team, standing in the review stage `fixes:` names with no holder. `opened_at` keeps when the job began, which
+    `entered_at` does not past its first move: a rework's end counts the ids handed to the job's session since then."""
+    record = stage_job.new_job("unheld-pull-requests", number, team, at, kind="fix")
+    return {
+        **record,
+        "audit": stage_audit.lease_ref(team, key),
+        "paths": list(fixes["paths"]),
+        "stage": flow3.key_of(fixes["to"]),
+        "branch": branch,
+        "pr": number,
+        "opened_at": at,
+    }
+
+
 def end_audit(
     store: StageStore,
     ref: str,
@@ -242,6 +315,9 @@ def end_audit(
     read_findings: Callable[[Sequence[str], int | None, str | None], Any] | None = None,
     line_open: Callable[[str], bool | None] | None = None,
     close_line: Callable[[str, str], Any] | None = None,
+    fix_pr: int | None = None,
+    doc: Mapping[str, Any] | None = None,
+    facts: Any = None,
 ) -> dict[str, Any]:
     """Check an audit session's `outcome` and write the run's end: `{entry, outcome, went, repeat}`, `entry` the run's
     lease, or `Refused` with nothing written. `team` is the calling session's; `given()` the home's handed-out ids of
@@ -255,7 +331,12 @@ def end_audit(
     `waive` is the text of `--waive <file>`; `coverage_of(team, key)` whether the audit has `coverage:` and its
     `waive-max`; `read_findings(named, filing, filing_head)` the findings the coverage check reads
     (`coverage_reading`). `line_open(id)` and `close_line(id, why)` read and close the home's board line, so an
-    `other` of the same reason adds none (`other_line`, TD-3040)."""
+    `other` of the same reason adds none (`other_line`, TD-3040).
+
+    `doc` is the team's flow, whose audit's `fixes:` turns on the fix pull request, `fix_pr` the session's
+    `--fix-pr`, and `facts` the forge's and the worktree's reader (`stage_end.ForgeFacts`, TD-3039). Under `batch:` a
+    fix pull request with no entry named is a whole end: a run whose every finding is wording names no filing pull
+    request."""
     if outcome == CLOSED_UNMERGED:
         raise Refused(PR_JOB_ALONE)
     parts = split_ref(ref)
@@ -281,8 +362,27 @@ def end_audit(
         batch = cap(owner, key)
         if refused := filing_refusal(outcome, filed, filing, batch):
             raise Refused(refused)
-        if refused := stage_audit.end_refusal(outcome, said, filed):
+        if refused := stage_audit.end_refusal(outcome, said, filed, fix_pr):
             raise Refused(refused)
+        fixes = stage_audit.fixes_of(audit_in(doc, key))
+        branch = stage_audit.fix_branch(owner, key, run.get("started_at")) if fixes else None
+        if fix_pr is not None and (fixes is None or branch is None):
+            raise Refused(f"the audit {key} has no `fixes:` in its flow, so it hands on no fix pull request")
+        open_fix = _open_fix(facts, branch) if branch and fix_pr is None else None
+        if open_fix is not None and outcome != "other":
+            raise Refused(
+                f"pull request #{open_fix.number} is open from this run's fix branch `{branch}`: name it with "
+                "`findings-filed --fix-pr "
+                f"{open_fix.number}`, or close it, and end again"
+            )
+        pr = None
+        if fix_pr is not None:
+            pr = facts.pull_request(None, fix_pr) if facts is not None else None
+            at = facts.worktree_head() if facts is not None else None
+            if refused := fix_refusal(pr, fix_pr, str(branch), at, fixes["paths"]):
+                raise Refused(refused)
+            if holder := _named_by(store, fix_pr):
+                raise Refused(f"pull request #{fix_pr} is named by the open record of {holder}: it is not this run's")
         if filed:
             mine = filed_in_run(given(), caller, run.get("started_at"))
             if stray := [t for t in filed if t not in mine]:
@@ -308,23 +408,35 @@ def end_audit(
         )
         if why:
             raise Refused(why)
+        if open_fix is not None:  # `other` with a fix pull request open: the home closes it (§4.9c),
+            # before its board line, so a retry after a failed close writes no second line
+            why = (
+                f"The audit {key} of team {owner} ended its run `other` ({said}) without handing this pull request "
+                "on, so the home closes it: the audit's next run reads the same range again."
+            )
+            try:
+                facts.close_pull_request(open_fix.number, why, open_fix.branch)
+            except Exception as e:  # noqa: BLE001 — nothing is written, and the session tries again
+                raise Refused(f"pull request #{open_fix.number} could not be closed ({e}): try again") from None
         person = None
         if outcome == "other":
             person = other_line(owner, key, run, said, line, line_open, close_line)
-        store.put_audit(
-            owner,
-            key,
-            stage_audit.finished(
-                run,
-                outcome,
-                said,
-                now(),
-                by=caller,
-                line=str((person or {}).get("person_line") or run.get("person_line") or "") or None if person else None,
-                filing=filing if head else None,
-                filing_head=head,
-                person=person,
-                waived=waived,
-            ),
+        ended = stage_audit.finished(
+            run,
+            outcome,
+            said,
+            now(),
+            by=caller,
+            line=str((person or {}).get("person_line") or run.get("person_line") or "") or None if person else None,
+            filing=filing if head else None,
+            filing_head=head,
+            person=person,
+            waived=waived,
+            fix_pr=fix_pr,
         )
+        if pr is not None and fixes is not None:
+            job = fix_job(fix_pr, owner, key, fixes, str(branch), ended["ended"]["at"])
+            store.put_fix(owner, key, ended, job, f"audit {owner}/{key} hands on #{fix_pr}")
+        else:
+            store.put_audit(owner, key, ended)
     return {"entry": ref, "outcome": outcome, "went": PERSON if outcome == "other" else DONE, "repeat": False}

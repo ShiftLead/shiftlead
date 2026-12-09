@@ -113,7 +113,9 @@ def _no_reading(store: StageStore, key: str, head: str | None, why: str, line: L
 def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, Any], why: str, line: Line) -> Made:
     """A cause a session can cure: the `refused` move of the outcome and stage `merging` names (the job stage's
     `work-pushed`, or a review stage's `ship`), its limit and the flow's cap
-    counted as any move's. A destination a job never goes to, `merge` among them, is the person's."""
+    counted as any move's. A destination a job never goes to, `merge` among them, is the person's. An audit's fix job
+    goes to the job's own stage in place of that destination, counted against the same limit (§4.9c *An audit may fix
+    the docs itself*, TD-3039)."""
     with store.locked():
         record = _current(store, key, head)
         if record is None:
@@ -127,7 +129,8 @@ def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, An
         outcome = str(merging.get("outcome") or "work-pushed")
         raw = destination(stage, outcome).get("refused", "person")
         where = destination({"refused": raw}, "refused")
-        went = _where(doc, here, str(where["to"]))
+        fix = record.get("kind") == stage_job.FIX
+        went = here if fix else _where(doc, here, str(where["to"]))
         if went in ("person", "merge"):
             return _to_person(store, record, f"the merge was refused: {why}", line)
         count, counts = f"{at}:refused", dict(record.get("counts") or {})

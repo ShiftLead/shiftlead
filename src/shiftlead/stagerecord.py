@@ -729,6 +729,18 @@ class StageStore:
         path = f"audits/{self._named('team', team)}/{self._named('audit', name)}.json"
         return self.write({path: json.dumps(run, indent=1, sort_keys=True) + "\n"}, f"shiftlead: audit {team}/{name}")
 
+    def put_fix(self, team: str, name: str, run: Mapping[str, Any], job: Mapping[str, Any], why: str) -> str:
+        """An audit run's end that hands on its fix pull request and that pull request's job record, in one commit, so
+        neither stands without the other (§4.9c *An audit may fix the docs itself*, TD-3039)."""
+        path = f"audits/{self._named('team', team)}/{self._named('audit', name)}.json"
+        if job.get("waits") not in WAITS:
+            raise ValueError(f"a record waits on one of {WAITS}, not {job.get('waits')!r}")
+        changes = {
+            path: json.dumps(run, indent=1, sort_keys=True) + "\n",
+            self._job_path(str(job["id"])): json.dumps(job, indent=1) + "\n",
+        }
+        return self.write(changes, f"shiftlead: audit {team}/{name} {why}")
+
     def flow(self, team: str) -> str | None:
         return self._read(self.tip(), f"flows/{self._named('team', team)}.yml")
 

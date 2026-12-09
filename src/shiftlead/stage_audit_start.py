@@ -17,7 +17,7 @@ from typing import Any
 
 from shiftlead import audit_globs, coverage, flow3, repoconfig, teams
 from shiftlead import org as orgmod
-from shiftlead.stage_audit import lease_ref
+from shiftlead.stage_audit import fix_branch, fixes_of, lease_ref
 from shiftlead.stage_start import StageLaunch, brief_for
 
 AUDIT_TEMPLATE = Path(__file__).resolve().parent / "briefs" / "audit.md"
@@ -45,22 +45,26 @@ def told(
     came: str | None = None,
     read_from: str | None = None,
     measured: Mapping[str, Any] | None = None,
+    branch: str | None = None,
 ) -> str:
     """How the run is taken and ended: the `{flow}` of its session's prompt. Its range is said as both commits and the
     audit's `touching:` pathspecs (§4.9c *The run reads from `read_from` to its base*, TD-3037). Under `coverage:` the
     figures the home measured, the result file's path and `--waive <file>` among the end's options (§4.9c *Coverage*,
-    TD-3040)."""
+    TD-3040). An audit with `fixes:` is told the run's fix branch `branch` (`stage_audit.fix_branch`), the paths it may
+    change there, and `--fix-pr` (§4.9c *An audit may fix the docs itself*, TD-3039)."""
     cap = flow3.batch_of(audit)
     cfg = coverage.config_of(audit)
+    fixes = fixes_of(audit) if branch else None
+    keep = "change nothing but the wording `fixes:` allows, on that branch alone" if fixes else "fix nothing"
     lines = [f"You hold one run of the audit **{audit['name']}** of team {team}, every {audit['every']}."]
     if cap is None:
         lines.append(
             "You look where your brief says, file each problem you find as an entry of its own (its id from "
-            "`ao td reserve`, filed with `ledger.py new` in a pull request of ledger files alone), and fix nothing."
+            f"`ao td reserve`, filed with `ledger.py new` in a pull request of ledger files alone), and {keep}."
         )
     else:
         lines.append(
-            f"You look where your brief says, group the findings by cause, at most {cap} an entry, and fix nothing "
+            f"You look where your brief says, group the findings by cause, at most {cap} an entry, and {keep} "
             "(design §4.9c *Findings that share a cause share an entry*). Each entry's id comes from `ao td reserve`, "
             "filed with `ledger.py new`, and carries two sections written with `ledger.py edit`: `**Cause:**`, one "
             "line, a path followed by the words in it the findings share (`src/x.py entry_role`), or `#<n>`, a "
@@ -69,6 +73,15 @@ def told(
             f"different causes are never in one entry, and a cause's entries are as few as {cap} a piece allows. You "
             "file every entry in **one filing pull request** of ledger files alone, rebase it on the default branch, "
             "post its fact-check, and end with it open: never merge it, since the home merges it after your end."
+        )
+    if fixes:
+        paths = ", ".join(f"`{g}`" for g in fixes["paths"])
+        lines.append(
+            f"Your fix branch is `{branch}`. Where a document says less than, or other than, what the code already "
+            f"does, fix its wording there, in one pull request from that branch, changing only files these globs "
+            f"take: {paths}. A finding where the code is wrong is never in that pull request: file it as an entry. "
+            "A pull request already open from the branch is this run's, from a session before you: carry it on. "
+            f"Once you end the run naming it, the stage {fixes['to']} reads it and the home merges it."
         )
     if base:
         lines.append(f"The run counts from `{base[:12]}`, the default branch's head when it started.")
@@ -85,32 +98,53 @@ def told(
         "run it you are working. The home checks each outcome's fact and refuses one the facts contradict, saying "
         "which, and you carry on. The outcomes, and what each is checked on:"
     )
-    if cap is None:
+    fix_check = (
+        "The fix pull request is checked: open on this repo, from your fix branch, at your worktree's head, held by "
+        "no other record, every file it changes one the globs above take, and its precheck green at its head. While a "
+        "pull request is open from your fix branch, you name it here or close it first."
+    )
+    if cap is None and not fixes:
         lines.append(
             "- `findings-filed`: `--reason` names each entry you filed in this run (`TD-n`, …), at least one, and each "
             "was filed in it."
         )
-    else:
+    elif cap is None:
+        lines.append(
+            "- `findings-filed [--fix-pr <n>]`: `--reason` names each entry you filed in this run (`TD-n`, …), each "
+            "filed in it, and `--fix-pr` your fix pull request, at least one of the two. " + fix_check
+        )
+    elif not fixes:
         lines.append(
             "- `findings-filed --filing <n>`: `--reason` names each entry you filed in this run (`TD-n`, …), at "
             "least one, each filed in it; `<n>` is your filing pull request, still open, adding the file of each "
             "entry named and of no other, and each entry's cause and findings are as above."
         )
+    else:
+        lines.append(
+            "- `findings-filed [--filing <n>] [--fix-pr <n>]`: `--reason` names each entry you filed in this run "
+            "(`TD-n`, …), each filed in it, with `--filing` your filing pull request, still open, adding the file of "
+            "each entry named and of no other, each entry's cause and findings as above; `--fix-pr` is your fix pull "
+            "request; at least an entry or the fix pull request. A run whose every finding is wording names its fix "
+            "pull request alone, with no entry and no filing pull request. " + fix_check
+        )
+    nothing = "- `nothing-found`: `--reason` says where you looked"
     if cfg is not None:
         lines.append(
             f"- `findings-filed … --waive <file>`: your waivers, one a line `<path>:<n>[-<m>] — <reason>`, each "
             f"of uncovered changed lines alone, at most {cfg.waive_max} lines in all, listed under `Waived:` in the "
             "filing pull request's body, a line each beginning with its `<path>:<n>[-<m>]`."
         )
-        lines.append(
-            "- `nothing-found`: `--reason` says where you looked; refused with `--waive`, and refused while an "
-            "uncovered changed line is in no open entry's finding or a goal below has no open `coverage goal` entry."
+        nothing += (
+            "; refused with `--waive`, and refused while an uncovered changed line is in no open entry's finding or a "
+            "goal below has no open `coverage goal` entry"
         )
-    else:
-        lines.append("- `nothing-found`: `--reason` says where you looked.")
+    if fixes:
+        nothing += ", and no pull request is open from your fix branch"
+    lines.append(nothing + ".")
     lines.append(
         "- `other`: a reason is given, and the home puts one plain line on the board naming the audit and the run; "
-        "the last choice."
+        + ("a pull request open from your fix branch is closed; " if fixes else "")
+        + "the last choice."
     )
     return "\n".join(lines)
 
@@ -177,13 +211,17 @@ def launch(
     came: str | None = None,
     read_from: str | None = None,
     measured: Mapping[str, Any] | None = None,
+    started_at: str | None = None,
     place: str = "package",
     flow_dir: Path | None = None,
     files: teams.Files | None = None,
 ) -> StageLaunch:
-    """The run's session, nothing created: in the auditor role, on the audit's model, its lane the run's lease."""
+    """The run's session, nothing created: in the auditor role, on the audit's model, its lane the run's lease.
+    `started_at` is the run record's start, which names its fix branch where the audit has `fixes:` (TD-3039)."""
     audit = audit_of(doc, name)
-    lane, session = lease_ref(team.name, flow3.key_of(audit["name"])), name_of(team.name, audit)
+    key = flow3.key_of(audit["name"])
+    lane, session = lease_ref(team.name, key), name_of(team.name, audit)
+    branch = fix_branch(team.name, key, started_at) if fixes_of(audit) else None
     where = f"team {team.name}: {session}"
     checkout, read = teams._checkout(org, team, team.repo, host, here, files, where)
     try:
@@ -195,7 +233,7 @@ def launch(
     line = next((m for m in team.members if m.role == role.name), None)
     person, unlisted = teams._person(org, team.repo, role, here, where)
     under = repoconfig.UnderFlow(
-        told(audit, team=team.name, base=base, came=came, read_from=read_from, measured=measured),
+        told(audit, team=team.name, base=base, came=came, read_from=read_from, measured=measured, branch=branch),
         brief=brief_for(audit, place, flow_dir, read),
     )
     try:
