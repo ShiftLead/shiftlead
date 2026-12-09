@@ -108,9 +108,11 @@ def test_a_folded_live_teams_header_carries_its_counts_by_state():
     (g,) = team_groups(members)
     assert g["summary"]
     html = head.render(g=g)
-    assert "unfoldonly" not in html and html.count("2 sessions") == 1 and ">▾ 2 sessions</button>" in html
+    assert "unfoldonly" not in html and html.count("2 live") == 1 and ">▾ 2 live</button>" in html
     assert 'class="meta counts foldonly">·' in html and "1 working" in html
-    assert "1 needs you" in html and 'data-fold="t" data-n="2" aria-expanded="true"' in html
+    assert "1 needs you" in html and 'data-fold="t" data-n="2" data-live="2" data-ended="0" aria-expanded="true"' in (
+        html
+    )
     assert "ready to close" not in html
     html = head.render(g={**g, "ready": 2})
     assert '<span class="meta readymark"' in html and ">2 ready to close</span>" in html
@@ -1243,7 +1245,7 @@ def test_the_header_says_where_once_and_counts_by_state_and_no_team_says_its_cou
     head = templates.get_template("group_head.html").render(g=team)
     # a live team's header carries no state chips since TD-176: its compact cards say it — but
     # folded it does, so they are drawn for the fold alone and CSS shows them only then (TD-194)
-    assert '<span class="meta">kmaster</span>' in head and "▾ 2 sessions" in head and " live<" not in head
+    assert '<span class="meta">kmaster</span>' in head and head.count(" live<") == 1 and "▾ 2 live</button>" in head
     assert "kmaster / shiftlead" not in head
     assert head.count("1 working") == 1 and 'class="meta counts foldonly">· 1 working · 1 idle<' in head
     nohead = templates.get_template("group_head.html").render(g=none)
@@ -2090,3 +2092,45 @@ def test_an_idle_session_that_waits_on_someone_reads_waiting(tmp_path, monkeypat
         ("idle", "idle", 1),
     ]
     assert agents["n_unseen"] == 1  # *unseen (n)* after the pills (TD-1228)
+
+
+def test_the_fold_counts_live_and_ended_apart_and_an_empty_seat_in_neither():
+    """Design §4.5a *team card: fold* and *team groups* (TD-3042): the fold reads *n live · m ended* — ended is a
+    record's raw `state` `exited` or `closed`, live any other, and a seat with nobody in it counts in neither; a part
+    at 0 is left out. `data-n` stays the whole count, and `data-live` / `data-ended` carry the two numbers."""
+    from shiftlead.ui.cards import fold_label, live_ended
+
+    head = templates.get_template("group_head.html")
+    seat = {**sess("ao-s", "s", team="t", state="exited"), "seat": True}
+    members = [
+        sess("ao-a", "a", team="t", state="working"),
+        sess("ao-b", "b", team="t", state="needs-you"),
+        sess("ao-c", "c", team="t", state="exited"),
+        sess("ao-d", "d", team="t", state="closed"),
+        sess("ao-e", "e", team="t", state="closed"),
+        seat,
+    ]
+    assert live_ended(members) == (2, 3)
+    (g,) = team_groups(members)
+    html = head.render(g=g)
+    assert 'data-n="6" data-live="2" data-ended="3"' in html and ">▾ 2 live · 3 ended</button>" in html
+    # only ended records: no live part, the chevron closed (`g.live` false)
+    (g,) = team_groups([m for m in members if m["state"] in ("exited", "closed")])
+    html = head.render(g=g)
+    assert 'data-n="4" data-live="0" data-ended="3"' in html and ">▸ 3 ended</button>" in html
+    assert " live<" not in html and "0 live" not in html
+    # only live records: no ended part
+    assert fold_label(7, 0) == "7 live" and fold_label(0, 12) == "12 ended"
+    assert fold_label(7, 157) == "7 live · 157 ended"
+    assert fold_label(0, 0) == "0 live"  # a team of empty seats alone
+
+
+def test_the_pages_script_writes_the_same_words_on_every_sync():
+    """TD-3042: `syncTeams()` rewrites the fold's label on every fold press and after a header swap on /events, so
+    it writes *n live · m ended* from `data-live` and `data-ended`, as `cards.fold_label` does — never *n sessions*
+    from `data-n`, which a template-only change would fall back to at the first sync."""
+    js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
+    sync = js.split("function syncTeams()")[1].split("\n  }\n")[0]
+    assert "b.dataset.live" in sync and "b.dataset.ended" in sync and "b.dataset.n" not in sync
+    assert "`${live} live`" in sync and "`${ended} ended`" in sync and '.join(" · ")' in sync and '"0 live"' in sync
+    assert "session" not in sync.split("b.textContent")[1].split(";")[0]

@@ -87,7 +87,7 @@
    screen reader's press, which a click on the header's row grows to the mouse; the client keeps
    the choice per team, opens a live or concluded team and folds one with nothing live until a
    choice is made, and sets the glyph, `aria-expanded` and `aria-controls` #}
-{% if g.team and g.members %}<button class="btn sm ghost fold" data-fold="{{ g.team }}" data-n="{{ g.members | length }}" aria-expanded="{{ 'true' if g.live else 'false' }}" title="{{ help_title('fold') }}">{{ '▾' if g.live else '▸' }} {{ g.members | length }} session{{ '' if g.members | length == 1 else 's' }}</button>{% endif %}
+{% if g.team and g.members %}<button class="btn sm ghost fold" data-fold="{{ g.team }}" data-n="{{ g.members | length }}" data-live="{{ g.fold_live }}" data-ended="{{ g.fold_ended }}" aria-expanded="{{ 'true' if g.live else 'false' }}" title="{{ help_title('fold') }}">{{ '▾' if g.live else '▸' }} {{ fold_label(g.fold_live, g.fold_ended) }}</button>{% endif %}
 {# design §4.5a team card **Forget all** (TD-071 item 1; beside Start and the fold since TD-156 (f)): on a team with nothing live, one confirm,
    then each card's own Forget — never a card with the dirty / unpushed flag, which the confirm
    names apart, since forgetting the record loses unpushed work's only pointer #}

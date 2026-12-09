@@ -1584,7 +1584,8 @@ def test_a_teams_header_does_not_repeat_its_managers_card(tmp_path, monkeypatch)
     assert "round 3: reviewing PR 236" not in head and ">orc<" not in head and "s-idle" not in head
     # the counts stay in the group (a stopped team's row draws them), and on a live team's header
     # only for its fold (TD-176, TD-194): unfolded, CSS hides them, since the compact cards say it
-    assert g["counts"] == ["1 working", "1 idle"] and "▾ 2 sessions" in head  # the count once, on the fold (TD-418)
+    # the count once, on the fold (TD-418), live and ended apart (TD-3042)
+    assert g["counts"] == ["1 working", "1 idle"] and "▾ 2 live</button>" in head
     # by pill, then *n unseen* in the accent blue: the mark is no pill (TD-1228); a record written before
     # the `turn_at` stamp reads its idle `since`
     assert g["unseen_n"] == 1
