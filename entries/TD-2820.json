@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-build-td-2820",
  "branch": "build-td-2820",
  "pr": 5625,
  "entered_at": "2026-12-09T08:38:35Z",
@@ -13,7 +13,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 3,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -155,7 +155,19 @@
  "intent": null,
  "closed_at": null,
  "spent_before": {
-  "ao-shiftlead-build-td-2820": {},
+  "ao-shiftlead-build-td-2820": {
+   "claude-opus-5-5": {
+    "input": 330,
+    "output": 80346,
+    "cache_read": 31070811,
+    "cache_write": 265332,
+    "turns": 160,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 9.9451
+    }
+   }
+  },
   "ao-shiftlead-review-td-2820": {},
   "ao-shiftlead-protected-read-td-2820": {}
  },
