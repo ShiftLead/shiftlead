@@ -2,17 +2,18 @@
  "id": "TD-3037",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3037",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3037",
  "pr": 5704,
- "entered_at": "2026-12-09T19:01:01Z",
+ "entered_at": "2026-12-09T19:05:16Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "eca2c2a7928ce5641f9a67d65c2ec5cbcae92406",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "eca2c2a7928ce5641f9a67d65c2ec5cbcae92406",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T19:01:01Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Protected read of #5704 at head eca2c2a79 (TD-3037). Changes wanted: 2 findings, 1 blocking. What holds, checked at the head: `touching` is an audit key and rule 10 refuses it beside hours or days and as anything but a list of non-empty strings; `merged_since` and the Team page count with `git rev-list --count --first-parent <base>..<head> -- <pathspecs>` (tried on a scratch repo under git 2.48: exclusions alone, `**/*.py` at the top level and a true merge all count as the design says); `read_from` moves at `findings-filed` and `nothing-found`, carries through `other` and a rest, comes from the state branch's history for a record kept before the build, else the day rule; `handed` is read only with no holder and no measure, under the store's lock; the run's brief names both commits and the pathspecs; the built-in's two audits parse with their five quoted exclusions; the three screenshots show what their UI check lines say; the design, history, \u00a74.4 and the auditor brief move in this pull request. 1. BLOCKING. \u00a74.5a's row *Flows page: Audits* now says something is built that is not. The row ends: \"an audit's `batch:`, `fixes:` and `coverage:` are drawn as one read-only line under its row (*batches by cause, at most 5 \u00b7 fixes docs/design/\\*\\* \u00b7 coverage: 1 tool*), set in the flow's file, and kept as they are by every save\". At the head `src/shiftlead/ui/static/flows.js` draws no such line (no `batch`, `fixes` or `coverage` anywhere in it), and this pull request removes the row's only *designed, not built* mark (`docs/design/4.5a-controls.md` line 190). No open entry owns the line: TD-3038, TD-3039, TD-3040 and TD-3041 do not mention the Flows page, and TD-3037's own Fix speaks of \"the audit keys the page does not draw\", so with the mark gone nothing says it is still to build. Either draw the line here, or keep a *designed, not built* mark on that clause naming the entry that builds it (and say so in `docs/history/TD-3037.md`'s \u00a74.5a line, which now reads as if the row were whole). 2. Not blocking, for TD-3038 and TD-3039 to carry. `stage_audit_pass.step` calls `give_back` on every pass for every audit, and `give_back` asks `gh pr view` once per `handed` item each time (`pr_state` \u2192 `ForgeFacts.pull_request`, timeout 30 s, no cache, inside the pass). Nothing appends to `handed` yet, so it is inert today; once those builds append, an open handed pull request costs one forge call a pass for as long as it stays open. I did not measure how often the pass runs. A read at most once every few minutes for each item, or from the forge facts the tick already holds, would bound it.",
+   "by": "ao-shiftlead-protected-read-td-3037",
+   "to": "build",
+   "head": "eca2c2a7928ce5641f9a67d65c2ec5cbcae92406",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3037",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T19:01:44Z",
+    "ended": "2026-12-09T19:05:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1221357,
+      "cache_write": 129951,
+      "input": 24,
+      "output": 14431,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6261
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T19:05:16Z"
   }
  ],
  "intent": null,
