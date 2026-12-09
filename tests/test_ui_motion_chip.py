@@ -149,7 +149,8 @@ def test_a_flows_written_color_and_the_heading_in_stage_order():
     )
     assert "TDs in motion (3)" in html and "1 design · 1 build · 1 hunter" in html
     # a stage's chip is drawn in its kind's hue with its shape (§4.5 screen 16, TD-2899); a role's word is grey
-    assert '<span class="phase kind-design"><span class="kshape" aria-hidden="true">◆</span>design</span>' in html
+    chip = '<span class="phase kind-design"><span class="kshape ks-design" aria-hidden="true">◆</span>design</span>'
+    assert chip in html
     assert '<span class="phase st-out">hunter</span>' in html
     assert "--phase-n: 6" in html
 

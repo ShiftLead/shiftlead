@@ -1701,6 +1701,10 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .k-design, .kind-design { --k: var(--hue-indigo); } .k-build, .kind-build { --k: var(--hue-blue); }
 .k-review, .kind-review { --k: var(--hue-teal); } .k-audit, .kind-audit { --k: var(--hue-pink); }
 .kshape { color: var(--k); font-weight: 400; }  /* a kind's shape, in its hue; the word beside it keeps --fg (§4.5 screen 16) */
+/* audit's ◔ is drawn, not set: the bundled face has none and a fallback face drew a faint 9 px tick (TD-3063). A ring
+   in the hue with its top-right quarter filled, sized to the cap height so it sits beside ◆ ■ ◎ as plainly as they do */
+.kshape.ks-audit { display: inline-block; box-sizing: border-box; width: .74em; height: .74em; border: max(1.5px, .1em) solid var(--k); border-radius: 50%; background: conic-gradient(var(--k) 0 90deg, transparent 90deg); color: transparent; overflow: hidden; line-height: 1; vertical-align: -.02em; }
+.flstrip .ks-audit { align-self: center; margin: 0 .04em; }  /* a flex item: centred on the glyphs beside it */
 .flcols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; }
 /* the flow list: each flow a strip of its stages in their kinds' hues and shapes; on a phone a pick (§4.5 screen 16) */
 .fllist h4 { margin: 14px 0 4px; font-size: var(--t-cap); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
