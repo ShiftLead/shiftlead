@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3015",
+ "holder": null,
  "branch": "build-td-3015",
  "pr": 5538,
  "entered_at": "2026-12-09T02:36:15Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "205aed6663052da86a341bde88c5a9e5d93ca332",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "205aed6663052da86a341bde88c5a9e5d93ca332",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:36:15Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship, protected read at 205aed666 (src/sessionorc/** held). Read every gate reader against the entry: _graph() is the one builder of mail.Graph and every as_person, person_only, act_gate, by_permit, from_role, message_edge, presser_words, taken_over, persons_own and offline_refusal call gets it, none a copy or self.sessions; _views builds it once. A node cannot escape by naming another host (_take_records drops a record whose host is not the link's; a stored record with no host takes this host's at load), and a host with no nodes: entry reads as carrying no person. The design's designed-not-built markers are gone, \u00a74.8a and \u00a79 invariant 15 name no gap, history is under each section, \u00a74.5a's two rows are updated, no ui/ file changes, the primer needs nothing. Ran tests/test_node_no_person_records.py, test_person_only.py and test_stuck.py in a clone at the head: 64 passed. Three non-blocking findings. 1 and 2 are the Review stage's, confirmed on reading: the tests do not exercise records=graph on stuck.judge / persons_own or the node's own-socket offline_refusal wiring (the code is right); and _entry_request (agent_inbox.py) calls person_only(me.id, ENTRY_ACT, ..., {}) with an empty map, so a person-shaped shell on a person: false node adding an entry for its own repo is refused in the old words, not \u00a74.4a's '<host> carries agents only'. 3. docs/ledger/archive/TD-3015.md and TD-2839.md say Resolved 2026-12-09 while the commit and docs/history/TD-3015.md are dated 2026-12-08 local (kmaster is local time).",
+   "by": "ao-shiftlead-protected-read-td-3015",
+   "to": "merge",
+   "head": "205aed6663052da86a341bde88c5a9e5d93ca332",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3015",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:37:25Z",
+    "ended": "2026-12-09T02:39:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1027846,
+      "cache_write": 94259,
+      "input": 24,
+      "output": 7158,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5003
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:39:43Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3015": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "205aed6663052da86a341bde88c5a9e5d93ca332",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
