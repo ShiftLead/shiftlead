@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3001",
+ "holder": null,
  "branch": "build-td-3001",
  "pr": 5532,
  "entered_at": "2026-12-09T02:47:27Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "f0f509c02cd35c4d4e047133410095f1a38ccf46",
+   "head": "10745fbd40584949f821a660d47dde0595077274",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:47:27Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at 10745fbd: the protected paths (src/sessionorc/teamstore.py, agent_settings.py) read against the entry's Done when and design \u00a74.7 / \u00a74.9d; I ran no code, cadence/precheck is green on this head. The refusal order (person-only, cut-over, no switched team, version, values, then the home-login check for a home team) holds, the second plan after the tools read re-checks the version before the save, an all-equal call saves and commits nothing, sessionorc imports no shiftlead, no page file changes, and no 'designed, not built, TD-3001' mark is left. Three minor, non-blocking findings. (1) teamstore.write compares the held value with the new one as they stand, so on a switched team whose entry has no logins key, --logins '' reads None against [] as a change: it writes logins: [], saves, commits and prints 'logins: none (was none)' where the design says nothing to change (a team made by + New team always holds the key, so only an entry written another way). (2) Confirmed the earlier read's point: cmd_team_set splits --logins without trimming and teamstore._logins accepts a leading space in the tool half, so a node's team saves ' claude-code:b' unrefused. (3) Confirmed: src/shiftlead/team_skill.md line 168 still lists the person's shell writes as ao login and ao team start|stop, without ao team set, which A4, A5 and rule 3 now name.",
+   "by": "ao-shiftlead-protected-read-td-3001",
+   "to": "merge",
+   "head": "10745fbd40584949f821a660d47dde0595077274",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3001",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:49:44Z",
+    "ended": "2026-12-09T02:52:06Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1167002,
+      "cache_write": 96979,
+      "input": 28,
+      "output": 7834,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6233
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 26,
+      "output": 11433,
+      "cache_read": 1268881,
+      "cache_write": 110648,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1021
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:52:06Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "10745fbd40584949f821a660d47dde0595077274",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
