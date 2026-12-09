@@ -1500,8 +1500,10 @@ def test_beside_the_path_draws_each_audits_next_clock(world, client, monkeypatch
 
     monkeypatch.setattr(fleet, "handle", handle)
     page = client.get("/teams/solo").text
-    assert 'every 10 merged-pull-requests · <span class="auditnext">4 to go</span> ·' in page
-    assert "every 6 hours · " in page and page.count('class="auditnext"') == 1  # none read: no next clock drawn
+    # a row each in the route map's card (§4.5 screen 16): name | clock and next | model on login
+    assert '<span class="note">every 10 merged-pull-requests · <span class="auditnext">4 to go</span></span>' in page
+    assert '<span class="note">every 6 hours</span>' in page
+    assert page.count('class="auditnext"') == 1  # none read: no next clock drawn
 
 
 def test_the_flow_pick_disables_a_flow_the_team_cannot_run_and_keeps_one_no_longer_offered():

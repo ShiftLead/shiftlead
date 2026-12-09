@@ -5,15 +5,20 @@
 <section class="isec"><div class="h2">The flow it runs</div>
   {% if sw.cannot_run %}<div class="note warn">{{ sw.cannot_run }}</div>{% endif %}
   {% if sw.no_precheck %}<div class="note warn" id="teamnoprecheck">{{ sw.no_precheck }}</div>{% endif %}
-  <div class="row gap wrap">{% if sw.choices %}<select class="input setin" id="teamflow" aria-label="The flow it runs" data-flow="{{ sw.flow or '' }}">{% for c in sw.choices %}<option value="{{ c.name }}"{% if c.current %} selected{% endif %}{% if c.cannot_run %} disabled title="{{ c.cannot_run }}"{% endif %}>{{ c.name or "no flow" }}{% if c.cannot_run %} · {{ c.cannot_run }}{% endif %}</option>{% endfor %}</select>{% elif sw.flow %}<b>{{ sw.flow }}</b>{% endif %}{% if sw.flow and not sw.flow_read %}<span class="note">not read</span>{% endif %}<a class="note" href="/flows">Edit on Flows</a></div>
+  {#- the flow pick (§4.5 screen 16 *A team and the built-in seats*): one line, as wide as its names, **Edit on Flows** a
+      link beside it; the flow it runs is named alone, its reason said in the band's line above -#}
+  <div class="row gap wrap teampickrow">{% if sw.choices %}<select class="input setin teampick" id="teamflow" aria-label="The flow it runs" data-flow="{{ sw.flow or '' }}">{% for c in sw.choices %}<option value="{{ c.name }}"{% if c.current %} selected{% endif %}{% if c.cannot_run %} disabled title="{{ c.cannot_run }}"{% endif %}>{{ c.name or "no flow" }}{% if c.cannot_run and not c.current %} · {{ c.cannot_run }}{% endif %}</option>{% endfor %}</select>{% elif sw.flow %}<b>{{ sw.flow }}</b>{% endif %}{% if sw.flow and not sw.flow_read %}<span class="note">not read</span>{% endif %}<a class="teamlink" href="/flows">Edit on Flows</a></div>
   {% if sw.choices_unread %}<div class="note warn">The flows it could be given were not read, so it cannot be switched now: {{ sw.choices_unread }}</div>{% endif %}
   <div class="teamswitch" id="teamswitch" role="region" aria-label="The switch preview" hidden></div>
   {% if sw.note %}<div class="note">{{ sw.note }}</div>{% endif %}
   {%- from "kind_shape.html" import kind_shape %}
   {%- macro pill(x) %}<a class="teampill{% if x.dashed %} dashed{% endif %}" href="{{ x.href }}"{% if x.holder %} title="held by {{ x.holder }}"{% endif %}><b>{{ x.id }}</b>{% if x.word %} {{ x.word }}{% endif %}</a>{% endmacro %}
+  {#- the route map in one card (§4.5 screen 16): its lines, then *Beside the path* as rows, then *Whole team* the
+      card's tinted footer -#}
+  <div class="card teamcard teammapcard">
   <div class="teammap">
     {% for line in sw.lines %}<div class="teamline">
-      <div class="teamlinehead note">{{ line.head }}</div>
+      <div class="teamlinehead">{{ line.head }}</div>
       <ol class="teamstops">
         {% for s in line.stops %}<li class="teamstop kind-{{ s.does }}{% if s.only_when %} maybe{% endif %}">
           <div class="row gap wrap"><b>{{ s.name }}</b><span class="teamkind">{{ kind_shape(s.does) }} {{ s.does }}</span>{% if s.only_when %}<span class="note">only for protected files</span>{% endif %}</div>
@@ -25,17 +30,22 @@
         {% if line.end %}<li class="teamend">{{ line.end }}</li>{% endif %}
       </ol>
     </div>{% endfor %}
-    {% for key, n in sw.no_such_stage.items() %}<div class="teamnum" data-key="{{ key }}"><span class="grow mono">{{ key }}</span><span class="note">at most {{ n }} · no such stage</span><button class="btn sm link" type="button" data-remove-number>Remove</button></div>{% endfor %}
-    {% if sw.gone %}<div class="teamline"><div class="teamlinehead note">waiting on you, its stage is gone</div><div class="teampills">{% for x in sw.gone %}{{ pill(x) }}{% endfor %}</div></div>{% endif %}
-    {% if sw.unplaced %}<div class="teamline"><div class="teamlinehead note">{% if sw.flow_read %}in a stage this flow does not have{% else %}not placed: the flow could not be read{% endif %}</div><div class="teampills">{% for x in sw.unplaced %}{{ pill(x) }} <span class="note mono">{{ x.stage }}</span>{% endfor %}</div></div>{% endif %}
+    {% for key, n in sw.no_such_stage.items() %}<div class="teamnum teamgone" data-key="{{ key }}"><span class="grow mono">{{ key }}</span><span class="note">at most {{ n }} · no such stage</span><button class="btn sm link" type="button" data-remove-number>Remove</button></div>{% endfor %}
+    {% if sw.gone %}<div class="teamline"><div class="teamlinehead">waiting on you, its stage is gone</div><div class="teampills">{% for x in sw.gone %}{{ pill(x) }}{% endfor %}</div></div>{% endif %}
+    {% if sw.unplaced %}<div class="teamline"><div class="teamlinehead">{% if sw.flow_read %}in a stage this flow does not have{% else %}not placed: the flow could not be read{% endif %}</div><div class="teampills">{% for x in sw.unplaced %}{{ pill(x) }} <span class="note mono">{{ x.stage }}</span>{% endfor %}</div></div>{% endif %}
   </div>
-  <div class="teambeside"><div class="note"><b>Beside the path</b></div>{% for a in sw.audits %}<div class="note kind-audit">{{ kind_shape("audit") }} {{ a.name }} · every {{ a.every }}{% if a.next %} · <span class="auditnext">{{ a.next }}</span>{% endif %} · {{ a.on_login }}</div>{% endfor %}{% if sw.builtins %}<div class="note" id="teambuiltins">Built-in seats: set <a class="mono" href="/builtins/{{ sw.builtins | urlencode }}">{{ sw.builtins }}</a>{% if sw.on_node %} · not checked: a node's logins are not read here{% endif %}</div>{% for c in sw.builtins_cannot_run %}<div class="note warn">{{ c }}</div>{% endfor %}{% endif %}</div>
-  <div class="teamnum teamlimit" data-most="{{ sw.most or '' }}">{% if sw.most %}<span class="grow">at most <b>{{ sw.most }}</b> stage and audit sessions at once</span><button class="btn sm ghost" type="button" data-most-step="-1" aria-label="Lower the team limit"{% if sw.most <= 1 %} disabled{% endif %}>−</button><button class="btn sm ghost" type="button" data-most-step="1" aria-label="Raise the team limit">+</button><button class="btn sm link" type="button" data-most-clear>Remove</button>{% else %}<span class="grow">no team limit <span class="note">· its stages add up to {{ sw.sum }}</span></span><button class="btn sm ghost" type="button" data-most-set="{{ sw.sum or 1 }}">Set one</button>{% endif %}</div>
-  {% if sw.held_back %}<div class="note">The team limit holds back {{ sw.held_back | join(', ') }}.</div>{% endif %}
+  <div class="teambeside"><div class="teamlinehead">Beside the path</div>
+    {% for a in sw.audits %}<div class="teambrow kind-audit"><span class="teambname">{{ kind_shape("audit") }} {{ a.name }}</span><span class="note">every {{ a.every }}{% if a.next %} · <span class="auditnext">{{ a.next }}</span>{% endif %}</span><span class="note teambon">{{ a.on_login }}</span></div>{% endfor %}
+    {% if sw.builtins %}<div class="teambrow" id="teambuiltins"><span class="teambname">Built-in seats</span><span class="note">set <a class="mono" href="/builtins/{{ sw.builtins | urlencode }}">{{ sw.builtins }}</a>{% if sw.on_node %} · not checked: a node's logins are not read here{% endif %}</span>{% if sw.builtins_cannot_run %}<span class="teambon">{% for c in sw.builtins_cannot_run %}<span class="teamwarn">{{ c }}</span>{% endfor %}</span>{% endif %}</div>{% endif %}
+  </div>
+  <div class="teamnum teamlimit teamwhole" data-most="{{ sw.most or '' }}"><span class="teambname">Whole team</span>{% if sw.most %}<span class="grow">at most <b>{{ sw.most }}</b> stage and audit sessions at once</span><button class="btn sm ghost" type="button" data-most-step="-1" aria-label="Lower the team limit"{% if sw.most <= 1 %} disabled{% endif %}>−</button><button class="btn sm ghost" type="button" data-most-step="1" aria-label="Raise the team limit">+</button><button class="btn sm link" type="button" data-most-clear>Remove</button>{% else %}<span class="grow">no team limit <span class="note">· its stages add up to {{ sw.sum }}</span></span><button class="btn sm ghost" type="button" data-most-set="{{ sw.sum or 1 }}">Set one</button>{% endif %}{% if sw.held_back %}<span class="note teamheld">The team limit holds back {{ sw.held_back | join(', ') }}.</span>{% endif %}</div>
+  </div>
 </section>
 <section class="isec"><div class="h2">Logins, in the order they are tried</div>
   {% if not sw.logins %}<div class="note">No logins yet, so this team cannot run.</div>{% endif %}
+  <div class="card teamcard teamlogincard">
   {% with band = {"logins": sw.logins, "where": "on " ~ sw.host ~ ": ", "idle": (sw.flow or "") ~ " names none of its models, so nothing runs on it yet"} %}{% include "login_rows.html" %}{% endwith %}
-  <div class="row gap wrap">{% if sw.on_node %}<input class="input setin" id="teamaddtyped" placeholder="tool:name" aria-label="Add a login" autocomplete="off" spellcheck="false"><button class="btn sm" type="button" id="teamadd">Add a login</button>{% else %}<select class="input setin" id="teamaddpick" aria-label="A login to add"{% if not sw.can_add %} disabled{% endif %}>{% for o in sw.can_add %}<option value="{{ o.key }}">{{ o.shown }}</option>{% else %}<option value="">no other login on this host</option>{% endfor %}</select><button class="btn sm" type="button" id="teamadd"{% if not sw.can_add %} disabled{% endif %}>Add a login</button>{% endif %}<a class="note" href="/tools">Tools</a></div>
+  <div class="teamcardfoot">{% if sw.on_node %}<input class="input setin" id="teamaddtyped" placeholder="tool:name" aria-label="Add a login" autocomplete="off" spellcheck="false"><button class="btn sm" type="button" id="teamadd">Add a login</button>{% else %}<select class="input setin" id="teamaddpick" aria-label="A login to add"{% if not sw.can_add %} disabled{% endif %}>{% for o in sw.can_add %}<option value="{{ o.key }}">{{ o.shown }}</option>{% else %}<option value="">no other login on this host</option>{% endfor %}</select><button class="btn sm" type="button" id="teamadd"{% if not sw.can_add %} disabled{% endif %}>Add a login</button>{% endif %}<a class="teamlink teamtools" href="/tools">Tools</a></div>
+  </div>
 </section>
 </div>
