@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Archive the entry": {
@@ -19,20 +19,7 @@
   "Build it anyway": "build",
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "67b84c76e1d7",
-  "ask": "Build ended as not needed, what next?",
-  "context": "Overtaken: TD-2510's own log says close it as overtaken once TD-2578's design is agreed. TD-2578 and its split TD-2602 (the push and the Queue) both got Paul's Go (#5134, 2026-12-03); design 4.4 'A push builds the records that changed' replaces this Fix, and its build is TD-2588, whose Done when carries this entry's (fifty concurrent calls build each record at most twice, TD-029's ordering tests, a live profile). The profiles/logins cache is done by TD-2507; ended records are TD-2599. Archive as superseded by TD-2588.",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Build it anyway \u2014 a session builds it in this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-04T03:13:44Z",
-  "after_merge": false
- },
+ "asked": null,
  "answer": null,
  "verdicts": {},
  "history": [
@@ -63,7 +50,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-09T04:49:25Z",
  "spent_before": {
   "ao-shiftlead-build-td-2510": {}
  },
