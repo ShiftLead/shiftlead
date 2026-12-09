@@ -2,17 +2,17 @@
  "id": "TD-2873",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2873",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2873",
  "pr": 5516,
- "entered_at": "2026-12-09T01:05:34Z",
+ "entered_at": "2026-12-09T01:08:56Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c36fada07b4417fa95f149df4637546958110091",
+   "head": "dd8325422278283a7f2c8d669835500b46c6c98d",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T01:05:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted, read at dd8325422. Four findings, one blocking. 1 (blocking). \"A refused landing is said once\" and TD-3029 treat every `board.Refused` as a standing refusal, and the design says \"Any other failure, such as the forge out of reach or a push that fails, is a failed act as before, chosen again at the next pass\". The code does not bear this out. In src/sessionorc/board.py, `unreachable()` and `refused_push()` both return `Refused`: git fetch (`_tree`), git push, `gh pr create`, a failed `gh pr merge`, gh/git timeouts, \"gh is not installed\" and a failed commit all raise it from `ask_on_entry`. Built as written (`_land_intent` catches `board.Refused`), a one-off forge or push failure is written on the intent as `intent.refused` and tried again only an hour later, so the person's question is delayed by an hour, and three such tries are reported as a standing refusal. Say which refusals rest (for example a distinct subclass for the content refusals: another person's decision, the sweep not filing exactly one item) and that unreachable and push refusals keep the every-pass retry; make TD-3029 and its tests say the same, including one test that an unreachable landing is tried on the next pass. 2. A case left out: an adopted record that names its merged design pull request (the usual case now that found-pr writes it, TD-2643; the five stuck records happen to name none). After adoption, `_reconcile` reaches `_merged`, which for a design with open parts returns `wait-for-parts` even while `waits` is person. The next pass flips the record to `parts` with the gate still standing: it no longer states the person wait, `_answer` never runs, and `asked.adopted` is left behind. TD-3029's tests cover only `pr` None. Say whether an adopted wait is exempt from `wait-for-parts` (and `archive-design`) or whether this is intended. 3. \"A design entry with open parts waits for them\" applies to every lifting answer, not only Go. A standing gate a session wrote with two real choices (Lifts: A | B) on a design that has filed builds would drop B: it is kept only as an `answer` row, no session reads it, and the builds go ahead as designed. The design's reasoning covers only the end-of-rounds Go. Either limit the parts wait to that case and send other labels back to the stage, or say that this is accepted. 4. TD-3029's adopted archive branch clears `asked` and `answers` while the record still waits on the person. The existing archive answer deliberately leaves the record untouched until the ledger reads the entry archived. With `asked` gone, a pass that still reads the entry open has `_lifted` return the label again, and `_answer` takes it as Something else and starts the design stage. Keep the record as it was on the archive branch.",
+   "by": "ao-shiftlead-first-read-td-2873",
+   "to": "design",
+   "head": "dd8325422278283a7f2c8d669835500b46c6c98d",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2873",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T01:06:04Z",
+    "ended": "2026-12-09T01:08:56Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1071047,
+      "cache_write": 131512,
+      "input": 22,
+      "output": 15429,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8946
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 13748,
+      "cache_read": 1190601,
+      "cache_write": 144669,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9543
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T01:08:56Z"
   }
  ],
  "intent": null,
