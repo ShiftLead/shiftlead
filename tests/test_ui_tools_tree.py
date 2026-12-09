@@ -34,8 +34,11 @@ def test_a_switched_host_draws_each_account_and_its_logins(monkeypatch):
     claude = section(text, 'data-adapter="claude-code"', "</section>")
     acct = section(claude, 'data-account="claude-code:paul"', "Not signed in")
     assert ">paul<" in acct and "Ultra · subscription" in acct and "opus · sonnet · haiku" in acct
-    # the label drawn, the name beside it; the folder from ~; the note in italics; the state's words
-    assert re.search(r">work laptop</span><span class=\"mono note\">claude-paul<", acct)
+    # the label drawn and its ✎, the name under it; the folder from ~; the note in italics; the state's words
+    assert re.search(
+        r'>work laptop</span><button [^>]*data-tool-act="label"[^>]*>✎</button><div class="mono note">claude-paul<',
+        acct,
+    )
     assert "~/.claude-paul" in acct and "<i>conformance walks record here</i>" in acct
     assert 'state-signed_in">signed in<' in acct and 'state-limited">limited<' in acct
     assert "claude-heather" not in acct and "claude-new" not in acct
@@ -45,7 +48,7 @@ def test_a_switched_host_draws_each_account_and_its_logins(monkeypatch):
     assert "claude-new" in naming and "name its account" in naming
     gemini = section(text, 'data-adapter="gemini"', "</section>")
     # a label drawn with its key's name beside it; no plan recorded; a pin, a mismatch and both warnings
-    assert '>Paul&#39;s key</span> <span class="mono note">paul-google<' in gemini
+    assert re.search(r'>Paul&#39;s key</span><button [^>]*>✎</button> <span class="mono note">paul-google<', gemini)
     assert "plan not recorded by the tool · metered" in gemini and "<i>pinned: flash-lite</i>" in gemini
     assert 'state-sign_in_again">sign in again<' in gemini
     assert "these logins read different accounts" in gemini and "one key from the environment" in gemini
@@ -153,10 +156,10 @@ def test_a_logins_settings_form_is_filled_from_the_read(monkeypatch):
 
 def test_add_login_on_each_card_and_add_on_a_found_row(monkeypatch):
     text = page(monkeypatch, read())
-    assert text.count('class="btn sm link tooladd"') == 2  # one + Add login a card
-    assert 'class="tooladdform row gap wrap" data-tool="gemini"' in text
+    assert text.count('class="btn sm link tooladd"') == 2  # one + Add login a tool's heading
+    assert 'class="tooladdform toolpanel" data-tool="gemini" hidden' in text
     gemini = section(text, 'data-adapter="gemini"', "</section>")
-    assert re.search(r'class="btn sm tooladdfound" type="button" data-tool="gemini" data-path="[^"]+"', gemini)
+    assert re.search(r'class="btn sm link tooladdfound" type="button" data-tool="gemini" data-path="[^"]+"', gemini)
     assert 'data-billing=""' in gemini  # no reading: nothing chosen
     # + Add login's form chooses a billing, not set first
     form = section(gemini, 'class="tooladdform', "</form>")

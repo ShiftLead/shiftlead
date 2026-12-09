@@ -6517,10 +6517,12 @@
       });
     });
     // + Add login, Use an existing folder (its folder field), and Add on a found row (§4.2b *How a login is found and made*)
-    $$(".tooladdlogin", page).forEach((w) => {
-      const f = $("form", w);
-      $(".tooladd", w).addEventListener("click", () => { f.hidden = !f.hidden; if (!f.hidden) $("input", f).focus(); });
-      $("[data-cancel]", f).addEventListener("click", () => { f.reset(); f.hidden = true; });
+    // the button sits at the tool's heading and its form opens under it, an inset panel (§4.5 screen 16 *Tools*, TD-2900)
+    $$("form.tooladdform", page).forEach((f) => {
+      const w = f.closest("section"), add = w && $(".tooladd", w);
+      const shown = (on) => { f.hidden = !on; if (add) add.setAttribute("aria-expanded", on ? "true" : "false"); };
+      if (add) add.addEventListener("click", () => { shown(f.hidden); if (!f.hidden) $("input", f).focus(); });
+      $("[data-cancel]", f).addEventListener("click", () => { f.reset(); shown(false); });
       f.addEventListener("submit", (ev) => {
         ev.preventDefault();
         const v = (n) => $(`[name="${n}"]`, f).value.trim();
@@ -6536,6 +6538,7 @@
       $('[name="path"]', f).value = b.dataset.path;
       $('[name="billing"]', f).value = b.dataset.billing || "";
       f.hidden = false;
+      const add = $(".tooladd", b.closest("section") || page); if (add) add.setAttribute("aria-expanded", "true");
       $('[name="name"]', f).focus();
     }));
   };
