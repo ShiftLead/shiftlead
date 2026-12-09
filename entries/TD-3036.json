@@ -2,17 +2,17 @@
  "id": "TD-3036",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3036",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3036",
  "pr": 5551,
- "entered_at": "2026-12-09T04:20:50Z",
+ "entered_at": "2026-12-09T04:24:36Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3db5e05096ad3c7dc3d9dddacbb7e9b013cee3c3",
+   "head": "cd577279f763c7adb54e516ffd56fc97de974d96",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T04:20:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #5551 at cd577279f. 5 findings, 2 blocking. The merge-count figures (285/152/120/112) check out against git. 1 (blocking) \u00a74.9c \"A fix job moves between to and the stage that takes other\": `paths` is checked only at the audit's own `--fix-pr` end. The rework's `work-pushed` has no path check (not in \u00a74.9c, \u00a74.9d or TD-3039, tests included), so a rework session can add code to the fix PR; only the docs review, told to read changed sentences, reads it, and the home merges. Check `paths` again at the rework's end. That check must allow the ledger file: the rework's words (\u00a74.9c *Pull requests nobody holds*, TD-3039) say change only files `paths` match AND file an entry in the same PR, which `docs/ledger/TD-n.md` does not match. 2 (blocking) \u00a74.9c *Findings that share a cause* and *Coverage*: the end takes a filing PR \"open or merged\" and reads each entry at that PR's head, but the order of merge and end is never said. docs/briefs/auditor.md has the auditor merge its filing PR in the run. A refusal after that (cause form, cap, an uncovered line in no <where>) cannot be cured: the head is frozen and --filing takes one PR, so the run can only end `other`, with entries already on main and the range read again. Say that the end comes before the merge (and who merges then), or how a merged filing is amended; carry it into TD-3038/3040. 3 \u00a74.9d and \u00a74.4: the fix job record has `audit` \"in place of a seat\", yet it needs offers, Lost, Silent, Reconcile and a rework \"on the seat for pull requests nobody holds\". The tick does all of these per seat: stage_job_pass.seat_pass filters r.get(\"seat\")==seat, and lane_of/key_of raise with no seat. Say which pass takes it and whether the rework counts as that seat's one job session. TD-3039's tests (record state, routing, brief) would pass with the record never offered; add one through the tick. 4 \u00a74.9c *The pull request is bound to its run*: only a run ending `other` or lost twice closes an unnamed fix PR. A run that ends `findings-filed` (entries, no --fix-pr) or `nothing-found` with a PR open from its fix branch leaves a green PR no record or order takes, against \"no pull request stands that no record holds\". Refuse that end or close the PR; same in TD-3039. 5 batch + fixes (TD-3041's docs audit has both): a run whose findings are all wording ends with --fix-pr and no entry, but *Findings that share a cause* says the session names its filing PR and \"Under batch: the run files one pull request\". Say --filing is needed only when an entry is named; TD-3038 and TD-3039 would otherwise disagree.",
+   "by": "ao-shiftlead-first-read-td-3036",
+   "to": "design",
+   "head": "cd577279f763c7adb54e516ffd56fc97de974d96",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3036",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T04:22:01Z",
+    "ended": "2026-12-09T04:24:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1197133,
+      "cache_write": 142020,
+      "input": 22,
+      "output": 17961,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9872
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 42,
+      "output": 38394,
+      "cache_read": 2402247,
+      "cache_write": 296014,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0485
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T04:24:36Z"
   }
  ],
  "intent": null,
