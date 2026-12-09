@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3029",
+ "holder": null,
  "branch": "build-td-3029",
  "pr": 5581,
  "entered_at": "2026-12-09T05:39:52Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "9a9357a0e56244c0ad5b4f5bbf104a1e0ee26588",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9a9357a0e56244c0ad5b4f5bbf104a1e0ee26588",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T05:39:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5581 at 9a9357a0e: ready. The diff builds TD-3029's Fix as written and matches design \u00a74.9c (*A decision already standing is adopted, never asked over*, *A refused landing is said once*), which is already on main with its history (#5516, docs/history/TD-2873.md). Read against the code: QuestionRefused is raised on the three resting roads and a plain Refused on the rest; an intent meeting a gate with no mark of its own nonce is adopted in one record write; an adopted record reads only a lift past its count; Go on a design with open parts waits for them, with all parts archived archives, anything else is the Something else move; a refused landing is written and warned once, rests an hour by the pass's memory, and leaves the spell alone. No page, no control, no sessionorc import of shiftlead. The tests cover the entry's list and fail without the change; cadence/precheck is green on this head. The live half of the Done when is TD-3046, filed here. One finding, not blocking: a question set again as asked.kept can still be answered to nothing. stage_make._answer runs _unapplied when s.pr_state == \"merged\" and not _knew_merge(record); a kept question gets after_merge only where the pull request had already merged when gate-again ran (_gate_again: (kept and s.pr_state == \"merged\") or _knew_merge). If the record's pull request merges after the kept question is recorded and before the person answers, the answer is logged as applied to nothing and dropped, where the design says a kept question's answer \"is never applied to nothing\". It needs a label-less lift on an adopted record that names a still-open pull request, so it is narrow; the cure is for _answer to skip _unapplied where asked.kept is set, with a test of a merge after the kept landing. Worth its own entry.",
+   "by": "ao-shiftlead-protected-read-td-3029",
+   "to": "merge",
+   "head": "9a9357a0e56244c0ad5b4f5bbf104a1e0ee26588",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3029",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T05:40:55Z",
+    "ended": "2026-12-09T05:43:36Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 455939,
+      "cache_write": 71449,
+      "input": 14,
+      "output": 6370,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8616
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T05:43:36Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3029": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9a9357a0e56244c0ad5b4f5bbf104a1e0ee26588",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
