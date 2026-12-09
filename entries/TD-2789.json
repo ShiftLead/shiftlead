@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2789",
+ "holder": null,
  "branch": "build-td-2789",
  "pr": 5611,
  "entered_at": "2026-12-09T06:39:51Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "8f1fb1092c62d898303df62ca54cad8f15e12a08",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8f1fb1092c62d898303df62ca54cad8f15e12a08",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T06:39:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 8f1fb1092c62d898303df62ca54cad8f15e12a08. Ready. Ran the three test files in a scratch clone: 38 pass as is; 38 pass with GIT_CONFIG_GLOBAL naming the entry's config (diff.renames=false, diff.noprefix=true), which is the Done when; with the pin taken off gitinfo.GIT exactly the five [renames-off] cases fail, so the tests do not pass without the change. Every caller reads gitinfo.GIT at call time; the readings that pass --no-renames (ledger, reports, sync) keep it, since a flag outranks -c. Nothing changes under git's default config, the design names no git-config pin (TD-2788's colour pin left it alone too), no control, page or primer is touched. One finding, not blocking: the PR body and the code comment say GIT heads every git command the home runs, yet about 40 calls still spell a bare \"git\" (brief.py, build.py, sync.py, defs.py, shiftlead/adopt.py, cli.py and others). None of those reads a rename wrongly with detection off: adopt.py's status parse takes both shapes, sync.py passes --no-renames, the rest are rev-parse, show, log -1, diff --quiet and the like. So the wording overstates, the behaviour holds.",
+   "by": "ao-shiftlead-protected-read-td-2789",
+   "to": "merge",
+   "head": "8f1fb1092c62d898303df62ca54cad8f15e12a08",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2789",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T06:44:25Z",
+    "ended": "2026-12-09T06:46:32Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 386963,
+      "cache_write": 73485,
+      "input": 12,
+      "output": 7420,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9376
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T06:46:32Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-2789": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "8f1fb1092c62d898303df62ca54cad8f15e12a08",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
