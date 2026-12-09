@@ -10,6 +10,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import park_ticks
 
 from sessionorc.client import LocalClient
 from sessionorc.gitinfo import changed_files
@@ -132,6 +133,9 @@ async def test_the_tick_reads_the_list_when_the_status_moves_and_a_shell_session
         await agent._refresh_git(datetime.now(UTC) + timedelta(days=next(days)))  # due, whatever the tick did
         return [os.path.basename(f["path"]) for f in (await person.call("get", id=sid))["files"]]
 
+    # the test owns the clock (TD-2099): the fixture's own tick loop reads git too, and under load one of its reads
+    # landed between this test's, taking the one failing read below or reading where a quiet status reads nothing
+    await park_ticks(agent)
     async with LocalClient() as person:
         sid = (await person.call("create", name="sh", dir=str(repo), adapter="shell", argv=["bash", "--norc"]))["id"]
         assert await tick() == []
