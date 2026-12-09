@@ -132,7 +132,7 @@ def test_the_page_passes_the_picked_host_on_every_read():
     assert "|| away()" not in js and "away() ||" not in js  # nothing is skipped for another host now
     assert (
         "fetch(`/api/repos?host=" in js
-        and 'hostSel.addEventListener("change", () => { gate(); applyLogin(); loadRepos(); })' in js
+        and 'hostSel.addEventListener("change", () => { gate(); applyLogin(); loadRepos(); loadRoom(); })' in js
     )
 
 

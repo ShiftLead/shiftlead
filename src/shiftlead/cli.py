@@ -26,7 +26,7 @@ import yaml
 from sessionorc import agent_ids as ids_mod
 from sessionorc import board as board_mod
 from sessionorc import client as clientmod
-from sessionorc import hosts, ledgerboard, logins, naming, paths, promote, reports, teamstore, workorders
+from sessionorc import hosts, ledgerboard, logins, naming, paths, promote, reports, roomwait, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
 from sessionorc import notify as notify_mod
@@ -857,6 +857,9 @@ def cmd_new(args: argparse.Namespace) -> int:
         print(f"{s['id']} starts with no controller: nobody may act on it (ao control <controller> add {s['name']})")
     if reader and not args.json:
         print(reader)
+    if (over := roomwait.room_words(s.get("room"))) and not args.json:
+        # §4.7, §4.9 *Every other start is never held* (TD-2887): the person's own start goes on, and is told
+        print(f"warning: {over}", file=sys.stderr)
     if s.get("previous_run") and not args.json:
         # the same note the New session form shows before Start (design §4.1, TD-030)
         print(f"replaces the earlier {s['name']} — run log kept: {s['previous_run']}")
@@ -4323,6 +4326,17 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
             if isinstance(one, dict) and one.get("low"):
                 words = notify_mod.memory_low_text({**one, "host": host, "half": half})
                 out.append(f"  ⚠ {words} (since {one.get('since')})")
+        # §4.9 *What waits is said*, TD-2887: the host's room, and while the home holds sessions back there, the
+        # wait's age, its why and its refs, grouped under their repos' names
+        if isinstance(e.get("room"), dict):
+            out.append(f"  {roomwait.room_line(e['room'])}")
+        wait = e.get("room_wait") if isinstance(e.get("room_wait"), dict) else None
+        if wait:
+            n = roomwait.count(wait)
+            out.append(
+                f"  ⚠ {n} session{'s' if n != 1 else ''} wait for room, {roomwait.age_text(wait.get('since'))} — "
+                f"{roomwait.why_text(wait.get('room'))}: {roomwait.refs_text(wait)}"
+            )
         # §4.6 *Told what finished sessions left running*, TD-2137: each tree with its pid, so a pid is checked
         # against its start time before anyone acts on it; nothing here stops a process
         left = e.get("left_behind") if isinstance(e.get("left_behind"), dict) else {}

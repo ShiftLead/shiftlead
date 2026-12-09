@@ -149,6 +149,14 @@ def memory_low_line(spell: dict[str, Any]) -> str:
     return f"{PREFIX} · {memory_low_text(spell)}"
 
 
+def room_wait_line(host: str, wait: dict[str, Any]) -> str:
+    """The message for a host's wait for room (§4.5a *Inbox row: waiting for room*, TD-2887): *shiftlead · <the row's
+    words>*."""
+    from sessionorc.roomwait import row_text
+
+    return f"{PREFIX} · {row_text(host, wait)}"
+
+
 def killed_line(inc: dict[str, Any]) -> str:
     """The message for a *sessions killed* incident (§4.10 *What is told*, TD-2820): *shiftlead · <host>: <n> sessions
     killed · out of memory — <k> of yours*."""

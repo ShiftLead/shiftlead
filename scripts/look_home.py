@@ -249,6 +249,30 @@ def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = Non
     return repo
 
 
+def write_room_wait(home: Path) -> None:
+    """`--room-wait` (§4.9 *What waits is said*, TD-2887): `scale.live` 2 on the look host, so the fixture sessions
+    fill it and the New session form says so, and a wait for room 20 minutes old in the home's `host` record, two
+    repos' refs held 5 minutes ago, so the Inbox has its *Waiting for room* row."""
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    (home / "settings.yml").write_text("scale:\n  live:\n    look: 2\n", encoding="utf-8")
+    now = datetime.now(UTC).replace(microsecond=0)
+    z = lambda t: t.isoformat().replace("+00:00", "Z")  # noqa: E731
+    since, held = z(now - timedelta(minutes=20)), z(now - timedelta(minutes=5))
+    refs = lambda *pairs: {r: {"scope": s, "held": held} for r, s in pairs}  # noqa: E731
+    wait = {
+        "since": since,
+        "last": held,
+        "room": {"host": "look", "why": "full", "live": 3, "cap": 2, "share_free": 0.41},
+        "repos": {
+            "look-repo": {"returned": held, "refs": refs(("TD-5", "team:core"), ("audit:core/nightly", "audits:core"))},
+            "samscrape": {"returned": held, "refs": refs(("TD-5", "team:scrape"), ("TD-8", "team:scrape"))},
+        },
+    }
+    (home / "host.json").write_text(json.dumps({"teams": {}, "room_waits": {"look": wait}}), encoding="utf-8")
+
+
 async def _agent(sock: str) -> None:
     from sessionorc import adapters
     from sessionorc.agent import HostAgent, serve_until_signal
@@ -368,6 +392,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--sessions", type=int, default=len(FIXTURE_SESSIONS), help="fixture shell sessions to start")
     ap.add_argument("--v2", action="store_true", help="the fixture repo's ledger is a v2 directory, docs/ledger/")
+    ap.add_argument(
+        "--room-wait",
+        action="store_true",
+        help="the host full (`scale.live` 2) and a wait for room 20 minutes old (TD-2887)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -401,6 +430,8 @@ def main(argv: list[str] | None = None) -> int:
         signal.signal(sig, on_signal)
     try:
         repo = write_fixtures(home, v2=args.v2, scratch_root=sroot)
+        if args.room_wait:
+            write_room_wait(home)
         agent = subprocess.Popen([sys.executable, __file__, "--agent", sock], env=env, cwd=ROOT)
         procs.append(agent)
         if not wait_for(lambda: stopping or (home / "agent.sock").exists() or agent.poll() is not None, 15):
