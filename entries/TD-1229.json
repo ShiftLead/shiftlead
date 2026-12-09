@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-1229",
+ "holder": null,
  "branch": "build-td-1229",
  "pr": 5548,
  "entered_at": "2026-12-09T04:58:43Z",
@@ -17,7 +17,7 @@
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: merge #5548 as a partial fix",
+ "answer": null,
  "verdicts": {
   "review": {
    "head": "216079bb9a9aa5d7599503159ac160c418b64d6f",
@@ -161,9 +161,69 @@
    "to": "build",
    "head": null,
    "at": "2026-12-09T04:58:43Z"
+  },
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "Per Paul's answer (merge #5548 as a partial fix): #5548 rebased onto main as one commit 25ac5bfac, its conflict cleared (the ledger edits redone through ledger.py on main's TD-1229 and TD-2984), MERGEABLE, precheck green (12403 passed). TD-1229 stays Open, gated on event (forget-after-keep-flake), as the review asked, so the PR does not archive it and work-pushed does not apply; it is ready to merge as a partial fix.",
+   "by": "ao-shiftlead-build-td-1229",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-1229",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T05:15:05Z",
+    "ended": "2026-12-09T05:25:08Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 682725,
+      "cache_write": 54456,
+      "input": 22,
+      "output": 4129,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6549
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 116,
+      "output": 20310,
+      "cache_read": 4376884,
+      "cache_write": 143757,
+      "turns": 55,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4321
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T05:25:08Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Build ended as other, what next?",
+  "context": "Per Paul's answer (merge #5548 as a partial fix): #5548 rebased onto main as one commit 25ac5bfac, its conflict cleared (the ledger edits redone through ledger.py on main's TD-1229 and TD-2984), MERGEABLE, precheck green (12403 passed). TD-1229 stays Open, gated on event (forget-after-keep-flake), as the review asked, so the PR does not archive it and work-pushed does not apply; it is ready to merge as a partial fix.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T05:25:08Z",
+  "nonce": "1240ff253ece",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-1229": {
