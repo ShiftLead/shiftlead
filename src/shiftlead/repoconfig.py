@@ -520,7 +520,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "context": WORKER_CONTEXT,
         "message": "a doc-only PR to fact-check at its head — an ask fills the seat",
     },
-    # The design stage's role (design §4.9c *The designer gets a template*, TD-309): no icon and no
+    # The design stage's role (design §4.8 *Role names*, TD-309): no icon and no
     # label, so no designer card's badge changes at the build.
     "designer": {
         "kind": "worker",
@@ -723,7 +723,7 @@ class Role:
         `flow` is what a member started under a team's current flow is told of it (§4.9c item 5):
         `{flow}` and `{stage}` from it; without one, `none` and the template's `<stem>.stage.md`. Every
         preset's template wraps it, flow or none — the designer's too, since TD-310 cut its one repo
-        brief to a supplement (§4.9c *The designer gets a template*). `template_file` replaces the role's
+        brief to a supplement (§4.8 *Role names*). `template_file` replaces the role's
         template, composed with the same slots — the seat smoke's `--brief`, replaying an older brief (design
         §4.3 *The live smoke, unattended*, TD-1648). `person` is the person's own additions (§4.8 *The person's
         own additions*, TD-1016): `shiftlead.layers.brief_parts`, filled into `{person}` under *Your own rules*,
