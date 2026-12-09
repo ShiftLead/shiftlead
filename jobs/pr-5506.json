@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5506",
+ "holder": null,
  "branch": "lift/TD-2507/until-2026-12-09",
  "pr": 5506,
- "entered_at": "2026-12-09T00:12:21Z",
+ "entered_at": "2026-12-09T00:14:08Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "d43704663815e9d5a73e4ff37b1f2c1c5f6dcbe2",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d43704663815e9d5a73e4ff37b1f2c1c5f6dcbe2",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "d43704663815e9d5a73e4ff37b1f2c1c5f6dcbe2",
    "at": "2026-12-09T00:12:21Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at d437046. The diff is docs/ledger/TD-2507.md alone: 'until 2026-12-09' leaves Blocked by, 'decision (paul)' stays, and one Log line records the lift. Check re-run: design 4.4 reads an until gate against the UTC day, and the lift was written at 00:01 UTC on 2026-12-09, so the date is reached. The Log line is the form ledger.py lift writes. Precheck green on this head; main has not touched the entry since. The entry stays blocked on the person's open ask, so the lift makes nothing pickable.",
+   "by": "ao-shiftlead-protected-read-job-pr-5506",
+   "to": "merge",
+   "head": "d43704663815e9d5a73e4ff37b1f2c1c5f6dcbe2",
+   "at": "2026-12-09T00:14:08Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "d43704663815e9d5a73e4ff37b1f2c1c5f6dcbe2",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
