@@ -2,17 +2,17 @@
  "id": "TD-3036",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3036",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3036",
  "pr": 5551,
- "entered_at": "2026-12-09T03:40:13Z",
+ "entered_at": "2026-12-09T03:49:15Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "17a3502c7c43af3c6bed0b00d63af9f2673d56ca",
+   "head": "3db5e05096ad3c7dc3d9dddacbb7e9b013cee3c3",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T03:40:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5551 at 3db5e05: changes wanted. 9 findings, 2 blocking. 1 (BLOCKING) A fix job's changes-wanted and refused merge. \u00a74.9c and \u00a74.9d say both go to the stage that takes `other` entries, but \u00a74.9d also says \"From there it is any pull request's job\", and its standing rule (built: stage_job_end._where, stage_job_merge._refused) is that a job follows the review stage's own destinations, and one pointing at a design stage goes to the person. TD-3041 sets `fixes: to: fact-check`, whose changes-wanted and refused both point at `design`. So either every rejected docs fix goes to Paul, or the home must ignore the stage's destinations, which no text says is an override. Say that a fix job replaces those two destinations (and which limit counts them), or restrict `to`; TD-3039's tests should use a stage whose destinations point at Design. 2 (BLOCKING) The `--fix-pr` check does not bind the pull request to the run. It asks only: open, opened since the run started, files inside `paths`, precheck green. Nothing excludes a fork's pull request or another session's docs-only one, and an accepted one is merged by the home after one review. Entry ids are tied to the holder (`ao td reserve`); a job's `work-pushed` requires not a fork and the worktree head equal to the PR head (stage_job_end._check_pushed). Ask the same here, and refuse a PR an open stage or job record already names. Add both to TD-3039. 3 Neither reviewer is told what it is the gate for. \u00a74.9c leaves \"catches the text up, or changes what the code should do\" to the `to` stage, but review_launch gives a job the stage's ordinary brief (\"against the entry's Done when\"; there is no entry), and TD-3039 adds words for the rework session only. Likewise the waivers and over-wide ranges are left to \"the filing pull request's fact-check\", and TD-3040's briefs slice does not tell it to read them. 4 A fix PR whose run is lost, or ends `other`, is stranded. The job record is written only at an accepted `findings-filed`, and a green docs PR is none of the unheld kinds (red, filing, sync, lift, sweep, record). The re-offered session is not told of it. Say who takes it. 5 TD-3038 and TD-3039 miss stage_audit_start.told(), the `{flow}` of every audit prompt, which hardcodes \"an entry of its own\", \"fix nothing\" and an end command with no --filing, --fix-pr or --waive (tests/test_stage_audit_start.py:65 asserts \"fix nothing\"). Their Locations name only briefs/. 6 Flows page: `touching` is shown beside merged pull requests alone and every save keeps hidden keys. Changing the unit to hours or days then keeps a `touching:` that rule 10 refuses, with no box to clear it. \u00a74.5a and TD-3037 should say the unit change drops it. 7 \"A repeat adds no line\" covers every audit `other`, whatever its reason. While the first line is open, a different failure is only counted in `repeats` and the person never sees its reason. Compare the reason, or rewrite the open line. 8 docs/briefs/techlead-context.md says jobs are board answers and pull requests nobody holds; this adds a job from an audit that the home merges. The PR leaves the primer, and no build entry names it. 9 (nit) The PR body says `**Cause:**` has three forms; the design and TD-3038 say four. Checked and holding: 285 merges, 127 ledger/board only, 152 past the cadence's records, 120 src or design, 112 src or tests (recounted from git).",
+   "by": "ao-shiftlead-first-read-td-3036",
+   "to": "design",
+   "head": "3db5e05096ad3c7dc3d9dddacbb7e9b013cee3c3",
+   "findings": {
+    "all": 9,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3036",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T03:46:24Z",
+    "ended": "2026-12-09T03:49:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1127629,
+      "cache_write": 153065,
+      "input": 20,
+      "output": 13705,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9749
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 18087,
+      "cache_read": 917588,
+      "cache_write": 134224,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9013
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T03:49:15Z"
   }
  ],
  "intent": null,
