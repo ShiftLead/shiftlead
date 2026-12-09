@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-2620",
  "branch": "build-td-2620",
  "pr": 5697,
  "entered_at": "2026-12-09T18:41:38Z",
@@ -14,7 +14,7 @@
   "protected-read:refused": 1
  },
  "moves": 6,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -307,14 +307,14 @@
   },
   "ao-shiftlead-review-td-2620": {
    "claude-sonnet-5-5": {
-    "input": 12,
-    "output": 1853,
-    "cache_read": 318306,
-    "cache_write": 44482,
-    "turns": 6,
+    "input": 22,
+    "output": 2774,
+    "cache_read": 585509,
+    "cache_write": 83458,
+    "turns": 11,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 0.2601
+     "\u2248$": 0.4787
     }
    }
   },
