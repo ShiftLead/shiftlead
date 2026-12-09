@@ -229,8 +229,9 @@ async def test_the_settings_read_names_the_holders_and_the_waiters(suite_dir, ag
     (suite_dir / "slot-1").write_text(
         json.dumps({"pid": 1, "start": 1, "repo": "gone", "what": "main", "since": since})
     )
+    short = "short of memory, 2.1 GB free of 4 needed"
     (suite_dir / f"wait-{os.getpid()}").write_text(
-        json.dumps({**me, "repo": "samscrape", "what": "main", "since": since})
+        json.dumps({**me, "repo": "samscrape", "what": "main", "since": since, "short": short})
     )
     async with LocalClient() as person:
         got = (await person.call("settings"))["suites"]
@@ -239,10 +240,64 @@ async def test_the_settings_read_names_the_holders_and_the_waiters(suite_dir, ag
     assert [w["repo"] for w in got["waiters"]] == ["samscrape"]
     line = suites.line(got)
     assert f"{got['n']} at once, the host's own: half of" in line
-    assert "running 1: shiftlead PR 5021, 4m" in line and "waiting 1: samscrape main, 4m" in line
+    assert "running 1: shiftlead PR 5021, 4m" in line and f"waiting 1: samscrape main, 4m, {short}" in line
     card = setmod.suites_card(got)
-    assert card["running"] == ["shiftlead PR 5021, 4m"] and card["waiting"] == ["samscrape main, 4m"]
+    assert card["running"] == ["shiftlead PR 5021, 4m"] and card["waiting"] == [f"samscrape main, 4m, {short}"]
     assert card["set"] == "" and card["default"].startswith(f"{got['default']['n']} · half of")
+
+
+@pytest.mark.unit
+def test_a_waiter_refused_for_memory_is_named_with_its_numbers(tmp_path, monkeypatch):
+    """TD-2892's Done when: a run refused a free second slot for memory, its wait file written by the pinned
+    agent-cadence's own `take()` (its TD-308), is named with the numbers on the Hosts card and in `ao doctor`'s suites
+    line; once every slot is held the same waiter is named alone."""
+    from conftest import _suite_slot_module
+
+    mod = _suite_slot_module()
+    if mod is None or "short" not in Path(mod.__file__).read_text(encoding="utf-8"):
+        pytest.skip("agent-cadence's suite_slot.py at the pin is not in the launcher's cache here")
+    import fcntl
+
+    d = tmp_path / "slots"
+    d.mkdir()
+    monkeypatch.setenv("CADENCE_SUITE_DIR", str(d))
+    monkeypatch.delenv(mod.ENV_SLOT, raising=False)  # this pytest run's own slot is another directory's
+    (d / "limit").write_text("2\n")
+    short = "short of memory, 2.1 GB free of 4 needed"
+    monkeypatch.setattr(mod, "room", lambda others: short)
+    me = {"pid": os.getpid(), "start": suites.proc_start(os.getpid())}
+    held = []
+
+    def hold(i: int) -> None:
+        fd = os.open(d / f"slot-{i}", os.O_RDWR | os.O_CREAT, 0o644)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.write(fd, json.dumps({**me, "repo": "shiftlead", "what": "PR 5021", "since": time.time()}).encode())
+        held.append(fd)
+
+    hold(0)  # slot-1 free: the take is refused it for memory
+    seen: list[tuple[str, str, str]] = []
+
+    def look(_secs: float) -> None:
+        reading = _reading(holders=suites.holders(d), waiters=suites.waiters(d))
+        [row] = doctor.suites(reading)
+        seen.append((row["text"], setmod.suites_card(reading)["waiting"][0], suites.line(reading)))
+        if len(seen) == 1:
+            hold(1)  # now every slot is held: the wait is for a slot, no `short`
+            return
+        raise KeyboardInterrupt
+
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            mod.take("main", repo="samscrape", say=lambda _line: None, sleep=look)
+    finally:
+        for fd in held:
+            os.close(fd)
+    (memory_text, memory_card, _), (slot_text, slot_card, slot_line) = seen
+    assert memory_card == f"samscrape main, 0m, {short}"
+    assert memory_text.endswith(f"· waiting 1: samscrape main, 0m, {short}")
+    assert slot_card == "samscrape main, 0m" and slot_line.endswith("· waiting 1: samscrape main, 0m")
+    assert "short" not in slot_text
+    assert not list(d.glob("wait-*")), "the wait file goes with the wait"
 
 
 # -- ao doctor and the page -------------------------------------------------------------------------------------------

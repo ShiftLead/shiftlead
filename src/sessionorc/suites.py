@@ -4,7 +4,8 @@ agent-cadence's slot directory for every suite's holder, and the holders and wai
 
 The slots themselves are agent-cadence's (`suite_slot.py`, its TD-305): this module takes no slot and frees none. It
 reads the slot files as that script writes them, `{pid, start, sid, repo, what, since}`, a file whose pid and start
-time are no live process's being none."""
+time are no live process's being none, and a `wait-<pid>` file while a slot was free but memory refused it carries
+`short` too, what is short in words (agent-cadence's TD-308; TD-2892)."""
 
 from __future__ import annotations
 
@@ -159,10 +160,13 @@ def waiters(d: Path | None = None) -> list[dict[str, Any]]:
 
 
 def who(rec: dict[str, Any], now: float | None = None) -> str:
-    """A holder or a waiter as the wait line names it: *shiftlead PR 5021, 4m*."""
+    """A holder or a waiter as the wait line names it: *shiftlead PR 5021, 4m*; a waiter refused a free slot for memory
+    with its numbers after, *samscrape main, 1m, short of memory, 2.1 GB free of 4 needed* (TD-2892)."""
     since = rec.get("since")
     mins = f"{int(max(0.0, (now or time.time()) - since) // 60)}m" if isinstance(since, (int, float)) else "?"
-    return f"{rec.get('repo') or '?'} {rec.get('what') or '?'}, {mins}"
+    short = rec.get("short")
+    why = f", {short}" if isinstance(short, str) and short.strip() else ""
+    return f"{rec.get('repo') or '?'} {rec.get('what') or '?'}, {mins}{why}"
 
 
 def line(reading: dict[str, Any], now: float | None = None) -> str:
