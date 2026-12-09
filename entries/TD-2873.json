@@ -2,22 +2,29 @@
  "id": "TD-2873",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2873",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2873",
  "pr": 5516,
- "entered_at": "2026-12-09T00:36:29Z",
+ "entered_at": "2026-12-09T00:39:25Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "c36fada07b4417fa95f149df4637546958110091",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T00:36:29Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at c36fada07. Changes wanted: adopting the standing gate stops the traceback, but the person's answer then does the wrong thing or nothing. 1 (blocking) Go starts the design again. The intent's map is only \"Back to Design\" and \"Something else\", and Go is outside it, so by the new \u00a74.9c paragraph it goes back to the stage that asked. All five live records are at stage design with pr null. So after the lift the record has no holder and no wait, and choose() returns offer (checked: answer_move gives (None, \"Go\"); then Act offer, even with open parts). On the end-of-rounds item Go means \"the grinders build it\". Instead a designer session is started on a merged, approved design, and if it ends `other` again the person is asked again, which is what adoption was chosen to avoid. The synopsis says the answer \"moves it on\". Say what a lifting answer outside the map does for an adopted gate (for a designed entry with builds, wait for its parts), and put that case in TD-3029's tests. 2 (blocking) \"One more round\" and \"Hold: <note>\" never reach the record, and nobody else acts on them. The end-of-rounds items (2026-12-03-7f4dd70d, -f4c32b64) have no Lifts line, so only Go lifts (ledgerboard _lifting). The other two keep the gate and close the item as decided. The design reads only a lift, and stage_job.board_objects starts no board-answers job for the covering line of a record that waits on the person (\"the home's to apply\", \u00a74.9c Board answers). An adopted record therefore waits for ever with the answer unacted. \"A label outside the map ... goes back\" is not true of these, and the synopsis says \"any other answer\" does. Design the non-lifting answer, for example by leaving an adopted gate's decided line to the board-answers job. 3 (blocking) The hourly retry silently removes the person's note about a refusal that stands. Today a Refused land-intent counts toward \u00a74.9c \"A refusal that stands\" (3 passes, 10 minutes, one note). With no act on the passes between tries, note_refusals drops the spell (a pass with act None pops it), so the note is never sent (checked: 5 hours of hourly refusals, none told). The design also still says there \"goes on trying each pass\". For another person's standing decision, the only trace is then one log line. Either keep the spell across the skipped passes or say the note is given up, and amend that paragraph either way. 4 (minor) \u00a74.9c says the answer is the first lift past the adopted count; TD-3029 has _lifted take s.lifted, which answer_on reads from the last lift. Make them agree. 5 (minor) docs/reviews/TD-2873.md marks Reach \"not far-reaching\", saying the person answers \"as before\". The design changes what their answer on a standing question does and what waits for them, which \u00a74.9c counts as far-reaching (\"any doubt counts\"). Re-mark it once 1 and 2 are settled.",
+   "by": "ao-shiftlead-first-read-td-2873",
+   "to": "design",
+   "head": "c36fada07b4417fa95f149df4637546958110091",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2873",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T00:37:28Z",
+    "ended": "2026-12-09T00:39:25Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 572389,
+      "cache_write": 122770,
+      "input": 14,
+      "output": 5653,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6621
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T00:39:25Z"
   }
  ],
  "intent": null,
