@@ -5,17 +5,27 @@
  "object": "5187",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-5187",
+ "stage": "build",
+ "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-03T22:47:33.920888+00:00",
+ "entered_at": "2026-12-09T05:33:00Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
- "person_line": null,
+ "offers": 0,
+ "waits": "person",
+ "person_line": "22bc155c",
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "PR #5187 is already MERGED (head 70bfc17, precheck green); nothing left to cure.",
+   "by": "ao-shiftlead-job-pr-5187",
+   "to": "person",
+   "head": null,
+   "at": "2026-12-09T05:33:00Z"
+  }
+ ],
  "closed_at": null
 }
