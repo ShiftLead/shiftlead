@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import inspect
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import park_ticks
@@ -20,6 +20,10 @@ from sessionorc.models import MailEntry, Session
 
 BOX = "grind-box"
 WORDS = f"{BOX} carries agents only: no session there is the person's (design §4.4a)"
+
+
+def _z(at: datetime) -> str:
+    return at.isoformat().replace("+00:00", "Z")
 
 
 def _nodes(text: str) -> None:
@@ -235,3 +239,40 @@ async def test_a_node_that_carries_no_person_reads_its_own_records_as_sessions(a
     assert agent._view(agent.sessions["ao-w"])["by_person"] is False
     agent.carries_person = True
     assert mail.from_role(agent._graph(), "ao-x", "ao-w") == "person-session"
+
+
+# ── the stuck walk reads the one graph (§6 rule 13, TD-3060) ──────────────────────────────────────
+
+
+@pytest.mark.integration
+async def test_the_stuck_walk_reads_a_by_person_record_of_a_node_that_carries_no_person_as_an_actor(agent, monkeypatch):
+    """Both of rule 13's walks hand `stuck.judge` the graph they read (TD-3015): a `by_person` record on a
+    `person: false` node is no one's own, so an open ask to it and a board line it holds read stuck while it sits
+    idle — where a plain mapping would pass it over as the person's own session, and nothing would ever be stuck."""
+    from test_stuck import KEY, ROOT, board, claimed
+
+    from sessionorc import hosts, stuck
+
+    now = datetime.now(UTC)
+    ask_at, claim = now - mail.STUCK_ASK_AFTER - timedelta(minutes=5), now - mail.STUCK_ORDER_AFTER - timedelta(hours=1)
+    w = _own("ao-w", state="idle", since=_z(now - timedelta(days=1)), repo=ROOT, progress=[claimed(KEY, claim)])
+    w.inbox = [MailEntry(id="m-s1", from_=f"ao-x@{BOX}", to=[f"ao-w@{BOX}"], at=_z(ask_at), kind="ask", text="?")]
+    await park_ticks(agent)
+    monkeypatch.setattr(hosts.Host, "repos", lambda self: [ROOT])
+    agent._repos = {ROOT: board()}
+    agent._host_rec.pop("stuck", None)
+    agent._host_rec["stuck_open"] = {KEY: {"at": _z(claim), "repo": "fx"}}
+    _nodes(f"  {BOX}: {{person: false}}\n")
+    agent._take_records(BOX, [w.to_dict(), _worker("ao-x").to_dict()], whole=True)
+    agent.links[BOX] = {**(agent.links.get(BOX) or {}), "up": True}
+    assert not stuck.persons_own(agent.remote[BOX]["ao-w"], agent._graph())
+    await agent._stuck_pass(now)
+    got = agent._host_rec.get("stuck") or {}
+    for key in ("ask:m-s1", KEY):
+        assert key in got and got[key]["actor"]["id"] == f"ao-w@{BOX}", (key, got)
+        assert got[key]["reason"]["state"] == "idle", (key, got)
+    # the same records on a node that carries a person: the person's own session, passed over by both walks
+    _nodes(f"  {BOX}: {{}}\n")
+    assert stuck.persons_own(agent.remote[BOX]["ao-w"], agent._graph())
+    await agent._stuck_pass(now)
+    assert not agent._host_rec.get("stuck"), agent._host_rec.get("stuck")
