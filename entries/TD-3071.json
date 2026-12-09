@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3071",
+ "holder": null,
  "branch": "build-td-3071",
  "pr": 5656,
  "entered_at": "2026-12-09T14:17:20Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "79ec2b2685ac28e128b9bd31d2a771f46ffdc6d4",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "79ec2b2685ac28e128b9bd31d2a771f46ffdc6d4",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T14:17:20Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 79ec2b2685ac28e128b9bd31d2a771f46ffdc6d4. Ready: stall.py arms no faulthandler timer, a stalled loop's stacks are written once a stall by the watch's own thread from sys._current_frames, and again only after a beat; the 7 tests pass (9 runs, 6 of them under 2x CPU load) and the once/second-stall/thread-ends tests fail on the old code; design 4.4 and docs/history/TD-3071.md carry the change; no other caller of stall.beat, nothing else in src, scripts, design or briefs names the old timer or its 'Timeout' heading; the day's journal read is TD-3074. One finding, not blocking: when the OS refuses the thread (Thread.start raises 'can't start new thread'), Watch._thread is already assigned, so Watch.stop()'s join raises 'cannot join thread before it is started' in watched()'s finally, and that RuntimeError replaces the serving's return value or its own exception when the service ends (run: both a returning and a failing serving end in that RuntimeError). The docstring and PR body say such a service runs on unwatched and the watch never replaces the serving's end; the test for it patches Watch.start whole, so it never reaches the join. Cure: assign self._thread only after start() succeeds (or guard stop with the thread's ident / suppress in the finally), and make the test fail threading's own start. It only shows at the service's end after a thread refusal at its start, so it does not hold the crash fix.",
+   "by": "ao-shiftlead-protected-read-td-3071",
+   "to": "merge",
+   "head": "79ec2b2685ac28e128b9bd31d2a771f46ffdc6d4",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3071",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T14:17:44Z",
+    "ended": "2026-12-09T14:20:50Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 220670,
+      "cache_write": 65548,
+      "input": 8,
+      "output": 6029,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6677
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T14:20:50Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-3071": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "79ec2b2685ac28e128b9bd31d2a771f46ffdc6d4",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
