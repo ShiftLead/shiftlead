@@ -13,10 +13,23 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "1240ff253ece",
+  "ask": "Build ended as other, what next?",
+  "context": "Per Paul's answer (merge #5548 as a partial fix): #5548 rebased onto main as one commit 25ac5bfac, its conflict cleared (the ledger edits redone through ledger.py on main's TD-1229 and TD-2984), MERGEABLE, precheck green (12403 passed). TD-1229 stays Open, gated on event (forget-after-keep-flake), as the review asked, so the PR does not archive it and work-pushed does not apply; it is ready to merge as a partial fix.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T05:25:08Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -212,18 +225,7 @@
    "at": "2026-12-09T05:25:08Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as other, what next?",
-  "context": "Per Paul's answer (merge #5548 as a partial fix): #5548 rebased onto main as one commit 25ac5bfac, its conflict cleared (the ledger edits redone through ledger.py on main's TD-1229 and TD-2984), MERGEABLE, precheck green (12403 passed). TD-1229 stays Open, gated on event (forget-after-keep-flake), as the review asked, so the PR does not archive it and work-pushed does not apply; it is ready to merge as a partial fix.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-09T05:25:08Z",
-  "nonce": "1240ff253ece",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-1229": {
