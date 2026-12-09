@@ -219,7 +219,9 @@ def board_objects(orders: Iterable[Mapping[str, Any]], entries: Mapping[str, Map
     orders (`teamrun.work_orders`, each a decided board line), the key of each that asks for a job, mapped to the day
     it was decided. A line that is the covering item of an entry — its Context names that one entry and its
     `decision (…)` gate — whose open stage record (`entries`, by id) waits on the person, or is about to (its question
-    recorded and not yet landed), is the home's to apply and asks for no job."""
+    recorded and not yet landed), is the home's to apply and asks for no job; but one whose record waits on a decision
+    it adopted is this job's, since the home applies only that gate's lifts (§4.9c *A decision already standing is
+    adopted, never asked over*, TD-3029)."""
     out: dict[str, str] = {}
     for o in orders:
         oid = str(o.get("id") or "")
@@ -230,7 +232,8 @@ def board_objects(orders: Iterable[Mapping[str, Any]], entries: Mapping[str, Map
             continue
         tid = workorders.design_of(dict(o))
         r = entries.get(tid) if tid else None
-        if r is not None and _open(r) and (r.get("waits") == "person" or r.get("intent")):
+        adopted = bool(((r or {}).get("asked") or {}).get("adopted"))
+        if r is not None and _open(r) and (r.get("intent") or (r.get("waits") == "person" and not adopted)):
             continue
         out[key] = str((o.get("decided") or {}).get("date") or "")
     return out

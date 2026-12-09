@@ -223,6 +223,21 @@ def test_a_covering_item_asks_for_a_job_where_its_entry_does_not_wait() -> None:
     assert set(board_objects(lines, entries)) == {"board-9099da3b", "board-6bca1e0d"}
 
 
+def test_a_decided_covering_item_of_an_adopted_decision_is_the_jobs() -> None:
+    """TD-3029: the home applies only an adopted gate's lifts, so a decided line that does not lift (*One more round*,
+    *Hold*) is a board-answers job; one of a question the home landed itself is not, nor one of an intent."""
+    lines = [
+        decided(h, f"TD-{n} decision (paul)") for h, n in (("9099da3b", 2053), ("6bca1e0d", 2054), ("0a1b2c3d", 2055))
+    ]
+    adopted = {"nonce": "n1", "adopted": {"gate": "decision (paul)", "lifts": 0}}
+    entries = {
+        "TD-2053": waiting("TD-2053", waits="person", asked=adopted),
+        "TD-2054": waiting("TD-2054", waits="person", asked={"nonce": "n2"}),
+        "TD-2055": waiting("TD-2055", waits="person", asked=adopted, intent={"nonce": "n3"}),
+    }
+    assert set(board_objects(lines, entries)) == {"board-9099da3b"}
+
+
 def test_a_line_whose_context_is_no_entrys_gate_asks_for_a_job() -> None:
     entries = {"TD-2053": waiting("TD-2053", waits="person")}
     assert set(board_objects([decided("9099da3b", "TD-2053, TD-2054 decision (paul)")], entries)) == {"board-9099da3b"}

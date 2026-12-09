@@ -317,9 +317,70 @@ def test_an_entry_already_waiting_on_a_decision_is_refused_and_keeps_its_intent(
     git(repo, "push", "-q", "origin", "main")
     store = StageStore(repo)
     _asked(store)
-    with pytest.raises(board.Refused, match="asked once at a time"):
+    with pytest.raises(board.QuestionRefused, match="asked once at a time"):
         store.land_intent("TD-190")
     assert store.intents() == ["TD-190"]
+
+
+def _ask(repo: Path) -> dict:
+    answers = ["Try again — a session builds it again", "Back to design — a session designs it again"]
+    return board.ask_on_entry(
+        repo, "TD-190", "paul", "What next?", "A reason.", answers, ["Try again", "Back to design"], nonce="n1"
+    )
+
+
+def _raises(exc: type[Exception]):
+    def refuse(*_a, **_kw):
+        raise exc("refused here")
+
+    return refuse
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        (ledgerboard.ledger.__name__, "plan_edit"),  # the `_plan` road
+        (ledgerboard.board.__name__, "plan_add"),  # the `_plan` road
+        (ledgerboard.__name__, "edit_entry"),  # the wrapped road
+    ],
+)
+def test_the_writer_refusing_the_question_is_a_question_refused(repo, monkeypatch, where):
+    """TD-3029: the ledger's or the board's own writer refusing the text is the resting kind, by either road."""
+    import importlib
+
+    monkeypatch.setattr(importlib.import_module(where[0]), where[1], _raises(ledgerboard.Refused))
+    with pytest.raises(board.QuestionRefused, match="refused here"):
+        _ask(repo)
+
+
+def test_a_sweep_that_would_file_two_items_is_a_question_refused(repo, monkeypatch):
+    item = {"kind": "decide", "text": "?"}
+    monkeypatch.setattr(ledgerboard, "sweep", lambda *_a, **_kw: {"to_file": {"x": [item, item]}})
+    with pytest.raises(board.QuestionRefused, match="would file 2 items"):
+        _ask(repo)
+
+
+def _plain(fn, match: str | None) -> None:
+    with pytest.raises(board.Refused, match=match) as e:
+        fn()
+    assert not isinstance(e.value, board.QuestionRefused)
+
+
+def test_a_failed_write_of_the_board_is_a_plain_refusal(repo, monkeypatch):
+    monkeypatch.setattr(board.lb_board, "apply", _raises(OSError))
+    _plain(lambda: _ask(repo), "could not be written")
+
+
+def test_origin_out_of_reach_is_a_plain_refusal(repo, tmp_path):
+    git(repo, "remote", "set-url", "origin", str(tmp_path / "nowhere.git"))
+    _plain(lambda: _ask(repo), None)
+
+
+def test_a_refused_push_is_a_plain_refusal(repo):
+    hook = Path(git(repo, "remote", "get-url", "origin")) / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'error: no pushes today' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    _plain(lambda: _ask(repo), None)
 
 
 def test_an_archived_entry_clears_the_intent(repo):

@@ -46,34 +46,59 @@ def entry(*log: str, blocked: str = "") -> str:
 
 
 def test_a_standing_gate_has_no_answer_even_after_an_earlier_lift():
-    assert answer_on(entry(ASKED, LIFT, blocked="decision (paul)"), "paul") == EntryAnswer(True, None, None)
+    assert answer_on(entry(ASKED, LIFT, blocked="decision (paul)"), "paul") == EntryAnswer(True, None, None, "n1", 1)
 
 
 def test_an_answer_names_the_question_it_lifted():
-    assert answer_on(entry(ASKED, LIFT), "paul") == EntryAnswer(False, "Polish it", "n1")
+    assert answer_on(entry(ASKED, LIFT), "paul") == EntryAnswer(False, "Polish it", "n1", "n1", 1)
 
 
 def test_a_lift_with_no_question_of_the_records_has_no_mark():
-    assert answer_on(entry(LIFT), "paul") == EntryAnswer(False, "Polish it", None)
+    assert answer_on(entry(LIFT), "paul") == EntryAnswer(False, "Polish it", None, None, 1)
 
 
 def test_an_override_is_no_answer():
-    assert answer_on(entry(ASKED, LIFT, OVERRIDE), "paul") == EntryAnswer(False, None, None)
+    assert answer_on(entry(ASKED, LIFT, OVERRIDE), "paul") == EntryAnswer(False, None, None, "n1", 2)
 
 
 def test_a_newer_question_leaves_the_earlier_answer_behind():
     newer = "- 2026-11-22: asked by the stage record: n2\n"
-    assert answer_on(entry(ASKED, LIFT, newer), "paul") == EntryAnswer(False, None, None)
+    assert answer_on(entry(ASKED, LIFT, newer), "paul") == EntryAnswer(False, None, None, "n2", 1)
 
 
 def test_another_persons_lift_is_not_this_gates():
     other = LIFT.replace("(paul)", "(sam)").replace("by paul", "by sam")
-    assert answer_on(entry(ASKED, other), "paul") == EntryAnswer(False, None, None)
+    assert answer_on(entry(ASKED, other), "paul") == EntryAnswer(False, None, None, "n1", 0)
 
 
 def test_a_note_quoting_a_mark_is_no_question():
     quoted = "- 2026-11-22: the Log's line asked by the stage record: n2 was checked\n"
-    assert answer_on(entry(ASKED, LIFT, quoted), "paul") == EntryAnswer(False, "Polish it", "n1")
+    assert answer_on(entry(ASKED, LIFT, quoted), "paul") == EntryAnswer(False, "Polish it", "n1", "n1", 1)
+
+
+def lift(label: str | None) -> str:
+    said = f'answer "{label}"' if label is not None else "override: by hand"
+    return f"- 2026-11-23: gate lifted: decision (paul) — by paul; {said}\n"
+
+
+def test_a_standing_gate_still_reads_its_mark_and_counts_its_lifts():
+    """TD-3029: what an adoption reads with the gate standing — the Log's last mark and its lifts so far."""
+    got = answer_on(entry(ASKED, LIFT, lift(None), blocked="decision (paul)"), "paul")
+    assert (got.gate, got.lifted, got.mark, got.lifts) == (True, None, "n1", 2)
+    assert answer_on(entry(blocked="decision (paul)"), "paul") == EntryAnswer(True, None, None, None, 0, False)
+
+
+@pytest.mark.parametrize(
+    ("label", "go"),
+    [("Go", True), ("go ahead", True), ("Yes (default)", True), ("Yes", True), ("B", False), ("Polish it", False)],
+)
+def test_a_go_is_the_last_lift_labelled_as_the_presses_that_give_a_design_its_go(label, go):
+    got = answer_on(entry(lift(label)), "paul")
+    assert (got.lifted, got.lifts, got.go) == (label, 1, go)
+
+
+def test_a_go_followed_by_an_override_is_no_go():
+    assert not answer_on(entry(lift("Go"), lift(None)), "paul").go
 
 
 def test_an_entry_with_no_log_has_no_answer():

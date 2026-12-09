@@ -1238,3 +1238,134 @@ def test_an_offer_compares_the_teams_copy_with_what_its_turn_left(store, read_as
     monkeypatch.setattr(stage_pass.stage_make, "offer", lambda *a, **k: seen.append(k["copy"]) or real(*a, **k))
     stage_pass.team_pass(store, repo_facts(store, row("TD-9")), no_sessions(), World().reach, local="h", kept="a\n")
     assert seen and set(seen) == {"a\n"}
+
+
+# -- a decision already standing is adopted; a refused landing is said once (§4.9c, TD-2873, TD-3029) --
+
+
+def gated(*log: str, gate: bool = True) -> str:
+    blocked = "**Blocked by:** decision (paul)\n" if gate else ""
+    return f"{TEXT.split(chr(10) + chr(10) + '**Why')[0]}\n{blocked}\n**Why:** It matters.\n\n**Log:**\n{''.join(log)}"
+
+
+ENDED = "- 2026-12-01: the design's rounds ended\n"
+
+
+def lifted(label: str) -> str:
+    return f'- 2026-12-09: gate lifted: decision (paul) — by paul; answer "{label}"\n'
+
+
+def an_intent(store: StageStore, **over: Any) -> dict[str, Any]:
+    intent = {
+        "person": "paul",
+        "nonce": "n1",
+        "ask": "Design ended as other, what next?",
+        "context": "c",
+        "answers": {"Back to design — a session designs it again": "build", "Something else — words": None},
+        "at": "2026-12-08T00:00:00Z",
+    }
+    return put(store, intent=intent, **over)
+
+
+def loud(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
+
+
+DESIGN = EntryLedger("open", design=True, open_parts=2, had_parts=True)
+
+
+@pytest.mark.parametrize("pr", [None, 4])
+def test_a_standing_decision_is_adopted_once_and_the_next_pass_is_quiet(store, caplog, monkeypatch, pr):
+    from sessionorc import board
+
+    monkeypatch.setattr(board, "ask_on_entry", lambda *_a, **_kw: pytest.fail("never asked over"))
+    world = World()
+    rows = ({"number": 4, "state": "merged", "head": "b"},) if pr else ()
+    f = facts(text=gated(ENDED), ledger=DESIGN, rows=rows)
+    with caplog.at_level("INFO"):
+        first = step(store, an_intent(store, pr=pr), f, world.reach)
+        assert first.act == Act("reconcile", "adopt-gate") and first.made.made
+        got = store.entry(TID)
+        assert got["intent"] is None and got["waits"] == "person" and got["asked"]["adopted"]["lifts"] == 0
+        for done in (f, facts(text=gated(ENDED), ledger=EntryLedger("open", design=True, had_parts=True), rows=rows)):
+            again = step(store, got, done, world.reach)
+            assert again.act is None  # no wait-for-parts, no archive-design
+    assert loud(caplog) == []
+
+
+def test_a_go_on_the_adopted_decision_releases_the_design_to_its_parts(store):
+    world = World()
+    step(store, an_intent(store), facts(text=gated(lifted("Hold: a note")), ledger=DESIGN), world.reach)
+    record = store.entry(TID)
+    assert record["asked"]["adopted"]["lifts"] == 1  # a lift before the adoption is never its answer
+    first = gated(lifted("Hold: a note"), lifted("Polish it"), lifted("Go"), gate=False)
+    got = step(store, record, facts(text=first, ledger=DESIGN), world.reach)
+    assert got.act == Act("answer") and got.made.made
+    record = store.entry(TID)
+    assert (record["waits"], record["answer"], record["pr"]) == ("parts", "Go", None)
+    assert (
+        step(store, record, facts(text=first, ledger=DESIGN, may_start=True, within_size=True), world.reach).act is None
+    )
+    last = facts(text=first, ledger=EntryLedger("open", design=True, had_parts=True))
+    assert step(store, record, last, world.reach).act == Act("reconcile", "archive-design")
+
+
+def refuse_landing(monkeypatch: pytest.MonkeyPatch, words: str = "the ledger refuses the text") -> list[int]:
+    from sessionorc import board
+
+    tries: list[int] = []
+
+    def refuse(*_a: Any, **_kw: Any) -> None:
+        tries.append(1)
+        raise board.QuestionRefused(words)
+
+    monkeypatch.setattr(board, "ask_on_entry", refuse)
+    return tries
+
+
+def test_a_refused_landing_rests_its_hour_and_is_told_once(store, monkeypatch, caplog):
+    from datetime import timedelta
+
+    tried = refuse_landing(monkeypatch)
+    world, state = World(), stage_pass.RepoState()
+    an_intent(store)
+    told = []
+    with caplog.at_level("INFO"):
+        for minutes in range(0, 121, 5):
+            at = NOW + timedelta(minutes=minutes)
+            got = step(store, store.entry(TID), facts(now=at), world.reach, tries=state.tries)
+            assert got.resting == (got.act is None)
+            told += stage_pass.note_refusals(state, "t", [got], at)
+    assert len(tried) == 3  # at 0, 60 and 120 minutes
+    assert [t.why for t in told] == ["the ledger refuses the text"]
+    warned = [r for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
+    assert len(warned) == 1 and warned[0].exc_info is None
+    assert store.entry(TID)["intent"]["refused"]["why"] == "the ledger refuses the text"
+
+
+def test_a_restart_tries_a_refused_landing_at_its_first_pass(store, monkeypatch):
+    tried = refuse_landing(monkeypatch)
+    an_intent(store)
+    step(store, store.entry(TID), facts(), World().reach, tries={})
+    assert step(store, store.entry(TID), facts(), World().reach, tries={}).act is not None  # a new memory: tried
+    assert len(tried) == 2
+
+
+def test_a_plain_refusal_of_the_landing_is_tried_again_at_the_next_pass(store, monkeypatch, caplog):
+    from sessionorc import board
+
+    tried: list[int] = []
+
+    def unreachable(*_a: Any, **_kw: Any) -> None:
+        tried.append(1)
+        raise board.Refused("origin is out of reach")
+
+    monkeypatch.setattr(board, "ask_on_entry", unreachable)
+    an_intent(store)
+    tries: dict[str, datetime] = {}
+    with caplog.at_level("ERROR"):
+        first = step(store, store.entry(TID), facts(), World().reach, tries=tries)
+    assert not first.made.made and any(r.exc_info for r in caplog.records)
+    assert "refused" not in store.entry(TID)["intent"]
+    assert step(store, store.entry(TID), facts(), World().reach, tries=tries).act == Act("reconcile", "land-intent")
+    assert len(tried) == 2

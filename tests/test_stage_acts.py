@@ -287,3 +287,64 @@ def test_no_find_or_an_unread_one_writes_nothing(state):
 def test_a_record_naming_its_pull_request_takes_no_other():
     work = EntryWork("take", {"number": 5, "branch": "build-td-7"})
     assert choose(held(pr=4, branch="b"), Reading(pr_state="open", work=work)) is None
+
+
+# -- a decision already standing is adopted, never asked over (§4.9c, TD-3029) --
+
+INTENT = {"person": "paul", "nonce": "n1", "ask": "?", "answers": {}}
+
+
+def adopted(lifts: int = 0, **over: Any) -> dict[str, Any]:
+    asked = {"nonce": "n1", "adopted": {"gate": "decision (paul)", "lifts": lifts}}
+    return rec(waits="person", asked=asked, answers={OTHER: None}, **over)
+
+
+@pytest.mark.parametrize(
+    ("reading", "want"),
+    [
+        (Reading(gate=True), ("reconcile", "adopt-gate")),
+        (Reading(gate=True, mark="n0"), ("reconcile", "adopt-gate")),
+        (Reading(gate=True, mark="n1"), ("reconcile", "land-intent")),  # its own mark: a crash after the landing
+        (Reading(), ("reconcile", "land-intent")),
+    ],
+)
+def test_an_intent_meeting_a_decision_it_did_not_write_adopts_it(reading, want):
+    assert named(choose(rec(intent=INTENT), reading)) == want
+
+
+def test_a_refused_landing_rests_its_hour_and_is_tried_after_it():
+    refused = rec(intent={**INTENT, "refused": {"why": "no", "at": "2026-12-08T00:00:00Z"}})
+    assert choose(refused, Reading(landing_rests=True)) is None
+    assert named(choose(refused, Reading())) == ("reconcile", "land-intent")
+    assert named(choose(rec(intent=INTENT), Reading(landing_rests=True))) == ("reconcile", "land-intent")
+    assert named(choose(refused, Reading(gate=True, landing_rests=True))) == ("reconcile", "adopt-gate")
+
+
+def test_an_adopted_record_reads_only_a_lift_past_the_count_as_its_answer():
+    assert choose(adopted(1), Reading(gate=True, lifts=1)) is None  # the gate stands: it waits
+    assert named(choose(adopted(1), Reading(lifted="Go", lifts=1))) == ("reconcile", "gate-again")
+    assert named(choose(adopted(1), Reading(lifted="B", lifts=3))) == ("answer", "")
+    assert named(choose(adopted(1), Reading(lifted=None, lifts=2))) == ("reconcile", "gate-again")
+
+
+@pytest.mark.parametrize("asked", ["adopted", "kept"])
+@pytest.mark.parametrize(
+    "reading",
+    [
+        Reading(pr_state="merged", design=True, open_parts=2, gate=True),
+        Reading(pr_state="merged", design=True, had_parts=True, gate=True),
+        Reading(pr_state="merged", gate=True),
+        Reading(gate=True, work=EntryWork("take", {"number": 9, "branch": "b"})),
+    ],
+)
+def test_a_wait_on_the_gate_is_moved_by_no_merge_and_no_found_pull_request(asked, reading):
+    over = {"adopted": {"gate": "decision (paul)", "lifts": 0}} if asked == "adopted" else {"kept": True}
+    record = rec(waits="person", pr=4, asked={"nonce": "n1", **over})
+    assert choose(record, reading) is None
+
+
+def test_a_design_released_to_its_parts_by_a_go_names_no_pull_request_and_archives_with_its_last():
+    parts = rec(waits="parts")
+    assert choose(parts, Reading(design=True, open_parts=1, had_parts=True)) is None
+    assert named(choose(parts, Reading(design=True, had_parts=True))) == ("reconcile", "archive-design")
+    assert choose(parts, Reading(design=True, had_parts=True, archive_open=True)) is None
