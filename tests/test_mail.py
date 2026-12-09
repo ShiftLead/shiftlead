@@ -1163,10 +1163,23 @@ async def test_a_steer_is_an_ask_for_every_other_rule(agent, tmp_path, monkeypat
     toward the exchange tallies as an `ask` does, its first `reply` closes it uncounted, it is
     never pruned while open, and a reply after it closed is delivered as a `note`. The one rule
     that differs: **its bound runs whatever becomes of the addressee** — an addressee that exits
-    leaves it no `pending`, and it lapses on time."""
+    leaves it no `pending`, and it lapses on time.
+
+    The test owns the sweep (TD-2183): it holds `MAIL_RETENTION` at zero while it proves the open
+    steer is never pruned, and the fixture's own tick (every 0.3 s) sweeps mail too, so a tick that
+    landed in that window pruned the steer once replied, or `s2` once lapsed, before its read. The
+    ticks are parked from the first send; each read below says what the copy held if it misses."""
     async with LocalClient() as person:
         mk = _mk(person, tmp_path)
         lead, w1, w2 = [await mk(n, unattended=True) for n in ("lead", "w1", "w2")]
+        await park_ticks(agent)
+
+        def one(entries: list[dict], mid: str, where: str) -> dict:
+            got = [e for e in entries if e["id"] == mid]
+            held = [(e["id"], e.get("kind"), e.get("closed_reason")) for e in entries]
+            assert len(got) == 1, f"{mid} not once in {where}; it held {held}"
+            return got[0]
+
         for sid in (w1, w2):
             await person.call("set_controllers", id=sid, add=[lead])
         async with LocalClient(caller=lead) as ld, LocalClient(caller=w1) as c1:
@@ -1183,7 +1196,7 @@ async def test_a_steer_is_an_ask_for_every_other_rule(agent, tmp_path, monkeypat
             first = await c1.call("msg", text="no, merge", kind="reply", reply_to=steer["id"])
             assert first["closed"] == steer["id"]
             assert (await person.call("get", id=lead))["threads"][steer["id"]]["count"] == 1
-            held = [e for e in (await person.call("inbox", id=w1))["entries"] if e["id"] == steer["id"]][0]
+            held = one((await person.call("inbox", id=w1))["entries"], steer["id"], "w1's inbox")
             assert held["closed_reason"] == "replied" and held["closed_by"] == first["entry"]["id"]
             # a reply after it closed is a `note`: it counts
             await c1.call("msg", text="…or hold", kind="reply", reply_to=steer["id"])
@@ -1198,9 +1211,7 @@ async def test_a_steer_is_an_ask_for_every_other_rule(agent, tmp_path, monkeypat
         await agent._sweep_mail(datetime.now(UTC))
         marks = (await person.call("get", id=lead))["mail"]
         assert marks["addressee_exited"] == [ask2["id"]] and marks["expired"] == []
-        out = [
-            e for e in json.loads((paths.sessions_dir() / f"{lead}.json").read_text())["outbox"] if e["id"] == s2["id"]
-        ][0]  # noqa: E501
+        out = one(json.loads((paths.sessions_dir() / f"{lead}.json").read_text())["outbox"], s2["id"], "lead's outbox")
         assert out["closed_reason"] == "lapsed" and out["pending"] == []
         for sid in (lead, w1):
             await person.call("kill", id=sid)
