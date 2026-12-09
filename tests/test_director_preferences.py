@@ -694,6 +694,7 @@ def test_the_director_card_is_drawn_and_its_save_writes_both_keys(client, subpro
 
 @pytest.mark.unit
 def test_the_answered_row_names_the_level_and_opens_a_preferences_file():
+    import shiftlead.ui.app  # noqa: F401 — registers the template globals the row calls (row_subject among them)
     from shiftlead.ui.common import templates
 
     tpl = templates.env.from_string('{% from "inbox_row.html" import answered %}{{ answered(e, "answered") }}')
