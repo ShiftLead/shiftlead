@@ -2,17 +2,18 @@
  "id": "TD-3027",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3027",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3027",
  "pr": 5707,
- "entered_at": "2026-12-09T18:57:21Z",
+ "entered_at": "2026-12-09T18:59:10Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "361a2c0bdcd8142326a908a8b32ddd90d54e3c2b",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "361a2c0bdcd8142326a908a8b32ddd90d54e3c2b",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:57:21Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 361a2c0bdcd8142326a908a8b32ddd90d54e3c2b. The design holds against the code: \u00a74.4 Repo facts and \u00a76 Promote now name the same six failing conclusions (promote.FAILED already holds stale; reports.RED_CONCLUSIONS gains STALE in TD-3085, which carries the test), The word's list is the full set failing_items will count, a stale Actions job fails the three-part test so it stays red, no other design passage lists the conclusions, the history is under both sections, and the synopsis keeps its shape and says nothing the design does not. One finding, not blocking: docs/reviews/TD-3027.md's Reach line reads 'not far-reaching', which the cadence's reach_word reads by first word and so takes as far-reaching with a warning; the word it reads is 'routine'. Seven merged records use the same form and this repo has no [far-reaching] table, so nothing changes at merge today.",
+   "by": "ao-shiftlead-second-read-td-3027",
+   "to": "fact-check",
+   "head": "361a2c0bdcd8142326a908a8b32ddd90d54e3c2b",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3027",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:57:40Z",
+    "ended": "2026-12-09T18:59:10Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 308701,
+      "cache_write": 72278,
+      "input": 10,
+      "output": 2526,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6491
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:59:10Z"
   }
  ],
  "intent": null,
