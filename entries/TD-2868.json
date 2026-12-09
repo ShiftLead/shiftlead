@@ -2,22 +2,29 @@
  "id": "TD-2868",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2868",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
- "entered_at": "2026-12-09T00:17:23Z",
+ "entered_at": "2026-12-09T00:20:53Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "da40969acbb149bbef9302a43710113db56f7561",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T00:17:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #5512, read at da40969ac. 6 findings, 3 blocking. 1. BLOCKING: the built-in seats are held by nothing (\u00a74.4 \"Nothing names it\"; TD-3025). A seat's record stays only \"while the org still defines that seat\". After the cut-over no team defines a seat (\u00a74.9e), the home writes the tech lead, sweeper and prompts records itself (\u00a74.9d \"How each one runs\"), a prompts seat has no team, and the host agent reads only director: and projects: of org.yml. So on this home all of them are forgettable: `seat` is in CLEAN_CLOSE (gone at each close), and a held record (closer {by: start, why: held}) goes after the keep. The next tick writes a fresh one with no restarts, ceiling or seat_filled, which \u00a74.9d says refills causes already filled for, and the tech lead's 25-an-hour count resets. Name what holds a `builtin` record and the director's (e.g. any current record with `builtin`, or the director's, while the home would still write it). 2. BLOCKING: exited records mostly never go. The design holds an exited stage, job or audit session of an in-flow team until a pass closes it. That pass is TD-2679, which is not built and is `Blocked by: decision (paul)`; TD-3025 does not name it. Kill and gone leave a record `exited`, so the abnormal ends the entry is about stay, against its Done when and TD-3025's. Also, TD-3025 holds \"a member with `team` and no `seat`\", dropping the design's \"that \u00a76 rule 1 may restart\": every stage session has a team and no seat, so as written no exited one ever goes, including those of a team out of its flows. Block TD-3025 on TD-2679 (or have the pass do without it) and restore the qualifier. TD-2679's Done when still says \"forgotten a day later by CLOSED_KEEP\". 3. BLOCKING: transcripts are lost at once. \u00a74.4 \"What stays readable\" (and the entry's Fix) say the way to the transcript stays in ended.json for ninety days. No host writes ended.json: TD-2680, not built, also `Blocked by: decision (paul)`, and TD-3025 does not wait for it. Built alone, TD-3025 makes a cleanly ended stage run unreadable as it closes, where today it has a day. Block TD-3025 on TD-2680, or say the loss in the design and synopsis for the person to weigh. 4. A home not cut over is left out. Its readers use ended member records: `work.team_wound_down` / `team_stopped` (rule 8), `finished_alone` (a member closed `out_of_work` is replayed when its lane gains work), `sat_out` (the `sit_out` close's mark is what keeps the member out), `seats_held_by` (a person's Stop or a stop time holds the seats). CLEAN_CLOSE forgets finished, out_of_work, sit_out and wind_down at once, and the abnormal ones after 30 minutes. Scope the pass to a cut-over home, or name what holds these. 5. The pass has no rule for a stage, job or audit store it cannot read (`team_pass` returns early on StateError). Read as \"no holder\", a lost or twice-lost holder is forgotten for good. Say that an unread store holds its team's records. 6. \u00a74.5 \"The Focus screen's anatomy\" still says Forget's hover reads \"forgotten by itself a day after the close\" for every closed record, against the changed row 6 and \u00a74.5a.",
+   "by": "ao-shiftlead-first-read-td-2868",
+   "to": "design",
+   "head": "da40969acbb149bbef9302a43710113db56f7561",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T00:17:55Z",
+    "ended": "2026-12-09T00:20:53Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2452180,
+      "cache_write": 172320,
+      "input": 38,
+      "output": 15700,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3368
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T00:20:53Z"
   }
  ],
  "intent": null,
