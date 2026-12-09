@@ -1351,14 +1351,25 @@ def test_the_top_bar_person_inbox_lists_replies_and_deletes(client, tmp_path):
         "/new", data={"dir": str(tmp_path), "name": "asker", "adapter": "agentshell"}, follow_redirects=False
     )
     sender = r.headers["location"].rsplit("/", 1)[-1]
-    assert 'class="badge needs hidden" id="personneeds"></span>' in client.get("/").text  # nothing at zero
+    # what the module's shared home already counts (another test's dead pane reads as a sessions killed row, TD-2820)
+    # is the baseline; the test's own ask adds one to it (TD-3065)
+    base = client.get("/api/person/inbox?counts=1").json()["needs"]
+
+    def badge(n: int) -> str:
+        return (
+            'class="badge needs hidden" id="personneeds"></span>'
+            if n == 0
+            else f'class="badge needs" id="personneeds">{n}</span>'
+        )
+
+    assert badge(base) in client.get("/").text  # the baseline, hidden at zero
 
     async def as_sender(**kw):
         async with LocalClient(caller=sender) as c:
             return await c.call("msg", to="person", **kw)
 
     ask = asyncio.run(as_sender(text="merge PR 9?", kind="ask", about="TD-052"))["entry"]["id"]
-    assert 'class="badge needs" id="personneeds">1</span>' in client.get("/").text
+    assert badge(base + 1) in client.get("/").text
 
     got = client.get("/api/person/inbox").json()
     [e] = got["entries"]
