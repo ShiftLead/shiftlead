@@ -146,6 +146,39 @@ def test_a_killed_runs_tree_is_dropped_from_the_precheck_dir(tmp_path, monkeypat
     assert "precheck-" not in listed
 
 
+@pytest.mark.parametrize("miss", ["commit", "root", "prefix", "head"])
+def test_a_killed_runs_cleanup_leaves_a_worktree_that_misses_on_one_condition(miss, tmp_path, monkeypatch):
+    """TD-2806, design §6 *The precheck on main*: only the worktree at the killed run's commit whose path is
+    `<precheck root>/<prefix>*/head` is removed. One that misses on exactly one of those (another commit, a root
+    that is not a precheck root, another prefix, a last part other than `head`) is another run's, a session's own
+    among them, and stays, while the one that matches on all of them beside it goes."""
+    repo, pre, tmp, elsewhere = (tmp_path / n for n in ("repo", "pre", "tmp", "elsewhere"))
+    for d in (pre, tmp, elsewhere):
+        d.mkdir()
+    monkeypatch.setenv("CADENCE_PRECHECK_DIR", str(pre))
+    monkeypatch.setattr(promote.tempfile, "tempdir", str(tmp))
+    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(repo)]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run([*g, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    other = subprocess.run([*g, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    subprocess.run([*g, "commit", "-q", "--allow-empty", "-m", "y"], check=True)
+    sha = subprocess.run([*g, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    prefix = f"precheck-{sha[:7]}-"
+    gone = pre / f"{prefix}match" / "head"
+    kept, at = {
+        "commit": (pre / f"{prefix}miss" / "head", other),
+        "root": (elsewhere / f"{prefix}miss" / "head", sha),
+        "prefix": (pre / f"precheck-{other[:7]}-miss" / "head", sha),
+        "head": (pre / f"{prefix}miss" / "tree", sha),
+    }[miss]
+    for path, commit in ((gone, sha), (kept, at)):
+        subprocess.run([*g, "worktree", "add", "-q", "--detach", str(path), commit], check=True)
+    promote.drop_precheck_tree(repo, sha)
+    listed = subprocess.run([*g, "worktree", "list", "--porcelain"], capture_output=True, text=True).stdout
+    assert not gone.parent.exists() and f"worktree {gone}\n" not in listed
+    assert (kept / ".git").exists() and f"worktree {kept}\n" in listed
+
+
 def _main_reading(**kw) -> dict:
     return {"main": "a" * 40, "live": "b" * 40, "tree": None, "precheck": "absent", "checks": "unknown", **kw}
 
