@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-3040",
  "branch": "build-td-3040",
  "pr": 5729,
  "entered_at": "2026-12-09T22:03:33Z",
@@ -13,7 +13,7 @@
   "protected-read:changes-wanted": 2
  },
  "moves": 7,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -374,14 +374,14 @@
   },
   "ao-shiftlead-review-td-3040": {
    "claude-sonnet-5-5": {
-    "input": 28,
-    "output": 6011,
-    "cache_read": 1203945,
-    "cache_write": 96429,
-    "turns": 14,
+    "input": 60,
+    "output": 12911,
+    "cache_read": 2610328,
+    "cache_write": 182366,
+    "turns": 30,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 0.6867
+     "\u2248$": 1.3808
     }
    }
   },
