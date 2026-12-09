@@ -1,7 +1,12 @@
 {
  "base": "85a1df1adbded853546db96d17759437402edc79",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-09T14:23:29Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "nothing-found",
+  "reason": "Read the 10 PRs in 9e55cc8215c3..85a1df1adbde from origin/main: #5656 design \u00a74.4 and its history line match stall.py, no stale faulthandler text in the design or briefs; the Resolved lines of TD-2949, TD-2951, TD-3067 and TD-3071 name tests and files that exist; #5650 already filed the one stale doc path (TD-3070). No new doc drift."
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-09T14:22:34Z"
 }
