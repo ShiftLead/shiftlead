@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 0,
- "waits": "person",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Try the merge again": {
@@ -23,20 +23,7 @@
   "Back to Protected read": "protected-read",
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "c1413274d3c6",
-  "ask": "The merge of this entry needs you, what next?",
-  "context": "The merge gate gave no reading for an hour:   gh pr checkout 5250 && git fetch origin main && git merge origin/main.",
-  "answers": {
-   "Try the merge again \u2014 the home runs the gate and merges": {
-    "merge": true
-   },
-   "Back to Protected read \u2014 a session starts this stage again": "protected-read",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-04T06:23:17Z",
-  "after_merge": false
- },
+ "asked": null,
  "answer": null,
  "verdicts": {
   "review": {
@@ -195,7 +182,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-09T05:03:58Z",
  "spent_before": {
   "ao-shiftlead-design-td-2645": {},
   "ao-shiftlead-build-td-2645": {},
