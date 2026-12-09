@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2692",
+ "holder": null,
  "branch": "build-td-2692",
  "pr": 5736,
  "entered_at": "2026-12-09T22:07:20Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "024b343cec08b83f05605f65934a36aa4c556316",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "024b343cec08b83f05605f65934a36aa4c556316",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T22:07:20Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 024b343c. Ready: a tools read's join now hands back each account it emptied and the home moves that account's reserve in settings.yml, logging the change words and committing settings.yml alone; design \u00a74.2b and \u00a75 change in the same PR, history in docs/history/TD-2692.md; no control or primer change is owed. The four touched test files pass (79) and the new integration test asserts the moved reserve, so it fails without the move. One finding, not blocking: the move runs in a finally on the awaiting task, so a pass cancelled while its thread is still running (the host agent's stop cancels _tools_task and _tools_poll_task) reaches the finally with an empty list; if the thread then writes the join, no later pass sees a move and the reserve stays on the emptied key with nothing logged. \u00a74.2b's 'whether or not the read is kept' does not cover that case; worth a follow-up entry.",
+   "by": "ao-shiftlead-protected-read-td-2692",
+   "to": "merge",
+   "head": "024b343cec08b83f05605f65934a36aa4c556316",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2692",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T22:09:28Z",
+    "ended": "2026-12-09T22:10:51Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 143088,
+      "cache_write": 55096,
+      "input": 6,
+      "output": 1623,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2189
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T22:10:51Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2692": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "024b343cec08b83f05605f65934a36aa4c556316",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
