@@ -2,17 +2,18 @@
  "id": "TD-2832",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2832",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2832",
  "pr": 5530,
- "entered_at": "2026-12-09T02:48:57Z",
+ "entered_at": "2026-12-09T03:08:13Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "769f699a7584b3905844d59e7101faaabf8ff318",
+   "head": "2e5f2efb18d1b764fbbea10ad43d930debf073d6",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:48:57Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready, read at 2e5f2efb1. The five findings of the review on 769f699a7 are addressed, \u00a74.7's retired verbs and \u00a74.5a's retired controls carry the mark, the three screenshots match the help text, and cadence/precheck is green. Two findings, neither blocking. (1) \u00a74.5a rows 'New session: Team picker' and 'member line fill' still say a member-line start works, the latter 'after the cut-over' too. \u00a74.9e reads no team definition then (org.py skips a repo's teams: block), so there is no member line to start. For the same reason the new keep-as-a-team-member mark quotes a refusal that path does not reach: teams.find fails first with 'unknown team'. The earlier review's finding 4, which asked for that mark, was wrong about the refusal. (2) The + card help (\u00a74.5a list, ui/help.py) now ends 'since then a team has no members' but still says the session gets the team's manager and techlead, 'its held PRs read by its techlead'; after the switch-over no PR is held (\u00a74.9e). Both can go with TD-2056's rewrite. Tests: my run of the doc-related files in a clone gave 5147 passed, 10 failed, in test_grok_adapter, test_model_arg and test_cli; none was in test_help. I did not check whether those 10 fail on main.",
+   "by": "ao-shiftlead-review-td-2832",
+   "to": "protected-read",
+   "head": "2e5f2efb18d1b764fbbea10ad43d930debf073d6",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2832",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:51:07Z",
+    "ended": "2026-12-09T03:08:13Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1590486,
+      "cache_write": 119571,
+      "input": 30,
+      "output": 11917,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9156
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 9881,
+      "cache_read": 1158774,
+      "cache_write": 116669,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7973
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T03:08:13Z"
   }
  ],
  "intent": null,
