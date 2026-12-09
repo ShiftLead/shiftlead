@@ -2,17 +2,18 @@
  "id": "TD-2511",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2511",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-2511-archive",
  "pr": 5692,
- "entered_at": "2026-12-09T18:00:05Z",
+ "entered_at": "2026-12-09T18:02:21Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "b5db7af612a9aa78ab5df0fe779a866bc144efbb",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "b5db7af612a9aa78ab5df0fe779a866bc144efbb",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +97,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:00:05Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at b5db7af: ledger only, TD-2511 moved to archive as Resolved. Its design merged in #5109 (\u00a76 Suites at once, \u00a75 scale.suites, the \u00a74.5a Settings row, none marked unbuilt), its three parts TD-2590, TD-2591, TD-2892 are archived Resolved with #5133, #5327, #5330, #5599 merged, no open entry is Part of it, no link to the old path is left, precheck green, mergeable.",
+   "by": "ao-shiftlead-second-read-td-2511",
+   "to": "fact-check",
+   "head": "b5db7af612a9aa78ab5df0fe779a866bc144efbb",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2511",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:01:30Z",
+    "ended": "2026-12-09T18:02:21Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 317139,
+      "cache_write": 67694,
+      "input": 10,
+      "output": 2635,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.565
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:02:21Z"
   }
  ],
  "intent": null,
