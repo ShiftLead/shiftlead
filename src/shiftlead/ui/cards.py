@@ -390,8 +390,21 @@ def view(
     d["host_note"] = sup.get("doing") or (hl.get("why", "") if state == "unreachable" else "")
     # A volatile host's silence is expected (a laptop asleep), so its unreachable card sorts with
     # `idle`, not among the urgent (design §4.5 *One order, no control*, TD-004).
-    if state == "unreachable" and host_volatile(d["host"]):
+    volatile = state == "unreachable" and host_volatile(d["host"])
+    if volatile:
         d["rank"] = STATE_RANK["idle"]
+    # what the home's Sessions page counts toward the host's banner row (design §4.2 *`unreachable` is a
+    # host's*, TD-2972): only another host's record carries `host_link`, and the overlay greys an ended
+    # record too, so `live` says whether it was running when the link dropped
+    d["down_host"] = None
+    if state == "unreachable" and s.get("host_link"):
+        live = s.get("last_state") not in ("exited", "closed")
+        d["down_host"] = {
+            "since": hl.get("since") or "",
+            "why": hl.get("why") or "",
+            "volatile": volatile,
+            "live": live,
+        }
     # The editor button (§4.5a, §5 *The person's own*, TD-095): the person's `open_in:`. A container
     # node's record reaches VS Code by attaching to that container (§4.4a "Reach"), from what the
     # home derived when the node dialed in; any other host's record has no link.
