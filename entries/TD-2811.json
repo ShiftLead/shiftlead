@@ -2,17 +2,18 @@
  "id": "TD-2811",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2811",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2811",
  "pr": 5525,
- "entered_at": "2026-12-09T02:02:35Z",
+ "entered_at": "2026-12-09T02:04:42Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "a9390bec1f505749f78ecb013a66a57e1c4e5717",
+   "head": "d0313fe65b3211abffae77e0f1c290a8869eaaec",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:02:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d0313fe65. Done when is met: a design stage composed with no designer supplement is told both steps, and \u00a74.9c names where. The two findings of the review at a9390bec1 are fixed. tests/test_stage_start.py and tests/test_briefs_layout.py pass (81) and main merges cleanly. One non-blocking finding. src/shiftlead/stage_start.py DESIGN_PR fills {id} with whatever entry the stage holds. A flow of the person's own may send a build's design-needs-changing back to its design stage (\u00a74.9c gives \"Back to design\" as an example answer). That session holds the build entry, a part of the design, and is told to title the PR with the build's id, append to the build entry's Design PR section and write docs/synopses/TD-<build>.md. \u00a74.9c names the design entry's section and TD-<design>.md. The built-in design-wise writes no such route.",
+   "by": "ao-shiftlead-review-td-2811",
+   "to": "protected-read",
+   "head": "d0313fe65b3211abffae77e0f1c290a8869eaaec",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2811",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:03:18Z",
+    "ended": "2026-12-09T02:04:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 465983,
+      "cache_write": 88771,
+      "input": 12,
+      "output": 3242,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4807
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 12,
+      "output": 4361,
+      "cache_read": 388753,
+      "cache_write": 72996,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4134
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:04:42Z"
   }
  ],
  "intent": null,
