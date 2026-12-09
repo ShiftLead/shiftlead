@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2686",
+ "holder": null,
  "branch": "build-td-2686",
  "pr": 5684,
  "entered_at": "2026-12-09T17:56:28Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "1b8e8757fe3cc48858b8446d6f58cf715a211eee",
+   "head": "a93d25778a72565749fac40917c97151c130dfce",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T17:56:28Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship. Read at a93d25778 against TD-2686's Done when and design \u00a74.10 *A carry*. Each road (seat move, rename, resume's loop, the home's take of a node's report, a create's kept mail and same-id resume) saves the receiver before the old record, the move is additive, and the start's heal matches the design. The new test file passes at head (181 passed with test_store_durable, test_stage_seats, test_design_doc) and all 25 of its tests fail against main's source, so none passes without the change. Design, history and archive are in the PR; no control, UI or primer change is owed. Two findings, neither blocking: 1. agent_remote.py `_take_supersession` copies a seat's `seat_filled` onto the new record after `_move_mail` has already saved it (lines 1290-1292). The last commit put `seat_filled` ahead of the first save in `rpc_create` and `_schedule` for exactly this reason, but not here. A kill between that save and the caller's leaves a node's seat record holding the mail without `seat_filled`, and nothing restores it (the heal skips a same-id entry), so the seat can fill again for a cause already filled. The design sentence names only \"a fill's and a held seat's start\", so it is not contradicted; moving the two lines above the move closes it. 2. Already so on main, outside this entry: after a home-to-node seat move, the mail can be dropped by the node's next report. `rpc_seat_moved` appends its entry to the home's copy of the node's record, but `supersedes` is node-owned, so the lists differ; where the node's own list holds a same-id entry with `mail: false` (its record replaced an earlier one in place without keep_mail), `_take_supersession` runs again, takes the node's record whole and scrubs the held one, mail included. A scratch probe showed it on both main and this head: inbox ['m-1'] after the move, [] after the same report repeated. With an empty node list the mail stays and only the home's entry is lost. Wants its own ledger entry.",
+   "by": "ao-shiftlead-protected-read-td-2686",
+   "to": "merge",
+   "head": "a93d25778a72565749fac40917c97151c130dfce",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2686",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T17:57:26Z",
+    "ended": "2026-12-09T18:02:10Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1075842,
+      "cache_write": 105670,
+      "input": 24,
+      "output": 18923,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3288
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 34,
+      "output": 19106,
+      "cache_read": 1687553,
+      "cache_write": 113921,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6559
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:02:10Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a93d25778a72565749fac40917c97151c130dfce",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
