@@ -2,18 +2,18 @@
  "id": "TD-3037",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3037",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3037",
  "pr": 5704,
- "entered_at": "2026-12-09T19:33:44Z",
+ "entered_at": "2026-12-09T19:36:41Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "eca2c2a7928ce5641f9a67d65c2ec5cbcae92406",
+   "head": "d52535f69838b7b18b0e037a05f848271d40ad3c",
    "stage": "review",
    "outcome": "ship"
   },
@@ -199,6 +199,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T19:33:44Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-td-3037",
+   "to": "protected-read",
+   "head": "d52535f69838b7b18b0e037a05f848271d40ad3c",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3037",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T19:35:26Z",
+    "ended": "2026-12-09T19:36:41Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 418090,
+      "cache_write": 62200,
+      "input": 14,
+      "output": 2577,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3583
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 4618,
+      "cache_read": 806733,
+      "cache_write": 74291,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5047
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T19:36:41Z"
   }
  ],
  "intent": null,
