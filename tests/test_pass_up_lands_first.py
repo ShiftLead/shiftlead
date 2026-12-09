@@ -268,3 +268,43 @@ async def test_a_director_holding_the_question_lands_nothing_and_a_retry_after_a
                 assert [(p["by"], p["to"]) for p in e.passes] == [(tl, d)]
         for sid in (w, tl, d):
             await person.call("kill", id=sid)
+
+
+async def test_a_closed_copy_carrying_the_pass_is_no_landed_pass(agent, tmp_path, monkeypatch):
+    """TD-3088: `_landed_pass` counts only an open copy. A closed copy (answered or dropped) in the person inbox or a
+    seat's inbox whose `passes` holds the caller's pass to where it sits is not the pass landed: the pass-up sends in
+    full and answers no `repeat`."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        w = await _mk(person, tmp_path, "w", team="ao-grind")
+        tl = await _mk(person, tmp_path, "tl", team="ao-grind")
+        async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc:
+            q = (await wc.call("msg", to=tl, text="rename the flag?", kind="ask"))["entry"]["id"]
+            with monkeypatch.context() as m:  # the person's copy lands carrying the pass, then the kill
+                m.setattr(agent, "_mark_pass", _killed)
+                with pytest.raises(AgentError):
+                    await tc.call("pass_up", id=q, recommend=REC, question=QUESTION)
+            (landed,) = [e for e in agent.person_inbox if e.id == q]
+            assert [(p["by"], p["to"]) for p in landed.passes] == [(tl, "person")]
+            landed.closed_reason = "answered"
+            assert not landed.open
+            got = await tc.call("pass_up", id=q, recommend=REC, question=QUESTION)
+            assert "repeat" not in got and got["answers"] == [REC], "a closed copy is no landed pass"
+            assert [e for e in agent.person_inbox if e.id == q and e.open], "the pass sent in full"
+        d = await _mk(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"}, supervised=True)
+        async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc:
+            q2 = (await wc.call("msg", to=tl, text="squash it?", kind="ask"))["entry"]["id"]
+            with monkeypatch.context() as m:  # the director's copy lands carrying the pass, then the kill
+                m.setattr(agent, "_mark_pass", _killed)
+                with pytest.raises(AgentError):
+                    await tc.call("pass_up", id=q2, recommend="keep it")
+            (landed,) = [e for e in agent.sessions[d].inbox if e.id == q2]
+            assert [(p["by"], p["to"]) for p in landed.passes] == [(tl, d)]
+            landed.closed_reason = "dropped"
+            assert not landed.open
+            got = await tc.call("pass_up", id=q2, recommend="keep it")
+            assert "repeat" not in got and got["id"] == d, "a closed copy is no landed pass"
+            mine = next(e for e in agent.sessions[tl].inbox if e.id == q2)
+            assert [(p["by"], p["to"]) for p in mine.passes] == [(tl, d)], "the pass sent in full: the rest marked"
+        for sid in (w, tl, d):
+            await person.call("kill", id=sid)
