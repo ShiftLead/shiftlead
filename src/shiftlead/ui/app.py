@@ -164,6 +164,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _and,  # noqa: F401
     _as_session_id,  # noqa: F401
     _countdown,  # noqa: F401
+    _down_since,  # noqa: F401
     _from_asker_html,  # noqa: F401
     _getattr,  # noqa: F401
     _icon_cache,  # noqa: F401
@@ -201,6 +202,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     editor_link,  # noqa: F401
     form_person,
     go_now,  # noqa: F401
+    host_down_rows,
     host_name,  # noqa: F401
     identity_note,  # noqa: F401
     ledger_link,
@@ -2602,6 +2604,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "person_overdue": person_overdue,
                 "person_fyi": person_fyi,
                 "node_banner": node_banner(info),
+                "host_rows": host_down_rows(vs),  # §4.2 *`unreachable` is a host's* (TD-2972)
                 "build_chip": None if agent_down else await chip_build(call, info),
                 "identity_note": identity_note(id_info),
                 "restart_note": "" if agent_down else restart_note(info, id_info),

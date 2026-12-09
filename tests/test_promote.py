@@ -150,6 +150,26 @@ def test_the_checks_verdict(monkeypatch, tmp_path):
     assert promote.read_checks(tmp_path, "f" * 40) == ("unknown", "HTTP 403: API rate limit exceeded", None, None)
 
 
+# design §6 *Promote*: the check-run conclusions that fail a reading, and those that pass, written out here
+# rather than read from `promote.FAILED`, so a conclusion dropped from the set fails this test (TD-2805)
+FAILING_CONCLUSIONS = ("failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale")
+PASSING_CONCLUSIONS = ("success", "neutral", "skipped")
+
+
+@pytest.mark.parametrize("conclusion", FAILING_CONCLUSIONS)
+def test_each_failing_conclusion_fails_the_reading(monkeypatch, tmp_path, conclusion):
+    """TD-2805: a cancelled or timed-out run, and each other failing conclusion, is never a green one."""
+    runs = [{"status": "completed", "conclusion": "success"}, {"status": "completed", "conclusion": conclusion}]
+    _fake_gh(monkeypatch, runs)
+    assert promote.read_checks(tmp_path, "f" * 40) == ("failed", "", None, None)
+
+
+@pytest.mark.parametrize("conclusion", PASSING_CONCLUSIONS)
+def test_each_passing_conclusion_reads_green(monkeypatch, tmp_path, conclusion):
+    _fake_gh(monkeypatch, [{"status": "completed", "conclusion": conclusion}])
+    assert promote.read_checks(tmp_path, "f" * 40) == ("green", "", None, None)
+
+
 def _status(state: str, context: str = "cadence/precheck") -> dict:
     return {"context": context, "state": state}
 

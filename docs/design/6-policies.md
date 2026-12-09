@@ -2004,8 +2004,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   **checks**, the verdict on main's head read with `gh` — the check runs of `commits/<sha>/check-runs`
   and the commit statuses of `commits/<sha>/status` (its `statuses` list, the newest per context; its
   combined `state` is not read, since it says *pending* for a commit with no status at all), folded
-  together (TD-1033): `green` when every run and status has concluded and none failed (a status's
-  `failure` or `error` fails it, its `pending` keeps the verdict pending), `pending`, `failed`, or
+  together (TD-1033): `green` when every run and status has concluded and none failed (a run's
+  `failure`, `timed_out`, `cancelled`, `action_required`, `startup_failure` or `stale` fails it, its
+  `success`, `neutral` or `skipped` passes; a status's `failure` or `error` fails it, its `pending` keeps
+  the verdict pending), `pending`, `failed`, or
   `unknown` with why (no `gh`, no remote, a rate limit, no check runs and no statuses at all — a
   commit nothing has looked at is not a green one; failing runs that all never started, *CI never
   ran: <reason>*, kept per sha with **`checks_not_run: {reason, kind, runs}`** beside it, a real

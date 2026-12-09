@@ -62,12 +62,12 @@ SMOKE_NO_VERDICT_SAID = "smoke could not judge:"  # its own opening, dropped fro
 SMOKE_LAST = 20  # the smoke's last non-empty lines its wrapper keeps in `smoke.json` (TD-1032)
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 HEX_RE = re.compile(r"^[0-9a-f]{7,40}$")  # a rollback's commit: its hex in full or a prefix of seven or more
-# a check run's conclusions that are not a pass; `neutral` and `skipped` are
 # this agent's own runs by pid: held so `subprocess` never reaps one behind `alive`'s back (a
 # dropped Popen is reaped by the next `subprocess.run` and its status lost), polled for `exit`
 _procs: dict[int, subprocess.Popen[bytes]] = {}
 _exits: dict[int, int] = {}
 PRECHECK_CONTEXT = reports.PRECHECK_CONTEXT  # the status `precheck.py` records (design §6 *The precheck on main*)
+# a check run's conclusions that are not a pass; `success`, `neutral` and `skipped` pass (design §6 *Promote*)
 FAILED = {"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"}
 # the verdicts on main's head's failing jobs, by checkout: `{head, read}` (`reports.classify_failing`,
 # TD-686) — one sha's per checkout, so a job is read once and a new head reads afresh
