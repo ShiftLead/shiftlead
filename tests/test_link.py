@@ -2831,15 +2831,20 @@ async def test_a_node_record_closed_by_its_report_orphans_its_questions_on_the_h
     agent._take_records("laptop", [record("ao-x-other")], whole=True)  # the snapshot omits it: forgotten
     assert _held(agent, "m-1").orphaned == first
     assert _held(agent, "m-3").open and not _held(agent, "m-3").orphaned
+    assert _held(agent, "m-4").owes and _held(agent, "m-4").outcome is None, "the forget keeps the debt too (TD-2990)"
 
 
 @pytest.mark.parametrize("how", ["omitted", "gone", "adopted-closed"])
 async def test_a_node_record_forgotten_or_adopted_closed_orphans_its_questions(agent, how):
     """TD-2562: a snapshot that omits a node's record and the node's `gone` orphan its questions `how: forgotten`; a
-    record the home first sees already closed orphans them `how: closed`. None is a build stage's: no `build`."""
+    record the home first sees already closed orphans them `how: closed`. None is a build stage's: no `build`. An
+    answered question the record still owes an outcome on stays owed through each (TD-2990): the home cannot tell
+    whether a successor carries it."""
     if how != "adopted-closed":
         agent._take_records("laptop", [record()], whole=True)
-    agent.person_inbox[:] = [_q("m-1", "ao-x-w@laptop"), _q("m-3", "ao-x-w")]
+    answered = _q("m-4", "ao-x-w@laptop", closed_at="2026-12-05T00:01:00Z", closed_reason="replied")
+    agent.person_inbox[:] = [_q("m-1", "ao-x-w@laptop"), _q("m-3", "ao-x-w"), answered]
+    assert answered.owes
     if how == "omitted":
         agent._take_records("laptop", [], whole=True)
     elif how == "gone":
@@ -2850,6 +2855,7 @@ async def test_a_node_record_forgotten_or_adopted_closed_orphans_its_questions(a
     assert o["how"] == ("closed" if how == "adopted-closed" else "forgotten") and o["host"] == "laptop"
     assert "build" not in o
     assert _held(agent, "m-3").open and not _held(agent, "m-3").orphaned
+    assert _held(agent, "m-4").owes and _held(agent, "m-4").outcome is None
 
 
 async def test_a_superseded_node_record_keeps_its_questions_and_a_closed_successor_orphans_them(agent):
