@@ -24,7 +24,7 @@ the same way, once a run, its case `killed`: `again` marks it `killed: true`, an
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -33,6 +33,9 @@ from shiftlead.flow3 import EVERY
 from shiftlead.stage_acts import KILLED, NEVER_TOOK, SECOND_LOSS, Holder
 
 OUTCOMES = ("findings-filed", "nothing-found", "other")
+READ = ("findings-filed", "nothing-found")  # the ends whose run read its range: `read_from` moves to the run's base
+MEASURING = ("queued", "running")  # a run being measured (§4.9c *Coverage*, TD-3040): its record holds the audit
+DAY_BEFORE = 24 * 3600  # a first run reads from the first-parent commit this many seconds before its base
 
 AuditActName = Literal["start", "offer-again", "rest"]
 LEASE_PREFIX = "audit:"
@@ -166,17 +169,99 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
     return None
 
 
-def started(holder: str, base: str, now: datetime) -> dict[str, Any]:
-    """The run record a start writes: a fresh run, its clock and count from now and `base`."""
-    return {"started_at": _stamp(now), "holder": holder, "base": base, "offers": 1, "ended": None}
+def started(
+    holder: str, base: str, now: datetime, *, read_from: str | None = None, prior: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """The run record a start writes: a fresh run, its clock and count from now and `base`, reading from `read_from`
+    (§4.9c *The run reads from `read_from` to its base*, TD-3037). The last run's `handed` pull requests are carried, as
+    they still hold their ranges."""
+    out: dict[str, Any] = {"started_at": _stamp(now), "holder": holder, "base": base, "offers": 1, "ended": None}
+    if read_from:
+        out["read_from"] = read_from
+    if prior and prior.get("handed"):
+        out["handed"] = list(prior["handed"])
+    return out
 
 
-def again(run: Mapping[str, Any], holder: str, act: AuditAct) -> dict[str, Any]:
+def read_from_of(run: Mapping[str, Any] | None) -> str | None:
+    """The commit the next run reads from, as the record keeps it: None where it has none (a first run, or a record
+    kept before TD-3037), which the start then works out (`read_from_in`, or the 24-hour rule)."""
+    return str(run.get("read_from")) if run and run.get("read_from") else None
+
+
+def read_from_in(versions: Iterable[Mapping[str, Any]]) -> str | None:
+    """A record kept before `read_from` was: the base of the newest of its `versions` (newest first, as the state
+    branch's history gives them) whose run ended `findings-filed` or `nothing-found`, or None, for the 24-hour rule."""
+    for v in versions:
+        ended = v.get("ended") if isinstance(v, Mapping) else None
+        if isinstance(ended, Mapping) and ended.get("outcome") in READ and v.get("base"):
+            return str(v["base"])
+    return None
+
+
+def measuring(run: Mapping[str, Any] | None) -> bool:
+    """Whether the run is being measured before its session starts (§4.9c *Coverage*, TD-3040)."""
+    return bool(run) and run.get("measure") in MEASURING  # type: ignore[union-attr]
+
+
+def handed_back(
+    run: Mapping[str, Any], states: Mapping[int, str | None], older: Callable[[str, str], bool | None]
+) -> dict[str, Any] | None:
+    """The record once its `handed` pull requests are read on the forge (§4.9c *A handed-on pull request closed
+    unmerged gives its range back*, TD-3037), or None where nothing changes. `states` is each item's pull request's
+    state (`MERGED`, `CLOSED`, `OPEN`; None: not read); `older(a, b)` whether commit `a` is an ancestor of `b`
+    (None: not read). A merged one is dropped; a closed one is dropped and moves `read_from` back to its own where
+    that is older than the record's; an open or unread one stays. A record whose run holds its lease or is being
+    measured is not the caller's to change, and nobody is told."""
+    items = run.get("handed")
+    if not isinstance(items, list) or not items:
+        return None
+    keep: list[Any] = []
+    read_from = read_from_of(run)
+    for item in items:
+        pr = _pr_of(item)
+        state = states.get(pr) if pr is not None else None
+        if state == "MERGED":
+            continue
+        if state != "CLOSED":
+            keep.append(item)
+            continue
+        back = str(item.get("read_from") or "")
+        if back and back != read_from:
+            if read_from is None:
+                read_from = back
+            else:
+                is_older = older(back, read_from)
+                if is_older is None:  # unread: the item waits for a pass that reads it
+                    keep.append(item)
+                    continue
+                if is_older:
+                    read_from = back
+    if keep == items:
+        return None
+    out = {**run, "handed": keep}
+    if not keep:
+        del out["handed"]
+    if read_from:
+        out["read_from"] = read_from
+    return out
+
+
+def _pr_of(item: Any) -> int | None:
+    try:
+        return int(item.get("pr")) if isinstance(item, Mapping) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def again(run: Mapping[str, Any], holder: str, act: AuditAct, *, read_from: str | None = None) -> dict[str, Any]:
     """The same run offered to `holder`: its start and base stand, and a counted loss spends an offer. A start that
     never took, offered again free, marks the run `never_took: true`, which spends that run's free offer (TD-2910);
-    a kill, `killed: true` (TD-2819)."""
+    a kill, `killed: true` (TD-2819). A run started before `read_from` was is given `read_from`, which it was told."""
     offers = int(run.get("offers") or 0)
     out = {**run, "holder": holder, "offers": offers + 1 if act.counted else max(offers, 1)}
+    if read_from and not run.get("read_from"):
+        out["read_from"] = read_from
     if act.case == NEVER_TOOK and not act.counted:
         out["never_took"] = True
     if act.case == KILLED and not act.counted:
@@ -219,4 +304,7 @@ def finished(
         ended["by"] = by
     if line:
         ended["line"] = line
-    return {**run, "holder": None, "ended": ended}
+    out = {**run, "holder": None, "ended": ended}
+    if outcome in READ and run.get("base"):  # the run read its range: the next reads from its base (TD-3037)
+        out["read_from"] = run["base"]
+    return out

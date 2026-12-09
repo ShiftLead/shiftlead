@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from shiftlead import flow3, repoconfig, teams
+from shiftlead import audit_globs, flow3, repoconfig, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_audit import lease_ref
 from shiftlead.stage_start import StageLaunch, brief_for
@@ -37,8 +37,11 @@ def name_of(team: str, audit: Mapping[str, Any]) -> str:
     return f"audit-{flow3.key_of(team)}-{flow3.key_of(audit.get('name'))}"
 
 
-def told(audit: Mapping[str, Any], *, team: str, base: str | None, came: str | None = None) -> str:
-    """How the run is taken and ended: the `{flow}` of its session's prompt."""
+def told(
+    audit: Mapping[str, Any], *, team: str, base: str | None, came: str | None = None, read_from: str | None = None
+) -> str:
+    """How the run is taken and ended: the `{flow}` of its session's prompt. Its range is said as both commits and the
+    audit's `touching:` pathspecs (§4.9c *The run reads from `read_from` to its base*, TD-3037)."""
     lines = [
         f"You hold one run of the audit **{audit['name']}** of team {team}, every {audit['every']}.",
         "You look where your brief says, file each problem you find as an entry of its own (its id from "
@@ -46,6 +49,7 @@ def told(audit: Mapping[str, Any], *, team: str, base: str | None, came: str | N
     ]
     if base:
         lines.append(f"The run counts from `{base[:12]}`, the default branch's head when it started.")
+        lines.extend(_range(audit, base, read_from))
     if came:
         lines.append(f"It came back to you because the run's last session was {came}.")
     lines.append(
@@ -68,6 +72,26 @@ def told(audit: Mapping[str, Any], *, team: str, base: str | None, came: str | N
     return "\n".join(lines)
 
 
+def _range(audit: Mapping[str, Any], base: str, read_from: str | None) -> list[str]:
+    """The pull requests the run reads, as a command its session runs: the first-parent commits after `read_from` up
+    to its base that its `touching:` counts, each squash one pull request."""
+    touching = audit.get("touching") if isinstance(audit.get("touching"), list) else None
+    specs = " -- " + " ".join(f"'{p}'" for p in audit_globs.pathspecs(touching)) if touching else ""
+    if not read_from:
+        return [
+            f"Your range ends at `{base}`; where it begins could not be read, so read the pull requests merged in the "
+            "day before it."
+        ]
+    lines = [
+        f"You read the pull requests merged after `{read_from}` up to and including `{base}`, the commits"
+        f"{' that change a file your audit counts' if touching else ''}: `git log --first-parent --oneline "
+        f"{read_from}..{base}{specs}`."
+    ]
+    if read_from == base:
+        lines.append("The two are one commit: your range is empty.")
+    return lines
+
+
 def launch(
     org: orgmod.Org,
     team: orgmod.TeamDef,
@@ -78,6 +102,7 @@ def launch(
     here: str,
     base: str | None = None,
     came: str | None = None,
+    read_from: str | None = None,
     place: str = "package",
     flow_dir: Path | None = None,
     files: teams.Files | None = None,
@@ -96,7 +121,8 @@ def launch(
     line = next((m for m in team.members if m.role == role.name), None)
     person, unlisted = teams._person(org, team.repo, role, here, where)
     under = repoconfig.UnderFlow(
-        told(audit, team=team.name, base=base, came=came), brief=brief_for(audit, place, flow_dir, read)
+        told(audit, team=team.name, base=base, came=came, read_from=read_from),
+        brief=brief_for(audit, place, flow_dir, read),
     )
     try:
         prompt, made = role.compose(

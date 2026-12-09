@@ -1832,6 +1832,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .flfields label { display: inline-flex; align-items: center; gap: 6px; }
 .flfields label span { color: var(--fg); }
 .setarea .page.flowspage .flfields input.input[type=number] { width: 58px; }
+.setarea .page.flowspage .flfields input.input.fltouch { width: min(40em, 70vw); }  /* an audit's touching: globs, TD-3037 */
 .flpad { padding: 0 12px; }
 .flouts { padding: 0 12px 6px; border-top: 1px solid var(--line2); }
 .flhrow, .flerow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 250px; gap: 12px; align-items: baseline; }

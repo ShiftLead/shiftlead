@@ -694,6 +694,25 @@ class StageStore:
         path = f"audits/{self._named('team', team)}/{self._named('audit', name)}.json"
         return self._json(self.tip(), path)
 
+    def audit_versions(self, team: str, name: str, limit: int = 200) -> Iterator[dict[str, Any]]:
+        """The audit's run record as each commit of the state branch's history wrote it, newest first, at most `limit`
+        commits back: what a record kept before `read_from` was is given one from (§4.9c, TD-3037). A version that is
+        no JSON object is skipped."""
+        path = f"audits/{self._named('team', team)}/{self._named('audit', name)}.json"
+        tip = self.tip()
+        if tip is None:
+            return
+        for sha in self._ok("log", f"--max-count={limit}", "--format=%H", tip, "--", path).split():
+            cp = self._git("show", f"{sha}:{path}")
+            if cp.returncode != 0:
+                continue  # the commit removed the file
+            try:
+                got = json.loads(cp.stdout)
+            except ValueError:
+                continue
+            if isinstance(got, dict):
+                yield got
+
     def put_audit(self, team: str, name: str, run: Mapping[str, Any]) -> str:
         """The audit's run record: the store alone (what a run writes here, its lease and its count are TD-2053's)."""
         path = f"audits/{self._named('team', team)}/{self._named('audit', name)}.json"

@@ -289,19 +289,25 @@ def test_open_records_are_named_for_delete_and_another_teams_are_not(tmp_path, m
 
 
 def test_each_audit_is_drawn_with_when_it_next_comes_round(tmp_path, monkeypatch):
-    flow = {**FLOW, "audits": [*FLOW["audits"], {"name": "Code", "model": "sonnet", "every": "3 merged-pull-requests"}]}
+    code = {"name": "Code", "model": "sonnet", "every": "3 merged-pull-requests", "touching": ["src/**"]}
+    flow = {**FLOW, "audits": [*FLOW["audits"], code]}
     runs = {"docs": {"started_at": _TWO_HOURS_AGO, "holder": None, "base": "b0"}, "code": {"base": "b1"}}
     seen: list[tuple] = []
     store = SimpleNamespace(audit=lambda team, key: runs.get(key))
 
     def merged(root, ref):
         seen.append(("count", ref))
-        return lambda base: {"b1": 1}.get(base)
+
+        def count(base, touching=None):
+            seen.append(("touching", touching))  # the Team page's *n to go* reads the run's own count (TD-3037)
+            return {"b1": 1}.get(base)
+
+        return count
 
     monkeypatch.setattr(team_show.stage_audit_pass, "merged_since", merged)
     monkeypatch.setattr(team_show.gitinfo, "default_branch", lambda root: "main")
     got = team_show.audit_rounds("t", flow, store, tmp_path, NOW)
-    assert got == {"docs": "in 4h", "code": "2 to go"} and seen == [("count", "origin/main")]
+    assert got == {"docs": "in 4h", "code": "2 to go"} and seen == [("count", "origin/main"), ("touching", ["src/**"])]
     view = team_show.view("t", _doc(), {}, HEAD, "home", flow, (), rounds=got)
     assert [(a["name"], a["next"]) for a in view["audits"]] == [("Docs", "in 4h"), ("Code", "2 to go")]
     assert team_show.view("t", _doc(), {}, HEAD, "home", flow, ())["audits"][0]["next"] is None

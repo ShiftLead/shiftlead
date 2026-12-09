@@ -61,7 +61,7 @@ class World:
         self.counted: list[str] = []
 
     def reach(self) -> AuditReach:
-        def start(team, key, base, came, freed=False):
+        def start(team, key, base, came, freed=False, **_k):
             self.started.append((team, key, base, came))
             return f"s-{len(self.started)}"
 
@@ -69,7 +69,7 @@ class World:
             self.claims.append((holder, ref))
             return self.refuse
 
-        def merged_since(base):
+        def merged_since(base, touching=None):
             self.counted.append(base)
             return self.merged
 
@@ -410,7 +410,7 @@ def test_an_audit_held_back_by_a_node_names_the_nodes_reason(store):
     w = World()
     base = w.reach()
 
-    def held(_team, _key, _base, _came, freed=False):
+    def held(_team, _key, _base, _came, freed=False, **_k):
         raise NotStarted("t cannot run sonnet on n: no login in its list offers sonnet")
 
     (got,) = stage_audit_pass.audit_pass(
@@ -424,7 +424,7 @@ def test_an_audit_whose_start_fails_takes_no_room_from_the_next(store):
     w = World()
     base = w.reach()
 
-    def start(team, key, came_base, came, freed=False):
+    def start(team, key, came_base, came, freed=False, **_k):
         if key == "docs":
             raise RuntimeError("the launch refused")
         return base.start(team, key, came_base, came)

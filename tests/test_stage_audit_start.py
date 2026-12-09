@@ -62,7 +62,7 @@ def test_the_outcomes_are_an_audits_and_it_fixes_nothing(world):
     for o in ("- `findings-filed`:", "- `nothing-found`:", "- `other`:"):
         assert o in p
     assert "`work-pushed`" not in p and "`ship`" not in p
-    assert "fix nothing" in p and "every 6 hours" in p and "c" * 12 in p
+    assert "fix nothing" in p and "every 20 merged-pull-requests" in p and "c" * 12 in p
     assert "ao msg --kind ask --team core" in p
 
 
