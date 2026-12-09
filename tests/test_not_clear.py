@@ -5,6 +5,7 @@ undoes a pass-up and notes the passer, closes an orphan with no note, and is ref
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import park_ticks
 
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import SYSTEM
@@ -149,6 +150,10 @@ async def test_a_paused_passed_up_steer_is_resumed_by_the_undo_and_lapses_at_its
 
 
 async def test_a_closed_passer_gets_it_back_and_a_gone_one_closes_it_for_its_asker(agent, tmp_path):
+    # the test owns the clock (TD-1991): a tick's mail sweep expires open mail at a closed record, so one inside the
+    # window it holds `tl` closed expired its questions, and one inside the pop could read `tl` back; parked, the
+    # closed and the gone passer are what every reader sees for the whole of each call
+    await park_ticks(agent)
     async with LocalClient() as person:
         w, tl, q = await _passed(person, agent, tmp_path)
         agent.sessions[tl].state = "closed"  # closed, no successor: it still holds a record
