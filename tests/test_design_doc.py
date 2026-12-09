@@ -342,6 +342,79 @@ def test_td_1920_mentions_are_each_in_the_table():
     assert not loose, "a passage names TD-1920 with no row in _UNBUILT_1920:\n" + "\n".join(loose)
 
 
+# TD-2512's design (the sessions the home starts on its own wait for room on their host, and the person is told) is
+# designed and its builds are open (TD-2971): TD-2886 builds the room test and the holding, TD-2887 the telling (the
+# Inbox row, `ao disk`'s room line, `ao new`'s warning and the form's note). Each passage that states one as working
+# says *designed, not built* and names that build just after the phrase below (which stops short of the mark's own
+# semicolon or parenthesis, so it outlives the mark) while the build is in the ledger and not archived. Each build
+# removes its own marks and archives its entry in the same pull request; the other build's marks stay until it lands.
+_UNBUILT_2512 = [
+    ("4.4a", "a create's for want of room (§4.9 *Room on a host*", "TD-2886"),
+    ("4.5a", "**Room** (§4.9 *Room on a host*, TD-2512", "TD-2887"),
+    ("4.5a", "| Inbox row: waiting for room | **Snooze ▾** | (TD-2512", "TD-2887"),
+    ("4.6", "the memory half of a host's room (§4.9 *Room on a host*, TD-2512", "TD-2886"),
+    ("4.7", "samscrape: TD-5* (§4.9 *Room on a host*, TD-2512", "TD-2887"),
+    ("4.7", "the create's reply carrying `room` (§4.9 *Room on a host*, TD-2512", "TD-2887"),
+    ("4.9", "but a start that asks to wait for room (*Room on a host*, below", "TD-2886"),
+    ("4.9", "(one that waits is, *Room on a host*", "TD-2886"),
+    ("4.9", "**Room on a host** (TD-2512", "TD-2886"),
+    ("4.9", "what the person is told of a wait,", "TD-2887"),
+    ("4.9", "**One test, under one lock, at the take, before anything is made**", "TD-2886"),
+    ("4.9", "**What a refusal does**", "TD-2886"),
+    ("4.9", "a host that refused is tried no more that pass**", "TD-2886"),
+    ("4.9", "**Offer again waits too, after the old holder is ended**", "TD-2886"),
+    ("4.9", "**The order a short room is shared in**", "TD-2886"),
+    ("4.9", "The person is told before and after", "TD-2887"),
+    ("4.9", "**What waits is said**", "TD-2887"),
+    ("4.9", "**A ref's time, and its lapse**", "TD-2887"),
+    ("4.9c", "a refusal spends no offer (§4.9 *Room on a host*, TD-2512", "TD-2886"),
+    ("4.9c", "within the team's size and its host's room (§4.9 *Room on a host*, TD-2512", "TD-2886"),
+    ("4.9c", "like an offer's, starts only where its host has room (§4.9 *Room on a host*, TD-2512", "TD-2886"),
+    ("4.9d", "held starts in it (§4.9 *Room on a host*, *The order a short room is shared in*, TD-2512", "TD-2886"),
+    ("4.9d", "the home offers a session only where its host has room (§4.9 *Room on a host*, TD-2512", "TD-2886"),
+    ("4.9d", "but started only where its host has room (§4.9 *Room on a host*, TD-2512", "TD-2886"),
+    ("4.9d", "waits for room on its host (§4.9 *Room on a host*", "TD-2886"),
+    ("4.10", "for 15 minutes (§4.9 *Room on a host*, TD-2512", "TD-2887"),
+    ("6", "waits for room and may be, §4.9 *Room on a host*, TD-2512", "TD-2886"),
+    ("glossary", "(design §4.9 *Room on a host*, TD-2512", "TD-2886"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("num", "named", "build"), _UNBUILT_2512, ids=[f"{n}:{b}:{i}" for i, (n, _, b) in
+                         enumerate(_UNBUILT_2512)])  # fmt: skip
+def test_td_2512_passages_say_they_are_not_built(num, named, build):
+    text = _td1920_texts()[num]
+    at = text.find(named)
+    open_ = (_LEDGER / f"{build}.md").exists()
+    if at < 0 and not open_:
+        return  # the phrase was the mark's own clause, removed with it
+    assert at >= 0, f"§{num} no longer names {named!r}"
+    after = text[at + len(named) : at + len(named) + 60]
+    marked = re.search(rf"\*?designed, not built\*?, {build}\b", after)
+    if open_:
+        assert marked, f"§{num} states {named!r} as working while {build} is open: mark it *designed, not built*"
+    else:
+        assert not marked, f"{build} is archived: remove §{num}'s *designed, not built* mark after {named!r}"
+
+
+def test_td_2512_mentions_are_each_in_the_table():
+    """While a build is open, a new passage citing *Room on a host* or TD-2512 needs a row above, so it cannot read as
+    built unmarked; a row's mark covers its phrase and the 60 characters past it, or, for a §4.5a table row (its
+    phrase begins `|`), the rest of the row's cell. §6's *Not here*, which says a host's room is not that section's,
+    claims nothing."""
+    if not any((_LEDGER / f"{b}.md").exists() for _, _, b in _UNBUILT_2512):
+        return  # both built: the table's rows check that the marks are gone
+    loose = []
+    for num, text in _td1920_texts().items():
+        spans = [(a, text.find(" |", a + len(n)) if n.startswith("|") else a + len(n) + 60)
+                 for m, n, _ in _UNBUILT_2512 if m == num and (a := text.find(n)) >= 0]  # fmt: skip
+        loose += [f"§{num}: …{text[max(0, t.start() - 80) : t.end()]}"
+                  for t in re.finditer(r"TD-2512\b|\*Room on a host\*", text)
+                  if not any(a <= t.start() <= b for a, b in spans)
+                  and not text[t.start() : t.end() + 30].startswith("TD-2512) and who sets")]  # fmt: skip
+    assert not loose, "a passage cites TD-2512's room with no row in _UNBUILT_2512:\n" + "\n".join(loose)
+
+
 # TD-2354's design (a repo whose main cannot be read keeps the `promote:` block last read at main's head, in
 # `block.json`, and so its promote row, its standing wait and the press's words) is designed and its build, TD-2363,
 # is open (TD-2731). Each passage it added says *designed, not built* and names TD-2363 just after the phrase below
