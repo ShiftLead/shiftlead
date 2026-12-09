@@ -37,6 +37,7 @@ TICK_WHY = {
     "its audit's run record no longer names it": "audit record moved on",
     "its job record no longer names it": "job record moved on",
     "its part is over": "its part is over",
+    "no open record names it": "no record names it",
 }
 
 
