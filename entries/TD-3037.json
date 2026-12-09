@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3037",
+ "holder": null,
  "branch": "build-td-3037",
  "pr": 5704,
  "entered_at": "2026-12-09T19:36:41Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "eca2c2a7928ce5641f9a67d65c2ec5cbcae92406",
+   "head": "d52535f69838b7b18b0e037a05f848271d40ad3c",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T19:36:41Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #5704 at d52535f6 against TD-3037's Done when and design \u00a74.9c/\u00a74.5a/\u00a74.4. Ready. The held path, docs/briefs/auditor.md, now points at the run's own told range, which stage_audit_start.told gives (both commits, the git log command with the touching pathspecs, and the fallback where read_from was not read). The count, the Team page's n to go, read_from (read ends, other, rest, first run, a record kept before the build), handed, rule 10, the built-in's two audits and the Flows page's touching box each do what the entry says, with tests that fail without the change; the design drops its marks in the same PR, the history is dated, the \u00a74.5a row is current (its read-only line marked for TD-3089), and the three screenshots match the UI check's lines. One finding, not blocking: stage_audit_pass.older reads a timed-out or failed 'git merge-base --is-ancestor' as 'not an ancestor' (gitinfo._git returns None for both), so handed_back would drop a closed item without moving read_from back and that range is lost; it should answer None (unread) there, by exit code (gitinfo._git_rc), so the item waits for the next pass. Worth fixing with TD-3038, which first appends to handed.",
+   "by": "ao-shiftlead-protected-read-td-3037",
+   "to": "merge",
+   "head": "d52535f69838b7b18b0e037a05f848271d40ad3c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3037",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T19:37:32Z",
+    "ended": "2026-12-09T19:39:55Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 532682,
+      "cache_write": 96399,
+      "input": 14,
+      "output": 8293,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4759
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 34,
+      "output": 18722,
+      "cache_read": 1974920,
+      "cache_write": 135721,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1446
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T19:39:55Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d52535f69838b7b18b0e037a05f848271d40ad3c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
