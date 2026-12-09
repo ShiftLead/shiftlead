@@ -368,6 +368,18 @@ def landed_old(repo: Path, name: str) -> Path:
     return w
 
 
+@pytest.mark.parametrize("name", ["HEAD", "index"])
+def test_a_young_head_or_index_alone_keeps_a_landed_clean_worktree_with_old_files(repo, name):
+    """A worktree committed in, reset or switched without a tracked file changing is written: its `HEAD`'s or its
+    index's time alone, the rest past the keep, keeps it (design §4.6 *The disk sweep*, *worktrees*; TD-2633)."""
+    w = landed_old(repo, f"fresh-{name.lower()}")
+    young = git(w, "rev-parse", "--path-format=absolute", "--git-path", name)
+    now = time.time()
+    os.utime(young, (now, now))
+    got = run(repo)
+    assert got.removed == [] and dict(got.kept) == {str(w): "written within 7 days"} and w.exists()
+
+
 def test_idle_is_asked_again_under_the_locks_just_before_the_removal(repo):
     """A session that starts in the worktree between its weigh and its removal keeps it: the second ask, under the
     create's locks, answers with the reason, and the locks are given back."""
