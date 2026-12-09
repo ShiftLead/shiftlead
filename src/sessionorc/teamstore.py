@@ -25,6 +25,9 @@ LABEL_MAX = 60
 BEFORE = "after the switch-over"
 STALE = "changed since this page read it — reload"
 GONE = "this went at the switch-over: use the team page"  # a first-shape verb or control, §4.9e
+GONE_SET = (  # `ao team size` and `ao team max` after the cut-over (§4.7 *`ao team set`*, TD-3001)
+    "this went at the switch-over: use the team page, or `ao team set <team> --at-once <stage>=<n>` or `--most <n>`"
+)
 NO_PR_HELD = "no pull request is held after the switch-over"  # `ao pr held`'s answer, §4.9e
 FIRST_SHAPE_KEYS = ("on_work", "flow", "size", "max")  # `settings.yml` team keys only the first shape's verbs write
 
@@ -115,32 +118,85 @@ def _at_once(current: Any, value: Any) -> dict[str, int]:
     return out
 
 
-def apply(doc: dict[str, Any], team: str, change: Mapping[str, Any], sent: str | None) -> str:
-    """One `team_set` on the document, in place; its words for the commit line. Refused before the cut-over, for a team
-    that is not switched, over a newer version, and unless `change` holds exactly one of `SET_KEYS`."""
+def plan(
+    doc: Mapping[str, Any], team: str, change: Mapping[str, Any], sent: str | None, *, clear: str | None = None
+) -> dict[str, Any]:
+    """Every refusal of one `team_set` (§4.9d *Controls and verbs*, TD-3001), in its order, and each key's new value:
+    before the cut-over, a team that is not switched, a newer version, then each value. `change` holds one or more of
+    `SET_KEYS`; `clear` may name `most` beside the others, never beside `most`. `at_once` comes back merged over the
+    held map, None where it empties; a None value clears its key. Writes nothing."""
     if not cut_over(doc):
         raise TeamError(BEFORE)
     if not switched(doc, team):
         raise TeamError(f"no switched team {team!r}")
     if sent is None or sent != version(doc, team):
         raise TeamError(STALE)
-    if len(change) != 1 or next(iter(change)) not in SET_KEYS:
-        raise TeamError(f"team_set takes one of {', '.join(SET_KEYS)}")
-    key, value = next(iter(change.items()))
+    if clear is not None and (clear != "most" or "most" in change):
+        raise TeamError("team_set clears most, and never beside most")
+    if any(k not in SET_KEYS for k in change) or not (change or clear):
+        raise TeamError(f"team_set takes one or more of {', '.join(SET_KEYS)}")
+    entry = _entry(doc, team)
+    out: dict[str, Any] = {}
+    if "label" in change:
+        out["label"] = _label(change["label"])
+    if "logins" in change:
+        out["logins"] = _logins(change["logins"])
+    if "at_once" in change:
+        out["at_once"] = _at_once(entry.get("at_once"), change["at_once"]) or None
+    if "most" in change:
+        out["most"] = None if change["most"] is None else _number(change["most"], "most")
+    if clear is not None:
+        out["most"] = None
+    return out
+
+
+def added(doc: Mapping[str, Any], team: str, new: Mapping[str, Any]) -> list[str]:
+    """The logins `new`'s list adds to the team's held one, in order: what the home checks against its own `tools`
+    read for a team on the home (a login already in the list passes)."""
+    held = {str(lk) for lk in _entry(doc, team).get("logins") or ()}
+    return [lk for lk in new.get("logins") or () if lk not in held]
+
+
+def write(doc: dict[str, Any], team: str, new: Mapping[str, Any]) -> tuple[str, dict[str, dict[str, Any]]]:
+    """`plan`'s values on the document, in place, each key equal to what the team holds left out (`at_once` stage by
+    stage): its words for the commit line, and `set`, `{<key>: {was, now}}` with keys `label`, `logins`, `most` and
+    `at_once.<stage>`, `{}` where nothing changed and nothing was written."""
     entry = doc["teams"][team]
-    if key == "label":
-        new: Any = _label(value)
-    elif key == "logins":
-        new = _logins(value)
-    elif key == "at_once":
-        new = _at_once(entry.get("at_once"), value) or None
-    else:
-        new = None if value is None else _number(value, "most")
-    if new is None:
-        entry.pop(key, None)
-    else:
-        entry[key] = new
-    return f"{team} {key} {'cleared' if new is None else 'set'}"
+    done: dict[str, dict[str, Any]] = {}
+    words: list[str] = []
+    for key in SET_KEYS:
+        if key not in new:
+            continue
+        was, now = entry.get(key), new[key]
+        if key == "at_once":
+            held = was if isinstance(was, Mapping) else {}
+            got = now or {}
+            moved = {
+                f"at_once.{k}": {"was": held.get(k), "now": got.get(k)}
+                for k in dict.fromkeys([*held, *got])
+                if held.get(k) != got.get(k)
+            }
+            if not moved:
+                continue
+            done.update(moved)
+        else:
+            if was == now:
+                continue
+            done[key] = {"was": was, "now": now}
+        if now is None:
+            entry.pop(key, None)
+        else:
+            entry[key] = now
+        words.append(f"{key} {'cleared' if now is None else 'set'}")
+    return (f"{team} {', '.join(words)}" if words else f"{team}: nothing to change"), done
+
+
+def apply(
+    doc: dict[str, Any], team: str, change: Mapping[str, Any], sent: str | None, *, clear: str | None = None
+) -> tuple[str, dict[str, dict[str, Any]]]:
+    """One `team_set` on the document, in place: `plan`'s refusals, then `write`. The login check against the home's
+    `tools` read is the caller's, between the two (`rpc_team_set`)."""
+    return write(doc, team, plan(doc, team, change, sent, clear=clear))
 
 
 def switch(doc: dict[str, Any], team: str, flow: str, sent: str | None, keys: Iterable[str]) -> str:

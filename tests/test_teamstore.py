@@ -58,11 +58,12 @@ def test_a_running_setting_does_not_move_the_version():
     assert ts.version(doc, "a") == was
 
 
-@pytest.mark.parametrize("change", [{}, {"repo": "x"}, {"label": "x", "most": 2}])
-def test_a_write_takes_exactly_one_of_the_page_keys(change):
+@pytest.mark.parametrize("change", [{}, {"repo": "x"}, {"label": "x", "repo": "y"}])
+def test_a_write_takes_one_or_more_of_the_page_keys_and_nothing_else(change):
     doc = _doc()
-    with pytest.raises(ts.TeamError, match="takes one of"):
+    with pytest.raises(ts.TeamError, match="one or more of"):
         ts.apply(doc, "a", change, ts.version(doc, "a"))
+    assert doc == _doc()
 
 
 def test_label_is_set_and_an_empty_one_clears_it():
@@ -209,10 +210,10 @@ def test_team_set_passes_a_null_as_a_clear_and_no_key_as_a_refusal(agent):
     settings_mod.save(doc)
 
     async def run():
-        with pytest.raises(RpcError, match="takes one of"):
+        with pytest.raises(RpcError, match="one or more of"):
             await agent.rpc_team_set(team="a", version=ts.version(settings_mod.load(), "a"))
-        for bad in ({"clear": "logins"}, {"clear": "label"}, {"clear": "most", "label": "x"}):
-            with pytest.raises(RpcError, match="clears most alone"):
+        for bad in ({"clear": "logins"}, {"clear": "label"}, {"clear": "most", "most": 2, "label": "x"}):
+            with pytest.raises(RpcError, match="never beside most"):
                 await agent.rpc_team_set(team="a", version=ts.version(settings_mod.load(), "a"), **bad)
         await agent.rpc_team_set(team="a", clear="most", version=ts.version(settings_mod.load(), "a"))
         await agent.rpc_team_set(team="a", label="", version=ts.version(settings_mod.load(), "a"))
@@ -738,3 +739,139 @@ def test_builtins_show_hands_the_sets_node_marks_to_its_reading(agent, monkeypat
     assert seen["set_marks"] == {"cheap": mark, "default": other}, "every set's marks, for its tab's dot"
     asyncio.run(a.rpc_builtins_show(set=""))
     assert seen["name"] == "default" and seen["node_marks"] == other
+
+
+# ── `team_set` with several keys (§4.9d *Controls and verbs*, §4.7 *`ao team set`*, TD-3001) ──
+
+
+def test_several_keys_are_set_in_one_write_and_set_names_each_with_what_it_was():
+    doc = _doc(at_once={"build": 2}, most=6, label="old")
+    words, done = _set(doc, at_once={"build": 3, "review": 1}, most=None, logins=["claude-code:a"], label="new")
+    assert doc["teams"]["a"] == {
+        **_doc()["teams"]["a"],
+        "at_once": {"build": 3, "review": 1},
+        "logins": ["claude-code:a"],
+        "label": "new",
+    }
+    assert done == {
+        "label": {"was": "old", "now": "new"},
+        "logins": {"was": None, "now": ["claude-code:a"]},
+        "at_once.build": {"was": 2, "now": 3},
+        "at_once.review": {"was": None, "now": 1},
+        "most": {"was": 6, "now": None},
+    }
+    assert words == "a label set, logins set, at_once set, most cleared"
+
+
+def test_a_bad_value_refuses_every_key_and_writes_nothing():
+    doc = _doc(most=6)
+    with pytest.raises(ts.TeamError, match="whole number"):
+        _set(doc, label="new", at_once={"build": 0})
+    assert doc == _doc(most=6)
+
+
+def test_clear_stands_beside_the_other_keys_but_never_beside_most():
+    doc = _doc(most=6)
+    words, done = ts.apply(doc, "a", {"label": "x"}, ts.version(doc, "a"), clear="most")
+    assert "most" not in doc["teams"]["a"] and doc["teams"]["a"]["label"] == "x"
+    assert words == "a label set, most cleared"
+    with pytest.raises(ts.TeamError, match="never beside most"):
+        ts.apply(doc, "a", {"most": 3}, ts.version(doc, "a"), clear="most")
+
+
+def test_keys_equal_to_what_the_team_holds_are_left_out_stage_by_stage():
+    doc = _doc(at_once={"build": 2}, most=6, label="same")
+    words, done = _set(doc, at_once={"build": 2, "review": 4, "gone": None}, most=6, label="same")
+    assert done == {"at_once.review": {"was": None, "now": 4}}
+    assert words == "a at_once set"
+
+
+def test_every_key_equal_writes_nothing_and_answers_an_empty_set():
+    doc = _doc(at_once={"build": 2}, logins=["t:a"], most=6)
+    held = copy.deepcopy(doc)
+    words, done = _set(doc, at_once={"build": 2}, logins=["t:a"], most=6, label="")
+    assert done == {} and doc == held and words == "a: nothing to change"
+
+
+def test_a_name_that_is_no_switched_team_is_refused_even_where_nothing_would_change():
+    doc = _doc()
+    with pytest.raises(ts.TeamError, match="no switched team 'b'"):
+        ts.apply(doc, "b", {"most": None}, ts.version(doc, "b"), clear="most")
+
+
+def _tools(*keys):
+    cards: dict[str, list] = {}
+    for lk in keys:
+        tool, name = lk.split(":")
+        cards.setdefault(tool, []).append({"name": name})
+    return {"tools": [{"adapter": t, "logins": lg} for t, lg in cards.items()]}
+
+
+@pytest.fixture
+def home(agent, monkeypatch):
+    monkeypatch.setattr("sessionorc.agent_settings.hosts.local_host", lambda: SimpleNamespace(name="home"))
+    agent.reads = 0
+
+    async def rpc_tools():
+        agent.reads += 1
+        return _tools("claude-code:max-a", "claude-code:max-b")
+
+    agent.rpc_tools = rpc_tools
+    return agent
+
+
+def _call(agent, **kw):
+    async def run():
+        got = await agent.rpc_team_set(team=kw.pop("team", "a"), version=ts.version(settings_mod.load(), "a"), **kw)
+        await asyncio.gather(*agent._bg)
+        return got
+
+    return asyncio.run(run())
+
+
+def test_rpc_sets_several_keys_in_one_save_and_answers_set(home):
+    got = _call(home, at_once={"build": 3}, most=6, label="Builders")
+    held = settings_mod.load()["teams"]["a"]
+    assert held["at_once"] == {"build": 3} and held["most"] == 6 and held["label"] == "Builders"
+    assert home.pushed == 1 and home.message
+    assert got["set"]["most"] == {"was": None, "now": 6} and got["change"] == "a label set, at_once set, most set"
+    assert got["version"] == ts.version(settings_mod.load(), "a")
+
+
+def test_rpc_with_nothing_changed_saves_and_commits_nothing(home):
+    _call(home, most=6)
+    home.pushed, home.message = 0, None
+    got = _call(home, most=6, label="")
+    assert got["set"] == {} and home.pushed == 0 and home.message is None
+
+
+def test_rpc_refuses_a_session_even_when_nothing_would_change(home):
+    home._graph = lambda: {}
+    with pytest.raises(RpcError):
+        asyncio.run(home.rpc_team_set(team="a", most=None, clear="most", version="x", caller="ao-worker"))
+    assert home.pushed == 0
+
+
+def test_rpc_refuses_a_login_the_homes_tools_read_lacks_for_a_team_on_the_home(home):
+    with pytest.raises(RpcError, match=r"claude-code:max-z: no such login on this home \(ao tools"):
+        _call(home, logins=["claude-code:max-a", "claude-code:max-z"], most=4)
+    assert "most" not in settings_mod.load()["teams"]["a"] and home.pushed == 0
+    _call(home, logins=["claude-code:max-a"])
+    assert settings_mod.load()["teams"]["a"]["logins"] == ["claude-code:max-a"]
+
+
+def test_rpc_passes_a_login_already_in_the_list_without_reading_the_tools(home):
+    doc = settings_mod.load()
+    doc["teams"]["a"]["logins"] = ["grok:gone", "claude-code:max-a"]
+    settings_mod.save(doc)
+    home.reads = 0
+    _call(home, logins=["claude-code:max-a", "grok:gone"])
+    assert settings_mod.load()["teams"]["a"]["logins"] == ["claude-code:max-a", "grok:gone"] and home.reads == 0
+
+
+def test_rpc_takes_a_typed_login_for_a_team_on_a_node(home):
+    doc = settings_mod.load()
+    doc["teams"]["a"]["host"] = "node1"
+    settings_mod.save(doc)
+    _call(home, logins=["claude-code:on-node"])
+    assert settings_mod.load()["teams"]["a"]["logins"] == ["claude-code:on-node"] and home.reads == 0

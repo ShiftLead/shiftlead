@@ -228,11 +228,14 @@ of the list that offers its stage's model, and a session whose login stops being
 the list (design §4.9d *The logins, in order*). A login marked *spends money* is metered. A change
 applies at each next launch and moves no running session. **For a team on a node** the home does not
 read the node's logins: **Add a login** takes a typed `<tool>:<name>`, and nothing is checked here; the
-node gets each one by `ao host up` and its sign-in inside it (step 0d).
+node gets each one by `ao host up` and its sign-in inside it (step 0d). The person may also give the list
+from their own shell, `ao team set <team> --logins <tool>:<name>,…`, the whole list in its order (design §4.7
+*`ao team set`*).
 
 ## A5. Say how much, and when (optional)
 
-On the same page: **sessions at once** for each stage (− and +), and a whole-team limit (**Set one**);
+On the same page: **sessions at once** for each stage (− and +), and a whole-team limit (**Set one**), or
+from the person's own shell `ao team set <team> --at-once <stage>=<n>` and `--most <n>|none`;
 and **When it runs** — **Starts** (a checkbox, **start at a reset**, unticked by default: unticked, the
 team starts when you press **Start**; ticked, it starts at a reset of the **login** picked beside it, on
 the **window** picked beside that; `ao schedule`), **Stops** (*never*, the default, or at a time), **Reserve
@@ -662,9 +665,10 @@ they are about behaving inside a session; these are about setting one up.
    home `ao team show <team>` reads one of them, `ao builtins show` the built-in seats and `ao --json
    tools` (its `tools[].logins`, A1) the logins; before it, `ao roles` the roles. A team that already
    exists is changed, not made again under a second name.
-3. **On a switched home every write is the person's.** **+ New team**, the login list, the numbers,
-   Start and Wind down are the page's controls, and `ao login …` and `ao team start|stop` are refused
-   to a session. What is yours: the repo's readiness (step 0b, a ledger entry's header lines by its
+3. **On a switched home every write is the person's.** **+ New team**, Start and Wind down are the
+   page's controls; the login list and the numbers are the page's controls or the person's own `ao team
+   set`; and `ao login …`, `ao team start|stop` and `ao team set` are refused to a session, as the page's
+   writes are. What is yours: the repo's readiness (step 0b, a ledger entry's header lines by its
    own pull request), the ledger's `Fields:` line for a repo's second team (A3), and the repo's
    supplement in its `.shiftlead.yml` (A6) — each by the repo's pull request, each merged before the
    Start, since nothing refuses a Start before then (A3), and each pulled into the team's registered
