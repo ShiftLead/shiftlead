@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3040",
+ "holder": null,
  "branch": "build-td-3040",
  "pr": 5729,
  "entered_at": "2026-12-09T22:05:38Z",
@@ -14,7 +14,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "5541b85586494a4cd4eaccf5d7848a2ddd413701",
+   "head": "3b839710d86da7fcaa420c6c91cb1af60359e2fa",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -407,6 +407,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T22:05:38Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 3b839710d86da7fcaa420c6c91cb1af60359e2fa against TD-3040's Done when and design \u00a74.9c *Coverage finds the changed lines no test runs*. Ready: the four findings of the read at 5541b85 are answered in the code and held by tests (the tool's environment carries the held slot's mark, with a real run_tool, checkout, diff and slot in a temp repo; the Waived: list is read whole; a goal's entry counts only where named or open at the default head), and the design and history say so. The held paths read clean: src/sessionorc/agent_stage.py only passes waive through and imports nothing of shiftlead; docs/briefs/auditor.md says what \u00a74.9c says of waivers, ranges and the fact-check. \u00a74.4 and \u00a74.7 say built, no \u00a74.5a control is added, the primer names nothing this changes. 3 findings, none blocking, each for a follow-up entry. 1 src/shiftlead/stage_audit_measure.py measure(): the last write (measure: done) and the first (running) are not guarded, so a StateMoved or a refused push there ends the thread with the record left running; the pass then reads it stale past the tools' timeouts plus ten minutes and ends the run other with a board line saying the measure outlasted its timeouts, where the tools answered and only the write was lost. Write it again, or re-queue quietly as a measure that waits. The same holds where r.other's own board line is refused. 2 src/shiftlead/stage_audit_end.py coverage_reading: a waiver written as a one-line range (src/a.py:4-4) is compared as src/a.py:4, so a body that lists it as the file writes it is refused as not listed; normalise both sides. 3 src/shiftlead/stage_audit.py next_round: the team page's new reading, measuring now, has no test and would pass removed.",
+   "by": "ao-shiftlead-protected-read-td-3040",
+   "to": "merge",
+   "head": "3b839710d86da7fcaa420c6c91cb1af60359e2fa",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3040",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T22:06:26Z",
+    "ended": "2026-12-09T22:09:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1838618,
+      "cache_write": 116628,
+      "input": 36,
+      "output": 13522,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4687
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 64,
+      "output": 37596,
+      "cache_read": 3674972,
+      "cache_write": 267182,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.1428
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T22:09:19Z"
   }
  ],
  "intent": null,
@@ -453,5 +506,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3b839710d86da7fcaa420c6c91cb1af60359e2fa",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
