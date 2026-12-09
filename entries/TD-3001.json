@@ -2,17 +2,18 @@
  "id": "TD-3001",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3001",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3001",
  "pr": 5532,
- "entered_at": "2026-12-09T02:14:53Z",
+ "entered_at": "2026-12-09T02:18:11Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "f0f509c02cd35c4d4e047133410095f1a38ccf46",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f0f509c02cd35c4d4e047133410095f1a38ccf46",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:14:53Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f0f509c02. The code does what TD-3001's Done when and \u00a74.7 / \u00a74.9d say: refusal order, all-or-none, equal keys left out, the home-login check, and the team_show, tools and client-error shapes the command relies on all match the real code; it merges clean with main and its precheck is green. One thing blocks. (1) BLOCKING: the PR changes the design in \u00a74.5a (four Team page rows), \u00a74.7 and \u00a74.9d from designed to built by TD-3001 and carries no docs/history/TD-3001.md. AGENTS.md puts the dated fact in docs/history/TD-<n>.md under the same section, and every recent build that dropped such marks did so (TD-2973, TD-2979, TD-2972, TD-2918). Without it scripts/history.py shows ao team set as designed (TD-2833) and never built. Cure: add docs/history/TD-3001.md with a dated 'built' line under ## \u00a74.5a, ## \u00a74.7 and ## \u00a74.9d, in the shape docs/history/README.md gives. (2) Nit, not blocking: src/shiftlead/cli.py cmd_team_set drops empty items from --logins, so '--logins ,' empties the whole list and 'a:x,,b:y' passes, where \u00a74.7 names only '' as the empty list and leaves logins to the home. Cure: only a blank value is the empty list; send the split parts as they are. (3) Nit, not blocking: _team_set_stages refuses two --at-once that read as one key on a team that is not switched too, in the command's words, where \u00a74.7 says the command checks no stage there and the home's words answer. Cure: make that check only where the read says switched.",
+   "by": "ao-shiftlead-protected-read-td-3001",
+   "to": "build",
+   "head": "f0f509c02cd35c4d4e047133410095f1a38ccf46",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3001",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:15:51Z",
+    "ended": "2026-12-09T02:18:11Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 528956,
+      "cache_write": 95478,
+      "input": 14,
+      "output": 7164,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4001
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:18:11Z"
   }
  ],
  "intent": null,
