@@ -52,6 +52,7 @@ from sessionorc import cadence as cadence_mod
 from sessionorc import conventions as conventions_mod
 from sessionorc import gatesweep as gatesweep_mod
 from sessionorc import held as held_mod
+from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import memory as memory_mod
 from sessionorc import no_lane as no_lane_mod
@@ -536,7 +537,11 @@ class TickMixin:
         self._composer_tails = await asyncio.to_thread(
             lambda: {sid: self.tmux.capture_tail(sid, COMPOSER_LINES, raw=True) for sid in waiting}
         )
-        self._reconcile(panes, tails, snapshot_at)
+        self._oom_hits = await self._oom_pass(panes)  # the kernel's word, for `_observe`'s one save (§4.2, TD-2818)
+        try:
+            self._reconcile(panes, tails, snapshot_at)
+        finally:
+            self._oom_hits = {}
         self._log_pass(panes)  # an adopted session's run log (§4.1, TD-2855): detached, never failing the tick
         try:  # what a gone unattended pane left is ended (§4.1, TD-2932)
             await self._pane_end_pass()
@@ -8216,6 +8221,7 @@ class TickMixin:
         now = datetime.now(UTC)
         mono = time.monotonic()
         self._removed = {k: v for k, v in self._removed.items() if mono - v[1] < REMOVED_GUARD_SECONDS}
+        self._dead_seen = {k: v for k, v in self._dead_seen.items() if k[0] in panes}  # a gone pane's wait is over
         for sid, s in list(self.sessions.items()):
             if s.state == "closed":
                 if s.closed_at and _parse(s.closed_at) + agent_common.CLOSED_KEEP < now:
@@ -8245,7 +8251,7 @@ class TickMixin:
                     s.pane = False  # gone for good: killed, or the tmux server restarted (TD-023)
                     self.store.save(s)
                 continue
-            self._observe(s, pane, tails.get(sid, []), now)
+            self._observe(s, pane, tails.get(sid, []), now, self._oom_hits.get(sid))
         # tmux sessions with our prefix that we have no record of (created by hand, or the
         # store was lost): adopt them minimally as shells so they appear in the Org. A pane whose
         # create is still starting it is that create's, not a stranger's (TD-952). A tools shell's
@@ -8263,7 +8269,39 @@ class TickMixin:
                 )
                 s.created = datetime.fromtimestamp(pane.created, UTC).isoformat().replace("+00:00", "Z")
                 self.sessions[name] = s
-                self._observe(s, pane, tails.get(name, []), now)
+                self._observe(s, pane, tails.get(name, []), now, self._oom_hits.get(name))
+
+    async def _oom_pass(self, panes: dict[str, PaneInfo]) -> dict[str, str]:
+        """Out of memory, from the kernel's own line (design §4.2 *A session the machine ended*, TD-2818): from the
+        pane list alone, the dead panes with signal 9 and a dead time whose record does not yet hold a `signal`
+        ending; where there are any, one bounded `journalctl` read in a thread, awaited; id → the matching line's
+        time. A read that fails or matches nothing sets nothing, and is logged once a run."""
+        want: dict[str, tuple[int, int]] = {}
+        for sid, p in panes.items():
+            if not (p.dead and p.dead_signal == 9 and p.dead_time):
+                continue
+            s = self.sessions.get(sid)
+            if s is not None and s.state == "exited" and isinstance(s.ended, dict) and s.ended.get("how") == "signal":
+                continue
+            want[sid] = (p.pane_pid, p.dead_time)
+        if not want:
+            return {}
+        since, until = killed_mod.oom_window([died for _, died in want.values()])
+        try:
+            text = await asyncio.to_thread(killed_mod.oom_read, since, until)
+        except Exception:  # noqa: BLE001 — the kernel's word is an extra, never the tick's
+            log.exception("reading the kernel log for OOM kills failed")
+            text = None
+        hits = killed_mod.oom_matches(text, want) if text else {}
+        if len(hits) < len(want) and not self._oom_missed:
+            self._oom_missed = True
+            log.info(
+                "no kernel OOM line for %s (journalctl missing, refused, past %ss, or no match): read as a signal "
+                "alone; logged once a run",
+                ", ".join(sorted(set(want) - set(hits))),
+                agent_common.OOM_READ_S,
+            )
+        return hits
 
     def _log_pass(self, panes: dict[str, PaneInfo]) -> None:
         """Give a run log to every record with a pane in this snapshot, `log` true and no `run_log` (design §4.1 *An
@@ -8410,7 +8448,7 @@ class TickMixin:
         # expires), and `None` (the pane was already gone at remove) is treated the same way.
         return created is None or pane.created <= created
 
-    def _observe(self, s: Session, pane: PaneInfo, tail: list[str], now: datetime) -> None:
+    def _observe(self, s: Session, pane: PaneInfo, tail: list[str], now: datetime, oom: str | None = None) -> None:
         adapter = adapters.get(s.adapter)
         tools = naming.is_tools(s.id)  # a tools shell: nothing of its pane is kept (§4.2b *The tools shell*)
         s.tail = [] if tools else [_clean(t) for t in tail]
@@ -8421,14 +8459,7 @@ class TickMixin:
                 mtime = datetime.fromtimestamp(Path(s.run_log).stat().st_mtime, UTC)
                 s.last_output = mtime.replace(microsecond=0).isoformat().replace("+00:00", "Z")
         if pane.dead:
-            s.exit_code = pane.dead_status
-            if s.state != "exited" or s.ended is None:
-                # the tool's own end, when its hook landed first, keeps its words (§4.2, TD-490)
-                s.ended = {"how": "pane", "at": now_iso(), "code": pane.dead_status}
-            elif s.ended.get("how") == "pane":
-                s.ended["code"] = pane.dead_status  # tmux's status lags its dead flag, as `exit_code` does
-            if s.state != "exited":
-                s.set_state("exited", confidence="tick")
+            self._observe_dead(s, pane, oom)
         elif adapter.state_source == "scraped":
             st = adapter.classify(pane, tail)
             if st and st != s.state:
@@ -8465,6 +8496,43 @@ class TickMixin:
         if not pane.dead and adapter.state_source != "scraped" and not tools:
             self._stall_check(s, adapter, now)
         self.store.save(s)
+
+    def _observe_dead(self, s: Session, pane: PaneInfo, oom: str | None) -> None:
+        """A dead pane's ending (design §4.2 the `SessionEnd` row, *A session the machine ended*; TD-490, TD-2818).
+        A signal writes `{how: signal, at: <dead time>, signal}` (with `oom` where the kernel's line matched),
+        replacing a `pane` ending and a `tool` one (keeping its `reason`), never a `kill`, and a `signal` ending
+        stays as it is. A pane with neither status nor signal is not judged for `DEAD_SETTLE` from when the agent
+        first saw it dead: the record's state and ending stay as they were. Past that, or with a status, `{how:
+        pane, code}` as before: the tool's own end, when its hook landed first, keeps its words."""
+        key = (s.id, pane.created)
+        prior = s.ended if s.state == "exited" and isinstance(s.ended, dict) else None
+        how = prior.get("how") if prior else None
+        if pane.dead_signal is not None:
+            self._dead_seen.pop(key, None)
+            s.exit_code = None
+            if how in (None, "pane", "tool"):
+                at = killed_mod.iso(pane.dead_time) if pane.dead_time else now_iso()
+                ended: dict[str, Any] = {"how": "signal", "at": at, "signal": pane.dead_signal}
+                if how == "tool" and prior and prior.get("reason"):
+                    ended["reason"] = prior["reason"]
+                if oom:
+                    ended["oom"] = oom
+                s.ended = ended
+        else:
+            if pane.dead_status is None:
+                first = self._dead_seen.setdefault(key, time.monotonic())
+                if time.monotonic() - first < agent_common.DEAD_SETTLE.total_seconds():
+                    return  # not judged yet: tmux can show a pane dead before its status or signal
+            else:
+                self._dead_seen.pop(key, None)
+            s.exit_code = pane.dead_status
+            if prior is None:
+                # the tool's own end, when its hook landed first, keeps its words (§4.2, TD-490)
+                s.ended = {"how": "pane", "at": now_iso(), "code": pane.dead_status}
+            elif how == "pane":
+                s.ended["code"] = pane.dead_status  # tmux's status lags its dead flag, as `exit_code` does
+        if s.state != "exited":
+            s.set_state("exited", confidence="tick")
 
     @staticmethod
     def _spell_pending(s: Session, m: Any) -> Pending | None:
