@@ -2007,7 +2007,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   and the commit statuses of `commits/<sha>/status` (its `statuses` list, the newest per context; its
   combined `state` is not read, since it says *pending* for a commit with no status at all), folded
   together (TD-1033): `green` when every run and status has concluded and none failed (a run's
-  `failure`, `timed_out`, `cancelled`, `action_required`, `startup_failure` or `stale` fails it, its
+  `failure`, `timed_out`, `cancelled`, `action_required`, `startup_failure` or `stale` fails it, the
+  conclusions an open PR's checks fold red as well (§4.4 *Repo facts*), its
   `success`, `neutral` or `skipped` passes; a status's `failure` or `error` fails it, its `pending` keeps
   the verdict pending), `pending`, `failed`, or
   `unknown` with why (no `gh`, no remote, a rate limit, no check runs and no statuses at all — a
