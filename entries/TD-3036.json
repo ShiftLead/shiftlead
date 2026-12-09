@@ -2,19 +2,20 @@
  "id": "TD-3036",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3036",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3036",
  "pr": 5551,
- "entered_at": "2026-12-09T18:13:22Z",
+ "entered_at": "2026-12-09T18:16:59Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 3,
   "first-read:ship": 3,
-  "second-read:changes-wanted": 2
+  "second-read:changes-wanted": 2,
+  "second-read:ship": 1
  },
- "moves": 14,
- "offers": 1,
+ "moves": 15,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "a934895a5e695d5fdd3a69dd3dd3b3b2ea4d96ca",
+   "head": "819d1e4b366030909b96581cc5d4ccb46fee0c4c",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -714,6 +715,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:13:22Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5551 at 819d1e4b366030909b96581cc5d4ccb46fee0c4c: ready. 1 finding, none blocking. Both findings of the last second read are answered: the fix branch is audit-fix/<team>/<audit>/<start>, from the run record's started_at, which an offer again keeps (stage_audit.again) and every start writes afresh (stage_audit.started), so two runs at one base never share a branch, in the design, the history, the synopsis and TD-3039's tests; and nothing-found under coverage is accepted on open entries' findings alone, matching the outcome table's 'no waiver'. Checked and holding: the merge counts recounted with git pathspecs (285, 152 under the built-in's exclusions, 120, 112); the 60-minute wait for a suite slot is section 6's own bound; every heading and code name the design and the builds cite exists at the head; docs/design is not a held path; the 4.5a row says designed, not built; the synopsis has its four sections in 39 non-blank lines, none over 120 columns, and says nothing the design does not; the primer is left to TD-3039; precheck green on the head. 1 (nit, not blocking) The pull request's body still names the fix branch audit-fix/<audit>-<base>; the design says audit-fix/<team>/<audit>/<start>. Correct the body before the merge so the squash message does not carry the old name.",
+   "by": "ao-shiftlead-second-read-td-3036",
+   "to": "fact-check",
+   "head": "819d1e4b366030909b96581cc5d4ccb46fee0c4c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3036",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:13:42Z",
+    "ended": "2026-12-09T18:16:59Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1580285,
+      "cache_write": 113388,
+      "input": 32,
+      "output": 14085,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3674
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 62,
+      "output": 38795,
+      "cache_read": 3992195,
+      "cache_write": 295118,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.8408
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:16:59Z"
   }
  ],
  "intent": null,
