@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2688",
+ "holder": null,
  "branch": "build-td-2688",
  "pr": 5689,
  "entered_at": "2026-12-09T18:23:22Z",
@@ -14,7 +14,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "7fe5d8098653e5968d1d61233f17cdc5b6ab546f",
+   "head": "a194919b313418e994e4eb76c891c5f77ee52cd3",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -462,6 +462,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:23:22Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #5689 at a194919b3 against TD-2688's Done when and design \u00a74.10 'A move outside a send saves the side the mail lands on first'. Ready. Both pass-up roads save the landing copy (built from the passer's own copy, carrying the pass) before _mark_pass, and a raising landing save leaves memory unchanged; the landed-pass search sits after the checks on the passer's own copy and before the recommendation, answers repeat: true with no answers and runs no depth or text check; _mark_pass skips a copy already holding the passer's pass; _not_clear_undo clears session copies and resumes a paused steer, notes the asker, then drops the person's copy, then notes the passer. Each Done-when clause has a test that fails on the old order. Design marks removed in the same PR, history in docs/history/TD-2688.md, entry archived, no control or page change, precheck green on this head. One non-blocking finding, read from the code and not run: on the director road, if the kill falls between the landing save and the marks and the director passes the question on to the person before the techlead retries, the techlead's and the asker's copies carry only the director's pass and the techlead's retry is refused as 'person holds it now'; nothing is lost and a Not clear or the person's answer puts every copy right, but \u00a74.10 does not name this window beside the others it names.",
+   "by": "ao-shiftlead-protected-read-td-2688",
+   "to": "merge",
+   "head": "a194919b313418e994e4eb76c891c5f77ee52cd3",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2688",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:23:50Z",
+    "ended": "2026-12-09T18:25:58Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 505785,
+      "cache_write": 79028,
+      "input": 14,
+      "output": 8830,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1487
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 48,
+      "output": 24126,
+      "cache_read": 2031510,
+      "cache_write": 175579,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.2262
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:25:58Z"
   }
  ],
  "intent": null,
@@ -519,5 +572,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a194919b313418e994e4eb76c891c5f77ee52cd3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
