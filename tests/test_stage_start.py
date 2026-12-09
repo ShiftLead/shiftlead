@@ -160,6 +160,14 @@ def test_a_design_stage_with_no_designer_supplement_is_told_to_record_its_pr_and
     assert "`docs/synopses/TD-7.md`" in text and "`# TD-7: <the entry's title>`" in text
     for section in ("What it does", "The key choices, and why", "What it rules out", "What you will see"):
         assert f"*{section}*" in text
+    for rule in (  # the shape and rule docs/synopses/README.md states, for a repo that has no README
+        "in the present tense",
+        "the title with its backticks dropped",
+        "at most 40 non-blank lines wrapped at 120 columns",
+        "no finding id, function, file, path, line reference or backtick",
+        "a ledger id only where it names other work the person knows by it",
+    ):
+        assert rule in text, rule
     assert ("DESIGN THE THING" in text) is own
 
 

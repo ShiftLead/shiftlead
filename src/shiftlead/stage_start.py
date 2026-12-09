@@ -77,11 +77,13 @@ DESIGN_PR = (
     "`, #<n>` after it (`#<n>` alone for the first), committed in that pull request. A number already on the list is "
     "not appended again.\n"
     "- Write the design's synopsis, `docs/synopses/{id}.md`, last, after the design's text: the design in plain words "
-    "for the person, a `# {id}: <the entry's title>` heading and then four `##` sections in this order, *What it "
-    "does*, *The key choices, and why*, *What it rules out* and *What you will see*, at most 40 non-blank lines "
-    "wrapped at 120 columns, with no code, path, function or finding id. A pass sent back by a review rewrites it "
-    "whole, so it says what the design says at the pull request's head. Where the repo has `docs/synopses/README.md`, "
-    "its rule is the one to follow. A design that ends `no-design-needed` writes neither."
+    "for the person, in the present tense, a `# {id}: <the entry's title>` heading, the title with its backticks "
+    "dropped, and then four `##` sections in this order, *What it does*, *The key choices, and why*, *What it rules "
+    "out* and *What you will see*, at most 40 non-blank lines wrapped at 120 columns. Its writing rule: plain words, "
+    "no finding id, function, file, path, line reference or backtick, and a ledger id only where it names other work "
+    "the person knows by it. A pass sent back by a review rewrites it whole, so it says what the design says at the "
+    "pull request's head. Where the repo has `docs/synopses/README.md`, its shape and rule are the ones to follow. A "
+    "design that ends `no-design-needed` writes neither."
 )
 
 
