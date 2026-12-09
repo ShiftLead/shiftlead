@@ -2,22 +2,29 @@
  "id": "TD-3012",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3012",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3012",
  "pr": 5547,
- "entered_at": "2026-12-09T03:39:26Z",
+ "entered_at": "2026-12-09T03:44:14Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "cd29c66150bad039f10d8dd16f56a7c8f9358c60",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T03:39:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at cd29c6615: the + card is drawn for switched teams on both pages and in deltas, the Done-when holds, precheck green, screenshots match the UI check lines. Read by refs; I ran no tests. Three non-blocking findings. (1) The new + card help (help.py, \u00a74.5a help list, history) says a team a file defines also gets its techlead. After the cut-over, the only time a switched team exists, team_reader returns NO_PR_HELD for every team (ui/common.py:1306), so no session gets a techlead; the manager is ticked only if live or on call. Suggest dropping the techlead clause. (2) The TD-2056 note carries two dates ('2026-12-09: 2026-12-08:'). (3) Pre-existing, outside this diff, not filed that I found: the committed Repo-page screenshot shows the Repo facet inside the team card, which \u00a74.5a (TD-1189) says the Repo page never draws; by reading the code, heads() in ui/app.py builds delta groups without repo_page=True and the client strips nothing. Worth a ledger entry.",
+   "by": "ao-shiftlead-review-td-3012",
+   "to": "protected-read",
+   "head": "cd29c66150bad039f10d8dd16f56a7c8f9358c60",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3012",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T03:42:43Z",
+    "ended": "2026-12-09T03:44:14Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 433158,
+      "cache_write": 100876,
+      "input": 12,
+      "output": 3358,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5237
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T03:44:14Z"
   }
  ],
  "intent": null,
