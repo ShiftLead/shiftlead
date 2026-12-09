@@ -213,6 +213,7 @@ def _reach(
             end=lambda holder: stage_start.end(call, holder),
             finish=lambda holder, stamp: stage_start.finish(call, holder, stamp),
             head=stage_merge.head_of(root),
+            close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
         )
     host = str(entry.get("host") or local)
     at = flow_file(root, str(entry.get("flow") or ""))

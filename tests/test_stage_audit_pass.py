@@ -189,6 +189,17 @@ def test_a_lost_run_is_offered_again_on_its_base_and_its_old_holder_is_ended(sto
     assert (run["holder"], run["base"], run["offers"]) == ("s-1", "beef", 2)
 
 
+@pytest.mark.parametrize(("state", "ends"), [("exited", True), ("closed", False)])
+def test_an_ended_holder_is_ended_by_the_runs_offer_again_and_a_closed_one_is_not(store, state, ends):
+    """TD-2679 (§4.9c act 5): an audit's lost holder that reads `exited` is closed by its offer again, as a stage's old
+    holder is, since nothing names it once the run moves on; one already `closed`, or gone, is not ended again."""
+    store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=1)))
+    w = World()
+    got = one(store, facts(sessions={"s-9": session("s-9", state=state)}), w)
+    assert (got.act.name, got.act.case) == ("offer-again", "lost") and got.made.made
+    assert w.ended == (["s-9"] if ends else []) and w.started == [("t", "docs", "beef", "lost")]
+
+
 def test_a_lapsed_lease_whose_session_still_runs_is_ended_before_the_run_is_offered_again(store):
     store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=14)))
     s9 = session("s-9")

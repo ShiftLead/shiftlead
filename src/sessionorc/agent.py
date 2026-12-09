@@ -249,6 +249,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     claim_draft,  # noqa: F401
     closer_of,
     draft_folder,  # noqa: F401
+    ended_unheld,
     fill_ceiling,  # noqa: F401
     fill_lapses,  # noqa: F401
     idle_from,  # noqa: F401
@@ -3331,6 +3332,7 @@ class HostAgent(
         closer: dict[str, Any] | None = None,
         reap: bool | str = True,
         restart: bool = False,
+        if_ended: bool = False,
     ) -> dict[str, Any]:
         """End a session and keep its record (§4.5a **Close**). Writes `closer: {by, why, at}`
         (§4.5 row 5 (b), TD-265): `by` is `person` when the envelope carries no caller, else the
@@ -3342,10 +3344,14 @@ class HostAgent(
         taken only from a call with no session caller on this socket, as `closer` is. A missing one reaps.
         A run-only member's close marks it `closed_for: {why: run_ended}` (`agent_common.run_ended`, §4.9,
         TD-1166), the home's mark, except `restart`'s: a person's Restart's own close, honoured from no
-        session caller."""
+        session caller. `if_ended` (§4.9c act 5, TD-2679) is the stage pass's close of an ended session: taken
+        only from a call with no session caller, as a reap's why is, it closes the record only where it still
+        reads `exited`, unattended, unsuspended and not `moving`, and otherwise answers `left: true`."""
         if isinstance(reap, str) and not mail.is_person(caller):
             raise RpcError("a close's reap why is the home's word: a session closes with reap true or false")
-        return await self._close(id, caller, closer, reap, restart)
+        if if_ended and not mail.is_person(caller):
+            raise RpcError("a close's if_ended is the home's word: a session closes without it")
+        return await self._close(id, caller, closer, reap, restart, if_ended=if_ended)
 
     def _clear_moving(self) -> None:
         """A host agent that starts clears every `moving` mark its records carry (§4.9e *A mark is never left
@@ -3365,13 +3371,19 @@ class HostAgent(
         reap: bool | str = True,
         restart: bool = False,
         keep_debt: bool = False,
+        if_ended: bool = False,
     ) -> dict[str, Any]:
         """`rpc_close` past its gate. A close the home routed here (`_act`) comes in at this door: a string
         `reap` over the link is the home's why whatever session closed (§4.1), so it is never refused.
         `keep_debt` (§4.9a *The third declaration*, TD-1485) is the home's own close before a replay that
         keeps the mail: its owed outcomes ride to the next run (`_asker_gone`). Never `rpc_close`'s
-        parameter, so no `ao close` and no client envelope can carry it."""
+        parameter, so no `ao close` and no client envelope can carry it. `if_ended` (§4.9c act 5, TD-2679):
+        a record that no longer reads `exited`, unattended, unsuspended and not `moving` — a person's Resume,
+        take-over or Close since the pass read its copy, a `closed` one included — is left as it is, the
+        answer `left: true`; no retry's reap runs."""
         s = self._get(id)
+        if if_ended and not ended_unheld(s):
+            return {"id": s.id, "state": s.state, "left": True}
         if s.state == "scheduled":
             # **Cancel** (design §6 *Start time*, §4.5a): nothing ran, so there is nothing to keep —
             # the record and its launch record are forgotten and the directory's slot is free
