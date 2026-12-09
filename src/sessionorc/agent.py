@@ -3322,8 +3322,6 @@ class HostAgent(
         # the person's Reply is addressed. Left naming the old id, the question would be closed
         # `asker_gone` when the superseded record is forgotten a day later, although the
         # conversation it belongs to is still running.
-        if a == b:
-            return  # one id: nothing elsewhere names another address
         moved = [e for e in self.person_inbox if e.from_ == a]
         for e in moved:
             e.from_ = b
@@ -3335,13 +3333,14 @@ class HostAgent(
             # the mailbox is addressed as this host reads it, on every record (`_msg` lands entries
             # by graph address) — only `controllers` are kept in a node's own form
             touched = False
-            if f"pair:{a}" in r.threads:
+            if a != b and f"pair:{a}" in r.threads:
                 tally = r.threads.pop(f"pair:{a}")
                 if f"pair:{b}" not in r.threads:  # a tally kept under the successor already stands (TD-2686)
                     r.threads[f"pair:{b}"] = tally
                 touched = True
+            # the addressee that exited is back: its ask is open again, addressed to it (under one id as well)
             pending = [e for e in (*r.inbox, *r.outbox) if a in e.pending]
-            if pending:  # the addressee that exited is back: its ask is open again, addressed to it
+            if pending:
                 self._rename(pending, a, b)
                 touched = True
             if touched:
