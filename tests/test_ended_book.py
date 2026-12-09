@@ -311,3 +311,56 @@ def test_ao_transcript_takes_ended_and_prints_the_runs_head_line():
         "/transcript/ao-a?run=2026-12-01T10%3A00%3A00Z"
     )
     assert ended_head({}, "ao-a") is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("argv", "sent"),
+    [([], {}), (["--raw"], {}), (["--ended", "2"], {"ended": 2}), (["--ended", "2", "--raw"], {"ended": 2})],
+)
+def test_ao_transcript_sends_ended_and_prints_the_head_line_first(monkeypatch, capsys, argv, sent):
+    """TD-3059: `cmd_transcript` itself, with the RPC faked: `ended=` is sent only with `--ended`, and the head line
+    `ended_head` makes is the first line printed, plain and `--raw`; a live read prints none."""
+    import shiftlead.cli as cli
+
+    run = {"from": "2026-12-01T10:00:00Z", "to": "2026-12-01T12:00:00Z", "conversation": "c1"}
+    asked: list[dict] = []
+
+    def fake(rpc, **kw):
+        asked.append({"rpc": rpc, **kw})
+        return {"ended_run": run, "raw": "RAW", "path": "/t/c1.jsonl", "size": 10, "entries": []}
+
+    monkeypatch.setattr(cli, "call_sync", fake)
+    args = build_parser().parse_args(["transcript", "ao-a", *argv])
+    assert cli.cmd_transcript(args) == 0
+    assert asked[0]["rpc"] == "transcript" and asked[0]["id"] == "ao-a"
+    assert {k: asked[0][k] for k in ("ended",) if k in asked[0]} == sent
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == ended_head({"ended_run": run}, "ao-a")
+    assert lines[1] == ("RAW" if "--raw" in argv else "/t/c1.jsonl · 10 bytes · ? → ?")
+    monkeypatch.setattr(cli, "call_sync", lambda rpc, **kw: {"raw": "RAW", "path": "/t/x", "size": 1, "entries": []})
+    assert cli.cmd_transcript(args) == 0
+    assert not capsys.readouterr().out.startswith("ended run"), "a live read has no head line"
+
+
+# -- the tick's trim -------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+async def test_the_ticks_trim_drops_a_run_past_ninety_days_and_marks_the_book(agent):
+    """TD-3059: `_trim_ended_runs` (the walk's result, on the loop) trims the book by `endedbook.trim` and marks it
+    for the tick's write; a book with nothing to trim is left unmarked."""
+    await park_ticks(agent)
+    now = time.time()
+    old, fresh = _z(now - LEFT_ENDED_KEEP - 60), _z(now - 3600)
+    agent._ended = {
+        "ao-old": [{"from": old, "to": old, "conversation": "c1"}],
+        "ao-new": [{"from": fresh, "to": fresh, "conversation": "c2"}],
+    }
+    agent._ended_marked = False
+    agent._trim_ended_runs()
+    assert agent._ended == {"ao-new": [{"from": fresh, "to": fresh, "conversation": "c2"}]}
+    assert agent._ended_marked, "marked for the tick to write"
+    agent._ended_marked = False
+    agent._trim_ended_runs()
+    assert not agent._ended_marked, "nothing trimmed, nothing marked"
