@@ -5008,13 +5008,17 @@ class HostAgent(
     async def _tools_read_held(self, *, say: bool = True) -> dict[str, Any]:
         """A full read, `_tools_lock` held: kept where no logins write came while it ran (`_tools_keep`). `say`: a
         failure is logged (a poll's, once until one succeeds)."""
-        gen, memory = self._tools_gen, copy.deepcopy(self._tools_memory)
+        gen, memory, emptied = self._tools_gen, copy.deepcopy(self._tools_memory), []
         try:
-            got = await _in_daemon_thread(functools.partial(tools_mod.read, self._tools_salt, memory=memory))
+            got = await _in_daemon_thread(
+                functools.partial(tools_mod.read, self._tools_salt, memory=memory, emptied=emptied)
+            )
         except Exception as e:  # noqa: BLE001 — a failed read is said to the asker; the kept one stands
             if say:
                 log.exception("the tools read failed")
             raise RpcError(f"this host's tools could not be read: {type(e).__name__}") from None
+        finally:
+            self._read_joins_moved(emptied)  # a join written before a failure still owes its move (TD-2692)
         self._tools_keep(gen, got, memory)
         return got
 
@@ -5067,16 +5071,18 @@ class HostAgent(
                     return
                 self._tools_poll_failing = False
                 return
-            gen, memory = self._tools_gen, copy.deepcopy(self._tools_memory)
+            gen, memory, emptied = self._tools_gen, copy.deepcopy(self._tools_memory), []
             try:
                 got = await _in_daemon_thread(
-                    functools.partial(tools_mod.repoll, kept, self._tools_salt, memory=memory)
+                    functools.partial(tools_mod.repoll, kept, self._tools_salt, memory=memory, emptied=emptied)
                 )
             except Exception:  # noqa: BLE001 — a poll is never worth more than a log line, and one until it mends
                 if not self._tools_poll_failing:
                     log.exception("a tools shell's poll failed; its next failures are not logged until one succeeds")
                 self._tools_poll_failing = True
                 return
+            finally:
+                self._read_joins_moved(emptied)
             self._tools_poll_failing = False
             self._tools_keep(gen, got, memory)
 
@@ -5111,10 +5117,10 @@ class HostAgent(
             elif at is not None and time.monotonic() - at < LOGINS_FRESH:
                 got = kept
             else:
-                gen, memory = self._tools_gen, copy.deepcopy(self._tools_memory)
+                gen, memory, emptied = self._tools_gen, copy.deepcopy(self._tools_memory), []
                 try:
                     got = await _in_daemon_thread(
-                        functools.partial(tools_mod.repoll, kept, self._tools_salt, memory=memory)
+                        functools.partial(tools_mod.repoll, kept, self._tools_salt, memory=memory, emptied=emptied)
                     )
                 except Exception:  # noqa: BLE001 — the kept read stands; the pass is tried again a LOGINS_FRESH on
                     if not self._tools_fresh_failing:
@@ -5128,6 +5134,8 @@ class HostAgent(
                 else:
                     self._tools_fresh_failing = False
                     self._tools_keep(gen, got, memory)
+                finally:
+                    self._read_joins_moved(emptied)
         return await self._tools_gauges(got)
 
     async def rpc_tools_check(self, caller: Any = None) -> dict[str, Any]:

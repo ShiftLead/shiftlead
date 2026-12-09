@@ -125,12 +125,17 @@ def _card(name: str, ad: object, env: Mapping[str, str], salt: bytes, folders: l
 
 
 def read(
-    salt: bytes, env: Mapping[str, str] | None = None, home: Path | None = None, memory: logins.Memory | None = None
+    salt: bytes,
+    env: Mapping[str, str] | None = None,
+    home: Path | None = None,
+    memory: logins.Memory | None = None,
+    emptied: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """`tools`' reply (design §4.2b *Controls and verbs*): `{host, read_at, switched, tools, not_ready}`. `tools` are
     the supported tools found on this host; `not_ready` the supported tools not found (each with its install command)
     and the known tools with no adapter, found or not — each in a card's shape, `supported` saying which. On a
-    switched host each found tool's card carries its `accounts` and `logins`, `memory` the run's matches."""
+    switched host each found tool's card carries its `accounts` and `logins`, `memory` the run's matches. `emptied`
+    gains each account a written join left with no login (`_write_moves`), whose reserve the caller moves."""
     env = dict(os.environ if env is None else env)
     data = logins.load(home)
     tools: list[dict[str, Any]] = []
@@ -147,7 +152,7 @@ def read(
         card = _card(name, ad, env, salt, mine)
         (tools if card["installed"] else not_ready).append(card)
     if data is not None:
-        _login_tree(tools, data, salt, memory if memory is not None else logins.Memory(), home, env)
+        _login_tree(tools, data, salt, memory if memory is not None else logins.Memory(), home, env, emptied)
     try:
         known = adapters.known_tools()
     except Exception:  # noqa: BLE001 — a bad table row costs the known tools, never the supported tools' cards
@@ -181,13 +186,18 @@ def read(
 
 
 def repoll(
-    kept: Mapping[str, Any], salt: bytes, home: Path | None = None, memory: logins.Memory | None = None
+    kept: Mapping[str, Any],
+    salt: bytes,
+    home: Path | None = None,
+    memory: logins.Memory | None = None,
+    emptied: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """A tools shell's poll (design §4.2b *The tools shell*, *Matching across a restart*): one more pass of reads over
     every login, settled as a whole, on the kept read's tool cards — their binaries, versions and found rows stand as
     the last read left them (less a found row whose folder is now a login), so a poll probes no `--version` and finds
     nothing new. Each card's `accounts` and
-    `logins` are drawn afresh from `logins.yml` as it stands, a login that joined an account written as any pass's."""
+    `logins` are drawn afresh from `logins.yml` as it stands, a login that joined an account written as any pass's,
+    and `emptied` filled as `read`'s."""
     data = logins.load(home)
     folders = [
         (logins.split(n)[0], Path(str(e.get("folder", ""))).expanduser())
@@ -208,7 +218,7 @@ def repoll(
         for c in kept.get("tools", [])
     ]
     if data is not None:
-        _login_tree(cards, data, salt, memory if memory is not None else logins.Memory(), home)
+        _login_tree(cards, data, salt, memory if memory is not None else logins.Memory(), home, None, emptied)
     return {**kept, "switched": data is not None, "tools": cards}
 
 
@@ -219,6 +229,7 @@ def _login_tree(
     memory: logins.Memory,
     home: Path | None,
     env: Mapping[str, str] | None = None,
+    emptied: list[dict[str, Any]] | None = None,
 ) -> None:
     """Each found tool's logins and accounts (design §4.2b *The page*, *A login's state*, *Matching across a
     restart*): every login's identity and credentials read, the whole pass settled once its reads are in, a login
@@ -244,7 +255,9 @@ def _login_tree(
     stored = {n: data["logins"][n].get("account") for n in reads}
     settled = logins.settle(stored, matches, memory)
     if settled.moves:
-        _write_moves(settled.moves, stored, home)
+        gone = _write_moves(settled.moves, stored, home)
+        if emptied is not None:
+            emptied.extend(gone)
     accounts: dict[str, dict[str, Any]] = {}
     stored_billing: dict[str, str] = {}  # an account's billing is its logins' `billing`, the person's, where one says
     for n, (ident, creds) in sorted(reads.items()):
@@ -302,21 +315,34 @@ def _login_tree(
                 stored_billing[key] = e["billing"]
 
 
-def _write_moves(moves: Mapping[str, str], read: Mapping[str, str | None], home: Path | None) -> None:
+def _write_moves(moves: Mapping[str, str], read: Mapping[str, str | None], home: Path | None) -> list[dict[str, Any]]:
     """Write the logins that joined an account (§4.2b *A login changes account*), on the file as it stands now: a
     login the person changed or forgot since this pass read the file is left as they left it. A failed write is
-    logged and the read stands; the next pass settles again."""
+    logged and the read stands; the next pass settles again. Returns, once written, each account a join left with no
+    login (`logins.emptied`, its `login` the one that joined): its reserve's move is the home's, made by the host
+    agent's caller on its loop (TD-2692), since this runs in the read's thread."""
+    gone: list[dict[str, Any]] = []
 
     def change(data: dict[str, Any]) -> str | None:
-        done = []
+        done, left = [], {}
+        gone.clear()  # a retried edit starts afresh
         for n, key in sorted(moves.items()):
             e = data["logins"].get(n)
             if e is not None and e.get("account") == read.get(n):
+                left[n] = logins.account_of(n, e)
                 e["account"] = key
                 done.append(f"{n} joined {key}")
+        srcs: set[str] = set()
+        for n, was in left.items():  # once every join is in: two logins leaving one account empty it once
+            owed = logins.emptied(data, n, was)
+            if owed is not None and owed["src"] not in srcs:
+                srcs.add(owed["src"])
+                gone.append({**owed, "login": n})
         return ", ".join(done) or None
 
     try:
         logins.update(change, home)
     except (OSError, logins.LoginError) as e:
         log.warning("tools read: writing the logins that joined an account failed: %s", type(e).__name__)
+        return []
+    return gone

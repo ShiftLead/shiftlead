@@ -48,8 +48,9 @@
   - **The host agent's two migrations**: its one-time td-max write of `max: off` under `teams` and of
     `scale.migrated` (§4.9 *On by default*), and its move of a per-profile `usage_gate:` key to its account
     (§6 *A reserve is the account's*, TD-1581).
-  - **`login_account`**, when an account's last login joins another account (§4.2b *A login changes account*):
-    the account it left's `usage_gate` reserve, moved to the account joined, kept or dropped.
+  - **`login_account`**, and a `tools` read whose pass joins a login, when an account's last login joins another
+    account (§4.2b *A login changes account*): the account it left's `usage_gate` reserve, moved to the account
+    joined, kept or dropped.
   - **The person's hand**: `permissions`, `scale.live`, `scale.suites`, and `director`'s fields but `level` and
     `groom` (`work`, `watch`, `delegate`, `merge_paths`, `review`, `digest_at`; designed, not built: TD-1934 to TD-1938,
     and today the reader keeps `level` and `groom` alone and drops the rest), which no call writes; and

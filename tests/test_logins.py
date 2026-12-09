@@ -341,6 +341,35 @@ def test_a_login_that_joins_an_account_is_written(monkeypatch, tmp_path):
     assert "M" not in (tmp_path / "logins.yml").read_text().split()  # no match is ever written
 
 
+def test_a_read_that_joins_a_login_hands_back_the_account_it_emptied(monkeypatch, tmp_path):
+    """TD-2692, design §4.2b *A login changes account*: a join the read writes hands back each account it left with
+    no login — a login first signed in, leaving its own derived key, or one signed in as someone else, leaving the
+    account it was alone under — so the host agent moves its reserve; a join that leaves its account another login
+    hands back none."""
+    f = {n: str(tmp_path / n) for n in ("a", "b", "c", "d", "e")}
+    paul = ({"match": "M", "plan": "Pro"}, True)
+    by = {f["a"]: paul, f["b"]: paul, f["c"]: ({"match": "X"}, True), f["d"]: ({"match": "Y"}, True)}
+    by[f["e"]] = by[f["d"]]
+    _host(monkeypatch, _Tool("t", tmp_path / "none", by))
+    data = logins.empty()
+    data["logins"]["t:a"] = {"folder": f["a"], "account": "t:paul"}
+    data["logins"]["t:b"] = {"folder": f["b"]}  # first signed in: its own key, t:b, is left with none
+    data["logins"]["t:c"] = {"folder": f["c"], "account": "t:own"}  # alone under t:own
+    data["logins"]["t:d"] = {"folder": f["d"], "account": "t:two"}  # t:two keeps t:e
+    data["logins"]["t:e"] = {"folder": f["e"], "account": "t:two"}
+    logins.save(data, "fixture", tmp_path)
+    mem, gone = logins.Memory(), []
+    tools.read(b"s" * 32, env={}, home=tmp_path, memory=mem, emptied=gone)
+    assert gone == [{"src": "t:b", "dst": "t:paul", "metered": False, "login": "t:b"}]
+    gone.clear()
+    by[f["c"]] = by[f["d"]] = paul  # signed in as someone else
+    tools.repoll({"tools": [{"adapter": "t", "found": []}]}, b"s" * 32, home=tmp_path, memory=mem, emptied=gone)
+    now = logins.load(tmp_path)["logins"]
+    assert now["t:c"]["account"] == now["t:d"]["account"] == "t:paul"
+    assert gone == [{"src": "t:own", "dst": "t:paul", "metered": False, "login": "t:c"}]  # t:two keeps t:e
+    assert tools.read(b"s" * 32, env={}, home=tmp_path, memory=mem) is not None  # no list: nothing handed back
+
+
 def test_a_login_on_the_default_home_hides_the_found_row(monkeypatch, tmp_path):
     d = str(tmp_path / "default")
     _host(monkeypatch, _Tool("t", tmp_path / "default", {d: ({"match": "M"}, True)}))
@@ -424,7 +453,7 @@ async def test_a_poll_runs_only_while_a_login_s_tools_shell_is_open(monkeypatch)
     ag._tools_was_switched = True
     ag._tools_kept, ag._tools_gen, ag._tools_poll_failing = {"switched": True, "tools": []}, 0, False
     calls = []
-    monkeypatch.setattr(tools, "repoll", lambda kept, salt, memory=None: calls.append(kept) or {**kept, "polled": 1})
+    monkeypatch.setattr(tools, "repoll", lambda kept, salt, **_: calls.append(kept) or {**kept, "polled": 1})
     pane = type("P", (), {"dead": False})()
     dead = type("P", (), {"dead": True})()
     for panes in ({}, {"ao--tools-install-t": pane}, {"ao--tools-t-paul": dead}, {"ao-repo-w": pane}):
@@ -462,7 +491,7 @@ async def test_a_read_begun_before_a_logins_write_is_never_kept_and_its_memory_i
     loop_memory = ag._tools_memory
     started, release = threading.Event(), threading.Event()
 
-    def repoll(kept, salt, memory=None):
+    def repoll(kept, salt, memory=None, emptied=None):
         assert memory is not loop_memory
         memory.last["claude-code:paul"] = "m1"
         started.set()
@@ -479,7 +508,9 @@ async def test_a_read_begun_before_a_logins_write_is_never_kept_and_its_memory_i
     assert ag._tools_kept is None and ag._tools_memory is loop_memory and not loop_memory.last
     ag._tools_kept = {"switched": True, "tools": []}
     ag._tools_polled_at = -1e9
-    monkeypatch.setattr(tools, "repoll", lambda kept, salt, memory=None: memory.last.update(x="m") or {**kept, "p": 2})
+    monkeypatch.setattr(
+        tools, "repoll", lambda kept, salt, memory=None, **_: memory.last.update(x="m") or {**kept, "p": 2}
+    )
     ag._tools_poll_due({"ao--tools-t-paul": type("P", (), {"dead": False})()})
     await ag._tools_poll_task
     assert ag._tools_kept["p"] == 2 and ag._tools_memory.last == {"x": "m"}  # no write between: both kept
@@ -499,9 +530,9 @@ async def test_a_logins_write_never_stops_the_poll_its_next_pass_reads_in_full(m
     ag._tools_kept, ag._tools_gen, ag._tools_poll_failing, ag._tools_was_switched = None, 0, False, False
     reads, polls = [], []
     monkeypatch.setattr(
-        tools, "read", lambda salt, env=None, home=None, memory=None: reads.append(1) or {"switched": True}
+        tools, "read", lambda salt, env=None, home=None, memory=None, **_: reads.append(1) or {"switched": True}
     )
-    monkeypatch.setattr(tools, "repoll", lambda kept, salt, memory=None: polls.append(1) or {**kept, "p": 1})
+    monkeypatch.setattr(tools, "repoll", lambda kept, salt, memory=None, **_: polls.append(1) or {**kept, "p": 1})
     shell = {"ao--tools-t-paul": type("P", (), {"dead": False})()}
     ag._tools_poll_due(shell)
     assert ag._tools_poll_task is None  # before the run's first read: none
@@ -530,7 +561,7 @@ async def test_a_poll_s_failing_full_read_is_logged_once_and_waits_longer(monkey
     ag._tools_kept, ag._tools_gen, ag._tools_poll_failing, ag._tools_was_switched = None, 0, False, True
     reads = []
 
-    def read(salt, env=None, home=None, memory=None):
+    def read(salt, env=None, home=None, memory=None, emptied=None):
         reads.append(1)
         raise OSError("gone")
 
@@ -564,7 +595,7 @@ async def test_a_failing_poll_is_logged_once_until_one_succeeds(monkeypatch, cap
     ag._tools_kept, ag._tools_gen, ag._tools_poll_failing = {"switched": True, "tools": []}, 0, False
     ok = []
 
-    def repoll(kept, salt, memory=None):
+    def repoll(kept, salt, memory=None, emptied=None):
         if not ok:
             raise logins.LoginError("logins.yml is malformed")
         return {**kept, "p": 1}

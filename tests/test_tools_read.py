@@ -208,7 +208,7 @@ async def test_the_read_is_kept_and_check_again_is_the_persons(agent, monkeypatc
         await started
     reads = []
     monkeypatch.setattr(
-        tools, "read", lambda salt, env=None, home=None, memory=None: reads.append(salt) or {"n": len(reads)}
+        tools, "read", lambda salt, env=None, home=None, memory=None, **_: reads.append(salt) or {"n": len(reads)}
     )
     agent._tools_kept = None
     async with LocalClient() as c:
@@ -275,7 +275,7 @@ async def test_a_test_agent_makes_no_start_read(agent, monkeypatch):
     from sessionorc.client import LocalClient
 
     assert agent._tools_task is None and agent._tools_kept is None
-    monkeypatch.setattr(tools, "read", lambda salt, env=None, home=None, memory=None: {"read": True})
+    monkeypatch.setattr(tools, "read", lambda salt, env=None, home=None, memory=None, **_: {"read": True})
     async with LocalClient() as c:
         assert await c.call("tools") == {"read": True}
 
