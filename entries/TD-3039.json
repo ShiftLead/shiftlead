@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3039",
+ "holder": null,
  "branch": "build-td-3039",
  "pr": 5726,
  "entered_at": "2026-12-09T22:18:59Z",
@@ -15,7 +15,7 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "d90081666bb29b97614aac06752f19e7e7356fa0",
+   "head": "5a24e100010d76444372876c2c5b3481a4c73b83",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -543,6 +543,81 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T22:18:59Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at head 5a24e100010d. The second read's finding is cured: fix_job keeps opened_at, every later write of the record carries it, and fix_files counts the ids handed to the job's session since job_began (opened_at, else the first move's time, else entered_at); the new test enters Build a second time after an earlier rework's entry and is refused without the change, and an id handed to another session or before the job began still does not count. The design sentence says which ids count, and the history has the dated line. Read again in full against the entry and design 4.9c/4.9d: rule 10, the fix branch from the one start stamp _offer hands both the session and the record, the --fix-pr checks (a forge that does not answer refuses, never passes), put_fix in one commit, the close on other and on a rest without local git, the two fix moves and their counts, the seat's pass taking the record with no trigger object, the trigger's skip on the rows' own branch field, the briefs, the primer, the sessionorc pass-through. No designed mark is left for what this builds; no page changes. Precheck green on this head and it merges with main.",
+   "by": "ao-shiftlead-protected-read-td-3039",
+   "to": "merge",
+   "head": "5a24e100010d76444372876c2c5b3481a4c73b83",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3039",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T22:19:40Z",
+    "ended": "2026-12-09T22:22:54Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2200452,
+      "cache_write": 134944,
+      "input": 40,
+      "output": 12274,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8631
+      }
+     },
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 76,
+      "output": 30530,
+      "cache_read": 4268222,
+      "cache_write": 261301,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.8203
+      }
+     },
+     "claude-haiku-5-5": {
+      "input": 4,
+      "output": 3013,
+      "cache_read": 4174,
+      "cache_write": 8726,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0033
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T22:22:54Z"
   }
  ],
  "intent": null,
@@ -600,5 +675,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5a24e100010d76444372876c2c5b3481a4c73b83",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
