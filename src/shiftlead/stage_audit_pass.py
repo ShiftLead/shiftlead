@@ -19,14 +19,23 @@ note, which is the caller's: a step whose act is `rest` and whose write was made
 
 What reaches the world is an `AuditReach`, so one audit's failure is that audit's. The pull requests merged since a
 base are counted as the default branch's first-parent commits after it (`merged_since`): each squash or merge of a
-pull request is one, and so is a rare push straight to it. A run's `findings-filed`, `nothing-found` and `other` are
-`ao stage end`'s (`stage_audit_end`). A run starts only while its team is started (`stage_start.team_started`, TD-2065).
+pull request is one, and so is a rare push straight to it; an audit with `touching:` counts only those that change a
+file its globs take (§4.9c *An audit counts the merges that touch its paths*, TD-3037).
+
+A run reads from its record's `read_from` to its base (TD-3037): a start carries the last record's, works one out for a
+record kept before it was (the newest read run's base in the state branch's history, `stage_audit.read_from_in`), and
+for a first run takes the default branch's first-parent commit a day before its base (`AuditReach.day_before`). While
+no run holds the lease or is being measured, the record's `handed` pull requests are read on the forge
+(`AuditReach.pr_state`) and a closed one gives its range back (`stage_audit.handed_back`), telling nobody.
+
+A run's `findings-filed`, `nothing-found` and `other` are `ao stage end`'s (`stage_audit_end`). A run starts only while
+its team is started (`stage_start.team_started`, TD-2065).
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -35,7 +44,7 @@ from typing import Any
 
 from sessionorc import gitinfo
 from sessionorc.models import Session
-from shiftlead import flow3, stage_audit
+from shiftlead import audit_globs, flow3, stage_audit
 from shiftlead.stage_audit import AuditAct, AuditReading
 from shiftlead.stage_make import CREATE_MOVED, MOVED, Made
 from shiftlead.stage_read import holder_on
@@ -62,15 +71,22 @@ class AuditReach:
     raised where the start is held for room (§4.9 *Room on a host*, TD-2512); `claim(holder, ref)` writes the holder's
     claim on the run's lease and returns why it was refused, or None; `end(holder)` ends a session and says whether it
     was live; `head()` is the default branch's head (None: not read); `merged_since(base)` the pull requests merged
-    since `base` (None: not read); `look(team)`, a start's second look once its session is created, says what moved of
-    the team's flow pick, its flow as read now and its copy of its flow, or None (§4.9c act 5); None reads none."""
+    since `base` that change a file `touching` takes (None or empty: every one; the count None: not read); `look(team)`,
+    a start's second look once its session is created, says what moved of the team's flow pick, its flow as read now
+    and its copy of its flow, or None (§4.9c act 5); None reads none. The start is given `read_from=`, the commit the
+    run reads from. `day_before(base)` is the default branch's first-parent commit a day before `base` (None: not
+    read); `pr_state(n)` a pull request's state on the forge, `MERGED`, `CLOSED` or `OPEN` (None: not read); `older(a,
+    b)` whether `a` is an ancestor of `b` (None: not read). Each left out reads nothing."""
 
     start: Callable[..., str | None]
     claim: Callable[[str, str], str | None]
     end: Callable[[str], Any]
     head: Callable[[], str | None]
-    merged_since: Callable[[str], int | None]
+    merged_since: Callable[..., int | None]
     look: Callable[[str], str | None] | None = None
+    day_before: Callable[[str], str | None] | None = None
+    pr_state: Callable[[int], str | None] | None = None
+    older: Callable[[str, str], bool | None] | None = None
 
 
 @dataclass(frozen=True)
@@ -107,17 +123,64 @@ class AuditStep:
         return self.act is not None and self.act.name == "rest" and self.made is not None and self.made.made
 
 
-def merged_since(root: Path | str, ref: str, timeout: float = 10.0) -> Callable[[str], int | None]:
-    """`AuditReach.merged_since` read from the repo's own refs: the first-parent commits of `ref` after `base`. A base
-    `ref` does not reach (rewritten away) is no count."""
+def merged_since(root: Path | str, ref: str, timeout: float = 10.0) -> Callable[..., int | None]:
+    """`AuditReach.merged_since` read from the repo's own refs: the first-parent commits of `ref` after `base`, only
+    those that change a file `touching` takes where it has globs (`git rev-list --count --first-parent <base>..<ref> --
+    <pathspecs>`, TD-3037). A base `ref` does not reach (rewritten away) is no count."""
 
-    def count(base: str) -> int | None:
+    def count(base: str, touching: Sequence[str] | None = None) -> int | None:
         if gitinfo._git(root, "merge-base", "--is-ancestor", base, ref, timeout=timeout) is None:
             return None
-        out = gitinfo._git(root, "rev-list", "--count", "--first-parent", f"{base}..{ref}", timeout=timeout)
+        specs = ["--", *audit_globs.pathspecs(touching)] if touching else []
+        out = gitinfo._git(root, "rev-list", "--count", "--first-parent", f"{base}..{ref}", *specs, timeout=timeout)
         return int(out.strip()) if out and out.strip().isdigit() else None
 
     return count
+
+
+def day_before(root: Path | str, timeout: float = 10.0) -> Callable[[str], str | None]:
+    """`AuditReach.day_before`: the first-parent commit at or before a day ahead of `base`'s committer time, or the
+    first-parent history's first commit where the branch is younger than that."""
+
+    def before(base: str) -> str | None:
+        at = gitinfo._git(root, "log", "-1", "--format=%ct", base, timeout=timeout)
+        if not at or not at.strip().isdigit():
+            return None
+        then = int(at.strip()) - stage_audit.DAY_BEFORE
+        out = gitinfo._git(root, "rev-list", "-1", "--first-parent", f"--before={then}", base, timeout=timeout)
+        if out and out.strip():
+            return out.strip()
+        out = gitinfo._git(root, "rev-list", "--first-parent", "--max-parents=0", base, timeout=timeout)
+        return out.split()[-1] if out and out.split() else None
+
+    return before
+
+
+def pr_state(root: Path | str) -> Callable[[int], str | None]:
+    """`AuditReach.pr_state`: a pull request's state on the repo's forge, as `gh` gives it from its checkout."""
+
+    def state(number: int) -> str | None:
+        from shiftlead.stage_end import ForgeFacts, Refused  # the forge's reader; read only for a handed pull request
+
+        try:
+            pr = ForgeFacts(root).pull_request(None, number)
+        except Refused:
+            return None
+        return pr.state if pr is not None else None
+
+    return state
+
+
+def older(root: Path | str, timeout: float = 10.0) -> Callable[[str, str], bool | None]:
+    """`AuditReach.older`: whether commit `a` is an ancestor of `b` (None: either could not be read)."""
+
+    def is_older(a: str, b: str) -> bool | None:
+        for c in (a, b):
+            if gitinfo._git(root, "cat-file", "-e", f"{c}^{{commit}}", timeout=timeout) is None:
+                return None
+        return gitinfo._git(root, "merge-base", "--is-ancestor", a, b, timeout=timeout) is not None
+
+    return is_older
 
 
 def head_of(root: Path | str, ref: str, timeout: float = 10.0) -> Callable[[], str | None]:
@@ -145,9 +208,11 @@ def reading_on(
     every: stage_audit.Clock | None,
     f: AuditFacts,
     reach: AuditReach,
+    touching: Sequence[str] | None = None,
 ) -> AuditReading | None:
     """The audit's `AuditReading`. None: its holder's node was not read. The count is read only where it can decide a
-    start: a `merged-pull-requests` clock, and a run with a base and no holder."""
+    start: a `merged-pull-requests` clock, and a run with a base and no holder; with `touching`, only the merges that
+    change a file it takes."""
     may_start = f.may_start and team in f.started
     holder = None
     if run and (h := str(run.get("holder") or "")):
@@ -157,8 +222,63 @@ def reading_on(
         holder = holder_on(s, stage_audit.lease_ref(team, key), f.now, open_ask=h in f.open_asks)
     count = None
     if run and not run.get("holder") and every is not None and every.unit == "merged-pull-requests" and run.get("base"):
-        count = reach.merged_since(str(run["base"]))
+        count = reach.merged_since(str(run["base"]), touching_of(touching))
     return AuditReading(holder=holder, merged_since=count, may_start=may_start)
+
+
+def touching_of(raw: Any) -> list[str] | None:
+    """An audit's `touching:` globs where it has a list of them, else None: every merge counts."""
+    return [str(g) for g in raw] if isinstance(raw, list) and raw else None
+
+
+def _read_from(
+    store: StageStore, team: str, key: str, prior: Mapping[str, Any] | None, base: str, r: AuditReach
+) -> str | None:
+    """The commit a run starting at `base` reads from (§4.9c, TD-3037): the last record's `read_from`; for a record kept
+    before it was, the base of the newest run in its history that read its range; else, and for a first run, the
+    default branch's first-parent commit a day before `base`. None where none could be read: the run is told its base
+    alone."""
+    if got := stage_audit.read_from_of(prior):
+        return got
+    if prior is not None:
+        try:
+            if got := stage_audit.read_from_in(store.audit_versions(team, key)):
+                return got
+        except (StateError, ValueError):
+            log.exception("the history of audit %s/%s could not be read", team, key)
+    if r.day_before is None:
+        return None
+    try:
+        return r.day_before(base)
+    except Exception:  # noqa: BLE001 — a range not read is the run's to say, never its start's failure
+        log.exception("the commit a day before %s could not be read", base)
+        return None
+
+
+def give_back(store: StageStore, team: str, key: str, run: Mapping[str, Any] | None, r: AuditReach) -> dict | None:
+    """Read the record's `handed` pull requests on the forge and write what `stage_audit.handed_back` makes of them,
+    while no run holds the lease or is being measured (§4.9c *A handed-on pull request closed unmerged gives its range
+    back*, TD-3037). Returns the record as it now stands where it was written, else None. Nobody is told."""
+    if not run or not run.get("handed") or run.get("holder") or stage_audit.measuring(run) or r.pr_state is None:
+        return None
+    states: dict[int, str | None] = {}
+    for item in run["handed"]:
+        pr = stage_audit._pr_of(item)
+        if pr is None or pr in states:
+            continue
+        try:
+            states[pr] = r.pr_state(pr)
+        except Exception:  # noqa: BLE001 — a pull request not read waits for a pass that reads it
+            log.exception("pull request #%s of audit %s/%s could not be read", pr, team, key)
+            states[pr] = None
+    older = r.older or (lambda _a, _b: None)
+    if (now := stage_audit.handed_back(run, states, older)) is None:
+        return None
+    with store.locked():
+        if store.audit(team, key) != run:  # moved since it was read: the next pass reads it again
+            return None
+        store.put_audit(team, key, now)
+    return now
 
 
 def _offer(
@@ -171,21 +291,26 @@ def _offer(
     r: AuditReach,
     was: Mapping[str, Any] | None,
     freed: bool = False,
+    prior: Mapping[str, Any] | None = None,
 ) -> Made:
     """A start or an offer again: a session holds the run, with its claim, and the record says so. Called with the
     repo's lock let go (§4.9c act 5): once the session is created and claimed, the lock is taken again and the run is
     written only where its record still has the content `run` the act read (or is absent, as then) and the reach's
     second look finds nothing moved; else nothing is written and the session is named, with `moved`, for the caller
     to end. A session whose claim or record could not be written is named for the caller to end; the next pass offers
-    afresh."""
-    if run is None or act.name == "start":
+    afresh. `prior` is the audit's record a start read, whose `read_from` and `handed` the new run carries."""
+    fresh = run is None or act.name == "start"
+    if fresh:
         base = r.head()
         if not base:
             return Made(False, "the default branch's head could not be read")
+        read_from = _read_from(store, team, key, prior, base, r)
     else:
         base = str(run.get("base") or "") or None
+        read_from = stage_audit.read_from_of(run) or (_read_from(store, team, key, run, base, r) if base else None)
+    came = CAME.get(act.case) if act.name == "offer-again" else None
     try:
-        holder = r.start(team, key, base, CAME.get(act.case) if act.name == "offer-again" else None, freed=freed)
+        holder = r.start(team, key, base, came, freed=freed, read_from=read_from)
     except NoRoom as e:  # held for room: nothing written (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
     except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
@@ -202,9 +327,9 @@ def _offer(
             if moved or (r.look is not None and (moved := r.look(team))):
                 return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)
             record = (
-                stage_audit.started(holder, str(base), f.now)
-                if run is None or act.name == "start"
-                else stage_audit.again(run, holder, act)
+                stage_audit.started(holder, str(base), f.now, read_from=read_from, prior=prior)
+                if fresh
+                else stage_audit.again(run, holder, act, read_from=read_from)
             )
             store.put_audit(team, key, record)
     except StateMoved:  # no refusal: the started session is ended and the run chosen again (§4.9c)
@@ -257,7 +382,8 @@ def make(
             return Made(False, f"{act.name} is no audit's act")
         was = deepcopy(run)
     # the lock is let go while the session is created (§4.9c act 5)
-    return _offer(store, team, key, None if act.name == "start" else run, act, f, reach, was, freed)
+    start = act.name == "start"
+    return _offer(store, team, key, None if start else run, act, f, reach, was, freed, prior=run if start else None)
 
 
 def step(
@@ -280,7 +406,12 @@ def step(
     except (StateError, ValueError):
         log.exception("the run record of audit %s/%s could not be read", team, key)
         return AuditStep(team, key, read=False)
-    s = reading_on(team, key, run, every, f, reach)
+    try:
+        if (back := give_back(store, team, key, run, reach)) is not None:
+            run = back
+    except (StateError, ValueError):  # the record stands as read; the next pass tries again
+        log.exception("the handed pull requests of audit %s/%s could not be written", team, key)
+    s = reading_on(team, key, run, every, f, reach, touching_of(audit.get("touching")))
     if s is None or every is None:
         return AuditStep(team, key, read=s is not None)
     if not counted or room is not None:

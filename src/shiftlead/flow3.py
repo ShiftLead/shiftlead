@@ -18,7 +18,7 @@ from typing import Any
 import yaml
 
 from sessionorc import adapters, briefs, cadence, paths, teamstore
-from shiftlead import repoconfig
+from shiftlead import audit_globs, repoconfig
 
 FORMAT = 3
 FILE = "flow.yml"
@@ -37,7 +37,7 @@ CAN_MERGE = ("work-pushed", "ship")
 WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
 STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
-AUDIT_KEYS = ("name", "model", "every", "prompts", "brief", "also")
+AUDIT_KEYS = ("name", "model", "every", "touching", "prompts", "brief", "also")
 # whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
 PROMPTS = ("skip", "ask", "all")
 TAKES = ("design-first", "other", "any")
@@ -230,6 +230,11 @@ def _audits(
             bad.append(f"{name}: {why} (rule 10)")
         if not EVERY.fullmatch(str(a.get("every", ""))):
             bad.append(f"{name}: `every` is written like `10 merged-pull-requests`, `6 hours` or `1 days` (rule 10)")
+        if "touching" in a:
+            if not str(a.get("every", "")).endswith(" merged-pull-requests"):
+                bad.append(f"{name}: `touching:` stands only beside a count of merged pull requests (rule 10)")
+            elif why := audit_globs.problem(a["touching"]):
+                bad.append(f"{name}: `touching:` {why} (rule 10)")
         if not a.get("brief"):
             bad.append(
                 f"{name}: an audit needs a `brief:`: docs, tests, code, or a brief of the person's own (rule 10)"

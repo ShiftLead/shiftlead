@@ -685,7 +685,9 @@ def _audits(
         return ()
     docs, copies = _docs(store, {t: flows[t] for t in started if t in flows})
 
-    def start(team: str, key: str, base: str | None, came: str | None, freed: bool = False) -> str | None:
+    def start(
+        team: str, key: str, base: str | None, came: str | None, freed: bool = False, read_from: str | None = None
+    ) -> str | None:
         got_org = org()
         teamdef = got_org.teams.get(team) if got_org is not None else None
         doc = docs.get(team)
@@ -703,6 +705,7 @@ def _audits(
             here=local,
             base=base,
             came=came,
+            read_from=read_from,
             place=place,
             flow_dir=flow_dir,
         )
@@ -725,6 +728,9 @@ def _audits(
         end=lambda holder: stage_start.end(call, holder, "its audit's run record no longer names it", ask=True),
         head=stage_audit_pass.head_of(root, ref),
         merged_since=stage_audit_pass.merged_since(root, ref),
+        day_before=stage_audit_pass.day_before(root),
+        pr_state=stage_audit_pass.pr_state(root),
+        older=stage_audit_pass.older(root),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     f = stage_audit_pass.AuditFacts(

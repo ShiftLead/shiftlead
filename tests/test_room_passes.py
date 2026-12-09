@@ -162,7 +162,7 @@ def test_an_audits_start_held_takes_its_place_and_its_offer_again_takes_none(mon
         claim=lambda *_a: None,
         end=lambda _h: True,
         head=lambda: "c0",
-        merged_since=lambda _b: 0,
+        merged_since=lambda _b, _t=None: 0,
     )
     audit = {"name": "docs", "every": "6 hours"}
     for name, takes in (("start", 1), ("offer-again", 0)):
@@ -526,7 +526,7 @@ def test_an_audits_end_answer_reaches_its_start_as_freed_through_its_reach(store
         w = ap.World()
         base = w.reach()
 
-        def start(team, key, base_, came, freed=False, call=call, out=out):
+        def start(team, key, base_, came, freed=False, call=call, out=out, **_k):
             made = stage_start.start(call, None, SimpleNamespace(name=team), launch(), room_out=out, freed=freed)
             return "s-new" if made else None
 
@@ -545,7 +545,7 @@ def test_with_most_two_an_audits_lost_holder_held_on_offer_again_leaves_the_seco
     w = ap.World()
     base = w.reach()
 
-    def start(team, key, base_, came, freed=False):
+    def start(team, key, base_, came, freed=False, **_k):
         if key == "docs":
             raise NoRoom(ROOM)
         return base.start(team, key, base_, came)

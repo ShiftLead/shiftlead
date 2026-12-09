@@ -129,7 +129,10 @@ def test_the_builtins_are_the_paths_the_design_names():
         ("Review", "review", None, None),
         ("Protected read", "review", None, "protected-files"),
     ]
-    assert [(a["brief"], a["every"]) for a in audits] == [("docs", "10 merged-pull-requests"), ("tests", "6 hours")]
+    every = "20 merged-pull-requests"
+    assert [(a["brief"], a["every"]) for a in audits] == [("docs", every), ("tests", every)]
+    records = ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**"]
+    assert all(a["touching"] == [*records, "!docs/reviews/**"] for a in audits)  # §4.9c *The built-in flows*
     assert path("build-review")[0] == [("Build", "build", "any", None), ("Review", "review", None, None)]
     assert path("build")[0] == [("Build", "build", "any", None)]
 

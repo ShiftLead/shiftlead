@@ -370,7 +370,8 @@ def audit_rounds(
     team: str, flow_doc: Any, store: StageStore | None, root: Path | None, now: datetime | None = None
 ) -> dict[str, str]:
     """When each of the flow's audits next comes round (`stage_audit.next_round`), by key, from its run record on the
-    state branch and, on a `merged-pull-requests` clock, the merges since its base on the default branch. An audit
+    state branch and, on a `merged-pull-requests` clock, the merges since its base on the default branch that its
+    `touching:` counts (TD-3037). An audit
     whose record cannot be read is left out, so the page draws it with no next clock."""
     if store is None or root is None or not isinstance(flow_doc, Mapping):
         return {}
@@ -389,7 +390,7 @@ def audit_rounds(
         if every is not None and every.unit == "merged-pull-requests" and run and run.get("base"):
             if count is None:
                 count = stage_audit_pass.merged_since(root, f"origin/{gitinfo.default_branch(root)}")
-            merged = count(str(run["base"]))
+            merged = count(str(run["base"]), stage_audit_pass.touching_of(a.get("touching")))
         out[key] = stage_audit.next_round(run, every, merged, now)
     return out
 
