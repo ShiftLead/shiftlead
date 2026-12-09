@@ -2,17 +2,18 @@
  "id": "TD-2665",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2665",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-2665-design",
  "pr": 5699,
- "entered_at": "2026-12-09T18:26:11Z",
+ "entered_at": "2026-12-09T18:28:16Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "acefc596a69234bcf39a5d7b6baa970587732316",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "acefc596a69234bcf39a5d7b6baa970587732316",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +97,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:26:11Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #5699 at acefc596a. \u00a74.4a's two pointers now say the terminal over the link is not built and untracked, matching \u00a77 phase 2 at this head; no design file still cites TD-057 as Later for it. The quoted refusal matches cli.py and ui/app.py but for the ending TD-3081 changes, and TD-3081 names the right two refusals and the two existing tests. History, review record and synopsis hold to their shapes; the synopsis says nothing \u00a77 and \u00a74.4a do not. No src/ change, so no UI check is owed.",
+   "by": "ao-shiftlead-second-read-td-2665",
+   "to": "fact-check",
+   "head": "acefc596a69234bcf39a5d7b6baa970587732316",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2665",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:26:54Z",
+    "ended": "2026-12-09T18:28:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 212459,
+      "cache_write": 53419,
+      "input": 8,
+      "output": 2457,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2444
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:28:16Z"
   }
  ],
  "intent": null,
