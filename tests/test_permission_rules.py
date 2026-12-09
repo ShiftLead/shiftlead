@@ -189,6 +189,24 @@ def test_always_the_person(tmp_path, monkeypatch):
     assert atp("cat /tmp/a\x00b")
 
 
+def test_the_home_and_a_systemd_folder_inside_the_checkout_are_the_persons(tmp_path, monkeypatch):
+    """The held-folder and `systemd` checks decide only for a path inside the worktree or checkout, where
+    the *outside* check would let it pass (TD-2673): a scratch home under the checkout, a repo's unit files."""
+    repo = tmp_path / "repo"
+    wt = repo / ".claude" / "worktrees" / "w"
+    wt.mkdir(parents=True)
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(repo / "scratch-home"))
+
+    def atp(*strings: str) -> str | None:
+        return permits.always_the_person(list(strings), str(wt), str(repo))
+
+    for line in (f"cat {repo}/scratch-home/settings.yml", "cat ../../../scratch-home/x"):
+        assert atp(line) == f"it names {line.split()[1]}, the home's own", line
+    for line in (f"cat {wt}/deploy/systemd/x.conf", f"cat {repo}/deploy/systemd/x.conf", "cat deploy/systemd/x.conf"):
+        assert atp(line) == f"it names {line.split()[1]}, a systemd unit", line
+    assert atp(f"cat {wt}/deploy/x.conf") is None  # the same folder with no `systemd` in it is the member's
+
+
 def test_the_adapter_names_what_a_prompt_touches():
     ps = rules_mod.prompt_strings
     assert ps("Bash", {"command": "ls", "description": "list /etc"}) == ["ls"]
