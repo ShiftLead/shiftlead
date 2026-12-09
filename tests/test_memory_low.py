@@ -367,6 +367,11 @@ def mem(agent, monkeypatch):
     return level, walks
 
 
+def _no_tick_reading(agent, monkeypatch) -> None:
+    """The agent's own tick reads memory every `PRESSURE_EVERY` (TD-2194): held off, so only the test's passes read."""
+    monkeypatch.setattr(agent, "_memory_at", datetime.now(UTC) + timedelta(days=1))
+
+
 async def _read(agent, halves, level) -> None:
     level["halves"] = halves
     await agent._memory_pass()
@@ -415,19 +420,22 @@ async def test_the_walk_reads_a_snapshot_of_the_live_records(agent, mem):
 @pytest.mark.integration
 async def test_a_hung_walk_is_cut_and_no_second_walk_overlaps_it(agent, monkeypatch):
     level = {"halves": {"ram": 0.05}}
-    release = threading.Event()
+    release, entered = threading.Event(), threading.Event()
     started: list[int] = []
 
     def hang(*_a, **_k):
         started.append(1)
+        entered.set()
         release.wait(10)
         return {"ram": HOLDERS, "swap": [], "cut": False}
 
     monkeypatch.setattr(memory, "read_halves", lambda *a, **k: level["halves"])
     monkeypatch.setattr(memory, "read_holders", hang)
+    _no_tick_reading(agent, monkeypatch)
     try:
         await agent._memory_pass()
         await agent._memory_pass()
+        assert await asyncio.to_thread(entered.wait, 10), "the walk's thread has started"  # TD-2194: not on time
         assert len(started) <= 1 and agent._walk_state() == "running"
         agent._walk_started = time.monotonic() - 3 * scratch.LEFT_WALK_S
         agent._walk_at = time.monotonic() - 2 * scratch.LEFT_EVERY  # a periodic walk is due too
@@ -567,22 +575,25 @@ async def test_a_half_that_turned_during_a_walk_is_walked_for_as_it_returns(agen
     """TD-2152: a walk in flight for ram, swap turns before it returns; the walk's own return starts the next walk for
     swap, with no further reading and no wait for `LEFT_EVERY`, and swap is written low with its holders."""
     level = {"halves": {"ram": 0.05, "swap": 0.9}}
-    release = threading.Event()
+    release, entered = threading.Event(), threading.Event()
     walks: list[int] = []
 
     def walk(*_a, **_k):
         walks.append(1)
         if len(walks) == 1:
+            entered.set()
             release.wait(10)
         return {"ram": HOLDERS, "swap": HOLDERS[:1], "cut": False}
 
     monkeypatch.setattr(memory, "read_halves", lambda *a, **k: level["halves"])
     monkeypatch.setattr(memory, "read_holders", walk)
+    _no_tick_reading(agent, monkeypatch)
     try:
         await agent._memory_pass()
         await agent._memory_pass()  # ram turns: the first walk starts, for ram alone
         first = agent._walk_task
         assert first is not None and agent._walk_for == {"ram"}
+        assert await asyncio.to_thread(entered.wait, 10), "the first walk's thread has started"  # TD-2194: not on time
         level["halves"] = {"ram": 0.05, "swap": 0.05}
         await agent._memory_pass()
         await agent._memory_pass()  # swap turns while the walk runs: no second walk overlaps it
