@@ -7,11 +7,11 @@ record's `seat` field here and the definition's name on the card, and a test hol
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sessionorc import agent_common, naming
 from sessionorc import ledger as ledger_mod
-from sessionorc import naming
 from sessionorc.agent_common import FINISHED_SETTLE
 from sessionorc.models import Session, has_control, reference_of, winding
 
@@ -106,6 +106,59 @@ def record_end(r: Session) -> str | None:
         if isinstance(mark, Mapping) and mark.get("at"):
             return str(mark["at"])
     return r.closed_at or None
+
+
+# The tick's closes that say a record's part is over (§4.4 *An ended unattended record goes by how it ended*, TD-3025):
+# §4.9c act 5's finished close (`stage_start.FINISHED`, spelt here since `sessionorc` never imports `shiftlead`), §6
+# rule 3's close of a seat with nothing due, and §6 rule 9's `_finished_close` words
+CLEAN_CLOSE = frozenset(
+    {"its part is over", "seat", "finished", "out_of_work", "retired", "sit_out", "extra_dropped", "wind_down"}
+)
+CLEAN_TOOL = ("prompt_input_exit", "logout")  # the tool's own quit, as `killed.machine_ended` reads it (§4.2)
+
+
+def clean_end(r: Session) -> bool:
+    """Whether a record ended cleanly (§4.4 *An ended unattended record goes by how it ended*, TD-3025): a close with
+    no `ended`, by the tick, whose why is in `CLEAN_CLOSE`; or an exit with nothing wrong (`ended.how` `pane` with
+    code 0, or `tool` with a reason in `CLEAN_TOOL`) whose closer, if any, is in `CLEAN_CLOSE`. Every other end is
+    abnormal."""
+    closer = r.closer if isinstance(r.closer, Mapping) else None
+    ended = r.ended if isinstance(r.ended, Mapping) else None
+    if ended is None:
+        return (
+            r.state == "closed"
+            and closer is not None
+            and closer.get("by") == "tick"
+            and closer.get("why") in CLEAN_CLOSE
+        )
+    how, code = ended.get("how"), ended.get("code")
+    quit_ = how == "tool" and ended.get("reason") in CLEAN_TOOL
+    if not (quit_ or (how == "pane" and isinstance(code, int) and not isinstance(code, bool) and code == 0)):
+        return False
+    return closer is None or closer.get("why") in CLEAN_CLOSE
+
+
+def holds_mail(r: Session) -> bool:
+    """Whether a record holds mail its name's next run would read: an open `ask` or `steer` it sent, or an unread
+    inbox entry not from `system` (§4.4 *The keep*)."""
+    return r.sent_open() > 0 or any(not e.read_at and e.from_ != "system" for e in r.inbox)
+
+
+def keep_of(r: Session, settings: Mapping[str, Any]) -> timedelta:
+    """How long after its end an unattended ended record is kept (§4.4 *The keep*, TD-3025): nothing for a clean end,
+    `unattended_keep` minutes for any other, and `CLOSED_KEEP` for either where it holds mail (`holds_mail`)."""
+    if holds_mail(r):
+        return agent_common.CLOSED_KEEP
+    if clean_end(r):
+        return timedelta(0)
+    from sessionorc import settings as settings_mod  # here: `settings` imports `store`, which imports this
+
+    return timedelta(minutes=settings_mod.unattended_keep(dict(settings)))
+
+
+def end_at(r: Session) -> datetime | None:
+    """`record_end` as an instant (a time with no zone is UTC), or None where none is written or it cannot be read."""
+    return _instant(record_end(r))
 
 
 def _instant(v: Any) -> datetime | None:

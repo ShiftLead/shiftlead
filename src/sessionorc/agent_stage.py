@@ -50,6 +50,17 @@ def switching(host_teams: Mapping[str, Any] | None, team: str) -> str | None:
     return str(value) if value else None
 
 
+def switched_teams(doc: Mapping[str, Any]) -> dict[str, str]:
+    """Every switched team of `settings.yml`, a team whose switch is under way included, to its `repo` (§4.4 *What the
+    stage passes tell it*, TD-3025): the teams a stage pass reads or will read again once a switch is made."""
+    teams = doc.get("teams")
+    return {
+        str(team): str(entry.get("repo") or "").strip()
+        for team, entry in (teams.items() if isinstance(teams, Mapping) else ())
+        if isinstance(team, str) and isinstance(entry, Mapping) and teamstore.switched(doc, team)
+    }
+
+
 def stage_teams(
     doc: Mapping[str, Any], host_teams: Mapping[str, Any] | None = None
 ) -> dict[str, dict[str, dict[str, Any]]]:
@@ -315,6 +326,9 @@ class StageMixin:
     # not ended is left out until it has (TD-2600)
     _stage_task: asyncio.Task[None] | None = None
     _stage_at = float("-inf")
+    # every switched team by its repo, as the last pass read `settings.yml`; None until a pass since the start has read
+    # it, which holds every record with a `team` from the forget pass (§4.4 *What the stage passes tell it*, TD-3025)
+    _stage_teams: dict[str, str] | None = None
 
     def _stage_due(self) -> None:
         """The tick's start of the stage pass: the home's, after the cut-over, once `STAGE_EVERY` has passed since the
@@ -338,11 +352,15 @@ class StageMixin:
         on the loop, and handed over as copies: the repo facts of `_refresh_repos`' last reading (a repo not read yet
         waits for it), the graph, the nodes whose snapshot has arrived, every node's checkouts of the repo and the
         `host` record's teams, and what the built-in seats' jobs read of it (`job_readings`)."""
+        began = datetime.now(UTC)  # the forget pass's reading of each team is judged from here (TD-3025)
         try:
             doc = await asyncio.to_thread(settings_mod.read)
             host_teams = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
             if doc is None:
                 return
+            # every switched team, a switching one included, by its repo: the teams a stage record may name (§4.4
+            # *What the stage passes tell it*, TD-3025)
+            self._stage_teams = switched_teams(doc)
             by_repo = stage_teams(doc, host_teams)
             calls = home_call(TICK)
             roots = await asyncio.to_thread(lambda: hosts.local_host().repos())
@@ -382,7 +400,9 @@ class StageMixin:
                     "kept": kept.setdefault(root, calls.Kept()),
                     **job_readings(reading),
                 }
-                running[name] = asyncio.create_task(self._stage_repo(calls, root, args), name=f"stage-pass-{name}")
+                running[name] = asyncio.create_task(
+                    self._stage_repo(calls, root, args, began), name=f"stage-pass-{name}"
+                )
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
             log.exception("the stage pass failed")
 
@@ -455,10 +475,11 @@ class StageMixin:
                 out[node] = paths
         return out
 
-    async def _stage_repo(self, calls: Any, root: str, args: dict[str, Any]) -> None:
+    async def _stage_repo(self, calls: Any, root: str, args: dict[str, Any], began: datetime | None = None) -> None:
         """One repo's pass in a thread, then the person told once of each team whose flow newly fails its check, of
         each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss. What
-        its jobs' pass read of each decided line's job is kept for rule 13 (`_board_waits`, by the root's name)."""
+        its jobs' pass read of each decided line's job is kept for rule 13 (`_board_waits`, by the root's name), and
+        what it read of each team's holders for the forget pass (`_stage_holds`, by team, with `began`, TD-3025)."""
         try:
             pool = self.__dict__.get("_stage_pool")
             if pool is None:
@@ -467,6 +488,15 @@ class StageMixin:
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's pass
             log.exception("the stage pass of %s failed", root)
             return
+        holds = getattr(got, "holds", None)
+        if began is not None and isinstance(holds, Mapping):  # team by team: one left out keeps its older reading
+            kept_holds: dict[str, Any] = self.__dict__.setdefault("_stage_holds", {})
+            for team, tp in holds.items():
+                kept_holds[str(team)] = (
+                    began,
+                    frozenset(getattr(tp, "holders", ()) or ()),
+                    frozenset(getattr(tp, "closing", ()) or ()),
+                )
         waits = getattr(got, "board_waits", None)
         if isinstance(waits, Mapping):  # rule 13's reading of the lines' jobs (§4.9e *Rule 13*, TD-2539)
             self.__dict__.setdefault("_board_waits", {})[PurePath(root).name] = {

@@ -304,6 +304,32 @@ def test_a_team_pass_with_no_reading_keeps_the_ended_it_was_given(store, monkeyp
     assert not got.read and got.ended == ("a",)
 
 
+# -- what the pass tells the home's forget pass (§4.4 *What the stage passes tell it*, TD-3025) ------------------------
+
+
+def test_the_team_pass_names_every_holder_qualified_and_the_ended_it_will_close(store) -> None:
+    store.put_entry({**new_record("TD-7", "f", "build", team="t"), "holder": "a@home"}, "t")
+    store.put_job({"id": "pr-12", "waits": None, "holder": "j@n1", "seat": "unheld-pull-requests", "object": 12}, "t")
+    lost = {**_twice_lost(), "history": [{"outcome": "lost", "reason": "to-person", "run": {"session": "b@n2"}}]}
+    store.put_entry({**new_record("TD-8", "f", "build", team="t"), **lost}, "t")
+    graph = {"c@n1": replace(ended("build-td-9", ("TD-9",)), id="c")}
+    got = stage_pass.team_pass(store, repo_facts(store), read_of(graph, ("n1",)), Closes().reach(), local="home")
+    assert got.read and got.holders == {"a", "j@n1", "b"}, "after naming.qualify; a lost run's id bare, on any host"
+    assert got.closing == {"c@n1"}
+
+
+def test_the_repo_pass_holds_each_team_read_and_none_for_a_team_with_no_reading(store, monkeypatch) -> None:
+    teams = Teams(store, Closes())
+    state = stage_pass.RepoState()
+    got = stage_pass.repo_pass(
+        store, state, {"t": (GOOD, ()), "u": (None, ())}, teams.facts, read_of({}), teams.reach, local="h"
+    )
+    assert set(got.holds) == {"t"} and "u" in got.unread
+    monkeypatch.setattr(store, "entries", lambda: (_ for _ in ()).throw(ValueError("unreadable")))
+    got = stage_pass.repo_pass(store, state, {"t": (GOOD, ())}, teams.facts, read_of({}), teams.reach, local="h")
+    assert got.holds == {} and not got.teams["t"].read, "a team pass answering read: false holds nothing"
+
+
 # -- the close itself: `if_ended`, no `get` first ---------------------------------------------------------------------
 
 

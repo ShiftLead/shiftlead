@@ -616,6 +616,9 @@ class TickMixin:
             await self._rank_pass(snapshot_at)
             await self._shape_tick(snapshot_at)
             self._stage_due()  # the stage pass after the cut-over, detached as the repo facts are (§4.9c, TD-2051)
+            # after the reconcile and the stage pass's start, never waiting on one (§4.4 *An ended unattended record
+            # goes by how it ended*, TD-3025)
+            await self._forget_ended(snapshot_at)  # type: ignore[attr-defined]
         if self.mode == "home" and (self._promote_task is None or self._promote_task.done()):
             # detached as the repo facts are: a fetch, `gh` and a repo's own `check` (§6 *Promote*)
             self._promote_task = asyncio.create_task(self._refresh_promotes())
@@ -1911,10 +1914,7 @@ class TickMixin:
                         continue
                     log.info("%s: the anchor seat is retired — closed", self._address(s))
                 if s.host == self.host:
-                    pane = (await asyncio.to_thread(self.tmux.main_panes, naming.PREFIX)).get(s.id)
-                    if pane is not None:
-                        await asyncio.to_thread(self.tmux.kill_session, s.id)
-                    self._forget(s.id)
+                    await self._remove_record(s)  # type: ignore[attr-defined]
                 elif s.host in self._link_muxes:
                     await self._route_act("remove", {"id": s.id}, None, s.host)
                 else:
@@ -7494,13 +7494,21 @@ class TickMixin:
         # ends (§4.2 *The record's `cwd`*, TD-1988): a read in flight never writes the old folder's root
         cwds = {s.id: s.cwd for s in due}
         roots: dict[str, str | None] = {}
+        # an exited record read past its end is stamped `git_end` (§4.4 *An ended unattended record goes by how it
+        # ended*, the `git` hold, TD-3025): the end each was read past, taken before git runs, and which of those
+        # that git could not read hold no checkout at all (`no_checkout`, run here, off the loop)
+        past = {s.id: end for s in due if s.state == "exited" and (end := self._read_past_end(s, now)) is not None}
+        absent: set[str] = set()
 
         def _read(s: Session) -> gitinfo.GitInfo | None:
             try:  # a root that cannot be read is none, and never costs the record its `git`
                 roots[s.id] = gitinfo.cwd_root(s.dir, cwds[s.id]) if cwds[s.id] else None
             except (OSError, ValueError):
                 roots[s.id] = None
-            return git_info(s.dir)
+            got = git_info(s.dir)
+            if got is None and s.id in past and gitinfo.no_checkout(s.dir):
+                absent.add(s.id)
+            return got
 
         results = await asyncio.gather(*(asyncio.to_thread(_read, s) for s in due), return_exceptions=True)
         infos = {s.id: (r if not isinstance(r, BaseException) else None) for s, r in zip(due, results, strict=True)}
@@ -7530,8 +7538,20 @@ class TickMixin:
                 self._files_read[s.id] = keys[s.id]
                 changed = changed or files[s.id] != live.files
                 live.files = files[s.id]
+            end = past.get(s.id)
+            if end is not None and live.state == "exited" and work_mod.record_end(live) == end:
+                how = "read" if info is not None else "none" if s.id in absent else None
+                stamp = {"end": end, "how": how} if how else None
+                changed = changed or stamp != live.git_end
+                live.git_end = stamp
             if changed:
                 self.store.save(live)
+
+    @staticmethod
+    def _read_past_end(s: Session, now: datetime) -> str | None:
+        """`s`'s `record_end` where a reading begun at `now` is past it, compared as instants, else None."""
+        at = work_mod.end_at(s)
+        return work_mod.record_end(s) if at is not None and now > at else None
 
     async def _derive_reports(self, now: datetime) -> None:
         """A detached task: log a failure, never let it vanish silently, and announce what changed

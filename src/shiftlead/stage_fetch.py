@@ -360,6 +360,9 @@ class Stranded(NamedTuple):
     # kept for the next pass's `ended_before`; `close`: those also in it, which are the ones to close
     ended: Mapping[str, bool] = MappingProxyType({})
     close: tuple[str, ...] = ()
+    # every holder the pass read (§4.4 *What the stage passes tell it*, TD-3025): the open records' holders and the
+    # other holders, after `naming.qualify`, and the bare ids a twice-lost record's ended run names
+    named: frozenset[str] = frozenset()
 
 
 # a `scraped` idle of a finished session is believed this long after it began: no hook comes to confirm one that is over
@@ -463,6 +466,7 @@ def stranded(
         tuple(a for a, at in done.items() if was.get(a) == at),
         ended,
         tuple(a for a in ended if a in ended_before),
+        frozenset(named | lost_ids),
     )
 
 

@@ -166,6 +166,7 @@ class ServeMixin:
                 v["asks_waiting"] = self._asks_hints.get(s.id, 0)  # the mailbox is the home's (§4.4a)
                 v["prs_waiting"] = None  # the home's to count: a node holds no inbox (§4.4a)
             v.update(self._taken_view(s, v, graph))
+            v.update(self._forget_view(s, s.id))  # type: ignore[attr-defined]  # §4.4 *What the card says* (TD-3025)
             return v
         v["asks_waiting"] = s.asks_waiting(home=self.host)  # a bare `to` here names this host's session
         v["prs_waiting"] = s.prs_waiting(home=self.host)
@@ -183,6 +184,7 @@ class ServeMixin:
                 # to the tool's own dialog at that host. An overlay too — the record keeps its pending.
                 v["pending"] = {**v["pending"], "host_unreachable": True}
         v.update(self._taken_view(s, v, graph))
+        v.update(self._forget_view(s, f"{s.id}@{s.host}"))  # type: ignore[attr-defined]  # §4.4 (TD-3025)
         return v
 
     def _taken_view(self, s: Session, v: dict[str, Any], graph: dict[str, Session] | None) -> dict[str, Any]:

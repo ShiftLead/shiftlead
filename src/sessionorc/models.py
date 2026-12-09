@@ -134,6 +134,7 @@ NODE_OWNED = frozenset(
         "worktree_kept",
         "worktree_reaped_at",
         "worktree_reaping",
+        "git_end",
         "branch_kept",
         "branches_deleted",
         "wrapup_sent_at",
@@ -1264,6 +1265,10 @@ class Session:
     worktree_kept: str | None = None
     worktree_reaped_at: str | None = None
     worktree_reaping: dict[str, Any] | None = None
+    # An exited record's checkout read after its end (§4.4 *An ended unattended record goes by how it ended*, the `git`
+    # hold, TD-3025), the node's: `{end, how}`, `end` the `record_end` it was read past and `how` `read` (its `git`
+    # is that reading) or `none` (no checkout there); None where no reading past the end answered.
+    git_end: dict[str, Any] | None = None
     branch_kept: dict[str, str] = field(default_factory=dict)
     branches_deleted: list[str] = field(default_factory=list)
     last_output: str | None = None  # ISO time the run log last grew (no longer the liveness clock, TD-1443)

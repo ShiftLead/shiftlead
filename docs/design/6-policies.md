@@ -751,7 +751,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      record (one carrying `superseded_by`: rule 8's start, rule 2's, a resume) never counts: its words **on TD-n**
      that decide `for` are read along the record's line of successors (`superseded_by`), the newest record of that
      line standing for it, since a restart carries only `claimed` words and the `done` on TD-n stays on the ended
-     record. Once an ended record is removed (at its keep, §4.4 *An ended unattended record goes by how it ended*, *designed, not built*, TD-3025: today every closed record goes a day after its close; §4.10) its words go with it and
+     record. Once an ended record is removed (at its keep, §4.4 *An ended unattended record goes by how it ended*, TD-3025; §4.10) its words go with it and
      `for` falls back to every designer, accepted: the line is then news to each. A designer at work on another entry is not told (rule 6 tells only a member
      out of work) and takes the line at its next pick, work orders first (§4.8); a busy or stuck `for` holds the
      line as long as its own entries wait, accepted, since rule 13's *stuck work* reads the line's age as any

@@ -273,6 +273,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     write_model_file,  # noqa: F401
 )
 from sessionorc.agent_doctor import DoctorMixin
+from sessionorc.agent_forget import ForgetMixin
 from sessionorc.agent_hook import HookMixin
 from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
@@ -664,6 +665,7 @@ class HostAgent(
     LoginsMixin,
     StageMixin,
     PaneEndMixin,
+    ForgetMixin,
 ):
     def __init__(
         self,
@@ -1101,6 +1103,10 @@ class HostAgent(
         self._seat_reason: dict[str, str] = {}
         self._seat_live: set[tuple[str, str]] = set()  # the (adapter, profile) pairs live at the last seat pass
         self._seat_ended: set[tuple[str, str]] = set()  # pairs whose last live session ended, not yet read since
+        # when the seat pass that last read each pair began, and each pair's last read's reason (§4.4 *How it goes*,
+        # TD-3025): an ended record's pair read past its end lets the forget pass take it
+        self._seat_read: dict[tuple[str, str], datetime] = {}
+        self._seat_why: dict[tuple[str, str], str] = {}
         self._seat_link: dict[str, dict[str, Any]] = {}  # a node's: per profile, the home's seat cursors on this link
         # A node's side of the road (§4.4a, TD-151 slice 4): per profile, the cursors and seeding the
         # home answered on this link (cleared on each dial) and the last cursors it acknowledged (kept
@@ -1240,6 +1246,10 @@ class HostAgent(
         # re-adopt a dead pane and a hand-made session that reuses the name is adopted at once
         # (TD-020, TD-021). `None` for the creation time: the pane was already gone at remove.
         self._removed: dict[str, tuple[int | None, float]] = {}
+        # A close in flight, by id (§4.4 *How it goes*, TD-3025): `_close` counts the id from before its `closed` save
+        # to its reap's return, so the forget pass and a `remove` with `if_end` leave a record whose close runs.
+        self._reaping: dict[str, int] = {}
+        self._forget_seen: dict[str, dict[str, Any]] = {}  # the forget pass's last reading, by address (TD-3025)
         # Ids whose create is starting their tmux session in a thread: the pane exists before the
         # record does, and a tick between the two must not adopt it as a nameless shell — on a node
         # that adoption reaches the home first, which then refuses the real record as another
@@ -3388,6 +3398,27 @@ class HostAgent(
             # **Cancel** (design §6 *Start time*, §4.5a): nothing ran, so there is nothing to keep —
             # the record and its launch record are forgotten and the directory's slot is free
             return await self._cancel_start(s, reap)
+        # the close is in flight from before its `closed` save to its reap's return (§4.4 *How it goes*, TD-3025)
+        self._reaping[id] = self._reaping.get(id, 0) + 1
+        try:
+            return await self._close_held(s, id, caller, closer, reap, restart, keep_debt)
+        finally:
+            if (left := self._reaping.get(id, 1) - 1) > 0:
+                self._reaping[id] = left
+            else:
+                self._reaping.pop(id, None)
+
+    async def _close_held(
+        self,
+        s: Session,
+        id: str,
+        caller: Any,
+        closer: dict[str, Any] | None,
+        reap: bool | str,
+        restart: bool,
+        keep_debt: bool,
+    ) -> dict[str, Any]:
+        """`_close` once its id is counted in `_reaping`: a retry's reap on a closed record, or the close itself."""
         if s.state == "closed":
             # a retry (§4.1 *the record*): the reap again, or its branches weighed again; it kills nothing,
             # and the close's stamps stand — but any close clears the tick's mark (§6 rule 2, TD-237), and
@@ -4057,11 +4088,20 @@ class HostAgent(
         # them. Its own open questions to the person end with the close of an idle one, as at any close.
         return {**launch, "supervised": True, "keep_mail": True}
 
-    async def rpc_remove(self, id: str, caller: Any = None) -> None:
+    async def rpc_remove(self, id: str, caller: Any = None, if_end: str | None = None) -> dict[str, Any] | None:
+        """Forget a record (§4.5a **Forget**). `if_end` is the home's forget pass's (§4.4 *How it goes*, TD-3025),
+        taken only from a call with no session caller, as `close`'s `if_ended` is: the record is removed only where it
+        is still ended, unattended and unsuspended at that end, no close of it is running, and its seat read is done
+        or its keep's bound has passed (`_forget_ready`); otherwise the answer is `left: true` and nothing changes."""
+        if if_end is not None and not mail.is_person(caller):
+            raise RpcError("a remove's if_end is the home's word: a session forgets without it")
         s = self._get(id)
+        if if_end is not None:
+            done = await self._remove_record(s, lambda: self._forget_ready(s, str(if_end), datetime.now(UTC)))
+            return {"id": s.id, "removed": True} if done else {"id": s.id, "state": s.state, "left": True}
         if s.state == "scheduled":
             await self._cancel_start(s)  # §6 *Start time*: Forget of a scheduled record is its Cancel
-            return
+            return None
         if s.state not in ("exited", "closed"):
             raise RpcError(f"{id} is {s.state}; kill it first")
         # **Forget is the other road out of a suspension** (design §4.8a, TD-077 a2), so it is a
@@ -4069,14 +4109,28 @@ class HostAgent(
         # member's record — which for a suspended one would free the name and let the very
         # session under suspicion be started again, unmarked (review of PR #301).
         self._refuse_suspended(s, caller, "forgetting it")
-        # The dead pane is kept until now (exit code, last screen); without this it would be
-        # re-adopted as a nameless shell on the next tick (first-use finding 2026-09-06).
-        # one extra `list-panes -a` per remove, a person-driven action: accepted
-        pane = (await asyncio.to_thread(self.tmux.main_panes, naming.PREFIX)).get(id)
-        await asyncio.to_thread(self.tmux.kill_session, id)
-        self._forget(id)
-        self._removed[id] = (pane.created if pane else None, time.monotonic())
+        await self._remove_record(s)
+        return None
+
+    async def _remove_record(self, s: Session, ready: Any = None) -> bool:
+        """`rpc_remove`'s body past its checks (§4.4 *How it goes*, TD-3025), which the anchor seat's retire and the
+        forget pass call too: the record forgotten, its id guarded in `_removed` against its pane, and the pane killed
+        where it is still up. The dead pane is kept until now (exit code, last screen); without the guard and the kill
+        it would be re-adopted as a nameless shell on the next tick (first-use finding 2026-09-06). `ready`, where
+        given, is read after the pane's reading and before `_forget`, with no await between, and a False answer
+        changes nothing. Answers whether the record was forgotten."""
+        # one extra `list-panes -a` per remove: accepted
+        pane = (await asyncio.to_thread(self.tmux.main_panes, naming.PREFIX)).get(s.id)
+        if self.sessions.get(s.id) is not s or (ready is not None and not ready()):
+            return False
+        self._forget(s.id)
+        self._removed[s.id] = (pane.created if pane else None, time.monotonic())
+        try:
+            await asyncio.to_thread(self.tmux.kill_session, s.id)
+        except Exception:  # noqa: BLE001 — forgotten and guarded already: a pane left is the guard's
+            log.exception("%s: killing the pane of a forgotten record failed", s.id)
         await self._push_changes()
+        return True
 
     async def rpc_send(
         self,

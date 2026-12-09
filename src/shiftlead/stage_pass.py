@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import ledgerboard
+from sessionorc import ledgerboard, naming
 from shiftlead import flow3, stage_make, stage_merge, stage_size, stage_start
 from shiftlead import org as orgmod
 from shiftlead.stage_acts import Act, Reading, choose
@@ -250,6 +250,10 @@ class TeamPass:
         ANY  # the team's copy of its flow as its turn left it: the text stored, else the one read
     )
     ended: tuple[str, ...] = ()  # the next pass's `ended_before` (§4.9c act 5, TD-2679)
+    # what the home's forget pass reads of a team whose records were read (§4.4 *What the stage passes tell it*,
+    # TD-3025): every holder named (`Stranded.named`), and the ended sessions the pass will close, qualified
+    holders: frozenset[str] = frozenset()
+    closing: frozenset[str] = frozenset()
 
 
 def _rank_order(e: Mapping[str, Any]) -> tuple[int, int, int]:
@@ -366,6 +370,8 @@ def team_pass(
                 read=False,
                 ended=ended,
             )
+    holders = found.named
+    closing = frozenset(naming.qualify(a, local=local) for a in found.ended)
     left = put if put is not None else kept  # what an offer's second look compares the team's copy with (§4.9c act 5)
     waiting = {ledgerboard._num(str(read.sessions[a].lane[0])) for a in found.seen}
     steps = []
@@ -382,7 +388,16 @@ def team_pass(
         except Exception:  # noqa: BLE001 — a failed read is no reading of this entry and never stops the pass
             log.exception("reading the stage entry %s failed", tid)
             steps.append(Step(tid, read=False))
-    return TeamPass(tuple(steps), found.seen, tuple(unended), finished=found.finished, left=left, ended=ended)
+    return TeamPass(
+        tuple(steps),
+        found.seen,
+        tuple(unended),
+        finished=found.finished,
+        left=left,
+        ended=ended,
+        holders=holders,
+        closing=closing,
+    )
 
 
 def _other_holders(store: StageStore, team: str, doc: Mapping[str, Any]) -> set[str]:
@@ -571,6 +586,9 @@ class RepoPass:
     # what each open decided line's job waits on, by its eight hex digits, for rule 13 (`stage_job_tick.board_waits`,
     # TD-2539); None where the jobs' pass did not read them
     board_waits: Mapping[str, Any] | None = None
+    # the forget pass's reading (§4.4 *What the stage passes tell it*, TD-3025): `{team: TeamPass}` for each team whose
+    # pass read its records whole (`read: true`), from which its `holders` and `closing` are read; none for another
+    holds: Mapping[str, TeamPass] = field(default_factory=dict)
 
 
 FactsFor = Callable[[str, TeamFlow, Mapping[str, Any]], RepoFacts | None]
@@ -630,7 +648,8 @@ def repo_pass(
     except Exception:  # noqa: BLE001 — a failed sweep is tried again next pass and never fails this one
         log.exception("the closed stage records could not be swept")
         swept = ()
-    return RepoPass(done, tuple(unread), tell, swept, tuple(refused))
+    holds = {team: got for team, got in done.items() if got.read}
+    return RepoPass(done, tuple(unread), tell, swept, tuple(refused), holds=holds)
 
 
 def _repo_team(

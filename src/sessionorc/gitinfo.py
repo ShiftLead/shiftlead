@@ -516,6 +516,26 @@ def _iso(ts: float) -> str:
 UNKNOWN = "git state unknown"
 
 
+def no_checkout(directory: Path | str, timeout: float = 5.0) -> bool:
+    """Whether `directory` holds no checkout at all (§4.4 *An ended unattended record goes by how it ended*, the `git`
+    hold, TD-3025): it is gone (`Path.is_dir()` false), or `git -C <dir> rev-parse --git-dir` exits non-zero saying
+    *not a git repository*. Any other failure (a timeout, a git that cannot run, another error) is False: unknown is
+    never read as no checkout."""
+    try:
+        if not Path(directory).is_dir():
+            return True
+        cp = subprocess.run(
+            [*GIT, "-C", str(directory), "rev-parse", "--git-dir"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=read_only_env(),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return cp.returncode != 0 and "not a git repository" in (cp.stderr or "").lower()
+
+
 def work_left(git: Any) -> str | None:
     """Why a checkout is not *clean and pushed*, from a record's `git` fields, or None when it is
     (design §6 rule 2, §4.2 *One measure*). **Unknown is work left**: no fields yet, or a count

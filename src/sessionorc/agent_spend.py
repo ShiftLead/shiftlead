@@ -23,12 +23,13 @@ import asyncio
 import json
 import math
 import time
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sessionorc import adapters, agent_common, link, logins, seats
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
+from sessionorc import work as work_mod
 from sessionorc.agent_common import RpcError, _usage_key, log
 from sessionorc.models import PERSON, now_iso
 
@@ -48,6 +49,11 @@ def _offsets(held: dict[str, Any]) -> dict[str, int]:
 
 def _amount(v: Any) -> bool:
     return isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
+
+
+def seat_charged(s: Any) -> bool:
+    """Whether a seat pass charges a record's turns, the records `_usage_live` reads (§4.4 *How it goes*, TD-3025)."""
+    return s.kind == "interactive" and adapters.has_agent(s.adapter)
 
 
 def _metered_of(pairs: set[tuple[str, str]]) -> dict[tuple[str, str], dict[str, float]]:
@@ -420,13 +426,14 @@ class SpendMixin:
         charged though nothing else runs on its profile (TD-965); it stays in `_seat_ended` until a read
         of it is made, so a node offline or a pass cut short does not lose it. A node's pass sends its
         turns home instead (`_seats_to_home`)."""
+        began = datetime.now(UTC)  # a pair read here is read past every end before this (`_seat_read`, TD-3025)
         now_live = {(s.adapter, s.profile) for s in self._usage_live()}
         self._seat_ended = (self._seat_ended | (self._seat_live - now_live)) - now_live
         self._seat_live = now_live
-        live = now_live | self._seat_ended
+        live = now_live | self._seat_ended | self._seat_owed(began)
         metered = await asyncio.to_thread(_metered_of, live)
         if self.mode == "node":
-            await self._seats_to_home(live, metered)
+            await self._seats_to_home(live, metered, began)
             return
         weights = settings_mod.weights(settings_mod.load())
         now = datetime.now().astimezone()  # the home's own clock, as the account ledger's days
@@ -449,12 +456,15 @@ class SpendMixin:
             r = await self._read_seats(name, prof, cursors)
             self._seat_ended.discard((name, prof))  # read: an adapter's reason is its answer, not a miss
             if r is None:
+                if not self._seat_failed((name, prof)):
+                    self._seat_read[(name, prof)] = began  # nothing to read is a read made (TD-3025)
                 continue
             backfill = prof not in seeded  # a profile's first read is its backfill, whenever it first runs
             moved = (
                 seats.take(ledger, self.host, r, records, metered.get((name, prof)), weights, now, backfill) or moved
             )
             held = ledger["hosts"][self.host]["cursors"]  # a second profile on one directory reads on from here
+            self._seat_read[(name, prof)] = began  # its turns taken: the pair is read past every end before `began`
             if backfill:
                 seeded.add(prof)
                 ledger["hosts"][self.host]["seeded"] = sorted(seeded)
@@ -466,9 +476,11 @@ class SpendMixin:
             await self._save_seats()
 
     async def _read_seats(self, name: str, prof: str, cursors: dict[str, int]) -> dict[str, Any] | None:
-        """The adapter's `spend` for `prof` from `cursors`, or None with its reason logged once per change."""
+        """The adapter's `spend` for `prof` from `cursors`, or None with its reason logged once per change. The pair's
+        reason is kept in `_seat_why` (`ok`, `no spend`, or the adapter's), which `_seat_failed` reads (TD-3025)."""
         ad = adapters.get(name)
         if not callable(getattr(ad, "spend", None)):
+            self._seat_why[(name, prof)] = "no spend"
             return None
         try:
             r = await asyncio.to_thread(ad.spend, prof, cursors)
@@ -479,13 +491,43 @@ class SpendMixin:
             if self._seat_reason.get(prof) != why:
                 log.info("seat spend for %s: %s", prof, why)  # once per change
             self._seat_reason[prof] = why
+            self._seat_why[(name, prof)] = why
             return None
         self._seat_reason.pop(prof, None)
+        self._seat_why[(name, prof)] = "ok"
         return r
+
+    def _seat_failed(self, pair: tuple[str, str]) -> bool:
+        """Whether the pair's last read failed (§4.4 *How it goes*, TD-3025): a raised error (`error: <type>`), a reason
+        `error` or one beginning `unreadable:`. Any other reason (`no_profile`, *no transcripts under …*) is an
+        answer that there is nothing to read, and no spend at all is one too."""
+        why = self._seat_why.get(pair, "")
+        return why == "error" or why.startswith(("error:", "unreadable:"))
+
+    def _seat_owed(self, now: datetime) -> set[tuple[str, str]]:
+        """The pairs the forget pass's seat hold waits on (§4.4 *How it goes*, TD-3025): the tool and profile of every
+        record on this host whose turns a seat pass charges (`kind` `interactive`, an adapter with an agent) that is
+        `exited` or `closed` and unattended, whose end is later than `_seat_read`'s time for its pair and less than
+        `unattended_keep` ago. So a pair with no live session now is read still, and after a start every ended
+        record's pair is read at the first pass."""
+        keep = timedelta(minutes=settings_mod.unattended_keep(settings_mod.load()))
+        out: set[tuple[str, str]] = set()
+        for s in list(self.sessions.values()):
+            if not (seat_charged(s) and s.state in ("exited", "closed") and s.unattended):
+                continue
+            end = work_mod.end_at(s)
+            if end is None or now - end >= keep:
+                continue
+            read = self._seat_read.get((s.adapter, s.profile))
+            if read is None or end >= read:
+                out.add((s.adapter, s.profile))
+        return out
 
     # -- a node's seat turns (§4.4 *Spend per seat*, *A node's turns*; TD-833) ----------------------
 
-    async def _seats_to_home(self, live: set[tuple[str, str]], metered: dict[tuple[str, str], Any]) -> None:
+    async def _seats_to_home(
+        self, live: set[tuple[str, str]], metered: dict[tuple[str, str], Any], began: datetime | None = None
+    ) -> None:
         """A node's seat pass: the seat ledger and its cursors are the home's, which holds this node's
         records, so each profile's turns go home as `seat_spend {profile, prices, turns, cursors,
         roots}` and the reply's cursors are the ones read from next — `spend`'s road (§4.4a). The first
@@ -517,6 +559,8 @@ class SpendMixin:
                 r = await self._read_seats(name, prof, state["cursors"])
                 if r is None:
                     self._seat_ended.discard((name, prof))
+                    if began is not None and not self._seat_failed((name, prof)):
+                        self._seat_read[(name, prof)] = began  # nothing to send is a read made (TD-3025)
                     continue
                 turns = [t for t in r.get("turns") or () if isinstance(t, dict)]
                 if not state["seeded"]:
@@ -524,10 +568,14 @@ class SpendMixin:
                 cursors = {s: o for s, o in (r.get("cursors") or {}).items() if isinstance(o, int)}
                 if not turns and state["seeded"] and cursors == state["cursors"]:
                     self._seat_ended.discard((name, prof))
+                    if began is not None:
+                        self._seat_read[(name, prof)] = began
                     continue
                 for piece in spend_mod.pieces({"turns": turns, "cursors": cursors}):
                     await call(piece["turns"], piece["cursors"])
                 self._seat_ended.discard((name, prof))  # home: an ended pair's last read is charged
+                if began is not None:
+                    self._seat_read[(name, prof)] = began  # its pieces reached the home (TD-3025)
             except (link.LinkError, link.LinkClosed, TimeoutError) as e:
                 # the home drops what it already charged turn by turn: the next pass sends it again
                 log.warning("seat spend for %s did not reach %s: %s", prof, self.home, e)
