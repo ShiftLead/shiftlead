@@ -49,7 +49,7 @@ class World:
         self.end_fails = False
 
     def reach(self) -> stage_job_make.JobReach:
-        def start(record, came):
+        def start(record, came, freed=False):
             self.started.append((dict(record), came))
             return self.holder
 
@@ -143,7 +143,7 @@ def test_a_start_held_back_by_a_node_names_the_nodes_reason(store):
     w = World()
     base = w.reach()
 
-    def held(_record, _came):
+    def held(_record, _came, freed=False):
         raise NotStarted("built-in set c's board-answers cannot run sonnet on n: no login in its list offers sonnet")
 
     reach = dataclasses.replace(base, start=held)
@@ -308,7 +308,7 @@ def test_offer_again_with_no_session_started_keeps_the_count_for_the_next_pass(s
 def test_a_start_that_raises_is_that_jobs_failure(store):
     w = World()
 
-    def boom(_r, _c):
+    def boom(_r, _c, freed=False):
         raise RuntimeError("tmux")
 
     reach = w.reach()
@@ -375,7 +375,7 @@ class Creating(World):
 
         base = super().reach()
 
-        def start(record, came):
+        def start(record, came, freed=False):
             t = threading.Thread(target=lambda: self.done.append(self.during()), daemon=True)
             t.start()
             t.join(20)

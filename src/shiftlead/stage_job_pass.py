@@ -211,9 +211,10 @@ def step(
 
 def _started_one(got: JobStep) -> bool:
     """Whether the step started a job session: an offer, or an offer again but the second loss's, to the person. A
-    review stage's session on a job is no job session of the seat."""
+    review stage's session on a job is no job session of the seat. One held for room counts as started, so the seat's
+    other jobs wait behind it (§4.9 *Room on a host*, TD-2512)."""
     act = got.act
-    if act is None or act.review or not (got.made and got.made.made):
+    if act is None or act.review or not (got.made and (got.made.made or got.made.room is not None)):
         return False
     return act.name == "offer" or (act.name == "offer-again" and act.case != "to-person")
 
