@@ -377,6 +377,84 @@ def test_a_merging_job_is_landed_through_the_repos_gate_and_land(root: Path, mon
     assert gated == [(4, "f" * 40)] and landed == [(4, "f" * 40)], "the job is landed through that gate and land"
 
 
+PUSHED, LAGGING = "f" * 40, "d" * 40
+
+
+def _lagging(monkeypatch: pytest.MonkeyPatch) -> tuple[list[int], list[tuple[int, str]], list[tuple[int, str]]]:
+    """The pass's reading of the pull request shows a head older than the record's push, its number read again shows
+    the pushed one, and the gate passes: the pull requests read again, the gate's runs and the landings."""
+    asked: list[int] = []
+    gated: list[tuple[int, str]] = []
+    landed: list[tuple[int, str]] = []
+
+    def gate(pr: int, head: str) -> dict[str, Any]:
+        gated.append((pr, head))
+        return {"verdict": "pass", "failed": []}
+
+    monkeypatch.setattr(stage_end, "_person_of", lambda _root: "paul")
+    monkeypatch.setattr(stage_merge, "gate_and_land", lambda _where: (gate, lambda pr, h: landed.append((pr, h))))
+    monkeypatch.setattr(
+        stage_tick.reports, "pr_state_row", lambda _r, n: {"number": n, "title": "x", "state": "open", "head": LAGGING}
+    )
+    monkeypatch.setattr(stage_merge, "head_of", lambda _root: lambda n: asked.append(n) or PUSHED)
+    return asked, gated, landed
+
+
+@pytest.mark.integration
+def test_an_entrys_merge_reads_a_lagging_head_again_through_the_ticks_wiring(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TD-3058: the head reader the tick makes reaches an entry's merge (`_reach` → `reach_for` → `Reach.head` →
+    `_make` → `stage_merge.run`), so a reading that lags the push is read again by its number and the merge lands at
+    the pushed head rather than being refused (TD-2772)."""
+    from shiftlead.stagerecord import new_record
+
+    asked, gated, landed = _lagging(monkeypatch)
+    org = type("Org", (), {"teams": {"t": object()}})()  # the team defined, so its reach is `reach_for`'s
+    monkeypatch.setattr(stage_tick.orgmod, "with_switched", lambda *_a, **_k: org)
+    for name in ("write_techleads", "write_sweepers", "write_prompts", "write_director"):
+        monkeypatch.setattr(stage_tick.stage_seats, name, lambda *_a, **_k: [])
+    record = {
+        **new_record("TD-7", "build", "build", team="t"),
+        "pr": 5,
+        "waits": "merging",
+        "merging": {"head": PUSHED, "stage": "build", "outcome": "work-pushed"},
+    }
+    StageStore(root).put_entry(record, "test: merging")
+    a_pass(root, Kept(), prs={"open": [{"number": 5, "state": "open", "head": LAGGING}], "recent": []})
+    got = StageStore(root).entry("TD-7")
+    assert 5 in asked, "the merge read its pull request again by its number"
+    assert gated == [(5, PUSHED)] and landed == [(5, PUSHED)], "and landed at the pushed head"
+    assert all(h.get("outcome") != "refused" for h in got.get("history") or []) and not got.get("counts")
+
+
+@pytest.mark.integration
+def test_a_jobs_merge_reads_a_lagging_head_again_through_the_ticks_wiring(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TD-3058, for a job: the tick hands `stage_job_tick.run` its head reader and `run` hands it on to `merges`, so a
+    reading that lags the push is read again by its number and the merge lands at the pushed head (TD-2772)."""
+    from shiftlead import stage_job
+
+    asked, gated, landed = _lagging(monkeypatch)
+    record = {
+        **stage_job.new_job("unheld-pull-requests", 4, "t", "2026-11-20T00:00:00Z"),
+        "pr": 4,
+        "stage": "build",
+        "waits": "merging",
+        "merging": {"head": PUSHED, "stage": "build", "outcome": "work-pushed"},
+    }
+    StageStore(root).put_job(record, "test: merging")
+    real = stage_tick.stage_pass.repo_pass  # the teams' pass over no team, as the job test above
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", lambda s, st, _flows, *a, **k: real(s, st, {}, *a, **k))
+    reading = {"open": [{"number": 4, "state": "open", "head": LAGGING}], "recent": []}
+    a_pass(root, Kept(), orders=[], pr_orders=[], boards={"boards": []}, prs=reading)
+    got = StageStore(root).job("pr-4")
+    assert 4 in asked, "the merge read its pull request again by its number"
+    assert gated == [(4, PUSHED)] and landed == [(4, PUSHED)], "and landed at the pushed head"
+    assert all(h.get("outcome") != "refused" for h in got.get("history") or []) and not got.get("counts")
+
+
 @pytest.mark.integration
 def test_the_jobs_reach_is_given_each_teams_flow_place_and_directory(
     root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
