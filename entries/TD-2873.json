@@ -2,17 +2,18 @@
  "id": "TD-2873",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2873",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2873",
  "pr": 5516,
- "entered_at": "2026-12-09T02:12:47Z",
+ "entered_at": "2026-12-09T02:16:32Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "03f8242351d19c6869e693cfd4fc6fc7a676c128",
+   "head": "f8b63a7d0a99a81cae599bb14f4fbde6b808826b",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:12:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at f8b63a7d0. The third read's four findings are answered, and the adoption and resting-refusal design checks out against stage_acts, stage_make, board.py and gatesweep.is_go. Three findings, none blocking, for the build or a follow-up. 1. \u00a74.9c 'An answer that does not lift' says One more round and Hold 'close the item as decided'. They do not: ledgerboard closes() leaves such an item open and decided, and only that is why board_objects (open decided lines) can start the job. The waiting-only Not yet and Keep waiting do close the item, so no board-answers job carries those out (the record just keeps waiting), against 'is a decided board line like any other'. 2. asked.kept: \u00a74.9c and TD-3029 say a question set again is never applied to nothing, but the mechanism given only sets after_merge where the pull request had already merged at gate-again. If it was open then and merges before the person answers, _merged returns None for kept, and _answer's 'merged and not _knew_merge' check calls _unapplied. TD-3029 should have _answer skip that check for asked.kept, with a test of that order. 3. TD-3029 says stage_pass and stage_tick fill Reading's gate, lifted and lifted_for; only stage_read.reading_on does (from answer_on), so mark, lifts and go go there, and answer_on must read mark and lifts before its early return for a carried gate.",
+   "by": "ao-shiftlead-first-read-td-2873",
+   "to": "second-read",
+   "head": "f8b63a7d0a99a81cae599bb14f4fbde6b808826b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2873",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:13:46Z",
+    "ended": "2026-12-09T02:16:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1570297,
+      "cache_write": 137724,
+      "input": 30,
+      "output": 15135,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0163
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 74,
+      "output": 49684,
+      "cache_read": 4157732,
+      "cache_write": 437106,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.077
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:16:32Z"
   }
  ],
  "intent": null,
