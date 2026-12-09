@@ -90,6 +90,17 @@ def test_a_kind_has_one_hue_and_never_amber():
     assert "--needs" not in CSS.split(".flowspage .toolshead")[1].split("/* a switched team's page")[0]
 
 
+def test_the_audit_shape_is_drawn_not_set():
+    """TD-3063: the bundled face has no ◔, so a fallback drew a faint tick; .ks-audit draws a ring, a quarter filled."""
+    assert 'class="kshape ks-{{ kind }}"' in (TEMPLATES / "kind_shape.html").read_text(encoding="utf-8")
+    js = (STATIC / "flows.js").read_text()
+    assert 'class="kshape ks-${k}"' in js and 'class="kshape ks-audit k-audit"' in js
+    rule = _rule(".kshape.ks-audit")
+    for part in ("border-radius: 50%", "conic-gradient(var(--k) 0 90deg, transparent 90deg)", "color: transparent"):
+        assert part in rule, part
+    assert "align-self: center" in _rule(".flstrip .ks-audit")
+
+
 def test_small_print_holds_four_and_a_half_to_one():
     def lum(h: str) -> float:
         c = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]

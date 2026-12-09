@@ -14,7 +14,7 @@
   // a kind's shape beside its hue on every page it is drawn (§4.5 screen 16 *A kind*, TD-2899); the hue colours the
   // shape and the edge, never a word or number
   const SHAPE = { design: "◆", build: "■", review: "◎", audit: "◔" };
-  const shape = (k) => `<span class="kshape" aria-hidden="true">${SHAPE[k] || ""}</span>`;
+  const shape = (k) => `<span class="kshape ks-${k}" aria-hidden="true">${SHAPE[k] || ""}</span>`;  // .ks-audit draws ◔ (TD-3063)
   const KIND = {
     __proto__: null,
     design: ["Design", "Writes the design for an entry and files the builds it needs."],
@@ -119,7 +119,7 @@
   // ---- the left column: each flow a strip of its stages in their kinds' hues and shapes (§4.5 screen 16)
   const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
   const sizeOf = (r) => (r.doc ? [count(stagesOf(r).length, "stage"), auditsOf(r).length ? count(auditsOf(r).length, "audit") : ""].filter(Boolean).join(", ") : "first shape");
-  const stripOf = (r) => `<span class="flstrip" aria-hidden="true">${stagesOf(r).map((s) => `<span class="kshape k-${OUT[s.does] ? s.does : "build"}">${SHAPE[OUT[s.does] ? s.does : "build"]}</span>`).join("")}${auditsOf(r).map(() => `<span class="kshape k-audit">${SHAPE.audit}</span>`).join("")}</span>`;
+  const stripOf = (r) => `<span class="flstrip" aria-hidden="true">${stagesOf(r).map((s) => `<span class="kshape ks-${OUT[s.does] ? s.does : "build"} k-${OUT[s.does] ? s.does : "build"}">${SHAPE[OUT[s.does] ? s.does : "build"]}</span>`).join("")}${auditsOf(r).map(() => `<span class="kshape ks-audit k-audit">${SHAPE.audit}</span>`).join("")}</span>`;
   const badDot = '<span class="dot" title="has problems"><span aria-hidden="true">!</span><span class="sr-only">problems</span></span>';
   const palette = (f) => {
     const after = stagesOf(f)[openIdx(f)];
