@@ -2,22 +2,29 @@
  "id": "TD-2832",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2832",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2832",
  "pr": 5530,
- "entered_at": "2026-12-09T02:09:26Z",
+ "entered_at": "2026-12-09T02:12:17Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "769f699a7584b3905844d59e7101faaabf8ff318",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:09:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted, on 769f699a7. The refusal text and the gated routes and verbs match the code, the three screenshots match the UI check, and cadence/precheck is green. Two things must change. BLOCKING 1. The replacement named for `ao team on-work` does not exist. docs/design/4.7-cli.md (the `ao team on-work` paragraph) says the team page's **When work appears** takes its place after the cut-over; docs/history/TD-2832.md and the PR body say the same. \u00a74.9d *When it runs* says that row \"is the first shape's and goes at the cut-over: it is drawn only for a team that is not switched\". \u00a74.5a row *Team page: When it runs* agrees, templates/team.html draws it only `{% if not is_switched %}`, and ui/app.py refuses `on_work` for a switched team (\"when work appears went with the cut-over\"). Say that nothing takes its place: a started team takes an entry when one is pickable, so the setting has nothing to do. Fix the history line too. 2. The Settings team card's flow pick still reads as working. docs/design/4.5a-controls.md row *team card: ~~Flow pick~~* is unchanged and says Save writes `teams.<team>.flow` and Apply moves the running team. \u00a74.9e names \"the Settings team card's flow pick and Apply\" among the refused controls, `flow` is in `teamstore.FIRST_SHAPE_KEYS`, and the entry's Done when is that neither section describes a retired control as working. Give it the same mark as the Apply row below it, naming *Team page: the flow it runs* and *the switch preview*. NOT BLOCKING 3. The + card help (\u00a74.5a list and ui/help.py) says \"for a permanent member, a stop's + on the team page\". A stop's + raises how many sessions a stage runs at once (\u00a74.9d *Sessions at once*) and adds no permanent member; the PR's own *Add member* row says a switched team has no member lines. 4. \u00a74.5a row *New session: member line fill + keep as a team member* still says a ticked start is the Members dialog's + and writes `teams.<team>.size`. `set_settings` refuses `size` after the cut-over. 5. \u00a74.5a row *Focus: Open shell here* still lists `ao team flow --apply` among the acts that run from the person's shell; it is refused after the cut-over.",
+   "by": "ao-shiftlead-review-td-2832",
+   "to": "build",
+   "head": "769f699a7584b3905844d59e7101faaabf8ff318",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2832",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:10:32Z",
+    "ended": "2026-12-09T02:12:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1025031,
+      "cache_write": 114611,
+      "input": 22,
+      "output": 9507,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7586
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:12:17Z"
   }
  ],
  "intent": null,
