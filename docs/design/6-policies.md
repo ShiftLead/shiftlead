@@ -2808,7 +2808,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
       judges, and the log says *browser half skipped: run scripts/smoke.py --setup*.
-  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04 but for the page's memory numbers, TD-2892; the setting and its page by TD-2591). A host runs at most **N** full test suites at a time.
+  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04, the page's memory numbers 2026-12-08 by TD-2892; the setting and its page by TD-2591). A host runs at most **N** full test suites at a time.
   A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
   repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
   however it was started (`pytest -n 8` on one file is one). Anything smaller is none, and a session runs those
@@ -2853,12 +2853,13 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     `memory.max`; a holder that cannot be read counts on the machine only. So a run with a limit of its own (the
     home's, TD-2577) is not asked for another's. Free memory under a limit is the limit less what it holds and has not
     freely reclaimable (as `sessionorc.memory` reads it). It is one check, not a watch. Active file cache counts as
-    held, so after a large `pdm sync` the second slot can be refused, which the wait line says with the numbers. The
-    Settings page and `ao doctor` do not yet (TD-2892): the `wait-<pid>` file carries no reason, so they name the
-    waiter alone.
+    held, so after a large `pdm sync` the second slot can be refused, which the wait line says with the numbers, and so
+    do the Settings page and `ao doctor` (TD-2892), from the waiter's `wait-<pid>` file.
   - **The wait.** With no slot free a run looks again every 5 s, says so at once and each minute, *waiting for a suite
     slot, 2 of 2 held (shiftlead #5021, 4m; samscrape main, 1m), 3m so far*, or *short of memory, 2.1 GB free of 4
-    needed*, and keeps a `wait-<pid>` file with its pid, start time and session id, read only while its pid lives. A
+    needed*, and keeps a `wait-<pid>` file with its pid, start time and session id, read only while its pid lives; while a
+    slot was free but memory refused it, the file also says what is short (`short`, agent-cadence's TD-308), rewritten
+    whole when that changes, and with every slot held it does not. A
     caller's own time limit (a session's `timeout`) counts the wait, and a session runs a suite in the background: a
     foreground call ends at ten minutes, wait included. The wait reaches neither a holder's silence (`SILENT_AFTER`,
     two hours) nor `SHELL_WAIT`.
@@ -2879,7 +2880,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     killed, exit 124, nothing recorded; a nested run and one that opts out are not bounded by it, and a run by hand
     only by pytest's own timeouts.
   - **Where the person sees it.** The Settings page's **Hosts** section: *suites at once*, the number, the default and
-    what it came from, and the holders and waiters as they stand, and `ao doctor`'s **suites** check the same line
+    what it came from, and the holders and waiters as they stand, a waiter refused for memory with its numbers (*waiting 1: samscrape
+    main, 1m, short of memory, 2.1 GB free of 4 needed*), and `ao doctor`'s **suites** check the same line
     (§4.7), a warning where the `limit` file does not hold the number; a repo's row says
     *main waits for a suite slot* in place of *prechecking*. A suite's own wait is on its terminal or its log.
   - **Who the killer takes** (TD-2625). The bound makes a full unit rarer; it does not decide who dies when the unit
