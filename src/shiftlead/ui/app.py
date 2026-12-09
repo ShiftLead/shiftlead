@@ -5773,11 +5773,15 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             agent_down = e.status_code == 503
             why = "" if agent_down else f"the host agent did not serve its tools: {e.detail}"  # an older agent
         weights: dict[str, Any] = {}
+        max_age: str | None = None
         if got is not None and got.get("switched"):
             try:  # prices' fill-in (§4.2b *A login's Settings*): an older agent or none drawn is no fill-in
-                weights = ((await call("settings")).get("spend") or {}).get("weights") or {}
+                read = await call("settings")
             except HTTPException:
-                weights = {}
+                read = {}
+            weights = (read.get("spend") or {}).get("weights") or {}
+            # *trust a reading for* in the head (§4.5a *Tools page: trust a reading for*, §4.5 screen 16 *What moves*)
+            max_age = str((read.get("usage") or {}).get("max_age") or "") if read else None
         if got is not None:
             home = str(Path.home())
             for c in [*got.get("tools", []), *got.get("not_ready", [])]:
@@ -5801,6 +5805,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "tools.html",
             {
                 "t": got,
+                "max_age": max_age,
                 "why": why,
                 "agent_down": agent_down,
                 "host": host_name(),
@@ -6275,6 +6280,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     if home_keys is None or c["account"] not in home_keys  # on the Tools page (§4.2b *The gauge*)
                 ],
                 "usage_moved": home_keys is not None,
+                # past the cut-over the Teams section is not drawn (§4.5 screen 16 *What moves*, TD-2903)
+                "cut_over": bool(got.get("cut_over")),
                 "max_age": str((got.get("usage") or {}).get("max_age") or ""),
                 # **settle** (§4.5a *Settings page: settle*, TD-710): the install's map as the field writes it
                 "settle": settle_mod.text_of(got.get("settle")),

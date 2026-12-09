@@ -91,7 +91,17 @@
 <div class="page inboxpage toolspage" id="toolspage">
   {% from "settings_head.html" import page_head %}{% call page_head("Tools on" if t else "Tools", "The coding tools found on this host: each account, how much of it is used, and the logins sessions start from.", t.host if t else "") %}
     {% if t %}<span class="note" id="toolsread" title="{{ t.read_at }}">read {{ t.read_ago }} ago</span>{% endif %}
-    <button class="btn sm" type="button" id="toolscheck" title="{{ help_title('tools-check') }}"{% if agent_down %} disabled{% endif %}>Check again</button>{% endcall %}
+    <button class="btn sm" type="button" id="toolscheck" title="{{ help_title('tools-check') }}"{% if agent_down %} disabled{% endif %}>Check again</button>
+    {%- if max_age is not none %}
+    {#- *trust a reading for* (§4.5a *Tools page: trust a reading for*, §4.5 screen 16 *What moves*; TD-2903): on a switched
+        host the Settings card's `usage.max_age` field is here, one value for every account; Enter or leaving it sends it -#}
+    {% set maxhint = "an age, 90m or 2h · off never projects · empty for the hour · applies on the next tick" %}
+    <label class="toolsmaxage"><span class="note">trust a reading for</span>
+      <input class="input mono" id="toolsmaxage" name="max_age" value="{{ max_age }}" data-was="{{ max_age }}" placeholder="1h" title="{{ maxhint }}" size="5" autocomplete="off" spellcheck="false" aria-describedby="toolsmaxsaid"></label>
+    {%- endif %}{% endcall %}
+  {%- if max_age is not none %}
+  <div class="note toolsmaxsaid" id="toolsmaxsaid" data-hint="trust a reading for: an age, 90m or 2h · off never projects · empty for the hour · past it, the gate projects each account's reading while unattended sessions work · applies on the next tick" hidden></div>
+  {%- endif %}
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — this host's tools cannot be read until it is back <span class="grow"></span><a class="btn sm ghost" href="/tools">Retry</a></div>
   {% if why %}<div class="note warn">{{ why }}</div>{% endif %}
   <div class="note toolssaid" id="toolssaid" hidden></div>

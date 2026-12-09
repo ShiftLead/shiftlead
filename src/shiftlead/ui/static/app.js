@@ -6487,6 +6487,27 @@
       if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
       return r.json();
     };
+    // *trust a reading for* in the head on a switched host (§4.5a *Tools page: trust a reading for*, TD-2903): the
+    // Settings card's own write on Enter or on leaving the field, then the page draws afresh; its words under the head
+    // while it has focus, and a refusal there, in red, until the field changes
+    const maxAge = $("#toolsmaxage", page), maxSaid = $("#toolsmaxsaid", page);
+    if (maxAge && maxSaid) {
+      let refused = false;
+      const words = () => {
+        if (!refused) { maxSaid.textContent = maxSaid.dataset.hint; maxSaid.classList.toggle("refused", false); }
+        maxSaid.hidden = !refused && document.activeElement !== maxAge;
+      };
+      const send = async () => {
+        const v = maxAge.value.trim(); if (v === (maxAge.dataset.was || "")) return;
+        maxAge.dataset.was = v;
+        try { await post("/api/settings/max_age", { max_age: v }); location.reload(); }
+        catch (e) { refused = true; maxSaid.textContent = e.message; maxSaid.classList.add("refused"); maxSaid.hidden = false; }
+      };
+      maxAge.addEventListener("focus", words);
+      maxAge.addEventListener("blur", () => { send(); words(); });
+      maxAge.addEventListener("input", () => { refused = false; words(); });
+      maxAge.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); send(); } });
+    }
     const check = $("#toolscheck", page);
     if (check) check.addEventListener("click", async () => {
       check.disabled = true; check.textContent = "Checking…";
@@ -10866,8 +10887,39 @@
     if (mode === "days") return `${n(days, 7)}d`;
     return mode === "due" || mode === "all" ? mode : "next:10";
   };
+  // §4.5 screen 16 *The section index* (TD-2903): the rail's links under Settings and the phone's chips, the section in
+  // view marked as the current page is, with `aria-current="true"` — the last whose head has passed under the held bar
+  AO.sectionIndex = function () {
+    const links = $$(".railsecs a[data-sec], .setchips a[data-sec]");
+    const secs = [...new Set(links.map((a) => a.dataset.sec))].map((id) => document.getElementById(id)).filter(Boolean);
+    if (!secs.length || typeof getComputedStyle !== "function") return;  // no layout to read (a test's stub page)
+    let shown = "";
+    const mark = () => {
+      const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--barh")) || 0;
+      let cur = secs[0];
+      // a section is in view once its head is in the top quarter under the bar
+      const line = bar + Math.max(48, (window.innerHeight - bar) / 4);
+      for (const sec of secs) if (sec.getBoundingClientRect().top <= line) cur = sec;
+      // at the page's foot the last sections cannot reach the top: the last one is in view
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = secs.at(-1);
+      if (cur.id === shown) return;
+      shown = cur.id;
+      links.forEach((a) => {
+        const on = a.dataset.sec === cur.id;
+        a.classList.toggle("on", on);
+        if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+      });
+      const chip = $(`.setchips a[data-sec="${cur.id}"]`);
+      const row = chip && chip.parentElement;
+      if (row && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, chip.offsetLeft - row.clientWidth / 2 + chip.offsetWidth / 2);
+    };
+    window.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener?.("resize", mark);
+    mark();
+  };
   AO.settings = function () {
     const page = $("#setpage"); if (!page) return;
+    AO.sectionIndex();
     // the team page's **Start** / **Wind down** (§4.5a *Team page: the head*, TD-2059): the card's own presses. This
     // page has no event stream, so a press re-reads the head a few times while the team's sessions start or wind down
     const teamHead = $("#teamhead", page);
@@ -10999,7 +11051,8 @@
       // **Push** (§4.5a **You**, §4.10; TD-1305): the three `notify.push` fields whole, an empty secrets cleared
       push: (f) => ["push", { on: f.elements.push_on.checked, telegram: f.elements.push_tg.value, secrets: f.elements.push_secrets.value.trim() }],
       // **Sweep** (§4.5a, §4.9b *The switch*, TD-1091): the three fields whole, an empty one cleared by the route
-      sweep: (f) => ["sweep", { on: f.elements.sweep_on.checked, every: f.elements.sweep_every.value.trim(), profile: f.elements.sweep_profile.value }],
+      // a switched host draws no **profile** (§4.9e drops `sweep.profile`, §4.5 screen 16 *What moves*)
+      sweep: (f) => ["sweep", { on: f.elements.sweep_on.checked, every: f.elements.sweep_every.value.trim(), profile: f.elements.sweep_profile ? f.elements.sweep_profile.value : "" }],
       // **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): the org's level, groom every, and each repo's pick
       // **suites at once** (§4.5a **Hosts**, §6 *Suites at once*, TD-2591): the one field, empty for the host's own
       suites: (f) => ["suites", { host: f.dataset.host, suites: f.elements.suites.value.trim() }],
@@ -11011,6 +11064,17 @@
     const state = (f) => JSON.stringify([...f.elements].filter((el) => el.name).map((el) => (el.type === "checkbox" || el.type === "radio" ? el.checked : el.value)));
     const settle = (f) => {
       const dirty = state(f) !== f.dataset.drawn, save = $(".setsave", f), cancel = $(".setcancel", f);
+      // a card holding a change gets the amber edge and *n changes not saved* (§4.5 screen 16 *Settings*)
+      f.classList.toggle("setunsaved", dirty);
+      const said = $(".setdirty", f);
+      if (said) {
+        const was = JSON.parse(f.dataset.drawn || "[]"), now = JSON.parse(state(f));
+        let n = Math.abs(now.length - was.length);
+        now.forEach((v, i) => { if (i < was.length && v !== was[i]) n += 1; });
+        n = Math.max(n, dirty ? 1 : 0);
+        said.textContent = n === 1 ? "1 change not saved" : `${n} changes not saved`;
+        said.hidden = !dirty;
+      }
       // a card holding a reserve on a window no longer reported (TD-1680) can be saved as drawn, to clear it
       if (save) save.disabled = !dirty && !$(".setstale", f);
       if (cancel) cancel.hidden = !dirty;
@@ -11110,35 +11174,36 @@
       const f = clear.closest("form.setcard");
       try { await post("teams", { team: f.dataset.team, until: null }); location.reload(); } catch (err) { say(f, err.message, true); }
     });
+    // the Repos table's switches (§4.5 screen 16 *Repos is one table*): each saves on its own press, the cell's words
+    // under its switch saying what the press changed
     $$(".setauto", page).forEach((box) => box.addEventListener("change", async () => {
-      const card = box.closest(".setcard");
+      const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, auto: box.checked });
-        box.parentElement.querySelector(".note").textContent = box.checked ? "on: the home promotes 10 min after main moves" : "off: the Inbox row offers the press";
+        box.parentElement.querySelector(".setword").textContent = box.checked ? "on" : "off: by hand";
         AO.toast(`${card.dataset.repo}: promote ${box.checked ? "auto" : "by hand"} · applies on the next tick`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
     }));
     // **pull** (§4.5a *Settings page: Repos*, §6 *Pull*, TD-263): on every card, block or not
     $$(".setpull", page).forEach((box) => box.addEventListener("change", async () => {
-      const card = box.closest(".setcard");
+      const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, pull: box.checked });
-        box.parentElement.querySelector(".note").textContent = box.checked ? "on: the home fast-forwards this checkout when git allows and no session in it is mid-turn" : "off: the checkout is left to you";
+        box.parentElement.querySelector(".setword").textContent = box.checked ? "on · read on the next pass" : "off: the checkout is left to you";
         AO.toast(`${card.dataset.repo}: pull ${box.checked ? "on" : "off"} · applies on the next pass`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
     }));
     // **sync** (§4.5a *Settings page: Repos*, §6 *Sync*, TD-685): on every card; the verdict is the next pass's
     $$(".setsync", page).forEach((box) => box.addEventListener("change", async () => {
-      const card = box.closest(".setcard");
+      const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, sync: box.checked });
-        box.parentElement.querySelector(".note").textContent = box.checked ? "on: the home merges a mechanical agent-cadence sync PR" : "off: every sync PR is the team's";
-        const read = box.parentElement.querySelector(".setsyncread");  // drawn on every card, hidden when empty
+        const read = box.parentElement.querySelector(".setsyncread");  // drawn on every row, hidden when empty
         if (read) { read.textContent = box.checked ? "" : "off"; read.hidden = box.checked; }
         AO.toast(`${card.dataset.repo}: sync ${box.checked ? "on" : "off"} · applies on the next pass`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
     }));
-    // the **Sweep** card's per-repo **swept** switch (§4.5a, TD-1091): saved on its own press, as **pull** is;
+    // each repo's **swept** switch, the Repos table's column (§4.5a, TD-1091): saved on its own press, as **pull** is;
     // what sweeps the repo is the next page's reading, so the line says only what the press changed
     $$(".setsweep", page).forEach((box) => box.addEventListener("change", async () => {
       const line = box.closest(".setsweepline");

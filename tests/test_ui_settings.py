@@ -1271,7 +1271,9 @@ def test_a_switched_home_leaves_its_accounts_usage_cards_to_the_tools_page(
     client, subprocess_agent, grind_profile, monkeypatch
 ):
     """§4.2b *The gauge* (TD-1975): an account the Tools page draws on a switched home keeps its reserve there, so the
-    Usage card leaves it; before the switch (the agent's `tools` read not switched) the card is drawn as before."""
+    Usage card leaves it; before the switch (the agent's `tools` read not switched) the card is drawn as before. With
+    no account seen only on a node, Usage is not drawn at all, nor *trust a reading for* (§4.5 screen 16 *What
+    moves*, TD-2903)."""
     from shiftlead.ui import settings_page as setmod
 
     page = client.get("/settings").text
@@ -1281,7 +1283,7 @@ def test_a_switched_home_leaves_its_accounts_usage_cards_to_the_tools_page(
     monkeypatch.setattr(setmod, "tools_accounts", lambda r: seen.append(r) or {"claude-code:paul"})
     page = client.get("/settings").text
     assert 'data-section="usage" data-account="claude-code:paul"' not in page
-    assert "keep their reserves beside their gauges" in page
+    assert 'id="sec-usage"' not in page and 'id="setmaxage"' not in page and 'id="sec-prices"' in page
     assert real(seen[0]) is None  # the agent's own read: not switched
 
 
