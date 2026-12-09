@@ -1174,8 +1174,8 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 /* ✎ and ⋯: borderless glyphs, muted at rest and --fg on the row's hover or focus */
 .setarea .toolspage :is(.toolpen, .tooldots).btn { color: var(--muted); background: transparent; border-color: transparent; padding: 0 4px; }
 .toolspage .toolpen { margin-left: 2px; }
-.setarea .toolspage :is(.toollogin, .toolacct):is(:hover, :focus-within) :is(.toolpen, .tooldots).btn,
-.setarea .toolspage :is(.toolpen, .tooldots).btn:is(:hover, :focus-visible) { color: var(--fg); }
+.setarea .toolspage :is(.toollogin, .toolacct):is(:hover, :focus-within) :is(.toolpen, .tooldots),
+.setarea .toolspage :is(.toolpen, .tooldots):is(:hover, :focus-visible) { color: var(--fg); }  /* colour alone: no .btn here, which keeps the one hover rule (§4.5a) */
 .toolspage details.more .menu .menurule { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .toolspage details.more .menu button.danger { color: var(--stalled); }
 /* a form (a login's Settings, + Add login): a bordered inset panel with a title, its primary button beside a ghost Cancel */
