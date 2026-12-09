@@ -35,6 +35,9 @@ from shiftlead.stage_acts import KILLED, NEVER_TOOK, SECOND_LOSS, Holder
 OUTCOMES = ("findings-filed", "nothing-found", "other")
 READ = ("findings-filed", "nothing-found")  # the ends whose run read its range: `read_from` moves to the run's base
 MEASURING = ("queued", "running")  # a run being measured (§4.9c *Coverage*, TD-3040): its record holds the audit
+FILING_MERGE = "filing_merge"  # a filing pull request the home is to merge by the gate: `{since}` (TD-3038)
+FILING_GATE = "filing_gate"  # how that gate ended: `{outcome: merged | refused | unread, reason, at}`
+FILING_UNREAD_FOR = timedelta(hours=1)  # a gate that reads nothing this long leaves the filing to the unheld seat
 DAY_BEFORE = 24 * 3600  # a first run reads from the first-parent commit this many seconds before its base
 
 AuditActName = Literal["start", "offer-again", "rest"]
@@ -180,6 +183,8 @@ def started(
         out["read_from"] = read_from
     if prior and prior.get("handed"):
         out["handed"] = list(prior["handed"])
+    if prior and prior.get(FILING_MERGE):  # a filing the gate still holds is the gate's until it ends (TD-3038)
+        out.update({k: prior[k] for k in ("filing", "filing_head", FILING_MERGE) if k in prior})
     return out
 
 
@@ -294,17 +299,56 @@ def end_refusal(outcome: str, reason: str, filed: Sequence[str]) -> str | None:
 
 
 def finished(
-    run: Mapping[str, Any], outcome: str, reason: str, now: datetime, *, by: str = "", line: str | None = None
+    run: Mapping[str, Any],
+    outcome: str,
+    reason: str,
+    now: datetime,
+    *,
+    by: str = "",
+    line: str | None = None,
+    filing: int | None = None,
+    filing_head: str | None = None,
 ) -> dict[str, Any]:
     """The run ended by its session's outcome: no holder; its start and base stand, so the next clock runs from them.
     `by` is the session that ended it (a repeat of its call is answered from it), `line` the home's board line an
-    `other` wrote."""
+    `other` wrote. A `findings-filed` under `batch:` keeps its `filing` pull request and the head the end read,
+    `filing_head`, marks it for the merge gate (`filing_merge`, *Findings that share a cause share an entry*,
+    TD-3038) and hands it on with the run's `read_from` (TD-3037)."""
     ended: dict[str, Any] = {"outcome": outcome, "reason": reason, "at": _stamp(now)}
     if by:
         ended["by"] = by
     if line:
         ended["line"] = line
     out = {**run, "holder": None, "ended": ended}
+    if filing is not None and filing_head:
+        out.update({"filing": filing, "filing_head": filing_head, FILING_MERGE: {"since": _stamp(now)}})
+        out.pop(FILING_GATE, None)
+        item: dict[str, Any] = {"pr": filing}
+        if run.get("read_from"):
+            item["read_from"] = run["read_from"]
+        out["handed"] = [*(i for i in run.get("handed") or [] if _pr_of(i) != filing), item]
     if outcome in READ and run.get("base"):  # the run read its range: the next reads from its base (TD-3037)
         out["read_from"] = run["base"]
     return out
+
+
+def filing_merging(run: Mapping[str, Any] | None) -> int | None:
+    """The filing pull request the home is to merge by the gate, while it is (§4.9c *Findings that share a cause share
+    an entry*: the trigger for pull requests nobody holds skips it until the gate ends), or None."""
+    if not run or not run.get(FILING_MERGE):
+        return None
+    return _pr_of({"pr": run.get("filing")})
+
+
+def filing_ended(run: Mapping[str, Any], outcome: str, reason: str, now: datetime) -> dict[str, Any]:
+    """The record once the gate on its filing pull request ended: `merged`, `refused` (for any cause) or `unread` (no
+    reading for an hour), each but `merged` leaving the pull request to the seat for pull requests nobody holds."""
+    out = {k: v for k, v in run.items() if k != FILING_MERGE}
+    out[FILING_GATE] = {"outcome": outcome, "reason": reason, "at": _stamp(now)}
+    return out
+
+
+def filing_unread_long(run: Mapping[str, Any], now: datetime) -> bool:
+    """Whether the gate on the run's filing has read nothing past `FILING_UNREAD_FOR` since the end marked it."""
+    since = _at((run.get(FILING_MERGE) or {}).get("since"))
+    return since is None or now - since >= FILING_UNREAD_FOR

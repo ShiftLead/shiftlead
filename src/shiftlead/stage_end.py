@@ -637,6 +637,7 @@ def call(
     findings: int | None = None,
     blocking: int | None = None,
     leased: bool = False,
+    filing: int | None = None,
 ) -> dict:
     """The `stage_end` RPC's body, in a thread of the host agent: a refusal is `{refused: <the fact>}`. `seen` is a
     node session's worktree as its node read it; `root` is then the home's checkout of that repo. `tid` is the entry the
@@ -646,7 +647,7 @@ def call(
     rows carry none. `findings` and `blocking` are a review's counts (§4.9c *A review counts its findings*), checked
     here before any route, so an entry's, a job's and an audit's call refuse them alike. `leased`: the caller holds a
     live lease on `tid`, as the host agent read its claims (`_lease_holder`'s reading), for *run it again* (§4.9c act
-    5)."""
+    5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038)."""
 
     store = StageStore(root)
     try:
@@ -666,11 +667,68 @@ def call(
                 findings,
                 blocking,
                 leased,
+                filing,
             )
     except StateMoved as e:
         return {"refused": f"{e}: run `ao stage end` again"}
     except (Refused, StateError) as e:
         return {"refused": str(e)}
+
+
+def _audit_cap(store: StageStore, team: str, key: str) -> int | None:
+    """The `batch:` cap of `team`'s audit `key` in the team's flow on the state branch (TD-3038), None where it has
+    none or the flow cannot be read."""
+    from shiftlead import stage_audit_filing
+
+    text = store.flow(team)
+    if text is None:
+        return None
+    try:
+        return stage_audit_filing.cap_of(repoconfig.parse_yaml(text), key)
+    except yaml.YAMLError:
+        return None
+
+
+def _check_filing(
+    facts: Facts, root: str, named: list[str] | tuple[str, ...], number: int, run: Mapping[str, Any], cap: int
+) -> tuple[str | None, str]:
+    """The filing pull request `number` read on the forge and checked (`stage_audit_filing.refusal`, TD-3038): `(why
+    the end is refused or None, the head it read)`. Each file is read at that head; a `#<n>` cause against the run's
+    range, `read_from` to its base, in the home's checkout."""
+    from shiftlead import stage_audit_filing as sf
+
+    ledger_dir = Records.of(root).ledger
+    pr = facts.pull_request(None, number)
+    got = None
+    if pr is not None:
+        added = sf.added_entries(pr.files, ledger_dir, lambda f: facts.text_at(f, pr.base) is not None)
+        got = sf.Filing(pr.number, pr.state, pr.head, pr.fork, added)
+    head = got.head if got is not None else ""
+    texts: dict[str, str | None] = {}
+
+    def at(path: str) -> str | None:
+        if path not in texts:
+            texts[path] = facts.text_at(path, head)
+        return texts[path]
+
+    def merged() -> set[int] | None:
+        start, base = run.get("read_from"), run.get("base")
+        if not start or not base:
+            return None
+        try:
+            cp = subprocess.run(
+                ["git", "-C", root, "log", "--first-parent", "--format=%s", f"{start}..{base}"],
+                capture_output=True,
+                text=True,
+                timeout=GIT_TIMEOUT,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return sf.merged_in(cp.stdout.splitlines()) if cp.returncode == 0 else None
+
+    why = sf.refusal(named, got, number, cap, lambda tid: at(f"{ledger_dir}/{tid}.md"), at, merged)
+    return why, head
 
 
 def _call(
@@ -688,6 +746,7 @@ def _call(
     findings: int | None,
     blocking: int | None,
     leased: bool = False,
+    filing: int | None = None,
 ) -> dict:
     from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
 
@@ -703,7 +762,14 @@ def _call(
             given=lambda: _given(Path(root)),
             line=lambda text: _home_line(Path(root), text),
             leased=leased,
+            filing=filing,
+            cap=lambda owner, key: _audit_cap(store, owner, key),
+            check_filing=lambda named, n, run, cap: _check_filing(
+                ForgeFacts(directory) if seen is None else NodeFacts(root, seen), root, named, n, run, cap
+            ),
         )
+    if filing is not None:
+        return {"refused": "`--filing` is an audit's, ended with `findings-filed`"}
     text = store.flow(team) if team else None
     if text is None:
         return {"refused": f"team {team} has no flow on the state branch"}

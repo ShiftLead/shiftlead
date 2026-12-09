@@ -226,10 +226,11 @@ class StageMixin:
         caller: Any = None,
         findings: int | None = None,
         blocking: int | None = None,
+        filing: int | None = None,
     ) -> dict[str, Any]:
-        """`ao stage end <outcome> [--reason] [--findings <n> [--blocking <m>]]`: only the session itself may end its
-        stage, and the entry is the one it holds. The body checks the outcome's fact, and a review's counts, and writes
-        the move; a refusal changes nothing."""
+        """`ao stage end <outcome> [--reason] [--findings <n> [--blocking <m>]] [--filing <n>]`: only the session
+        itself may end its stage, and the entry is the one it holds. The body checks the outcome's fact, a review's
+        counts and an audit's filing pull request, and writes the move; a refusal changes nothing."""
         s = self._find(id)  # type: ignore[attr-defined]
         if not self._is_self(s, caller):  # type: ignore[attr-defined]
             raise RpcError("this entry is not yours: a stage is ended by the session that holds it")
@@ -253,6 +254,7 @@ class StageMixin:
             findings=findings,
             blocking=blocking,
             leased=own_lease(s, tid),
+            **({"filing": filing} if filing is not None else {}),
         )
         # on its origin's own thread, so ends waiting for one repo's lock hold no thread a create or another repo needs
         got = await asyncio.get_running_loop().run_in_executor(pool, body)

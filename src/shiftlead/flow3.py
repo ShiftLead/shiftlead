@@ -37,7 +37,7 @@ CAN_MERGE = ("work-pushed", "ship")
 WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
 STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
-AUDIT_KEYS = ("name", "model", "every", "touching", "prompts", "brief", "also")
+AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "prompts", "brief", "also")
 # whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
 PROMPTS = ("skip", "ask", "all")
 TAKES = ("design-first", "other", "any")
@@ -235,6 +235,8 @@ def _audits(
                 bad.append(f"{name}: `touching:` stands only beside a count of merged pull requests (rule 10)")
             elif why := audit_globs.problem(a["touching"]):
                 bad.append(f"{name}: `touching:` {why} (rule 10)")
+        if "batch" in a and (why := _batch_problem(a["batch"])) is not None:
+            bad.append(f"{name}: `batch:` {why} (rule 10)")
         if not a.get("brief"):
             bad.append(
                 f"{name}: an audit needs a `brief:`: docs, tests, code, or a brief of the person's own (rule 10)"
@@ -245,6 +247,25 @@ def _audits(
             bad.append(f"{name}: the name is already used, or is a reserved word (rule 7)")
         audits[key_of(name)] = name
     return audits
+
+
+def _batch_problem(raw: Any) -> str | None:
+    """Why an audit's `batch:` is not `{by: cause, max: <n>}` with `n` from 1 (rule 10, TD-3038), or None."""
+    if not isinstance(raw, Mapping) or set(raw) != {"by", "max"}:
+        return "is `{by: cause, max: <n>}`"
+    if raw.get("by") != "cause":
+        return f"batches `by: cause`, not {raw.get('by')!r}"
+    n = raw.get("max")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        return f"`max` is a whole number from 1, not {n!r}"
+    return None
+
+
+def batch_of(audit: Mapping[str, Any]) -> int | None:
+    """An audit's `batch:` cap, the most findings one entry holds (§4.9c *Findings that share a cause share an
+    entry*, TD-3038), or None where the audit has no `batch:` or one the check refuses."""
+    raw = audit.get("batch")
+    return int(raw["max"]) if raw is not None and _batch_problem(raw) is None else None
 
 
 def _prompts_problem(raw: Mapping[str, Any]) -> str | None:

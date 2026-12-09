@@ -59,7 +59,7 @@ def test_a_run_starts_in_the_auditor_role_on_the_audits_model_its_lane_its_lease
 
 def test_the_outcomes_are_an_audits_and_it_fixes_nothing(world):
     p = made(world, "Tests audit", base="c" * 40).launch.prompt
-    for o in ("- `findings-filed`:", "- `nothing-found`:", "- `other`:"):
+    for o in ("- `findings-filed --filing <n>`:", "- `nothing-found`:", "- `other`:"):
         assert o in p
     assert "`work-pushed`" not in p and "`ship`" not in p
     assert "fix nothing" in p and "every 20 merged-pull-requests" in p and "c" * 12 in p
@@ -81,3 +81,14 @@ def test_an_audit_is_told_once_which_of_the_persons_and_the_repos_rules_wins(wor
     """§4.9c *The person's own rules under a flow* (TD-2220)."""
     person = with_person(monkeypatch, world[2])
     assert_told_which_wins(made(world).launch.prompt, person)
+
+
+def test_a_batched_audit_groups_by_cause_and_ends_with_its_filing_pull_request(world):
+    """§4.9c *Findings that share a cause share an entry* (TD-3038): `design-wise` batches by cause, at most 5."""
+    p = made(world, base="c" * 40).launch.prompt
+    assert "group the findings by cause, at most 5 an entry" in p and "- `findings-filed --filing <n>`:" in p
+    assert "file each problem you find as an entry of its own (its id" not in p
+    doc = wise()
+    del doc["audits"][0]["batch"]
+    plain = made(world, doc=doc, base="c" * 40).launch.prompt
+    assert "file each problem you find as an entry of its own (its id" in plain and "--filing" not in plain

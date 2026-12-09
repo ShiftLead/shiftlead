@@ -215,8 +215,9 @@ def test_the_call_routes_an_audit_reference_to_the_audit_end(monkeypatch, tmp_pa
         def flow(self, team):
             return "format: 3\nname: t\nstages: []\n"
 
-    def fake_end_audit(store, ref, caller, outcome, reason, *, team, given, line, leased=False):
+    def fake_end_audit(store, ref, caller, outcome, reason, *, team, given, line, leased=False, **more):
         seen.update(ref=ref, caller=caller, outcome=outcome, team=team, given=callable(given), line=callable(line))
+        seen["more"] = (more["filing"], more["cap"]("core", "docs"), callable(more["check_filing"]))
         return {"entry": ref, "outcome": outcome, "went": "done", "repeat": False}
 
     monkeypatch.setattr(stage_end, "StageStore", FakeStore)
@@ -231,7 +232,9 @@ def test_the_call_routes_an_audit_reference_to_the_audit_end(monkeypatch, tmp_pa
         reason="looked",
     )
     assert got["went"] == "done"
+    more = seen.pop("more")
     assert seen == {"ref": REF, "caller": ME, "outcome": "nothing-found", "team": "core", "given": True, "line": True}
+    assert more == (None, None, True)  # `--filing` passed on, and the flow's audit has no `batch:` (TD-3038)
 
 
 def test_the_homes_given_ids_are_read_by_the_repos_origin(monkeypatch, tmp_path):

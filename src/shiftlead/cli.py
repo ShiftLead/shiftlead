@@ -1088,9 +1088,9 @@ def cmd_flow_check(args: argparse.Namespace) -> int:
 
 
 def cmd_stage_end(args: argparse.Namespace) -> int:
-    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]]` (design §4.7, §4.9c, TD-2050,
-    TD-2159): a call to the home, which checks the outcome's fact and a review's counts. A refusal or an unreachable
-    home is exit 1, and the session carries on or tries again."""
+    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]] [--filing <n>]` (design §4.7, §4.9c,
+    TD-2050, TD-2159, TD-3038): a call to the home, which checks the outcome's fact, a review's counts and an audit's
+    filing pull request. A refusal or an unreachable home is exit 1, and the session carries on or tries again."""
     sid = _own_session(args)
     if sid is None:
         return 2
@@ -1101,6 +1101,7 @@ def cmd_stage_end(args: argparse.Namespace) -> int:
         reason=args.reason or "",
         findings=args.findings,
         blocking=args.blocking,
+        **({"filing": args.filing} if getattr(args, "filing", None) is not None else {}),
     )
     again = f" ({got.get('said') or 'already taken'})" if got.get("repeat") else ""
     return emit(args, got, lambda: print(f"{got['entry']}: {got['outcome']} → {got['went']}{again}"))
@@ -6966,6 +6967,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--blocking",
         type=int,
         help="of those, the ones you would not ship with: at least 1 with changes-wanted, 0 with ship",
+    )
+    q.add_argument(
+        "--filing",
+        type=int,
+        help="an audit's filing pull request under batch:, with findings-filed and the entries it adds",
     )
     q.set_defaults(fn=cmd_stage_end)
     q = ssub.add_parser("show", help="print an entry's stage record")

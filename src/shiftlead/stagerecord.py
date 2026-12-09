@@ -694,6 +694,17 @@ class StageStore:
         path = f"audits/{self._named('team', team)}/{self._named('audit', name)}.json"
         return self._json(self.tip(), path)
 
+    def audits(self) -> dict[tuple[str, str], dict[str, Any]]:
+        """Every audit's run record on the branch, by `(team, audit)` (TD-3038: the filings the gate still holds)."""
+        tip = self.tip()
+        out: dict[tuple[str, str], dict[str, Any]] = {}
+        paths = [p for p in self._list(tip, "audits") if p.count("/") == 2 and p.endswith(".json")]
+        for path, slot in self._load(tip, paths).items():
+            if (got := self._json(tip, path, slot)) is not None:
+                _, team, name = path.split("/")
+                out[(team, name.removesuffix(".json"))] = got
+        return out
+
     def audit_versions(self, team: str, name: str, limit: int = 200) -> Iterator[dict[str, Any]]:
         """The audit's run record as each commit of the state branch's history wrote it, newest first, at most `limit`
         commits back: what a record kept before `read_from` was is given one from (§4.9c, TD-3037). A version that is

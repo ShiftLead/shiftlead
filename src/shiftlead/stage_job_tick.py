@@ -25,7 +25,7 @@ from typing import Any
 from sessionorc import board, builtinstore, workorders
 from sessionorc import settings as settings_mod
 from shiftlead import org as orgmod
-from shiftlead import stage_job, stage_job_merge, stage_job_pass, stage_job_start, stage_pass, stage_start
+from shiftlead import stage_audit, stage_job, stage_job_merge, stage_job_pass, stage_job_start, stage_pass, stage_start
 from shiftlead.stage_fetch import SessionsRead, held_read
 from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_pass import JobFacts, JobStep
@@ -236,6 +236,8 @@ def run(
         with store.reading():  # the entries and the jobs over one tip (§4.9c *The records are read once*)
             records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
             jobs = {k: r for k, r in store.jobs().items() if isinstance(r, Mapping)}
+            # an audit's filing pull request the home is still to merge by the gate is skipped until the gate ends
+            filings = {n for a in store.audits().values() if (n := stage_audit.filing_merging(a)) is not None}
     except (StateError, ValueError):
         log.exception("the stage records could not be read for the jobs' triggers")
         return dict.fromkeys(stage_job.SEATS)
@@ -245,7 +247,7 @@ def run(
     work = stage_job.entries_work(pickable, records, rows, held=held or ())
     objects = {
         "board-answers": stage_job.board_objects(orders, records),
-        "unheld-pull-requests": stage_job.pr_objects(pr_orders, records, jobs, work=work),
+        "unheld-pull-requests": stage_job.pr_objects(pr_orders, records, jobs, work=work | filings),
     }
     if held is None:
         objects["unheld-pull-requests"] = {}  # a node not read may hold any pull request: none is nobody's this pass
