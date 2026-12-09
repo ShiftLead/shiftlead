@@ -438,7 +438,7 @@ def test_the_seats_reading_is_drawn_above_the_answers_and_its_handed_ask_reads_a
 @pytest.mark.unit
 def test_send_to_reviewer_passes_the_senders_teams_techlead_seat(tmp_path, monkeypatch):
     """The press posts the look and its team; the page reads that team's techlead seat from the
-    definitions (the host agent reads no `org.yml`) and calls `inbox_hand` with it — "" where the
+    definitions (the RPC, `sessionorc`'s own code, reads no `org.yml`) and calls `inbox_hand` with it — "" where the
     team has none, so the agent's refusal is the toast."""
     from types import SimpleNamespace
 

@@ -363,8 +363,8 @@ async def test_a_held_tech_leads_closed_record_is_capped_at_its_close_plus_a_day
 
 
 async def test_a_repos_sweeper_stays_while_defined_and_the_director_whatever_org_yml_says(home) -> None:
-    """The host agent reads no `org.yml`: an org with no `director:` leaves the director's record held (§4.4, TD-3025's
-    departure), which keeps a record longer and never loses one."""
+    """`sessionorc`'s own code reads no `org.yml`: an org with no `director:` leaves the director's record held
+    (§4.4, TD-3025's departure), which keeps a record longer and never loses one."""
     cut_over(home, {"t": {"repo": "r"}})
     Path(os.environ["SHIFTLEAD_HOME"], "org.yml").write_text("teams: {}\n")
     sw = record(home, "sweeper-r", at=NOW - timedelta(hours=3), ended={"how": "gone"}, builtin="sweeper", repo="/x/r")

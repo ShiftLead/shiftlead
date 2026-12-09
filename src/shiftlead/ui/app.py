@@ -634,8 +634,9 @@ def road_refusal(org: orgmod.Org, root: str, road: str, host: str) -> str:
     **Have a session do it** on an `act` line of that checkout's board (§4.5 screen 12 *Three verbs: Have a
     session do it*, TD-1624): the same read with `free-pick`, so nobody would take the work — one function for
     the button's draw and its stale press's 409, so they never disagree. A team that has never run reads as
-    any other. The home reads no `org.yml`, so the page says it. After the cut-over no team or lane is read, so no
-    road is refused for lack of one: a decided line is a job's, and rule 13 reports one nobody holds (§4.9e)."""
+    any other. The RPC, `sessionorc`'s own code, reads no `org.yml`, so the page says it. After the cut-over no
+    team or lane is read, so no road is refused for lack of one: a decided line is a job's, and rule 13 reports one
+    nobody holds (§4.9e)."""
     if teamstore.first_shape_off():
         return ""
     want = Path(root).expanduser().resolve()
@@ -7097,7 +7098,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if action == "hand_look":
             # design §4.5a **Send to reviewer** (§4.10 *A look*, TD-292 slice 4b): one press, no
             # dialog — `inbox_hand {msg, seat}`, the seat being the sender's team's techlead as this
-            # page reads it from `org.yml`, since the host agent reads none. No seat is passed as
+            # page reads it from `org.yml`, since the RPC, `sessionorc`'s own code, reads none. No seat is passed as
             # "", and the agent's refusal says so in its own words, as it does a look already answered
             ref, team = str(body.get("msg") or "").strip(), str(body.get("team") or "").strip()
             if not ref:

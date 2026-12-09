@@ -1319,7 +1319,7 @@ class Session:
     # privileged.
     controllers: list[str] = field(default_factory=list)
     # Badges (design §4.9): the team and project a session was started under, two plain strings
-    # the clients set from `org.yml` — the agent never reads that file, and nothing here keys on
+    # the clients set from `org.yml` — `sessionorc` never reads that file, and nothing here keys on
     # either (§9 invariant 9); the Sessions page derives its groups from the badge and `controllers`.
     team: str = ""
     project: str = ""

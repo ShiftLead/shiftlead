@@ -1,7 +1,7 @@
 """Rule 8's and rule 9's readings (design §6 *Work for a team that wound down*, TD-227; *Finished
 is the home's reading*, TD-241): whether a team wound down and whether a live one has finished,
 each read once for the team card and for the home's tick alike, and what its members' lanes
-gained since. Adapter-neutral and definition-free: the home reads no org file, so a seat is the
+gained since. Adapter-neutral and definition-free: `sessionorc` reads no org file, so a seat is the
 record's `seat` field here and the definition's name on the card, and a test holds the two equal."""
 
 from __future__ import annotations

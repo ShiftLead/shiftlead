@@ -1,7 +1,7 @@
 """TD-2068, design §4.9e *The launch on a login*, §4.9d *How each one runs*: after the cut-over the director takes its
 `model:` and ordered `logins:` from `org.yml`'s `director:`. The home writes them on the director's held record as its
-`seat_model` and `login_list` (the host agent reads no `org.yml`), and rule 3's fill launches it on the first usable
-login of that list offering the model, passing over a login that leaves its prompts on."""
+`seat_model` and `login_list` (`sessionorc`'s own code reads no `org.yml`), and rule 3's fill launches it on the
+first usable login of that list offering the model, passing over a login that leaves its prompts on."""
 
 from __future__ import annotations
 

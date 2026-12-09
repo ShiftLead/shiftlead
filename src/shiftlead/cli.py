@@ -3111,9 +3111,9 @@ def cmd_schedule(args: argparse.Namespace) -> int:
     <tool>:<name>`, none meaning its first) / `ao schedule <team> off`
     (design §4.7, §6 *Schedule*, §5 `teams.<team>.schedule`, TD-133): every team's rule and when it next
     fires, or set or clear one through `set_settings` — a person's own, refused to a session as `ao gate`
-    is. The team is checked here against the org's definitions (the agent reads none); the window
-    against the profile's reading at the agent, as `ao gate`'s labels are. The listing is the `settings`
-    read's, a person's own as it is."""
+    is. The team is checked here against the org's definitions (`set_settings`, `sessionorc`'s own code, reads
+    none); the window against the profile's reading at the agent, as `ao gate`'s labels are. The listing is the
+    `settings` read's, a person's own as it is."""
     if not args.name:
         got = call_sync("settings")
         teams = got.get("teams") or {}

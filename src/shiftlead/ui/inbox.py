@@ -2255,7 +2255,7 @@ def look_review(e: dict[str, Any], seat: str, seat_name: str, handed: Mapping[st
     carries it — the row reads *with <seat> since <time>* from that entry in `handed` (by id, the
     holder's own copy the person's read lists), *a reviewer* where the read no longer lists it;
     otherwise the button is drawn when the sender's team has a techlead seat, `seat` being the id it
-    takes as the page reads it from `org.yml` (the host agent reads none) and `seat_name` its name.
+    takes as the page reads it from `org.yml` (the RPC, `sessionorc`'s own code, reads none) and `seat_name` its name.
     Any other entry is left as it is."""
     if not e.get("shots") or e.get("kind") != "ask" or not _entry_open(e):
         return
