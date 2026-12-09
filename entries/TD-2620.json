@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2620",
+ "holder": null,
  "branch": "build-td-2620",
  "pr": 5697,
  "entered_at": "2026-12-09T18:32:19Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "fef9f4e8fafaacc7683aeda7b1b8c77fce2c88ad",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "fef9f4e8fafaacc7683aeda7b1b8c77fce2c88ad",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -194,6 +199,35 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:32:19Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at fef9f4e8. The re-seed step now reads whole and is borne out: the canvas artifact is one index.html at version 1788619388-c697 whose own README comment names the files record in the appifact-doc script block (one .dc.html per artboard plus canvas.json); read_artifact / publish_version / base_version are the connector's names and its guide (intent design) points to the account's Design type; gen.py writes canvas.json. Docs only: no behaviour, control, UI or held path changes; the entry is archived by the helper. One finding, not blocking: 'with that slug' has no antecedent in the paragraph (the slug is the id in the URL above); say 'the artifact's slug (the id in the address above)' if the text is touched again.",
+   "by": "ao-shiftlead-protected-read-td-2620",
+   "to": "merge",
+   "head": "fef9f4e8fafaacc7683aeda7b1b8c77fce2c88ad",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2620",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:33:02Z",
+    "ended": "2026-12-09T18:33:42Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:33:42Z"
   }
  ],
  "intent": null,
@@ -228,5 +262,10 @@
   "ao-shiftlead-protected-read-td-2620": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "fef9f4e8fafaacc7683aeda7b1b8c77fce2c88ad",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
