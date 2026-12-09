@@ -1,6 +1,6 @@
-"""TD-2507, TD-3071: an event loop that misses its beat has every thread's stack written once, by a thread of the
-watch's own under the interpreter's lock; nothing is written for one that keeps it or once it has ended, and nothing
-in `src/` arms the C library's timer."""
+"""TD-2507, TD-3071, TD-2634: an event loop that misses its beat has every thread's stack written once, by a thread of
+the watch's own under the interpreter's lock; nothing is written for one that keeps it or once it has ended, nothing
+in `src/` arms the C library's timer, and the host agent and the web UI each serve watched."""
 
 from __future__ import annotations
 
@@ -124,3 +124,35 @@ def test_nothing_in_src_arms_the_c_librarys_timer():
     """TD-3071: `faulthandler.dump_traceback_later` wrote the stacks from outside the interpreter and crashed the UI."""
     hits = [str(p) for p in SRC.rglob("*.py") if "dump_traceback_later(" in p.read_text()]
     assert hits == []
+
+
+def test_the_agents_service_serves_watched(watches, monkeypatch):
+    """TD-2634: `agent.main(["serve"])` serves with its loop watched; taking the watch out fails here."""
+    from sessionorc import agent
+
+    monkeypatch.setattr(stall.sys, "setswitchinterval", lambda _s: None)  # `gil.share` leaves this interpreter
+    seen: list[bool] = []
+
+    async def serve(_agent, sock=None):
+        seen.append(len(watches) == 1 and watches[0].alive)
+
+    monkeypatch.setattr(agent, "serve_until_signal", serve)
+    assert agent.main(["serve"]) == 0
+    assert seen == [True], "the agent's loop is watched while it serves"
+    assert not watches[0].alive, "and the watch ends with it"
+
+
+def test_the_uis_service_serves_watched(watches, monkeypatch):
+    """TD-2634: the web UI's `main` serves with its loop watched; taking the watch out fails here."""
+    from shiftlead.ui import app, listener
+
+    monkeypatch.setattr(stall.sys, "setswitchinterval", lambda _s: None)  # `gil.share` leaves this interpreter
+    seen: list[bool] = []
+
+    async def serve(*_a, **_k):
+        seen.append(len(watches) == 1 and watches[0].alive)
+
+    monkeypatch.setattr(listener, "serve", serve)
+    assert app.main([]) == 0
+    assert seen == [True], "the UI's loop is watched while it serves"
+    assert not watches[0].alive, "and the watch ends with it"
