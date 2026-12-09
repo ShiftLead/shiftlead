@@ -2,17 +2,18 @@
  "id": "TD-2129",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2129",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2129",
  "pr": 5585,
- "entered_at": "2026-12-09T04:53:53Z",
+ "entered_at": "2026-12-09T04:57:02Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "7d60b4e882bfd4ae108667a083a9aaca175f2fc8",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "7d60b4e882bfd4ae108667a083a9aaca175f2fc8",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +97,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T04:53:53Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 7d60b4e882bfd4ae108667a083a9aaca175f2fc8. SHIP. The PR only moves docs/ledger/TD-2129.md to the archive. Checked: every entry naming it in Part of (TD-2145, 2146, 2147, 2148, 3002) is archived on origin/main; #5564 is merged and in the head's base; the design (#4475, \u00a74.6 Where a session's working files go) is merged; Done when is met by the parts' Logs (TD-2148's look found no session file outside the supported places, TD-2147 and TD-3002 removed the leftovers by Paul's answers, ~/ao-shots/pwlib is still there); the 2026-12-09 date is the helper's UTC day; precheck is green and the PR merges cleanly. One finding, not blocking: the Resolved line names only PR #5564 and the design section, where \u00a74.9c 'A design entry archives with its last build' asks for a line naming each build and the PR that merged it; the archive Log line names the builds (TD-2145 to TD-2148, TD-3002) but not their PRs, which each part's own entry carries.",
+   "by": "ao-shiftlead-second-read-td-2129",
+   "to": "fact-check",
+   "head": "7d60b4e882bfd4ae108667a083a9aaca175f2fc8",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2129",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T04:55:36Z",
+    "ended": "2026-12-09T04:57:02Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 213496,
+      "cache_write": 55091,
+      "input": 8,
+      "output": 2748,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2927
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T04:57:02Z"
   }
  ],
  "intent": null,
