@@ -3497,3 +3497,19 @@ def test_the_repos_design_stage_rules_leave_rounds_and_the_merge_to_the_flow():
     for number, name in cited:
         (section,) = (root / "docs/design").glob(f"{number}-*.md")
         assert f"**{name}" in section.read_text(encoding="utf-8"), (number, name)
+
+
+def test_the_skills_worked_loop_starts_a_worker_it_may_drive():
+    """TD-2829: *Shape of a worked loop* in `ao --skill` starts a worker, then sends to it and closes it. A record
+    made without `--unattended` is interactive, out of every session's reach (design §9 invariant 5), so the
+    example's own `ao send` and `ao close` would be refused. Its `ao new` line, parsed as `ao` parses it, asks for an
+    unattended record."""
+    import shlex
+
+    skill = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "skill.md").read_text()
+    block = skill.split("## Shape of a worked loop", 1)[1].split("```sh", 1)[1].split("```", 1)[0]
+    new = re.search(r"\$\((ao new [^|)]*)", block)
+    assert new, block
+    args = cli.build_parser().parse_args(shlex.split(new.group(1))[1:])
+    assert args.cmd == "new" and args.unattended
+    assert 'ao send "$ID"' in block and 'ao close "$ID"' in block

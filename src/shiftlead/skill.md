@@ -122,7 +122,7 @@ state to change before concluding anything.
 ## Shape of a worked loop
 
 ```sh
-ID=$(ao new worker -d "$REPO" --worktree worker --json | jq -r .id)
+ID=$(ao new worker -d "$REPO" --worktree worker --unattended --json | jq -r .id)
 ao send "$ID" --wait --timeout 1800 --json < brief.md | jq -r .state   # idle | needs-you | …
 ao status --json | jq '.[] | select(.state == "needs-you") | {id, pending}'
 ao close "$ID" --json
