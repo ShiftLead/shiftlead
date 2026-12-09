@@ -2,17 +2,18 @@
  "id": "TD-2482",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2482",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2482",
  "pr": 5687,
- "entered_at": "2026-12-09T17:26:51Z",
+ "entered_at": "2026-12-09T17:28:20Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "c9f5398d516541a9f32cf002a9390d68751c6932",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "c9f5398d516541a9f32cf002a9390d68751c6932",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -215,6 +221,35 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T17:26:51Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at c9f5398d5. The diff is one file, TD-2482 moved to the archive by ledger.py archive: Status Resolved 2026-12-09, Fix replaced by Resolved, one Log line. Its claims hold: #5052 (design) and #5226 (TD-2499's build) are merged; \u00a74.4 The kinds (precheck-fail) says how a PR's failing tests are read from the status description and no design sentence waits on agent-cadence#TD-227; witness.description_tests exists and precheck_fails calls it; TD-2499 is archived Resolved, Part of TD-2482; no open board item names the entry; cadence/precheck is green on the head. One finding, not blocking: the Resolved line reads '(PR #5052) \u2014 \u2026 src/sessionorc/witness.py description_tests', but #5052 is the design alone and description_tests landed in #5226; the Log line beside it names both correctly.",
+   "by": "ao-shiftlead-second-read-td-2482",
+   "to": "fact-check",
+   "head": "c9f5398d516541a9f32cf002a9390d68751c6932",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2482",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T17:27:37Z",
+    "ended": "2026-12-09T17:28:20Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T17:28:20Z"
   }
  ],
  "intent": null,
