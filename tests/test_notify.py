@@ -227,10 +227,13 @@ async def test_not_told_when_answered_inside_the_hold_snoozed_off_or_a_backlog(a
         s.state, s.since, s.pending = "needs-you", _z(old), Pending(kind="question", text="q")
         await _pass(agent, t1 + timedelta(seconds=70))
         assert sent == []
+        # the backlog row ends at the home, so the node step's row is a new one the home would tell
+        s.state, s.pending = "idle", None
+        await _pass(agent, t1 + timedelta(seconds=71))
         # and on a node nothing is sent at all
         agent.mode = "node"
         t2 = t1 + timedelta(seconds=200)
-        s.state, s.since = "needs-you", _z(t2)
+        s.state, s.since, s.pending = "needs-you", _z(t2), Pending(kind="question", text="q")
         await _pass(agent, t2 + timedelta(seconds=61))
         assert sent == []
     finally:
