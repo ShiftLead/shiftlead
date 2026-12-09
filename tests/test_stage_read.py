@@ -708,11 +708,11 @@ def test_an_ended_start_that_never_took_is_lost_and_never_took():
 
 
 async def _asked(
-    agent, tmp_path, how: str, about: str = "TD-7", tag: str = ""
+    agent, tmp_path, how: str, about: str = "TD-7", tag: str = "", swept: timedelta = timedelta(seconds=61)
 ) -> tuple[list[MailEntry], datetime | None]:
     """The asker's outbox once its question about `about` was asked and, unless `how` is `open`, closed: `lapse` (a
     `steer` past its bound), `expire` (an `ask` to a session past its bound), `answer` (the person's reply). With the
-    instant it closed, as the product wrote it."""
+    instant it closed, as the product wrote it. A lapse or an expiry is swept `swept` after now."""
     async with LocalClient() as person:
 
         async def mk(n: str) -> str:
@@ -731,7 +731,7 @@ async def _asked(
                 q = await c.call("msg", to="person", text="which?", kind="ask", about=about)
         mid = q["entry"]["id"]
         if how in ("lapse", "expire"):
-            await agent._sweep_mail(datetime.now(UTC) + timedelta(seconds=61))
+            await agent._sweep_mail(datetime.now(UTC) + swept)
         elif how == "answer":
             await person.call("msg", text="yours", kind="reply", reply_to=mid)
         (e,) = [e for e in agent.sessions[asker].outbox if e.id == mid]
@@ -807,6 +807,23 @@ async def test_a_live_holder_is_not_silent_for_two_hours_after_its_own_question_
     # about another reference, the 12 hours since its last turn read silent at once
     other, at = await _asked(agent, tmp_path, "lapse", about="TD-8", tag="2")
     assert _holder(other, claimed=at - timedelta(hours=1), last=at - timedelta(hours=12), now=at).silent
+
+
+@pytest.mark.integration
+async def test_with_two_closed_questions_the_lease_and_the_idle_time_run_from_the_newer_close(agent, tmp_path):
+    """Two of its own questions about the entry closed 13 hours apart, the older first in the outbox (TD-2997): the
+    newer close counts, so an hour after it the holder is neither lapsed nor silent. Read from the older, its lease
+    would have lapsed an hour before and its idle time would be 14 hours."""
+    older, first = await _asked(agent, tmp_path, "lapse")
+    newer, second = await _asked(agent, tmp_path, "lapse", tag="2", swept=timedelta(hours=13))
+    assert second - first > timedelta(hours=12)
+    outbox = older + newer
+    h = _holder(
+        outbox, claimed=second - timedelta(hours=14), last=second - timedelta(hours=13), now=second + timedelta(hours=1)
+    )
+    assert not h.lease_lapsed and not h.lost and not h.silent and h.idle_for == timedelta(hours=1)
+    # its lease runs a whole lease from the newer close, and no further
+    assert _holder(outbox, claimed=first, last=first, now=second + timedelta(hours=12)).lease_lapsed
 
 
 # -- a holder the machine ended (§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819) --
