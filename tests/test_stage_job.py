@@ -12,6 +12,7 @@ from shiftlead.stage_job import (
     JobAct,
     JobReading,
     PrObject,
+    _offer_again,
     board_objects,
     choose,
     cleared,
@@ -475,6 +476,18 @@ def test_a_killed_row_of_either_case_counts_and_only_from_entered_at() -> None:
     later = held(entered_at="2026-11-25T03:00:00Z", history=[{**row, "reason": "killed"}])
     assert not killed_spent(later)
     assert counted(choose(later, JobReading(holder=KILLED, **GO))) == ("offer-again", "killed", False)
+
+
+@pytest.mark.parametrize(("stage", "at", "pre"), [(None, True, ""), ("review", False, "review-")])
+def test_a_killed_job_holder_that_is_held_is_no_free_offer(stage: str | None, at: bool, pre: str) -> None:
+    """A suspended or moving holder (`held`) is not `lost`: never offered again free (TD-3069); called directly,
+    since `choose` never reaches the guard for one."""
+    killed_held = Holder(ended=True, killed=True, held=True)
+    s = JobReading(holder=killed_held, at_job_stage=at, **GO)
+    assert choose(held(stage=stage), s) is None
+    act = _offer_again(held(stage=stage), killed_held, s)
+    assert counted(act) != ("offer-again", f"{pre}killed", False)
+    assert counted(act) == ("offer-again", f"{pre}never-took", True)
 
 
 def test_a_killed_job_waits_while_another_job_session_of_the_seat_is_live() -> None:

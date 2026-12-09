@@ -7,7 +7,15 @@ from typing import Any
 
 import pytest
 
-from shiftlead.stage_acts import NEVER_TOOK_AFTER, SILENT_AFTER, Holder, Reading, choose, closed_expired
+from shiftlead.stage_acts import (
+    NEVER_TOOK_AFTER,
+    SILENT_AFTER,
+    Holder,
+    Reading,
+    _offer_again,
+    choose,
+    closed_expired,
+)
 from shiftlead.stage_work import EntryWork
 from shiftlead.stagerecord import OTHER, answer_move, new_record
 
@@ -385,6 +393,16 @@ def test_a_kill_free_case_waits_for_the_team_and_a_stop_comes_first() -> None:
     assert choose(held(), Reading(holder=KILLED)) is None
     stopped = Holder(ended=True, killed=True, stopped=True)  # holder_on never reads both; a Stop wins
     assert counted(choose(held(), Reading(holder=stopped, **GO))) == ("offer-again", "stopped", False)
+
+
+def test_a_killed_holder_that_is_held_is_no_free_offer() -> None:
+    """A suspended or moving record (`held`) is not `lost`: it waits with its entry, never offered again free (TD-3069).
+    `choose` never reaches the guard for one (its gate returns None first), so `_offer_again` is called directly."""
+    killed_held = Holder(ended=True, killed=True, held=True)
+    assert choose(held(), Reading(holder=killed_held, **GO)) is None
+    act = _offer_again(held(), killed_held, Reading(holder=killed_held, **GO))
+    assert counted(act) != ("offer-again", "killed", False)
+    assert counted(act) == ("offer-again", "never-took", True)
 
 
 def test_a_kill_spends_no_never_took_and_a_never_took_spends_no_kill() -> None:
