@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-1580",
+ "holder": null,
  "branch": "design-td-1580",
  "pr": 5686,
  "entered_at": "2026-12-09T17:21:05Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "a3d47a4b2fda67cb44e1c7cc422a31da847896a2",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "a3d47a4b2fda67cb44e1c7cc422a31da847896a2",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -186,6 +191,35 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T17:21:05Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at a3d47a4b2. Tally arithmetic is consistent (35+4+8+419=466; 345+42+12+8+12=419; 3+52=55; 466-8=458 asks); the two failed ratios (52/55 misses, 419/458 none) and the passing false-PR ratio match \u00a74.9b's thresholds; design, history, synopsis and ledger archive agree, and no control, behaviour or primer change. One nit: the design's closing sentence carries a dated parenthesis '(2026-12-09)' where the date belongs only in history.",
+   "by": "ao-shiftlead-fact-check-td-1580",
+   "to": "merge",
+   "head": "a3d47a4b2fda67cb44e1c7cc422a31da847896a2",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-1580",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T17:21:29Z",
+    "ended": "2026-12-09T17:21:57Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T17:21:57Z"
   }
  ],
  "intent": null,
@@ -209,5 +243,10 @@
   "ao-shiftlead-fact-check-td-1580": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a3d47a4b2fda67cb44e1c7cc422a31da847896a2",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
