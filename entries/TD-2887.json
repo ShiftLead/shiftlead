@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2887",
+ "holder": null,
  "branch": "build-td-2887",
  "pr": 5668,
  "entered_at": "2026-12-09T15:40:28Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "d58e92535980b42621bc01c219671f7c1b49eb04",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d58e92535980b42621bc01c219671f7c1b49eb04",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T15:40:28Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5668 at d58e92535: ready. Read against TD-2887's Done when and design \u00a74.9 (What waits is said; A ref's time, and its lapse), \u00a74.5a (the row, the form's Room) and \u00a74.7. Checked and sound: roomwait.merge applies held, unread, settled in the design's order, ref by ref, and never replaces a repo's refs whole; a team not handed or handed stopped settles its team:/audits: refs and never a jobs: ref; since is kept while the host has a ref. renew sets kept only where held equals the repo's returned, the scope is in the covers fixed at the hand-out, and the ref has not lapsed. _stage_pass renews only repos left out for a running pass, with one save; _stage_repo merges only a pass that returned (one that raised returns before it). args[\"teams\"] is a mapping, so the stopped-team rule does fire in the live path. The notify row is keyed room_wait:<host>, begun at since, with the snooze kind listed; store.py keeps room_waits. The help line matches \u00a74.5a's help list word for word; the \u00a74.5a row carries no \"designed\"; the history is under \u00a74.9 and \u00a74.5a. Both screenshots opened and match their UI check lines. No sessionorc import of shiftlead. cadence/precheck is green on this head. The tests exercise merge, renew and standing on a clock and the agent's wiring, and would fail without the change. Two findings, neither blocking: 1. `ao disk --host <node>` (and `ao disk` run on a node) prints the node's room but never its wait. The call is routed to the node (`_act_host`), and agent_tick.py `_with_room` reads room_waits only in home mode, which a node does not hold. Plain `ao disk` at the home shows it. \u00a74.7 says ao disk prints the wait \"while the home holds sessions back there\"; the one-host form leaves it out, and no test covers it. 2. The refs' repo order: roomwait.refs_text sorts repos by name (samscrape before shiftlead), as \u00a74.9's rule says, while the design's own example in \u00a74.9, \u00a74.5a and \u00a74.7 reads \"shiftlead: \u2026; samscrape: \u2026\". The code follows the rule; the design's example is the odd one and wants a line in a later entry.",
+   "by": "ao-shiftlead-protected-read-td-2887",
+   "to": "merge",
+   "head": "d58e92535980b42621bc01c219671f7c1b49eb04",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2887",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T15:41:23Z",
+    "ended": "2026-12-09T15:44:34Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1601139,
+      "cache_write": 117570,
+      "input": 32,
+      "output": 13528,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4284
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T15:44:34Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2887": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d58e92535980b42621bc01c219671f7c1b49eb04",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
