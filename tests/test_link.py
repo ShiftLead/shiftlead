@@ -584,6 +584,7 @@ async def test_a_report_that_cannot_be_written_gives_the_link_up_instead_of_stal
     agent.sessions["ao-x-a"] = Session(
         id="ao-x-a", name="a", kind="agent", adapter="claude-code", dir="/tmp/x", host=agent.host
     )
+    agent._mark_record(agent.host, "ao-x-a")  # what its save does (TD-2603)
     await asyncio.wait_for(agent._report_home(), timeout=3)  # returns: the tick is not held for `LINK_SILENCE`
     assert "could not be written within 0.2 s" in agent._home_mux.closed_why
     agent.sessions.pop("ao-x-a")
@@ -601,11 +602,13 @@ async def test_a_report_the_node_refuses_to_write_is_not_marked_as_told(agent):
     agent.sessions["ao-x-a"] = Session(
         id="ao-x-a", name="a", kind="agent", adapter="claude-code", dir="/tmp/x", host=agent.host
     )
+    agent._mark_record(agent.host, "ao-x-a")  # what its save does (TD-2603)
     await agent._report_home()
     assert "could not be written" in agent._home_mux.closed_why  # started over, as a failed snapshot is
     assert "ao-x-a" not in agent._reported
     # the next link carries it, which is the whole point of not having marked it
     agent._home_mux = FakeMux()
+    agent._mark_links_whole()  # what the next link's snapshot does (TD-2603)
     await agent._report_home()
     assert [r["id"] for r in agent._home_mux.sent[0][1]["records"]] == ["ao-x-a"]
     agent.sessions.pop("ao-x-a")
@@ -1392,6 +1395,7 @@ async def test_the_home_pushes_each_record_its_intent_and_its_unread_count_and_n
     await agent._push_changes()
     assert mux.sent == []  # nothing before the link's snapshot
     agent._intent_sent["laptop"] = {}  # what `snapshot` does
+    agent._mark_links_whole("laptop")  # and its first intent builds them all (TD-2603)
     await agent._push_changes()
     ((method, params),) = mux.sent
     (item,) = params["records"]
@@ -1405,6 +1409,7 @@ async def test_the_home_pushes_each_record_its_intent_and_its_unread_count_and_n
     await agent._push_changes()
     assert len(mux.sent) == 1  # unchanged: nothing more
     held.run_until, held.inbox = "2026-09-18T12:00:00Z", []
+    agent._save(held)  # the save marks it for the intent (TD-2603)
     await agent._push_changes()
     assert mux.sent[1][1]["records"][0]["run_until"] == "2026-09-18T12:00:00Z"
     assert mux.sent[1][1]["records"][0]["unread"] == 0

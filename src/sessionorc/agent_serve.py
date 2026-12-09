@@ -300,8 +300,7 @@ class ServeMixin:
         TD-2588). One payload per session is serialised once; the per-subscriber comparison is a string compare."""
         self._poke_waits()
         await self._report_home()  # a node tells its home, whether or not a browser is watching
-        if self._intent_sent:
-            await self._push_intent()  # and the home tells each node what it holds of its records
+        await self._push_intent()  # and the home tells each node what it holds of its records
         # one push at a time from the reading to the last send: a push that waited on a slow subscriber would otherwise
         # send the payload it built before a later push's newer one, over it (TD-2575). The marks are taken inside it,
         # so a call whose mark another push took replies after that push has sent it.
@@ -312,6 +311,10 @@ class ServeMixin:
         """The record `sid` of `host` is built by the next push (TD-2588), from any thread."""
         with self._marks_lock:
             self._marks.add((host, sid))
+            if host == self.host:  # a node's report builds it too (TD-2603)
+                self._report_marks.add(sid)
+            else:  # and the home's intent to its node
+                self._intent_marks.setdefault(host, set()).add(sid)
 
     def _mark_saved(self, s: Session) -> None:
         """This host's store wrote `s`'s file: the next push builds it (TD-2588)."""
@@ -322,6 +325,30 @@ class ServeMixin:
         from any thread by a save of the host record or of the settings file."""
         with self._marks_lock:
             self._whole_due = True
+
+    def _mark_links_whole(self, host: str | None = None) -> None:
+        """The next report builds every record of this host, and the next intent every record of `host` (each linked
+        node's with none): the tick's push, and a link's first (TD-2603)."""
+        with self._marks_lock:
+            if host is None:
+                self._report_whole = True
+                self._intent_whole.update(self._intent_sent)
+            else:
+                self._intent_whole.add(host)
+
+    def _take_report_marks(self) -> tuple[bool, set[str]]:
+        """A node's report's marks and whole flag, taken and cleared together (TD-2603)."""
+        with self._marks_lock:
+            whole, marks = self._report_whole, self._report_marks
+            self._report_whole, self._report_marks = False, set()
+        return whole, marks
+
+    def _take_intent_marks(self) -> tuple[set[str], dict[str, set[str]]]:
+        """The home's intent's marks per node and the nodes due whole, taken and cleared together (TD-2603)."""
+        with self._marks_lock:
+            whole, marks = self._intent_whole, self._intent_marks
+            self._intent_whole, self._intent_marks = set(), {}
+        return whole, marks
 
     def _take_marks(self) -> tuple[bool, set[tuple[str, str]]]:
         """The marks and the whole flag, taken and cleared together (TD-2588)."""

@@ -228,16 +228,24 @@ class LinkMixin:
         now = time.monotonic()
         self._reported = {sid: (urgent, json.dumps(d, sort_keys=True), now) for sid, (urgent, d) in sending.items()}
         self._snapshot_sent = True
+        self._mark_links_whole()  # the link's first report builds them all: a record made while this was out (TD-2603)
 
     async def _report_home(self) -> None:
         """What changed since the home was last told (§4.4a "Snapshot, then reports"): at once when
         `state`, `pending`, `exit_code` or `pane` moved, else at most every `REPORT_EVERY` per
-        record; and the ids this node has forgotten."""
+        record; and the ids this node has forgotten. It builds the records marked since the last push alone, every
+        record at the tick's push and the link's first (design §4.4 *A push builds the records that changed*,
+        TD-2603): what a push does not carry, the tick's carries. The ids it forgot are worked out each time."""
+        whole, marked = self._take_report_marks()  # taken and dropped at each push, the link up or not
         mux = self._home_mux
         if self.mode != "node" or mux is None or not self._snapshot_sent:
             return
+        if whole:
+            building = list(self.sessions.values())
+        else:
+            building = [s for sid in sorted(marked) if (s := self.sessions.get(sid)) is not None]
         now, changed, marks = time.monotonic(), [], []
-        for s in self.sessions.values():
+        for s in building:
             urgent, payload = _urgent(s), json.dumps(s.to_dict(), sort_keys=True)
             was = self._reported.get(s.id)
             if was is None or was[0] != urgent or (was[1] != payload and now - was[2] >= REPORT_EVERY):
