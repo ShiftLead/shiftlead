@@ -578,7 +578,14 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
 from .spend import INTERACTIVE as SPEND_INTERACTIVE
 from .spend import OUTSIDE as SPEND_OUTSIDE
 from .spend import SPEND_TTL, shape_view, spend_picks, spend_view, titles_of
-from .transcript import TRANSCRIPT_TURNS, transcript_editor, transcript_paths, transcript_view
+from .transcript import (
+    TRANSCRIPT_TURNS,
+    ended_run_head,
+    ended_run_here,
+    transcript_editor,
+    transcript_paths,
+    transcript_view,
+)
 
 # -- the Inbox's board reading, kept here: the suite patches both names on the app (TD-196) --------
 
@@ -2948,28 +2955,57 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         )
 
     @app.get("/transcript/{sid}", response_class=HTMLResponse)
-    async def transcript(request: Request, sid: str, before: int | None = None, part: str = ""):
+    async def transcript(request: Request, sid: str, before: int | None = None, part: str = "", run: str = ""):
         """Screen 9, **Transcript** (design §4.5, §4.5a *Transcript*, TD-166): the record's tool
         transcript through the `transcript` RPC on the record's host — a read, gated by nobody (§9
         invariant 11), which never marks the session seen. `part=1` with `before` is *earlier
-        turns*: the twenty before the first shown, as the fragment the page puts above them."""
+        turns*: the twenty before the first shown, as the fragment the page puts above them.
+
+        **An ended run** (§4.5 screen 9, TD-2680): answered *no session* by `get`, the page asks `transcript` by the
+        id, which reads the id's newest ended run; opened with `?run=<from>` it asks with that `run` whatever `get`
+        says, and its fragment carries the same `run`. With an `ended_run` in the reply its head is the reply's."""
+        kw = {"run": run} if run else {}
         if part:
             try:
-                t = await call("transcript", id=sid, before=before, turns=TRANSCRIPT_TURNS)
+                t = await call("transcript", id=sid, before=before, turns=TRANSCRIPT_TURNS, **kw)
             except HTTPException as e:
                 return HTMLResponse(f'<p class="note">{html.escape(str(e.detail))}</p>', status_code=e.status_code)
             return templates.TemplateResponse(request, "transcript_turns.html", {"t": transcript_view(t)})
+        s: dict[str, Any] | None = None
         try:
             s = await call("get", id=sid)
         except HTTPException as e:
             if e.status_code == 503:
                 return RedirectResponse("/", status_code=303)  # the Org shows the down banner
-            raise
-        t, error = None, ""
+            if not (run or str(e.detail).startswith("no session")):
+                raise
+        t, error, got = None, "", {}
         try:
-            t = transcript_view(await call("transcript", id=sid, before=before, turns=TRANSCRIPT_TURNS))
+            got = await call("transcript", id=sid, before=before, turns=TRANSCRIPT_TURNS, **kw)
+            t = transcript_view(got)
         except HTTPException as e:  # no tool session id, no file on its host: the page says which
+            if s is None and not run:
+                raise  # no record: the RPC's own refusal, *no session <id>* where no run is kept either
             error = str(e.detail)
+        if run or isinstance(got.get("ended_run"), dict):
+            return templates.TemplateResponse(
+                request,
+                "transcript.html",
+                {
+                    "s": ended_run_head(sid, got.get("ended_run") or {"from": run}, host_name()),
+                    "ended": True,
+                    "t": t,
+                    "error": error,
+                    "editor": transcript_editor(t["path"], ended_run_here(sid, host_name())) if t else None,
+                    "paths": None,  # a turn's paths are plain text: the paths read answers only for a record (§4.6)
+                    "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "host": host_name(),
+                    "active": "Sessions",
+                    "usage": await chip_usage(call),
+                    "build_chip": await chip_build(call),
+                },
+            )
+        assert s is not None  # no record answered `get` only where an ended run is drawn above
         v = view(s)
         here = v["host"] == host_name()
         editor = transcript_editor(t["path"], here) if t else None

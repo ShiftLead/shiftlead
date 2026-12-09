@@ -221,3 +221,53 @@ def test_the_page_script_lands_the_transcript_link_with_the_delta():
     assert 'te.classList.toggle("hidden", !v.transcript_editor);' in js
     assert "te.href = v.transcript_editor.url; te.dataset.label = v.transcript_editor.label;" in js
     assert "te.dataset.folder" not in js  # the transcript is one launch (TD-689)
+
+
+ENDED = {"from": "2026-12-01T10:00:00Z", "to": "2026-12-01T12:00:00Z", "adapter": "claude-code",
+         "conversation": "c1", "dir": "/r/old-wt", "profile": "work"}  # fmt: skip
+
+
+@pytest.mark.unit
+def test_a_forgotten_id_s_page_reads_its_newest_ended_run(page):
+    """§4.5 screen 9, TD-2680: `get` answers *no session*, so the page asks `transcript` by the id; the head is the
+    reply's alone, its turns' paths plain text, and its earlier turns carry the run's `from`."""
+    from sessionorc.client import AgentError
+
+    c, calls, replies, t = page
+    replies["get"] = AgentError("no session ao-x-designer")
+    replies["transcript"] = {**t, "ended_run": ENDED, "runs": [ENDED]}
+    html = c.get("/transcript/ao-x-designer").text
+    assert ("transcript", {"id": "ao-x-designer", "before": None, "turns": 20}) in calls
+    assert '<span class="mono title">ao-x-designer</span>' in html and "ended run of" in html
+    assert "/r/old-wt" in html and "work" in html and "c1" in html and "on kmaster" in html
+    assert 'data-run="2026-12-01T10:00:00Z"' in html and "data-paths" not in html
+    assert 'class="editor btn sm link"' in html  # VS Code points at the file as before
+    assert "← Focus" not in html  # no record: no Focus to go back to
+
+
+@pytest.mark.unit
+def test_a_page_with_run_asks_by_run_whatever_get_says_and_its_fragment_too(page):
+    c, calls, replies, t = page
+    replies["transcript"] = {**t, "ended_run": ENDED, "runs": [ENDED]}
+    html = c.get("/transcript/ao-x-designer?run=2026-12-01T10:00:00Z").text
+    assert ("transcript", {"id": "ao-x-designer", "before": None, "turns": 20, "run": "2026-12-01T10:00:00Z"}) in calls
+    assert "ended run of" in html and "designer-ao-1" not in html
+    c.get("/transcript/ao-x-designer?part=1&before=4096&run=2026-12-01T10:00:00Z")
+    assert ("transcript", {"id": "ao-x-designer", "before": 4096, "turns": 20, "run": "2026-12-01T10:00:00Z"}) in calls
+
+
+@pytest.mark.unit
+def test_an_id_with_no_record_and_no_run_is_refused_as_before(page):
+    from sessionorc.client import AgentError
+
+    c, _, replies, _ = page
+    replies["get"] = AgentError("no session ao-nobody")
+    replies["transcript"] = AgentError("no session ao-nobody")
+    r = c.get("/transcript/ao-nobody")
+    assert r.status_code == 400 and "no session ao-nobody" in r.text
+
+
+@pytest.mark.unit
+def test_the_page_script_carries_the_run_beside_before():
+    js = (pathlib.Path(__file__).resolve().parent.parent / "src/shiftlead/ui/static/app.js").read_text()
+    assert "box.dataset.run ? `&run=${encodeURIComponent(box.dataset.run)}`" in js

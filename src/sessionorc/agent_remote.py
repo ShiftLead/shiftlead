@@ -602,14 +602,25 @@ class RemoteMixin:
         for who in await asyncio.to_thread(self.occupants, directory):
             raise RpcError(f"{directory} already has agent session {who}; anchor rule (use a worktree)")
 
+    def _registered_node(self, host: str) -> bool:
+        """Whether `host` is a node of this home: under `nodes:` in its hosts.yml, or linked since it started."""
+        return host in self.remote or host in self.links or host in hosts.nodes()
+
     async def _route_read(self, method: str, params: dict[str, Any], host: str) -> Any:
         """A read of another host's pane (§4.4a, step 4b.1): served by that host's node through the
         `read` link method, ungated, and refused as unreachable — never queued — while the link is
         down. The reply is the node's, untouched but for its addresses."""
         rid, _h = naming.split_address(str(params.get("id") or ""))
-        if rid not in self.remote.get(host, {}):
+        if rid not in self.remote.get(host, {}) and not (method == "transcript" and self._registered_node(host)):
+            # a `transcript` of an id the node's records no longer hold goes to the node by its suffix, which reads
+            # its `ended.json` (§4.7 *Transcript*, TD-2680); every other read is refused as before
             raise RpcError(f"no session {rid}@{host}")
         mux = self._node_mux(host)
+        if method == "transcript" and (params.get("ended") is not None or params.get("run") is not None):
+            # a node on another build would drop `ended` or `run` unread and answer another run (§4.7, TD-2680)
+            ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
+            if not ours or theirs != ours:
+                raise RpcError(f"{host} runs an older build: it cannot read an ended run (design §4.7)")
         try:
             timeout = DIGEST_TIMEOUT if method in DIGEST_READS else ACT_TIMEOUT  # §4.7 *Feedback*, TD-1491
             reply = await mux.request("read", timeout=timeout, rpc=method, params={**params, "id": rid})
