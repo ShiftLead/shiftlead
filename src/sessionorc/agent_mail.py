@@ -2626,9 +2626,11 @@ class MailMixin:
                 f"the channel that reaches an absent person (design §4.10)"
             )
 
-    def _mark(self, msg_id: str, **fields: Any) -> None:
+    def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:
         """Write the same fact on every copy of one message, so both cards show it: the home is
-        the one writer (design §4.4a). `pending=<id>` appends to the list; anything else is set."""
+        the one writer (design §4.4a). `pending=<id>` appends to the list; anything else is set.
+        `person=False` marks the copies in session records alone, leaving the person inbox unwritten and
+        unsaved (Not clear's undo, whose person copy is about to go: §4.10, TD-2688)."""
         for r in self._graph().values():
             copies = r.holds(msg_id)
             if not copies:
@@ -2641,7 +2643,7 @@ class MailMixin:
                     else:
                         setattr(e, k, v)
             self._save(r, sync=True)
-        mine = [e for e in self.person_inbox if e.id == msg_id]
+        mine = [e for e in self.person_inbox if e.id == msg_id] if person else []
         for e in mine:
             for k, v in fields.items():
                 if k == "pending":
@@ -2796,6 +2798,11 @@ class MailMixin:
             raise RpcError(f"{id} is already closed ({e.closed_reason}): there is nothing to pass up (design §4.9b)")
         if e.from_ == PERSON:
             raise RpcError(f"{id} is the person's own question: answer it (design §4.9b)")
+        if landed := self._landed_pass(id, {me.id, mine}):  # a retry after a kill between the two saves (§4.10)
+            where, one = landed
+            self._mark_pass(id, one)
+            await self._push_changes()
+            return {"id": where, "msg": id, "passed_up": one["at"], "recommend": dict(one["recommend"]), "repeat": True}
         line = _clean(str(recommend or "").split("\n", 1)[0]).strip()[: mail.DEFAULT_CAP]
         if not line:
             raise RpcError('a question goes up with your recommendation: --recommend "<one line>" (design §4.9b)')
@@ -2832,12 +2839,13 @@ class MailMixin:
         self._check_person_depth(e.from_, question=True)  # it is the asker's question in the person inbox
         at = now_iso()
         rec = {"by": me.id, "text": line, "question": asked}
-        self._mark_pass(id, {"by": me.id, "at": at, "to": PERSON, "recommend": rec})  # every copy says it went up
-        up = self._copy(next(x for x in me.inbox if x.id == id))
-        up.read_at = None
-        up.answers = picks
+        one = {"by": me.id, "at": at, "to": PERSON, "recommend": rec}
+        # the copy that lands is saved first, carrying the pass; only then are the other copies marked (§4.10
+        # *A move outside a send saves the side the mail lands on first*)
+        up = self._passed_copy(e, one, picks)
+        self.person_store.save([*self.person_inbox, up])
         self.person_inbox.append(up)
-        self.person_store.save(self.person_inbox)
+        self._mark_pass(id, one)  # every copy says it went up
         await self._push_changes()
         got: dict[str, Any] = {"id": PERSON, "msg": id, "passed_up": at, "recommend": rec, "answers": picks}
         if warnings:
@@ -2853,22 +2861,53 @@ class MailMixin:
                 return key
         return None
 
+    @staticmethod
+    def _apply_pass(e: MailEntry, one: dict[str, Any]) -> bool:
+        """One pass written on one copy (§4.9b, TD-661): `passes` gains it, `passed_up` and `recommend` are the
+        latest's, and a pass to a seat adds the seat to `to`. A copy already holding a pass by the same passer is
+        left as it is (§4.10, TD-2688: each seat passes a question once, so it is this pass, landed or marked
+        before a kill). Each copy gets its own lists. Says whether it changed the copy."""
+        if any(str(p.get("by") or "") == one["by"] for p in e.passes):
+            return False
+        e.passes = [*[dict(p) for p in e.passes], dict(one)]
+        e.passed_up, e.recommend = one["at"], dict(one["recommend"])
+        if one["to"] != PERSON and one["to"] not in e.to:
+            e.to = [*e.to, one["to"]]
+        return True
+
+    def _passed_copy(self, e: MailEntry, one: dict[str, Any], picks: list[str]) -> MailEntry:
+        """The copy a pass lands (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2688):
+        built from the passer's own copy `e`, never `e` itself, with the pass applied in memory, unread, carrying
+        the passer's answers."""
+        up = self._copy(e)
+        up.passes = [dict(p) for p in e.passes]
+        self._apply_pass(up, one)
+        up.read_at = None
+        up.answers = picks
+        return up
+
+    def _landed_pass(self, msg: str, by: set[str]) -> tuple[str, dict[str, Any]] | None:
+        """**The pass landed** (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2688): an
+        open copy of `msg` in the person inbox, or in a seat's inbox, whose `passes` holds a pass by the caller (`by`,
+        its id or its address) whose `to` is where that copy sits. Returns where it sits and that pass, or None."""
+        holders = [(PERSON, self.person_inbox), *((key, r.inbox) for key, r in self._graph().items())]
+        for where, inbox in holders:
+            for e in inbox:
+                if e.id != msg or not e.open:
+                    continue
+                for p in e.passes:
+                    if str(p.get("by") or "") in by and str(p.get("to") or PERSON) == where:
+                        return where, dict(p)
+        return None
+
     def _mark_pass(self, msg: str, one: dict[str, Any]) -> None:
-        """A pass written on every copy of `msg` (§4.9b, TD-661): `passes` gains it, `passed_up` and `recommend`
-        are the latest's, and a pass to a seat adds the seat to the entry's `to`, so the person's reply is copied
-        to every passer and the seat's copy is addressed to it. Each copy gets its own lists."""
-        copies = [e for r in self._graph().values() for e in r.holds(msg)] + [
-            e for e in self.person_inbox if e.id == msg
-        ]
-        for e in copies:
-            e.passes = [*[dict(p) for p in e.passes], dict(one)]
-            e.passed_up, e.recommend = one["at"], dict(one["recommend"])
-            if one["to"] != PERSON and one["to"] not in e.to:
-                e.to = [*e.to, one["to"]]
+        """A pass written on every copy of `msg` (§4.9b, TD-661), by `_apply_pass`, so the person's reply is copied
+        to every passer and the seat's copy is addressed to it. A copy that already carries this passer's pass —
+        the copy that landed — is skipped, and only a record or person inbox it changed is saved."""
         for r in self._graph().values():
-            if r.holds(msg):
+            if [e for e in r.holds(msg) if self._apply_pass(e, one)]:
                 self._save(r, sync=True)
-        if any(e.id == msg for e in self.person_inbox):
+        if [e for e in self.person_inbox if e.id == msg and self._apply_pass(e, one)]:
             self.person_store.save(self.person_inbox)
 
     async def _pass_to_director(
@@ -2880,14 +2919,20 @@ class MailMixin:
         director answers it with `--source`, or passes it on to the person, its pass the last."""
         at = now_iso()
         rec = {"by": by, "text": line}
-        self._mark_pass(e.id, {"by": by, "at": at, "to": director, "recommend": rec})
+        one = {"by": by, "at": at, "to": director, "recommend": rec}
         d = self._graph()[director]
-        if not any(x.id == e.id for x in d.inbox):  # an addressee already holds its copy, now passed to it
-            mine = self._copy(next(x for r in self._graph().values() for x in r.holds(e.id)))
-            mine.read_at = None
-            mine.answers = picks
-            d.inbox.append(mine)
-        self._save(d, sync=True)
+        # the director's copy lands first, carrying the pass, built from the passer's own copy; only then are the
+        # other copies marked (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2688). A
+        # director already holding the question as an addressee lands nothing: its copy is marked with the rest.
+        if not any(x.id == e.id for x in d.inbox):
+            landing = self._passed_copy(e, one, picks)
+            d.inbox.append(landing)
+            try:
+                self._save(d, sync=True)
+            except BaseException:
+                d.inbox.remove(landing)
+                raise
+        self._mark_pass(e.id, one)
         self._poke_waits()
         await self._push_changes()
         return {"id": director, "msg": e.id, "passed_up": at, "recommend": rec, "answers": picks}
