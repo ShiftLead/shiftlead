@@ -7,6 +7,6 @@
 <section class="tgroup" data-team="{{ g.team }}" data-key="{{ g.key }}" data-repo="{{ g.repo }}" data-project="{{ g.project }}" data-manager="{{ g.manager.id if g.manager else '' }}" data-live="{{ g.live }}">
   <div class="row gap wrap ghead">{% include "group_head.html" %}</div>
   {% if g.summary and g.summary.drawn %}{% include "team_summary.html" %}{% endif %}
-  <div class="grid">{% for s in g.members %}{% include "card.html" %}{% endfor %}{% if g.team and g.defined %}{% include "plus_card.html" %}{% endif %}</div>
+  <div class="grid">{% for s in g.members %}{% include "card.html" %}{% endfor %}{% if g.team and g.plus %}{% include "plus_card.html" %}{% endif %}</div>
 </section>
 {% endif %}

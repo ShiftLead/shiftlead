@@ -263,3 +263,40 @@ def test_the_board_read_passes_the_switched_teams(tmp_path, monkeypatch):
     _r, c, _created = _switched_world(tmp_path, monkeypatch, inbox=[])
     assert c.get("/inbox").status_code == 200
     assert {"sam-grind": "samscrape"} in seen, seen
+
+
+# -- TD-3012: a switched team's card ends in the + card (§4.5a *team card: + card*) --------------------------------
+
+
+def _plus(html: str, team: str) -> str:
+    """The team's section on a page, from its `tgroup` to the next."""
+    sec = html[html.index(f'<section class="tgroup" data-team="{team}"') :]
+    return sec[: sec.index("</section>")]
+
+
+def test_a_switched_teams_card_ends_in_the_plus_card_on_the_repo_page(tmp_path, monkeypatch):
+    """A team only `settings.yml` holds, which no file defines, draws the + card last in its grid on the Repo page, its
+    press the New session form on that team (the Sessions page's: `test_ui_org`'s TD-3012 test)."""
+    from shiftlead.ui import app as ui
+
+    _r, c, _created = _switched_world(tmp_path, monkeypatch)
+    base = ui.LocalClient
+
+    class Marks(base):  # the host record's started marks, which a switched team's group is drawn from: none set
+        async def call(self, method, **kw):
+            got = await super().call(method, **kw)
+            return {**got, "team_marks": {}} if method == "host" else got
+
+    monkeypatch.setattr(ui, "LocalClient", Marks)
+    sec = _plus(c.get("/repo/samscrape").text, "sam-grind")
+    assert sec.count('class="card sc plus"') == 1, sec
+    assert 'data-plus="sam-grind"' in sec and 'href="/new?team=sam-grind"' in sec
+    grid = sec[sec.index('<div class="grid">') :]
+    assert grid.rindex('class="card sc') == grid.index('class="card sc plus"'), "the last card in the grid"
+
+
+def test_the_plus_cards_press_opens_the_form_with_the_switched_team_picked(tmp_path, monkeypatch):
+    repo, c, _created = _switched_world(tmp_path, monkeypatch)
+    html = c.get("/new?team=sam-grind").text
+    assert re.search(r'<option value="sam-grind"[^>]*selected', html), html[html.find("sam-grind") - 300 :][:800]
+    assert str(repo.resolve()) in html

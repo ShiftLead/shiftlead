@@ -1144,7 +1144,7 @@ def render_heads(groups: list[dict[str, Any]] | None) -> list[dict[str, Any]] | 
             # the summary's facets (TD-176 slice 3), swapped by the client as the header is
             "summary": summary.render(g=g) if g.get("summary") and g["summary"].get("drawn") else "",
             # the team's + card (§4.5a *team card: + card*, TD-379): put in by the client when missing
-            "plus": plus.render(g=g) if g["team"] and g.get("defined") else "",
+            "plus": plus.render(g=g) if g["team"] and g.get("plus") else "",
             # each member's lane count, by id (TD-484): a claim or a ledger change moves its siblings'
             # counts too, so every delta patches every pill; "" takes the count away
             "lanes": {m["id"]: str(lanecount(m.get("lane_count"))) for m in g.get("members") or []}
