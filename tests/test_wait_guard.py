@@ -42,6 +42,8 @@ NOT_WATCHES = [
     "ao pr held 12",
     "ao progress done TD-1 --pr 12",
     'echo "ao pr wait 12"',
+    "npm run watch",  # another program's `run watch` is no CI watch (TD-2677)
+    "hub pr checks 12 --watch",
 ]
 
 

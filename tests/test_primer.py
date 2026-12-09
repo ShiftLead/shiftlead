@@ -92,3 +92,15 @@ def test_the_primer_says_what_starts_and_ends_a_stage_session_today():
     assert "A stage's and an audit's session is ruled by §4.9c alone" in switch
     assert "**Rule 3 stays, for three built-in seats and the director.**" in switch
     assert "at its second loss the audit waits for its next clock and the person is told" in " ".join(flows.split())
+
+
+def test_the_team_recipe_counts_this_files_pointer_checks_and_not_the_whole_file():
+    """TD-2684: `ao team --skill` (*A techlead's primer*) names this file's pointer checks as the ones to copy; its
+    count is theirs, and it says the file holds other tests besides, so it never reads as the whole file."""
+    tests = re.findall(r"^def (test_\w+)\(", Path(__file__).read_text(encoding="utf-8"), re.M)
+    pointers = [t for t in tests if t.startswith("test_every_")]
+    words = {3: "three", 4: "four", 5: "five", 6: "six"}
+    recipe = " ".join((REPO / "src" / "shiftlead" / "team_skill.md").read_text(encoding="utf-8").split())
+    assert f"`tests/test_primer.py` holds {words[len(pointers)]} pointer checks" in recipe
+    assert len(tests) > len(pointers), "the recipe says the file holds other tests"
+    assert "Its other tests hold this repo's primer to its own wording" in recipe
