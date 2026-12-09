@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3038",
+ "holder": null,
  "branch": "build-td-3038",
  "pr": 5724,
  "entered_at": "2026-12-09T20:03:03Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "71e628317cf27c5d212f084175ebfeeedadd6de3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "71e628317cf27c5d212f084175ebfeeedadd6de3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T20:03:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 71e628317cf2 (precheck green). Ready: the diff does what TD-3038's Done when and \u00a74.9c *Findings that share a cause share an entry* say. Checked: rule 10's batch shape and the built-in design-wise (both audits, cap 5); the end's --filing rules (required with an entry, refused with none, with no batch:, with another outcome, on an entry's stage); stage_audit_filing against each breach the design names (open, no fork, adds every named entry and no other, the four cause forms, 1..max lines each citing the cause, as few entries as the cap allows); the record (filing, filing_head, filing_merge, handed with read_from); land_filing against stage_merge's own run (fail -> refused, conflict -> refused, moved head -> refused, no reading -> retried, an hour -> unread); the trigger's skip; the five-minute read. I ran the touched test files at the head (251 pass), ran ledgerboard's edit with a Cause and a Findings section and read the result back through section() (it parses, first item on the header's line), and ran stage_end._check_filing read-only against #5724 and the merged #5719 (it reads the forge and answers as designed). Design, history (\u00a74.9c, \u00a74.7, \u00a74.4) and the auditor brief are in the pull request; no control and no page changes; sessionorc gains one optional argument and imports nothing new; the Flows page edits an audit in place, so a save keeps batch:. Four findings, none blocking: 1. The wiring has no test. tests/test_stage_audit_filing.py's trigger test builds the set of held filings itself and calls stage_job.pr_objects, so it passes with stage_job_tick.run's two changed lines removed; stage_end._check_filing, _audit_cap and stage_tick._audits' gate/land/reread are likewise run by no test. Each reads right, and _check_filing answered right by hand, but a tick-level test of the skip is what the entry's Tests line asks for. 2. stage_audit.finished overwrites a standing filing_merge. A run that starts while the gate still holds filing A (it carries the mark) and ends findings-filed --filing B within the hour replaces filing, filing_head and the mark: A is never gated again and gets no filing_gate; it falls to the unheld seat on \u00a74.4's bounds with nothing on the record saying why. Rare (the gate must read nothing for as long as a whole run takes), and the outcome is the designed fallback, so a log line or an `unread` written for A at that end would do. 3. The home merges the filing pull request itself but checks only which entry files it adds: stage_audit_filing.added_entries ignores every other path, so a filing pull request that also changes a non-ledger file passes the end and is merged on the gate with the auditor's own fact-check as its review. The design names no such check and the auditor merged its own filing before this, so nothing is lost; told() says \"of ledger files alone\", and Records.filing holds the paths to hold it to if the person wants the home to. 4. `coverage goal` and `coverage waivers` are accepted as causes for any batch: audit and kept out of the cap now, while their own bounds are TD-3040's: until it lands an entry citing one holds any number of findings. The pull request's body says so; TD-3040's Fix already carries the bounds, but nothing there says the forms are already live.",
+   "by": "ao-shiftlead-protected-read-td-3038",
+   "to": "merge",
+   "head": "71e628317cf27c5d212f084175ebfeeedadd6de3",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3038",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T20:03:55Z",
+    "ended": "2026-12-09T20:07:57Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1497859,
+      "cache_write": 121711,
+      "input": 28,
+      "output": 15277,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5728
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T20:07:57Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3038": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "71e628317cf27c5d212f084175ebfeeedadd6de3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
