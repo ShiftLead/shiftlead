@@ -1092,7 +1092,7 @@ def test_the_presets_ask_for_the_shape_of_a_message_to_the_person():
         assert SHAPE + SUBJECT + QUESTION + RULES in (root / name).read_text(encoding="utf-8"), name
         assert "what each answer leads to" not in (root / name).read_text(encoding="utf-8"), name
     # since TD-310 the repo's designer brief is the template's `{repo}` supplement, so it says it no
-    # longer: the rule is in the template around it, once (§4.9c *The designer gets a template*)
+    # longer: the rule is in the template around it, once (§4.8 *Role names*)
     designer = pathlib.Path(__file__).parents[1] / "docs" / "briefs" / "designer-ao-1.md"
     assert SHAPE not in designer.read_text(encoding="utf-8")
 

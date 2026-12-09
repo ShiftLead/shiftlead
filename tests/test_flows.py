@@ -377,7 +377,7 @@ def test_under_a_flow_a_member_reads_its_path_line_and_its_stage_brief():
 
 @pytest.mark.unit
 def test_the_designer_is_a_preset_whose_template_wraps_it_flow_or_none(tmp_path):
-    # §4.9c *The designer gets a template* (TD-310): the template wraps a designer as it wraps every
+    # §4.8 *Role names* (TD-310): the template wraps a designer as it wraps every
     # preset — the repo's brief is the `{repo}` supplement, flow or none, and with no repo brief the
     # template alone composes (the carve-out that read the repo's brief whole outside a flow is gone)
     designer = repoconfig.PRESETS["designer"]
