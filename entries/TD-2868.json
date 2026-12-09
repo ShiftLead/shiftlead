@@ -2,17 +2,17 @@
  "id": "TD-2868",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2868",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
- "entered_at": "2026-12-09T00:49:47Z",
+ "entered_at": "2026-12-09T00:53:59Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "da40969acbb149bbef9302a43710113db56f7561",
+   "head": "f2314b7a71c46010562efea9796f53b9ffea464a",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T00:49:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #5512, read at f2314b7a7. The six findings of the first read are answered. 8 new findings, 3 blocking, all checked against the code at that head. 1. BLOCKING: an exited record's dead pane is left behind (\u00a74.4 \"How it goes\"; TD-3025). \"The pass forgets a record on this host by `_forget`, as the reconcile does\" \u2014 the reconcile forgets only closed records, whose tmux session is already killed. `_forget` kills no pane and sets no `_removed` guard, so an exited record with `pane: true` (a clean code-0 exit above all) is re-adopted as a nameless shell on the next tick (`agent_tick` adoption loop; the reason `rpc_remove` and the anchor retire kill first). Say the local path does what `remove` does, and test it. 2. BLOCKING: a keep of 0 races the close's own reap. `_close` saves `closed`, pushes, then awaits `_reap` (up to ~100 s). The pass can forget the record meanwhile (stage closes run beside the tick; a node pushes `closed` before its reap ends, so `remove if_end` arrives mid-reap). `_reaped` and the `worktree_reaping` stamp then call `store.save(s)`, writing the forgotten record's file back, so it returns at the next restart; and `_recover_reaps` needs that record. Neither the pass nor the `if_end` test holds a record whose reap is running (the stamp alone is written late, so name the in-flight reap). Also: SessionStore has no \"store's lock\". 3. BLOCKING: spend is lost. \u00a74.4 \"What stays readable\" and \u00a74.9c say a forgotten run's spend is in `seat_spend.json`. The seat pass runs every 60 s, and `seats.take` charges a turn whose owner record is gone to *outside shiftlead* (`owner not in by_id`). A record forgotten at its close loses its last minute of turns (a short run, all of them) from its seat and entry, which TD-965 was built to prevent. Today the record lives a day. Keep it until a seat pass has read past its end, or have the forget leave what the charge needs; TD-3025 needs the test. 4. Exited with unpushed work. Nothing holds an unattended `exited` record whose git reads dirty or unpushed, so its counted *exited with unpushed work* Inbox row (Reopen and push, Resume) vanishes at once or after 30 minutes with nothing pressed. The anchor retire deliberately keeps such a record. Hold it, or say the choice in \u00a74.4 and the synopsis (likewise a `worktree_kept` why that goes with a clean close). 5. \u00a74.9c \"What stays until Forget\" contradicts \u00a74.4: it still lists a seat's record and a pre-switch-over member that did not finish (and a session-started `--unattended` one), all of which \u00a74.4's pass now forgets, first-shape seats among them (the entry's own examples). 6. \u00a74.6 (the seat-worktree guard) and \u00a74.5 (the handed ask's look) still say the record lasts \"while the team's definition names the seat\". After the cut-over no definition holds a seat (\u00a74.4 says so), and before it the pass does not run, so the sentence is true on neither home. Use \u00a74.4's built-in/director hold. 7. Synopsis: \"Only a short list of the home's own closes counts as clean\" leaves out a session that exits by itself with nothing wrong (code 0, or the tool's normal quit), which \u00a74.4 also forgets at once. 8. New behaviour is written as true now with no *designed, not built* mark in \u00a74.2, \u00a74.5 (handed ask), \u00a74.5a (Details and Forget rows), \u00a74.6, \u00a74.9a, \u00a74.9b, \u00a74.9c and \u00a74.10; only \u00a74.4, \u00a74.5 row 6 and the new \u00a74.5a row carry one.",
+   "by": "ao-shiftlead-first-read-td-2868",
+   "to": "design",
+   "head": "f2314b7a71c46010562efea9796f53b9ffea464a",
+   "findings": {
+    "all": 8,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T00:51:03Z",
+    "ended": "2026-12-09T00:53:59Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2044563,
+      "cache_write": 161029,
+      "input": 32,
+      "output": 11381,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1669
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 42,
+      "output": 19566,
+      "cache_read": 2837250,
+      "cache_write": 178005,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4752
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T00:53:59Z"
   }
  ],
  "intent": null,
