@@ -412,6 +412,32 @@ def waivers(text: str) -> tuple[list[tuple[str, int, int, str]], str | None]:
     return out, None
 
 
+def waived_listed(body: str) -> set[str] | None:
+    """The `<where>`s a filing pull request's body lists under `Waived:`, each the first word of a line of the list
+    that follows it (its `- ` or `* ` and backticks taken off; a waiver on the label's own line counts too), up to the
+    first blank line after an item or a heading; None where the body has no `Waived:` label."""
+    lines = body.splitlines()
+    for i, raw in enumerate(lines):
+        label = raw.strip().lstrip("#").strip().strip("*_").strip()
+        if not label.startswith("Waived:"):
+            continue
+        out: set[str] = set()
+        rest = label.removeprefix("Waived:").strip().strip("*_").strip()
+        items = [rest] if rest else []
+        for nxt in lines[i + 1 :]:
+            t = nxt.strip()
+            if t.startswith("#") or (not t and (items or out)):
+                break
+            if t:
+                items.append(t)
+        for item in items:
+            word = (item.removeprefix("- ").removeprefix("* ").split() or [""])[0].strip("`")
+            if where_of(word) is not None:
+                out.add(word)
+        return out
+    return None
+
+
 def end_problem(
     result: Mapping[str, Any],
     wheres: Iterable[str],

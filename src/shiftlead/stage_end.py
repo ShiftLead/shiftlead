@@ -783,8 +783,9 @@ def _read_findings(
 ) -> tuple[list[str], set[str], str | None]:
     """What the coverage check reads (§4.9c *Coverage*, TD-3040): the findings' `<where>`s of the entries the run
     names (at its filing pull request's head), of those open at the default branch's head, and of those a `filing`
-    job's pull request adds; the tools a `coverage goal` entry of Priority Medium names; the filing pull request's
-    body."""
+    job's pull request adds; the tools a `coverage goal` entry of Priority Medium names, of the entries the run names
+    and those open at the default branch's head alone (a `filing` job's entries count for uncovered lines, never a
+    goal); the filing pull request's body."""
     from shiftlead import stage_audit_filing as sf
 
     ledger_dir = Records.of(root).ledger
@@ -792,6 +793,7 @@ def _read_findings(
     if head:
         texts += [facts.text_at(f"{ledger_dir}/{tid}.md", head) for tid in named]
     texts += _open_entries(root, ledger_dir)
+    goal_texts = len(texts)
     for job in store.jobs().values():
         if job.get("kind") != "filing" or job.get("closed_at"):
             continue
@@ -806,10 +808,11 @@ def _read_findings(
             texts.append(facts.text_at(f"{ledger_dir}/{tid}.md", pr.head))
     wheres: list[str] = []
     goals: set[str] = set()
-    for t in texts:
+    for i, t in enumerate(texts):
         w, g = _findings_of(t)
         wheres += w
-        goals.update(g)
+        if i < goal_texts:
+            goals.update(g)
     body = None
     if filing is not None and isinstance(facts, ForgeFacts):
         body = str(json.loads(facts._gh("pr", "view", str(filing), "--json", "body")).get("body") or "")

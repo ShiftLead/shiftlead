@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from test_suite_slots import slot_tree  # noqa: F401, F811  (a fixture)
 
 from shiftlead import coverage as cov
 from shiftlead import flow3, stage_audit, stage_audit_end, stage_audit_measure, stage_end
@@ -209,6 +210,9 @@ def test_a_goal_below_needs_its_coverage_goal_line():
 class Slot:
     released = 0
 
+    def env(self):
+        return {"CADENCE_SUITE_SLOT": "0:1:2"}
+
     def release(self):
         Slot.released += 1
 
@@ -217,10 +221,12 @@ def _queued(**over) -> dict:
     return {**stage_audit.queued(BASE, NOW, "agent-1", read_from=FROM), **over}
 
 
-def _reach(tmp_path, *, report=None, fails=None, files=FILES, diff=DIFF, ended=None):
+def _reach(tmp_path, *, report=None, fails=None, files=FILES, diff=DIFF, ended=None, envs=None):
     ended = [] if ended is None else ended
+    envs = [] if envs is None else envs
 
-    def run_tool(tool, tree, out):
+    def run_tool(tool, tree, out, env):
+        envs.append(dict(env))
         if fails:
             raise cov.Unanswered(fails)
         if report is not None:
@@ -527,3 +533,185 @@ def test_an_added_line_that_prints_as_a_header_keeps_its_files_later_hunks():
         "diff --git a/src/b.py b/src/b.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/b.py\n@@ -0,0 +1 @@\n+w\n"
     )
     assert cov.changed_lines(diff) == {"src/a.py": {2, 7, 8}, "src/b.py": {1}}
+
+
+def test_the_measure_hands_each_tool_the_held_slots_env(tmp_path):
+    """A suite the tool starts is nested in the measure's slot, never waiting for a second one (§6 *Suites at once*)."""
+    store, envs = Store(_queued()), []
+    stage_audit_measure.measure(
+        store, "core", "tests", _cfg(), store.record, _reach(tmp_path, report=COBERTURA, envs=envs), home=tmp_path
+    )
+    assert envs == [{"CADENCE_SUITE_SLOT": "0:1:2"}]
+
+
+# the measure against the world: a real repo, a real tool, a real slot
+
+
+def _repo(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "src" / "shiftlead").mkdir(parents=True)
+    (repo / ".gitignore").write_text(".venv/\n")
+    (repo / "src" / "shiftlead" / "flow3.py").write_text("a = 1\n")
+    _git("init", "-q", "-b", "main", cwd=repo)
+    _git("add", "-A", cwd=repo)
+    _git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "one", cwd=repo)
+    first = _rev(repo)
+    (repo / "src" / "shiftlead" / "flow3.py").write_text("a = 1\nb = 2\nc = 3\nd = 4\n")
+    _git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "two", cwd=repo)
+    return repo, first, _rev(repo)
+
+
+def _rev(repo):
+    import subprocess
+
+    return subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def _real_reach(repo, ended):
+    return stage_audit_measure.MeasureReach(
+        take_slot=stage_audit_measure.slot_taker(Path(__file__).parent.parent),
+        files_at=stage_audit_measure.files_at(repo),
+        diff=stage_audit_measure.diff(repo),
+        checkout=stage_audit_measure.checkout(repo),
+        run_tool=stage_audit_measure.run_tool,
+        other=lambda run, reason: ended.append(reason),
+    )
+
+
+def test_a_real_measure_takes_a_slot_its_tool_runs_nested_in_and_frees_it(tmp_path, slot_tree):  # noqa: F811
+    import sys
+
+    repo, first, second = _repo(tmp_path)
+    seen = tmp_path / "nested.txt"
+    script = (
+        f"import sys; sys.path.insert(0, {str(Path(slot_tree['mod'].__file__).parent)!r}); import suite_slot; "
+        f"open({str(seen)!r}, 'w').write(str(suite_slot.nested()))"
+    )
+    report = COBERTURA.replace("{tree}/src", "src")
+    (tmp_path / "report.xml").write_text(report)
+    run = f'{sys.executable} -c "{script}" && cp {tmp_path / "report.xml"} "$SHIFTLEAD_COVERAGE_REPORT"'
+    cfg = cov.config_of({"coverage": {**CFG, "tools": [{**CFG["tools"][0], "run": run}], "unlisted": "ignore"}})
+    store, ended = Store(stage_audit.queued(second, NOW, "agent-1", read_from=first)), []
+    got = stage_audit_measure.measure(
+        store, "core", "tests", cfg, store.record, _real_reach(repo, ended), home=tmp_path
+    )
+    assert ended == [] and got is not None and got["measure"] == "done"
+    assert seen.read_text() == "True"  # the tool's suite saw itself inside the measure's slot
+    assert slot_tree["mod"].holders(slot_tree["dir"]) == []  # freed once the measure ended
+    result = json.loads(Path(got["coverage"]["result"]).read_text())
+    assert result["uncovered"] == {"src/shiftlead/flow3.py": [2, 3]}
+    tree = tmp_path / "audits" / "core" / "tests" / "tree"
+    assert (tree / "src" / "shiftlead" / "flow3.py").read_text() == "a = 1\nb = 2\nc = 3\nd = 4\n"
+
+
+def test_the_real_checkout_moves_its_tree_to_the_base_and_keeps_ignored_files(tmp_path):
+    repo, first, second = _repo(tmp_path)
+    tree = tmp_path / "tree"
+    check = stage_audit_measure.checkout(repo)
+    check(tree, second)
+    (tree / ".venv").mkdir()
+    (tree / ".venv" / "kept").write_text("x")
+    (tree / "stray.txt").write_text("x")
+    (tree / "src" / "shiftlead" / "flow3.py").write_text("changed\n")
+    check(tree, first)
+    assert (tree / "src" / "shiftlead" / "flow3.py").read_text() == "a = 1\n"
+    assert (tree / ".venv" / "kept").exists() and not (tree / "stray.txt").exists()
+    assert stage_audit_measure.files_at(repo)(first) == [".gitignore", "src/shiftlead/flow3.py"]
+    assert cov.changed_lines(stage_audit_measure.diff(repo)(first, second)) == {"src/shiftlead/flow3.py": {2, 3, 4}}
+    with pytest.raises(cov.Unanswered, match="could not be checked out"):
+        check(tmp_path / "other", "0" * 40)
+
+
+def test_the_real_run_tool_says_a_failed_commands_exit_and_last_line(tmp_path):
+    tool = cov.Tool("pytest", ("src/**",), "echo first >&2; echo boom >&2; exit 3", "cobertura")
+    with pytest.raises(cov.Unanswered, match=r"pytest's command failed \(exit 3: boom\)"):
+        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+
+
+def test_the_real_run_tool_kills_the_whole_group_past_its_timeout(tmp_path):
+    import os
+    import time
+
+    pid_file = tmp_path / "pid"
+    tool = cov.Tool("pytest", ("src/**",), f"sleep 60 & echo $! > {pid_file}; wait", "cobertura", timeout=1)
+    with pytest.raises(cov.Unanswered, match="outlasted its timeout"):
+        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+    child = int(pid_file.read_text())
+    for _ in range(50):  # the kill is sent; the child's reaping by init can lag a moment
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            break
+        with open(f"/proc/{child}/stat") as f:
+            if f.read().split(") ")[1].startswith("Z"):
+                break
+        time.sleep(0.1)
+    else:
+        pytest.fail("the tool's child outlived its group's kill")
+
+
+def test_the_real_run_tool_gives_the_tool_its_report_and_the_slot(tmp_path):
+    out = tmp_path / "env"
+    tool = cov.Tool("pytest", ("src/**",), f'echo "$SHIFTLEAD_COVERAGE_REPORT $CADENCE_SUITE_SLOT" > {out}', "lcov")
+    stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {"CADENCE_SUITE_SLOT": "1:2:3"})
+    assert out.read_text().split() == [str(tmp_path / "r"), "1:2:3"]
+
+
+# the body's `Waived:` list, read where whole
+
+
+@pytest.mark.parametrize(
+    "body, listed",
+    [
+        ("Waived:\n- src/a.py:45 — live only\n", {"src/a.py:45"}),
+        (
+            "**Waived:**\n\n- `src/a.py:4-5` — live only\n* src/b.py:1 — x\n\nsrc/c.py:9 — after\n",
+            {"src/a.py:4-5", "src/b.py:1"},
+        ),
+        ("## Waived: src/a.py:4 — x\n## Next\n- src/b.py:1 — y\n", {"src/a.py:4"}),
+        ("Nothing waived; src/a.py:4 is named here\n", None),
+    ],
+)
+def test_the_waived_list_is_the_lines_under_its_label(body, listed):
+    assert cov.waived_listed(body) == listed
+
+
+def test_a_waiver_named_only_as_part_of_another_or_outside_the_list_is_refused(tmp_path):
+    store = Store(_measured_run(tmp_path, {"src/a.py": [4]}))
+    kw = {"waive": "src/a.py:4 — live only", "waive_max": 1, "filed": ["TD-9"]}
+    for body in ("Waived:\n- src/a.py:45 — live only\n", "src/a.py:4 is waived.\n\nWaived:\n- src/b.py:1 — x\n"):
+        with pytest.raises(Refused, match="does not list the waiver src/a.py:4"):
+            _end(store, "findings-filed", "TD-9", body=body, **kw)
+    _end(store, "findings-filed", "TD-9", body="Waived:\n- src/a.py:4 — live only\n", **kw)
+    assert store.record["waived"] == ["src/a.py:4 — live only"]
+
+
+def test_a_coverage_goal_entry_only_a_filing_jobs_pull_request_adds_satisfies_no_goal(monkeypatch, tmp_path):
+    goal = (
+        "## TD-6: y\n\n**Priority:** Medium\n\n**Cause:** coverage goal\n\n"
+        "**Findings:** - pytest — whole 40% below 60% (Cause: coverage goal)\n"
+    )
+    monkeypatch.setattr(stage_end, "_open_entries", lambda root, d: [])
+    (tmp_path / "docs" / "ledger").mkdir(parents=True)
+    (tmp_path / "docs" / "ledger" / "README.md").write_text("# Ledger\n")
+
+    class PR:
+        number, head, base, state, files = 9, "h" * 40, "main", "OPEN", ("docs/ledger/TD-6.md",)
+
+    class Facts:
+        def pull_request(self, branch, number):
+            return PR()
+
+        def text_at(self, path, ref):
+            return goal if ref == PR.head and path.endswith("TD-6.md") else None
+
+    class Jobs:
+        def jobs(self):
+            return {"pr-9": {"kind": "filing", "object": "9", "closed_at": None}}
+
+    wheres, goals, _ = stage_end._read_findings(Facts(), str(tmp_path), Jobs(), [], None, None)
+    assert wheres == ["pytest"] and goals == set()  # its line is read, but meets no goal
+    monkeypatch.setattr(stage_end, "_open_entries", lambda root, d: [goal])
+    assert stage_end._read_findings(Facts(), str(tmp_path), Jobs(), [], None, None)[1] == {"pytest"}

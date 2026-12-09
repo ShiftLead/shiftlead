@@ -100,7 +100,7 @@ def told(
         lines.append(
             f"- `findings-filed … --waive <file>`: your waivers, one a line `<path>:<n>[-<m>] — <reason>`, each "
             f"of uncovered changed lines alone, at most {cfg.waive_max} lines in all, listed under `Waived:` in the "
-            "filing pull request's body."
+            "filing pull request's body, a line each beginning with its `<path>:<n>[-<m>]`."
         )
         lines.append(
             "- `nothing-found`: `--reason` says where you looked; refused with `--waive`, and refused while an "

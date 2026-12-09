@@ -6,8 +6,9 @@ agent's own start, `AGENT_START`) and no holder (`stage_audit.queued`), and `mea
 waits for a suite slot as the home's runs do (§6 *Suites at once*, agent-cadence's `suite_slot.take`), writes `measure:
 running` and `slot_at` once it holds one, checks the repo out detached at the base in its own tree
 (`~/.shiftlead/audits/<team>/<audit>/tree`), runs each tool's `run` there with `SHIFTLEAD_COVERAGE_REPORT` naming the
-file it writes, parses and resolves the reports (`coverage`), frees the slot, writes the result beside the tree
-(`coverage.json`) and `measure: done` with the figures on the record. The next pass starts the session, told the
+file it writes and the held slot's `env()` marking a suite it starts as nested, parses and resolves the reports
+(`coverage`), frees the slot, writes the result beside the tree (`coverage.json`) and `measure: done` with the figures
+on the record. The next pass starts the session, told the
 figures and the result's path.
 
 A tool that cannot answer (its command fails or outlasts its timeout, its report does not parse or lists no lines,
@@ -53,15 +54,17 @@ def place(team: str, key: str, home: Path | None = None) -> Path:
 class MeasureReach:
     """How a measure reaches the world. `take_slot(what)` waits for a suite slot and returns it (an object with
     `release()`), or None for a run uncounted; `files_at(base)` the repo's files at the base; `diff(a, b)` `git diff
-    -U0 a b`; `checkout(tree, base)` the tree detached at the base; `run_tool(tool, tree, report)` runs a tool, raising
-    `coverage.Unanswered` where its command fails or outlasts its timeout; `other(run, reason)` ends the run `other`
+    -U0 a b`; `checkout(tree, base)` the tree detached at the base; `run_tool(tool, tree, report, slot_env)` runs a
+    tool with the held slot's `env()` in its environment, so a suite it starts is nested and takes no second slot
+    (agent-cadence's `CADENCE_SUITE_SLOT`), raising `coverage.Unanswered` where its command fails or outlasts its
+    timeout; `other(run, reason)` ends the run `other`
     with the home's board line (where the record is still `run`'s measure)."""
 
     take_slot: Callable[[str], Any]
     files_at: Callable[[str], list[str]]
     diff: Callable[[str, str], str]
     checkout: Callable[[Path, str], None]
-    run_tool: Callable[[cov.Tool, Path, Path], None]
+    run_tool: Callable[[cov.Tool, Path, Path, Mapping[str, str]], None]
     other: Callable[[Mapping[str, Any], str], Any]
 
 
@@ -79,6 +82,7 @@ def measure(
     """Measure the run `record` names and write how it went; returns the record as written, or None where the record
     had moved on (another measure's, or the run already ended)."""
     slot = r.take_slot(f"audit {team}/{key}")
+    slot_env: dict[str, str] = dict(slot.env()) if slot is not None and hasattr(slot, "env") else {}
     try:
         with store.locked():
             cur = store.audit(team, key)
@@ -87,7 +91,7 @@ def measure(
             running = stage_audit.measure_running(cur or {}, now())
             store.put_audit(team, key, running)
         try:
-            got = _measure(cfg, running, place(team, key, home), r)
+            got = _measure(cfg, running, place(team, key, home), r, slot_env)
         except cov.Unanswered as e:
             r.other(running, str(e))
             return None
@@ -107,7 +111,9 @@ def measure(
     return done
 
 
-def _measure(cfg: cov.Config, run: Mapping[str, Any], at: Path, r: MeasureReach) -> dict[str, Any]:
+def _measure(
+    cfg: cov.Config, run: Mapping[str, Any], at: Path, r: MeasureReach, slot_env: Mapping[str, str]
+) -> dict[str, Any]:
     """The figures of `run`'s range, the result written beside the tree; raises `coverage.Unanswered`."""
     base = str(run["base"])
     read_from = str(run.get("read_from") or base)
@@ -127,7 +133,7 @@ def _measure(cfg: cov.Config, run: Mapping[str, Any], at: Path, r: MeasureReach)
             continue  # a tool that matches no measured file is not run
         out = at / f"{tool.name}.report"
         out.unlink(missing_ok=True)
-        r.run_tool(tool, tree, out)
+        r.run_tool(tool, tree, out, slot_env)
         try:
             text = out.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -226,10 +232,10 @@ def checkout(root: Path | str) -> Callable[[Path, str], None]:
     return check
 
 
-def run_tool(tool: cov.Tool, tree: Path, report: Path) -> None:
-    """A tool's `run` in the tree, in a process group of its own, `SHIFTLEAD_COVERAGE_REPORT` naming its report;
-    past its timeout the group is killed."""
-    env = {**os.environ, cov.REPORT_ENV: str(report)}
+def run_tool(tool: cov.Tool, tree: Path, report: Path, slot_env: Mapping[str, str]) -> None:
+    """A tool's `run` in the tree, in a process group of its own, `SHIFTLEAD_COVERAGE_REPORT` naming its report and
+    the measure's slot (`slot_env`) marking a suite it starts as nested; past its timeout the group is killed."""
+    env = {**os.environ, **slot_env, cov.REPORT_ENV: str(report)}
     env.pop("SHIFTLEAD_SESSION", None)
     with subprocess.Popen(
         tool.run,

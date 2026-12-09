@@ -214,10 +214,10 @@ def coverage_reading(
         return why, []
     said = [f"{p}:{a}{'-' + str(b) if b != a else ''} — {r}" for p, a, b, r in waived]
     if said:
-        flat = " ".join((body or "").split())
-        if "Waived:" not in (body or ""):
+        listed = cov.waived_listed(body or "")
+        if listed is None:
             return "the filing pull request's body lists the waivers under `Waived:`, for its fact-check", []
-        if missing := [w for w in said if w.split(" — ")[0] not in flat]:
+        if missing := [w for w in said if w.split(" — ")[0] not in listed]:
             return f"the filing pull request's body does not list the waiver {missing[0]} under `Waived:`", []
     return None, said
 
