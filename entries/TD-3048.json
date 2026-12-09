@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3048",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-09T15:40:13Z",
@@ -16,11 +16,52 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "not-needed",
+   "reason": "TD-3029's build merged as #5581 (2026-12-09 04:40), before this entry was filed (#5592, 04:58): board.QuestionRefused, asked.adopted/asked.kept and intent.refused are all in src/ (sessionorc/board.py, shiftlead/stage_make.py), and TD-3029 is resolved and archived. \u00a74.9c's text is true as written; no 'designed, not built' mark is owed.",
+   "by": "ao-shiftlead-build-td-3048",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-3048",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T15:40:12Z",
+    "ended": "2026-12-09T15:40:33Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T15:40:33Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Build ended as not needed, what next?",
+  "context": "TD-3029's build merged as #5581 (2026-12-09 04:40), before this entry was filed (#5592, 04:58): board.QuestionRefused, asked.adopted/asked.kept and intent.refused are all in src/ (sessionorc/board.py, shiftlead/stage_make.py), and TD-3029 is resolved and archived. \u00a74.9c's text is true as written; no 'designed, not built' mark is owed.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Build it anyway \u2014 a session builds it in this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T15:40:33Z",
+  "nonce": "2faa0bc19156",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3048": {}
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+ "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
+ "check_waits": null
 }
