@@ -466,6 +466,24 @@ def is_person(caller: Any) -> bool:
     return caller is None
 
 
+class Graph(dict[str, Session]):
+    """The one graph (design §4.4a *The gate reads one graph*): the records a gate reads, keyed as the reader
+    addresses them, and `personless`, the names of the hosts that carry no person (*A node that carries no
+    person*, TD-2839, TD-3015) — at the home every linked host `hosts.node_person` reads false for, at any host
+    the host itself where its own `local:` says `person: false`. Built afresh at each `_graph()`, as its records
+    are, never cached. A copy (`dict(graph)`) is a plain mapping and names no host: pass the graph itself."""
+
+    def __init__(self, records: Mapping[str, Session] = (), personless: Iterable[str] = ()) -> None:  # type: ignore[assignment]
+        super().__init__(records)
+        self.personless: frozenset[str] = frozenset(personless)
+
+
+def personless(record: Session | None, records: Mapping[str, Session] | None) -> bool:
+    """Whether `record` is on a host that carries no person (design §4.4a *A node that carries no person*,
+    TD-3015): its `host` among `records`' `personless` — a `Graph`'s; a plain mapping names no host."""
+    return record is not None and bool(record.host) and record.host in getattr(records, "personless", ())
+
+
 def person_shell(record: Session | None) -> bool:
     """The person's own shell (design §4.8 *The person's own shell is the person*, TD-580): a `shell`
     session, interactive, with no role and no controller — what **Open shell here**, **+ New ▾ Shell**
@@ -489,20 +507,40 @@ def as_person(caller: Any, records: Mapping[str, Session]) -> bool:
     the person*, TD-801): no caller (`is_person`), or a caller whose record in `records` — the one
     graph, so a node's shell under `id@host` is read from the home's copy — is the person's own shell
     (`person_shell`). A caller that is not a string, or one `records` does not hold, is a session.
-    `is_person` stays where the absent caller itself is meant: who sent, who closed, the identity."""
+    `is_person` stays where the absent caller itself is meant: who sent, who closed, the identity. A shell on
+    a host that carries no person (`personless`, §4.4a, TD-3015) is a session: `person_shell` stays a fact about
+    the record's shape alone."""
     if is_person(caller):
         return True
-    return isinstance(caller, str) and person_shell(records.get(caller))
+    if not isinstance(caller, str):
+        return False
+    record = records.get(caller)
+    return person_shell(record) and not personless(record, records)
 
 
-def by_person(record: Session) -> bool:
+def personless_words(caller: Any, records: Mapping[str, Session]) -> str | None:
+    """Why a person-only act or the acting gate refuses a caller of the person's shape on a host that carries no
+    person (design §4.4a *A node that carries no person*, TD-3015): *<host> carries agents only: no session there
+    is the person's (design §4.4a)*, where the caller's record is `personless` and has the person's shape —
+    `person_shell`, or its stored `by_person` true. None for every other caller, which keeps its gate's words."""
+    record = records.get(caller) if isinstance(caller, str) else None
+    if record is None or not personless(record, records) or not (person_shell(record) or record.by_person):
+        return None
+    return f"{record.host} carries agents only: no session there is the person's (design §4.4a)"
+
+
+def by_person(record: Session, records: Mapping[str, Session] | None = None) -> bool:
     """Whether the person started this record by hand (design §4.10 *between the person's own
     sessions*, TD-1069): its `by_person`, written once by the create; a record written before the
     field reads it from being interactive, not `supervised`, holding no `seat`, and with no `controllers`
     or, an agent's record, a `team` (TD-1793): a session's start names its starter from birth (§4.8), an
     agent the person starts in a team names the team's manager (a shell given a team names none), a create
     never takes its caller's team, and every start `ao team start` makes is `supervised`. What the gate
-    and the pushed view read."""
+    and the pushed view read. False for a record on a host that carries no person (`personless` in `records`,
+    the one graph; §4.4a, TD-3015), whatever the field holds: the field is kept, and read again once the host
+    carries one."""
+    if personless(record, records):
+        return False
     if record.by_person is not None:
         return record.by_person
     return (
@@ -514,27 +552,28 @@ def by_person(record: Session) -> bool:
     )
 
 
-def taken_over(record: Session, agent: bool) -> bool:
+def taken_over(record: Session, agent: bool, *, records: Mapping[str, Session] | None = None) -> bool:
     """Whether a member is held: taken over and not handed back (design §4.5 *A taken-over member is
     marked*, TD-1568). An agent record (`agent`, the caller's `adapters.has_agent`; a shell never is) not
     ended or scheduled, a member (`team` set or `controllers` non-empty, and not `by_person`, the derived
     reading), whose mail does not wake it (`mail_wakes` false). The one test `unanswered`'s `taken_over`
-    state, the held row (`agent_serve._held_mail`) and the view's `taken_over` read."""
+    state, the held row (`agent_serve._held_mail`) and the view's `taken_over` read, each with the one graph
+    (`records`), so a member on a host that carries no person is never `by_person` (TD-3015)."""
     return (
         agent
         and record.state not in _NOT_LIVE
         and bool(record.team or record.controllers)
-        and not by_person(record)
+        and not by_person(record, records)
         and not mail_wakes(record)
     )
 
 
-def own_end(record: Session) -> bool:
+def own_end(record: Session, records: Mapping[str, Session] | None = None) -> bool:
     """An end of the edge between the person's own sessions (§4.10, TD-1069): started by hand
     (`by_person`), interactive as invariant 5 reads one, and holding no `seat` of any trigger — so a
     session of theirs later put in `ao mode unattended` is no end, and an `ask` to a seat keeps the
-    question-seat edge."""
-    return by_person(record) and record.kind == "interactive" and not record.unattended and not record.seat
+    question-seat edge. `records`, the one graph, is passed on to `by_person` (TD-3015)."""
+    return by_person(record, records) and record.kind == "interactive" and not record.unattended and not record.seat
 
 
 Controllers = Callable[[Session], list[str]]
@@ -544,13 +583,15 @@ def _own(s: Session) -> list[str]:
     return s.controllers
 
 
-def person_session(record: Session | None, controllers: Controllers = _own) -> bool:
+def person_session(
+    record: Session | None, controllers: Controllers = _own, records: Mapping[str, Session] | None = None
+) -> bool:
     """A person's session (design §4.8 *A person's session passes one of them*, §4.10 *between the
     person's own sessions*, TD-1116, TD-1117): an own end (`own_end`) with no `controllers` — started by
     hand, interactive, holding no seat, carrying no lead's word. Read from the record at each request, so
     a flip to `unattended`, a controller added or a seat end it on the next call. What `from_role` reads
     as `person-session` and `agent_common.person_only` passes for `PERSON_SESSION`."""
-    return record is not None and own_end(record) and not controllers(record)
+    return record is not None and own_end(record, records) and not controllers(record)
 
 
 def presser_words(by: str, records: Mapping[str, Session]) -> str:
@@ -563,7 +604,7 @@ def presser_words(by: str, records: Mapping[str, Session]) -> str:
     r = records.get(by)
     if r is None:
         return by
-    return f"the person's session {r.name}" if person_session(r) else r.name
+    return f"the person's session {r.name}" if person_session(r, records=records) else r.name
 
 
 # A record's `superseded_by` as the reader addresses it (§4.4a): its key in the records and the record,
@@ -763,9 +804,27 @@ def act_gate(
     The person's own shell (`as_person`, TD-801) passes as no caller does — grant, membership,
     invariant 5 and the self-act branches alike: the shell is the person.
 
+    A caller of the person's shape on a host that carries no person is a session here, and its refusal says
+    why (`personless_words`, §4.4a, TD-3015).
+
     Returns the refusal, or None when the call passes."""
     if as_person(caller, records) or method not in ACTING_RPCS:
         return None
+    reason = _act_gate(records, caller, method, params, controllers=controllers)
+    if reason and (why := personless_words(caller, records)):
+        target = "a new session" if method == "create" else params.get("id", "?")
+        return f"{caller} cannot {method} {target}: {why}"
+    return reason
+
+
+def _act_gate(
+    records: Mapping[str, Session],
+    caller: Any,
+    method: str,
+    params: Mapping[str, Any],
+    *,
+    controllers: Controllers,
+) -> str | None:
     if method == "decide" and params.get("id") == caller:
         return self_decide_refusal(caller)
     if method not in ("create", "set_grants", "set_controllers") and params.get("id") == caller:
@@ -873,13 +932,17 @@ def message_edge(
         return "project"
     if any(sender in (c := controllers(r)) and target in c for r in records.values()):
         return "shared target"
-    if own_end(me) and (own_end(it) or not controllers(me)) and not (kind == "ask" and (carries or asks_seat(it))):
+    if (
+        own_end(me, records)
+        and (own_end(it, records) or not controllers(me))
+        and not (kind == "ask" and (carries or asks_seat(it)))
+    ):
         return "own"
     if (
         kind == "reply"
         and replied is not None
         and (asker := records.get(replied.from_)) is not None
-        and own_end(asker)
+        and own_end(asker, records)
         and not controllers(asker)
         and target in chain(records, replied.from_, successor)
     ):
@@ -1013,7 +1076,7 @@ def from_role(records: Mapping[str, Session], holder: str, sender: str, *, contr
     me = records.get(holder)
     if me is not None and sender in controllers(me):
         return "controller"
-    if person_session(records.get(sender), controllers):
+    if person_session(records.get(sender), controllers, records):
         return "person-session"
     return "other"
 

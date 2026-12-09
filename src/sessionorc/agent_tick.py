@@ -664,7 +664,14 @@ class TickMixin:
                     clock = stuck_mod.ask_idle_clock(r, e.id)
                     actors.append(
                         stuck_mod.judge(
-                            r, sid, stamp, unfillable=self.unfillable, open_at=opened, idle_clock=clock, now=now
+                            r,
+                            sid,
+                            stamp,
+                            unfillable=self.unfillable,
+                            open_at=opened,
+                            idle_clock=clock,
+                            now=now,
+                            records=graph,
                         )
                     )
                 if (got := stuck_mod.reading(actors, now, mail.STUCK_ASK_AFTER)) is not None:
@@ -857,7 +864,14 @@ class TickMixin:
         def one(sid: str) -> stuck_mod.Actor:
             stamp = self._unanswered_at(graph, sid, now, question_at=stuck_mod.iso(at), kind="ask", skip=None)
             return stuck_mod.judge(
-                graph.get(sid), sid, stamp, unfillable=self.unfillable, open_at=at, idle_clock=at, now=now
+                graph.get(sid),
+                sid,
+                stamp,
+                unfillable=self.unfillable,
+                open_at=at,
+                idle_clock=at,
+                now=now,
+                records=graph,
             )
 
         def read(actors: list[stuck_mod.Actor]) -> tuple[dict[str, Any], list[stuck_mod.Actor]] | None:

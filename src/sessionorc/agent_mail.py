@@ -2402,6 +2402,7 @@ class MailMixin:
             tail=tail,
             agent=adapters.has_agent(r.adapter),
             names={k: v.name for k, v in records.items() if v.name},
+            records=records,
         )
 
     @staticmethod
