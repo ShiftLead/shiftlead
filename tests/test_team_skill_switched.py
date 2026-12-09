@@ -40,6 +40,9 @@ class _Home(SettingsMixin):
     async def rpc_repos(self, omit=None):
         return self.readings
 
+    async def rpc_tools(self):  # the login A1 signed in, which A4's list may name (TD-3001)
+        return {"tools": [{"adapter": "claude-code", "logins": [{"name": "default"}]}]}
+
     def _graph(self):
         return {}
 
