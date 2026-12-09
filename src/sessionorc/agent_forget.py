@@ -59,6 +59,13 @@ class ForgetMixin:
     async def _forget_ended(self, now: datetime) -> None:
         """The pass (§4.4 *The keep is the home's, once it is cut over*): at the home alone, on a home cut over to
         flows; a home not cut over forgets as before. A record's failure is a log line and the next tick's retry."""
+        try:
+            await self._forget_pass(now)
+        except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next tick's retry, never the tick's
+            self._forget_seen = {}
+            log.exception("the forget pass failed")
+
+    async def _forget_pass(self, now: datetime) -> None:
         if self.mode != "home" or not self._first_shape_off:  # type: ignore[attr-defined]
             self._forget_seen = {}
             return
@@ -98,7 +105,7 @@ class ForgetMixin:
         clean = "cleanly" if work_mod.clean_end(s) else "badly"
         if s.host == self.host:  # type: ignore[attr-defined]
             done = await self._remove_record(  # type: ignore[attr-defined]
-                s, lambda: self._forget_ready(s, end, datetime.now(UTC))
+                s, lambda: self._forget_ready(s, end, datetime.now(UTC)) and self._still_unheld(address, s)
             )
             if done:
                 log.info("%s: an unattended record that ended %s is forgotten (its keep has passed)", address, clean)
@@ -115,6 +122,13 @@ class ForgetMixin:
             return False
         log.info("%s: an unattended record that ended %s is forgotten (its keep has passed)", address, clean)
         return True
+
+    def _still_unheld(self, address: str, s: Session) -> bool:
+        """The holds read again at the removal itself, with no await since: a stage pass that ended while an earlier
+        record of this pass was removed may have named this one."""
+        at = work_mod.end_at(s)
+        graph = self._graph()  # type: ignore[attr-defined]
+        return at is not None and self._forget_hold(address, s, at, settings_mod.load(), graph) is None
 
     def _forget_ready(self, s: Session, end: str, now: datetime) -> bool:
         """The record's own host's test before it is forgotten (§4.4 *How it goes*): still ended at `end`, unattended,
