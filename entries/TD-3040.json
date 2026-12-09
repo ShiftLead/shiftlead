@@ -2,18 +2,18 @@
  "id": "TD-3040",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3040",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3040",
  "pr": 5729,
- "entered_at": "2026-12-09T22:03:33Z",
+ "entered_at": "2026-12-09T22:05:38Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:ship": 2,
+  "review:ship": 3,
   "protected-read:changes-wanted": 2
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5541b85586494a4cd4eaccf5d7848a2ddd413701",
+   "head": "3b839710d86da7fcaa420c6c91cb1af60359e2fa",
    "stage": "review",
    "outcome": "ship"
   },
@@ -354,6 +354,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T22:03:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-td-3040",
+   "to": "protected-read",
+   "head": "3b839710d86da7fcaa420c6c91cb1af60359e2fa",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3040",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T22:04:23Z",
+    "ended": "2026-12-09T22:05:38Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 292337,
+      "cache_write": 65049,
+      "input": 10,
+      "output": 1918,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3378
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 60,
+      "output": 12911,
+      "cache_read": 2610328,
+      "cache_write": 182366,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3808
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T22:05:38Z"
   }
  ],
  "intent": null,
