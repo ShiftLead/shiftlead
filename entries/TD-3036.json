@@ -2,18 +2,19 @@
  "id": "TD-3036",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3036",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3036",
  "pr": 5551,
- "entered_at": "2026-12-09T04:48:55Z",
+ "entered_at": "2026-12-09T04:53:29Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "46ecfd0c2b32e57a39e6865cc7bf40fd9704aade",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "46ecfd0c2b32e57a39e6865cc7bf40fd9704aade",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -410,6 +416,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T04:48:55Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #5551 at 46ecfd0c2: changes wanted. 4 findings, 1 blocking. Sections are in docs/design/4.9c-flows.md. Checked and holding: the merge counts (285, 152, 120 recounted with git pathspecs, exclusions alone work), every code name the builds cite (flow3.AUDIT_KEYS, stage_job.PR_KINDS, stage_job_end._where, stage_job_merge._refused, seat_pass, review_launch, merged_since, told, job_stage), the synopsis's shape (39 lines) and its claims against the design, the 4.5a row (designed, not built), the primer left to TD-3039, precheck green on the head. 1 (BLOCKING) Coverage, \"At the end\", against \"Findings that share a cause\", \"A filing pull request merged before the end\". The end refuses findings-filed and nothing-found unless every uncovered changed line lies in a finding's where or a waiver, and a finding is an entry the run names, filed under an id handed to this run's holder. But the design's own recovery says the next run \"finds those entries open in the ledger and files none of them again\". Under coverage that next run reads the same range (read_from carried), has the same uncovered lines, may not file them again and cannot name the open entries, so its end is refused; it can only waive (capped) or end other, every run, with read_from never moving. The same follows a run lost twice whose open filing pull request the unheld seat merges as a filing job. A goal below already has the cure (\"or one open at the default branch's head\"); the uncovered lines have none. Say that a line inside a Findings where of an open entry at the default branch's head answers the check (or what does), and test it in TD-3040. 2 Coverage, \"The two figures\": nothing says how a report's file names become repo paths. coverage.py's Cobertura writes class filename relative to its source root (with --cov=src, TD-3041's own run: shiftlead/flow3.py, the root in sources/source), and LCOV's SF is often absolute. Read as written, no name matches a measured file, so by \"A changed file its tool's report does not list\" every changed file is uncovered whole: a wrong figure and a finding per file, not the other the design promises where a tool cannot give what is needed. Say how names resolve (Cobertura's sources, a path under the tree) and that a report none of whose files resolve to a measured file ends other; add the fixture to TD-3040. 3 read_from moves at the accepted end, not at a merge. A fix job its rework ends closed-unmerged, or that goes to the person and is closed, and a filing pull request whose gate refuses and whose filing job closes it, leave the range read and its findings nowhere. The design closes this gap for a run that ends other or is lost (\"the next run reads the same range\") but not here. Say it is accepted, or who files what was in it. 4 (nit) \"a glob led by ! excludes\" and the built-in's touching list: unquoted in a flow file, a leading ! is a YAML tag and a leading * an alias, and both fail to parse (yaml.safe_load of [!docs/ledger/**] and of [**/*.py]). TD-3041 quotes its ** globs; say in \"An audit counts the merges that touch its paths\" that such a glob is quoted, and have TD-3037 write the built-in's list quoted.",
+   "by": "ao-shiftlead-second-read-td-3036",
+   "to": "design",
+   "head": "46ecfd0c2b32e57a39e6865cc7bf40fd9704aade",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3036",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T04:50:05Z",
+    "ended": "2026-12-09T04:53:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 784611,
+      "cache_write": 118384,
+      "input": 18,
+      "output": 16071,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3676
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T04:53:29Z"
   }
  ],
  "intent": null,
