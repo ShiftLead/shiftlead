@@ -666,8 +666,11 @@ class ClaudeCodeAdapter:
         start_context: str | None = None,
         keep_context: bool = False,
         model: str | None = None,
+        permission_prompts: str | None = None,
     ) -> LaunchSpec:
         prof = profiles_mod.get(profile or None)
+        # a flow stage's word from the record, in the profile's place (§4.3 `launch(permission_prompts=…)`, TD-2973)
+        prompts = permission_prompts or prof.permission_prompts
         adapter_id = resume or str(uuid.uuid4())
         pretrust(cwd, prof)
         argv = [self.binary, "--settings", str(write_hooks_file(prof, cwd, unattended))]
@@ -682,8 +685,8 @@ class ClaudeCodeAdapter:
             # `ask` the tool's own mode stands, as the person's settings set it; under `all` the asking
             # mode is added, so every prompt meets the person's rules, the director seat and the person
             args = prof.unattended_args or [SKIP_FLAG]
-            argv += args if prof.permission_prompts == "skip" else [a for a in args if a != SKIP_FLAG]
-            if prof.permission_prompts == "all":
+            argv += args if prompts == "skip" else [a for a in args if a != SKIP_FLAG]
+            if prompts == "all":
                 argv += self.asking_args
         if start_context:
             # the system prompt's tail, not a turn: the tool keeps it in no file of the session's, so

@@ -36,8 +36,10 @@ FIXED = ("person", "done", "merge")  # destinations no stage may be named
 CAN_MERGE = ("work-pushed", "ship")
 WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
-STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "brief", "also")
-AUDIT_KEYS = ("name", "model", "every", "brief", "also")
+STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
+AUDIT_KEYS = ("name", "model", "every", "prompts", "brief", "also")
+# whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
+PROMPTS = ("skip", "ask", "all")
 TAKES = ("design-first", "other", "any")
 ROUTE_HEADS = {
     "design-first": "Entries that need a design first",
@@ -224,6 +226,8 @@ def _audits(
                 bad.append(f"{name}: unknown key `{k}`; an audit has {', '.join(AUDIT_KEYS)} (rule 10)")
         if a.get("model") not in models:
             bad.append(f"{name}: model must be one of {', '.join(models)} (rule 10)")
+        if (why := _prompts_problem(a)) is not None:
+            bad.append(f"{name}: {why} (rule 10)")
         if not EVERY.fullmatch(str(a.get("every", ""))):
             bad.append(f"{name}: `every` is written like `10 merged-pull-requests`, `6 hours` or `1 days` (rule 10)")
         if not a.get("brief"):
@@ -236,6 +240,21 @@ def _audits(
             bad.append(f"{name}: the name is already used, or is a reserved word (rule 7)")
         audits[key_of(name)] = name
     return audits
+
+
+def _prompts_problem(raw: Mapping[str, Any]) -> str | None:
+    """Why a stage's or an audit's `prompts:` is not one of its words (§4.9c), or None where it is one or left out."""
+    word = raw.get("prompts")
+    if word is None or (isinstance(word, str) and word in PROMPTS):
+        return None
+    return f"`prompts` is one of {', '.join(PROMPTS)}, not {word!r}"
+
+
+def prompts_of(raw: Mapping[str, Any]) -> str | None:
+    """The word a stage's or an audit's launch gives `create` as `permission_prompts` (§4.9e *A stage's `prompts`
+    rides the record and its launch record*): `ask` or `all`, else None, which launches as `skip`."""
+    word = raw.get("prompts")
+    return word if word in ("ask", "all") else None
 
 
 def _stages(
@@ -291,6 +310,8 @@ def _stages(
         only = st.get("only-when")
         if only is not None and (kind != "review" or only != "protected-files"):
             bad.append(f"{name}: `only-when: protected-files` is the one value, and only on a review stage")
+        if (why := _prompts_problem(st)) is not None:
+            bad.append(f"{name}: {why}")
         if st.get("brief") is not None and (why := _brief_problem(st["brief"], kind, place, flow_dir, read)):
             bad.append(f"{name}: {why} (rule 10)")
         if st.get("also") is not None and not isinstance(st["also"], str):

@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import builtinstore, gitinfo, ledger, paths, reports, workorders
+from sessionorc import builtinstore, gitinfo, ledger, paths, reports, teamstore, workorders
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
@@ -112,6 +112,32 @@ def flow_now(root: Path | str, name: Any) -> tuple[str | None, tuple[str, ...]]:
 
 
 Flow = tuple[str | None, tuple[str, ...]]  # a team's flow as `flow_now` reads it: its text and its check's problems
+
+
+def login_prompts(login: str, doc: Mapping[str, Any] | None = None, roots: Iterable[str] | None = None) -> set[str]:
+    """The `prompts` words a login's sessions may launch under on a switched home (§4.3 *The third adapter: Grok
+    Build*'s `doctor_profiles`, TD-2973): the `ask` and `all` of every stage and audit of the flow of each switched team
+    of `settings.yml` (`doc`) whose logins list `login`. A team's flow is found as the stage pass finds it, a repo's
+    in the registered checkout (`roots`) named as the team's repo; a flow that cannot be read adds nothing."""
+    doc = settings_mod.load() if doc is None else doc
+    if roots is None:
+        from sessionorc import hosts
+
+        roots = hosts.local_host().repos()
+    by_name = {Path(r).name: Path(r) for r in roots}
+    teams = doc.get("teams")
+    words: set[str] = set()
+    for team, entry in teams.items() if isinstance(teams, Mapping) else ():
+        if not isinstance(entry, Mapping) or not teamstore.switched(doc, str(team)):
+            continue
+        if login not in (entry.get("logins") or ()):
+            continue
+        root = by_name.get(str(entry.get("repo")).strip(), Path("/nonexistent"))
+        flow = flow_doc_of(flow_now(root, entry.get("flow"))[0]) or {}
+        for raw in (*(flow.get("stages") or ()), *(flow.get("audits") or ())):
+            if isinstance(raw, Mapping) and (word := flow3.prompts_of(raw)):
+                words.add(word)
+    return words
 
 
 def second_look(

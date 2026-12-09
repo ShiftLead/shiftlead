@@ -831,7 +831,7 @@ LAUNCH_KEYS = (
     "lane", "role", "ledger", "team", "project", "run_until", "wrapup_prompt", "pause_prompt", "resume_prompt",
     "seat", "builtin", "review", "context_bound", "prompt_from", "start_context", "start_parts", "run_only",
     "scale",
-    "login", "seat_model", "login_list", "stage",
+    "login", "seat_model", "login_list", "stage", "permission_prompts",
 )  # fmt: skip
 
 
@@ -996,6 +996,22 @@ def _scale(scale: Any) -> dict[str, Any] | None:
     if not isinstance(scale, dict) or set(scale) != {"line"} or not isinstance(line, str) or not line.strip():
         raise RpcError(f"scale is {{line: <the line's or seat's name>}} (§4.9 Scaling with the work), not {scale!r}")
     return {"line": line.strip()}
+
+
+def permission_word(word: Any, switched: bool) -> str | None:
+    """`create(permission_prompts=…)` checked (§4.9e *A stage's `prompts` rides the record and its launch record*,
+    TD-2973): None where none is given; `ask` or `all` on a host switched over to logins; refused otherwise, any other
+    word, and any word on a host still reading `profiles.yml`, where the profile's own `permission_prompts` stands."""
+    if word is None:
+        return None
+    if word not in ("ask", "all"):
+        raise RpcError(f"permission_prompts is ask or all, not {word!r} (design §4.9e)")
+    if not switched:
+        raise RpcError(
+            "permission_prompts rides a launch on a switched host: this host still reads profiles.yml, where the "
+            "profile's own permission_prompts stands (design §4.9e, §4.2a)"
+        )
+    return str(word)
 
 
 def _on_login(

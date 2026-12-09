@@ -22,6 +22,8 @@
   const TAKES = [["", "only what other stages send it"], ["design-first", "new entries that need a design first"],
     ["other", "new entries that are ready to build"], ["any", "new entries of both those kinds"]];
   const UNITS = [["merged-pull-requests", "merged pull requests"], ["hours", "hours"], ["days", "days"]];
+  // a stage's or audit's `prompts` (§4.5a, §4.9c, TD-2813): whether its session keeps its permission prompts; no key is skip
+  const PROMPTS = [["", "skip them"], ["ask", "ask what the tool's mode asks"], ["all", "ask every one"]];
   const CHECKED = {
     "work-pushed": "its pull request is open; its checks are green, unless a later Build stage finishes the work",
     ship: "a verdict is recorded on the latest push", "changes-wanted": "a verdict is recorded",
@@ -183,6 +185,13 @@
     return `<select class="input mono" id="${id}" data-fl="model" data-at="${at}" aria-label="Model">${x.model ? "" : '<option value="" selected disabled>choose</option>'}${list.map((m) => `<option${m === x.model ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>`;
   }
 
+  function promptsPick(f, x, id, at) {
+    const now = x.prompts || "", known = PROMPTS.find((p) => p[0] === now) || [now, now];
+    if (!editable(f)) return esc(known[1]);
+    const list = PROMPTS.some((p) => p[0] === now) ? PROMPTS : [...PROMPTS, known];
+    return `<select class="input" id="${id}" data-fl="prompts" data-at="${at}" aria-label="Prompts">${list.map(([v, t]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  }
+
   function stageCard(f, s, si, num) {
     const ro = !editable(f), k = OUT[s.does] ? s.does : "build", at = `s${si}`, errs = problemsOf(s.name);
     const up = ro ? "" : `<button type="button" data-fl="up" data-si="${si}" aria-label="Move up" title="Move up">▲</button><button type="button" data-fl="down" data-si="${si}" aria-label="Move down" title="Move down">▼</button>`;
@@ -198,6 +207,7 @@
       const on = s["only-when"] ? "protected-files" : "", opts = [["", "every time"], ["protected-files", "only when the work touches protected files"]];
       h += "<dt>Runs</dt><dd>" + (ro ? esc(opts.find((t) => t[0] === on)[1]) : `<select class="input" id="so-${si}" data-fl="only" data-si="${si}" aria-label="Runs">${opts.map(([v, t]) => `<option value="${v}"${v === on ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`) + "</dd>";
     }
+    h += `<dt>Prompts</dt><dd>${promptsPick(f, s, `sp-${si}`, at)}</dd>`;
     h += "</dl>";
     if (!ro) h += `<p><button type="button" class="btn sm ghost" data-fl="delstage" data-si="${si}">Remove stage</button></p>`;
     h += `</div><div class="ends"><div class="flahead"><b>${esc(KIND[k][0])}</b><span>${esc(KIND[k][1])}${s["only-when"] ? " Passed without a session, counting as ship, when no protected file is touched." : ""}</span><button type="button" class="fllink" data-fl="brief" data-at="${at}">${S.brief === at ? "hide brief" : "brief"}</button></div>`;
@@ -219,7 +229,7 @@
     h += ro ? `<div class="nm">${esc(a.name)}</div>` : `<input type="text" class="input nm" id="an-${ai}" data-fl="aname" data-ai="${ai}" value="${esc(a.name)}" aria-label="Audit name">`;
     h += `<dl><dt>Model</dt><dd>${modelPick(f, a, `am-${ai}`, at)}</dd><dt>Starts</dt><dd>every `;
     h += ro ? `<b>${esc(m[1])}</b> ${esc((UNITS.find((u) => u[0] === m[2]) || [0, m[2]])[1])}` : `<input type="number" min="1" class="input" id="ae-${ai}" data-fl="every" data-ai="${ai}" value="${esc(m[1])}" aria-label="Every"> <select class="input" id="au-${ai}" data-fl="unit" data-ai="${ai}" aria-label="Unit">${UNITS.map(([v, t]) => `<option value="${v}"${v === m[2] ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-    h += "</dd></dl>";
+    h += `</dd><dt>Prompts</dt><dd>${promptsPick(f, a, `ap-${ai}`, at)}</dd></dl>`;
     if (!ro) h += `<p><button type="button" class="btn sm ghost" data-fl="delaudit" data-ai="${ai}">Remove audit</button></p>`;
     h += `</div><div class="ends"><div class="flahead"><b>Audit</b><span>${esc(KIND.audit[1])}</span><button type="button" class="fllink" data-fl="brief" data-at="${at}">${S.brief === at ? "hide brief" : "brief"}</button></div>`;
     if (S.brief === at) h += briefPanel(f, a, "audit", at);
@@ -397,6 +407,7 @@
         if (s.does === "review") delete s.takes;
         return touched();
       case "model": at.model = el.value; return touched();
+      case "prompts": if (el.value) at.prompts = el.value; else delete at.prompts; return touched();
       case "takes": if (el.value) s.takes = el.value; else delete s.takes; return touched();
       case "only": if (el.value) s["only-when"] = el.value; else delete s["only-when"]; return touched();
       case "dest": {

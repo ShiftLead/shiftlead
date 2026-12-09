@@ -199,6 +199,7 @@ HOME_OWNED = frozenset(
         "builtin",
         "seat_model",
         "login_list",
+        "permission_prompts",
         "checks",
         "conventions_seen",
         "held_missed",
@@ -1574,6 +1575,10 @@ class Session:
     account: str | None = None
     seat_model: str | None = None
     login_list: list[str] | None = None
+    # Whether a stage's or an audit's session keeps its permission prompts (§4.9e *A stage's `prompts` rides the record
+    # and its launch record*, TD-2973): `ask` or `all`, its flow's word, the home's; None reads as `skip`. Handed to the
+    # adapter's launch in the profile's place (§4.3 `launch(permission_prompts=…)`).
+    permission_prompts: str | None = None
     # A session's move down its login list (§4.9e *A session moves down the list*, TD-2069): `moving`, `{at, from, to}`
     # while the tick of its host ends the old session and launches the new one under this record, which no other rule
     # acts on, and `login_moves`, one `{at, from, to}` per move made. Both the node's, written by the host it runs on.

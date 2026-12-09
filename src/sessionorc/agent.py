@@ -253,6 +253,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     log,  # noqa: F401
     model_env,  # noqa: F401
     on_its_own,  # noqa: F401
+    permission_word,
     person_only,  # noqa: F401
     pushed_ceiling_words,  # noqa: F401
     read_checkout,  # noqa: F401
@@ -1889,8 +1890,14 @@ class HostAgent(
         login: str | None = None,
         seat_model: str | None = None,
         login_list: list[str] | None = None,
+        permission_prompts: str | None = None,
     ) -> dict[str, Any]:
-        """`login` (design §4.9e *The launch on a login*, TD-2068): the launch is on that login of this host's
+        """`permission_prompts` (design §4.9e *A stage's `prompts` rides the record and its launch record*, TD-2973): a
+        flow stage's or audit's `ask` or `all`, given by its launch on a switched host and refused on one still reading
+        `profiles.yml`, or as any other word; kept on the record and the launch record and handed to the adapter's
+        launch in the profile's place. A resume that gives none carries the conversation's, as the start context.
+
+        `login` (design §4.9e *The launch on a login*, TD-2068): the launch is on that login of this host's
         `logins.yml`, by its key or its bare name, so the adapter is its tool and the record's `profile` the name the
         login is read under (*A record's profile*); the record holds its key as `login` and its account as `account`.
         `seat_model`, the model family the flow or the built-in set named, is handed to the adapter's launch as its
@@ -1987,6 +1994,7 @@ class HostAgent(
                 f"this host is switched and the home is not yet: {self.host} holds no profile, so nothing is launched "
                 f"on it until {self.home} is cut over (design §4.9e The window)"
             )
+        permission_prompts = permission_word(permission_prompts, await asyncio.to_thread(logins.switched))
         if (
             not login
             and seat_model
@@ -2177,6 +2185,10 @@ class HostAgent(
                     # the conversation's own, whoever presses Resume (§4.3): the tool keeps it in no file —
                     # its parts with it, so the told-at-start row heads them as before (TD-1017)
                     start_context, start_parts = self._start_context_of(resume, holder)
+                if permission_prompts is None:
+                    # the conversation's word, as its start context is carried (§4.9e, TD-2973): a stage's session
+                    # resumed under any name, by anyone, keeps its prompts
+                    permission_prompts = self._permission_prompts_of(resume, holder)
             if starts:
                 return await self._schedule(locals(), holder, directory, repo, name, starts)
             if held:
@@ -2209,6 +2221,8 @@ class HostAgent(
                         if on_login is not None and seat_model
                         else {}
                     ),
+                    # handed only where the record holds one, as `model` is (§4.3 `launch(permission_prompts=…)`)
+                    **({"permission_prompts": permission_prompts} if permission_prompts else {}),
                 )
             except (KeyError, ValueError, OSError) as e:  # OSError: the start context's file (TD-339)
                 raise RpcError(str(e).strip('"')) from None
@@ -2355,6 +2369,7 @@ class HostAgent(
                     account=account if on_login is not None else None,
                     seat_model=str(seat_model) if on_login is not None and seat_model else None,
                     login_list=login_list if on_login is not None else None,
+                    permission_prompts=permission_prompts,
                     scale=extra,
                     review=reading,
                     context_bound=bound,
@@ -2498,6 +2513,7 @@ class HostAgent(
             account=(given.get("on_login") or {}).get("account"),
             seat_model=str(given["seat_model"]) if given.get("on_login") and given.get("seat_model") else None,
             login_list=(given.get("on_login") or {}).get("login_list"),
+            permission_prompts=given.get("permission_prompts"),
             scale=given["extra"],
             review=given["reading"],
             context_bound=given["bound"],
@@ -2608,6 +2624,15 @@ class HostAgent(
             return None, None
         newest = max(held, key=lambda r: r.created)
         return newest.start_context, newest.start_parts
+
+    def _permission_prompts_of(self, resume: str, holder: Session | str | None) -> str | None:
+        """The `permission_prompts` a resume of conversation `resume` carries when its create gave none (§4.9e *A
+        stage's `prompts` rides the record and its launch record*, TD-2973), read as `_start_context_of` reads the
+        start context: the record of this name's, when it holds that conversation, else the newest record that does."""
+        if isinstance(holder, Session) and holder.adapter_id == resume:
+            return holder.permission_prompts
+        held = [r for r in self.sessions.values() if r.adapter_id == resume]
+        return max(held, key=lambda r: r.created).permission_prompts if held else None
 
     def _check_keep_mail(self, holder: Session | str | None, caller: Any, resume: str | None) -> None:
         """`create(keep_mail=true)` is refused, naming the rule, unless it has a record to keep the

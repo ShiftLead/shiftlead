@@ -97,6 +97,9 @@ class StageLaunch:
     # the kind of work the launch makes a session for (§4.10 *A build stage's look is read by a job*, TD-2562): a flow
     # stage's `does` (`build`, `design`, `review`), `job` for a job's own session, `audit` for an audit's run
     kind: str = ""
+    # the stage's or audit's `prompts`, where it is `ask` or `all` (§4.9c, §4.9e *A stage's `prompts` rides the record
+    # and its launch record*, TD-2973): given to a create on a login, the login's or the node's; None launches as `skip`
+    prompts: str | None = None
 
     def create_params(self, controllers: list[str]) -> dict[str, Any]:
         """The `create` RPC's arguments: a team session's, supervised, so the tick's nudge and context bound reach it
@@ -279,7 +282,7 @@ def launch(
         prompt_from=made,
         unlisted=unlisted,
     )
-    return StageLaunch(x, str(stage["model"]), ("stages", key), kind=str(kind))
+    return StageLaunch(x, str(stage["model"]), ("stages", key), kind=str(kind), prompts=flow3.prompts_of(stage))
 
 
 def on_login(call: Any, team: str, got: StageLaunch) -> dict[str, Any] | None:
@@ -398,6 +401,8 @@ def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) ->
         return None
     if (login := on_login(call, team.name, got)) is None:
         return None
+    if login and got.prompts:  # a switched team's launch alone: a host not switched over refuses the word (§4.9e)
+        login = {**login, "permission_prompts": got.prompts}
     try:
         return call("create", **{**got.create_params([]), **login})
     except AgentUnavailable:
