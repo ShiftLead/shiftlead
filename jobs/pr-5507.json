@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5507",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-09T00:04:28.169978+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "#5510 resolved and archived TD-2576 after this lift was opened, so no standing gate is left to lift; PR #5507 is closed unmerged with a comment saying so.",
+   "by": "ao-shiftlead-job-pr-5507",
+   "to": "closed",
+   "head": "48da0ea10c399fcf644448fc7b59e5bcbcaf4072",
+   "at": "2026-12-09T00:24:16Z"
+  }
+ ],
+ "closed_at": "2026-12-09T00:24:16Z",
+ "closed_holder": "ao-shiftlead-job-pr-5507"
 }
