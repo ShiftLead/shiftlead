@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import FAST_TICK, wait_for
 
-from sessionorc import mail
+from sessionorc import adapters, mail
 from sessionorc.client import LocalClient
 from shiftlead import cli
 
@@ -88,7 +88,16 @@ async def test_an_idle_worker_is_rung_with_a_count_and_nothing_its_sender_wrote(
 
 
 async def _has(agent, sid: str, line: str) -> bool:
-    return line in await _submitted(agent, sid)
+    """`line` is in the pane and the ring that typed it is over (TD-2916): the stub prints `SUBMITTED` once the
+    Enter lands, but the ring commits its wake and moves `mail_decided` only after `_type` returns, so a test that
+    reads the record on the line alone can read it one ring early."""
+    return line in await _submitted(agent, sid) and sid not in agent._ringing
+
+
+async def _composer_reads(agent, sid: str, text: str) -> bool:
+    """The pane's composer shows `text`: words typed into the pane are painted by its child a moment later."""
+    tail = await asyncio.to_thread(agent.tmux.capture_tail, sid, 8, raw=True)
+    return adapters.get(agent.sessions[sid].adapter).composer(tail) == text
 
 
 async def test_the_doorbell_rings_only_where_it_may(agent, composerstubs, tmp_path, monkeypatch):
@@ -108,6 +117,7 @@ async def test_the_doorbell_rings_only_where_it_may(agent, composerstubs, tmp_pa
 
             # someone's half-typed words in the composer: it waits
             await asyncio.to_thread(agent.tmux.send_literal, w, "half typed")
+            assert await wait_for(lambda: _composer_reads(agent, w, "half typed"), timeout=5)
             await _idle(agent, w)
             await _ticks()
             assert await _submitted(agent, w) == [] and (await c.call("get", id=w))["wakes"] == []
@@ -219,7 +229,7 @@ async def _answer_ring(agent, w: str, k: int, n: int, *, read: bool = False) -> 
 
     async def rung() -> bool:
         got = await _submitted(agent, w)
-        return len(got) >= k and got[k - 1] == "SUBMITTED " + mail.unread_line(n)
+        return len(got) >= k and got[k - 1] == "SUBMITTED " + mail.unread_line(n) and w not in agent._ringing
 
     assert await wait_for(rung, timeout=6), f"ring {k} never came"
     await agent.rpc_hook(w, state="working", prompt=True)  # the ring's UserPromptSubmit
@@ -250,7 +260,7 @@ async def test_a_ring_answered_with_nothing_read_is_rung_again_in_the_next_stret
             await _answer_ring(agent, w, 1, 1)  # the read failed: nothing read
 
             async def again() -> bool:
-                return await _submitted(agent, w) == [LINE_1, LINE_1]
+                return await _submitted(agent, w) == [LINE_1, LINE_1] and w not in agent._ringing
 
             assert await wait_for(again, timeout=6), "a ring answered with nothing read was never rung again"
             rec = await c.call("get", id=w)
