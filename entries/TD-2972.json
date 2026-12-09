@@ -2,22 +2,29 @@
  "id": "TD-2972",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2972",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2972",
  "pr": 5503,
- "entered_at": "2026-12-09T00:00:10Z",
+ "entered_at": "2026-12-09T00:03:27Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "aba0586f0b8a947402f889b9ca2dfbc883e74a86",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T00:00:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at aba0586f: the rows, words, live count, volatile note, no Retry and design marks meet Done when; the screenshot matches its UI check lines; cadence/precheck is green. Two non-blocking findings. (1) org.html / app.css: #hostdown is always a flex child of .page (gap 12px) and has no rule of its own, so with no host down - the usual case - the empty div adds a second 12px gap between the rollup and what follows; with two or more rows they touch, with no gap (visible in the committed shot). Cure: hide it when it has no rows (template, and box.hidden = downShown || !html in drawHostDown; drawDown too) and give #hostdown a column gap. (2) tests/test_host_down_rows.py calls only AO.hostDownRows/hostDownHtml: removing drawHostDown() from layout(), or the #hostdown line from drawDown(), leaves every test passing, and no UI check line shows a stream delta bringing or taking a row (read in the code, it does).",
+   "by": "ao-shiftlead-review-td-2972",
+   "to": "protected-read",
+   "head": "aba0586f0b8a947402f889b9ca2dfbc883e74a86",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2972",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T00:01:54Z",
+    "ended": "2026-12-09T00:03:27Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 717352,
+      "cache_write": 123314,
+      "input": 16,
+      "output": 6080,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6976
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T00:03:27Z"
   }
  ],
  "intent": null,
