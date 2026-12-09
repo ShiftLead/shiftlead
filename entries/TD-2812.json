@@ -2,22 +2,29 @@
  "id": "TD-2812",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2812",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2812",
  "pr": 5524,
- "entered_at": "2026-12-09T01:19:10Z",
+ "entered_at": "2026-12-09T01:21:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5e5aa9e5c00614c5a8a9dd258914d090f98b2ce9",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T01:19:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 5e5aa9e5c: the load refuses a metered profile on its tool's default home, naming it; tests/test_profiles.py passes (44), and the new test fails against main's profiles.py. Two non-blocking: (1) docs/design/4.2a-profiles.md still says 'Two rules of the load read the profile's adapter' and that an unregistered adapter is 'checked by neither'; the new default-home refusal is a third such rule. (2) default_home reads the loading process's CLAUDE_CONFIG_DIR, so outside a shiftlead session, a shell exporting it to the metered folder (~/.claude-api) now has a correct profiles.yml refused as 'default home' (reproduced); same env reading as the login writer's, rare.",
+   "by": "ao-shiftlead-review-td-2812",
+   "to": "protected-read",
+   "head": "5e5aa9e5c00614c5a8a9dd258914d090f98b2ce9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2812",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T01:20:19Z",
+    "ended": "2026-12-09T01:21:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 134793,
+      "cache_write": 50230,
+      "input": 6,
+      "output": 858,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2365
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T01:21:30Z"
   }
  ],
  "intent": null,
