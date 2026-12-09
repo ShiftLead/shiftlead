@@ -2,19 +2,19 @@
  "id": "TD-3039",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3039",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3039",
  "pr": 5726,
- "entered_at": "2026-12-09T21:35:42Z",
+ "entered_at": "2026-12-09T21:39:36Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
   "review:ship": 2,
-  "protected-read:changes-wanted": 1
+  "protected-read:changes-wanted": 2
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "e5ece6445d56cdfb80b1aaea4266fc8ccd507d48",
+   "head": "d90081666bb29b97614aac06752f19e7e7356fa0",
    "stage": "protected-read",
    "outcome": "changes-wanted"
   }
@@ -366,6 +366,81 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T21:35:42Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head d90081666bb2. The earlier finding is cured: `ForgeFacts.close_pull_request` runs `gh pr comment`, `gh pr close` and a DELETE of the branch's ref, no local git, a failed delete logged; `end_audit` closes before the board line; both have tests that read the commands and the order. The rest (rule 10, the fix branch from `started_at` on a start and an offer again, the `--fix-pr` checks, `put_fix` in one commit, the two fix moves and their counts, the trigger's skip, the briefs, the sessionorc pass-through of `fix_pr`, the design marks, history and primer) reads as the entry and \u00a74.9c/\u00a74.9d say; the precheck is green on this head and it merges with main. One finding, blocking. 1 (blocking). A fix job's second rework can never end `work-pushed` while it keeps the entry its first rework filed. `stage_job_end.fix_files` (src/shiftlead/stage_job_end.py:153-180) accepts a new `docs/ledger/TD-<n>.md` only where `filed_in_run(given(), caller, record[\"entered_at\"])` names its id, and `end_job` writes `entered_at` afresh on every move (line 315). So: Fact-check ends `changes-wanted`, the rework at Build reserves TD-A, files it in the pull request as its brief says and ends `work-pushed` (accepted); Fact-check ends `changes-wanted` again, or ships and the merge is refused (each has limit 3 in `design-wise`, the shape the tests use); the job enters Build again with a later `entered_at`, and the pull request still adds TD-A.md, whose id was handed before it. The second rework's `work-pushed` is refused: \"changes `docs/ledger/TD-A.md` ... no new entry's file under an id `ao td reserve` gave you: take it out, and end again\". The only way on is to delete the entry, which loses the finding the design has that pull request file, or `other`. Design \u00a74.9c says only \"whose id the home handed out (`ao td reserve`) to that session\", with no bound at the stage's entry. Confirmed by a run at this head: `job_end` on `fix_record(stage=\"build\", entered_at=\"2026-12-09T12:00:00Z\")` with TD-12 handed to the same session at 10:30 and the file absent at the base raises that refusal; `test_the_reworks_end_accepts_a_new_entrys_file_under_an_id_handed_to_it` passes only because the record's `entered_at` is before the id's hand-out. Wanted: accept an entry's file added by any rework of this job (ids handed to the job's session since the job record was written, for instance from its first history row or a kept opened-at, not the current stage's entry), still absent at the base; a test with a second entry into Build after an earlier rework's entry; and the design sentence saying which sessions' ids count.",
+   "by": "ao-shiftlead-protected-read-td-3039",
+   "to": "build",
+   "head": "d90081666bb29b97614aac06752f19e7e7356fa0",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3039",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T21:36:43Z",
+    "ended": "2026-12-09T21:39:36Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1696405,
+      "cache_write": 119759,
+      "input": 32,
+      "output": 13417,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4905
+      }
+     },
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 42,
+      "output": 16458,
+      "cache_read": 2426289,
+      "cache_write": 139856,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.227
+      }
+     },
+     "claude-haiku-5-5": {
+      "input": 4,
+      "output": 3013,
+      "cache_read": 4174,
+      "cache_write": 8726,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0033
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T21:39:36Z"
   }
  ],
  "intent": null,
