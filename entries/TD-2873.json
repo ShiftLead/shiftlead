@@ -2,17 +2,17 @@
  "id": "TD-2873",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2873",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2873",
  "pr": 5516,
- "entered_at": "2026-12-09T01:39:30Z",
+ "entered_at": "2026-12-09T01:43:27Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "dd8325422278283a7f2c8d669835500b46c6c98d",
+   "head": "03f8242351d19c6869e693cfd4fc6fc7a676c128",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T01:39:30Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted, read at 03f824235. The second read's four findings are answered. Four findings, one blocking. 1 (blocking). Only the label `Go` is treated as the person's Go on a design, but the repo's presses give a design its Go with three words: `Go`, `go ahead` (Go now, Lift the hold, a blocked outcome's Lift) and `Yes` (the lifting answer to an `ask --lift`). See \u00a74.4 *The same pass records a design's Go* and `gatesweep.GO_ANSWERS`. Under the new \u00a74.9c text and TD-3029, `go ahead` and `Yes` are \"every other lifting label\", so the record goes back to the design stage. A case that happens: Paul answers an adopted end-of-rounds item with Hold or One more round. The design's question is then answered, so the card draws **Go now \u2014 build TD-a, TD-b** (\u00a74.5a, never only while a line is undecided). The press lifts the design and its builds with `go ahead`. Grinders start the builds while a designer session is started on the same design. That is the first read's finding 1 again, and the synopsis's \"No design session started again by your Go\" is then false. Treat the three Go words alike on a design (or say why not), and test `go ahead` in TD-3029. 2. TD-3029's *The resting refusal* does not match board.py. The ledger's and the board's writer refusals from `plan_edit` and `plan_add` go through `_plan` (board.py:378-382), which has already turned `ledgerboard.Refused` into a plain `board.Refused` before `_ask_on_entry` sees it; `_ask_on_entry` re-raises it unchanged. Changing only the `ledgerboard.Refused` branch there, as written, leaves the main \"writer refuses the text\" case retried every pass with a traceback, against \u00a74.9c *A refused landing is said once*. The listed tests do not cover a writer refusal. Name `_plan`'s path (within `_ask_in_tree`) and add that test. 3. \"A lift with no label ... sets the gate again with the intent's own question ... answered through the intent's map as any other\" is not so for an adopted record that names a merged design pull request with open parts (the usual case, as the text says). Once that question lands the record is no longer adopted, so `_merged` returns `wait-for-parts` on the next pass (stage_acts.py, `_merged`, whatever `waits` is). The record leaves the person wait with the home's gate standing, and its map is never applied. Say what happens there, or exempt it. 4. \u00a74.9c does not say what *Go* does on a design with no parts at all: it names open parts, all parts archived, and \"every other lifting label\". TD-3029 sends it back to the stage. Say so in the design.",
+   "by": "ao-shiftlead-first-read-td-2873",
+   "to": "design",
+   "head": "03f8242351d19c6869e693cfd4fc6fc7a676c128",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2873",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T01:40:59Z",
+    "ended": "2026-12-09T01:43:27Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1245991,
+      "cache_write": 150045,
+      "input": 22,
+      "output": 16482,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0143
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 50,
+      "output": 33064,
+      "cache_read": 2737365,
+      "cache_write": 282701,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.009
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T01:43:27Z"
   }
  ],
  "intent": null,
