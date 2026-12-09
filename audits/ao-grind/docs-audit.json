@@ -1,7 +1,12 @@
 {
  "base": "f990be8b6b03d3a34308be2624cc90bc49911e3a",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-09T00:17:49Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "findings-filed",
+  "reason": "Filed TD-3027 and TD-3028 (#5509, merged), over ee15e685..f990be8b6"
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-09T00:03:08Z"
 }
