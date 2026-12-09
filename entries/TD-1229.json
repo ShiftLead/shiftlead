@@ -6,31 +6,18 @@
  "holder": null,
  "branch": "build-td-1229",
  "pr": 5548,
- "entered_at": "2026-12-09T03:10:15Z",
+ "entered_at": "2026-12-09T04:58:43Z",
  "counts": {
   "build:work-pushed": 1,
   "review:changes-wanted": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Back to Build": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "81607eb91da2",
-  "ask": "Build ended as other, what next?",
-  "context": "Both review findings dealt with on #5548 (477768f29, precheck green): the message's unreached-tick case now prints the last tick's offset from the close, and TD-1229 is kept Open as the review asked (neither half of its Done when is met), re-gated on event (forget-after-keep-flake) with a Fix saying how to read the failure and a Log note of what shipped; PR body corrected. work-pushed is refused because the PR no longer archives the entry, which is exactly what the review required: the PR is ready for review/merge as a partial fix that leaves the entry open on its gate.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-09T03:20:20Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Something else: merge #5548 as a partial fix",
  "verdicts": {
   "review": {
    "head": "216079bb9a9aa5d7599503159ac160c418b64d6f",
@@ -165,6 +152,15 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T03:20:20Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Something else: merge #5548 as a partial fix",
+   "by": "paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-09T04:58:43Z"
   }
  ],
  "intent": null,
@@ -186,5 +182,7 @@
   "ao-shiftlead-review-td-1229": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
