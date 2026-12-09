@@ -2,17 +2,18 @@
  "id": "TD-2126",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2126",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td2126-archive",
  "pr": 5542,
- "entered_at": "2026-12-09T02:39:13Z",
+ "entered_at": "2026-12-09T02:41:02Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "896f5a9608c248afa9332e419c49f905e8ca6ba9",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "896f5a9608c248afa9332e419c49f905e8ca6ba9",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,35 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:39:13Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 896f5a96: ready. The diff is one file, the entry moved to the archive by the helper (Status Resolved, Fix replaced by Resolved, an archived Log line; the 2026-12-09 date is the helper's UTC day, as on TD-3010, TD-3018 and TD-3019). Checked on origin/main: every entry naming TD-2126 in Part of (TD-2130 to TD-2134, TD-3010) is archived, as are TD-3010's parts TD-3018 and TD-3019; #4455, #5492, #5513 and #5514 are merged; the entry has no Blocked by left; the Done when's week check ran as TD-2134 and its finding was built. No design, code or UI changes, so no design, controls or UI-check finding applies. cadence/precheck is green and it merges cleanly. One nit, not blocking, the same the first read raised: the Resolved line names only PR #5514, where design 4.9c 'A design entry archives with its last build' asks for each build and the PR that merged it.",
+   "by": "ao-shiftlead-second-read-td-2126",
+   "to": "fact-check",
+   "head": "896f5a9608c248afa9332e419c49f905e8ca6ba9",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2126",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:40:09Z",
+    "ended": "2026-12-09T02:41:02Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:41:02Z"
   }
  ],
  "intent": null,
