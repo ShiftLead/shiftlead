@@ -1414,25 +1414,42 @@ async def test_doing_is_one_line_the_session_says_about_itself(agent, tmp_path):
 async def test_a_session_past_its_stop_time_is_wrapped_up_then_killed(agent, tmp_path):
     """TD-026 gap 1, design §6: a session started by hand with `--unattended` had no stopper at all.
     At its `run_until` the agent asks it to wrap up — once, in the client's words — and kills it the
-    moment it settles."""
+    moment it settles.
+
+    A shell is `idle` whatever its pane shows, so the tick that kills it keeps the tail it captured that
+    moment, and a kill leaves no pane to read again. On a loaded machine that capture came before the shell
+    drew (TD-2024): `[]` before its prompt, `['bash-5.2$']` before its echo of the words. So the test owns
+    its ticks (the fixture's loop was a tick that could kill too), and waits on the pane itself, for the
+    prompt before the first tick and for the words before the second."""
     async with LocalClient() as person:
+        await park_ticks(agent)
         s = await person.call(
             "create", name="w", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc", "--noprofile"],
             unattended=True, run_until="2026-09-13T06:00:00Z", wrapup_prompt="wrap up and exit",
         )  # fmt: skip
         sid = s["id"]
         assert s["run_until"] == "2026-09-13T06:00:00Z" and s["wrapup_sent_at"] is None
+        pane: list[str] = []
+
+        async def shows(pred) -> bool:
+            pane[:] = await asyncio.to_thread(agent.tmux.capture_tail, sid, 40)
+            return pred(pane)
+
+        assert await wait_for(lambda: shows(lambda rows: any(r.strip() for r in rows))), f"no prompt: {pane}"
         await agent.tick()  # the time is long past, so the first tick asks
         s = await person.call("get", id=sid)
         assert s["wrapup_sent_at"] and s["state"] != "exited", "the ask comes before the kill"
         first_ask = s["wrapup_sent_at"]
+        words = await wait_for(lambda: shows(lambda rows: any("wrap up and exit" in r for r in rows)), timeout=10.0)
+        assert words, f"the wrap-up never reached the pane: {pane}"
         # the shell took the prompt and is back at its own, which is as settled as a shell gets, so
         # the next tick stops it — and it is not asked a second time
         await agent.tick()
         s = await person.call("get", id=sid)
-        assert s["state"] == "exited" and s["wrapup_sent_at"] == first_ask
+        seen = f"state={s['state']} wrapup_sent_at={s['wrapup_sent_at']} tail={s['tail']} pane before={pane}"
+        assert s["state"] == "exited" and s["wrapup_sent_at"] == first_ask, seen
         # the words were the client's, not this package's: they are on the pane the tick captured
-        assert any("wrap up and exit" in line for line in s["tail"]), s["tail"]
+        assert any("wrap up and exit" in line for line in s["tail"]), seen
         await person.call("remove", id=sid)
 
 
