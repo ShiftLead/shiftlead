@@ -514,6 +514,51 @@ async def test_the_director_s_answer_to_a_prompt_carries_the_member_s_repo_level
             await c.call("kill", id=sid)
 
 
+@pytest.mark.integration
+async def test_a_repo_s_prompts_seat_answers_carry_no_level(
+    agent,
+    rulestub,  # noqa: F811 — the fixture, imported above
+    tmp_path,
+):
+    """TD-2695: a repo's prompts seat is on the `prompt` trigger too, but the level is the director's (§4.9b *A level
+    the person sets*): its sourced answer to an ask and its `permit` answer to a prompt both leave the row's level
+    out, so dropping either writer's `builtin` condition fails here."""
+    await park_ticks(agent)
+    for name in ("w", "p"):
+        (tmp_path / name).mkdir()
+    async with LocalClient() as c:
+        await c.call("set_settings", director={"level": "conservative"})
+        w = (
+            await c.call(
+                "create", name="w", dir=str(tmp_path / "w"), adapter="rulestub", unattended=True, team="ao-grind"
+            )
+        )["id"]
+        p = (
+            await c.call(
+                "create", name="prompts-r", dir=str(tmp_path / "p"), adapter="rulestub", unattended=True,
+                capabilities=["permit"], seat={"trigger": "prompt"}, prompt="brief", team="ao-grind",
+            )
+        )["id"]  # fmt: skip
+        agent.sessions[p].builtin = "prompts"
+        agent.sessions[p].repo = agent.sessions[w].repo = str(tmp_path / "alpha")  # its permit reaches its repo's
+        async with LocalClient(caller=w) as wc, LocalClient(caller=p) as pc:
+            # a sourced answer to an ask put to it (agent_mail's answered FYI); a sourced answer by a session on no
+            # prompt trigger carries none either, so the level's absence here is the seat's `builtin` alone
+            q = (await wc.call("msg", to=p, text="squash or merge?", kind="ask"))["entry"]
+            await pc.call("msg", reply_to=q["id"], kind="reply", text="squash", source="cadence §4")
+            sourced = [e.answered for e in agent.person_inbox if e.answered and e.answered.get("answerer") == p]
+            assert len(sourced) == 1 and "level" not in sourced[0], sourced
+            # a prompt it decides by `permit` (agent_hook's _answered_by_director)
+            task = asyncio.create_task(_hook(w, "Bash", "pdm run test", "t1"))
+            await wait_state(c, w, "needs-you")
+            await pc.call("decide", id=w, tool_use_id="t1", behavior="allow", reason="its own test run")
+            await task
+        decided = [e.answered for e in agent.person_inbox if e.answered and e.answered.get("question") != q["text"]]
+        assert len(decided) == 1 and decided[0]["answerer"] == p and "level" not in decided[0], decided
+        for sid in (w, p):
+            await c.call("kill", id=sid)
+
+
 # -- the listing, `ao prefs`, and Open file ---------------------------------------------------------------------------
 
 
