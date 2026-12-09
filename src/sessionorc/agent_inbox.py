@@ -2017,24 +2017,37 @@ class InboxMixin:
     async def _not_clear_undo(self, e: MailEntry, passer: str) -> None:
         """A passed-up copy marked **Not clear** (design §4.10): the pass is undone, so the question is open
         again in the passer's inbox as it was; its passer (`passer`, its live successor) is told to rewrite
-        its `--question`, and a paused `steer` runs again on a bound moved later by the time it was held."""
+        its `--question`, and a paused `steer` runs again on a bound moved later by the time it was held.
+
+        Ordered so a kill leaves the person's copy, never the pass without it (§4.10 *A move outside a send saves
+        the side the mail lands on first*, TD-2688): the session copies are cleared and a paused `steer` resumed
+        first, by a mark that leaves the person inbox unwritten; then the asker's *runs again* note; then the
+        person's copy is dropped and the person inbox saved; then the passer's note. A kill before the drop
+        leaves the person's copy carrying its pass, and a second Not clear on it undoes the pass again."""
         msg = e.id
-        self.person_inbox = [x for x in self.person_inbox if x.id != msg]
-        self.person_store.save(self.person_inbox)
         # undone to the pass before it, where there was one: a director's pass gives the question back to the
         # director, the techlead's pass to the director standing (§4.9b, TD-661)
         prior = [dict(p) for p in e.passes[:-1]]
         last = prior[-1] if prior else None
-        for copy in [x for r in self._graph().values() for x in r.holds(msg)]:
-            copy.passes = [dict(p) for p in prior]  # each copy its own list, saved by the `_mark` below
-        self._mark(msg, passed_up=last["at"] if last else None, recommend=dict(last["recommend"]) if last else None)
+        undo: dict[str, Any] = {
+            "passed_up": last["at"] if last else None,
+            "recommend": dict(last["recommend"]) if last else None,
+        }
+        bound = None
         if e.paused_at:  # resumed as `inbox_resume` resumes it, so its bound runs again
             held = datetime.now(UTC) - _parse(e.paused_at)
             bound = (
                 (_parse(e.bound) + held).replace(microsecond=0).isoformat().replace("+00:00", "Z") if e.bound else None
             )
-            self._mark(msg, bound=bound, paused_at=None)
+            undo.update(bound=bound, paused_at=None)
+        for copy in [x for r in self._graph().values() for x in r.holds(msg)]:
+            copy.passes = [dict(p) for p in prior]  # each copy its own list, saved by the `_mark` below
+        self._mark(msg, person=False, **undo)
+        if e.paused_at:
             self._system_note(e.from_, f"steer {msg} resumed by the person: the clock runs again, until {bound}")
+        kept = [x for x in self.person_inbox if x.id != msg]
+        self.person_store.save(kept)
+        self.person_inbox = kept
         asked = (e.recommend or {}).get("question")
         text = (
             f"{e.kind} {msg} — the person marked your pass-up Not clear: rewrite your --question and pass it up again."
