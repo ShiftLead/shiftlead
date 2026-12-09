@@ -143,7 +143,8 @@ HELP: tuple[Help, ...] = (
             "opens with the team picked and Role at Interactive, so the session gets the team's host and repo, "
             "and on a team a file defines its manager and techlead too. Press it to work beside the team, on its "
             "repo. Nothing is written to org.yml or settings.yml and no member is added: for a permanent member "
-            "of a team a file defines, a stop's + on the team page (Members… before the switch-over)."
+            "of a team a file defines, Members… before the switch-over; since then a team has no members, and its "
+            "stages start their own sessions as work appears."
         ),
     ),
     Help(
