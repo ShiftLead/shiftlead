@@ -2,18 +2,19 @@
  "id": "TD-3039",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3039",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3039",
  "pr": 5726,
- "entered_at": "2026-12-09T21:04:46Z",
+ "entered_at": "2026-12-09T21:08:52Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "e5ece6445d56cdfb80b1aaea4266fc8ccd507d48",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e5ece6445d56cdfb80b1aaea4266fc8ccd507d48",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,58 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T21:04:46Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head e5ece6445d56. One finding, blocking; the rest of the build (rule 10, the fix branch and its told words, the --fix-pr checks, the job record in one commit with the run's end, the fix job's two moves and their counts, the rework's file check, the trigger's skip, the design marks, history, briefs and primer) reads as the entry and design \u00a74.9c/\u00a74.9d say, and the sessionorc change only passes fix_pr through. 1 (blocking). `ForgeFacts.close_pull_request` (src/shiftlead/stage_end.py:197) runs `gh pr close <n> --delete-branch` with its cwd inside the repo, and the fix branch is a local branch of that repo, checked out in the audit session's worktree. Without `--repo`, gh closes the pull request first, then handles the local branch before the remote one, returning on the first failure (cli/cli pkg/cmd/pr/close/close.go: DeleteLocalBranch = !Changed(\"repo\")). So the design's \"closed by the home ... and its branch deleted\" does not hold on the home's own host: a) An `other` end (`end_audit`, cwd the session's worktree, on its fix branch): gh closes the pull request, then runs `git checkout main`, which git refuses because main is checked out in the main checkout. gh exits non-zero, `_gh` raises, and the end is refused \"could not be closed ... try again\" after the home's board line was already written. The retry finds no open pull request, writes the board line a second time (`_home_line` is a plain `board.add`) and ends; the remote branch stays. Where main is checked out nowhere, gh instead moves the session's worktree to main and deletes its local branch. b) A rest at the second loss (`stage_audit_pass.close_fix`, cwd the home's checkout): gh closes the pull request, then `git branch -D` fails while the lost session's worktree still has the branch checked out; the error is logged and the remote branch stays. The tests fake `close_pull_request` (tests/test_audit_fix.py `Forge`, line 173), so none runs the command. Wanted: close without touching local git (`gh pr close <n>` then delete the remote ref through the API, e.g. `gh api -X DELETE repos/{owner}/{repo}/git/refs/heads/<branch>`), a failed branch delete after a successful close not refusing the end, and a test that reads the commands `close_pull_request` runs.",
+   "by": "ao-shiftlead-protected-read-td-3039",
+   "to": "build",
+   "head": "e5ece6445d56cdfb80b1aaea4266fc8ccd507d48",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3039",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T21:05:14Z",
+    "ended": "2026-12-09T21:08:52Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1224587,
+      "cache_write": 121295,
+      "input": 26,
+      "output": 11267,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2957
+      }
+     },
+     "claude-haiku-5-5": {
+      "cache_read": 4174,
+      "cache_write": 8726,
+      "input": 4,
+      "output": 3013,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0033
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T21:08:52Z"
   }
  ],
  "intent": null,
