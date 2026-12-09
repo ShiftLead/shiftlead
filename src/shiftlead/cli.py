@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.parse
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -2003,12 +2004,30 @@ def transcript_text(t: dict[str, Any]) -> list[str]:
     return out
 
 
+def ended_head(t: dict[str, Any], sid: str) -> str | None:
+    """An ended run's head line (design §4.7 *An ended run is still read*, TD-2680): its span, conversation,
+    directory, profile and the page's address for that run, or None for a record's own run."""
+    run = t.get("ended_run")
+    if not isinstance(run, dict):
+        return None
+    page = f"/transcript/{sid}?run={urllib.parse.quote(str(run.get('from') or ''), safe='')}"
+    return (
+        f"ended run of {run.get('from') or '?'} to {run.get('to') or '?'}"
+        f" · conversation {run.get('conversation') or '?'} · {run.get('dir') or '?'}"
+        f" · {run.get('profile') or 'default'} · {page}"
+    )
+
+
 def cmd_transcript(args: argparse.Namespace) -> int:
-    t = call_sync("transcript", id=args.id, turns=args.turns, before=args.before, raw=args.raw)
+    kw: dict[str, Any] = {"ended": args.ended} if args.ended is not None else {}
+    t = call_sync("transcript", id=args.id, turns=args.turns, before=args.before, raw=args.raw, **kw)
+    head = ended_head(t, args.id)
     if args.raw and not args.json:
+        if head:
+            print(head)
         print(t.get("raw") or "")
         return 0
-    return emit(args, t, lambda: print("\n".join(transcript_text(t))))
+    return emit(args, t, lambda: print("\n".join(([head] if head else []) + transcript_text(t))))
 
 
 def cmd_feedback_digest(args: argparse.Namespace) -> int:
@@ -7182,6 +7201,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-n", "--turns", type=int, default=20, help="prompts to read back (default 20)")
     p.add_argument("--before", type=int, metavar="OFFSET", help="the turns before this byte offset (from --json)")
     p.add_argument("--raw", action="store_true", help="the file's own last N lines instead")
+    p.add_argument(
+        "--ended", type=int, metavar="N", help="the id's N-th newest ended run (1 the newest), kept ninety days"
+    )
     p.set_defaults(fn=cmd_transcript)
 
     p = add("feedback", help="seats' transcripts over a window, condensed for a review of friction (§4.7 Feedback)")

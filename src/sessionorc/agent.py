@@ -43,6 +43,7 @@ from sessionorc import (
     containers,
     defs,
     diskbook,
+    endedbook,
     gil,
     hosts,
     identity,
@@ -1145,6 +1146,10 @@ class HostAgent(
         # The home's own `host` record (§6 *Balance*, TD-239): a team's balance mark, kept in `host.json`.
         self.host_store = HostStore()
         self._host_rec: dict[str, Any] = self.host_store.load()
+        # `ended.json` (§4.6 *Told what finished sessions left running*, TD-2680): loaded once, before any `_end_run`,
+        # kept here, and written by the tick where marked and on the agent's stop
+        self._ended: dict[str, list[dict[str, Any]]] = endedbook.load()
+        self._ended_marked = False
         # the cut-over's marker, read before the first RPC or tick; a file that does not read keeps the record's (§4.9e)
         self._first_shape_off = self._host_rec.get("first_shape_off") is True
         self._first_shape_cut = self._host_rec.get("first_shape_cut")
@@ -1314,6 +1319,12 @@ class HostAgent(
                         w.close()
         finally:
             ticker.cancel()
+            if self._ended_marked:  # `ended.json` on the agent's stop (§4.6, TD-2680)
+                try:
+                    endedbook.write(self._ended)
+                    self._ended_marked = False
+                except OSError:
+                    log.exception("writing ended.json at the stop failed")
             if self._tools_task is not None:
                 self._tools_task.cancel()
             if self._tools_poll_task is not None:
@@ -4806,6 +4817,8 @@ class HostAgent(
         adapter_id: str = "",
         dir: str = "",
         profile: str = "",
+        ended: int | None = None,
+        run: str | None = None,
     ) -> dict[str, Any]:
         """`ao transcript` and the Transcript page's read (design §4.5 screen 9, §4.7, TD-165): the
         record's tool transcript as the adapter's neutral entries — the last `turns` prompts before
@@ -4813,9 +4826,33 @@ class HostAgent(
         `turns` lines. Located from the record's own `adapter_id`, `dir`, `adapter` and `profile`, so
         an exited or superseded record reads the run it held; a Resumable row with no record passes
         those four instead of `id`. Served here, on the record's host — a node's record reaches its
-        node through `read` (`NODE_READS`) — and never copied. A read: never gated (§9 invariant 11)."""
+        node through `read` (`NODE_READS`) — and never copied. A read: never gated (§9 invariant 11).
+
+        **An ended run is still read** (§4.7, TD-2680): with `ended` (the N-th newest, from 1) or `run` (a run's
+        `from`), or with an `id` alone that no record holds (read as `ended` 1), the run is read from this host's
+        `ended.json` through its four fields, its `login` in the record's place; the reply adds `ended_run` and
+        `runs`, the id's ended runs newest first."""
         login: str | None = None
-        if id:
+        if ended is not None and (isinstance(ended, bool) or not isinstance(ended, int) or ended < 1):
+            raise RpcError(f"ended is a count from 1, the newest, not {ended!r} (design §4.7)")
+        if run is not None and (not isinstance(run, str) or not run):
+            raise RpcError(f"run is an ended run's from, not {run!r} (design §4.7)")
+        asked = ended is not None or run is not None
+        if (ended is not None and run is not None) or (asked and (adapter_id or not id)):
+            raise RpcError("transcript needs one of id, ended, run or adapter_id (design §4.7)")
+        rid, on = naming.split_address(id) if id else ("", "")
+        on = on or ""
+        key = rid if on in ("", self.host) else id
+        was: dict[str, Any] | None = None
+        if id and (asked or (key not in self.sessions and on in ("", self.host))):
+            if not asked and key not in self._ended:
+                self._get(id)  # no record and no kept run: refused as before, *no session <id>*
+            was = endedbook.find(self._ended, key, ended=ended, run=run)
+            if was is None:
+                raise RpcError(f"no ended run {run if run is not None else (ended or 1)} of {id} (design §4.7)")
+            adapter, adapter_id = str(was.get("adapter") or ""), str(was.get("conversation") or "")
+            dir, profile, login = str(was.get("dir") or ""), str(was.get("profile") or ""), was.get("login")
+        elif id:
             s = self._get(id)
             adapter, adapter_id, dir, profile = s.adapter, s.adapter_id or "", s.dir, s.profile
             login = s.login
@@ -4845,7 +4882,13 @@ class HostAgent(
                     f"{self.host}; adding its folder again gives it back"
                 )
             raise RpcError(f"no transcript for {id or adapter_id}: the tool's file is not on {self.host}")
-        return t.to_dict()
+        if was is None:
+            return t.to_dict()
+        return {
+            **t.to_dict(),
+            "ended_run": {k: str(was.get(k) or "") for k in ("from", "to", *endedbook.FIELDS[:-1])},
+            "runs": endedbook.listed(self._ended, key),
+        }
 
     def _digest_adapter(self, id: str) -> tuple[Session, Any]:
         """The record and its adapter for a digest read (design §4.7 *Feedback*, TD-1491): a shell is refused with

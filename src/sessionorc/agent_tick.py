@@ -30,6 +30,7 @@ from sessionorc import (
     cachesweep,
     containers,
     diskbook,
+    endedbook,
     gitinfo,
     homesweep,
     hosts,
@@ -493,6 +494,25 @@ class TickMixin:
         os.replace(tmp, store)
 
     async def tick(self) -> None:
+        try:
+            await self._tick_pass()
+        finally:  # `ended.json`, once at the tick's end where marked, so a pass that raises does not skip it (§4.6)
+            await self._ended_write()
+
+    async def _ended_write(self) -> None:
+        """Write `ended.json` where it is marked (§4.6 *Told what finished sessions left running*, TD-2680): a copy
+        taken here, on the loop, written whole off it."""
+        if not self._ended_marked:
+            return
+        self._ended_marked = False
+        book = {k: [dict(r) for r in v] for k, v in self._ended.items()}
+        try:
+            await asyncio.to_thread(endedbook.write, book)
+        except OSError:
+            self._ended_marked = True  # the next tick tries again
+            log.exception("writing ended.json failed")
+
+    async def _tick_pass(self) -> None:
         snapshot_at = datetime.now(UTC)
         self._pane_tick_begun()  # a tick that never reached the pane pass clears its gone marks (§4.1, TD-2932)
         self._read_cut_over()
@@ -6671,8 +6691,12 @@ class TickMixin:
         left running*): at its forget, however it came to be, or as a new run replaces it in place under its id."""
         if not getattr(rec, "unattended", False) or not getattr(rec, "created", None):
             return
-        ended = memory_mod.end_run(self._host_rec.get("ended_runs") or {}, rec.id, str(rec.created), now_iso())
+        now = now_iso()
+        ended = memory_mod.end_run(self._host_rec.get("ended_runs") or {}, rec.id, str(rec.created), now)
         self._host_rec["ended_runs"] = ended
+        if (run := endedbook.run_of(rec, now)) is not None:  # the way to its transcript (§4.7, TD-2680)
+            self._ended = endedbook.keep(self._ended, rec.id, run)
+            self._ended_marked = True
         try:
             self.host_store.save(self._host_rec)
         except OSError:
@@ -6681,6 +6705,9 @@ class TickMixin:
     def _trim_ended_runs(self) -> None:
         """`ended_runs` without what is past `LEFT_ENDED_KEEP` or `LEFT_ENDED_RUNS`, on the loop as a walk's result is
         taken."""
+        trimmed = endedbook.trim(self._ended, time.time())  # `ended.json` by the same rule (§4.6, TD-2680)
+        if trimmed != self._ended:
+            self._ended, self._ended_marked = trimmed, True
         old = self._host_rec.get("ended_runs") or {}
         new = memory_mod.trim_runs(old, time.time())
         if new == old:

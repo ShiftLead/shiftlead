@@ -5424,7 +5424,9 @@
     const earlier = async (b) => {
       b.disabled = true;
       try {
-        const res = await fetch(`/transcript/${encodeURIComponent(id)}?part=1&before=${encodeURIComponent(b.dataset.before)}`);
+        // an ended run's page carries its `run` beside `before`, so the fragment reads the same file (§4.5 screen 9, TD-2680)
+        const run = box.dataset.run ? `&run=${encodeURIComponent(box.dataset.run)}` : "";
+        const res = await fetch(`/transcript/${encodeURIComponent(id)}?part=1&before=${encodeURIComponent(b.dataset.before)}${run}`);
         const html = await res.text();
         if (!res.ok) { b.insertAdjacentHTML("afterend", html); return false; }
         const wrap = b.closest(".tearlier");

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ s.name }} · transcript{% endblock %}
+{% block title %}{{ s.name or s.id }} · transcript{% endblock %}
 {% block icon %}page-transcript{% endblock %}
 {% block body %}
 {# design §4.5 screen 9 **Transcript** (TD-154, built by TD-166): what a session said and did, read
@@ -8,7 +8,20 @@
    *earlier turns* and the editor button (§4.5a *Transcript*). A path in a turn is a link as a path in
    the pane is (§4.6 *A path in a transcript is a link too*, TD-691): `data-paths` is what a press
    sends, drawn where the editor button is and absent with it; the page asks on a block's first hover. #}
-<div class="page transcript" id="transcript" data-id="{{ s.id }}"{% if paths %} data-paths='{{ paths | tojson }}'{% endif %}>
+<div class="page transcript" id="transcript" data-id="{{ s.id }}"{% if ended and s.from %} data-run="{{ s.from }}"{% endif %}{% if paths %} data-paths='{{ paths | tojson }}'{% endif %}>
+  {% if ended %}
+  {# an ended run (§4.5 screen 9, TD-2680): no record holds it, so its head is the `transcript` reply's alone — the
+     id in place of the name, the host the id's suffix names, the span's directory and profile, no model; its turns'
+     paths are plain text, since the paths read answers only for a record (§4.6) #}
+  <div class="row gap thead">
+    <span class="mono title">{{ s.id }}</span>
+    <span class="pill s-closed">ended run</span>
+    <span class="meta">ended run of {% if s.from %}<span class="localtime" data-at="{{ s.from }}" title="{{ s.from }}">{{ s.from }}</span>{% else %}?{% endif %} to {% if s.to %}<span class="localtime" data-at="{{ s.to }}" title="{{ s.to }}">{{ s.to }}</span>{% else %}?{% endif %}</span>
+    {% if s.profile %}<span class="meta">{{ s.profile }}</span>{% endif %}
+    <span class="grow"></span>
+    {% if editor %}{% from "file_link.html" import file_link %}{{ file_link(editor, "‹› " ~ editor.label, "the raw file: one JSON object per line", "btn sm link") }}{% endif %}
+  </div>
+  {% else %}
   <div class="row gap thead">
     <a class="muted" href="/focus/{{ s.id }}">← Focus</a>
     <span class="mono title">{{ s.place }} / {{ s.name }}</span>
@@ -19,12 +32,14 @@
     <span class="grow"></span>
     {% if editor %}{% from "file_link.html" import file_link %}{{ file_link(editor, "‹› " ~ editor.label, "the raw file: one JSON object per line", "btn sm link") }}{% endif %}
   </div>
+  {% endif %}
   {% if error %}
   <div class="card tcard"><p class="note" id="terror">{{ error }}</p></div>
   {% else %}
   <div class="card tcard">
     <dl class="kv">
       <dt>directory</dt><dd class="mono small">{{ s.dir }}</dd>
+      {% if ended and s.conversation %}<dt>conversation</dt><dd class="mono small">{{ s.conversation }}</dd>{% endif %}
       <dt>file</dt><dd class="mono small">{{ t.path }}{% if t.size %} · {{ t.size }}{% endif %} · on {{ s.host }}</dd>
       <dt>when</dt><dd>{% if t.first_at %}<span class="localtime" data-at="{{ t.first_at }}" title="{{ t.first_at }}">{{ t.first_at }}</span>{% else %}?{% endif %} → {% if t.last_at %}<span class="localtime" data-at="{{ t.last_at }}" title="{{ t.last_at }}">{{ t.last_at }}</span>{% else %}?{% endif %}</dd>
       <dt>showing</dt><dd>the last <span id="tshown">{{ t.turns }}</span> turn{{ '' if t.turns == 1 else 's' }} · <span class="muted">a snapshot at <span class="localtime" data-at="{{ at }}" title="{{ at }}">{{ at }}</span>; reload to read what came after</span></dd>
