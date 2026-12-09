@@ -2,17 +2,18 @@
  "id": "TD-2689",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2689",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2689",
  "pr": 5734,
- "entered_at": "2026-12-09T21:39:18Z",
+ "entered_at": "2026-12-09T21:45:51Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "94b9c1d79b9fc5eeb86dc83b8556707b9306b53d",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "94b9c1d79b9fc5eeb86dc83b8556707b9306b53d",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -91,6 +97,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T21:39:18Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 94b9c1d79. Changes wanted: the entry's Done when does not hold yet, and the PR body's claim that every remaining hit names sessionorc, an RPC, a pass or a node is not true. What the diff does change reads right (docstrings and comments only under src/, each design line now names the reader, history under each section, the Inbox screenshot matches its UI check line, precheck green). Four places still say it unqualified: 1. BLOCKING. docs/design/4.9-org-team-project.md:118, *What is left at the home has a history*: \"The home's host agent is the one committer \u2026 reads none of them for meaning (it still reads no `org.yml`)\". The subject is the host agent. The entry's Why names this place (\u00a74.9 ~114); the diff changes the other four \u00a74.9 places and not this one. Say the committer (`sessionorc.defs`, sessionorc's own code) reads none. 2. BLOCKING. docs/design/4.4-host-agent.md:927, *A stale team*: \"both read by clients, which read the definitions the home does not.\" The PR edits \u00a74.4 in two other places and leaves this one. 3. BLOCKING. docs/design/4.4-host-agent.md:950-951, *Rejected*: \"the host agent reading the definitions to learn a repo's teams (it reads none, \u00a74.9; \u2026)\". Unqualified, and it cites \u00a74.9 where the changed lines now cite \u00a75 *Who reads them*. 4. Not blocking. tests/test_agent.py:1867, a test docstring: \"no file read (the agent never opens `org.yml`)\". The PR requalifies five other test docstrings; this one uses \"opens\", so the body's grep words miss it. Each fix adds a line to docs/history/TD-2689.md under its section (\u00a74.4's line there names only the two places changed; \u00a74.9's names four).",
+   "by": "ao-shiftlead-protected-read-td-2689",
+   "to": "build",
+   "head": "94b9c1d79b9fc5eeb86dc83b8556707b9306b53d",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2689",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T21:39:46Z",
+    "ended": "2026-12-09T21:45:51Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1110587,
+      "cache_write": 89930,
+      "input": 26,
+      "output": 8778,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5154
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T21:45:51Z"
   }
  ],
  "intent": null,
