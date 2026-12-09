@@ -255,3 +255,100 @@ def test_the_pages_read_says_whether_the_format3_flows_are_in_use(home, tmp_path
         assert run.returncode == 0, run.stderr
         tags[used] = run.stdout.strip()
     assert tags == {"0": "yours · not yet in use", "1": "yours"}
+
+
+# `flows.js` drawn under node from the home's own read: how the page draws a flow (design §4.5 screen 16, TD-2901).
+FLOWS_LOOK = r"""
+const fs = require("fs");
+const els = {};
+const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", hidden: false, dataset: {}, on: {},
+  addEventListener(t, f) { this.on[t] = f; } });
+el("flowsdata").textContent = fs.readFileSync(process.argv[3], "utf8");
+global.document = { getElementById: el };
+global.fetch = async (path, o) => ({ ok: true, json: async () => ({ problems: [], info: [], text: "format: 3\nname: x\n" }) });
+eval(fs.readFileSync(process.argv[2], "utf8"));
+const page = el("flowspage"), main = el("flmain"), list = el("fllist");
+const press = (dataset) => page.on.click({ target: { closest: (q) => (q === "[data-fl]" ? { dataset, tagName: "BUTTON" } : null), tagName: "BUTTON" } });
+const change = (dataset, value) => page.on.change({ target: { closest: () => ({ dataset, value, tagName: "INPUT" }) } });
+const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+const out = { flows: {} };
+const rows = JSON.parse(el("flowsdata").textContent).flows;
+(async () => {
+  for (const r of rows) {
+    press({ fl: "pick", id: `${r.place}/${r.repo || ""}/${r.name}` });
+    const h = main.innerHTML;
+    const path = h.slice(h.indexOf('class="flpath"'), h.indexOf('class="fllegend"'));
+    out.flows[r.name] = {
+      lines: path.split('class="flline"').slice(1).map((l) => ({
+        head: text((/<div class="note">(.*?)<\/div>/.exec(l) || [])[1] || ""),
+        stops: [...l.matchAll(/<li class="flstop k-[a-z]+[^"]*">\s*<b>(.*?)<\/b>/g)].map((m) => text(m[1])),
+        end: text((/<li class="flstop flend [a-z]+[^"]*"><b>(.*?)<\/b>/.exec(l) || [])[1] || "") || null,
+      })),
+      head: text(h.slice(0, h.indexOf('class="flband'))),
+      band_after_head: h.indexOf('class="flband') < h.indexOf('class="fltabs"') && h.indexOf('class="flband') > h.indexOf('class="flhead"'),
+      legend_kinds: (h.match(/class="fllegend"[\s\S]*?<\/div><\/div>/) || [""])[0].split("<b>").length - 1,
+      descriptions: (h.match(/reads the pushed work, whatever it holds/g) || []).length,
+      takes: (h.match(/▸ takes /g) || []).length,
+      only: (h.match(/runs only when the work touches protected files/g) || []).length,
+      rows: [...h.matchAll(/<div class="flerow[^"]*"><span class="oc">([^<]*)<\/span>.*?<span class="to">(.*?)<\/span><\/div>/g)].map((m) => [m[1], text(m[2])]),
+      quiet: (h.match(/class="flerow quiet"/g) || []).length,
+      list: text(list.innerHTML),
+    };
+  }
+  // a copy is the person's, *not saved yet* until it is saved
+  press({ fl: "pick", id: "builtin//build-review" });
+  press({ fl: "copy" });
+  await new Promise((r) => setTimeout(r, 260)); // the check of the copy answers
+  out.copy_tag = (/class="fltag unsaved">([^<]*)</.exec(main.innerHTML) || [])[1];
+  out.edit_limit = /up to <input[^>]*data-fl="limit"[^>]*> (times, then you|times \(no limit\))/.test(main.innerHTML);
+  press({ fl: "tab", k: "file" });
+  out.file = /class="flfilehead mono">flows\/build-review-copy\/flow.yml</.test(main.innerHTML) && main.innerHTML.includes('<span class="flk">format</span>:');
+  console.log(JSON.stringify(out));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""  # noqa: E501
+
+
+def test_the_page_draws_a_flow_as_screen_16_says(home, tmp_path):
+    """§4.5 screen 16 *Flows* (TD-2901): the path above the stages is `flow3.route_lines`' derivation, each line ending
+    in *merged*, *you* or a stage already on it; *Does it flow?* a band under the head, which keeps the total cap; each
+    kind's description said once; *Takes* only on a way in, *Runs* only where it is not every time; a Next says its
+    direction and names the stage; a limit reads *up to n times, then you*; `other` a quiet row; the list's strips; a
+    copy *not saved yet*; *The file* names its path and tints its keys."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the page is drawn in JavaScript, and nothing else runs it")
+    read = tmp_path / "read.json"
+    read.write_text(json.dumps(flow_save.listing([])), encoding="utf-8")
+    probe = tmp_path / "look.js"
+    probe.write_text(FLOWS_LOOK, encoding="utf-8")
+    js = app_mod.Path(app_mod.__file__).parent / "static" / "flows.js"
+    run = subprocess.run([node, str(probe), str(js), str(read)], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr
+    got = json.loads(run.stdout)
+    builtins = {r["name"]: r for r in flow_save.listing([])["flows"] if r["place"] == "builtin"}
+    assert set(builtins) <= set(got["flows"])
+    for name, row in builtins.items():
+        drawn, stages = got["flows"][name], row["doc"]["stages"]
+        names = {flow3.key_of(s["name"]): s["name"] for s in stages}
+        want = []
+        for line in flow3.route_lines(stages):
+            end = {"merged": "merged", "you": "you", None: None}.get(line["end"], f"↩ {names.get(line['back_to'])}")
+            want.append({"head": line["head"], "stops": [names[k] for k in line["stops"]], "end": end})
+        assert [{**x, "stops": [s.split(" ", 1)[1] for s in x["stops"]]} for x in drawn["lines"]] == want, name
+        assert drawn["band_after_head"], name
+        assert "An entry comes to you after" in drawn["head"] and "It flows" in drawn["head"], name
+        kinds = {s["does"] for s in stages}
+        assert drawn["descriptions"] == (1 if "review" in kinds else 0), name
+        assert drawn["takes"] == sum(1 for s in stages if s.get("takes")), name
+        assert drawn["only"] == sum(1 for s in stages if s.get("only-when")), name
+        assert drawn["quiet"] == len(stages), name
+    assert "7 stages, 2 audits" in got["flows"]["design-wise"]["list"]
+    assert "1 stage" in got["flows"]["build"]["list"]
+    rows = dict(tuple(r) for r in got["flows"]["design-wise"]["rows"][:3])
+    assert rows["work pushed"] == "↓ First read"
+    assert rows["other"] == "→ you"
+    review = got["flows"]["build-review"]["rows"]
+    assert ["changes wanted", "↑ Build up to 3 times, then you"] in review
+    assert ["ship", "⊣ merge it if the merge is refused: ↑ Build up to 3 times, then you"] in review
+    assert got["copy_tag"] == "yours · not saved yet"
+    assert got["edit_limit"] and got["file"]

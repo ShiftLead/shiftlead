@@ -39,7 +39,8 @@
   const copy = (x) => JSON.parse(JSON.stringify(x));
   const clean = (doc) => JSON.parse(JSON.stringify(doc, (k, v) => (k.startsWith("$") ? undefined : v)));
   const idOf = (r) => `${r.place}/${r.repo || ""}/${r.name}`;
-  const remember = (r) => { if (r.doc && r.place === "own" && r.version) (r.doc.stages || []).forEach((s) => { s.$was = keyOf(s.name); }); };
+  // a flow of the person's keeps what was last saved, so its tag can say *not saved yet* until it is (§4.5 screen 16)
+  const remember = (r) => { if (r.doc && r.place === "own" && r.version) { (r.doc.stages || []).forEach((s) => { s.$was = keyOf(s.name); }); r.$saved = JSON.stringify(clean(r.doc)); } };
 
   const S = { rows: data.flows || [], sel: null, tab: "stages", open: null, brief: null, walk: null, del: false, pending: false, seq: 0, timer: 0, check: null };
   S.rows.forEach(remember);
@@ -115,41 +116,63 @@
   function problemsOf(name) { const at = `${name}: `; return (S.check ? S.check.problems : []).filter((p) => p.startsWith(at)).map((p) => p.slice(at.length)); }
   const outcomeOf = (msg) => { const m = /^`([a-z-]+)/.exec(msg); return m ? m[1] : null; };
 
-  // ---- the left column
+  // ---- the left column: each flow a strip of its stages in their kinds' hues and shapes (§4.5 screen 16)
+  const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const sizeOf = (r) => (r.doc ? [count(stagesOf(r).length, "stage"), auditsOf(r).length ? count(auditsOf(r).length, "audit") : ""].filter(Boolean).join(", ") : "first shape");
+  const stripOf = (r) => `<span class="flstrip" aria-hidden="true">${stagesOf(r).map((s) => `<span class="kshape k-${OUT[s.does] ? s.does : "build"}">${SHAPE[OUT[s.does] ? s.does : "build"]}</span>`).join("")}${auditsOf(r).map(() => `<span class="kshape k-audit">${SHAPE.audit}</span>`).join("")}</span>`;
+  const badDot = '<span class="dot" title="has problems"><span aria-hidden="true">!</span><span class="sr-only">problems</span></span>';
+  const palette = (f) => {
+    const after = stagesOf(f)[openIdx(f)];
+    return `<div class="flpal"><h4>Kinds of stage</h4><p class="note">Click one to add a stage${after ? ` after <b>${esc(after.name)}</b>` : ""}, or drag it to where it belongs.</p>`
+      + ["design", "build", "review"].map((k) => `<button type="button" class="pal k-${k}" draggable="true" data-pal="${k}" data-fl="palette" data-k="${k}">${shape(k)} ${KIND[k][0]}<small>${esc(KIND[k][1])}</small></button>`).join("") + "</div>";
+  };
   function drawList() {
     const f = cur();
-    const item = (r) => `<button type="button" class="fl${r === f ? " on" : ""}" data-fl="pick" data-id="${esc(idOf(r))}">${esc(r.name)}${(r.problems || []).length ? ' <span class="dot" title="has problems">●</span>' : ""}<small>${r.place === "repo" ? esc(r.repo) : r.doc ? esc(`${stagesOf(r).length} stages`) : "first shape"}</small></button>`;
+    const item = (r) => `<button type="button" class="fl${r === f ? " on" : ""}" data-fl="pick" data-id="${esc(idOf(r))}"${r === f ? ' aria-current="true"' : ""}><span class="flrow1"><span class="mono">${esc(r.name)}</span>${(r.problems || []).length ? badDot : ""}${stripOf(r)}</span><small>${r.place === "repo" ? `${esc(r.repo)} · ` : ""}${esc(sizeOf(r))}</small></button>`;
     const of = (p) => S.rows.filter((r) => r.place === p);
-    let h = "<h4>Built in</h4>" + of("builtin").map(item).join("");
-    h += "<h4>Yours</h4>" + (of("own").map(item).join("") || '<p class="note">None yet. Copy a built-in flow to start.</p>');
+    const newBtn = `<button type="button" class="btn sm ghost" data-fl="new" title="${esc(page.dataset.helpNew)}">+ New flow</button>`;
+    // on a phone the list is a pick above the page, a failing flow's option marked (§4.5 screen 16)
+    const opt = (r) => `<option value="${esc(idOf(r))}"${r === f ? " selected" : ""}>${esc(r.name)}${r.place === "repo" ? ` (${esc(r.repo)})` : ""}${(r.problems || []).length ? " · problems" : ""}</option>`;
+    const group = (label, rs) => (rs.length ? `<optgroup label="${label}">${rs.map(opt).join("")}</optgroup>` : "");
+    let h = `<div class="flpick"><select class="input" id="flpick" data-fl="pickopt" aria-label="Flow">${group("Built in", of("builtin"))}${group("Yours", of("own"))}${group("In a repo", of("repo"))}</select>${newBtn}</div>`;
+    h += '<div class="flitems"><h4>Built in</h4>' + of("builtin").map(item).join("");
+    h += "<h4>Yours</h4>" + (of("own").map(item).join("") || '<p class="note">None yet. <b>Copy</b> a built-in flow to change it, or start a new one.</p>');
     if (of("repo").length) h += "<h4>In a repo</h4>" + of("repo").map(item).join("");
-    h += `<button type="button" class="btn sm ghost" data-fl="new" title="${esc(page.dataset.helpNew)}">+ New flow</button>`;
-    if (editable(f)) {
-      const after = stagesOf(f)[openIdx(f)];
-      h += `<h4>Kinds of stage</h4><p class="note">Click one to add a stage${after ? ` after <b>${esc(after.name)}</b>` : ""}, or drag it to where it belongs.</p>`;
-      h += ["design", "build", "review"].map((k) => `<button type="button" class="pal k-${k}" draggable="true" data-pal="${k}" data-fl="palette" data-k="${k}">${shape(k)} ${KIND[k][0]}<small>${esc(KIND[k][1])}</small></button>`).join("");
-    }
-    document.getElementById("fllist").innerHTML = h;
+    h += newBtn;
+    if (editable(f)) h += palette(f);
+    document.getElementById("fllist").innerHTML = `${h}</div>`;
   }
   const openIdx = (f) => { const n = stagesOf(f).length; return S.open === null || S.open >= n ? n - 1 : S.open; };
 
-  // ---- one outcome's Next
+  // ---- a Next says its direction and names the stage by its name (§4.5 screen 16)
+  const idxOf = (f, key) => stagesOf(f).findIndex((y) => keyOf(y.name) === key);
+  function dirOf(f, si, to) {
+    if (to === "person") return ["→", "you"];
+    if (to === "merge") return ["⊣", "merge"];
+    const j = idxOf(f, to);
+    return j < 0 ? ["?", "missing"] : j > si ? ["↓", "on"] : ["↑", "back"];
+  }
+  const arrow = (f, si, to) => { const [g, t] = dirOf(f, si, to); return `<span class="fldir" title="${t}" aria-label="${t}">${g}</span>`; };
+  const nameOf = (f, to) => { const j = idxOf(f, to); return j < 0 ? `${to} (missing)` : stagesOf(f)[j].name; };
+  const limWords = (n) => `up to <b>${n}</b> times, then you`;
+
   function nextCell(f, s, si, o, msg) {
     const d = nd(s[o]);
     if (!editable(f)) {
-      const name = (x) => (x.to === "person" ? '<span class="flyou">you</span>' : x.to === "merge" ? "merge it" : `→ <span class="flkey">${esc(x.to)}</span>`);
-      const lim = (x) => (x.limit ? `<small>up to <b>${x.limit}</b> times; the ${ordinal(x.limit + 1)} comes to you</small>` : "");
-      const ans = (x) => (x.answers ? `<small>answers: ${Object.entries(x.answers).map(([l, a]) => `${esc(l)} → ${esc(keyOf(a))}`).join(", ")}</small>` : "");
-      if (d.to === "merge") { const e = d.refused || { to: "person" }; return `${name(d)}<small>if the merge is refused: ${name(e)}</small>${lim(e)}${ans(e)}`; }
-      return name(d) + lim(d) + ans(d);
+      const name = (x) => (x.to === "person" ? `${arrow(f, si, "person")} <span class="flyou">you</span>` : x.to === "merge" ? `${arrow(f, si, "merge")} <b class="flmerge">merge it</b>` : `${arrow(f, si, x.to)} <span class="flkey">${esc(nameOf(f, x.to))}</span>`);
+      const lim = (x) => (x.limit ? `<small>${limWords(x.limit)}</small>` : "");
+      const ans = (x) => (x.answers ? `<small>answers: ${Object.entries(x.answers).map(([l, a]) => `${esc(l)} → ${esc(nameOf(f, keyOf(a)))}`).join(", ")}</small>` : "");
+      if (d.to === "merge") { const e = d.refused || { to: "person" }; return `<span class="flnext">${name(d)}</span><small>if the merge is refused: ${name(e)}</small>${lim(e)}${ans(e)}`; }
+      return `<span class="flnext">${name(d)}</span>${lim(d)}${ans(d)}`;
     }
     const pick = (x, sub) => {
       const opts = [["person", "you"]];
       if (!sub && CAN_MERGE.includes(o)) opts.push(["merge", "merge it"]);
       stagesOf(f).forEach((y, j) => { const k = keyOf(y.name); opts.push([k, j === si ? "this stage again, with a fresh session" : k]); });
       if (!opts.some(([v]) => v === x.to)) opts.push([x.to, `${x.to} (missing)`]);
-      let h = `<select id="nx-${si}-${o}-${sub}" class="input${msg ? " bad" : ""}" data-fl="dest" data-si="${si}" data-o="${o}" data-sub="${sub}" aria-label="${sub ? "If the merge is refused" : `Next for ${words(o)}`}">` + opts.map(([v, t]) => `<option value="${esc(v)}"${v === x.to ? " selected" : ""}>${esc(t)}</option>`).join("") + "</select>";
-      if (!FIXED.includes(x.to)) h += `<small>up to <input type="number" min="1" class="input" id="lm-${si}-${o}-${sub}" data-fl="limit" data-si="${si}" data-o="${o}" data-sub="${sub}" value="${x.limit || ""}" aria-label="Limit"> times${x.limit ? `; the ${ordinal(x.limit + 1)} comes to you` : " (no limit)"}</small>`;
+      let h = `<span class="flnext">${arrow(f, si, x.to)}<select id="nx-${si}-${o}-${sub}" class="input${msg ? " bad" : ""}" data-fl="dest" data-si="${si}" data-o="${o}" data-sub="${sub}" aria-label="${sub ? "If the merge is refused" : `Next for ${words(o)}`}">` + opts.map(([v, t]) => `<option value="${esc(v)}"${v === x.to ? " selected" : ""}>${esc(t)}</option>`).join("") + "</select>";
+      if (!FIXED.includes(x.to)) h += `<span class="fllim">up to <input type="number" min="1" class="input" id="lm-${si}-${o}-${sub}" data-fl="limit" data-si="${si}" data-o="${o}" data-sub="${sub}" value="${x.limit || ""}" aria-label="Limit"> ${x.limit ? "times, then you" : "times (no limit)"}</span>`;
+      h += "</span>";
       if (x.to === "person") h += answersEdit(f, x, si, o, sub);
       return h;
     };
@@ -195,74 +218,166 @@
     const list = PROMPTS.some((p) => p[0] === now) ? PROMPTS : [...PROMPTS, known];
     return `<select class="input" id="${id}" data-fl="prompts" data-at="${at}" aria-label="Prompts">${list.map(([v, t]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
   }
+  const briefLink = (at) => `<button type="button" class="fllink" data-fl="brief" data-at="${at}"${S.brief === at ? ' aria-expanded="true"' : ""}>${S.brief === at ? "hide brief" : "brief"}</button>`;
+  const ONLY = "runs only when the work touches protected files; otherwise passed as ship, with no session";
 
+  // A stage's card: one head line, then its outcomes at the card's full width (§4.5 screen 16). What is the default is
+  // said once, in the legend: *Takes* is drawn only on a way in, *Runs* only where it is not every time.
   function stageCard(f, s, si, num) {
     const ro = !editable(f), k = OUT[s.does] ? s.does : "build", at = `s${si}`, errs = problemsOf(s.name);
-    const up = ro ? "" : `<button type="button" data-fl="up" data-si="${si}" aria-label="Move up" title="Move up">▲</button><button type="button" data-fl="down" data-si="${si}" aria-label="Move down" title="Move down">▼</button>`;
-    let h = `<div class="flrec k-${k}${errs.length ? " err" : ""}${!ro && openIdx(f) === si ? " open" : ""}" data-drop="${si}"><div class="n">${shape(k)}${num}${up}</div><div class="who">`;
-    h += ro ? `<div class="nm">${esc(s.name)}</div>` : `<input type="text" class="input nm" id="sn-${si}" data-fl="sname" data-si="${si}" value="${esc(s.name)}" aria-label="Stage name">`;
-    h += `<span class="slug">Stage: ${esc(keyOf(s.name))}</span><dl><dt>Does</dt><dd>`;
-    h += ro ? esc(KIND[k][0]) : `<select class="input" id="sk-${si}" data-fl="kind" data-si="${si}" aria-label="Kind of work">${["design", "build", "review"].map((x) => `<option value="${x}"${x === s.does ? " selected" : ""}>${KIND[x][0]}</option>`).join("")}</select>`;
-    h += `</dd><dt>Model</dt><dd>${modelPick(f, s, `sm-${si}`, at)}</dd>`;
-    const can = k === "review" ? [""] : ["", "design-first", "other", "any"], now = s.takes || "";
-    const tk = TAKES.filter((t) => can.includes(t[0]) || t[0] === now);
-    h += "<dt>Takes</dt><dd>" + (ro || tk.length < 2 ? esc((TAKES.find((t) => t[0] === now) || [0, now])[1]) : `<select class="input" id="st-${si}" data-fl="takes" data-si="${si}" aria-label="Takes">${tk.map(([v, t]) => `<option value="${v}"${v === now ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`) + "</dd>";
-    if (k === "review") {
-      const on = s["only-when"] ? "protected-files" : "", opts = [["", "every time"], ["protected-files", "only when the work touches protected files"]];
-      h += "<dt>Runs</dt><dd>" + (ro ? esc(opts.find((t) => t[0] === on)[1]) : `<select class="input" id="so-${si}" data-fl="only" data-si="${si}" aria-label="Runs">${opts.map(([v, t]) => `<option value="${v}"${v === on ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`) + "</dd>";
+    let h = `<section class="flrec k-${k}${ro ? "" : " edit"}${errs.length ? " err" : ""}${!ro && openIdx(f) === si ? " open" : ""}" data-drop="${si}" aria-label="${esc(s.name)}"><div class="flsh">`;
+    h += `<span class="flnum">${shape(k)}${num}</span>`;
+    if (ro) h += `<b class="nm">${esc(s.name)}</b>`;
+    else h += `<input type="text" class="input nm" id="sn-${si}" data-fl="sname" data-si="${si}" value="${esc(s.name)}" aria-label="Stage name">`;
+    h += `<span class="slug">${esc(keyOf(s.name))}</span>`;
+    if (!ro) h += `<span class="flmove"><button type="button" data-fl="up" data-si="${si}" aria-label="Move up" title="Move up">▲</button><button type="button" data-fl="down" data-si="${si}" aria-label="Move down" title="Move down">▼</button></span>`;
+    h += '<span class="grow"></span>';
+    if (ro) h += `<span class="flon">${esc(KIND[k][0])} on <span class="mono">${esc(s.model)}</span></span>`;
+    h += briefLink(at);
+    if (!ro) h += `<button type="button" class="fllink danger" data-fl="delstage" data-si="${si}">Remove stage</button>`;
+    h += "</div>";
+    if (ro) {
+      const notes = [];
+      if (s.takes) notes.push(`▸ takes ${esc((TAKES.find((t) => t[0] === s.takes) || [0, s.takes])[1])}`);
+      if (s["only-when"]) notes.push(ONLY);
+      if (s.prompts) notes.push(`its permission prompts: ${esc((PROMPTS.find((p) => p[0] === s.prompts) || [0, s.prompts])[1])}`);
+      if (notes.length) h += `<div class="flsub">${notes.map((n) => `<div>${n}</div>`).join("")}</div>`;
+    } else {
+      h += `<div class="flfields"><label>Does ${`<select class="input" id="sk-${si}" data-fl="kind" data-si="${si}" aria-label="Kind of work">${["design", "build", "review"].map((x) => `<option value="${x}"${x === s.does ? " selected" : ""}>${KIND[x][0]}</option>`).join("")}</select>`}</label>`;
+      h += `<label>Model ${modelPick(f, s, `sm-${si}`, at)}</label>`;
+      const can = k === "review" ? [""] : ["", "design-first", "other", "any"], now = s.takes || "";
+      const tk = TAKES.filter((t) => can.includes(t[0]) || t[0] === now);
+      h += `<label>Takes ${tk.length < 2 ? `<span>${esc((TAKES.find((t) => t[0] === now) || [0, now])[1])}</span>` : `<select class="input" id="st-${si}" data-fl="takes" data-si="${si}" aria-label="Takes">${tk.map(([v, t]) => `<option value="${v}"${v === now ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`}</label>`;
+      if (k === "review") {
+        const on = s["only-when"] ? "protected-files" : "", opts = [["", "every time"], ["protected-files", "only when the work touches protected files"]];
+        h += `<label>Runs <select class="input" id="so-${si}" data-fl="only" data-si="${si}" aria-label="Runs">${opts.map(([v, t]) => `<option value="${v}"${v === on ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+      }
+      h += `<label>Prompts ${promptsPick(f, s, `sp-${si}`, at)}</label></div>`;
     }
-    h += `<dt>Prompts</dt><dd>${promptsPick(f, s, `sp-${si}`, at)}</dd>`;
-    h += "</dl>";
-    if (!ro) h += `<p><button type="button" class="btn sm ghost" data-fl="delstage" data-si="${si}">Remove stage</button></p>`;
-    h += `</div><div class="ends"><div class="flahead"><b>${shape(k)} ${esc(KIND[k][0])}</b><span>${esc(KIND[k][1])}${s["only-when"] ? " Passed without a session, counting as ship, when no protected file is touched." : ""}</span><button type="button" class="fllink" data-fl="brief" data-at="${at}">${S.brief === at ? "hide brief" : "brief"}</button></div>`;
-    if (S.brief === at) h += briefPanel(f, s, k, at);
-    h += '<div class="flhrow"><span>Outcome</span><span>Checked first</span><span>Next</span></div>';
+    if (S.brief === at) h += `<div class="flpad">${briefPanel(f, s, k, at)}</div>`;
+    h += '<div class="flouts"><div class="flhrow" aria-hidden="true"><span>Outcome</span><span>Checked first</span><span>Next</span></div>';
     const placed = new Set();
     outs(s).forEach((o) => {
       const e = errs.find((m) => outcomeOf(m) === o);
       errs.forEach((m) => { if (outcomeOf(m) === o) placed.add(m); });
-      h += `<div class="flerow${e ? " err" : ""}"><span>${esc(words(o))}${o === "other" ? ' <span class="note">(when none of the above fits)</span>' : ""}</span><span class="ck">${esc(CHECKED[o] || "a reason is given")}</span><span class="to">${nextCell(f, s, si, o, e)}</span>${e ? `<span class="flwhy">${esc(e)}</span>` : ""}</div>`;
+      h += `<div class="flerow${e ? " err" : ""}${o === "other" ? " quiet" : ""}"><span class="oc">${esc(words(o))}</span><span class="ck">${esc(CHECKED[o] || "a reason is given")}</span><span class="to">${nextCell(f, s, si, o, e)}</span>${e ? `<span class="flwhy">${esc(e)}</span>` : ""}</div>`;
     });
     errs.filter((m) => !placed.has(m)).forEach((m) => { h += `<div class="flwhy">${esc(m)}</div>`; });
-    return `${h}</div></div>`;
+    return `${h}</div></section>`;
   }
 
-  function auditCard(f, a, ai) {
+  // Audits are one card under the stages, a row each (§4.5 screen 16).
+  function auditRow(f, a, ai) {
     const ro = !editable(f), at = `a${ai}`, errs = problemsOf(a.name), m = /^(\d+) (.+)$/.exec(String(a.every || "")) || [0, "", "days"];
-    let h = `<div class="flrec k-audit${errs.length ? " err" : ""}"><div class="n">${shape("audit")}</div><div class="who">`;
-    h += ro ? `<div class="nm">${esc(a.name)}</div>` : `<input type="text" class="input nm" id="an-${ai}" data-fl="aname" data-ai="${ai}" value="${esc(a.name)}" aria-label="Audit name">`;
-    h += `<dl><dt>Model</dt><dd>${modelPick(f, a, `am-${ai}`, at)}</dd><dt>Starts</dt><dd>every `;
-    h += ro ? `<b>${esc(m[1])}</b> ${esc((UNITS.find((u) => u[0] === m[2]) || [0, m[2]])[1])}` : `<input type="number" min="1" class="input" id="ae-${ai}" data-fl="every" data-ai="${ai}" value="${esc(m[1])}" aria-label="Every"> <select class="input" id="au-${ai}" data-fl="unit" data-ai="${ai}" aria-label="Unit">${UNITS.map(([v, t]) => `<option value="${v}"${v === m[2] ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-    h += `</dd><dt>Prompts</dt><dd>${promptsPick(f, a, `ap-${ai}`, at)}</dd></dl>`;
-    if (!ro) h += `<p><button type="button" class="btn sm ghost" data-fl="delaudit" data-ai="${ai}">Remove audit</button></p>`;
-    h += `</div><div class="ends"><div class="flahead"><b>Audit</b><span>${esc(KIND.audit[1])}</span><button type="button" class="fllink" data-fl="brief" data-at="${at}">${S.brief === at ? "hide brief" : "brief"}</button></div>`;
-    if (S.brief === at) h += briefPanel(f, a, "audit", at);
+    let h = `<div class="flarow${errs.length ? " err" : ""}"><div class="flsh"><span class="flnum">${shape("audit")}</span>`;
+    h += ro ? `<b class="nm">${esc(a.name)}</b>` : `<input type="text" class="input nm" id="an-${ai}" data-fl="aname" data-ai="${ai}" value="${esc(a.name)}" aria-label="Audit name">`;
+    if (ro) {
+      h += `<span class="flon">on <span class="mono">${esc(a.model)}</span></span><span class="flon">every <b>${esc(m[1])}</b> ${esc((UNITS.find((u) => u[0] === m[2]) || [0, m[2]])[1])}</span>`;
+      if (a.prompts) h += `<span class="flon">its permission prompts: ${promptsPick(f, a, "", at)}</span>`;
+      h += `<span class="grow"></span>${briefLink(at)}</div>`;
+    } else {
+      h += `<span class="grow"></span>${briefLink(at)}<button type="button" class="fllink danger" data-fl="delaudit" data-ai="${ai}">Remove audit</button></div>`;
+      h += `<div class="flfields"><label>Model ${modelPick(f, a, `am-${ai}`, at)}</label><label>Starts every <input type="number" min="1" class="input" id="ae-${ai}" data-fl="every" data-ai="${ai}" value="${esc(m[1])}" aria-label="Every"> <select class="input" id="au-${ai}" data-fl="unit" data-ai="${ai}" aria-label="Unit">${UNITS.map(([v, t]) => `<option value="${v}"${v === m[2] ? " selected" : ""}>${t}</option>`).join("")}</select></label><label>Prompts ${promptsPick(f, a, `ap-${ai}`, at)}</label></div>`;
+    }
+    if (S.brief === at) h += `<div class="flpad">${briefPanel(f, a, "audit", at)}</div>`;
     errs.forEach((e) => { h += `<div class="flwhy">${esc(e)}</div>`; });
-    return `${h}</div></div>`;
+    return `${h}</div>`;
+  }
+
+  // ---- the path: the team page's route map, derived the same way (§4.9d *The route map draws the flow as lines*,
+  // `flow3.route_lines`): a line per way in, following work pushed (a design or build stage) or ship (a review stage)
+  // until merge, you or a stage already on the line; a stage on no line is on a last line. It shows; it is no control.
+  const HEADS = { "design-first": "Entries that need a design first", other: "Entries ready to build", any: "Every entry" };
+  const mainOut = (s) => (s.does === "review" ? "ship" : "work-pushed");
+  function routeLines(f) {
+    const rows = new Map(stagesOf(f).map((s) => [keyOf(s.name), s]));
+    const out = [];
+    rows.forEach((row, key) => {
+      const head = HEADS[String(row.takes)];
+      if (!head) return;
+      const stops = [];
+      let end = null, back = null, at = key;
+      while (rows.has(at)) {
+        stops.push(at);
+        const to = nd(rows.get(at)[mainOut(rows.get(at))]).to;
+        if (to === "merge" || to === "person") { end = to === "merge" ? "merged" : "you"; break; }
+        if (stops.includes(to)) { end = "back"; back = to; break; }
+        at = to;
+      }
+      out.push({ head, stops, end, back });
+    });
+    const placed = new Set(out.flatMap((l) => l.stops));
+    const rest = [...rows.keys()].filter((k) => !placed.has(k));
+    if (rest.length) out.push({ head: "Reached only by other outcomes", stops: rest, end: null, back: null });
+    return out;
+  }
+  // a stop's outcome that names this or an earlier stop on its line is a note on the stop it leaves
+  function backNotes(f, line, i) {
+    const s = stagesOf(f)[idxOf(f, line.stops[i])], seen = line.stops.slice(0, i + 1), notes = [];
+    outs(s).forEach((o) => {
+      const d = nd(s[o]);
+      if (o === mainOut(s) && (d.to === "merge" || line.end === "back")) return; // the line's own end says it
+      if (seen.includes(d.to)) notes.push(`${esc(words(o))} <span class="fldir">↩</span> ${esc(nameOf(f, d.to))}${d.limit ? ` <span class="fllimx">×${d.limit}</span>` : ""}`);
+    });
+    return notes;
+  }
+  function drawPath(f, ring) {
+    const lines = routeLines(f);
+    if (!lines.length) return "";
+    let h = '<div class="flpath" role="group" aria-label="The path">';
+    lines.forEach((line) => {
+      h += `<div class="flline"><div class="note">${esc(line.head)}</div><ol class="flstops">`;
+      line.stops.forEach((key, i) => {
+        const j = idxOf(f, key), s = stagesOf(f)[j], k = OUT[s.does] ? s.does : "build";
+        h += `<li class="flstop k-${k}${s["only-when"] ? " maybe" : ""}${ring && ring.si === j ? " ring" : ""}"><b>${shape(k)} ${esc(s.name)}</b><span class="mono">${esc(s.model)}</span>`;
+        if (s["only-when"]) h += '<span class="note">only for protected files</span>';
+        h += backNotes(f, line, i).map((n) => `<span class="flstopn">${n}</span>`).join("") + "</li>";
+      });
+      if (line.end === "merged") {
+        const last = stagesOf(f)[idxOf(f, line.stops[line.stops.length - 1])], r = nd(last[mainOut(last)]).refused || { to: "person" };
+        const note = r.to === "person" ? "" : `<span class="flstopn">refused <span class="fldir">↩</span> ${esc(nameOf(f, r.to))}${r.limit ? ` <span class="fllimx">×${r.limit}</span>` : ""}</span>`;
+        h += `<li class="flstop flend merged${ring && ring.merge ? " ring" : ""}"><b>merged</b>${note}</li>`;
+      } else if (line.end === "you") h += '<li class="flstop flend you"><b>you</b></li>';
+      else if (line.end === "back") h += `<li class="flstop flend backto"><b><span class="fldir">↩</span> ${esc(nameOf(f, line.back))}</b></li>`;
+      h += "</ol></div>";
+    });
+    return `${h}</div>`;
+  }
+  // each kind's description once, and the defaults said once, above the stages (§4.5 screen 16)
+  function legend(f) {
+    const kinds = ["design", "build", "review"].filter((k) => stagesOf(f).some((s) => s.does === k));
+    let h = '<div class="fllegend">' + kinds.map((k) => `<div class="k-${k}">${shape(k)} <b>${KIND[k][0]}</b> ${esc(KIND[k][1].replace(/^./, (c) => c.toLowerCase()))}</div>`).join("");
+    h += '<div class="note">A stage takes only what other stages send it, and runs every time, unless its card says otherwise. <b>×3</b>: up to 3 times, then the entry comes to you. <b>other</b>, on every stage: none of its outcomes fits.</div>';
+    return `${h}</div>`;
   }
 
   function drawStages(f) {
-    let h = stagesOf(f).map((s, i) => stageCard(f, s, i, i + 1)).join("");
-    if (editable(f)) h += `<p><select class="input" id="addst" data-fl="addstage" aria-label="Add a stage"><option value="">+ Add a stage</option>${["design", "build", "review"].map((k) => `<option value="${k}">${KIND[k][0]}</option>`).join("")}</select></p>`;
-    h += '<h3>Audits</h3><p class="note">Each starts on its own clock, looks where its brief says, and files what it finds as new entries. It takes no entry through the stages above.</p>';
-    h += auditsOf(f).map((a, i) => auditCard(f, a, i)).join("") || '<p class="note">None.</p>';
+    let h = `<div class="flpanel">${drawPath(f, null)}${legend(f)}</div>`;
+    h += stagesOf(f).map((s, i) => stageCard(f, s, i, i + 1)).join("");
+    if (editable(f)) h += `<div class="fladd">${palette(f)}<select class="input" id="addst" data-fl="addstage" aria-label="Add a stage"><option value="">+ Add a stage</option>${["design", "build", "review"].map((k) => `<option value="${k}">${KIND[k][0]}</option>`).join("")}</select></div>`;
+    h += '<h3 class="flsec">Audits</h3><p class="note">Each starts on its own clock, looks where its brief says, and files what it finds as new entries. It takes no entry through the stages above.</p>';
+    const rows = auditsOf(f).map((a, i) => auditRow(f, a, i)).join("");
+    h += rows ? `<section class="flaudits k-audit" aria-label="Audits">${rows}</section>` : '<p class="note">None.</p>';
     if (editable(f)) h += '<p><button type="button" class="btn sm" data-fl="addaudit">+ Add an audit</button></p>';
     return h;
   }
 
+  // *Does it flow?* is a band under the flow's head (§4.5 screen 16)
   function drawChecks(f) {
     const c = S.check || { problems: [], info: [] };
     const warns = c.info.filter((i) => i.startsWith("warning: ")).map((i) => i.slice(9));
     const rest = c.info.filter((i) => !i.startsWith("warning: ") && !/goes to the person on|an entry goes to the person after|an audit on its clock/.test(i));
     let asks = 0;
     stagesOf(f).forEach((s) => outs(s).forEach((o) => { const d = nd(s[o]); if (d.to === "person" || (d.to === "merge" && (!d.refused || d.refused.to === "person"))) asks++; }));
-    let h = '<h3>Does it flow?</h3><div class="flchk">';
-    h += c.problems.length ? c.problems.map((p) => `<div class="flbad">✗ ${esc(p)}</div>`).join("") : '<div class="flok">✓ Every stage a Next names exists, every loop has a limit, all pushed work can reach a merge or you, and every kind of entry has one way in.</div>';
-    h += warns.map((w) => `<div class="flwarn">! ${esc(w)}</div>`).join("") + rest.map((i) => `<div class="note">→ ${esc(i)}</div>`).join("");
-    if (f.doc) h += `<div class="note">→ ${asks} outcome${asks === 1 ? " goes" : "s go"} to you.</div><div class="note">→ An entry comes to you after ${capOf(f)} moves between stages, wherever it is.</div>`;
+    const bad = c.problems.length;
+    let h = `<div class="flband ${bad ? "bad" : "ok"}" role="region" aria-label="Does it flow?">`;
+    h += bad ? c.problems.map((p) => `<div class="flbad">✗ ${esc(p)}</div>`).join("") : '<div><b class="flok">✓ It flows</b> <span class="note">Every Next names a stage that exists, every loop has a limit, all pushed work can reach a merge or you, and every kind of entry has one way in.</span></div>';
+    h += warns.map((w) => `<div class="flwarn">! ${esc(w)}</div>`).join("") + rest.map((i) => `<div class="note">${esc(i)}</div>`).join("");
+    if (f.doc) h += `<div class="flasks"><b>${asks}</b> outcome${asks === 1 ? " comes" : "s come"} to you</div>`;
     return `${h}</div>`;
   }
   const capOf = (f) => (f.doc && Number.isInteger(f.doc["max-moves"]) ? f.doc["max-moves"] : data.max_moves || 25);
+  const unsaved = (f) => editable(f) && (!f.version || f.$saved !== JSON.stringify(clean(f.doc)));
 
   // ---- Walk an entry: a simulation in the page, writing nothing (§4.5a)
   function walkStart(f, kind, ai) {
@@ -286,25 +401,33 @@
     if (d.to === "merge") { w.at = "merge"; w.pend = o; w.log.push(`${label}. The merge is tried: the checks are run again on what is there now.`); return; }
     walkGo(f, d, label, `${w.si}|${o}`);
   }
+  // the same path with the entry's stop ringed, and its log as a rail ending in the question (§4.5 screen 16)
   function drawWalk(f) {
     const w = S.walk;
     let h = '<div class="flwalk"><div class="btns">Start a new entry: <button type="button" class="btn sm" data-fl="wstart" data-k="other">ready to build</button><button type="button" class="btn sm" data-fl="wstart" data-k="design-first">needs a design first</button></div>';
     if (auditsOf(f).length) h += `<div class="btns">Or let an audit's clock come round: ${auditsOf(f).map((a, i) => `<button type="button" class="btn sm" data-fl="wstart" data-k="clock" data-ai="${i}">${esc(a.name)}</button>`).join("")}</div>`;
-    if (!w) return `${h}<p class="note">Pick a kind of entry, then choose each outcome to see where the flow sends it.</p></div>`;
-    if (w.at === "none") h += "<p>No stage takes that kind of entry.</p>";
-    else if (w.at === "done") h += '<p class="flok">Done.</p>';
-    else if (w.at === "audit") h += '<p>The run ends as:</p><div class="btns"><button type="button" class="btn sm" data-fl="wclock" data-k="findings">findings filed</button><button type="button" class="btn sm" data-fl="wclock" data-k="nothing">nothing found</button><button type="button" class="btn sm ghost" data-fl="wclock" data-k="other">other</button></div>';
+    if (!w) return `${h}${drawPath(f, null)}<p class="note">Pick a kind of entry, then choose each outcome to see where the flow sends it.</p></div>`;
+    let q = "";
+    if (w.at === "none") q = "<p>No stage takes that kind of entry.</p>";
+    else if (w.at === "done") q = '<p class="flok">Done.</p>';
+    else if (w.at === "audit") q = '<p>The run ends as:</p><div class="btns"><button type="button" class="btn sm" data-fl="wclock" data-k="findings">findings filed</button><button type="button" class="btn sm" data-fl="wclock" data-k="nothing">nothing found</button><button type="button" class="btn sm ghost" data-fl="wclock" data-k="other">other</button></div>';
     else if (w.at === "you") {
       const stages = stagesOf(f);
       const buttons = w.answers ? Object.entries(w.answers).map(([l, a]) => `<button type="button" class="btn sm" data-fl="wpick" data-k="${esc(keyOf(a))}" data-l="${esc(l)}">Answer: ${esc(l)}</button>`).join("") : w.kind === "clock" ? "" : `<button type="button" class="btn sm" data-fl="wanswer">${w.blocked !== null && w.blocked !== undefined ? `Carry on: on to ${esc(stages[w.blocked].name)}` : `Answer: back to ${esc(stages[w.asker].name)}`}</button>`;
-      h += `<p>Waiting for <span class="flyou">you</span>.</p><div class="btns">${buttons}${w.kind === "clock" ? "" : '<button type="button" class="btn sm" data-fl="wmerged">I merged the pull request</button>'}</div>`;
-    } else if (w.at === "merge") h += '<p>Merging the pull request. It ends as:</p><div class="btns"><button type="button" class="btn sm" data-fl="wmerge" data-k="ok">merged</button><button type="button" class="btn sm" data-fl="wmerge" data-k="no">refused: it changed since the verdict, is red, or conflicts</button></div>';
+      q = `<p>Waiting for <span class="flyou">you</span>.</p><div class="btns">${buttons}${w.kind === "clock" ? "" : '<button type="button" class="btn sm" data-fl="wmerged">I merged the pull request</button>'}</div>`;
+    } else if (w.at === "merge") q = '<p>Merging the pull request. It ends as:</p><div class="btns"><button type="button" class="btn sm" data-fl="wmerge" data-k="ok">merged</button><button type="button" class="btn sm" data-fl="wmerge" data-k="no">refused: it changed since the verdict, is red, or conflicts</button></div>';
     else {
       const s = stagesOf(f)[w.si];
-      h += `<p>In <span class="flkey">${esc(keyOf(s.name))}</span> on <span class="mono">${esc(s.model)}</span>, doing <b>${esc((KIND[s.does] || [s.does])[0])}</b>. It ends as:</p><div class="btns">${(OUT[s.does] || []).map((o) => `<button type="button" class="btn sm" data-fl="wout" data-o="${o}">${esc(words(o))}</button>`).join("")}<button type="button" class="btn sm ghost" data-fl="wout" data-o="other">other</button>${s["only-when"] ? '<button type="button" class="btn sm ghost" data-fl="wout" data-o="ship" data-skip="1">no protected file is touched</button>' : ""}</div>`;
+      q = `<p>Now in <b>${esc(s.name)}</b> on <span class="mono">${esc(s.model)}</span>, doing ${esc((KIND[s.does] || [s.does])[0])}. It ends as:</p><div class="btns">${(OUT[s.does] || []).map((o) => `<button type="button" class="btn sm" data-fl="wout" data-o="${o}">${esc(words(o))}</button>`).join("")}<button type="button" class="btn sm ghost" data-fl="wout" data-o="other">other</button>${s["only-when"] ? '<button type="button" class="btn sm ghost" data-fl="wout" data-o="ship" data-skip="1">no protected file is touched</button>' : ""}</div>`;
     }
-    return `${h}<ol>${w.log.map((l) => `<li>${l}</li>`).join("")}</ol><p class="note">${w.moves} of ${capOf(f)} moves used.</p></div>`;
+    if (w.kind !== "clock") h += drawPath(f, { si: w.at === "stage" ? w.si : -1, merge: w.at === "merge" || w.at === "done" });
+    h += `<ol class="flrail">${w.log.map((l) => `<li>${l}</li>`).join("")}<li class="flq">${q}</li></ol>`;
+    const pct = Math.min(100, Math.round((100 * w.moves) / capOf(f)));
+    return `${h}<p class="note flused"><span class="flbar" aria-hidden="true"><span style="width:${pct}%"></span></span><b>${w.moves}</b> of ${capOf(f)} moves used. A simulation: nothing is written.</p></div>`;
   }
+
+  // *The file* names its path in its head, wraps its lines and tints its keys (§4.5 screen 16)
+  const tint = (text) => esc(text).split("\n").map((l) => l.replace(/^(\s*(?:- )?)([A-Za-z0-9_-]+)(:)/, '$1<span class="flk">$2</span>$3')).join("\n");
 
   function render() {
     drawList();
@@ -312,24 +435,26 @@
     if (!f) { main.innerHTML = '<p class="note">No flow to show.</p>'; return; }
     const ro = !editable(f), c = S.check || { problems: [] }, n = c.problems.length;
     const later = data.in_use ? "" : " · not yet in use";  // the cut-over's marker, read by `flow_save.listing` (TD-2467)
-    const tag = f.place === "builtin" ? `built in${later}` : f.place === "repo" ? `${f.repo}'s · read-only` : f.doc ? `yours${later}` : "first shape · read-only";
+    const fresh = unsaved(f);
+    const tag = f.place === "builtin" ? `built in${later}` : f.place === "repo" ? `${f.repo}'s · read-only` : !f.doc ? "first shape · read-only" : fresh ? "yours · not saved yet" : `yours${later}`;
     let h = '<div class="flhead">';
     h += ro || f.version ? `<span class="flname mono">${esc(f.name)}</span>` : `<input class="input flname mono" id="fname" data-fl="fname" value="${esc(f.name)}" aria-label="Flow name">`;
-    h += `<span class="fltag">${esc(tag)}</span><span class="act">`;
+    h += `<span class="fltag${fresh ? " unsaved" : ""}">${esc(tag)}</span>`;
     h += S.pending ? '<span class="note">checking…</span>' : n ? `<span class="flbad">${n} problem${n > 1 ? "s" : ""}</span>` : '<span class="flok">It flows</span>';
+    if (f.doc) h += `<span class="flcap">An entry comes to you after ${ro ? `<b>${esc(capOf(f))}</b>` : `<input type="number" min="2" class="input" id="maxm" data-fl="maxm" value="${esc(capOf(f))}" aria-label="Total cap">`} moves</span>`;
+    h += '<span class="act">';
     if (f.doc) h += `<button type="button" class="btn sm" data-fl="copy" title="${esc(page.dataset.helpCopy)}">Copy</button>`;
     if (!ro) {
       h += `<button type="button" class="btn sm ghost" data-fl="${S.del ? "del2" : "del"}" title="${esc(page.dataset.helpDelete)}">${S.del ? "Really delete?" : "Delete"}</button>`;
       h += `<button type="button" class="btn sm primary" id="flsave" data-fl="save" title="${esc(page.dataset.helpSave)}"${n || S.pending ? " disabled" : ""}>Save</button>`;
     }
     h += "</span></div>";
+    h += drawChecks(f);
     if (f.place === "repo") h += '<p class="note">A repo\'s flow changes by a pull request: The file is the text to copy into it.</p>';
     if (!f.doc) h += '<p class="note">A first-shape flow, which a team may be running. It is read here and changed in its file until the switch-over.</p>';
-    if (f.doc) h += `<div class="flcap">An entry comes to you after ${ro ? `<b class="mono">${esc(capOf(f))}</b>` : `<input type="number" min="2" class="input" id="maxm" data-fl="maxm" value="${esc(capOf(f))}" aria-label="Total cap">`} moves between stages, wherever it is.</div>`;
     const tabs = f.doc ? [["stages", "Stages"], ["walk", "Walk an entry"], ["file", "The file"]] : [["file", "The file"]];
-    h += `<div class="fltabs">${tabs.map(([k, t]) => `<button type="button" data-fl="tab" data-k="${k}" class="${S.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
-    h += S.tab === "file" ? `<pre class="flfile" id="flfile">${esc(c.text || f.text || "")}</pre>` : S.tab === "walk" ? drawWalk(f) : drawStages(f);
-    h += drawChecks(f);
+    h += `<div class="fltabs" role="tablist">${tabs.map(([k, t]) => `<button type="button" role="tab" aria-selected="${S.tab === k}" data-fl="tab" data-k="${k}" class="${S.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
+    h += S.tab === "file" ? `<div class="flfilehead mono">flows/${esc(f.name)}/flow.yml</div><pre class="flfile" id="flfile">${tint(c.text || f.text || "")}</pre>` : S.tab === "walk" ? drawWalk(f) : drawStages(f);
     main.innerHTML = h;
   }
 
@@ -350,13 +475,13 @@
   async function save(f) {
     if (S.pending || (S.check && S.check.problems.length)) return;
     // What was sent is what is recorded: the person may edit, or pick another flow, while the reply is on its way.
-    const { text, info } = S.check, name = f.name, keys = stagesOf(f).map((s) => [s, keyOf(s.name)]);
+    const { text, info } = S.check, name = f.name, keys = stagesOf(f).map((s) => [s, keyOf(s.name)]), sent = JSON.stringify(clean(f.doc));
     try {
       const got = await post("/api/flows/save", { name, text, version: f.version || null, renames: renames(f) });
       const shown = S.sel === idOf(f);
       f.version = got.version; f.text = text; f.problems = []; f.info = info;
       if (f.name !== name) { f.name = name; f.doc.name = name; if (shown) { S.sel = idOf(f); ask(); } }
-      keys.forEach(([s, k]) => { s.$was = k; });
+      keys.forEach(([s, k]) => { s.$was = k; }); f.$saved = sent;
       if (shown) say(got.moved ? `Saved. ${got.moved} ${got.moved === 1 ? "entry" : "entries"} moved to the renamed stage.` : "");
     } catch (e) { if (S.sel === idOf(f)) say(e.message); }
     render();
@@ -377,6 +502,7 @@
     S.del = false;
     switch (d.fl) {
       case "pick": select(S.rows.find((r) => idOf(r) === d.id)); say(""); return render();
+      case "pickopt": select(S.rows.find((r) => idOf(r) === el.value)); say(""); return render();
       case "tab": S.tab = d.k; return render();
       case "brief": S.brief = S.brief === d.at ? null : d.at; return render();
       case "new": {
