@@ -2,17 +2,18 @@
  "id": "TD-1580",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-1580",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-1580",
  "pr": 5686,
- "entered_at": "2026-12-09T17:13:39Z",
+ "entered_at": "2026-12-09T17:21:05Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "a3d47a4b2fda67cb44e1c7cc422a31da847896a2",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "a3d47a4b2fda67cb44e1c7cc422a31da847896a2",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -139,6 +145,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T17:13:39Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at a3d47a4b2. Ready. Re-derived the tally from every fact-check-trial comment on the repo since 2026-11-10 (756 lines): the Gemini seat's 466 lines, 35 SHIP, 4 BLOCK (last 2026-11-17), 8 skipped, 419 none (345 limited, 42 prompt or question, 12 never filled, 8 working, 12 other), caught 3, missed 52, false on one PR all match the design text exactly; the two failed ratios and the 458 asks follow from them; both gemini-reader runs in docs/judgment/fact-checker.md read 'no'; steer m-9f5dcce38946 was sent 04:57:32Z, so its bound passed before the commits (17:00Z); #5122 and TD-2522 are as cited; no seat line remains in .shiftlead.yml; synopsis meets the README's shape and says what the design says; no behaviour, control or primer change. One non-blocking note: the archive log line calls Back 'Paul's answer' where it is the steer's default at its bound (the design and synopsis say so correctly).",
+   "by": "ao-shiftlead-second-read-td-1580",
+   "to": "fact-check",
+   "head": "a3d47a4b2fda67cb44e1c7cc422a31da847896a2",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-1580",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T17:14:18Z",
+    "ended": "2026-12-09T17:21:05Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 707584,
+      "cache_write": 67681,
+      "input": 20,
+      "output": 5330,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7972
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T17:21:05Z"
   }
  ],
  "intent": null,
