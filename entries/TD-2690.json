@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2690",
+ "holder": null,
  "branch": "build-td-2690",
  "pr": 5735,
  "entered_at": "2026-12-09T21:31:54Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "2e13ef3bb4e5032e1445e25f7ac6daf77e2ac66a",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2e13ef3bb4e5032e1445e25f7ac6daf77e2ac66a",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T21:31:54Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready, read at 2e13ef3b. defs.commit takes a process-wide threading.Lock around the whole of its git work, and every path into a commit at the home goes through it: logins.save (the tools read's join via tools._write_moves, and the RPC login writes), _commit_defs (settings writes, a reserve's move, commit_defs, edited by hand) and defs.init. Each caller runs it in a thread, nothing nests the lock (init calls commit outside it; logins._LOCK is always taken before it, never after), so no deadlock. The new test passes at the head and fails with the lock disabled (run three times: the overlap assertion at line 112). Design \u00a74.9 says the rule in the present tense, the dated fact is in docs/history/TD-2690.md, no control or primer change is owed. One note, not blocking and not reproduced: defs.clean's `git diff --quiet HEAD` (TD-1581's migration only) runs outside the lock and git takes the index lock briefly to refresh it, so a tools-read join committing at that instant could still fail its `git add`; it is a read outside the entry's Done when (two defs.commits), worth a line in a later entry if it is ever seen.",
+   "by": "ao-shiftlead-protected-read-td-2690",
+   "to": "merge",
+   "head": "2e13ef3bb4e5032e1445e25f7ac6daf77e2ac66a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2690",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T21:32:38Z",
+    "ended": "2026-12-09T21:33:57Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 278969,
+      "cache_write": 59927,
+      "input": 10,
+      "output": 3545,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4456
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T21:33:57Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-2690": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2e13ef3bb4e5032e1445e25f7ac6daf77e2ac66a",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
