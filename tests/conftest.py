@@ -946,6 +946,21 @@ def _no_write_under_the_real_home():
         pytest.fail(f"wrote under the runner's own home (refused): {'; '.join(hits)} — give the test a tmp_path")
 
 
+def _own_git_config(gitconfig: Path) -> None:
+    """Git reads the run's own settings and none of the runner's (TD-2787): `GIT_CONFIG_GLOBAL` names the temp
+    HOME's `.gitconfig`, which a runner's own `GIT_CONFIG_GLOBAL` would otherwise outrank, the system config is off
+    (`GIT_CONFIG_NOSYSTEM`, and a runner's `GIT_CONFIG_SYSTEM` dropped), and settings passed in the environment
+    (`GIT_CONFIG_COUNT` and its keys, `GIT_CONFIG_PARAMETERS`) are dropped. A runner whose git signs every commit
+    would otherwise sign the tests' commits, or fail them where its signer fails."""
+    os.environ["GIT_CONFIG_GLOBAL"] = str(gitconfig)
+    os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+    for name in list(os.environ):
+        if name in ("GIT_CONFIG_SYSTEM", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT") or name.startswith(
+            ("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+        ):
+            del os.environ[name]
+
+
 def _temp_os_home(factory: pytest.TempPathFactory) -> None:
     """No test sees the runner's `~` (TD-2446): a profile's `~/.claude` is the person's own Claude Code settings,
     which a launch pretrusts a folder in. Set in `os.environ` for the whole process and the ones it starts, and
@@ -956,6 +971,7 @@ def _temp_os_home(factory: pytest.TempPathFactory) -> None:
         return
     os_home = factory.mktemp("os-home")
     (os_home / ".gitconfig").write_text("[user]\n\tname = shiftlead tests\n\temail = tests@shiftlead.invalid\n")
+    _own_git_config(os_home / ".gitconfig")
     os.environ["XDG_CACHE_HOME"] = _REAL_CACHE
     # the tests of the machine's agent-cadence checkout look for it under `~` and would skip without a word
     os.environ.setdefault("AGENT_CADENCE_SOURCE", os.path.join(os.environ["SHIFTLEAD_TEST_REAL_HOME"], "agent-cadence"))
