@@ -252,6 +252,37 @@ async def test_a_lapsed_cache_on_a_node_is_rung_never_restarted(agent, monkeypat
         assert len(node.rings) == 1
 
 
+@pytest.mark.parametrize("move", ["replaced", "forgotten"])
+async def test_a_typed_ring_whose_record_moved_while_it_was_out_commits_nothing(agent, move):
+    """A ring's `typed` is the record's it was weighed for (§4.10 *A ring counts once it is typed*, TD-2592, TD-2942):
+    a record replaced at its address while the act was out takes no wake, and the store keeps the new record's file;
+    one forgotten meanwhile, and adopted again from the node's reply, is a new record and takes none either."""
+    async with _linked(agent) as node:
+        _mail(agent)
+        old = agent.remote[HOST][RID]
+        new = Session.from_dict({**old.to_dict(), "dir": "/x/w2", "wakes": []})
+
+        def moved() -> None:
+            if move == "replaced":
+                agent.remote[HOST][RID] = new
+                agent._remote_store(HOST).save(new)
+            else:
+                agent._forget_remote(HOST, RID)
+
+        node.during = moved
+        await _ring(agent)
+        assert len(node.rings) == 1
+        assert old.wakes == [], "the superseded record is charged nothing"
+        stored = agent._remote_store(HOST).load(RID)
+        if move == "replaced":
+            assert agent.remote[HOST][RID] is new and new.wakes == []
+            assert stored is not None and stored.dir == "/x/w2" and stored.wakes == []
+        else:
+            again = agent.remote[HOST][RID]
+            assert again is not old and again.wakes == []
+            assert stored is not None and stored.wakes == []
+
+
 async def test_a_node_record_is_judged_from_the_homes_record(agent):
     """The run is read at the home, which holds the node's record's mail, wakes and reads (§4.10, TD-2592): a read
     before the ring never ends it, a ring and two rings again answered with nothing read are three charged wakes,
