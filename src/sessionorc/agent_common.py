@@ -536,13 +536,18 @@ def person_only(
     `mail.PERSON_SESSION`'s RPCs alone — a person's session (`mail.person_session`) passes too, and the
     refusal names it (§4.8 *A person's session passes one of them*, TD-1117). With `own_end_ok` — set by
     `thread` alone — an own end (`mail.own_end`) passes whatever its `controllers`, since a session the
-    person starts from a Queue card has the team's live manager as its controller (§4.8, TD-1066)."""
+    person starts from a Queue card has the team's live manager as its controller (§4.8, TD-1066). Every one
+    reads `records` as the one graph: a record on a host that carries no person passes none of them, and
+    one of the person's shape is told why (`mail.personless_words`, §4.4a, TD-3015)."""
     if mail.as_person(caller, records):
         return
-    if session_ok and isinstance(caller, str) and mail.person_session(records.get(caller)):
+    if session_ok and isinstance(caller, str) and mail.person_session(records.get(caller), records=records):
         return
-    if own_end_ok and isinstance(caller, str) and (record := records.get(caller)) and mail.own_end(record):
+    if own_end_ok and isinstance(caller, str) and (record := records.get(caller)) and mail.own_end(record, records):
         return
+    if why := mail.personless_words(caller, records):
+        # §4.4a *A node that carries no person* (TD-3015): the person's shape on such a host is a session's
+        raise RpcError(f"{caller} cannot {act}: {why}")
     but = "the person's own shell" + (" and a session the person started by hand" if session_ok else "")
     but += " and an own end of the person's" if own_end_ok else ""
     raise RpcError(f"{caller} cannot {act}: a person's own act, refused to every session but {but} (design {section})")

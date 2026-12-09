@@ -312,18 +312,28 @@ class RemoteMixin:
         sid, h = naming.split_address(str(address))
         return naming.qualify(f"{sid}@{h or self.host}", local=host)
 
-    def _graph(self) -> dict[str, Session]:
+    def _graph(self) -> mail.Graph:
         """One graph for the gates and the mailbox (§4.4a "The gate reads one graph", steps 4a and
         5): this host's records under their ids and every other host's under `id@host` — the
         records themselves, so what the mailbox writes lands on the record `_save` knows the host
         of. A remote record's `controllers` are stored as its node writes them; `_ctl` reads them
         from here, and every gate takes it. `self.sessions` itself is never widened — the tick,
-        the anchor rule and the pane reads stay this host's."""
+        the anchor rule and the pane reads stay this host's.
+
+        The graph names the hosts that carry no person (`mail.Graph.personless`, §4.4a *A node that carries no
+        person*, TD-3015): at the home every linked host `hosts.node_person` reads false for, from the home's file
+        at this call; at any host this one where its own `local:` says `person: false` — a node never reads a
+        `nodes:` file for its home. Built afresh at each call, as the records are; nothing is cached."""
         g: dict[str, Session] = dict(self.sessions)
         for host, recs in self.remote.items():
             for rid, r in recs.items():
                 g[f"{rid}@{host}"] = r
-        return g
+        none: set[str] = set()
+        if not getattr(self, "carries_person", True):
+            none.add(self.host)
+        if getattr(self, "mode", "home") != "node":
+            none.update(h for h in self.remote if not hosts.node_person(h))
+        return mail.Graph(g, none)
 
     def _ctl(self, s: Session) -> list[str]:
         """A record's `controllers` as this host addresses them (§4.4a "Every address crosses in

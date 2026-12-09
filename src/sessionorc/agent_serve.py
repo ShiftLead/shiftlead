@@ -125,7 +125,10 @@ class ServeMixin:
         # same derivation — a tool with no channel (Gemini CLI) is answered in its terminal alone
         v["permission_channel"] = adapters.permission_channel(s.adapter)
         # §4.10 *between the person's own sessions* (TD-1069): a record before the field reads resolved
-        v["by_person"] = mail.by_person(s)
+        # — false on a host that carries no person, read from the one graph (§4.4a, TD-3015)
+        if graph is None:
+            graph = self._graph()
+        v["by_person"] = mail.by_person(s, graph)
         # design §4.8a *An alarm's answers* (TD-077 b): **who answers for this record** — its
         # first live controller, read from the control graph and never from a badge (§9 invariant
         # 9). The page draws **Log TD** only where this is non-null and says *no session answers
@@ -154,7 +157,7 @@ class ServeMixin:
         v["read_when"]["refill"] = mail.read_when(
             s, "reply", now, unreachable=down, rings=rings, refills=True, modal_limit=modal, held=held
         )
-        v.update(self._held_mail(s, v))
+        v.update(self._held_mail(s, v, graph))
         # §4.9b *A seat that cannot answer is routed around* (TD-1443): why an `asks` seat cannot answer and
         # where its questions go meanwhile — the card's *routed around* line and *Waiting on them*'s *waits:*
         v.update(self._seat_routing(s, graph, now))
@@ -191,7 +194,12 @@ class ServeMixin:
         home's alone (a node's own view has no stamp, §4.4a), and none while the view's final state reads
         `unreachable`, the host link down or the record's own: its card is drawn off and Hand back cannot
         reach it."""
-        if self.mode == "node" or v.get("state") == "unreachable" or not mail.taken_over(s, bool(v.get("agent"))):
+        graph = self._graph() if graph is None else graph
+        if (
+            self.mode == "node"
+            or v.get("state") == "unreachable"
+            or not mail.taken_over(s, bool(v.get("agent")), records=graph)
+        ):
             return {"taken_over": False}
         tail = "— its mail does not wake it; Hand back returns it"
         if not s.mode_at:
@@ -205,12 +213,12 @@ class ServeMixin:
                 if by == "person":
                     who = "you"
                 else:
-                    rec = (graph if graph is not None else self._graph()).get(by)
+                    rec = graph.get(by)
                     who = (rec.name if rec is not None else None) or by
                 tail = f"by {who} {tail}"
         return {"taken_over": True, "taken_lead": lead, "taken_at": s.mode_at or None, "taken_tail": tail}
 
-    def _held_mail(self, s: Session, v: dict[str, Any]) -> dict[str, Any]:
+    def _held_mail(self, s: Session, v: dict[str, Any], graph: dict[str, Session] | None = None) -> dict[str, Any]:
         """The held row's reading (design §4.5 *A taken-over member*, §4.5a *Inbox row: held · mail
         waiting*, TD-1440), on the view: `unread_unrung`, the count of the record's undecided mail
         addressed to it (`mail.held_unread`), `oldest_unread_at`, the oldest of it, and `held_mail_at`,
@@ -219,7 +227,9 @@ class ServeMixin:
         held (a live agent member, not `by_person`, its mail not waking it; TD-1568); none on every other
         record and with no such mail, so a push scans no other inbox."""
         none = {"unread_unrung": None, "oldest_unread_at": None, "held_mail_at": None}
-        if self.mode == "node" or not mail.taken_over(s, bool(v.get("agent"))):
+        if self.mode == "node" or not mail.taken_over(
+            s, bool(v.get("agent")), records=self._graph() if graph is None else graph
+        ):
             return none
         got = mail.held_unread(s, self.host)
         if not got:
@@ -644,7 +654,7 @@ class ServeMixin:
                 # served from the replica. A `wait` goes to the home too: that is where the mail
                 # and the other hosts' members are.
                 refusal = modes.offline_refusal(
-                    str(name), caller, params, host=self.host, home=self.home, records=self.sessions
+                    str(name), caller, params, host=self.host, home=self.home, records=self._graph()
                 )
                 if refusal or name == "wait":
                     if not self.home_reachable():
