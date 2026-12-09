@@ -330,8 +330,9 @@ def offline_refusal(
         return f"ids.json is the home's: the record of the ids it gave is read there alone: {tail}"
     if method in IDS:
         return (
-            f"ids.json is the home's: the ledger ids are handed out there alone: {tail}; run the checkout's "
-            "scripts/ledger_next_id.py yourself, which takes from the same counter on origin "
+            f"ids.json is the home's: the ledger ids are handed out there alone: {tail}; run the id script "
+            "yourself, which takes from the same counter on origin: `agent-cadence run ledger_next_id.py` in a repo "
+            "that pins agent-cadence, the checkout's scripts/ledger_next_id.py in one that syncs it "
             "(design §4.4 *Without the home*)"
         )
     if method in STAGES:
