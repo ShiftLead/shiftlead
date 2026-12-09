@@ -2,10 +2,13 @@
 
 `gen.py` emits the `.dc.html` artboards and `canvas.json` for the design canvas at
 https://claude.ai/code/artifact/0e14af3a-5e5a-4d9c-88b2-74205c394c04 (Claude Design preview).
-Edit `gen.py`, run it, then `./shot.sh` for a quick headless-Chromium look (PNGs in `$SHIFTLEAD_SCRATCH/shots`), then re-seed the canvas from a Claude Code session: `read_artifact` the canvas through the claude-artifacts connector
-for its live version, then `publish_version` it with that slug. The canvas is one `index.html`; the `design` skill that
-first packed the artboards into it is gone, and a new canvas starts from the account's Design type (the connector's
-`guide`, intent `design`).
+Edit `gen.py`, run it, then `./shot.sh` for a quick headless-Chromium look (PNGs in `$SHIFTLEAD_SCRATCH/shots`), then re-seed the canvas from a Claude Code session through the claude-artifacts connector. The canvas is one
+`index.html` that holds its own content: a `files` record, inside the `<script id="appifact-doc">` block, with one
+entry per `.dc.html` artboard and one for `canvas.json`, each the file's text. Read the whole page with `read_artifact`
+(every part, at one version), put each regenerated artboard and the new `canvas.json` into that record in place of the
+entry of the same name (a new artboard as a new entry), and send the whole page to `publish_version` with that slug and
+that version as `base_version`. The `design` skill that first packed the artboards into the page is gone, and a new
+canvas starts from the account's Design type (the connector's `guide`, intent `design`).
 The artboards are plain HTML inside `<x-dc>`; to preview one locally, move the `<helmet>` contents
 into `<head>`, drop the wrappers, and open it in a browser (see the session that built them).
 
