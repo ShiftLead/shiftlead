@@ -2,17 +2,18 @@
  "id": "TD-2820",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2820",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2820",
  "pr": 5625,
- "entered_at": "2026-12-09T08:34:23Z",
+ "entered_at": "2026-12-09T08:38:35Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "9bd6b5c018c9dffa804ee81fa00b4d8496c5d717",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9bd6b5c018c9dffa804ee81fa00b4d8496c5d717",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T08:34:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9bd6b5c018c9dffa804ee81fa00b4d8496c5d717. The code, the tests and the design text bear out the entry's Done when; one thing stops the merge. 1 (blocking). The branch conflicts with main (GitHub: CONFLICTING; base 6c827a302, main 939f87e00). The one conflict is docs/design/4.2-state-feed.md line 129, the head of *A session the machine ended*: #5623 (TD-2819) rewrote it on main to \"\u00a74.9c act 4's free kill built by TD-2819, the telling not built: TD-2820\", and this branch writes \"the telling by TD-2820; \u00a74.9c's act 4 not built: TD-2819\". Rebase on main and write the line so it says both are built; as it stands at this head it says act 4 is not built, which main contradicts. Nothing else conflicts (app.css and app.js auto-merge). 2 (not blocking). The committed screenshot docs/mockups/reviews/2026-12-09-td2820-killed-row.png shows the head line \"look: 2 sessions killed at 01:04\", the form \u00a74.5a writes for one session alone; the code at this head draws the range (inbox.killed_title, held by test_the_rows_words_and_what_each_line_held). The PR body says so honestly, but the committed evidence shows a row the build no longer draws. Retake it on the scratch home while rebasing, and drop the \"since fixed\" aside from the UI check line. Checked and found right: killed.py's take, join, tell, settle, drop against \u00a74.2 (machine_ended read, tools shells left out, key fixed at opening, told or dismissed incidents closed to joins, 2 min / 15 min, the day and week rules, kept while a record holds the ending); every writer of a record's `ended` (a signal or gone ending is never rewritten without a new run, so a line cannot mis-settle as resumed; a close keeps it); node records persist in the home's graph across a restart, so none settles as forgotten by absence; the pass sits after _reconcile and the pane-end pass and before the rules; killed_row is added in both _view branches and never in node mode; killed_dismiss is in PERSON_ONLY, HOME_EDITS and FORWARDED, with \u00a74.4a and \u00a74.8 naming it; it is told from `told` with the notify pass's own mark; the row's Resume matches the Focus banner's condition and carries resume_confirm from the card view; the \u00a74.5a row no longer says designed-not-built and the help entry is in both \u00a74.5a and help.py; history is in docs/history/TD-2820.md; sessionorc imports nothing from shiftlead.",
+   "by": "ao-shiftlead-protected-read-td-2820",
+   "to": "build",
+   "head": "9bd6b5c018c9dffa804ee81fa00b4d8496c5d717",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2820",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T08:35:30Z",
+    "ended": "2026-12-09T08:38:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2192822,
+      "cache_write": 132725,
+      "input": 42,
+      "output": 13711,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8887
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T08:38:35Z"
   }
  ],
  "intent": null,
