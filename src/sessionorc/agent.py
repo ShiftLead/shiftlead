@@ -760,6 +760,13 @@ class HostAgent(
         self._marks_lock = threading.Lock()
         self._marks: set[tuple[str, str]] = set()
         self._whole_due = False
+        # a node's report to its home and the home's intent to each linked node keep marks of their own, by the same
+        # callback, whether or not anything subscribes (TD-2603): this host's record ids, and per node its ids; each
+        # taken and dropped at each push, and built whole at the tick's push and a link's first
+        self._report_marks: set[str] = set()
+        self._report_whole = False
+        self._intent_marks: dict[str, set[str]] = {}
+        self._intent_whole: set[str] = set()
         self.store = store or SessionStore()
         self.events = events or EventQueue()
         # This host's name (design §4.4a): what `host` on every record holds, and what an address
@@ -1466,6 +1473,7 @@ class HostAgent(
                 log.exception("tick failed")
             try:  # whatever the tick did before it failed is told, and what nothing else pushes (TD-2575): every record
                 self._mark_whole()
+                self._mark_links_whole()  # to the home and each node too (TD-2603)
                 await self._push_changes()
             except Exception:  # noqa: BLE001
                 log.exception("the tick's push failed")

@@ -909,6 +909,7 @@ class RemoteMixin:
                 taken = self._take_records(host, params.get("records") or [], whole=method == "snapshot")
                 if method == "snapshot":
                     self._intent_sent[host] = {}  # the intent goes out whole once, then as it changes
+                    self._mark_links_whole(host)  # the link's first builds them all (TD-2603)
                     # and the settings once per dial (§4.4a *Settings, replicated*, TD-147), after the
                     # reply: nothing is pushed to a link before its snapshot is taken
                     task = asyncio.ensure_future(self._push_settings(host))
@@ -1099,24 +1100,23 @@ class RemoteMixin:
         since that node was last told (§4.4a, step 4b.2) — everything, once, after its snapshot.
         `controllers` go as stored: another host's record keeps them in its node's form here
         (step 4a). A notification, bounded like a report: a push that cannot be written gives the
-        link up, and the next link's snapshot pushes everything again. Never queued."""
+        link up, and the next link's snapshot pushes everything again. Never queued. Per linked node it builds the
+        records marked since the last push alone (the callback of its store's save marks them, and a record's mail is
+        in its file), every record at the tick's push and the link's first (design §4.4 *A push builds the records
+        that changed*, TD-2603)."""
+        whole, marked = self._take_intent_marks()  # taken and dropped at each push, whatever is linked
         for host, sent in list(self._intent_sent.items()):
             mux = self._link_muxes.get(host)
             if mux is None:
                 continue
             recs = self.remote.get(host, {})
+            if host in whole:
+                building = list(recs.items())
+            else:
+                building = [(rid, r) for rid in sorted(marked.get(host, ())) if (r := recs.get(rid)) is not None]
             out = []
-            for rid, r in recs.items():
-                d = r.to_dict()
-                item = {
-                    "id": rid,
-                    "host": host,
-                    **{k: d[k] for k in sorted(INTENT_FIELDS) if k in d},
-                    "unread": r.unread(),
-                    "wake_budget_spent": r.wake_budget_spent(),
-                    "owed": r.owed(),  # the outcome debt rides with the unread hint (§4.10 *Outcomes*)
-                    "asks_waiting": r.asks_waiting(home=self.host),  # the seat's count (§4.9b)
-                }
+            for rid, r in building:
+                item = self._intent_item(host, rid, r)
                 payload = json.dumps(item, sort_keys=True)
                 if sent.get(rid) != payload:
                     out.append((rid, payload, item, r))
@@ -1141,6 +1141,19 @@ class RemoteMixin:
                 # the write cleared this id's entry, and must not see it written back (TD-326)
                 if self.remote.get(host, {}).get(rid) is r:
                     sent[rid] = payload
+
+    def _intent_item(self, host: str, rid: str, r: Session) -> dict[str, Any]:
+        """One record's intent (`_push_intent`): its home-owned fields and its mail's hints, never its mail."""
+        d = r.to_dict()
+        return {
+            "id": rid,
+            "host": host,
+            **{k: d[k] for k in sorted(INTENT_FIELDS) if k in d},
+            "unread": r.unread(),
+            "wake_budget_spent": r.wake_budget_spent(),
+            "owed": r.owed(),  # the outcome debt rides with the unread hint (§4.10 *Outcomes*)
+            "asks_waiting": r.asks_waiting(home=self.host),  # the seat's count (§4.9b)
+        }
 
     def _note_build(self, host: str, build: str) -> None:
         """What the node says it runs, kept on its link state — and, for a container node, whether
