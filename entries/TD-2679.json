@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2679",
+ "holder": null,
  "branch": "build-td-2679",
  "pr": 5610,
  "entered_at": "2026-12-09T07:30:09Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "2e891c2a59a2a3b6636bc3a059f31bf5f28049dc",
+   "head": "cadc56a49f4a9331f80fa7960973cefeaa4e4fb0",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -285,6 +285,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T07:30:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5610 at cadc56a49f4a9331f80fa7960973cefeaa4e4fb0: ready, no findings. The earlier read's one finding is dealt with: ending.TICK_WHY has words for the no-holder close, the tick-words test now reads a why handed by name and fails with the entry removed (checked), and design 4.5 names both of the stage pass's closes with its history line under 4.5. The rebase on main kept main's head/tries beside close_ended/ended_before and changed nothing else (range-diff against 2e891c2a). Checked again against design 4.9c act 5: the second-loss ids match what stage_make writes on a lost row (reason to-person, run.session), an exited twice-lost session falls through and is left, the route's skip and left replies leave the home's copy, if_ended is refused to a session at both doors. No designed-not-built TD-2679 mark is left, no 4.5a control or UI page changes, sessionorc imports nothing of shiftlead. Run in a clone of the head: test_stage_ended, test_close_if_ended, test_stage_audit_pass, test_exit_words, test_design_doc, test_stage_pass (303 passed), ruff clean.",
+   "by": "ao-shiftlead-protected-read-td-2679",
+   "to": "merge",
+   "head": "cadc56a49f4a9331f80fa7960973cefeaa4e4fb0",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2679",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T07:32:07Z",
+    "ended": "2026-12-09T07:34:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 739949,
+      "cache_write": 86825,
+      "input": 18,
+      "output": 5290,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1862
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 56,
+      "output": 22193,
+      "cache_read": 4426537,
+      "cache_write": 195179,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.1204
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T07:34:43Z"
   }
  ],
  "intent": null,
@@ -342,5 +395,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "cadc56a49f4a9331f80fa7960973cefeaa4e4fb0",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
