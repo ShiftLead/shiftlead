@@ -10,10 +10,27 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Archive the entry": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "0dea35c2dbd6",
+  "ask": "Its pull request merged but the entry is still open, what next?",
+  "context": "Pull request 5431 merged and did not archive this entry.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T03:46:01Z",
+  "after_merge": true
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -63,20 +80,7 @@
    "at": "2026-12-09T03:46:01Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Its pull request merged but the entry is still open, what next?",
-  "context": "Pull request 5431 merged and did not archive this entry.",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-09T03:46:01Z",
-  "nonce": "0dea35c2dbd6",
-  "after_merge": true
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2892": {}
