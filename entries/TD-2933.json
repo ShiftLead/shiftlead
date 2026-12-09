@@ -298,7 +298,8 @@
  "merging": {
   "head": "2b6042bfb7958aa625aa0108046420be6049f3fe",
   "stage": "protected-read",
-  "outcome": "ship"
+  "outcome": "ship",
+  "unread_since": "2026-12-09T02:46:16Z"
  },
  "gate_after_merge": false
 }
