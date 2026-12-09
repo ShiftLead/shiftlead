@@ -301,6 +301,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _find_text,  # noqa: F401
     _gh_user_type,  # noqa: F401
     _gh_user_type_read,  # noqa: F401
+    _git_files,  # noqa: F401
     _held_answered,  # noqa: F401
     _hold_inputs,  # noqa: F401
     _holder_rank,  # noqa: F401
@@ -366,7 +367,9 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     horizon_of,  # noqa: F401
     idle_open_mark,  # noqa: F401
     inbox_sections,  # noqa: F401
+    killed_held,  # noqa: F401
     killed_rows,
+    killed_title,  # noqa: F401
     kind_subject,  # noqa: F401
     lanes_hold,  # noqa: F401
     lanes_rows,  # noqa: F401
