@@ -10,23 +10,13 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Back to Build": "build",
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "21ab556a60ff",
-  "ask": "Build ended as other, what next?",
-  "context": "#5637 is pushed and open with TD-2942's test (fails with the guard removed, passes with it) and the entry archived; its precheck is red three times on test_ui's top-bar Needs-you test only, which is TD-3065 (a leftover 'Sessions killed' row from test_a_dead_attach_is_final, noted on TD-3065 in the PR), not this change. Re-precheck once TD-3065 lands.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-09T10:21:14Z",
-  "after_merge": false
- },
+ "asked": null,
  "answer": null,
  "verdicts": {},
  "history": [
@@ -69,7 +59,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-09T23:14:14Z",
  "spent_before": {
   "ao-shiftlead-build-td-2942": {}
  },
