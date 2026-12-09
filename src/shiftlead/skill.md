@@ -27,8 +27,7 @@ Print this text again with `ao --skill`.
 | `limited` | usage cap; the record carries the reset time | wait for the reset; never retry into it |
 | `stalled?` | working with nothing new on its screen past `STALL_AFTER` (20 minutes, every tool) | `ao tail` / `ao explain`; report, do not send to it |
 | `exited` / `closed` | the process ended / the person closed it | `ao new … --resume <adapter_id>` if it is yours to resume |
-| `unreachable` | the host is not answering | wait |
-| `scheduled` | not started yet: a record with a name, a directory and a launch record but no pane until its start time (`ao new --at`) | never `send` to it; it starts at its start time |
+| `unreachable` / `scheduled` | the host is not answering / not started yet: a record with no pane until its start time (`ao new --at`) | wait; never `send` to a `scheduled` one |
 
 `confidence: "scraped"` means the state was read from the screen, not reported by a hook:
 advisory. `ao explain <id> --json` shows the screen, the rule that fired, and the evidence.

@@ -19,8 +19,7 @@ def _ticked(text: str) -> set[str]:
 def test_skill_state_table_names_every_state():
     text = (ROOT / "src/shiftlead/skill.md").read_text()
     table = text.split("## States (design §4.2)", 1)[1].split("\n## ", 1)[0]
-    rows = {m.group(1) for m in re.finditer(r"^\| `([a-z?-]+)`", table, re.M)}
-    rows |= {m.group(1) for m in re.finditer(r"^\| `[a-z?-]+` / `([a-z?-]+)`", table, re.M)}
+    rows = {name for line in table.splitlines() if line.startswith("| `") for name in _ticked(line.split("|")[1])}
     assert rows >= STATES, STATES - rows
 
 
