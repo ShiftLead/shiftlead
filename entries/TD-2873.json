@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2873",
+ "holder": null,
  "branch": "design-td-2873",
  "pr": 5516,
  "entered_at": "2026-12-09T02:21:49Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "f8b63a7d0a99a81cae599bb14f4fbde6b808826b",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "f8b63a7d0a99a81cae599bb14f4fbde6b808826b",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:21:49Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at f8b63a7d0: ready to ship. The account of the five stuck records matches origin/shiftlead/state and their board items, and the adoption, Go words, refusal and note claims match the code; TD-2873's Done when is met by the design. 7 findings, none blocking, for TD-3029's build or a follow-up. 1-6 are second-read's, each checked and confirmed: (1) asked.kept sets after_merge only if already merged, so a later merge reaches _answer's _unapplied, against 'never applied to nothing'; (2) 'close the item as decided' is false for One more round and Hold (ledgerboard closes() is False, the item stays open); (3) TD-3029 says stage_pass and stage_tick fill Reading's gate fields, only stage_read.reading_on does; (4) 'names no pull request' and the 'none named' release miss a parts wait on a record naming an open PR; (5) the new text rests on an end-of-rounds item that 'A bought round's entry' says a flow never raises; (6) the synopsis heading is not the entry's title. (7) New: a record the home marked waiting itself (_mark_waiting, asked None, no intent) is not adopted, so a Go there still maps to Something else and starts the design stage again (stage_make._answer). TD-2599's record took that state on 2026-12-03 10:59, 20 minutes before its intent; had its session been lost then, nothing would adopt it. So the synopsis's 'No design session started again by your Go on a finished design' says more than the design does.",
+   "by": "ao-shiftlead-fact-check-td-2873",
+   "to": "merge",
+   "head": "f8b63a7d0a99a81cae599bb14f4fbde6b808826b",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2873",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:22:57Z",
+    "ended": "2026-12-09T02:26:23Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1079920,
+      "cache_write": 119105,
+      "input": 24,
+      "output": 13075,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8232
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:26:23Z"
   }
  ],
  "intent": null,
@@ -492,5 +538,10 @@
   "ao-shiftlead-fact-check-td-2873": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f8b63a7d0a99a81cae599bb14f4fbde6b808826b",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
