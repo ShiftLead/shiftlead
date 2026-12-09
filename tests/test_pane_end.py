@@ -410,6 +410,74 @@ async def test_a_missing_cgroup_kill_falls_back_to_the_pids(h, clock, monkeypatc
     assert sorted(killed) == [(300, 9), (301, 9)]
 
 
+async def test_the_fallback_reads_the_pids_again_for_one_started_after_its_first_read(h, clock, monkeypatch):
+    d = start(h, "ao-x", 100, 300, record=rec("ao-x", unattended=True), kill_file=False)
+    await tick(h, clock)
+    kill(h, "ao-x", 100)
+    killed: list[int] = []
+    procs = h.base / d / "cgroup.procs"
+
+    def fake_kill(pid, sig):
+        killed.append(pid)
+        left = [p for p in procs.read_text().split() if int(p) != pid]
+        if pid == 300:
+            left.append("302")  # 300 forked 302 before the kill landed: the first read never saw it
+        procs.write_text("".join(f"{p}\n" for p in left))
+
+    monkeypatch.setattr(os, "kill", fake_kill)
+    await past_grace(h, clock)
+    assert killed == [300, 302], "the fallback reads `cgroup.procs` again after its first pass of kills"
+
+
+async def test_an_end_that_fails_is_tried_again_next_tick_while_another_still_ends(h, clock, monkeypatch, caplog):
+    a = start(h, "ao-a", 100, 300, record=rec("ao-a", unattended=True))
+    b = start(h, "ao-b", 101, 301, record=rec("ao-b", unattended=True))
+    await tick(h, clock)
+    kill(h, "ao-a", 100)
+    kill(h, "ao-b", 101)
+    await tick(h, clock)  # both seen gone: marked
+    real = identity.end_pane_dir
+    failed: list[str] = []
+
+    def once(root, server, d):
+        if d.dirname == a and not failed:
+            failed.append(d.dirname)
+            raise PermissionError("cgroup.kill: refused")
+        real(root, server, d)
+
+    monkeypatch.setattr(identity, "end_pane_dir", once)
+    with caplog.at_level(logging.WARNING, logger="shiftlead.agent"):
+        await tick(h, clock, GRACE)  # a's end fails: the pass goes on to b
+    assert failed == [a] and not ended(h, a) and ended(h, b)
+    assert "ending what pane ao-a (pid 100) left failed, tried again next tick" in caplog.text
+    await tick(h, clock)  # its mark kept: no grace again
+    assert ended(h, a)
+
+
+async def test_a_verdicts_file_that_does_not_parse_is_no_verdicts(h, clock, caplog):
+    paths.pane_cgroups_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.pane_cgroups_file().write_text('{"pane-ao-x.100": {"ends": tr')  # cut short by a crash mid-write
+    d = start(h, "ao-x", 100, 300)  # no record: no tick writes a verdict for it
+    kill(h, "ao-x", 100)
+    with caplog.at_level(logging.WARNING, logger="shiftlead.agent"):
+        await past_grace(h, clock)  # every pass runs, none raises
+    assert not ended(h, d) and verdicts(h) == {}
+    assert "the verdicts do not read" in caplog.text
+
+
+def test_a_cgroup_procs_that_cannot_be_read_leaves_its_directory_out(tmp_path):
+    base = tmp_path / SYSTEM.strip("/")
+    good = base / identity.pane_dir_name("ao-x", 100)
+    bad = base / identity.pane_dir_name("ao-y", 101)
+    good.mkdir(parents=True)
+    (good / "cgroup.procs").write_text("300\n")
+    (bad / "cgroup.procs").mkdir(parents=True)  # opening it raises IsADirectoryError, an OSError
+    assert identity.read_procs(str(bad)) is None, "unreadable is not empty"
+    assert identity.read_procs(str(base / "pane-none")) == (), "no such file holds none"
+    got = identity.pane_dirs(tmp_path, SYSTEM)
+    assert [d.dirname for d in got] == [good.name]
+
+
 async def test_a_placement_other_than_the_unit_does_nothing(h, clock):
     h.proc.running[50] = USER
     d = start(h, "ao-x", 100, 300, record=rec("ao-x", unattended=True))
