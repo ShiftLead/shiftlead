@@ -8345,6 +8345,7 @@ class TickMixin:
                 )
                 s.created = datetime.fromtimestamp(pane.created, UTC).isoformat().replace("+00:00", "Z")
                 self.sessions[name] = s
+                self._mark_record(self.host, name)
                 self._observe(s, pane, tails.get(name, []), now, self._oom_hits.get(name))
 
     async def _oom_pass(self, panes: dict[str, PaneInfo]) -> dict[str, str]:
@@ -8507,7 +8508,7 @@ class TickMixin:
         self._ticked = True
         self._host_rec["last_tick"] = at.replace(microsecond=0).isoformat().replace("+00:00", "Z")
         try:
-            self.host_store.save(self._host_rec)
+            self.host_store.save(self._host_rec, quiet=True)  # `last_tick` alone: no push made whole by it (TD-2588)
         except OSError:
             log.warning("could not write last_tick to %s", self.host_store.path)
 

@@ -497,7 +497,17 @@ async def test_an_incident_is_told_once_and_its_host_read_carries_it(agent, sent
     ]
     got = await agent.rpc_host()
     assert [i["key"] for i in got["killed"]] == ["killed:kmaster:k"]
+    whole_at_push: list[bool] = []
+    real_push = agent._push_changes
+
+    async def push() -> None:  # a Dismiss changes no record, so its push must build every one (TD-2588)
+        whole_at_push.append(agent._whole_due)
+        await real_push()
+
+    agent._push_changes = push
     await agent.rpc_killed_dismiss("killed:kmaster:k")
+    agent._push_changes = real_push
+    assert whole_at_push == [True], "the records' killed_row is pushed away"
     assert (await agent.rpc_host())["killed"] == []
     with pytest.raises(Exception, match="no sessions killed row"):
         await agent.rpc_killed_dismiss("killed:kmaster:none")
