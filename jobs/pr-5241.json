@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5241",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-04T08:03:46.149428+00:00",
@@ -17,5 +17,6 @@
  "person_line": null,
  "verdicts": {},
  "history": [],
- "closed_at": null
+ "closed_at": "2026-12-09T05:08:06Z",
+ "closed_holder": "ao-shiftlead-job-pr-5241"
 }
