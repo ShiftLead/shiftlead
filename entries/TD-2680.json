@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2680",
+ "holder": null,
  "branch": "td-2680-ended-transcripts",
  "pr": 5604,
  "entered_at": "2026-12-09T06:04:47Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "2be8b108b6cb603cdcf12cf030c9be783a09a235",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2be8b108b6cb603cdcf12cf030c9be783a09a235",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T06:04:47Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #5604 at 2be8b108 against TD-2680's Done when and design 4.6, 4.7, 4.5 screen 9 and the 4.5a earlier-turns row. Ready. The held paths (src/sessionorc: endedbook.py, agent.py rpc_transcript, agent_remote.py _route_read, agent_tick.py) do what the design says: run kept only for an unattended record with adapter and adapter_id, to in the exit/close/exit/forget order, a same-conversation run extends, 20 an id and 90 days from to, loaded once at start with an unparsable file renamed .bad, written in the tick's finally from a loop copy and on the stop; ended with run or either with adapter_id refused; an id no record holds reads as ended 1; unknown id and forgotten attended record keep no session; transcript alone routed to a registered node, ended/run refused to another build. sessionorc imports no shiftlead; no tool name outside adapters; the five designed-not-built marks are removed and docs/history/TD-2680.md carries the dated facts; the 4.5a row is the existing one. Both screenshots opened and match their UI check lines. One finding, not blocking: neither screenshot shows a profile in the ended run's head (the fixture runs had none), so the profile the design puts in that head is held only by the unit test, not seen on screen; TD-3049's live check can look at it.",
+   "by": "ao-shiftlead-protected-read-td-2680",
+   "to": "merge",
+   "head": "2be8b108b6cb603cdcf12cf030c9be783a09a235",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2680",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T06:05:21Z",
+    "ended": "2026-12-09T06:07:34Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1089427,
+      "cache_write": 95326,
+      "input": 26,
+      "output": 9187,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6385
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T06:07:34Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2680": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2be8b108b6cb603cdcf12cf030c9be783a09a235",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
