@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3019",
+ "holder": null,
  "branch": "build-td-3019",
  "pr": 5514,
  "entered_at": "2026-12-09T00:43:22Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "9bc4273d4c3075d0513f957c4a4e67adeda9f438",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9bc4273d4c3075d0513f957c4a4e67adeda9f438",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T00:43:22Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 9bc4273d4. The code does what TD-3019's Done when and design \u00a74.6 *A seat is told instead* say: keep_alive reads the pool's f_files once per root (0 on a failed statvfs) and hands it with each seat's reading, made seats included; seat_step opens the spell on one reading over SEAT_BUDGET and over a third of a known pool (a cut walk too), marks it share with that pass's pool, carries both while since stands and drops them with the spell; a spell opened by two readings never gains them; pool 0 keeps the two-reading rule; seats_over and seat_note carry the share to the home's note, on a later pass too. tests/test_seat_budget.py passes (the new tests each fail without the change, since they read the new fields and the one-pass since); ruff clean; cadence/precheck green on the head. Two test failures in my clone (adapter transcript roots, test_scratch.py and test_disk_book.py) touch nothing in this diff and read as my clone's environment. No sessionorc import of shiftlead, no control, no UI, no design change needed (TD-3010 wrote the rule). Two findings, neither blocking: (1) no test sits on the share's boundary, so a count of exactly a third of the pool (count*3 == pool) opening the spell would pass the suite; (2) design \u00a74.6 still lists the disk reading's seats_over as record, since, count and largest entries, while it now also carries share and pool where the share opened the spell.",
+   "by": "ao-shiftlead-protected-read-td-3019",
+   "to": "merge",
+   "head": "9bc4273d4c3075d0513f957c4a4e67adeda9f438",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3019",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T00:44:36Z",
+    "ended": "2026-12-09T00:46:09Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 298370,
+      "cache_write": 64641,
+      "input": 10,
+      "output": 1637,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4494
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T00:46:09Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3019": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9bc4273d4c3075d0513f957c4a4e67adeda9f438",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
