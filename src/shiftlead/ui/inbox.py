@@ -1116,12 +1116,8 @@ def killed_title(inc: Mapping[str, Any], now: datetime | None = None) -> str:
     session killed at <from>*), then the cause every line shares, *· out of memory* or *· panes gone*."""
     n = len(inc.get("sessions") or [])
     host, start, end = inc.get("host"), ending_clock(inc.get("from"), now), ending_clock(inc.get("to"), now)
-    if n == 1:
-        words = f"{host}: 1 session killed at {start}"
-    else:
-        words = (
-            f"{host}: {n} sessions killed, {start}–{end}" if start != end else f"{host}: {n} sessions killed at {start}"
-        )
+    # the range for more than one, even within one minute (§4.5a)
+    words = f"{host}: 1 session killed at {start}" if n == 1 else f"{host}: {n} sessions killed, {start}–{end}"
     if c := killed_mod.cause(inc):
         words += f" · {c}"
     return words

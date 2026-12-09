@@ -321,6 +321,8 @@ def test_the_rows_words_and_what_each_line_held():
         " · out of memory"
     )
     assert "kmaster: 2 sessions killed, " in killed_title(_inc([_ln("a", oom), _ln("b", oom)]), T0)
+    same = killed_title(_inc([_ln("a", oom), _ln("b", oom)], to=_z(T0 + timedelta(seconds=5))), T0)
+    assert " sessions killed, " in same and "–" in same, "two in one minute still read as the range"
 
 
 @pytest.mark.unit
