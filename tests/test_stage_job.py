@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
 
-from shiftlead.stage_acts import SILENT_AFTER, Holder
+from shiftlead.stage_acts import NEVER_TOOK_AFTER, SILENT_AFTER, Holder
 from shiftlead.stage_job import (
     JobAct,
     JobReading,
@@ -19,6 +20,7 @@ from shiftlead.stage_job import (
     fork_sync,
     key_of,
     moved,
+    never_took_spent,
     new_job,
     offered,
     order,
@@ -339,3 +341,84 @@ def test_a_pull_requests_job_keeps_its_kind_and_a_syncs_its_reason() -> None:
         new_job("board-answers", "9099da3b", "t", "x", kind="red")
     with pytest.raises(ValueError):
         new_job("unheld-pull-requests", 12, "t", "x", kind="merge")
+
+
+# -- a start that never took (§4.9c act 4, TD-2910) -------------------------------------------------------------------
+
+STUCK = Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER)
+
+
+def counted(act: JobAct | None) -> tuple[str, str, bool] | None:
+    return (act.name, act.case, act.counted) if act else None
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        STUCK,
+        Holder(ended=True, never_took=True),
+        Holder(lease_lapsed=True, never_took=True),
+        Holder(idle_for=SILENT_AFTER, never_took=True),
+    ],
+)
+@pytest.mark.parametrize(("stage", "at", "case"), [(None, True, "never-took"), ("review", False, "review-never-took")])
+def test_a_job_whose_start_never_took_is_offered_again_spending_no_offer(
+    holder: Holder, stage: str | None, at: bool, case: str
+) -> None:
+    for offers in (1, 2):  # even at the second offer, where a lost job goes to the person
+        r = held(offers=offers, stage=stage)
+        act = choose(r, JobReading(holder=holder, at_job_stage=at, **GO))
+        assert counted(act) == ("offer-again", case, False)
+        again = offered(r, "board-answers-2", act)
+        assert again["offers"] == offers and never_took_spent(again)
+        row = again["history"][-1]
+        assert (row["outcome"], row["reason"], row["from"], row["to"]) == ("lost", case, stage, stage)
+
+
+@pytest.mark.parametrize(("stage", "at", "pre"), [(None, True, ""), ("review", False, "review-")])
+def test_a_second_start_that_never_took_in_the_stage_counts_as_any_loss(stage: str | None, at: bool, pre: str) -> None:
+    once = offered(held(stage=stage), "board-answers-2", JobAct("offer-again", f"{pre}never-took", counted=False))
+    s = {"at_job_stage": at, **GO}
+    assert counted(choose(once, JobReading(holder=STUCK, **s))) == ("offer-again", f"{pre}never-took", True)
+    lost = JobReading(holder=Holder(ended=True, never_took=True), **s)
+    assert counted(choose(once, lost)) == ("offer-again", f"{pre}lost", True)
+    assert named(choose({**once, "offers": 2}, JobReading(holder=STUCK, **s))) == ("offer-again", "to-person")
+    twice = offered(once, "board-answers-3", choose(once, JobReading(holder=STUCK, **s)))
+    assert twice["offers"] == 2 and len(twice["history"]) == 2
+
+
+def test_a_never_took_row_of_either_case_counts_and_only_from_entered_at() -> None:
+    row = {"outcome": "lost", "by": "home", "at": "2026-11-25T02:00:00Z"}
+    for reason in ("never-took", "review-never-took"):
+        assert never_took_spent(held(history=[{**row, "reason": reason}]))
+    assert not never_took_spent(held(history=[{**row, "reason": "lost"}]))
+    later = held(entered_at="2026-11-25T03:00:00Z", history=[{**row, "reason": "never-took"}])
+    assert not never_took_spent(later)  # an earlier stage's: this stage has its own
+    assert counted(choose(later, JobReading(holder=STUCK, **GO))) == ("offer-again", "never-took", False)
+
+
+def test_a_job_whose_start_never_took_waits_while_another_job_session_of_the_seat_is_live() -> None:
+    busy = {"seat_busy": True, **GO}
+    assert choose(held(offers=1), JobReading(holder=STUCK, **busy)) is None
+    assert choose(held(offers=2), JobReading(holder=Holder(ended=True, never_took=True), **busy)) is None
+    review = JobReading(holder=STUCK, at_job_stage=False, **busy)  # a review stage's session never waits on the seat
+    assert counted(choose(held(stage="review"), review)) == ("offer-again", "review-never-took", False)
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER - timedelta(seconds=1)),
+        Holder(never_took=True, age=NEVER_TOOK_AFTER),  # not at its composer: working
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, waiting=True),
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, held=True),
+        Holder(at_composer=True, age=NEVER_TOOK_AFTER),  # it took a turn
+    ],
+)
+def test_a_job_not_stuck_keeps_its_session(holder: Holder) -> None:
+    assert choose(held(), JobReading(holder=holder, **GO)) is None
+    assert choose(held(), JobReading(holder=STUCK)) is None  # only while the team may start
+
+
+def test_an_offer_that_is_no_never_took_writes_no_row() -> None:
+    assert offered(held(), "board-answers-2", JobAct("offer-again", "lost"))["history"] == []

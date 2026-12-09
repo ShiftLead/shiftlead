@@ -14,7 +14,10 @@ is (act 4).
 
 A run lost or silent is offered again once, as an entry's holder is (act 4); lost again, the audit **rests**: the run
 ends as `lost`, its clock runs afresh from the second loss (so a `merged-pull-requests` count already past its number
-does not start it at once), and the caller tells the person once.
+does not start it at once), and the caller tells the person once. A run whose session's start never took
+(`Holder.never_took`), lost, silent or stuck, is offered again once spending no offer (case `never-took`), as an
+entry's holder is (act 4, TD-2910): `again` marks the run `never_took: true`, so the next such start of the run counts;
+a fresh run (`started`) carries no mark.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from shiftlead.flow3 import EVERY
-from shiftlead.stage_acts import SECOND_LOSS, Holder
+from shiftlead.stage_acts import NEVER_TOOK, SECOND_LOSS, Holder
 
 OUTCOMES = ("findings-filed", "nothing-found", "other")
 
@@ -144,13 +147,16 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
         return AuditAct("start", "first") if s.may_start and s.within_size else None  # due at once: sets the base
     if run.get("holder"):
         h = s.holder  # None: the holder was not read, so the run waits for a pass that reads it
-        if h is None or not s.may_start or not (h.lost or h.silent or h.ended_by_stop):
+        if h is None or not s.may_start or not (h.lost or h.silent or h.ended_by_stop or h.stuck):
             return None
         if h.ended_by_stop:
             return AuditAct("offer-again", "stopped", counted=False)
+        if h.never_took and not run.get("never_took"):  # a start that never took spends no offer, once a run
+            return AuditAct("offer-again", NEVER_TOOK, counted=False)
+        case = "lost" if h.lost else "silent" if h.silent else NEVER_TOOK  # the last: stuck a second time in the run
         if int(run.get("offers") or 0) >= SECOND_LOSS:
-            return AuditAct("rest", "lost" if h.lost else "silent")
-        return AuditAct("offer-again", "lost" if h.lost else "silent")
+            return AuditAct("rest", case)
+        return AuditAct("offer-again", case)
     if not holds_lease(run, s) and s.may_start and s.within_size and due(run, every, s, now):
         return AuditAct("start")
     return None
@@ -162,9 +168,13 @@ def started(holder: str, base: str, now: datetime) -> dict[str, Any]:
 
 
 def again(run: Mapping[str, Any], holder: str, act: AuditAct) -> dict[str, Any]:
-    """The same run offered to `holder`: its start and base stand, and a counted loss spends an offer."""
+    """The same run offered to `holder`: its start and base stand, and a counted loss spends an offer. A start that
+    never took, offered again free, marks the run `never_took: true`, which spends that run's free offer (TD-2910)."""
     offers = int(run.get("offers") or 0)
-    return {**run, "holder": holder, "offers": offers + 1 if act.counted else max(offers, 1)}
+    out = {**run, "holder": holder, "offers": offers + 1 if act.counted else max(offers, 1)}
+    if act.case == NEVER_TOOK and not act.counted:
+        out["never_took"] = True
+    return out
 
 
 def rested(run: Mapping[str, Any], act: AuditAct, base: str, now: datetime) -> dict[str, Any]:
