@@ -7,7 +7,8 @@ again under it before anything is merged or written. The gate ends one of four w
 
 - it passes, and the home merges; the record stays `merging` until Reconcile reads its object gone (the pull request
   nobody held merged, or a board answer's line archived by its pull request) and closes it;
-- a cause a session can cure takes the `refused` move of the outcome that sent the job to merge, from the stage that
+- a cause a session can cure, the pull request conflicting with main among them (read by `land`, not by a gate row,
+  TD-3045), takes the `refused` move of the outcome that sent the job to merge, from the stage that
   gave it (the job stage's `work-pushed`, or a review stage's `ship`), counted as any move's: back to
   the job's own stage, where the seat's next pass starts a fresh job session told the failing rows, or to a review
   stage; anywhere else, a limit or the cap reached, the job goes to the person;
@@ -30,7 +31,7 @@ from shiftlead.stage_end import destination
 from shiftlead.stage_job_end import _stage, _where
 from shiftlead.stage_job_start import job_stage
 from shiftlead.stage_make import Made
-from shiftlead.stage_merge import _STAMP, NO_READING_FOR, SESSION_ROWS, Gate, Land
+from shiftlead.stage_merge import _STAMP, CONFLICT, NO_READING_FOR, SESSION_ROWS, Gate, Land, conflicts
 from shiftlead.stagerecord import StageStore, _now
 
 Line = Callable[[Mapping[str, Any], str], str | None]  # `JobReach.line`: the home's plain board line, its id or None
@@ -203,4 +204,6 @@ def run(
         why = land(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a merge that cannot run leaves the record to be tried again
         why = f"the merge could not run: {e}"
+    if why and conflicts(why):
+        return _refused(store, key, head, doc, CONFLICT, line)
     return unread(why) if why else Made(True)

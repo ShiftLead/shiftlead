@@ -16,7 +16,7 @@ from shiftlead import stage_merge
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_end import TRY_AGAIN
 from shiftlead.stage_make import make
-from shiftlead.stage_merge import MERGING, NO_READING_FOR, gate_and_land, run
+from shiftlead.stage_merge import CONFLICT, MERGING, NO_READING_FOR, conflicts, gate_and_land, run
 from shiftlead.stagerecord import StageStore, new_record
 
 TID = "TD-7"
@@ -239,8 +239,33 @@ def test_a_gate_that_raises_is_no_reading(store):
 
 def test_a_merge_that_fails_stays_merging(store):
     put(store)
-    made, _ = go(store, {"verdict": "pass", "failed": []}, land=lambda _p, _h: "conflict")
-    assert not made.made and made.why == "conflict" and store.entry(TID)["merging"]["unread_since"]
+    made, _ = go(store, {"verdict": "pass", "failed": []}, land=lambda _p, _h: "gh could not be asked")
+    assert not made.made and made.why == "gh could not be asked" and store.entry(TID)["merging"]["unread_since"]
+
+
+@pytest.mark.parametrize(
+    "why",
+    [
+        CONFLICT,
+        "GraphQL: Pull Request has merge conflicts (mergePullRequest)",
+        "gh pr checkout 4 && git fetch origin main && git merge origin/main",
+    ],
+    ids=["read-before-land", "graphql", "gh-hint"],
+)
+def test_a_conflict_with_main_takes_the_refused_move_at_once_and_never_asks_the_person(store, why):
+    """TD-3045: no gate row reads mergeability, so the conflict comes back as `land`'s answer, and it is a cause a
+    session can cure, not no reading."""
+    put(store)
+    made, _ = go(store, {"verdict": "pass", "failed": []}, land=lambda _p, _h: why)
+    r = store.entry(TID)
+    assert made.made and not r.get("intent")
+    assert (r["stage"], r["waits"], r["merging"]) == ("build", None, None) and r["counts"]["review:refused"] == 1
+    assert r["history"][-1]["reason"] == CONFLICT
+
+
+def test_conflicts_reads_only_a_conflict():
+    assert conflicts(CONFLICT) and conflicts("X has merge conflicts") and conflicts("run git merge origin/main")
+    assert not any(map(conflicts, (None, "", "the gate has not passed this head", "Pull request is not mergeable")))
 
 
 def test_a_record_that_moved_during_the_gate_is_neither_merged_nor_written(store):
@@ -277,12 +302,20 @@ class Forge:
         self.merges: list[tuple[int, str, str | None, str | None]] = []
         self.sha = sha
         self.compose_why: str | None = None
+        self.merge_why: str | None = None
+        self.mergeable: list[str | None] = ["MERGEABLE"]  # each read takes the first; the last one stays
+        self.reads = 0
         monkeypatch.setattr(
             stage_merge.cadence, "composes", lambda _root: (composes, None if composes is not None else "no tree")
         )
         monkeypatch.setattr(stage_merge.cadence, "check", self.check)
         monkeypatch.setattr(stage_merge.sync, "compose", self.compose)
         monkeypatch.setattr(stage_merge.sync, "merge", self.merge)
+        monkeypatch.setattr(stage_merge.sync, "mergeable", self.read_mergeable)
+
+    def read_mergeable(self, _root: Any, _pr: int) -> str | None:
+        self.reads += 1
+        return self.mergeable.pop(0) if len(self.mergeable) > 1 else self.mergeable[0]
 
     def check(self, _root: Any, _pr: int, _timeout: float, trailers: Path | None = None) -> dict[str, Any] | None:
         if trailers is not None and self.trailers is not None:
@@ -303,7 +336,7 @@ class Forge:
     ) -> str | None:
         body = Path(body_file).read_text(encoding="utf-8") if body_file is not None else None
         self.merges.append((pr, head, subject, body))
-        return None
+        return self.merge_why
 
 
 def test_a_passed_gate_lands_the_composed_squash_signed_by_the_home(monkeypatch, tmp_path):
@@ -383,6 +416,58 @@ def test_a_pass_with_no_trailer_file_raises(monkeypatch, tmp_path):
     with pytest.raises(OSError):
         gate(5, HEAD)
     assert land(5, HEAD) == "the gate has not passed this head"
+
+
+@pytest.mark.parametrize("composes", [True, False])
+def test_a_pull_request_read_conflicting_before_the_merge_is_not_merged(monkeypatch, tmp_path, composes):
+    forge = Forge(monkeypatch, composes=composes)
+    forge.mergeable = ["CONFLICTING"]
+    gate, land = gate_and_land(tmp_path)
+    gate(5, HEAD)
+    assert land(5, HEAD) == CONFLICT
+    assert forge.merges == [] and forge.signed == []
+
+
+@pytest.mark.parametrize("read", ["UNKNOWN", None])
+def test_an_unknown_or_unread_mergeable_still_merges(monkeypatch, tmp_path, read):
+    forge = Forge(monkeypatch)
+    forge.mergeable = [read]
+    gate, land = gate_and_land(tmp_path)
+    gate(5, HEAD)
+    assert land(5, HEAD) is None and len(forge.merges) == 1
+
+
+def test_a_merge_that_fails_and_then_reads_conflicting_is_a_conflict(monkeypatch, tmp_path):
+    forge = Forge(monkeypatch)
+    forge.mergeable = ["MERGEABLE", "CONFLICTING"]  # main moved between the read and the merge
+    forge.merge_why = "Pull request is not mergeable"
+    gate, land = gate_and_land(tmp_path)
+    gate(5, HEAD)
+    assert land(5, HEAD) == CONFLICT and forge.reads == 2
+
+
+@pytest.mark.parametrize("after", ["UNKNOWN", "MERGEABLE", None])
+def test_any_other_failed_merge_keeps_its_own_answer(monkeypatch, tmp_path, after):
+    forge = Forge(monkeypatch)
+    forge.mergeable = ["MERGEABLE", after]
+    forge.merge_why = "gh could not be asked: TimeoutExpired"
+    gate, land = gate_and_land(tmp_path)
+    gate(5, HEAD)
+    got = land(5, HEAD)
+    assert got == "gh could not be asked: TimeoutExpired" and not conflicts(got)
+
+
+def test_mergeable_reads_gh(monkeypatch, tmp_path):
+    asked: list[list[str]] = []
+
+    def gh(_root: Any, args: list[str], timeout: float = 0) -> tuple[str | None, str]:
+        asked.append(args)
+        return (None, "conflicting\n") if len(asked) == 1 else ("no gh", "")
+
+    monkeypatch.setattr(stage_merge.sync, "_gh", gh)
+    assert stage_merge.sync.mergeable(tmp_path, 5) == "CONFLICTING"
+    assert stage_merge.sync.mergeable(tmp_path, 5) is None
+    assert asked[0] == ["pr", "view", "5", "--json", "mergeable", "--jq", ".mergeable"]
 
 
 def test_compose_signs_with_the_name_it_is_given():

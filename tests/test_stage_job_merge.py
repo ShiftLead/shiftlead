@@ -14,6 +14,7 @@ import pytest
 from shiftlead import stage_job, stage_job_merge, stage_job_tick
 from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_pass import JobStep
+from shiftlead.stage_merge import CONFLICT
 
 pytestmark = pytest.mark.unit
 
@@ -217,7 +218,7 @@ def test_no_reading_waits_an_hour_and_then_goes_to_the_person():
     [
         {"head": None},
         {"gate": gate_of(raises=RuntimeError("no script"))[0]},
-        {"land": land_of("the pull request conflicts")[0]},
+        {"land": land_of("gh could not be asked: TimeoutExpired")[0]},
     ],
     ids=["head-unread", "gate-raises", "land-fails"],
 )
@@ -288,3 +289,24 @@ def test_a_failure_read_after_the_record_moved_writes_nothing():
         return {"verdict": "fail", "failed": ["ci"]}
 
     assert not a_run(store, gate=gate, doc=flow(refused="build")).made and not store.writes
+
+
+@pytest.mark.parametrize(
+    "why",
+    [
+        CONFLICT,
+        "GraphQL: Pull Request has merge conflicts (mergePullRequest)",
+        "gh pr checkout 41 && git fetch origin main && git merge origin/main",
+    ],
+    ids=["read-before-land", "graphql", "gh-hint"],
+)
+def test_a_conflict_with_main_takes_the_refused_move_at_once(why):
+    """A conflict is a cause a session can cure, read from `land`'s answer whether it read `mergeable` before merging
+    or gh refused the merge on it (TD-3045): back to the job stage, counted, and never the person."""
+    store, lines = Store(merging_record()), Lines()
+    land, landed = land_of(why)
+    made = a_run(store, land=land, doc=flow(refused="build"), line=lines)
+    r = store.records[KEY]
+    assert made.made and landed == [(41, HEAD)] and not lines.written
+    assert (r["stage"], r["waits"], r["merging"]) == ("build", None, None) and r["counts"] == {"build:refused": 1}
+    assert r["history"][-1]["reason"] == CONFLICT
