@@ -1353,7 +1353,8 @@ def test_the_top_bar_person_inbox_lists_replies_and_deletes(client, tmp_path):
     sender = r.headers["location"].rsplit("/", 1)[-1]
     # what the module's shared home already counts (another test's dead pane reads as a sessions killed row, TD-2820)
     # is the baseline; the test's own ask adds one to it (TD-3065)
-    base = client.get("/api/person/inbox?counts=1").json()["needs"]
+    counts = client.get("/api/person/inbox?counts=1").json()
+    base = counts["needs"] - counts["queue_n"]  # the badge's own number: Needs you less the Queue's (app.py)
 
     def badge(n: int) -> str:
         return (
