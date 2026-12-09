@@ -278,3 +278,27 @@ def test_a_fresh_run_starts_without_the_mark() -> None:
 def test_a_run_not_stuck_keeps_its_session(holder: Holder) -> None:
     assert choose(run(), Clock(6, "hours"), AuditReading(holder=holder, **GO), NOW) is None
     assert choose(run(), Clock(6, "hours"), AuditReading(holder=STUCK), NOW) is None  # only while the team may start
+
+
+# -- a kill counts no offer, once a run (§4.9c act 4, TD-2819) --------------------------------------------------------
+
+KILLED = Holder(ended=True, killed=True)
+FREE_KILL = AuditAct("offer-again", "killed", counted=False)
+
+
+def test_a_run_whose_holder_the_machine_ended_is_offered_again_spending_no_offer() -> None:
+    for offers in (1, 2):  # even at the second offer, where a lost run rests
+        r = run(offers=offers)
+        act = choose(r, Clock(6, "hours"), AuditReading(holder=KILLED, **GO), NOW)
+        assert act == FREE_KILL
+        again_ = again(r, "audit-docs-2", act)
+        assert again_["offers"] == offers and again_["killed"] is True and "never_took" not in again_
+
+
+def test_a_second_kill_in_the_run_counts_and_a_fresh_run_starts_without_the_mark() -> None:
+    marked = again(run(), "audit-docs-2", FREE_KILL)
+    every = Clock(6, "hours")
+    assert choose(marked, every, AuditReading(holder=KILLED, **GO), NOW) == AuditAct("offer-again", "lost")
+    assert choose({**marked, "offers": 2}, every, AuditReading(holder=KILLED, **GO), NOW) == AuditAct("rest", "lost")
+    assert "killed" not in started("audit-docs", "abc123", NOW)
+    assert "killed" not in again(run(), "audit-docs-2", AuditAct("offer-again", "lost"))

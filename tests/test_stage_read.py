@@ -807,3 +807,47 @@ async def test_a_live_holder_is_not_silent_for_two_hours_after_its_own_question_
     # about another reference, the 12 hours since its last turn read silent at once
     other, at = await _asked(agent, tmp_path, "lapse", about="TD-8", tag="2")
     assert _holder(other, claimed=at - timedelta(hours=1), last=at - timedelta(hours=12), now=at).silent
+
+
+# -- a holder the machine ended (§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819) --
+
+
+@pytest.mark.parametrize(
+    "ended",
+    [
+        {"how": "signal", "at": "x", "signal": 9},
+        {"how": "signal", "at": "x", "signal": 9, "oom": "2026-12-02T22:14:03Z"},
+        {"how": "signal", "at": "x", "signal": 15},
+        {"how": "gone", "at": "x", "found": "x"},
+    ],
+)
+def test_a_holder_the_machine_ended_is_killed_and_lost(ended):
+    h = holder_on(session(state="exited", ended=ended), "TD-7", NOW)
+    assert h.killed and h.lost and not h.ended_by_stop
+
+
+@pytest.mark.parametrize(
+    "ended",
+    [
+        {"how": "signal", "at": "x", "signal": 1},  # the person's own quits
+        {"how": "signal", "at": "x", "signal": 2},
+        {"how": "signal", "at": "x", "signal": 9, "reason": "prompt_input_exit"},
+        {"how": "signal", "at": "x", "signal": 9, "reason": "logout"},
+        {"how": "pane", "at": "x", "code": 0},
+        {"how": "tool", "at": "x"},
+    ],
+)
+def test_a_holder_ended_otherwise_is_not_killed(ended):
+    h = holder_on(session(state="exited", ended=ended), "TD-7", NOW)
+    assert h.lost and not h.killed
+
+
+def test_a_kill_pressed_counts_as_a_stop_never_a_free_kill():
+    s = session(state="exited", ended={"how": "kill", "by": "person", "at": ago(minutes=1)})
+    h = holder_on(s, "TD-7", NOW)
+    assert h.ended_by_stop and not h.killed
+
+
+def test_a_gone_record_and_a_live_holder_are_not_killed():
+    assert not holder_on(None, "TD-7", NOW).killed
+    assert not holder_on(session(ended={"how": "gone", "at": "x"}), "TD-7", NOW).killed  # not ended: a stale mark

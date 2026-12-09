@@ -503,3 +503,17 @@ def test_an_audits_claim_refused_after_the_create_ends_the_new_session(store):
     w = Creating(lambda: None, refuse="claimed by another")
     got = one(store, facts(), w)
     assert not got.made.made and w.ended == ["s-1"] and store.audit("t", "docs") is None
+
+
+def test_a_run_the_machine_ended_is_offered_again_free_and_its_session_told_why(store):
+    """TD-2819 (§4.9c act 4 *A kill counts no offer, once a stage*): the run's holder ended by a signal that is not the
+    person's own quit comes back once at no offer's cost, marked `killed`, its fresh session told it was killed."""
+    store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=1)))
+    gone = session("s-9", state="exited")
+    gone.ended = {"how": "signal", "at": stamp(NOW), "signal": 9, "oom": stamp(NOW)}
+    w = World()
+    got = one(store, facts(sessions={"s-9": gone}), w)
+    assert (got.act.name, got.act.case, got.act.counted) == ("offer-again", "killed", False) and got.made.made
+    assert w.started == [("t", "docs", "beef", "killed by the machine")]
+    run = store.audit("t", "docs")
+    assert (run["holder"], run["offers"], run["killed"]) == ("s-1", 1, True)

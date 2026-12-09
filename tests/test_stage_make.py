@@ -1278,6 +1278,21 @@ def test_a_start_that_never_took_spends_no_offer_once_a_stage_and_ends_its_sessi
     assert store.entry(TID)["offers"] == 2
 
 
+def test_a_kill_spends_no_offer_once_a_stage_and_the_second_counts(store):
+    """TD-2819: a holder the machine ended is offered again at no offer's cost, its row's case `killed`; the next kill
+    in the same stage counts as any loss."""
+    killed = Holder(ended=True, killed=True)
+    put(store, holder="s1", offers=1, entered_at="2026-12-04T09:00:00Z")
+    assert act_on(store, Reading(holder=killed, may_start=True)).made
+    record = store.entry(TID)
+    assert (record["holder"], record["offers"]) == (None, 1)
+    assert [(h["outcome"], h["reason"]) for h in record["history"]] == [("lost", "killed")]
+    store.put_entry({**record, "holder": "s2"}, "test")
+    assert act_on(store, Reading(holder=killed, may_start=True)).made
+    record = store.entry(TID)
+    assert record["offers"] == 2 and record["history"][-1]["reason"] == "lost"
+
+
 def test_a_found_pull_request_is_written_and_an_offer_after_the_loss_carries_it(store):
     """TD-2643's *Done when*: a record whose holder opened a PR names it and its branch, and the session offered the
     entry again is started on them."""
