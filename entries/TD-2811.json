@@ -2,22 +2,29 @@
  "id": "TD-2811",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2811",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2811",
  "pr": 5525,
- "entered_at": "2026-12-09T01:31:46Z",
+ "entered_at": "2026-12-09T01:33:26Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a9390bec1f505749f78ecb013a66a57e1c4e5717",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T01:31:46Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at a9390bec1. The code does what Done when asks: a design stage with no designer supplement is told both steps, a live check and build/review stages are not, and cadence/precheck is green (I ran no tests of my own). Two findings. 1. (blocking) docs/design/4.9c-flows.md, \"The designer writes the synopsis\": the rewritten sentence says a design in another repo gets the step from \"a design stage's mechanics, or the designer brief with no stage ..., which state the shape and the rule themselves ... with no README or test there\". That is false for the designer brief. src/shiftlead/briefs/designer.md (unchanged here) says \"Its shape and its writing rule are docs/synopses/README.md's; tests/test_synopses.py holds every synopsis to them\", and names no heading, section, length or rule. So a designer with no stage in another repo is still pointed at a README that is not there. \"Where the designer is told it\" relies on the same claim. Either narrow the sentence to say only the stage's mechanics state the shape and rule (and the packaged brief points at the repo's README), or have designer.md state them. 2. (non-blocking) src/shiftlead/stage_start.py DESIGN_PR: in a repo with no README these mechanics are the only copy of the shape and rule, and they drop parts of what the design states: the synopsis is written in the present tense, the heading's title has its backticks dropped (entry titles often carry them), and a ledger id appears only where it names other work the person knows by it. \"no code\" covers the rest only loosely.",
+   "by": "ao-shiftlead-review-td-2811",
+   "to": "build",
+   "head": "a9390bec1f505749f78ecb013a66a57e1c4e5717",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2811",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T01:32:37Z",
+    "ended": "2026-12-09T01:33:26Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 210532,
+      "cache_write": 67897,
+      "input": 8,
+      "output": 3244,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3462
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T01:33:26Z"
   }
  ],
  "intent": null,
