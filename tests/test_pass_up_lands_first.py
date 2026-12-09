@@ -89,7 +89,11 @@ async def test_a_pass_to_the_director_lands_first_and_its_retry_repeats_it(agent
             assert landed.from_ == w and landed.text == "rename the flag?"
             others = [e for r in agent.sessions.values() if r.id != d for e in r.holds(q)]
             assert others and all(not e.passes and d not in e.to for e in others), "nothing marked"
+            pokes: list[int] = []
+            poke = agent._poke_waits
+            monkeypatch.setattr(agent, "_poke_waits", lambda: (pokes.append(1), poke())[1])
             got = await tc.call("pass_up", id=q, recommend="another line")
+            assert pokes, "the retry pokes a director blocked in ao wait (its push does), as the first call does"
             assert got["repeat"] is True and got["id"] == d and "answers" not in got
             assert got["recommend"] == {"by": tl, "text": "keep it"}
             assert len([e for e in agent.sessions[d].inbox if e.id == q]) == 1
