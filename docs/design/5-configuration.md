@@ -28,7 +28,7 @@
   below rewrites it whole, comments dropped; the switch-over window's marker step and its undo do not (each says
   what it keeps). Its writers, and the keys each writes:
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
-    `settle`, `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
+    `settle`, `unattended_keep` (*designed, not built*, TD-3025), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
     `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
     settings under `teams.<team>` (`schedule`, `until`, `reserve`, `balance`, and before the cut-over `on_work`,
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
@@ -69,6 +69,7 @@
 usage_gate:                                   # §6 *Usage gate* — per account (its usage key, §4.2a; TD-1581), per window label as the adapter names it
   "claude-code:paul": {"5h": 30, week: {per_day: 10}}   # every profile on the account reads it: line 70% on the session window; 100 − 10 × days left on the weekly
   "claude-code:grind-api": {day: "$5", week: "$20"}     # a metered account's reserve is an amount (§4.2a): the window's 100; "2M tok" without prices
+unattended_keep: 30                           # *designed, not built* (TD-3025, TD-3026); §4.4 *An ended unattended record goes by how it ended* (TD-2868): minutes an unattended session that ended badly is kept, 5 to 1440, 30 when absent; a clean end is forgotten at once; set_settings and the Settings page's **keep ended sessions**
 settle: {design-first: 5m}                    # §4.4 *A new entry settles before it is pickable* (TD-707): per Kind, how long a new ledger entry waits, holdable, before a lane may take it; a Kind not listed 0; a repo's .shiftlead.yml settle: wins key by key; set_settings and the Settings page's field
 spend:                                        # §4.4 *Spend per seat* (TD-818): what a turn with no cost of its own is weighed at; read by the seat pass, set by set_settings and the Settings page
   weights: {as_of: "2026-10-17",              # the date the defaults were taken from the API's list prices; shown beside them
