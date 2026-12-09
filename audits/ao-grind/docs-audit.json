@@ -1,7 +1,12 @@
 {
  "base": "ca6498391eeee85e59cd9baa0b28dccb1e489b99",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-09T05:23:29Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "nothing-found",
+  "reason": "Read the 16 PRs in 66bcc6f6b..ca6498391: #5584 (TD-2910) design \u00a74.9c act 4 and its history line against stage_job/stage_audit/stage_acts (never_took, never-took, review-never-took all exist); #5241 (TD-2644) and #5250 (TD-2645) designed-not-built marks in \u00a74.5/\u00a74.5a/\u00a74.8/\u00a74.9b/\u00a76 and glossary against code (ao prefs, director card, no newest-green code) and the named open entries TD-663, TD-1934..1938, TD-2405/2406; archived Resolved lines of TD-2910, TD-2843, TD-2644, TD-2645, TD-2129 (PR numbers, test, TD-2145..2148, TD-3002 all exist); README ao commands, AGENTS.md paths and pdm scripts, docs/briefs/README against files and roles:; design index links; \u00a74.9c outcome table against stage_audit.py."
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-09T05:21:06Z"
 }
