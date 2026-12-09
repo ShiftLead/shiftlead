@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5654",
+ "holder": null,
  "branch": "sweep/2026-12-09",
  "pr": 5654,
- "entered_at": "2026-12-09T13:51:00Z",
+ "entered_at": "2026-12-09T13:52:13Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "d9292f288a7f76f23e2dcb8601b61d65f321ac22",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d9292f288a7f76f23e2dcb8601b61d65f321ac22",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "d9292f288a7f76f23e2dcb8601b61d65f321ac22",
    "at": "2026-12-09T13:51:00Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at d9292f288a7f76f23e2dcb8601b61d65f321ac22. The diff is two board items moved to archive/2026-12/ with a Closed line each, and no held path. Both closes hold at the head: TD-1237 is archived (Superseded 2026-12-08 by TD-3013), and TD-1229's Blocked by no longer names event (forget-after-keep-flake) (unblocked 2026-12-09 at Paul's ask; it now carries decision (paul) alone). The board and gates rows pass; precheck is green; main has not touched either item since the base.",
+   "by": "ao-shiftlead-protected-read-job-pr-5654",
+   "to": "merge",
+   "head": "d9292f288a7f76f23e2dcb8601b61d65f321ac22",
+   "at": "2026-12-09T13:52:13Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "d9292f288a7f76f23e2dcb8601b61d65f321ac22",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
