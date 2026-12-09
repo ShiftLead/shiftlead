@@ -2,18 +2,19 @@
  "id": "TD-2868",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2868",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
- "entered_at": "2026-12-09T01:58:56Z",
+ "entered_at": "2026-12-09T02:04:59Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T01:58:56Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at b7d4a1bbb, second read. Every function, constant and close reason the design names was checked against main (work.record_end, mail.by_person, teamstore.cut_over, _rules_reach and _director, _reconcile's CLOSED_KEEP forget, _finished_close's whys, the seat pass and _seat_ended, _usage_live, rpc_remove, _retire_anchors, gitinfo.work_left, worktree_kept, team_pass read=False); close_ended, if_ended and machine_ended are TD-2679's and TD-2818's, designed and not built, as the text says. The first read's four findings stand and are not counted again. Ready. 5 non-blocking findings for the builder or a touch-up. 1. \u00a74.4 the (work) hold, TD-3025: gitinfo.work_left reads unknown as work left, and git_info answers None for a directory that is gone or is no git checkout (agent_tick._refresh_git then writes git None). So an exited unattended record no pass closes (a team no longer in its flows, a first-shape seat, a session another session started) whose worktree was removed by hand or by _reap_idle, which takes an exited record's worktree (\u00a74.6), or that ran outside a checkout, is held for ever and its card reads *kept while it has work left*. The anchor retire it copies looks again next tick at a handful of records; here it is a record that never goes without a press. Say what a gone or non-git directory reads as. 2. Synopsis: *What it does* names the sessions a flow starts and the on-call seats', and *What it rules out* says no session you started is forgotten sooner than a day; \u00a74.9c says every other unattended record goes at its keep whoever started it, a session another session started with --unattended (a worker the person's own lead session started and closed goes in 30 minutes, not a day) and a pre-switch-over member's among them. The person would weigh that. Its heading is also not the entry's title (docs/synopses/README.md *The shape*), and it stands at the 40-line cap. 3. docs/design/4.4-host-agent.md line 966 (*In a team's lanes*) still says an ended record's lane is read until the record is forgotten, a day after it closed (CLOSED_KEEP), with no mark, though the PR says every reader that leaned on a day was changed. 4. \u00a74.4 *What stays readable* and TD-3025's Done when say the team status lists only live sessions, the seats' records, the named holders and the bad ends within the keep; by the design's own holds it also lists records held for work left, a kept worktree, a day's mail, an unread store, and the person's own. As a Done when it cannot be met as written; the synopsis has the fuller list. 5. The ledger lines of TD-2868, TD-2679, TD-2680 and the Added of TD-3025 and TD-3026 are dated 2026-12-09, the UTC date; the history file and kmaster's local date say 2026-12-08.",
+   "by": "ao-shiftlead-second-read-td-2868",
+   "to": "fact-check",
+   "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:00:11Z",
+    "ended": "2026-12-09T02:04:59Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3100301,
+      "cache_write": 132292,
+      "input": 56,
+      "output": 23187,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5808
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:04:59Z"
   }
  ],
  "intent": null,
