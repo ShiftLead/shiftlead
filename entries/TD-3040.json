@@ -2,17 +2,18 @@
  "id": "TD-3040",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3040",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3040",
  "pr": 5729,
- "entered_at": "2026-12-09T20:58:31Z",
+ "entered_at": "2026-12-09T21:02:40Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "8ce8602396376395aa680a05018e9e5ed1bd5bfb",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8ce8602396376395aa680a05018e9e5ed1bd5bfb",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T20:58:31Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8ce8602396376395aa680a05018e9e5ed1bd5bfb. Changes wanted: 4 findings, 1 blocking. 1 (blocking) src/shiftlead/stage_end.py `_open_entries`: the end's read of the entries open at the default branch's head loses almost all of them. It runs `git cat-file --batch` with text=True and cuts each object by its size, which git gives in bytes, out of a decoded string, which counts characters. The first entry holding a non-ASCII character (every `**Findings:**` line has an em dash, FINDING's own pattern) overshoots into the next header and the loop breaks. Replayed on this repo's ledger at the head: 344 open entries named, 5 parsed, one of them holding two entries. So the design's rule that a finding or a `coverage goal` line of an open entry satisfies the end does not hold on the home: a run after a merged filing is refused `nothing-found` and must file its lines and its goal entry again, every run. No test sees it: test_read_findings_reads_open_entries_and_a_filing_jobs_pull_request monkeypatches `_open_entries`, and the end tests pass `read_findings` as a fake. Wanted: read the batch as bytes (as stagerecord's `_cat` does) and decode each object, with a test that reads a real git repo holding two entries, the first with an em dash. The same function answers [] where `ls-tree` fails, which reads as no open entry, where a refusal to try again is meant. 2 src/shiftlead/coverage.py `changed_lines`: under -U0 an added line whose text begins `++ ` prints as `+++ \u2026` and is taken for a file header, so the rest of that file's hunks go to a path the base does not hold and are dropped: its changed lines are never read as uncovered. Take a header only before the file's first hunk (after a `diff --git` line). 3 docs/briefs/auditor.md: \u00a74.9c says the audit's brief tells the filing pull request's fact-check to read each waiver and each finding's range against the code at the base, a range wider than its finding being a finding of the fact-check. The brief tells it the waivers only. 4 src/shiftlead/stage_audit_end.py `coverage_reading`: `ao stage end other --waive <file>` under `coverage:` is accepted and the file dropped unsaid; \u00a74.7 says `--waive` is taken with `findings-filed` alone. Checked and sound: the design, its history and \u00a74.4/\u00a74.7 are in the pull request and say built; no \u00a74.5a control is added; sessionorc imports nothing of shiftlead; the measure's states, the begin-again and stale rules, the slot's release on every path, the one board line across repeats, the waiver cap and `Waived:` check, and the node reading match \u00a74.9c.",
+   "by": "ao-shiftlead-protected-read-td-3040",
+   "to": "build",
+   "head": "8ce8602396376395aa680a05018e9e5ed1bd5bfb",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3040",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T20:59:02Z",
+    "ended": "2026-12-09T21:02:40Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1188737,
+      "cache_write": 121083,
+      "input": 24,
+      "output": 14014,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4198
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T21:02:40Z"
   }
  ],
  "intent": null,
