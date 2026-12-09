@@ -93,7 +93,8 @@ HELP: tuple[Help, ...] = (
             "on Settings → goes to the flow it follows. Open it when the team should be shaped differently — "
             "another member, another flow — rather than run differently. It changes nothing by itself, and a "
             "team a repo defines is changed by a pull request to that repo, so its Members… opens with Add "
-            "member and Remove disabled, the reason beside them, and only its − / + live."
+            "member and Remove disabled, the reason beside them, and only its − / + live. Since the switch-over a "
+            "team is shaped on its team page instead, and Members… refuses a change."
         ),
     ),
     Help(
@@ -142,7 +143,8 @@ HELP: tuple[Help, ...] = (
             "opens with the team picked and Role at Interactive, so the session gets the team's host and repo, "
             "and on a team a file defines its manager and techlead too. Press it to work beside the team, on its "
             "repo. Nothing is written to org.yml or settings.yml and no member is added: for a permanent member "
-            "of a team a file defines, Members…."
+            "of a team a file defines, Members… before the switch-over; since then a team has no members, and its "
+            "stages start their own sessions as work appears."
         ),
     ),
     Help(
@@ -727,7 +729,7 @@ HELP: tuple[Help, ...] = (
             " members by role as hours by class, and its queues, one per stage of its flow. Press it when a "
             "team's spend or its waiting makes you ask whether a different shape — more of one role, fewer of "
             "another — would do better. It only suggests: nothing on it changes the team, and a change of members"
-            " is yours, through Members… on the team card."
+            " is yours, through the team page (Members… on the team card before the switch-over)."
         ),
     ),
     Help(
