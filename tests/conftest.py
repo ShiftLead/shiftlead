@@ -29,6 +29,7 @@ import re
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -36,7 +37,7 @@ import threading
 import time
 import uuid
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -372,9 +373,38 @@ def make_git_template(base: Path) -> Path:
     return template
 
 
+def _seat_of(base: Path) -> Path | None:
+    """The seat a resolved base temp lies strictly under, found from the path, not the environment (design §4.6 *A live
+    seat's rebuildable copies*, part 2, TD-3010): `SHIFTLEAD_SCRATCH`, resolved, where set and holding it; else the base
+    temp's nearest ancestor, never the base temp itself, whose parent is named `shiftlead-<uid>` and that holds an
+    `owner.json`, the ancestor a real directory and `owner.json` a regular file, each of this uid by `lstat`. Only the
+    base temp's own ancestors are read, nothing below them. None where no seat holds it."""
+    seat = os.environ.get("SHIFTLEAD_SCRATCH")
+    if seat:
+        root = Path(seat).resolve()
+        if root in base.parents:
+            return root
+    return _seat_by_path(base)
+
+
+def _seat_by_path(base: Path) -> Path | None:
+    """`_seat_of`'s second half: the base temp's nearest ancestor that is a seat by its path alone."""
+    uid = os.getuid()
+    for up in base.parents:
+        if up.parent.name != f"shiftlead-{uid}":
+            continue
+        try:
+            d, owner = os.lstat(up), os.lstat(up / "owner.json")
+        except OSError:
+            continue
+        if stat.S_ISDIR(d.st_mode) and d.st_uid == uid and stat.S_ISREG(owner.st_mode) and owner.st_uid == uid:
+            return up
+    return None
+
+
 def _mark_run(config: pytest.Config, base: Path) -> None:
     """Say whose this base temp is (design §4.6 *A live seat's rebuildable copies*, part 2): its pid in `TEST_RUN_MARK`
-    and, for a caller's `--basetemp` strictly under `SHIFTLEAD_SCRATCH`, one file in the seat's run list naming it, so
+    and, for a caller's `--basetemp` strictly under a seat (`_seat_of`), one file in the seat's run list naming it, so
     the sweep finds it at any depth with no walk. Never for a suite run inside a test, and a failed write never fails
     the run. The caller is the controller alone."""
     if os.environ.get("PYTEST_CURRENT_TEST"):
@@ -382,11 +412,10 @@ def _mark_run(config: pytest.Config, base: Path) -> None:
     pid = os.getpid()
     try:
         (base / TEST_RUN_MARK).write_text(str(pid))
-        seat = os.environ.get("SHIFTLEAD_SCRATCH")
-        if not seat or not config.option.basetemp:
+        if not config.option.basetemp:
             return
-        root = Path(seat).resolve()
-        if root not in base.parents:
+        root = _seat_of(base.resolve())
+        if root is None:
             return
         runs = root / RUN_LIST
         runs.mkdir(mode=0o700, exist_ok=True)
@@ -404,6 +433,31 @@ def _mark_run(config: pytest.Config, base: Path) -> None:
         config._run_list_file = listed
     except (OSError, ValueError, RuntimeError):  # RuntimeError: `resolve` on a symlink loop, before Python 3.13
         return
+
+
+@pytest.fixture
+def bare() -> Iterator[Path]:
+    """A bare `/tmp` directory no seat holds, removed after (TD-3018): a session's `TMPDIR` is its seat, so a base
+    temp under `tmp_path` would be found in it by `_seat_of`; a test whose base temp must lie in no seat, or in a fake
+    seat of its own, makes it here."""
+    with tempfile.TemporaryDirectory(prefix="bare-", dir="/tmp", ignore_cleanup_errors=True) as d:
+        try:
+            yield Path(d).resolve()
+        finally:
+            _rmtree_writable(d)
+
+
+def assert_unlisted_in_real_seat(*bases: Path) -> None:
+    """No file in the seat this run's `TMPDIR` lies in (by `_seat_of`'s rule), if any, names one of `bases` (TD-3018).
+    Never the list's whole contents: a concurrent hand-run suite may change it."""
+    tmpdir = os.environ.get("TMPDIR")
+    seat = _seat_by_path(Path(tmpdir).resolve() / "x") if tmpdir else None
+    if seat is None or not (seat / RUN_LIST).is_dir():
+        return
+    named = {str(b) for b in bases} | {str(Path(b).resolve()) for b in bases}
+    for f in (seat / RUN_LIST).iterdir():
+        with contextlib.suppress(OSError):
+            assert f.read_text() not in named, f"{f} lists {f.read_text()} in the real seat"
 
 
 OOM_SCORE_ADJ = 1000  # the most a process may ask: the OOM killer takes it before any session (design §6, TD-2625)

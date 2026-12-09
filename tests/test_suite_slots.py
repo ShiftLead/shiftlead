@@ -15,7 +15,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from conftest import _REAL_CACHE, SUITE_WORKERS, _suite_slot_module, _take_suite_slot, _workers
+from conftest import (
+    _REAL_CACHE,
+    SUITE_WORKERS,
+    _suite_slot_module,
+    _take_suite_slot,
+    _workers,
+    assert_unlisted_in_real_seat,
+)
 
 from sessionorc import promote
 
@@ -371,7 +378,7 @@ def test_a_run_naming_a_slot_its_holder_no_longer_holds_takes_its_own(slot_tree,
         cfg._suite_slot.release()
 
 
-def test_a_run_by_hand_takes_its_slot_at_session_start_before_its_children_get_their_own(slot_tree, tmp_path):
+def test_a_run_by_hand_takes_its_slot_at_session_start_before_its_children_get_their_own(slot_tree, bare):
     """The call in `pytest_sessionstart` itself: a run of four workers, started as a person would, leaves its record in
     the slot directory it was given, and the test it runs sees a slot directory of its own."""
     pytest.importorskip("xdist")
@@ -389,7 +396,7 @@ def test_a_run_by_hand_takes_its_slot_at_session_start_before_its_children_get_t
             "-p",
             "no:cacheprovider",
             "--basetemp",
-            str(tmp_path / "bt"),
+            str(bare / "bt"),
             node,
         ],
         cwd=REPO,
@@ -399,6 +406,7 @@ def test_a_run_by_hand_takes_its_slot_at_session_start_before_its_children_get_t
         timeout=300,
     )
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    assert_unlisted_in_real_seat(bare / "bt")
     rec = json.loads((slot_tree["dir"] / "slot-0").read_text())  # the holder ended without a release: its record stays
     assert (rec["what"], rec["repo"]) == ("by hand", "shiftlead") and rec["pid"] != os.getpid()
     assert not (slot_tree["dir"] / "slot-1").exists()
