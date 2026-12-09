@@ -361,6 +361,7 @@ class InboxMixin:
         except OSError:
             self._killed_marked = True  # the tick writes it
             log.exception("writing killed.json at a Dismiss failed")
+        self._mark_whole()  # every killed record's view changes, and no save marks it (TD-2588)
         await self._push_changes()  # the record's `killed_row` is gone, and its state row returns
         return {"id": PERSON, "key": inc["key"], "dismissed": inc["dismissed"]}
 
