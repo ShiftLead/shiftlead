@@ -2,18 +2,18 @@
  "id": "TD-3040",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3040",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3040",
  "pr": 5729,
- "entered_at": "2026-12-09T21:25:44Z",
+ "entered_at": "2026-12-09T21:30:32Z",
  "counts": {
   "build:work-pushed": 2,
   "review:ship": 2,
-  "protected-read:changes-wanted": 1
+  "protected-read:changes-wanted": 2
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "8ce8602396376395aa680a05018e9e5ed1bd5bfb",
+   "head": "5541b85586494a4cd4eaccf5d7848a2ddd413701",
    "stage": "protected-read",
    "outcome": "changes-wanted"
   }
@@ -252,6 +252,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T21:25:44Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #5729 at head 5541b85 (read against TD-3040's Done when and design \u00a74.9c *Coverage finds the changed lines no test runs*; the held paths, src/sessionorc/agent_stage.py and docs/briefs/auditor.md, read clean: sessionorc only passes `waive` through and imports nothing of shiftlead, and the brief says what the design says). 4 findings, 1 blocking. 1. BLOCKING \u2014 the measure holds a suite slot but never tells its tool so. `stage_audit_measure.measure` takes a slot (`r.take_slot`) and `run_tool` starts the tool with `{**os.environ, SHIFTLEAD_COVERAGE_REPORT}` only; nothing in src exports `slot.env()` (`CADENCE_SUITE_SLOT=<n>:<pid>:<start>`), which agent-cadence's suite_slot.py names as how \"a run inside a holder takes none\". This repo's own tests/conftest.py (`_take_suite_slot`) takes a slot for any pytest run of four workers or more unless that variable marks it nested, so a tool such as `pytest -n 8 --cov=src \u2026` waits for a second slot while the measure holds the first. On a host whose limit is 1 the tool can never start: it sits until its timeout and the run ends `other` (\"outlasted its timeout\") with a board line, every run. On kmaster (limit 2) one measure counts as two suites and waits behind any precheck. Design \u00a74.9c says the measure waits for a slot \"as the home's own runs do\" (\u00a76 *Suites at once*: at most N suites). Fix: pass the taken slot's `env()` into the tool's environment (MeasureReach.run_tool needs the slot), with a test that the tool's environment carries it. 2. No test runs the real `run_tool`, `checkout`, `files_at`, `diff` or `slot_taker`: tests/test_audit_coverage.py fakes every member of MeasureReach, so the timeout kill, the non-zero exit's reason, the worktree at the base and the slot's take would all pass with their code removed (it is how finding 1 passed). A test with a real `sh -c` tool in a temp repo would hold them. 3. The end's `Waived:` check is looser than the design's \"its filing pull request's body lists the waivers under `Waived:` \u2026 which the end checks\": `coverage_reading` accepts a body with `Waived:` anywhere and each waiver's `<path>:<n>` as a substring anywhere in it, so `src/a.py:4` passes on a body that lists only `src/a.py:45`, or names the line outside the `Waived:` list. Read the lines under `Waived:` and compare each where whole. 4. `_read_findings` lets a `coverage goal` entry that only a `filing` job's open pull request adds satisfy a goal below (its `goals` set is built from every text read). Design \u00a74.9c and the entry say a goal's entry is one the run names or one open at the default branch's head; the filing job's entries are named only for uncovered lines. Either narrow the code or say so in the design. Checked and found right: rule 10 and the `batch:` refusal; the node team's not-followable words; resolve for Cobertura sources and LCOV names; changed lines and the unlisted file's bare path; queued past 60 minutes, an earlier agent start and the stale bound; the lock (reentrant) around the measure's writes and `same_measure`; one board line across repeats; design, history (\u00a74.9c, \u00a74.7, \u00a74.4) and the archived entry in the same pull request. tests/test_audit_coverage.py, test_stage_audit_start.py and test_stagerecord.py pass in a clone at the head; cadence/precheck is green on it.",
+   "by": "ao-shiftlead-protected-read-td-3040",
+   "to": "build",
+   "head": "5541b85586494a4cd4eaccf5d7848a2ddd413701",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3040",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T21:26:31Z",
+    "ended": "2026-12-09T21:30:32Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1591782,
+      "cache_write": 131792,
+      "input": 28,
+      "output": 15923,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8303
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 32,
+      "output": 18987,
+      "cache_read": 1766292,
+      "cache_write": 131505,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0213
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T21:30:32Z"
   }
  ],
  "intent": null,
