@@ -397,6 +397,16 @@ def _inherits_made(new: Session, old: Any) -> bool:
     return isinstance(old, Session) and bool(old.worktree_made) and old.dir == new.dir
 
 
+def _later(mine: str | None, theirs: str | None) -> str | None:
+    """The later of two stamps, either absent (a carry's `wake_refilled_at`, design §4.10, TD-2686)."""
+    if not mine or not theirs:
+        return mine or theirs
+    try:
+        return theirs if _parse(theirs) > _parse(mine) else mine
+    except (TypeError, ValueError):
+        return mine
+
+
 def _migrate_made(s: Session, host: str) -> bool:
     """The one-time mark of a record from before TD-979 (design §4.1): a team member's worktree is ShiftLead's by
     construction, so an absent `worktree_made` on this host's record holding a `worktree`, a `team` and
@@ -1309,6 +1319,8 @@ class HostAgent(
         self._tools_poll_failing = False  # a failing poll is logged once, until one succeeds
         # whether the last kept read was switched over: a logins write clears the read, and the poll goes on after it
         self._tools_was_switched = False
+        # a carry a kill split between its two saves is finished, before the first tick and any call (TD-2686)
+        self._heal_carries()
 
     # -- lifecycle ------------------------------------------------------------------------------
 
@@ -2609,6 +2621,17 @@ class HostAgent(
             self._cwd_raw.pop(sid, None)  # a new run starts in `dir`: its first report resolves afresh (TD-1988)
             self._cwd_asking.pop(sid, None)
             room.clear()  # counted live now, as a record
+            if isinstance(holder, Session) and (
+                (not resume and (keep_mail or starting is not None))
+                or (resume and holder.adapter_id == resume and holder.id == sid)
+            ):
+                # the holder's mail moves in memory before the new record's first save, which would otherwise write a
+                # record with no mail over the holder's only copy (§4.10 *A carry*, TD-2686): the seat's mail to the
+                # seat's next holder (§4.9b), a scheduled record's to the session it becomes (§6 *Start time*), and
+                # a resume's continuing at the holder's id, whose `_supersede` then finds nothing left to move
+                self._move_mail(holder, s)  # the first write of this record's file
+                if not resume:
+                    _carry_filled(holder, s)
             self.store.save(s)
             if dropped and self.mode != "node":
                 # a create that does not carry the mail replaces it in place, so nobody is left to report
@@ -2630,12 +2653,6 @@ class HostAgent(
                     log.warning("create %s: could not remember its login: %s", s.id, e)
             if resume:
                 await self._supersede(resume, sid, replaced=holder if isinstance(holder, Session) else None)
-            elif (keep_mail or starting is not None) and isinstance(holder, Session):
-                # the seat's mail, to the seat's next holder (§4.9b); a scheduled record's, to the
-                # session it becomes (§6 *Start time*): mail sent to it before the instant is its own
-                self._move_mail(holder, s)
-                _carry_filled(holder, s)
-                self.store.save(s, sync=True)
             if succeeding is not None:
                 self._succeed(succeeding, s)
             self._adopt_orphans(self._address(s))  # its name's orphaned questions are its own again (§4.10)
@@ -2917,12 +2934,13 @@ class HostAgent(
             a.set_state("closed", confidence=a.confidence)
             a.closed_at = now_iso()
         was, now_at = self._address(a), self._address(b)
-        b.supersedes = [*b.supersedes, {"id": was, "mail": True, "at": b.created}]
-        self._move_mail(a, b)
+        # the entry names the old record with its host always (`id@host`, the home's own name too): a seat's record has
+        # the same bare id on both hosts, so the start's heal finds it by address (§4.10 *A carry*, TD-2686)
+        b.supersedes = [*b.supersedes, {"id": f"{a.id}@{a.host}", "mail": True, "at": b.created}]
+        self._drop_launch(was)  # before the move, so once the receiver is saved only the mail half remains
+        self._move_mail(a, b)  # saves `b` first
         a.superseded_by = now_at
-        self._drop_launch(was)
         self._save(a, sync=True)
-        self._save(b, sync=True)
         log.info("%s moved host: %s supersedes %s, its mail moved", a.name, now_at, was)
         return {"old": was, "new": now_at}
 
@@ -2939,24 +2957,25 @@ class HostAgent(
             old.closed_at = now_iso()
         new.supersedes = [*new.supersedes, {"id": old.id, "mail": True, "at": new.created}]
         new.worktree_made = bool(new.worktree_made) or _inherits_made(new, old)
-        self._move_mail(old, new)
-        old.superseded_by = self._address(new)
         if self.mode != "node":
-            self._carry(old, new)
+            self._carry(old, new, mark=False)  # before the move, so the receiver's save carries it (TD-2686)
+        self._move_mail(old, new)  # saves `new` first
+        old.superseded_by = self._address(new)
         self._save(old, sync=True)
-        self._save(new, sync=True)
         log.info("%s succeeds %s across names", self._address(new), self._address(old))
 
-    def _carry(self, old: Session, new: Session) -> None:
+    def _carry(self, old: Session, new: Session, *, mark: bool = True) -> None:
         """The home's half of a succession across names (design §4.9, TD-706): `old`'s claims in progress
         and its `lane_seen` and `released` copied onto `new`, so the lease and rule 6's memory hold across the name;
         every record of this host and every launch record whose `controllers` name the old address name
         the new one, so a renamed lead is still each member's controller (a node's own records take
         theirs at their node, routed by `_carry_controllers` from the rewritten launch record, TD-712).
         `old`'s launch record is the caller's to drop, once `new`'s is written (`_drop_launch`). Saves
-        what it touched but `old` and `new`, which the caller saves."""
+        what it touched but `old` and `new`, which the caller saves. `mark=False`: `old.superseded_by` is the caller's,
+        set once its mail move has saved `new` (`_succeed`, TD-2686)."""
         a, b = self._address(old), self._address(new)
-        old.superseded_by = b
+        if mark:
+            old.superseded_by = b
         held = {e.ref for e in new.progress}
         new.progress = [
             *new.progress,
@@ -3186,43 +3205,116 @@ class HostAgent(
         for other in list(self.sessions.values()):
             if other.id != new_sid and other.adapter_id == adapter_id and other.state == "exited":
                 await asyncio.to_thread(self.tmux.kill_session, other.id)
+                # each ended record carried and saved, the receiver first, before the next iteration's await, so a
+                # restart there leaves no record emptied with the receiver unsaved (§4.10 *A carry*, TD-2686)
+                if new is not None:
+                    new.supersedes.append({"id": other.id, "mail": True, "at": new.created})
+                    new.worktree_made = bool(new.worktree_made) or _inherits_made(new, other)
+                    self._move_mail(other, new)
                 other.set_state("closed", confidence=other.confidence)
                 other.closed_at = now_iso()
                 other.superseded_by = new_sid
-                if new is not None:
-                    self._move_mail(other, new)
-                    new.supersedes.append({"id": other.id, "mail": True, "at": new.created})
-                    new.worktree_made = bool(new.worktree_made) or _inherits_made(new, other)
                 self.store.save(other, sync=True)
         if replaced is not None and new is not None and replaced.id == new_sid and replaced.adapter_id == adapter_id:
-            self._move_mail(replaced, new)
+            self._move_mail(replaced, new)  # the create moved it before its first save: nothing is left to move
         if new is not None:
             self.store.save(new, sync=True)
 
-    def _move_mail(self, old: Session, new: Session) -> None:
+    def _heal_carries(self) -> None:
+        """**The start heals a split carry** (design §4.10 *A carry*, TD-2686), on every host, once the stores are
+        loaded and any unreadable file set aside: a record O that another record R's `supersedes` names with
+        `mail: true` under another address — by bare id among R's host's records, or by address (`id@host`) as
+        `_find` resolves one — whose `created` is before the entry's `at` (a record that took the id again since is
+        never it) and that has no `superseded_by` finishes its carry: its mail moved to R again (additive, so nothing
+        R holds is doubled; on a node, whose records hold no mail, nothing moves), `superseded_by` set, an `exited`
+        record of this host closed and its dead pane killed, and saved — R, the renames, then O. An entry with no `at`
+        is passed over, and so is one whose record is not found (forgotten since), logged. No launch record is
+        dropped and no attention row is ended."""
+        groups: list[tuple[str, dict[str, Session]]] = [(self.host, self.sessions), *self.remote.items()]
+        for host, recs in groups:
+            for r in list(recs.values()):
+                for x in list(r.supersedes):
+                    if not isinstance(x, dict) or not x.get("mail") or not x.get("id") or not x.get("at"):
+                        continue
+                    rid, at_host = naming.split_address(str(x["id"]))
+                    at_host = at_host or host
+                    if f"{rid}@{at_host}" == f"{r.id}@{host}":
+                        continue  # the same id: replaced in place, one file, nothing to heal
+                    pool = self.sessions if at_host == self.host else self.remote.get(at_host, {})
+                    old = pool.get(rid)
+                    if old is None:
+                        log.info("heal: %s names %s, not found: passed over", self._address(r), x["id"])
+                        continue
+                    if old.superseded_by or old is r:
+                        continue
+                    try:
+                        if not _parse(old.created) < _parse(str(x["at"])):
+                            continue  # a record that took the id again since the supersession is never it
+                    except (TypeError, ValueError):
+                        continue
+                    self._move_mail(old, r, healing=True)  # saves `r`, then the renames
+                    old.superseded_by = self._address(r)
+                    if old.state == "exited" and old.host == self.host:
+                        with contextlib.suppress(Exception):
+                            self.tmux.kill_session(old.id)
+                        old.set_state("closed", confidence=old.confidence)
+                        old.closed_at = now_iso()
+                    self._save(old, sync=True)
+                    log.warning("heal: %s's carry to %s was split by a kill: finished", x["id"], self._address(r))
+
+    def _move_mail(self, old: Session, new: Session, *, healing: bool = False) -> None:
+        """`old`'s mail onto `new`, the receiver saved first (design §4.10 *A move outside a send saves the side the
+        mail lands on first*, its carry, TD-2686): the copy is made in memory, **added** to what `new` holds; `new` is
+        saved; only once that save has returned is `old` emptied, in memory; then the renames elsewhere are made and
+        saved. `old` is the caller's to save, after this returns — except where the two are one record at one id (a
+        create's kept mail, a scheduled start, a resume's same-id `replaced`, a node's record replaced in place), whose
+        one file this save writes. A save that raises leaves `old` holding the mail, so a kill between the two saves
+        leaves the mail in both places, which the start's heal (`_heal_carries`) makes one, never in neither."""
         # The row the old record was showing ends here, and the trail says *resumed* — which is
         # what Paul saw vanish: opening a row's session resumed it (design §4.10, TD-079). **Only
         # when there are two ids**: under the same name the ending was marked in `rpc_create`,
         # before the name was taken, and marking it again here would leave the word on the id the
         # **live** record now holds — where `*` stands until the record goes, so its next, unrelated
-        # ending would wear *resumed* with nothing resumed (review of PR #282).
+        # ending would wear *resumed* with nothing resumed (review of PR #282). The start's heal has
+        # no rows to end (TD-2605 F50).
         #
         # Ids are **addresses** here (`_address`): the same thing on this host's records, and
         # `id@host` on a node's records at the home, which moves their mail when a node reports
         # the supersession (`_take_supersession`, TD-057).
         a, b = self._address(old), self._address(new)
-        if a != b:
+        if a != b and not healing:
             self._attention_ended(a, "resumed", "*")
         now = datetime.now(UTC)
-        new.inbox = self._rename([self._copy(e) for e in old.inbox if self._keep(e, now, inbox=True)], a, b)
-        new.outbox = self._rename([self._copy(e) for e in old.outbox if self._keep(e, now, inbox=False)], a, b)
-        new.threads = {k.replace(f"pair:{a}", f"pair:{b}"): t for k, t in old.threads.items()}
-        new.sends = list(old.sends)
+        # **Additive** (TD-2686): two carries can reach one receiver (a resume's loop over two ended records, then its
+        # same-id `replaced`), and the heal carries again into a receiver that holds the first carry's copy, so
+        # nothing the receiver holds is written over or doubled
+        held_in = {e.id for e in new.inbox}
+        held_out = {e.id for e in new.outbox}
+        moved_in = [self._copy(e) for e in old.inbox if e.id not in held_in and self._keep(e, now, inbox=True)]
+        moved_out = [self._copy(e) for e in old.outbox if e.id not in held_out and self._keep(e, now, inbox=False)]
+        new.inbox = [*new.inbox, *self._rename(moved_in, a, b)]
+        new.outbox = [*new.outbox, *self._rename(moved_out, a, b)]
+        for k, tally in old.threads.items():
+            key = k.replace(f"pair:{a}", f"pair:{b}")
+            if new.threads.get(key) is None:  # the receiver's own tally decides, a second carry's dropped
+                new.threads[key] = tally
+        sent = {x.id for x in new.sends}
+        new.sends = sorted([*new.sends, *(x for x in old.sends if x.id not in sent)], key=lambda x: str(x.at))[
+            -mail.SENDS_KEEP :
+        ]  # `at` is the home's UTC stamp, one format: ordered as written
         # the wake decisions follow the conversation too, so moved mail a wake already covered is
-        # not decided (and charged) a second time, and a spent budget is not reset by a resume
-        new.mail_decided, new.wakes, new.wake_refilled_at = old.mail_decided, list(old.wakes), old.wake_refilled_at
-        new.last_read_at = old.last_read_at  # the doorbell's run is read against it (§4.10, TD-2592)
-        old.inbox, old.outbox, old.threads, old.sends = [], [], {}, []
+        # not decided (and charged) a second time, and a spent budget is not reset by a resume —
+        # taken only where the receiver has none of its own, which already decides its mail
+        if new.mail_decided is None:
+            new.mail_decided = old.mail_decided
+        if not new.wakes:
+            new.wakes = list(old.wakes)
+        new.wake_refilled_at = _later(new.wake_refilled_at, old.wake_refilled_at)
+        new.last_read_at = _later(new.last_read_at, old.last_read_at)  # the doorbell's run reads it (TD-2592)
+        self._save(new, sync=True)
+        # the receiver holds it on disk: only now is the side it leaves changed, even in memory
+        if old is not new:
+            old.inbox, old.outbox, old.threads, old.sends = [], [], {}, []
         # **The person inbox's copies follow the move too** (§4.10 "Ids follow the move"; review of
         # PR #245). An `ask` to the person does not expire, so a question the old id put there can
         # outlive the record that sent it — and its `from` is load-bearing in four places: the
@@ -3230,6 +3322,8 @@ class HostAgent(
         # the person's Reply is addressed. Left naming the old id, the question would be closed
         # `asker_gone` when the superseded record is forgotten a day later, although the
         # conversation it belongs to is still running.
+        if a == b:
+            return  # one id: nothing elsewhere names another address
         moved = [e for e in self.person_inbox if e.from_ == a]
         for e in moved:
             e.from_ = b
@@ -3242,7 +3336,9 @@ class HostAgent(
             # by graph address) — only `controllers` are kept in a node's own form
             touched = False
             if f"pair:{a}" in r.threads:
-                r.threads[f"pair:{b}"] = r.threads.pop(f"pair:{a}")
+                tally = r.threads.pop(f"pair:{a}")
+                if f"pair:{b}" not in r.threads:  # a tally kept under the successor already stands (TD-2686)
+                    r.threads[f"pair:{b}"] = tally
                 touched = True
             pending = [e for e in (*r.inbox, *r.outbox) if a in e.pending]
             if pending:  # the addressee that exited is back: its ask is open again, addressed to it

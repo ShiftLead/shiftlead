@@ -1271,7 +1271,9 @@ class RemoteMixin:
         if not told or (held is not None and held.supersedes == told):
             return False
         new = Session.from_dict(raw)
-        for x in told:
+        # a same-id entry first, so the receiver's first save holds that mail, then the others (§4.10 *A carry*,
+        # TD-2686); each move saves the receiver before the record it leaves is saved
+        for x in sorted(told, key=lambda x: str(x["id"]) != rid):
             old_id = str(x["id"])
             old = held if old_id == rid else mine.get(old_id)
             if old is None:
@@ -1285,7 +1287,7 @@ class RemoteMixin:
                 new.suspended = dict(old.suspended)
                 log.warning("link from %s: %s took the name of suspended %s — the mark stands on it", host, rid, old_id)
             if x.get("mail"):
-                self._move_mail(old, new)
+                self._move_mail(old, new)  # saves `new` first
                 if old.seat and not new.seat_filled:  # a seat's, as the home's own create carries it (TD-2530)
                     new.seat_filled = [dict(e) for e in old.seat_filled]
             elif old is held:
