@@ -318,13 +318,14 @@ def on_login(call: Any, team: str, got: StageLaunch) -> dict[str, Any] | None:
     if got.launch.host:
         return on_set_node(call, got, key) if kind == "builtins" else on_node(call, team, got)
     if kind == "builtins":
-        shown = call("builtins_show", set=got.on_set or builtinstore.DEFAULT) or {}
+        # a pick's read of the logins (fresh=True, §4.2b *A launch's pick reads the logins*, TD-2734)
+        shown = call("builtins_show", set=got.on_set or builtinstore.DEFAULT, fresh=True) or {}
         if not shown.get("cut_over"):
             return {}
         rows, listed = shown.get("seats"), [str(lk) for lk in shown.get("order") or ()]
         where = f"built-in set {got.on_set or builtinstore.DEFAULT}"
     else:
-        shown = call("team_show", team=team, entries=False) or {}
+        shown = call("team_show", team=team, entries=False, fresh=True) or {}
         if not shown.get("switched"):
             return {}
         rows = (shown.get("flow") or {}).get("stages") if kind == "stages" else shown.get("audits")

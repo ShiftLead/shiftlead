@@ -375,7 +375,7 @@ def _start(world, monkeypatch, shown, got=None):
 def test_a_stage_starts_on_the_first_usable_login_of_the_teams_list_with_the_model_and_the_list(world, monkeypatch):
     made_, calls = _start(world, monkeypatch, _shown(_rows()))
     assert made_ == {"id": "new"}
-    assert calls[2] == ("team_show", {"team": "t", "entries": False})
+    assert calls[2] == ("team_show", {"team": "t", "entries": False, "fresh": True}), "a pick reads the logins afresh"
     create = calls[3][1]
     assert (create["login"], create["adapter"], create["profile"]) == ("claude-code:main", "claude-code", "")
     assert create["seat_model"] == "opus" and create["login_list"] == ORDER

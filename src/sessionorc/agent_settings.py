@@ -1286,12 +1286,20 @@ class SettingsMixin:
         got = await self._builtins_write(lambda doc: builtinstore.pick(doc, name, str(set or ""), version))
         return {"repo": name, "set": set, **got}
 
-    async def rpc_builtins_show(self, set: str = "", caller: Any = None) -> dict[str, Any]:  # noqa: A002
+    async def rpc_builtins_show(
+        self,
+        set: str = "",  # noqa: A002
+        fresh: bool = False,
+        caller: Any = None,
+    ) -> dict[str, Any]:
         """`ao builtins show [<set>]` and the page's read (§4.9d): the home's reading of the home's logins, no team's
         reserve added; the body is `shiftlead.team_show`. It carries the home's `tools` read, which the page's login
-        and model lists are built from, so a page opened at a node lists the home's."""
+        and model lists are built from, so a page opened at a node lists the home's. `fresh`, the home's launch on
+        this host (`stage_start.on_login`): the logins read as a pick reads them (`_tools_fresh`, §4.2b *A launch's
+        pick reads the logins*, TD-2734); without it the kept read."""
         doc = settings_mod.load()
-        read, gate = await self.rpc_tools(), await self.rpc_gate()
+        read = await (self._tools_fresh() if fresh else self.rpc_tools())
+        gate = await self.rpc_gate()
         now = datetime.now(UTC)
         rows = teamstore.login_rows(read, self._projected(gate["accounts"], doc, now), 0, now)
         try:
@@ -1373,7 +1381,7 @@ class SettingsMixin:
         (only unusable logins offer it, or a usable one's model table was not read: the caller waits, TD-2582) or as
         *no login offers <model>* (the caller cannot run it); the caller reads which from the words."""
         doc = settings_mod.load()
-        read, gate = await self.rpc_tools(), await self.rpc_gate()
+        read, gate = await self._tools_fresh(), await self.rpc_gate()  # a pick's read (§4.2b, TD-2734)
         now = datetime.now(UTC)
         extra = settings_mod.team_extra(doc, team) if team else 0
         rows = teamstore.login_rows(read, self._projected(gate["accounts"], doc, now), extra, now)
@@ -1387,13 +1395,18 @@ class SettingsMixin:
             raise RpcError(f"{teamstore.NO_LOGIN_USABLE} on {self.host} for {model}: {why} (design §4.9e)")
         raise RpcError(f"{teamstore.NO_LOGIN_OFFERS} {model} on {self.host} (design §4.9e)")
 
-    async def rpc_team_show(self, team: str = "", entries: bool = True, caller: Any = None) -> dict[str, Any]:
+    async def rpc_team_show(
+        self, team: str = "", entries: bool = True, fresh: bool = False, caller: Any = None
+    ) -> dict[str, Any]:
         """`ao team show <team>` (design §4.9d *Controls and verbs*, TD-2060): what the team page shows, read only. The
         logins are this host's `tools` read with the team's reserve added; the body is `shiftlead.team_show`.
-        `entries=False` leaves out the stage records, for `ao org`, which wants only *cannot run*."""
+        `entries=False` leaves out the stage records, for `ao org`, which wants only *cannot run*. `fresh`, the home's
+        launch on this host (`stage_start.on_login`): the logins read as a pick reads them (`_tools_fresh`, §4.2b *A
+        launch's pick reads the logins*, TD-2734); without it the kept read."""
         name = str(team or "")
         doc = settings_mod.load()
-        read, gate = await self.rpc_tools(), await self.rpc_gate()
+        read = await (self._tools_fresh() if fresh else self.rpc_tools())
+        gate = await self.rpc_gate()
         now = datetime.now(UTC)
         rows = teamstore.login_rows(
             read, self._projected(gate["accounts"], doc, now), settings_mod.team_extra(doc, name), now

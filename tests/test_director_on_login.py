@@ -50,7 +50,7 @@ def launched(hookstub, monkeypatch):
 @pytest.fixture
 def rows(agent, monkeypatch):
     held: dict[str, dict] = {}
-    monkeypatch.setattr(agent, "rpc_tools", AsyncMock(return_value={"tools": []}))
+    monkeypatch.setattr(agent, "_tools_fresh", AsyncMock(return_value={"tools": []}))
     monkeypatch.setattr(agent, "rpc_gate", AsyncMock(return_value={"accounts": {}}))
     monkeypatch.setattr(teamstore, "login_rows", lambda *a, **kw: held)
     return held

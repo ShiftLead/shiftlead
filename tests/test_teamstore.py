@@ -706,7 +706,7 @@ def test_a_nodes_pick_waits_on_a_usable_login_whose_model_table_was_not_read(age
     async def gate():
         return {"accounts": {}}
 
-    a.rpc_tools, a.rpc_gate, a.host, a._usage, a._usage_acct = tools, gate, "n", {}, {}
+    a._tools_fresh, a.rpc_gate, a.host, a._usage, a._usage_acct = tools, gate, "n", {}, {}
     with pytest.raises(RpcError, match=r"no login usable on .* for opus: claude-code:x: its models are not read"):
         asyncio.run(a._pick_here(["claude-code:x"], "opus"))
     account["models"] = {"families": ["sonnet"], "default": "sonnet"}
