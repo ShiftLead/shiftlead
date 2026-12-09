@@ -918,6 +918,13 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- endif %}
 {%- endmacro %}
 
+{#- a `limited` row's words (§4.2, §4.5a *Inbox row: state*, TD-2841): what the two controls do, where they are drawn -#}
+{% macro limited_words(e) -%}
+{%- if e.switchable and e.wait_until %}nothing in the session clears a cap (§4.2) — Switch profile… moves it to another account, Wait sets this row aside until the reset
+{%- elif e.switchable %}nothing in the session clears a cap (§4.2) — Switch profile… moves it to another account; no reset is known, so there is nothing to wait until
+{%- else %}nothing in the session clears a cap (§4.2), and it holds no conversation to move to another profile: answer it in the terminal{% endif %}
+{%- endmacro %}
+
 {% macro open_btn(e, label) -%}
 <a class="btn sm ghost" href="/focus/{{ e.sid }}" title="Focus on {{ e.name }}">{{ label }}</a>
 {%- endmacro %}
@@ -949,11 +956,11 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <button class="btn sm" data-act="deny" data-id="{{ e.sid }}" data-call="{{ e.call }}">Deny</button>
   <input class="denywhy" type="text" maxlength="200" data-id="{{ e.sid }}" data-call="{{ e.call }}" placeholder="why? (optional)" aria-label="reason for Deny, optional: the session reads it">
   {%- elif e.row == 'limited' %}
-  {#- §4.5a gives this row **Switch profile… / Wait**, which are the card's controls — and neither
-      is built on the card. Until they are, the row says what the cap is doing and opens the
-      session (§4.5a, 2026-09-19). -#}
-  <span class="st">nothing here clears a cap (§4.2) — Switch profile… / Wait are unbuilt on the card too</span>
+  {#- §4.5a *Inbox row: state*: the card's own two, **Switch profile…** and, where the record names its reset,
+      **Wait** (TD-2841), then Open — nothing in the session clears a cap (§4.2) -#}
+  <span class="st">{{ limited_words(e) }}</span>
   <span class="grow"></span>
+  {%- if e.switchable %}{% from "limited_acts.html" import limited_acts %}{{ limited_acts(e.sid, e.name, e.switch_hold, e.wait_until) }}{% endif %}
   {{ open_btn(e, 'Open') }}
   {%- elif e.row == 'restart' %}
   {#- §4.5a **Inbox row: restart** (§6 *Keeping a team running*, TD-103): what the tick could not
@@ -1044,7 +1051,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="st">waiting on your answer — through the hook channel, not the terminal (§4.2)</span>
   <span class="meta countdown" data-deadline="{{ e.deadline }}">{{ e.left or 'via hook' }}</span>
   {%- elif e.row == 'limited' %}
-  <span class="st">nothing here clears a cap (§4.2) — Switch profile… / Wait are unbuilt on the card too</span>
+  <span class="st">{{ limited_words(e) }}</span>
   {%- elif e.row == 'restart' %}
   <span class="st">{{ 'fills again after the hour' if e.lapses else 'the host agent will not restart it — yours now' }}</span>
   {%- elif e.row == 'idle_open' %}
@@ -1074,6 +1081,9 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if e.record_restartable %}<button class="btn sm" data-act="restart" data-id="{{ e.sid }}" title="{{ help_title('restart') }}">Restart</button>{% endif %}
   {%- elif e.row == 'held_mail' %}
   <button class="btn sm primary" data-act="mode" data-via="inbox" data-id="{{ e.sid }}" data-unattended="0" title="{{ help_title('held-mail') }}">Hand back</button>
+  {%- elif e.row == 'limited' and e.switchable %}
+  {#- the card's own two in slot 1 (§4.5a *Queue card: holder's state row*, TD-2841) -#}
+  {% from "limited_acts.html" import limited_acts %}{{ limited_acts(e.sid, e.name, e.switch_hold, e.wait_until) }}
   {%- elif e.row == 'unpushed' %}
   <button class="btn sm primary" data-act="reopen-push" data-id="{{ e.sid }}" data-confirm="Reopen {{ e.name }} under its own name and ask it to push? It resumes the conversation, attended, with one prompt this page wrote — push the branch, open or update the PR, then report the outcome.{% if e.member_hold %} {{ e.member_hold }}{% endif %}">Reopen and push</button>
   <button class="btn sm" data-act="resume" data-id="{{ e.sid }}"{% if e.resume_confirm %} data-confirm="{{ e.resume_confirm }}"{% endif %}>Resume</button>

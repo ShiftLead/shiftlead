@@ -410,6 +410,11 @@ def state_rows(
             # Reopen and push (§4.5a *Inbox row: restart*, *Inbox row: state*, TD-1494) — the view's, never a copy
             "resume_confirm": v.get("resume_confirm") or "",
             "member_hold": v.get("member_hold") or "",
+            # a `limited` row's **Switch profile…** and **Wait**, the card view's own (§4.5a *Inbox row: state*,
+            # TD-2841)
+            "switchable": bool(v.get("switchable")) if row == "limited" else False,
+            "switch_hold": v.get("switch_hold") or "" if row == "limited" else "",
+            "wait_until": v.get("wait_until") or "" if row == "limited" else "",
             # the card view's **routed around** line (§4.5a, §4.9b, TD-1443), which a holder's row on its Queue card
             # carries as the Sessions card does (TD-1468)
             "routed_to": v.get("routed_to") or "",

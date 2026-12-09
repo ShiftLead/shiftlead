@@ -134,6 +134,10 @@
       {# Deny's optional reason (§4.5a, TD-117): one line the session reads with the refusal #}
       <input class="denywhy" type="text" maxlength="200" data-id="{{ s.id }}" placeholder="why? (optional)" aria-label="reason for Deny, optional: the session reads it">
       {% if s.taken_over and needs %}{{ hand_back }}{% endif %}
+    {% elif next_act == 'switch' %}
+      {# §4.5a **Switch profile…** / **Wait** (§4.3 *The limit dialog*, TD-2841): a `limited` record's two — the
+         dialog of profiles, then the kill and the resume under the pick; Wait the limited row's snooze until the reset #}
+      {% from "limited_acts.html" import limited_acts %}{{ limited_acts(s.id, s.name, s.switch_hold, s.wait_until, 'next') }}
     {% elif next_act == 'forget' %}
       <button class="btn sm next" data-act="remove" data-verb="forgetting…" data-id="{{ s.id }}" title="{{ help_title('forget') }}">Forget</button>
     {% elif next_act == 'message' %}
