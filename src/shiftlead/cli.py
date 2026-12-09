@@ -5554,6 +5554,10 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
         print(warn, file=sys.stderr)
 
     def prose() -> None:
+        if got.get("repeat"):  # design §4.10 *A move outside a send saves the side the mail lands on first* (TD-2688)
+            where = got.get("id") or "person"
+            print(f"{got['msg']} already passed up → {where}: nothing was sent again")
+            return
         print(f"{got['msg']} passed up → {got.get('id') or 'person'}, recommending: {got['recommend']['text']}")
         for i, a in enumerate(got.get("answers") or [], 1):
             print(f"  {i}. {a}")

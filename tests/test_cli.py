@@ -2366,6 +2366,18 @@ def test_msg_pass_up_and_the_inbox_line_that_shows_it(subprocess_agent, tmp_path
         call_sync("kill", id=sid)
 
 
+def test_a_repeated_pass_up_says_it_was_already_passed_up(capsys, monkeypatch):
+    """TD-2688 (design §4.10 *A move outside a send saves the side the mail lands on first*): a retry that finds the
+    pass landed answers `repeat: true`, and the prose says so, as a folded send does; `--json` keeps the answer."""
+    got = {"id": "person", "msg": "m-1", "passed_up": "t", "recommend": {"text": "keep it"}, "repeat": True}
+    monkeypatch.setattr(cli, "call_sync", lambda method, **kw: dict(got))
+    up = ["msg", "--pass-up", "m-1", "--recommend", "keep it", "--question", "Keep it?"]
+    assert cli.main(up) == 0
+    assert capsys.readouterr().out == "m-1 already passed up → person: nothing was sent again\n"
+    assert cli.main(["--json", *up]) == 0
+    assert json.loads(capsys.readouterr().out)["repeat"] is True
+
+
 def test_a_pass_through_the_director_prints_both_recommendations(subprocess_agent, tmp_path, capsys, monkeypatch):
     """TD-661 (design §4.9b): with a director seat the techlead's pass goes to it, and the line says so; the
     director's pass reaches the person, whose `ao inbox` prints both recommendations, the director's first."""
