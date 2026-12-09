@@ -2,18 +2,19 @@
  "id": "TD-3010",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3010",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3010-seat-runs",
  "pr": 5492,
- "entered_at": "2026-12-09T00:01:29Z",
+ "entered_at": "2026-12-09T00:06:36Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "9a60fabafa40ee6a6b487982326a88396e5c4d31",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "9a60fabafa40ee6a6b487982326a88396e5c4d31",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T00:01:29Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at 9a60fab. Read against scratch.py (_test_runs, _listed_base, _listed_runs, _seats, seat_step, keep_alive, holders), agent_tick's hourly pass, diskbook.write and conftest._mark_run: the path lookup lists exactly what the sweep's _seats and _listed_base accept, _touch skips the copies link so a seat's count is its pool's alone, and seat_step/seats_over/seat_note can carry share and pool as TD-3019 says. Both builds meet TD-3010's Done when. 5 non-blocking findings; 1-3 are first-read's, confirmed and still at the head. 1. TD-3018 step 3 contradicts itself for existing subprocess tests. It says only the 'outside' case moves, yet its assert rule and Done when ('none writes a real seat's run list') cannot hold for: test_run_release (inherits SHIFTLEAD_SCRATCH, --basetemp under tmp_path, so today its failed run leaves a file in the real seat's list), test_agent_child_owner's SIGKILLed run, test_suite_slots's hand-run suite, and, newly under the ancestor rule, test_run_lock (SHIFTLEAD_SCRATCH is tmp_path/scratch, base temps tmp_path/bt-<who> beside it, so the lookup climbs to the real seat). Passing runs write then remove the file, which an after-the-run assert cannot see. Name these tests and move their base temps under 'bare'. 2. \u00a74.6 part 2 says nothing removes a base temp made before the rule with no list file. Untrue for one directly under the seat ($SHIFTLEAD_SCRATCH/bt): _test_runs reads its mark and both passes take it. Only deeper ones stay; the synopsis's 'leftovers made before this change' needs the same limit. 3. For what escapes under a seat the design leans on the seat's note, whose text (seat_note) ends 'test runs go by themselves within two hours': untrue for an unlisted deeper base temp or another repo's --basetemp. TD-3019 step 4 could reword it. 4. 'Outside every seat ... nothing covers them, no sweep and no note', and the working-files bullet's 'outside the pool and every sweep', overstate. The pool is scratch_root itself (/tmp by default, \u00a74.6 'The pool is seat_root where set, else scratch_root'), so /tmp/pytest-of-<user>/ and a bare /tmp base temp lie in the pool and use its inodes; when it turns low, holders() counts each top-level entry and the person's 'temporary space low' row names it. And a default base temp in /tmp/pytest-of-<user>/ is kept to one run by pytest's retention, its dead siblings swept by the next such run (conftest.sweep_dead_pytest_runs). True is: no seat counts them and no seat is told. The synopsis's 'Covered by nothing at all, no cleanup and no warning' carries the same overstatement to the person. 5. The synopsis's heading is not the entry's title (docs/synopses/README.md: '# TD-<n>: <the entry's title>'): it reads '...without the seat's environment, and a seat filling temporary space' where the entry has '...is never cleaned up, and a seat filling most of temporary space is not told'. test_synopses does not compare it.",
+   "by": "ao-shiftlead-second-read-td-3010",
+   "to": "fact-check",
+   "head": "9a60fabafa40ee6a6b487982326a88396e5c4d31",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3010",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T00:03:48Z",
+    "ended": "2026-12-09T00:06:36Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1411191,
+      "cache_write": 106082,
+      "input": 30,
+      "output": 12013,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0754
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T00:06:36Z"
   }
  ],
  "intent": null,
