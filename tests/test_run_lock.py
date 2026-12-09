@@ -226,7 +226,7 @@ def test_hold():
 """
 
 
-def test_two_runs_of_one_session_go_one_after_the_other_the_second_saying_why(tmp_path):
+def test_two_runs_of_one_session_go_one_after_the_other_the_second_saying_why(tmp_path, bare):
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     work = tmp_path / "w"
@@ -245,7 +245,7 @@ def test_two_runs_of_one_session_go_one_after_the_other_the_second_saying_why(tm
         log = tmp_path / f"{who}.log"
         procs[who] = subprocess.Popen(
             [sys.executable, "-m", "pytest", "-q", "-p", "conftest", "-p", "no:cacheprovider", "-c", os.devnull]
-            + ["--rootdir", str(work), f"--basetemp={tmp_path / f'bt-{who}'}", str(work / "test_hold.py")],
+            + ["--rootdir", str(work), f"--basetemp={bare / f'bt-{who}'}", str(work / "test_hold.py")],
             cwd=work,
             env={**env, "RUN_LOCK_TEST_WHO": who},
             stdout=log.open("w"),
@@ -270,6 +270,7 @@ def test_two_runs_of_one_session_go_one_after_the_other_the_second_saying_why(tm
         assert procs["b"].wait(timeout=60) == 0, log_b.read_text()
         assert float((tmp_path / "started-b").read_text()) > released
         assert "waiting for this session's other test run" not in log_a.read_text()
+        conftest.assert_unlisted_in_real_seat(bare / "bt-a", bare / "bt-b")
     finally:
         for p in procs.values():
             if p.poll() is None:

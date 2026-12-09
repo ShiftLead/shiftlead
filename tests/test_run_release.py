@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import make_git_template
+from conftest import assert_unlisted_in_real_seat, make_git_template
 
 HERE = Path(__file__).parent
 PASSES = "def test_ok(tmp_path):\n    (tmp_path / 'f').write_text('x')\n"
@@ -34,8 +34,8 @@ def _run(tmp_path: Path, body: str, *args: str) -> subprocess.CompletedProcess:
 
 
 @pytest.mark.parametrize("xdist", [(), ("-n", "2")], ids=["alone", "xdist"])
-def test_a_passing_run_leaves_no_base_temp_and_a_concurrent_runs_tree_stands(tmp_path, xdist):
-    base = tmp_path / "b"
+def test_a_passing_run_leaves_no_base_temp_and_a_concurrent_runs_tree_stands(tmp_path, bare, xdist):
+    base = bare / "b"  # in no seat: under `tmp_path` a session's seat would list it (TD-3018)
     other = tmp_path / "pytest-other"
     other.mkdir()
     (other / ".lock").write_text(str(os.getpid()))
@@ -43,14 +43,16 @@ def test_a_passing_run_leaves_no_base_temp_and_a_concurrent_runs_tree_stands(tmp
     assert r.returncode == 0, r.stdout + r.stderr
     assert not base.exists()
     assert (other / ".lock").exists()
+    assert_unlisted_in_real_seat(base)
 
 
 @pytest.mark.parametrize("xdist", [(), ("-n", "2")], ids=["alone", "xdist"])
-def test_a_failed_run_keeps_its_tree(tmp_path, xdist):
-    base = tmp_path / "b"
+def test_a_failed_run_keeps_its_tree(tmp_path, bare, xdist):
+    base = bare / "b"
     r = _run(tmp_path, FAILS, f"--basetemp={base}", *xdist)
     assert r.returncode == 1, r.stdout + r.stderr
     assert list(base.rglob("f"))
+    assert_unlisted_in_real_seat(base)
 
 
 def test_a_numbered_run_is_released_and_its_current_link_with_it(tmp_path, monkeypatch):

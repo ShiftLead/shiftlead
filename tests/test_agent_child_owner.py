@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from conftest import HERE, kill_private_server, scratch_dir, wait_for_sync
+from conftest import HERE, assert_unlisted_in_real_seat, kill_private_server, wait_for_sync
 
 from sessionorc.tmux import Tmux
 
@@ -31,7 +31,7 @@ def _running(pid: int) -> bool:
     return stat.rpartition(")")[2].split()[0] != "Z"
 
 
-def test_a_sigkilled_run_s_child_ends_and_a_concurrent_run_s_stays_up(subprocess_agent, tmp_path):
+def test_a_sigkilled_run_s_child_ends_and_a_concurrent_run_s_stays_up(subprocess_agent, tmp_path, bare):
     (tmp_path / "test_holder.py").write_text(HOLDER)
     out = tmp_path / "holder.out"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "AO_TEST_OWNER"))}
@@ -40,7 +40,7 @@ def test_a_sigkilled_run_s_child_ends_and_a_concurrent_run_s_stays_up(subprocess
     log = tmp_path / "holder.log"
     run = subprocess.Popen(
         [sys.executable, "-m", "pytest", "-p", "conftest", "-p", "no:cacheprovider", "-o", "addopts=", "-q"]
-        + ["--rootdir", str(tmp_path), f"--basetemp={scratch_dir('o') / 't'}", str(tmp_path / "test_holder.py")],
+        + ["--rootdir", str(tmp_path), f"--basetemp={bare / 't'}", str(tmp_path / "test_holder.py")],
         cwd=tmp_path,
         env=env,
         stdout=log.open("w"),
@@ -58,6 +58,7 @@ def test_a_sigkilled_run_s_child_ends_and_a_concurrent_run_s_stays_up(subprocess
         run.wait(timeout=5)
         assert wait_for_sync(lambda: not _running(pid), timeout=10.0), "the killed run's child is still running"
         assert subprocess_agent.proc.poll() is None, "a concurrent run's child was stopped too"
+        assert_unlisted_in_real_seat(bare / "t")
     finally:
         if run.poll() is None:
             run.kill()
