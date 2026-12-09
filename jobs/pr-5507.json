@@ -5,55 +5,17 @@
  "object": "5507",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": null,
- "branch": "lift/TD-2576/until-2026-12-09",
- "pr": 5507,
- "entered_at": "2026-12-09T00:20:02Z",
- "counts": {
-  "build:work-pushed": 1,
-  "review:changes-wanted": 1
- },
- "moves": 2,
+ "stage": null,
+ "holder": "ao-shiftlead-job-pr-5507",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-09T00:04:28.169978+00:00",
+ "counts": {},
+ "moves": 0,
  "offers": 1,
  "waits": null,
  "person_line": null,
- "verdicts": {
-  "review": {
-   "head": "48da0ea10c399fcf644448fc7b59e5bcbcaf4072",
-   "stage": "review",
-   "outcome": "changes-wanted"
-  }
- },
- "history": [
-  {
-   "from": "build",
-   "outcome": "work-pushed",
-   "reason": "",
-   "by": "ao-shiftlead-job-pr-5507",
-   "to": "review",
-   "head": "48da0ea10c399fcf644448fc7b59e5bcbcaf4072",
-   "at": "2026-12-09T00:18:55Z"
-  },
-  {
-   "from": "review",
-   "outcome": "changes-wanted",
-   "reason": "Read at 48da0ea10 against origin/main 49e340e8f. Close this PR unmerged; do not resolve the conflict and merge it. The lift was right when opened (the until 2026-12-09 UTC day had come), but #5510 has since resolved TD-2576 and moved it to docs/ledger/archive/TD-2576.md, so the PR now conflicts there (git merge-tree: content conflict). Design \u00a74.4 'A PR the gate sweep opens is the team's at once': a lift whose entry on main is archived is closed unmerged with a comment saying what changed (here: archived Resolved by #5510), and the lift is not re-run. The archived file still has the Blocked by line; that does not make this lift owed. The earlier SHIP comment on this head predates #5510.",
-   "by": "ao-shiftlead-review-job-pr-5507",
-   "to": "build",
-   "head": "48da0ea10c399fcf644448fc7b59e5bcbcaf4072",
-   "at": "2026-12-09T00:20:02Z"
-  },
-  {
-   "from": "build",
-   "outcome": "closed-unmerged",
-   "reason": "TD-2576 is archived on main (resolved by #5510), so the lift has no gate left to lift",
-   "by": "ao-shiftlead-job-pr-5507",
-   "to": "closed",
-   "head": "48da0ea10c399fcf644448fc7b59e5bcbcaf4072",
-   "at": "2026-12-09T00:21:25Z"
-  }
- ],
- "closed_at": "2026-12-09T00:21:25Z",
- "closed_holder": "ao-shiftlead-job-pr-5507"
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
 }
