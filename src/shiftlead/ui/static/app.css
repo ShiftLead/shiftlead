@@ -1673,28 +1673,16 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 @media (max-width: 720px) {
   .setarea { display: block; padding: 0; }
 }
-.teampage .setrow { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 12px; align-items: start; }
-.teampage .setrow > .setlabel { grid-column: 1; grid-row: 1 / span 2; padding-top: 7px; }
-.teampage .setrow > :not(.setlabel) { grid-column: 2; min-width: 0; }
-.teampage .setrow > .setin { width: min(100%, 260px); }
-.teampage .setrow > .setpicks { display: flex; flex-flow: row wrap; justify-content: flex-start; justify-self: stretch; width: 100%; align-items: center; gap: 6px 14px; text-align: left; }
-.teampage .setpicks .setin { width: auto; max-width: 100%; }
-@media (max-width: 720px) {
-  .teampage .setrow { grid-template-columns: minmax(0, 1fr); }
-  .teampage .setrow > .setlabel, .teampage .setrow > :not(.setlabel) { grid-column: 1; grid-row: auto; }
-}
 .teampage .input[hidden] { display: none; }
 
 /* The Built-in seats page (§4.5a *Built-in seats page*, TD-2066): a seat or repo a row of name, pick and words */
 .teampage form[hidden] { display: none; }
-.bseats { display: flex; flex-direction: column; margin-bottom: 14px; }
-.baddrow .input { width: auto; flex: 1 1 200px; min-width: 0; }
-.bseat { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.bseats { display: flex; flex-direction: column; }
+.bseat { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; align-items: start; padding: 10px 14px; border-top: 1px solid var(--line); }
 .bseat:first-child { border-top: 0; }
-.bpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.bpick .input { width: auto; }
+.bseat > b { padding-top: 3px; }
+.bpick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .bpick .bnode { flex-basis: 100%; }
-@media (max-width: 640px) { .bseat { grid-template-columns: minmax(0, 1fr); } }
 
 /* The Briefs page (§4.5a *Briefs page*, TD-2055) */
 .inboxpage.briefspage { max-width: 880px; display: flex; flex-direction: column; gap: 12px; }
@@ -1871,8 +1859,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 }
 
 /* a switched team's page (§4.9d *The page*, TD-2060) */
-.teampage .teammap { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; min-width: 0; }
-.teampage .teamlinehead { margin-bottom: 4px; }
+.teampage .teammap { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px; min-width: 0; }
+.teampage .teamlinehead { margin-bottom: 6px; font-weight: 600; color: var(--fg); }
 .teampage .teamstops { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
 .teampage .teamstop { border: 1px solid var(--line); border-top: 3px solid var(--stop, var(--line)); border-radius: 6px; padding: 6px 8px; min-width: 0; max-width: 100%; }
 .teampage .teamstop { --stop: var(--k); }
@@ -1883,19 +1871,14 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .teampage .teampills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .teampage .teampill { border: 1px solid var(--stop, var(--line)); background: var(--line); border-radius: 999px; padding: 1px 8px; font-size: var(--t-small); text-decoration: none; color: inherit; }
 .teampage .teampill.dashed { background: transparent; border: 1px dashed var(--stop, currentColor); }
-.teampage .teambeside { margin-top: 8px; }
 .teampage .teamswitch { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 8px 10px; }
 .teampage .teamswitchlist { margin: 6px 0; padding-left: 18px; }
 .teampage .teamswitchrow.case-to-person, .teampage .teamswitchrow.case-re-enters { color: var(--warn-fg); }
 .teampage .teamnum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0; min-width: 0; }
-.teampage .teamlimit { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; }
-.teampage .teamlogins { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.teampage .teamlogin { border: 1px solid var(--line); border-radius: 6px; padding: 8px; min-width: 0; }
-.teampage .teamthen { padding-left: 12px; }
 .teampage .teamusable { color: var(--ok, #1f8a4c); font-weight: 600; }
 .teampage .teampassed { color: var(--strong); font-weight: 600; }
 .teampage .teamspends { color: var(--muted); font-size: var(--t-small); border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; }
-.teampage .teamgauge { margin-top: 6px; }
+.teampage .teamgauge { margin-top: 4px; }
 .teampage .gauge { position: relative; height: 10px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); overflow: hidden; }
 .teampage .gauge .used { position: absolute; left: 0; top: 0; bottom: 0; background: var(--link); }
 .teampage .gauge .keep { position: absolute; right: 0; top: 0; bottom: 0; border-left: 2px solid var(--muted); background: repeating-linear-gradient(-45deg, var(--muted) 0 2px, transparent 2px 7px); }
@@ -1982,4 +1965,76 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setarea .teamtab, .setarea .setrail a { display: inline-flex; align-items: center; }
   .setarea .page a:not(.btn):not(.teamtab) { padding-block: 10px; }
   .setarea input[type="checkbox"] { margin-block: 11px; }
+}
+
+/* ---- design §4.5 screen 16 *A team and the built-in seats* (TD-2894, built by TD-2902) ----
+   28 px between bands (the page's gap and a section's margin), 10 px inside one. The route map is one card: its lines,
+   *Beside the path* as rows, *Whole team* the tinted footer. The logins are one card: a row per login on one grid, *if
+   not usable, then* on the rule between rows, **Add a login** the footer with *Tools* at its right. */
+.teampage .teampick { field-sizing: content; min-width: 8em; }  /* one line, as wide as the name it shows */
+.teampage .teampickrow { align-items: center; }
+.teampage .teamlink { color: var(--link); }
+.teampage .teamcard { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.teampage .teambeside { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.teampage .teambeside .teamlinehead { margin-bottom: 0; }
+.teampage .teambrow { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, max-content); gap: 2px 16px; align-items: baseline; }
+.teampage .teambname { font-weight: 500; }
+.teampage .teambon { text-align: right; }
+.teampage .teambrow .teamwarn, .teampage .teambrow .teambon:has(.teamwarn) { text-align: left; }
+.teampage .teambrow .teambon:has(.teamwarn) { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 2px; }
+.teampage .teamwarn { color: var(--warn-fg); font-size: var(--t-small); }
+.teampage .teamwhole { border-top: 1px solid var(--line); background: var(--line2); padding: 8px 14px; gap: 6px 10px; }
+.teampage .teamwhole .teambname { min-width: 190px; font-weight: 600; }
+.teampage .teamwhole .teamheld { flex-basis: 100%; }
+.teampage .teamgone { padding: 0; }
+.teampage .teamlogins { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.teampage .teamlogin { display: grid; grid-template-columns: 2em minmax(0, 1fr) minmax(0, 1.3fr) max-content; gap: 4px 16px; align-items: start; padding: 10px 14px; min-width: 0; }
+.teampage .teamlnum { color: var(--muted); padding-top: 1px; }
+.teampage .teamlmodels { font-size: var(--t-mono-s); }
+.teampage .teamlstate { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.teampage .teamlmoves { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.teampage .teamlmoves .btn { border: 0; border-radius: 0; }
+.teampage .teamlmoves .btn + .btn { border-left: 1px solid var(--line); }
+/* *if not usable, then*: small print sitting on the rule between two rows */
+.teampage .teamthen { position: relative; height: 1px; background: var(--line); margin: 0; font-size: var(--t-small); color: var(--muted); }
+.teampage .teamthen > span { position: absolute; left: calc(14px + 2em + 16px); top: 50%; transform: translateY(-50%); background: var(--card); padding: 0 6px; line-height: 1.2; }
+.teampage .teamthen + .teamlogin { padding-top: 14px; }
+.teampage .teamcardfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--line2); }
+.teampage .teamlogins:empty + .teamcardfoot { border-top: 0; }
+.teampage .teamcardfoot .teamtools { margin-left: auto; }
+.teampage .baddor { display: inline-flex; align-items: center; gap: 6px; }
+/* When it runs: settings rows, hairlines between them */
+.teampage form.setcard > .setrow + .setrow, .teampage form.setcard > .setrow + .setsaid:not(:empty) { border-top: 1px solid var(--line); padding-top: 10px; }
+/* Built-in seats' repos: a grid of *repo [pick]* cells, three across */
+.brepos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.brepo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--line); min-width: 0; }
+.brepo:nth-child(-n+3) { border-top: 0; }
+.brepo:not(:nth-child(3n+1)) { border-left: 1px solid var(--line); }
+.brepo > b { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .teampage .teamstop { flex: 0 1 calc(50% - 3px); }  /* the route map's stops wrap two to a row */
+  .teampage .teambrow { grid-template-columns: minmax(0, 1fr); }
+  .teampage .teambon { text-align: left; }
+  .teampage .teambrow .teambon:has(.teamwarn) { grid-column: auto; }
+  .teampage .teamwhole .teambname { min-width: 0; flex-basis: 100%; }
+  /* a login's row stacks its columns, ▲ ▼ × at the bottom right */
+  .teampage .teamlogin { grid-template-columns: 1.5em minmax(0, 1fr); gap: 6px 8px; }
+  .teampage .teamlstate { grid-column: 2; }
+  .teampage .teamlmoves { grid-column: 1 / -1; justify-self: end; }
+  .teampage .teamthen > span { left: 14px; }
+  .teampage .teamcardfoot .teamtools { margin-left: 0; }
+  .teampage .baddor { flex-wrap: wrap; }
+  .bseat { grid-template-columns: minmax(0, 1fr); }  /* a seat's row stacks */
+  .brepos { grid-template-columns: minmax(0, 1fr); }  /* the repos grid is one column */
+  .brepo:nth-child(-n+3) { border-top: 1px solid var(--line); }
+  .brepo:first-child { border-top: 0; }
+  .brepo:not(:nth-child(3n+1)) { border-left: 0; }
+}
+.teampage form.setcard > .setrow, .teampage form.setcard > .setrow.setschedule { grid-template-columns: 160px minmax(0, 1.5fr) minmax(0, 1fr); }
+.teampage form.setcard .setpicks { align-items: flex-start; }
+.teampage form.setcard > .setrow > .setin { justify-self: start; }
+/* a field the page hides stays hidden: the compact field's display above would draw it */
+.setarea .page :is(input.input, select.input, input.setin, select.setin)[hidden]:not([type="checkbox"]):not([type="radio"]) { display: none; }
+@media (max-width: 720px) {
+  .teampage form.setcard > .setrow, .teampage form.setcard > .setrow.setschedule { grid-template-columns: minmax(0, 1fr); }
 }
