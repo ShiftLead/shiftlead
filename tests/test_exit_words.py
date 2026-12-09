@@ -266,6 +266,22 @@ def test_every_why_the_tick_closes_with_has_its_words():
 
 
 @pytest.mark.unit
+def test_every_tick_why_has_its_words_in_the_design():
+    """TD-2612, §4.5 the card's ending: the design's list of *closed by the tick · <why>* words is the
+    tick's closes, every one with its words, so each value of `ending.TICK_WHY` is in that list, italic."""
+    import pathlib
+
+    from shiftlead.ending import TICK_WHY
+
+    design = pathlib.Path(__file__).resolve().parents[1] / "docs" / "design" / "4.5-ui.md"
+    text = " ".join(design.read_text().split())
+    start = text.index("*closed by the tick · <why>* for the home's")
+    listing = text[start : text.index("the tick's closes, every one with its words", start)]
+    missing = sorted(w for w in TICK_WHY.values() if f"*{w}*" not in listing)
+    assert not missing, f"tick words §4.5 does not list: {missing}"
+
+
+@pytest.mark.unit
 def test_a_signal_ending_reads_killed_and_how(monkeypatch, capsys):
     """§4.5 row 5 (b), §4.2 *A session the machine ended* (TD-2818): *killed · out of memory* where the kernel's
     line matched, *killed · SIGKILL* by the signal's name, *killed · signal n* for a number with no name; *· after
