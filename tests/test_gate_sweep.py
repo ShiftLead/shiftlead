@@ -209,6 +209,37 @@ def test_a_second_sweep_writes_nothing_twice(repo):
     ]
 
 
+GO_CLOSED = (
+    "- [x] decide 2026-11-01 (session n/a) — Should it go? Context: TD-8 decision (paul). Due: 2026-11-09. "
+    "Answers: Go | Not yet. Decided: Go (by paul) (2026-11-03). Closed: 2026-11-03 — lifted.\n"
+)
+
+
+def test_a_go_closed_while_its_gate_still_stands_gets_one_act_item_not_a_new_question(repo):
+    """TD-1459 (TD-1425's gap, ledgerboard v2.7's `unlifted`): the person's Go on TD-8 was closed as lifted by hand
+    (as Paul's Go on TD-1392 was, #2955) while `decision (paul)` still stands on it. Neither `covers()` nor the
+    re-ask window holds a lifting answer, so the sweep once asked *Go | Not yet* again; now its board PR files
+    one act item, *answered with a lift but still stands: lift it*, and no new question."""
+    root, _ = repo
+    write_board(root, BOARD, GO_CLOSED)
+    _commit_push(root, "Paul's Go on TD-8, closed before its lift")
+    got, why = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
+    assert why is None, why
+    [item] = _filed(got, "TD-8")
+    assert item["kind"] == "act" and item["context"] == "TD-8 decision (paul) lift", item
+    assert item["text"] == (
+        "decision (paul) on TD-8 was answered with a lift on 2026-11-03 but still stands on TD-8: lift it."
+    )
+    assert "board: opened https://github.com/o/r/pull/2" in got["applied"]
+    bare, branch = str(root.parent / "r-origin.git"), f"sweep/{UTC.isoformat()}"
+    names = _git("--git-dir", bare, "ls-tree", "-r", "--name-only", branch, "--", "docs/user_attention").split()
+    opened = [_git("--git-dir", bare, "show", f"{branch}:{n}") for n in names if "/archive/" not in n]
+    td8 = [t for t in opened if "TD-8 decision (paul)" in t]
+    assert len(td8) == 1 and "**Kind:** act" in td8[0] and "**Context:** TD-8 decision (paul) lift" in td8[0], td8
+    again, _ = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
+    assert again["applied"][-1].startswith("board: an earlier sweep PR #2 is open"), "a second sweep files it once"
+
+
 def test_a_lift_whose_pr_was_closed_is_never_reopened_and_asked_about(repo, tmp_path):
     root, _ = repo
     gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
