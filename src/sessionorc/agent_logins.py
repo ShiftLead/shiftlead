@@ -186,14 +186,7 @@ class LoginsMixin:
                 matches=matches,
                 families=offered.get,
             )
-            if left not in logins.live_keys(d):  # its last login gone: its reserve goes with it (*A login changes
-                acct = logins.account_of(lk, e)  # account*)
-                under = {
-                    str(oe.get("billing") or "subscription")
-                    for o, oe in d["logins"].items()
-                    if logins.account_of(o, oe) == acct
-                }
-                emptied.update(src=left, dst=acct, metered=None if len(under) > 1 else under == {"metered"})
+            emptied.update(logins.emptied(d, lk, left) or {})  # its last login gone: its reserve goes with it
             return words
 
         out = await self._login_write(edit)
@@ -222,6 +215,23 @@ class LoginsMixin:
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
         return said
+
+    def _read_joins_moved(self, emptied: list[dict[str, Any]]) -> None:
+        """The reserve moves a `tools` read's joins owe (§4.2b *A login changes account*, TD-2692): the read's thread
+        wrote each join and handed back the accounts it emptied (`tools.read`'s `emptied`), and the move is made here,
+        on the loop, as a verb's join makes it — the home's alone. Each move's words are logged; a failed one is
+        logged and the reserve stays where it was."""
+        for e in emptied:
+            if self.mode != "home":
+                continue
+            try:
+                said = self._move_reserve(**{k: e[k] for k in ("src", "dst", "metered")})
+            except Exception:  # noqa: BLE001 — a read's pass is never failed by the move it owes
+                log.exception("a tools read's join could not move %s's reserve to %s", e["src"], e["dst"])
+                continue
+            if said:
+                log.info("%s joined %s on a tools read: %s", e.get("login"), e["dst"], "; ".join(said))
+        emptied.clear()
 
     async def _after_reserve_move(self, before: dict[str, Any], doc: dict[str, Any]) -> None:
         await self._push_settings()

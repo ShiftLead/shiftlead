@@ -65,7 +65,7 @@ def logins(agent, monkeypatch):
     pass that reads it again (`passes` counts them; `fail` makes the next fail; `hold` keeps a pass in flight)."""
     st = SimpleNamespace(states={}, passes=0, fail=False, hold=None)
 
-    def repoll(kept, salt, home=None, memory=None):
+    def repoll(kept, salt, home=None, memory=None, emptied=None):
         st.passes += 1
         if st.hold is not None:
             st.hold.wait(5)
