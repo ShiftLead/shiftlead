@@ -776,6 +776,21 @@ async def test_the_view_carries_held_seat_for_a_tech_lead_and_forget_at_alone_fo
     assert "forget_at" not in home._view(fresh), "a record the pass has not read carries neither"
 
 
+async def test_a_nodes_ended_record_carries_forget_at_and_held_on_its_view_under_its_address(home) -> None:
+    # §4.4 *What the card says* (TD-3068): the node door of `_view` reads the pass under `id@host`, not the bare id.
+    cut_over(home)
+    end = NOW - timedelta(hours=1)
+    w = node_record(home, at=end, git={"dirty": 0, "unpushed": 1}, git_end={"end": iso(end), "how": "read"})
+    home.links["node"] = {"up": True}
+    home._link_muxes["node"] = object()
+    await forget(home)
+    seen = home._forget_seen["ao-w@node"]
+    assert seen["held"] == "work" and seen["forget_at"] and "ao-w" not in home._forget_seen
+    v = home._view(w)
+    assert v["id"] == "ao-w@node"
+    assert v["forget_at"] == seen["forget_at"] and v["held"] == "work"
+
+
 @pytest.mark.parametrize("bad", [4, 1441, "30", True])
 async def test_set_settings_refuses_a_keep_out_of_bounds(home, bad) -> None:
     async with LocalClient() as person:
