@@ -1,12 +1,7 @@
 {
- "base": "0786d8449646c82ec8e465ec55ef187ad89a31b3",
- "ended": {
-  "at": "2026-12-09T09:46:20Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "nothing-found",
-  "reason": "Read the 10 PRs after 625ec5bc8023 (TD-2820, TD-3025, TD-3026 with design 4.2/4.4/4.5/4.5a/4.10/5 and their history; the UI-only PRs; archived Resolved lines): every named test, function and path exists, the not-built markers were all flipped, doc-bound help tests pass. TD-3062 (earlier finding) is already filed."
- },
- "holder": null,
+ "base": "9e55cc8215c3aeffa7c10f9f4a47dfc9caca121b",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
- "started_at": "2026-12-09T09:43:43Z"
+ "started_at": "2026-12-09T12:58:08Z"
 }
