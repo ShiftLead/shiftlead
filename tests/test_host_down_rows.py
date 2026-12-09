@@ -180,3 +180,74 @@ def test_the_pages_redraw_matches_the_servers_rows(home):
     assert got["rows"] == common.host_down_rows(views, NOW)
     assert '<div class="warn" data-host="vps">⚠ <b>vps</b> unreachable — not connected' in got["html"]
     assert "Retry" not in got["html"]
+
+
+# The page's own redraw (TD-3030): `layout` redraws `#hostdown` from the cards beside `syncTeams()`, so an open
+# Sessions page adds the row for a host that stops answering and drops the row of one that answers again, with
+# no reload. Run under node over the fake DOM of test_ui_org_plus.py, through `AO.orgLayout` (the page's
+# `layout`) and a `gone` delta on the stream (`AO.orgGroupsEvent`, which ends in `layout`); the ids carry no
+# `@`, which the fake DOM's selectors do not read.
+LAYOUT_TAIL = r"""
+const inner = Object.getOwnPropertyDescriptor(El.prototype, "innerHTML");
+Object.defineProperty(El.prototype, "innerHTML", {
+  set(h) { this._html = String(h); inner.set.call(this, h); }, get() { return this._html || ""; } });
+const filter = body.appendChild(new El("input", { id: "filter" })); filter.value = "";
+["count", "empty", "badges"].forEach((id) => body.appendChild(new El("div", { id })));
+const hostdown = body.appendChild(new El("div", { id: "hostdown" }));
+const groups = body.appendChild(new El("div", { id: "groups" }));
+const grid = groups.appendChild(new El("section", { class: "tgroup", "data-team": "", "data-key": "strip" }))
+  .appendChild(new El("div", { class: "grid" }));
+const card = (id) => grid.appendChild(Object.assign(new El("div", { id: `card-${id}`, class: "card sc",
+  "data-id": id, "data-name": id, "data-rank": 5, "data-state": "working", "data-team": "" }), { textContent: id }));
+const down = (c, host, live) => Object.assign(c.dataset, { downHost: host, downSince: process.argv[3],
+  downWhy: "no frame for 45 s", state: "unreachable" }, live ? { downLive: "1" } : {});
+const up = (c) => { ["downHost", "downSince", "downWhy", "downLive"].forEach((k) => delete c.dataset[k]);
+  c.dataset.state = "working"; };
+const a = card("a-laptop"), b = card("b-vps");
+const rows = () => ({ hosts: hostdown.children.map((r) => r.dataset.host), html: hostdown.innerHTML,
+  hidden: hostdown.hidden });
+const out = {};
+AO.orgLayout(); out.none = rows();
+down(a, "laptop", true); AO.orgLayout(); out.laptop = rows();
+down(b, "vps", false); AO.orgLayout(); out.both = rows();
+up(a); AO.orgLayout(); out.back = rows();
+AO.orgGroupsEvent({ event: "gone", id: "b-vps" }, ""); out.gone = rows();
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.mark.unit
+def test_an_open_page_adds_and_drops_a_hosts_row_as_its_cards_change(tmp_path):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the redraw is JavaScript, and nothing else runs it")
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("plus_probe", Path(__file__).with_name("test_ui_org_plus.py"))
+    plus = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(plus)
+    head = plus.PROBE[: plus.PROBE.index("// the page: the filter box")]  # the fake DOM, shared
+    probe = tmp_path / "hostdown_layout_probe.js"
+    probe.write_text(head + LAYOUT_TAIL)
+    out = subprocess.run(
+        [node, str(probe), str(UI / "static" / "app.js"), TODAY],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env={"TZ": "UTC", "PATH": "/usr/bin:/bin"},
+    )
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    assert got["none"]["hosts"] == [] and got["none"]["html"] == ""
+    # a host that stops answering gains its row at the next layout, its live record counted
+    hm = NOW.strftime("%H:%M")
+    assert got["laptop"]["hosts"] == ["laptop"]
+    assert got["laptop"]["html"] == (
+        '<div class="warn" data-host="laptop">⚠ <b>laptop</b>'
+        f" unreachable since {hm} — no frame for 45 s · 1 session</div>"
+    )
+    assert got["laptop"]["hidden"] is False
+    assert got["both"]["hosts"] == ["laptop", "vps"]
+    # a host that answers again loses its row; a delta that takes the last down card leaves the box empty
+    assert got["back"]["hosts"] == ["vps"] and "laptop" not in got["back"]["html"]
+    assert got["gone"]["hosts"] == [] and got["gone"]["html"] == ""
