@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2734",
+ "holder": null,
  "branch": "build-td-2734",
  "pr": 5691,
  "entered_at": "2026-12-09T18:06:36Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "8f507218eda28f0f88e8e47317dbd5eb01d3e5d3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8f507218eda28f0f88e8e47317dbd5eb01d3e5d3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:06:36Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 8f507218e (precheck green on it). The build does what TD-2734 and \u00a74.2b *A launch's pick reads the logins* say: _tools_fresh takes the lock, re-checks the age inside it, makes one tools.repoll pass past LOGINS_FRESH, keeps it through _tools_keep (which sets the time, for a poll's pass and a full read alike), a failed pass leaves the kept read and sets the time, logged once on its own flag; an overtaken pass and a failing full read set none. The seat fill, _pick_here, the move pass (swapped in place after its early returns) and team_show/builtins_show with fresh read through it; stage_start passes fresh only for a launch on this host. The read-only callers (_team_rows, the team-set check, the login verbs) keep rpc_tools. No design change is owed: \u00a74.2b, \u00a76 and \u00a74.9e already say it and carry no not-built mark; no control, no UI path, no sessionorc import of shiftlead. One finding, not blocking: Done when's first two tests name a login's folder changing so credentials_ok reads otherwise, and tests/test_logins_fresh.py stands tools.repoll in with a table instead, so no test runs the real repoll through _tools_fresh; the call is the same one _tools_poll makes, so the risk is small.",
+   "by": "ao-shiftlead-protected-read-td-2734",
+   "to": "merge",
+   "head": "8f507218eda28f0f88e8e47317dbd5eb01d3e5d3",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2734",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:07:28Z",
+    "ended": "2026-12-09T18:09:03Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 218571,
+      "cache_write": 59209,
+      "input": 8,
+      "output": 1851,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3315
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:09:03Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2734": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "8f507218eda28f0f88e8e47317dbd5eb01d3e5d3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
