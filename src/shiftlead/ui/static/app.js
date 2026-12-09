@@ -10170,6 +10170,8 @@
           $$('[data-help-key="new-here"]', ex).forEach((b) => { b.title = hp.dataset.titleNewHere || ""; });
           $$('[data-act="remove"]', ex).forEach((b) => { b.title = (hp.dataset.titleForget || "") + (v.closed_keep ? `\n${v.closed_keep}` : ""); });
         }
+        // the i panel's paragraph on how long the record stays, the view's own words (§4.4 *What the card says*, TD-3026)
+        const kl = $("#fkeepline"); if (kl && v.keep_line) kl.textContent = v.keep_line;
         // a team's member: the i panel's Resume-vs-Restart paragraph (design §4.9a *One member back, today*)
         const mb = $("#fmemberback"); if (mb) mb.classList.toggle("hidden", !v.team);
         const mk = $("#exitedmark");
@@ -10875,6 +10877,7 @@
       usage: (f) => ["usage", { account: f.dataset.account, reserves: Object.fromEntries([...$$(".setstale", f).map((r) => [r.dataset.label, ""]), ...$$(".setin", f).map((i) => [i.name, i.value.trim()])]) }],
       max_age: (f) => ["max_age", { max_age: f.elements.max_age.value.trim() }],  // **trust a reading for** (TD-233)
       settle: (f) => ["settle", { settle: f.elements.settle.value.trim() }],  // **settle** (§4.5a, TD-710)
+      keep: (f) => ["keep", { unattended_keep: f.elements.unattended_keep.value.trim() }],  // **keep ended sessions** (TD-3026)
       teams: (f) => {
         // the running settings are on the team page (§4.9d, TD-2059): the Settings card sends its flow pick alone
         const body = { team: f.dataset.team };

@@ -6143,6 +6143,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # **settle** (§4.5a *Settings page: settle*, TD-710): the install's map as the field writes it
                 "settle": settle_mod.text_of(got.get("settle")),
                 "settle_default": settle_mod.text_of(settle_mod.DEFAULT),
+                # **keep ended sessions** (§4.5a, §5 `unattended_keep`, TD-3026): empty while the built-in holds
+                **setmod.keep_card(got.get("unattended_keep")),
                 # **weights** (§4.5a *Settings page: Usage*, TD-832): the prices the seat pass weighs at
                 "weights": setmod.weights_card((got.get("spend") or {}).get("weights")),
                 "profiles_file": str(profiles_mod.profiles_file()),
@@ -6284,6 +6286,13 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         return answer(await call("set_settings", settle=settle))
+
+    @app.post("/api/settings/keep")
+    async def settings_keep(request: Request):
+        """§4.5a *Settings page: keep ended sessions* (TD-3026): `{unattended_keep: text}` — whole minutes, empty
+        for the built-in — to `set_settings {unattended_keep}`, which refuses a value out of bounds in its words."""
+        body = await body_of(request)
+        return answer(await call("set_settings", unattended_keep=setmod.keep_body(body.get("unattended_keep"))))
 
     @app.post("/api/settings/spend")
     async def settings_spend(request: Request):

@@ -1045,6 +1045,53 @@ def test_a_closed_card_leads_with_forget_its_menu_draws_what_applies_and_its_hov
     assert '(v.closed_keep ? `\\n${v.closed_keep}` : "")' in js
 
 
+def test_an_unattended_ended_card_says_when_its_record_goes_or_what_holds_it(tmp_path, monkeypatch):
+    """§4.4 *What the card says* and §4.5 row 6 (TD-2868, built by TD-3026): the closed slot's hover, Forget's second
+    line and the Details banner's i read the view's `forget_at` and `held`; a record carrying neither keeps a day."""
+    from datetime import timedelta
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    from shiftlead.ui.app import view
+    from shiftlead.ui.cards import HOLD_WORDS, _clock
+
+    soon = (datetime.now(UTC) + timedelta(minutes=20)).isoformat().replace("+00:00", "Z")
+    gone = (datetime.now(UTC) - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
+    closed = dict(state="closed", closed_at="2026-09-21T01:00:00Z", pane=False, unattended=True)
+    at = view(_card(**closed, forget_at=soon))
+    assert at["closed_keep"] == f"forgotten by itself at {_clock(soon)}" and _clock(soon)
+    assert at["slot"]["full"].startswith(f"closed at 2026-09-21T01:00:00Z · forgotten by itself at {_clock(soon)}")
+    tail = "; until then its run log stays readable."
+    assert at["keep_line"] == f"This record is forgotten by itself at {_clock(soon)}{tail}"
+    assert view(_card(**closed, forget_at=gone))["closed_keep"] == "forgotten by itself in a minute or two"
+    # a hold: *kept while* and its words, and on a closed record the reconcile's day as the latest
+    held = view(_card(**closed, forget_at=soon, held="stage"))
+    day = _clock("2026-09-22T01:00:00Z")
+    assert held["closed_keep"] == f"kept while a stage holds it · forgotten by itself by {day} at the latest"
+    assert {k: view(_card(**closed, held=k))["closed_keep"].split(" · ")[0] for k in HOLD_WORDS} == {
+        "stage": "kept while a stage holds it",
+        "seat": "kept while its seat is set up",
+        "close": "kept while a stage pass has yet to close it",
+        "unread": "kept while its team's records cannot be read",
+        "work": "kept while it has work left",
+        "git": "kept while its work has not been read",
+        "worktree": "kept while its worktree is kept",
+    }
+    # an exited one carries no day's bound, and says what holds it on the banner as well
+    ex = view(_card(state="exited", exit_code=1, pane=False, unattended=True, forget_at=soon, held="git"))
+    assert ex["closed_keep"] == "kept while its work has not been read"
+    assert ex["keep_line"].startswith("This record is kept while its work has not been read;")
+    # the person's own closed card (and an unattended one the pass has not read) keeps the day; an exited one says none
+    own = view(_card(state="closed", closed_at="2026-09-21T01:00:00Z", pane=False))
+    assert own["closed_keep"] == "forgotten by itself a day after the close"
+    assert own["keep_line"] == f"A closed record is forgotten by itself a day after the close{tail}"
+    assert view(_card(state="exited", exit_code=1, pane=False))["closed_keep"] == ""
+    # the Details banner's i paragraph is drawn from the view, and the script redraws it from the delta
+    js = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
+    assert 'const kl = $("#fkeepline"); if (kl && v.keep_line) kl.textContent = v.keep_line;' in js
+    html = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "templates" / "focus.html").read_text()
+    assert '<p id="fkeepline">{{ s.keep_line' in html
+
+
 def test_a_closed_card_says_who_closed_it_and_keeps_the_declaration_after_the_ending(tmp_path, monkeypatch):
     """§4.5 row 5 (b) and §4.5a **doing** (TD-262, built by TD-265): the record's `closer` in the
     card's words — a person's, a session's by its name, the session's own, the tick's four — bare

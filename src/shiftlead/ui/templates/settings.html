@@ -159,12 +159,24 @@
     {{ panel("repos", info_repos) }}
     {#- **settle** (§4.5a *Settings page: settle*, §4.4 *A new entry settles before it is pickable*; TD-710):
         the install's `settle:`, one field above the cards, each card's `.shiftlead.yml` `settle:` winning key by key -#}
+    <div class="setpair">
     <form class="card pad setcard" data-section="settle" id="setsettle">
       <label class="setrow"><span class="setlabel" title="how long a new ledger entry of each Kind waits, holdable, before a lane may take it; a repo's .shiftlead.yml settle: below wins key by key (design §4.4)">settle</span>
         <input class="input setin" name="settle" value="{{ settle }}" placeholder="{{ settle_default }}" autocomplete="off" spellcheck="false">
         <span class="note">{% if settle %}a new entry of a Kind listed waits that long before a lane takes it{% else %}the built-in: {{ settle_default }}{% endif %}; a Kind not listed goes at once</span></label>
       {{ saverow("Kind and duration pairs, design-first 5m · empty for the built-in · a repo's settle: wins key by key") }}
     </form>
+    {#- **keep ended sessions** (§4.5a *Settings page: keep ended sessions*, §4.4 *An ended unattended record goes by how
+        it ended*, §5 `unattended_keep`; TD-3026): minutes, 5 to 1440, empty for the built-in 30, beside **settle** -#}
+    {% set info_keep = "How long an unattended session that ended badly is kept after its end, and until nothing names it: its card, Resume and its transcript stay readable that long. A clean end is forgotten at once. Your own sessions keep a day after their close." %}
+    <form class="card pad setcard" data-section="keep" id="setkeep">
+      <label class="setrow"><span class="setlabel">keep ended sessions {{ imark("keep", "keep ended sessions", info_keep) }}</span>
+        <span><input class="input setin setnum" name="unattended_keep" type="number" min="{{ keep_bounds[0] }}" max="{{ keep_bounds[1] }}" step="1" value="{{ keep }}" placeholder="{{ keep_default }}" autocomplete="off"> minutes</span>
+        <span class="note">{% if keep %}an unattended session that ended badly is kept {{ keep }} minutes{% else %}the built-in: {{ keep_default }} minutes{% endif %}; a clean end goes at once</span></label>
+      {{ panel("keep", info_keep) }}
+      {{ saverow("minutes, from " ~ keep_bounds[0] ~ " to " ~ keep_bounds[1] ~ " · empty for the built-in " ~ keep_default) }}
+    </form>
+    </div>
     {% for r in repos %}
     <div class="card pad setcard" data-section="repos" data-repo="{{ r.name }}">
       <div class="row gap wrap"><span class="h2 mono">{{ r.name }}</span><span class="note mono">repo · {{ r.path }}</span></div>

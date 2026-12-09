@@ -139,6 +139,34 @@ def test_the_settle_field_writes_through_set_settings(subprocess_agent):
         assert call_sync("settings")["settle"] == {}
 
 
+def test_the_keep_ended_sessions_field_writes_unattended_keep_through_set_settings(subprocess_agent):
+    """§4.5a *Settings page: keep ended sessions* (TD-2868, built by TD-3026): one minutes field beside **settle**,
+    empty for the built-in 30, refused out of bounds in the RPC's words, the value in `settings.yml`."""
+    from fastapi.testclient import TestClient
+
+    from sessionorc import settings as settings_mod
+    from sessionorc.client import call_sync
+    from shiftlead.ui.app import create_app
+
+    with TestClient(create_app()) as c:
+        page = c.get("/settings").text
+        pair = page.split('class="setpair"')[1].split('data-section="repos"')[0]
+        assert pair.index('id="setsettle"') < pair.index('id="setkeep"')  # beside settle, above the table
+        assert 'name="unattended_keep" type="number" min="5" max="1440" step="1" value=""' in pair
+        assert "the built-in: 30 minutes" in pair and 'data-info="set-keep"' in pair
+        assert "A clean end is forgotten at once. Your own sessions keep a day after their close." in pair
+        assert c.post("/api/settings/keep", json={"unattended_keep": "90"}).json()["ok"]
+        assert call_sync("settings")["unattended_keep"] == 90 and settings_mod.load()["unattended_keep"] == 90
+        assert 'value="90"' in c.get("/settings").text.split('id="setkeep"')[1].split("</form>")[0]
+        for wrong in ("4", "1441", "1.5", "soon"):
+            bad = c.post("/api/settings/keep", json={"unattended_keep": wrong})
+            assert bad.status_code == 400 and "from 5 to 1440 minutes" in bad.json()["detail"], wrong
+        assert settings_mod.load()["unattended_keep"] == 90  # a refusal writes nothing
+        assert c.post("/api/settings/keep", json={"unattended_keep": ""}).json()["ok"]  # empty: the built-in
+        assert call_sync("settings")["unattended_keep"] == 30
+        assert 'value=""' in c.get("/settings").text.split('id="setkeep"')[1].split("</form>")[0]
+
+
 @pytest.mark.unit
 def test_shiftleads_own_file_settles_a_design_first_entry_ten_minutes_and_a_bad_settle_is_refused(tmp_path):
     from pathlib import Path
