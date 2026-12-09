@@ -55,6 +55,7 @@ from sessionorc import (
     ownscope,
     paths,
     reports,
+    roomwait,
     stall,
     start_hooks,
     witness,
@@ -1764,6 +1765,8 @@ class HostAgent(
             out["disk_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("disk_low") or {}).items())}
             # the *memory low* rows' spells (§4.6 *Told when memory runs short*, TD-2136)
             out["memory_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("memory_low") or {}).items())}
+            # what waits for room by host, lapsed refs left out (§4.9 *What waits is said*, TD-2887)
+            out["room_waits"] = roomwait.standing(self._host_rec.get("room_waits"))
             # the *processes left behind* rows' spells (§4.6 *Told what finished sessions left running*, TD-2137)
             out["left_behind"] = {k: dict(v) for k, v in sorted((self._host_rec.get("left_behind") or {}).items())}
             # the *sessions killed* rows' incidents whose row stands (§4.2 *What the clients read*, TD-2820)

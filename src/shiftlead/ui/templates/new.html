@@ -198,6 +198,9 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
       </div>
     </details>
     <div class="row gap end"><a class="btn" href="/">Cancel</a><button class="btn primary" type="submit">Start session</button></div>
+    {#- design §4.5a New session **Room** (§4.9 *Room on a host*, TD-2887): the picked host's room, read with its other
+        readings; a host with none draws this note under Start, which disables nothing #}
+    <div class="row end"><span class="note" id="roomnote"></span></div>
   </form>
 </div>
 {% endblock %}

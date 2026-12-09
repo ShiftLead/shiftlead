@@ -40,6 +40,7 @@ from sessionorc import (
     naming,
     paths,
     reports,
+    roomwait,
     teamstore,
     tempsweep,
     witness,
@@ -7006,8 +7007,38 @@ class TickMixin:
         or at a node, this host's bare reading, which carries its `host`. At the home with no `host`, this host's and
         every node's at once, `{host: entry}`, a host that fails its own `{"error": "<why>"}`, never the call's."""
         if host or self.mode != "home":
-            return await asyncio.to_thread(self._disk_here)
-        return await self._disk_everywhere("disk", self._disk_here)
+            got, rooms = await asyncio.gather(asyncio.to_thread(self._disk_here), self._disk_rooms([self.host]))
+            return self._with_room({self.host: got}, rooms)[self.host]
+        names = [self.host, *(n for n in hosts.nodes() if n != self.host)]
+        got, rooms = await asyncio.gather(self._disk_everywhere("disk", self._disk_here), self._disk_rooms(names))
+        return self._with_room(got, rooms)
+
+    async def _disk_rooms(self, names: list[str]) -> dict[str, Any]:
+        """Each host's room (its `host_room`), asked of every host at once beside the disk readings, for `ao disk`
+        (§4.7, §4.9 *What waits is said*, TD-2887); a room not read is left out, never the disk reading."""
+        got = await asyncio.gather(
+            *(self.rpc_room() if h == self.host else self.rpc_host_room(h) for h in names), return_exceptions=True
+        )
+        out: dict[str, Any] = {}
+        for h, room in zip(names, got, strict=True):
+            if isinstance(room, dict):
+                out[h] = room
+            else:
+                log.info("ao disk: the room of %s could not be read: %s", h, room)
+        return out
+
+    def _with_room(self, by_host: dict[str, Any], rooms: dict[str, Any]) -> dict[str, Any]:
+        """Each answering host's `room`, and at the home the wait for room it holds there (`room_wait`, lapsed refs
+        left out)."""
+        waits = roomwait.standing(self._host_rec.get("room_waits")) if self.mode == "home" else {}
+        for h, e in by_host.items():
+            if not isinstance(e, dict) or "error" in e:
+                continue
+            if h in rooms:
+                e["room"] = rooms[h]
+            if h in waits:
+                e["room_wait"] = waits[h]
+        return by_host
 
     async def rpc_disk_dry_run(self, host: str | None = None) -> dict[str, Any]:
         """`ao disk --dry-run` (§4.7, §4.6 *The sweep's reading*, TD-1946): a pass that removes nothing, routed as

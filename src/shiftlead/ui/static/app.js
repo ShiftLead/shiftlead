@@ -7848,7 +7848,19 @@
       applyRepo(false);
       dir.dispatchEvent(new Event("change"));  // the occupancy, the roles, the chips, the name, the team line
     }
-    if (hostSel) hostSel.addEventListener("change", () => { gate(); applyLogin(); loadRepos(); });
+    // the picked host's room (§4.5a New session **Room**, TD-2887): a note under Start that disables nothing
+    const roomNote = $("#roomnote");
+    let roomSeq = 0;
+    async function loadRoom() {
+      if (!roomNote) return;
+      const my = ++roomSeq, h = hostSel ? hostSel.value : "";
+      let o = { note: "" };
+      try { o = await (await fetch(`/api/room?host=${encodeURIComponent(h)}`)).json(); } catch (e) { o = { note: "" }; }
+      if (my !== roomSeq) return;
+      roomNote.textContent = o.note || "";
+    }
+    loadRoom();
+    if (hostSel) hostSel.addEventListener("change", () => { gate(); applyLogin(); loadRepos(); loadRoom(); });
     // The Directory list's suggestions: the registered repos and recent directories, which a Team pick
     // narrows to its checkouts and *none* restores
     const datalist = $("#recent");

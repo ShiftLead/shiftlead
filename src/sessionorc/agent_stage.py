@@ -19,7 +19,7 @@ from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import gatesweep, hosts, naming, seams, seats, teamstore, workorders
+from sessionorc import gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
@@ -372,9 +372,11 @@ class StageMixin:
             kept: dict[str, Any] = self.__dict__.setdefault("_stage_kept", {})
             call = self._stage_call(asyncio.get_running_loop())
             running = self._stage_running()
+            renewed = False
             for name, teams in sorted(by_repo.items()):
-                if name in running:
-                    continue  # its last pass has not ended: begun again at the first pass after it has
+                if name in running:  # its last pass has not ended: begun again at the first pass after it has
+                    renewed = self._room_renew(name) or renewed
+                    continue
                 local = [r for r in roots if _named(r, name)]
                 if not local:
                     log.warning("the stage pass: no registered checkout is %s, named by %s", name, ", ".join(teams))
@@ -400,9 +402,14 @@ class StageMixin:
                     "kept": kept.setdefault(root, calls.Kept()),
                     **job_readings(reading),
                 }
+                started = frozenset(t for t in teams if teamstore.started(host_teams, t))
+                jobs = args.get("orders") is not None and args.get("pr_orders") is not None
+                self.__dict__.setdefault("_stage_covers", {})[name] = roomwait.covers(teams, started, jobs)
                 running[name] = asyncio.create_task(
-                    self._stage_repo(calls, root, args, began), name=f"stage-pass-{name}"
+                    self._stage_repo(calls, root, args, began, name=name), name=f"stage-pass-{name}"
                 )
+            if renewed:
+                self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
             log.exception("the stage pass failed")
 
@@ -475,7 +482,22 @@ class StageMixin:
                 out[node] = paths
         return out
 
-    async def _stage_repo(self, calls: Any, root: str, args: dict[str, Any], began: datetime | None = None) -> None:
+    def _room_renew(self, name: str) -> bool:
+        """A repo left out because its last pass is still running keeps the refs that pass will read again (§4.9 *A
+        ref's time, and its lapse*, TD-2887): `kept` set to now on each ref its last returned pass held, whose scope
+        the running pass covers and that has not lapsed. Whether any changed; the caller saves the record once."""
+        covers = (self.__dict__.get("_stage_covers") or {}).get(name)
+        if not covers:
+            return False
+        new = roomwait.renew(self._host_rec.get("room_waits"), name, covers, datetime.now(UTC))  # type: ignore[attr-defined]
+        if new is None:
+            return False
+        self._host_rec["room_waits"] = new  # type: ignore[attr-defined]
+        return True
+
+    async def _stage_repo(
+        self, calls: Any, root: str, args: dict[str, Any], began: datetime | None = None, name: str | None = None
+    ) -> None:
         """One repo's pass in a thread, then the person told once of each team whose flow newly fails its check, of
         each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss. What
         its jobs' pass read of each decided line's job is kept for rule 13 (`_board_waits`, by the root's name), and
@@ -502,7 +524,7 @@ class StageMixin:
             self.__dict__.setdefault("_board_waits", {})[PurePath(root).name] = {
                 str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
             }  # type: ignore[attr-defined]
-        self._room_taken(root, got)
+        self._room_taken(root, got, name or PurePath(root).name, args)
         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
             try:
                 self._system_note(PERSON, told(team, problems), team=team)  # type: ignore[attr-defined]
@@ -521,20 +543,37 @@ class StageMixin:
             except Exception:  # noqa: BLE001 — as above
                 log.exception("the stage pass could not tell the person of audit %s/%s", step.team, step.audit)
 
-    def _room_taken(self, root: str, got: Any) -> None:
+    def _room_taken(self, root: str, got: Any, name: str, args: Mapping[str, Any] | None = None) -> None:
         """What one repo's pass held for room, did not read and settled (§4.9 *What waits is said*, TD-2512), taken
-        when its pass returns: kept by the root, the holds by host, for the host record's `room_waits` (TD-2887), and a
-        log line per host the pass held a start on."""
+        when its pass returns and merged into the host record's `room_waits` (TD-2887): a team the pass was not handed,
+        or was handed stopped, settles its refs. A log line per host the pass held a start on."""
         held = [h for h in getattr(got, "held", None) or () if isinstance(h, Mapping)]
+        started: frozenset[str] | None = None
+        if args is not None and isinstance(args.get("teams"), Mapping):
+            started = frozenset(t for t in args["teams"] if teamstore.started(args.get("host_teams"), t))
+        old = self._host_rec.get("room_waits") or {}  # type: ignore[attr-defined]
+        new = roomwait.merge(
+            old,
+            name,
+            held,
+            tuple(getattr(got, "unread_refs", None) or ()),
+            tuple(getattr(got, "settled", None) or ()),
+            started,
+            datetime.now(UTC),
+        )
+        if new != old:
+            if new:
+                self._host_rec["room_waits"] = new  # type: ignore[attr-defined]
+            else:
+                self._host_rec.pop("room_waits", None)  # type: ignore[attr-defined]
+            try:
+                self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
+            except OSError:
+                log.exception("saving room_waits failed")
         by_host: dict[str, list[dict[str, Any]]] = {}
         for h in held:
             room = h.get("room") if isinstance(h.get("room"), Mapping) else {}
             by_host.setdefault(str(room.get("host") or ""), []).append(dict(h))
-        self.__dict__.setdefault("_room_passes", {})[root] = {
-            "held": by_host,
-            "unread": tuple(getattr(got, "unread_refs", None) or ()),
-            "settled": tuple(getattr(got, "settled", None) or ()),
-        }
         for host, refs in sorted(by_host.items()):
             why = refs[-1].get("room", {}).get("why")
             log.info(

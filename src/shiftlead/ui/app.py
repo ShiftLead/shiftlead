@@ -32,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 from markupsafe import Markup
 
 from sessionorc import board as board_mod
-from sessionorc import briefs, gitinfo, hosts, logins, mail, naming, paths, teamstore, workorders
+from sessionorc import briefs, gitinfo, hosts, logins, mail, naming, paths, roomwait, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
@@ -400,6 +400,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     restart_mark,  # noqa: F401
     restart_subject,  # noqa: F401
     review_pr,  # noqa: F401
+    room_wait_rows,
     row_find,  # noqa: F401
     row_subject,  # noqa: F401
     shot_bytes,  # noqa: F401
@@ -1859,6 +1860,8 @@ class Readings:
             + memory_low_rows(home.get("memory_low"))
             # §4.5a *Inbox row: processes left behind* (TD-2137): the home's spells, a row per host
             + left_behind_rows(home.get("left_behind"))
+            # §4.5a *Inbox row: waiting for room* (TD-2887): the home's waits, a row per host 15 minutes on
+            + room_wait_rows(home.get("room_waits"))
             # §4.5a *Inbox row: sessions killed* (TD-2820): the home's incidents, a row each, lines read off the views
             + killed_rows(home.get("killed"), views)
             # §4.5a *Queue card / Inbox: stuck row* (§6 rule 13, TD-1497): the home's stuck asks, Open where held
@@ -2570,6 +2573,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += memory_low_rows(None if agent_down else (info or {}).get("memory_low"))
         # …and a host's processes left behind by finished sessions (§4.5a *Inbox row: processes left behind*, TD-2137)
         promos += left_behind_rows(None if agent_down else (info or {}).get("left_behind"))
+        # …and a host where the home's own starts have waited for room (§4.5a *Inbox row: waiting for room*, TD-2887)
+        promos += room_wait_rows(None if agent_down else (info or {}).get("room_waits"))
         # …and the sessions the machine ended, an incident a row (§4.5a *Inbox row: sessions killed*, TD-2820)
         promos += killed_rows(None if agent_down else (info or {}).get("killed"), vs)
         # …and stuck work the person is asked to see (§4.5a *Queue card / Inbox: stuck row*, TD-1497)
@@ -3894,6 +3899,20 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if isinstance(o, dict) and not o.get("occupants")
         ]
         return {"repo": repo, "worktrees": free}
+
+    @app.get("/api/room")
+    async def api_room(host: str = ""):
+        """The New session form's **Room** note (§4.5a *New session — the form*, §4.9 *Room on a host*, TD-2887): the
+        picked host's `host_room`, and where it has none, the words drawn under Start, which disable nothing. A host
+        that does not answer draws no note: its other readings say so."""
+        try:
+            got = await call("host_room", host=away_host(host))
+        except HTTPException:
+            return {"room": None, "note": ""}
+        words = roomwait.room_words(got) if isinstance(got, dict) and not got.get("room", True) else ""
+        full = isinstance(got, dict) and got.get("why") == "full"
+        tail = " — this session starts over it" if full else " — this session starts anyway"
+        return {"room": got, "note": words + tail if words else ""}
 
     @app.get("/api/occupancy")
     async def api_occupancy(dir: str = "", host: str = ""):

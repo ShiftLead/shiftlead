@@ -22,7 +22,7 @@ from sessionorc import balance as balance_mod
 from sessionorc import board as board_mod
 from sessionorc import cadence as cadence_mod
 from sessionorc import held as held_mod
-from sessionorc import hosts, ledgerboard
+from sessionorc import hosts, ledgerboard, roomwait
 from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
@@ -1226,6 +1226,39 @@ def memory_low_rows(spells: Mapping[str, Any] | None, now: datetime | None = Non
                 "age": _age(since, at),
                 "text": text,
                 "find": f"Memory {text}",
+            }
+        )
+    return out
+
+
+def room_wait_rows(waits: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
+    """design §4.5a **Inbox row: waiting for room** (§4.9 *What waits is said*, TD-2887): one row per host whose wait
+    the home keeps (`room_waits` on `host`) once its `since` is `ROOM_WAIT` old, under *Needs you*, counted, keyed
+    `room_wait:<host>`, which is the attention store's snooze key and the message's `?row=`. A lapsed ref is not read;
+    the row ends with the wait. It closes no session and starts none."""
+    at = now or datetime.now(UTC)
+    out: list[dict[str, Any]] = []
+    if not isinstance(waits, Mapping):  # a host record a hand or another build left odd costs the rows, not the page
+        return out
+    for host, wait in sorted(roomwait.standing(waits, at).items()):
+        if not roomwait.due(wait, at):
+            continue
+        text = roomwait.row_text(host, wait)
+        since = str(wait.get("since") or "")
+        sid = f"room_wait:{host}"
+        out.append(
+            {
+                "row": "room_wait",
+                "sid": sid,
+                "id": sid,
+                "name": host,
+                "host": host,
+                "subject": kind_subject("Room"),
+                "team": "",
+                "at": since,
+                "age": _age(since, at),
+                "text": text,
+                "find": f"Room {text}",
             }
         )
     return out

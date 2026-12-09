@@ -563,6 +563,15 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "room-wait-snooze",
+        "Snooze ▾",
+        "Inbox row: waiting for room",
+        (
+            "Sets this row aside until the time you pick: +1 day, +1 week or a date. It closes no session and starts "
+            "none, and the row is not told on Telegram or push while it is snoozed."
+        ),
+    ),
+    Help(
         "left-behind-snooze",
         "Snooze ▾",
         "Inbox row: processes left behind",
@@ -1191,6 +1200,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "ci-snooze",
             "disk-low-snooze",
             "memory-low-snooze",
+            "room-wait-snooze",
             "left-behind-snooze",
             "killed-dismiss",
             "stuck-open",
