@@ -2,18 +2,18 @@
  "id": "TD-3001",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3001",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3001",
  "pr": 5532,
- "entered_at": "2026-12-09T02:44:07Z",
+ "entered_at": "2026-12-09T02:47:27Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f0f509c02cd35c4d4e047133410095f1a38ccf46",
+   "head": "10745fbd40584949f821a660d47dde0595077274",
    "stage": "review",
    "outcome": "ship"
   },
@@ -199,6 +199,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:44:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 10745fbd: matches Done when and design \u00a74.7/\u00a74.9d by reading; cadence/precheck green on the head (I ran no code). Two minor, non-blocking findings. (1) src/shiftlead/cli.py cmd_team_set splits --logins without trimming, and teamstore._logins accepts a leading space in the tool half: on a node's team, --logins 'claude-code:a, claude-code:b' saves ' claude-code:b' unrefused, a login that matches nothing (the page trims what is typed; a home team is refused by the tools check). (2) src/shiftlead/team_skill.md, the switched-home intro, still lists the person's writes as the page's controls, ao login and ao team start|stop, leaving out ao team set, which A4, A5 and rule 3 now name.",
+   "by": "ao-shiftlead-review-td-3001",
+   "to": "protected-read",
+   "head": "10745fbd40584949f821a660d47dde0595077274",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3001",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:45:29Z",
+    "ended": "2026-12-09T02:47:27Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1078282,
+      "cache_write": 124530,
+      "input": 22,
+      "output": 9328,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8071
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 9054,
+      "cache_read": 1548623,
+      "cache_write": 142925,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.972
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:47:27Z"
   }
  ],
  "intent": null,
