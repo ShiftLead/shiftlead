@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2687",
+ "holder": null,
  "branch": "build-td-2687",
  "pr": 5685,
  "entered_at": "2026-12-09T17:17:32Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "b21bb87b03152d85e0c11389da53d6e79927dfcf",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b21bb87b03152d85e0c11389da53d6e79927dfcf",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T17:17:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5685 at b21bb87b03152d85e0c11389da53d6e79927dfcf: ready. The code does what \u00a74.10 *A move outside a send saves the side the mail lands on first* (the mover, a failed fill's move back) and the entry's Fix items 1-4 say: _seat_move_one and _send_fill_failed save the receiving record first, change the leaving side only after that save returns and roll the receiver back if it raises; _seat_leftovers drops only an unread copy whose holder neither `to` nor `copies` names, saves, marks through _moved_to, appends and fills nothing; _moved_to replaces the record left, or adds the target and drops seat records that no longer hold the entry. I checked the other roads that land mail (reroutes mint a new id; a superseded record is not in the seat), so the leftover rule has no copy to drop wrongly. Design marks, history and archive are in the PR; no control, UI, primer or import rule is touched. tests/test_seat_move_saves.py and tests/test_design_doc.py pass at the head (103 passed). Every Done-when case has a test. Two findings, neither blocking: 1. tests/test_seat_move_saves.py::test_a_move_whose_to_no_longer_names_its_record_adds_the_target_and_drops_the_seat_records_without_it passes on main's code too: main strips every seat id and appends the target, which gives the same [\"ao-other\", own]. The PR body calls every test that holds on main a left-alone case; this one is not. What item 4 changes (a seat record that still holds the entry stays named) is held only by the unit test of _moved_to, never through _seat_move_one: put back main's mark line there and every integration test still passes. A move of an ask sent to a live extra and a held one, asserting `to` keeps the live extra, would hold it. 2. F57's roll-back has no test: both raising-save tests raise at the leaving record's save. Remove the two try/except blocks and the suite stays green. A save that raises at the receiving record, asserting the entry is still on the record it sat on and gone from the receiver in memory, would hold it.",
+   "by": "ao-shiftlead-protected-read-td-2687",
+   "to": "merge",
+   "head": "b21bb87b03152d85e0c11389da53d6e79927dfcf",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2687",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T17:18:29Z",
+    "ended": "2026-12-09T17:22:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 843244,
+      "cache_write": 135606,
+      "input": 18,
+      "output": 15939,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7201
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T17:22:35Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2687": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b21bb87b03152d85e0c11389da53d6e79927dfcf",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
