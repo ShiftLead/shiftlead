@@ -2,22 +2,29 @@
  "id": "TD-2620",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2620",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2620",
  "pr": 5697,
- "entered_at": "2026-12-09T18:20:41Z",
+ "entered_at": "2026-12-09T18:21:20Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c006923b43af8d78571c5cda1786c97181c6ec2e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T18:20:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c006923. The re-seed step is cut off no longer, but it does not say how: 'read_artifact the canvas for its live version, then publish_version it with that slug' republishes the canvas as it already is, so the regenerated artboards (the .dc.html files and canvas.json gen.py emits, which the first sentence says the canvas is made from) never go in. Name the move: put the regenerated artboards into the canvas's index.html (what the artboards and canvas.json become inside it), then publish_version. The rest checks out: only the README and the archived entry change, no design or UI change, the design-skill removal and the Design type pointer are plausible.",
+   "by": "ao-shiftlead-review-td-2620",
+   "to": "build",
+   "head": "c006923b43af8d78571c5cda1786c97181c6ec2e",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2620",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T18:20:51Z",
+    "ended": "2026-12-09T18:21:20Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T18:21:20Z"
   }
  ],
  "intent": null,
