@@ -825,6 +825,28 @@ def test_a_retry_the_deadline_leaves_no_room_for_is_unreached(tmp_path, stub, ca
     assert code == sm.NO_VERDICT and "not reached by the deadline: Sessions (its retry), Inbox, Queue," in lines[-1]
 
 
+FAILED_AGENT = {"ActiveState": "failed", "Result": "exit-code"}
+
+
+def test_a_smoke_that_cannot_judge_fails_where_a_unit_is_down_by_itself(tmp_path, stub, capsys):
+    """The deadline, or a build read unanswered before and after: no verdict with the units up, a failure naming
+    the unit where one is down by itself (design §6 *What the host agent not answering means*)."""
+    port, b, _ = stub
+    failed = "the host agent failed (Result=exit-code)"
+    b["/"] = [1.6]  # its retry does not fit the deadline: unreached, with nothing told first
+    sysd = _systemctl(tmp_path, agent=FAILED_AGENT)
+    code, lines = _run(tmp_path, port, capsys, bound=1.0, deadline=2.0, systemctl=sysd)
+    assert code == 1
+    assert lines[-1].startswith("smoke failed: not reached by the deadline: Sessions (its retry), Inbox, Queue,")
+    assert lines[-1].endswith(f" — {failed} — {LOAD}")
+    _before(tmp_path, ao={"ao service status --json": None})
+    ao = _ao(tmp_path, plan={"service": ["hang", "hang"]})
+    code, lines = _run(tmp_path, port, capsys, sha=SHA, frm=FROM, ao=ao, ao_bound=0.3, systemctl=sysd)
+    assert code == 1
+    read = "ao service status --json: no answer within 0.3 s, twice"
+    assert lines[-1] == f"smoke failed: running build unknown — {read} — {failed} — {LOAD}"
+
+
 def _sleepy_venv(tmp_path: Path, rows: list[dict], sleep: float) -> Path:
     """A smoke venv whose browser half reports `rows`, then hangs."""
     v = tmp_path / "venv"
