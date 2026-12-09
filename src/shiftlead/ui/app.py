@@ -32,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 from markupsafe import Markup
 
 from sessionorc import board as board_mod
-from sessionorc import gitinfo, hosts, logins, mail, naming, paths, teamstore, workorders
+from sessionorc import briefs, gitinfo, hosts, logins, mail, naming, paths, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
@@ -1176,6 +1176,18 @@ def refill(held: dict[str, Any], new: Mapping[str, Any]) -> None:
     for k in set(held) - set(new):
         held.pop(k, None)
     held.update(new)
+
+
+def _brief_row(b: Mapping[str, Any]) -> dict[str, Any]:
+    """A brief as a Briefs page row draws it (§4.5 screen 16 *Briefs*): its own values, the line it opens with (a
+    heading's marks dropped) and its word count."""
+    text = str(b.get("text") or "")
+    first = next((ln.strip() for ln in text.splitlines() if ln.strip() and ln.strip() != "---"), "")
+    return {
+        **b,
+        "opens": first.lstrip("#").strip(),
+        "words": sum(1 for w in text.split() if any(c.isalnum() for c in w)),
+    }
 
 
 def _shown_folder(folder: str, home: str) -> str:
@@ -5700,9 +5712,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             request,
             "briefs.html",
             {
-                "standard": flow3.standard_briefs(),
-                "own": own,
+                "standard": [_brief_row(b) for b in flow3.standard_briefs()],
+                "own": [_brief_row(b) for b in own if isinstance(b, dict)],
                 "kinds": ("design", "build", "review", "audit"),
+                "dir": _shown_folder(str(briefs.org_dir()), str(Path.home())) + "/",
                 "why": why,
                 "agent_down": agent_down,
                 "host": host_name(),
