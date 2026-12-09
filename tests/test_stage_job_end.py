@@ -362,8 +362,11 @@ def test_the_call_routes_a_job_reference_to_the_job_end(monkeypatch, tmp_path):
         def flow(self, team):
             return "format: 3\nname: t\nstages: []\n"
 
-    def fake_end_job(store, ref, caller, outcome, reason, doc, facts, line, *, board, review_counts, leased=False):
+    def fake_end_job(
+        store, ref, caller, outcome, reason, doc, facts, line, *, board, review_counts, leased=False, **kw
+    ):
         seen.update(ref=ref, caller=caller, outcome=outcome, doc=doc, line=callable(line), board=board)
+        seen.update(given=callable(kw["given"]), ledger_dir=kw["ledger_dir"])
         seen.update(review_counts=review_counts)
         return {"entry": ref, "outcome": outcome, "went": "review", "repeat": False}
 
@@ -387,6 +390,8 @@ def test_the_call_routes_a_job_reference_to_the_job_end(monkeypatch, tmp_path):
         "line": True,
         "board": "docs/user_attention",
         "review_counts": None,
+        "given": True,
+        "ledger_dir": stage_end.Records.of(tmp_path).ledger,
     }
 
 

@@ -24,8 +24,17 @@ from typing import Any
 
 from sessionorc import board, builtinstore, workorders
 from sessionorc import settings as settings_mod
+from shiftlead import (
+    flow3,
+    stage_audit,
+    stage_job,
+    stage_job_merge,
+    stage_job_pass,
+    stage_job_start,
+    stage_pass,
+    stage_start,
+)
 from shiftlead import org as orgmod
-from shiftlead import stage_audit, stage_job, stage_job_merge, stage_job_pass, stage_job_start, stage_pass, stage_start
 from shiftlead.stage_fetch import SessionsRead, held_read
 from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_pass import JobFacts, JobStep
@@ -247,7 +256,9 @@ def run(
     work = stage_job.entries_work(pickable, records, rows, held=held or ())
     objects = {
         "board-answers": stage_job.board_objects(orders, records),
-        "unheld-pull-requests": stage_job.pr_objects(pr_orders, records, jobs, work=work | filings),
+        "unheld-pull-requests": stage_job.pr_objects(
+            pr_orders, records, jobs, work=work | filings, fixing=fixing(store, started, docs, rows)
+        ),
     }
     if held is None:
         objects["unheld-pull-requests"] = {}  # a node not read may hold any pull request: none is nobody's this pass
@@ -282,6 +293,35 @@ def run(
             log.exception("the job records could not be read for rule 13")
             waits.append(None)
     return out
+
+
+def fixing(
+    store: StageStore,
+    started: Collection[str],
+    docs: Mapping[str, Mapping[str, Any]],
+    rows: Iterable[Mapping[str, Any]],
+) -> frozenset[int]:
+    """The open pull requests from the fix branch of an audit run that holds its lease (§4.9c *An audit may fix the
+    docs itself*, TD-3039): the run's own until its end hands them on, which the trigger for pull requests nobody holds
+    skips. A record not read names none."""
+    branches: set[str] = set()
+    for team in started:
+        for a in (docs.get(team) or {}).get("audits") or []:
+            if not isinstance(a, Mapping) or stage_audit.fixes_of(a) is None:
+                continue
+            key = flow3.key_of(a.get("name"))
+            try:
+                run = store.audit(team, key)
+            except (StateError, ValueError):
+                log.exception("the run record of audit %s/%s could not be read for its fix branch", team, key)
+                continue
+            if run and run.get("holder") and (b := stage_audit.fix_branch(team, key, run.get("started_at"))):
+                branches.add(b)
+    return frozenset(
+        r["number"]
+        for r in rows
+        if r.get("state") == "open" and r.get("branch") in branches and isinstance(r.get("number"), int)
+    )
 
 
 MERGING = stage_job.JobAct("reconcile", "merging")

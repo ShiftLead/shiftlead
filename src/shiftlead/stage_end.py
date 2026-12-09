@@ -15,6 +15,7 @@ import logging
 import re
 import subprocess
 import tempfile
+import urllib.parse
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -193,6 +194,23 @@ class ForgeFacts:
         got = self._contents(path, ref, raw=False)
         rows = json.loads(got) if got else []
         return [str(r.get("name")) for r in rows if isinstance(r, dict) and r.get("type") == "file"]
+
+    def close_pull_request(self, number: int, comment: str, branch: str) -> None:
+        """Close pull request `number` with `comment` and delete its branch `branch` on the forge (an audit's fix pull
+        request its run does not hand on, §4.9c, TD-3039). Neither step touches local git: `gh pr close
+        --delete-branch` run inside the repo would check out the default branch and delete the local branch first, which
+        fails where a worktree holds either. A delete that fails once the pull request is closed is logged, never
+        raised: the close is what the end waits on."""
+        with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8") as f:
+            f.write(comment)
+            f.flush()
+            self._gh("pr", "comment", str(number), "--body-file", f.name)
+        self._gh("pr", "close", str(number))
+        ref = urllib.parse.quote(branch, safe="/")
+        try:
+            self._gh("api", "-X", "DELETE", f"repos/{{owner}}/{{repo}}/git/refs/heads/{ref}")
+        except Refused as e:
+            log.warning("pull request #%s is closed but its branch %s was not deleted: %s", number, branch, e)
 
     def post_review(self, number: int, body: str) -> None:
         said = json.loads(self._gh("pr", "view", str(number), "--json", "comments"))
@@ -639,6 +657,7 @@ def call(
     leased: bool = False,
     filing: int | None = None,
     waive: str | None = None,
+    fix_pr: int | None = None,
 ) -> dict:
     """The `stage_end` RPC's body, in a thread of the host agent: a refusal is `{refused: <the fact>}`. `seen` is a
     node session's worktree as its node read it; `root` is then the home's checkout of that repo. `tid` is the entry the
@@ -649,7 +668,8 @@ def call(
     here before any route, so an entry's, a job's and an audit's call refuse them alike. `leased`: the caller holds a
     live lease on `tid`, as the host agent read its claims (`_lease_holder`'s reading), for *run it again* (§4.9c act
     5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038), `waive`
-    the text of its `--waive <file>` (§4.9c *Coverage*, TD-3040)."""
+    the text of its `--waive <file>` (§4.9c *Coverage*, TD-3040), and `fix_pr` its `--fix-pr` (§4.9c *An audit may fix
+    the docs itself*, TD-3039); each is refused on any other session's end."""
 
     store = StageStore(root)
     try:
@@ -671,6 +691,7 @@ def call(
                 leased,
                 filing,
                 waive,
+                fix_pr,
             )
     except StateMoved as e:
         return {"refused": f"{e}: run `ao stage end` again"}
@@ -895,10 +916,12 @@ def _call(
     leased: bool = False,
     filing: int | None = None,
     waive: str | None = None,
+    fix_pr: int | None = None,
 ) -> dict:
     from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
 
     found = counts(outcome, findings, blocking)
+    facts = ForgeFacts(directory) if seen is None else NodeFacts(root, seen)
     if stage_audit_end.is_ref(tid):  # an audit run's session holds the run's lease, not an entry (TD-2053)
         return stage_audit_end.end_audit(
             store,
@@ -912,21 +935,22 @@ def _call(
             leased=leased,
             filing=filing,
             cap=lambda owner, key: _audit_cap(store, owner, key),
-            check_filing=lambda named, n, run, cap: _check_filing(
-                ForgeFacts(directory) if seen is None else NodeFacts(root, seen), root, named, n, run, cap
-            ),
+            check_filing=lambda named, n, run, cap: _check_filing(facts, root, named, n, run, cap),
             waive=waive,
             coverage_of=lambda owner, key: _audit_coverage(store, owner, key),
-            read_findings=lambda named, n, head: _read_findings(
-                ForgeFacts(directory) if seen is None else NodeFacts(root, seen), root, store, named, n, head
-            ),
+            read_findings=lambda named, n, head: _read_findings(facts, root, store, named, n, head),
             line_open=_line_open(root),
             close_line=_close_line(root),
+            fix_pr=fix_pr,
+            doc=_flow_doc(store, team),
+            facts=facts,
         )
     if waive is not None:
         return {"refused": "`--waive` is an audit's, under `coverage:`"}
     if filing is not None:
         return {"refused": "`--filing` is an audit's, ended with `findings-filed`"}
+    if fix_pr is not None:
+        return {"refused": "`--fix-pr` is an audit's, taken with `findings-filed`: this session holds no audit run"}
     text = store.flow(team) if team else None
     if text is None:
         return {"refused": f"team {team} has no flow on the state branch"}
@@ -934,7 +958,6 @@ def _call(
         doc = repoconfig.parse_yaml(text)
     except yaml.YAMLError:  # a stored flow edited by hand into bad YAML is a refusal, not a failed call (TD-2150)
         return {"refused": f"team {team}'s flow on the state branch cannot be read"}
-    facts = ForgeFacts(directory) if seen is None else NodeFacts(root, seen)
     if stage_job_end.is_ref(tid):  # a built-in seat's job session holds its work order, not an entry (TD-2053)
         return stage_job_end.end_job(
             store,
@@ -948,6 +971,8 @@ def _call(
             board=stage_job_end.board_dir(root),
             review_counts=found,
             leased=leased,
+            given=lambda: _given(Path(root)),
+            ledger_dir=Records.of(root).ledger,
         )
     return end(
         store,
@@ -964,6 +989,16 @@ def _call(
         review_counts=found,
         leased=leased,
     )
+
+
+def _flow_doc(store: StageStore, team: str | None) -> Mapping[str, Any] | None:
+    """The team's flow as its copy on the state branch reads, for an audit's `fixes:`; None where it cannot be read."""
+    text = store.flow(team) if team else None
+    try:
+        doc = repoconfig.parse_yaml(text) if text is not None else None
+    except yaml.YAMLError:
+        return None
+    return doc if isinstance(doc, Mapping) else None
 
 
 def show(*, root: str, tid: str, closed: bool = False) -> dict[str, Any]:

@@ -40,8 +40,9 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
   creates, kills or types into an `ao-*` tmux session (§9 invariant 1). It serves RPCs on a unix
   socket, ticks, keeps each session's **record** (`src/sessionorc/models.py`) and its run log.
   **What starts a session depends on what it is, and nothing reads `org.yml` for it.** A stage's
-  session, an audit's run and a job's session (board answers and pull requests nobody holds, each a
-  job with a record of its own, §4.9d *How each one runs*) are started by the home's tick, when an
+  session, an audit's run and a job's session (board answers, pull requests nobody holds and an
+  audit's fix pull request, which the home merges after the review stage its `fixes:` names reads it,
+  each a job with a record of its own, §4.9d *How each one runs*) are started by the home's tick, when an
   entry is ready for a stage, an audit's clock comes or a job's object is offered, and only while a
   team of the repo is started and not held by the usage gate (§4.9c *The home acts only where no
   session will*); a team is started by a person's Start or `ao team start`, or by its schedule at a

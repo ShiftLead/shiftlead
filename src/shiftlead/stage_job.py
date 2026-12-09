@@ -36,7 +36,8 @@ from shiftlead.stagerecord import JOB_KEY
 SEATS = ("board-answers", "unheld-pull-requests")
 
 JobActName = Literal["reconcile", "offer", "offer-again"]
-PR_KINDS = ("red", "filing", "sync", "lift", "sweep", "record")  # the orders a pull request's job is (§4.9c)
+PR_KINDS = ("red", "filing", "sync", "lift", "sweep", "record", "fix")  # the orders a pull request's job is (§4.9c)
+FIX = "fix"  # an audit's fix pull request's job, written at the run's end, never by the trigger (TD-3039)
 
 
 class PrObject(NamedTuple):
@@ -291,6 +292,7 @@ def pr_objects(
     jobs: Mapping[str, Mapping[str, Any]],
     *,
     work: Collection[int] = (),
+    fixing: Collection[int] = (),
 ) -> dict[str, PrObject]:
     """The trigger of the seat for pull requests nobody holds (design §4.9c *Two of the five are not seats today*): of
     a repo reading's pull request orders (`teamrun.pr_orders`, each unheld and past its bound), the key of each red,
@@ -299,9 +301,15 @@ def pr_objects(
     a sync row with no `fork` read as a fork's), so a stranger's pull request never reaches a session; another
     login's sync and a sync draft are the seat's, and a lift or sweep order is never a fork's or a draft's. A pull
     request an open stage record names (`entries`), or a board answer's open job (`jobs`), is that record's; one in
-    `work` is a pickable entry's (`entries_work`). Each key maps to a `PrObject`, its kind, and a sync's reason."""
+    `work` is a pickable entry's (`entries_work`). A pull request from the fix branch of an audit run that holds its
+    lease (`fixing`), and one an audit's fix job holds (`kind: fix`), are skipped too (§4.9c *An audit may fix the docs
+    itself*, TD-3039). Each key maps to a `PrObject`, its kind, and a sync's reason."""
     named = {str(r.get("pr")) for r in entries.values() if _open(r) and r.get("pr") is not None}
-    named |= {str(r.get("pr")) for r in jobs.values() if _open(r) and r.get("seat") == "board-answers" and r.get("pr")}
+    named |= {
+        str(r.get("pr"))
+        for r in jobs.values()
+        if _open(r) and (r.get("seat") == "board-answers" or r.get("kind") == FIX) and r.get("pr")
+    }
     out: dict[str, PrObject] = {}
     for o in orders:
         num = o.get("pr")
@@ -309,7 +317,7 @@ def pr_objects(
             continue
         if fork_sync(o):
             continue  # a stranger's pull request never reaches a session: the person's Inbox row draws it
-        if str(num) in named or num in work:
+        if str(num) in named or num in work or num in fixing:
             continue
         key = f"pr-{num}"
         if not JOB_KEY.fullmatch(key):

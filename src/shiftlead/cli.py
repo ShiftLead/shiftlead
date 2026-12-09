@@ -1088,10 +1088,10 @@ def cmd_flow_check(args: argparse.Namespace) -> int:
 
 
 def cmd_stage_end(args: argparse.Namespace) -> int:
-    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]`
-    (design §4.7, §4.9c, TD-2050, TD-2159, TD-3038, TD-3040): a call to the home, which checks the outcome's fact, a
-    review's counts, an audit's filing pull request and its waivers (the file read here and sent whole). A refusal or
-    an unreachable home is exit 1, and the session carries on or tries again."""
+    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]
+    [--fix-pr <n>]` (design §4.7, §4.9c, TD-2050, TD-2159, TD-3038, TD-3039, TD-3040): a call to the home, which checks
+    the outcome's fact, a review's counts, an audit's filing and fix pull requests and its waivers (the file read here
+    and sent whole). A refusal or an unreachable home is exit 1, and the session carries on or tries again."""
     sid = _own_session(args)
     if sid is None:
         return 2
@@ -1111,6 +1111,7 @@ def cmd_stage_end(args: argparse.Namespace) -> int:
         blocking=args.blocking,
         **({"filing": args.filing} if getattr(args, "filing", None) is not None else {}),
         **({"waive": waive} if waive is not None else {}),
+        **({"fix_pr": args.fix_pr} if getattr(args, "fix_pr", None) is not None else {}),
     )
     again = f" ({got.get('said') or 'already taken'})" if got.get("repeat") else ""
     return emit(args, got, lambda: print(f"{got['entry']}: {got['outcome']} → {got['went']}{again}"))
@@ -6986,6 +6987,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--waive",
         metavar="FILE",
         help="an audit's waivers under coverage:, one a line `<path>:<n>[-<m>] — <reason>`, with findings-filed",
+    )
+    q.add_argument(
+        "--fix-pr",
+        type=int,
+        help="an audit's fix pull request, from the run's fix branch, with findings-filed (where the audit has fixes:)",
     )
     q.set_defaults(fn=cmd_stage_end)
     q = ssub.add_parser("show", help="print an entry's stage record")

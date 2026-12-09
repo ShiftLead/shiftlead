@@ -218,6 +218,7 @@ def test_the_call_routes_an_audit_reference_to_the_audit_end(monkeypatch, tmp_pa
     def fake_end_audit(store, ref, caller, outcome, reason, *, team, given, line, leased=False, **more):
         seen.update(ref=ref, caller=caller, outcome=outcome, team=team, given=callable(given), line=callable(line))
         seen["more"] = (more["filing"], more["cap"]("core", "docs"), callable(more["check_filing"]))
+        seen.update(fix_pr=more["fix_pr"], doc=more["doc"], facts=type(more["facts"]).__name__)
         return {"entry": ref, "outcome": outcome, "went": "done", "repeat": False}
 
     monkeypatch.setattr(stage_end, "StageStore", FakeStore)
@@ -233,7 +234,17 @@ def test_the_call_routes_an_audit_reference_to_the_audit_end(monkeypatch, tmp_pa
     )
     assert got["went"] == "done"
     more = seen.pop("more")
-    assert seen == {"ref": REF, "caller": ME, "outcome": "nothing-found", "team": "core", "given": True, "line": True}
+    assert seen == {
+        "ref": REF,
+        "caller": ME,
+        "outcome": "nothing-found",
+        "team": "core",
+        "given": True,
+        "line": True,
+        "fix_pr": None,
+        "doc": {"format": 3, "name": "t", "stages": []},
+        "facts": "ForgeFacts",
+    }
     assert more == (None, None, True)  # `--filing` passed on, and the flow's audit has no `batch:` (TD-3038)
 
 

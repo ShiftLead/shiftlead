@@ -83,7 +83,10 @@ class AuditReach:
     merge and a pull request's open head (`stage_merge`'s), with which an accepted filing pull request is merged
     (`land_filing`, TD-3038). `measure(team, key, audit, record)` begins the measure of a run under `coverage:` in a
     thread of its own, and `other(team, key, run, reason)` ends a run `other` before any session, with the home's board
-    line (§4.9c *Coverage*, TD-3040). Each left out reads nothing."""
+    line (§4.9c *Coverage*, TD-3040); `close_fix(branch, why)` closes the pull request open from a run's fix branch,
+    with a comment `why`, and deletes the branch (§4.9c *A fix pull request its run does not hand on*, TD-3039). Each
+    left out reads nothing. The start is given `started_at=` too, the run record's start, which names the run's fix
+    branch."""
 
     start: Callable[..., str | None]
     claim: Callable[[str, str], str | None]
@@ -99,6 +102,7 @@ class AuditReach:
     reread: Callable[[int], str | None] | None = None
     measure: Callable[[str, str, Mapping[str, Any], Mapping[str, Any]], Any] | None = None
     other: Callable[[str, str, Mapping[str, Any], str], Any] | None = None
+    close_fix: Callable[[str, str], Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -192,6 +196,23 @@ def pr_state(root: Path | str, every: float = STATE_EVERY) -> Callable[[int], st
         return got
 
     return state
+
+
+def close_fix(root: Path | str) -> Callable[[str, str], bool]:
+    """`AuditReach.close_fix`: the pull request open from `branch`, if one is, closed with the comment `why` and its
+    branch deleted. Says whether one was closed."""
+
+    def close(branch: str, why: str) -> bool:
+        from shiftlead.stage_end import ForgeFacts  # the forge's reader; read only for a run with a fix branch
+
+        facts = ForgeFacts(root)
+        pr = facts.pull_request(branch, None)
+        if pr is None or pr.fork or pr.state != "OPEN" or pr.branch != branch:
+            return False
+        facts.close_pull_request(pr.number, why, pr.branch)
+        return True
+
+    return close
 
 
 def older(root: Path | str, timeout: float = 10.0) -> Callable[[str, str], bool | None]:
@@ -415,14 +436,23 @@ def _offer(
         if not base:
             return Made(False, "the default branch's head could not be read")
         read_from = _read_from(store, team, key, prior, base, r)
+        started_at = stage_audit._stamp(f.now)  # the start `started` writes, which names the run's fix branch
     else:
         base = str(run.get("base") or "") or None
         read_from = stage_audit.read_from_of(run) or (_read_from(store, team, key, run, base, r) if base else None)
+        started_at = str(run.get("started_at") or "") or None  # an offer again keeps the run's start, and its branch
     came = CAME.get(act.case) if act.name == "offer-again" else None
     measured = (run or {}).get("coverage") if not fresh else None
     try:
         holder = r.start(
-            team, key, base, came, freed=freed, read_from=read_from, **({"measured": measured} if measured else {})
+            team,
+            key,
+            base,
+            came,
+            freed=freed,
+            read_from=read_from,
+            started_at=started_at,
+            **({"measured": measured} if measured else {}),
         )
     except NoRoom as e:  # held for room: nothing written (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
@@ -497,6 +527,20 @@ def _stale(team: str, key: str, run: Mapping[str, Any], reach: AuditReach, s: Au
     return Made(True)
 
 
+def _close_fix(team: str, key: str, run: Mapping[str, Any] | None, end: str, reach: AuditReach) -> None:
+    """A run the home rests closes the pull request open from its fix branch, if one is, naming the run's end
+    (§4.9c *A fix pull request its run does not hand on*, TD-3039). A close that fails is logged: the branch then
+    stands with no record, and the next run, on a branch of its own, never names it."""
+    branch = stage_audit.fix_branch(team, key, (run or {}).get("started_at"))
+    if reach.close_fix is None or branch is None:
+        return
+    why = f"The audit {key} of team {team} ended this run unhanded ({end}): its next run reads the same range again."
+    try:
+        reach.close_fix(branch, why)
+    except Exception:  # noqa: BLE001 — the rest is written all the same
+        log.exception("the fix pull request of audit %s/%s could not be closed", team, key)
+
+
 def make(
     store: StageStore,
     team: str,
@@ -535,6 +579,7 @@ def make(
             except Exception as e:  # noqa: BLE001 — nothing is started beside it; the next pass tries again
                 return Made(False, f"the session holding the run could not be ended: {e}")
         if act.name == "rest":
+            _close_fix(team, key, run, f"the run was {act.case or 'lost'} twice", reach)
             store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now))
             return Made(True)
         if act.name in ("measure", "measure-again"):

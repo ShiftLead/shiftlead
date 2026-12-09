@@ -410,3 +410,28 @@ def test_a_job_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world,
     """§4.9c *The person's own rules under a flow* (TD-2220)."""
     person = with_person(monkeypatch, world[2])
     assert_told_which_wins(made(world, record).launch.prompt, person)
+
+
+FIX = {
+    **stage_job.new_job("unheld-pull-requests", 77, "t", "2026-12-09T10:00:00Z", kind="fix"),
+    "audit": "audit:t/docs-audit",
+    "paths": ["docs/**"],
+    "branch": "audit-fix/t/docs-audit/20261209T100000Z",
+    "pr": 77,
+}
+
+
+def test_a_review_session_on_a_fix_job_is_told_the_fixs_words_after_its_stages_brief(world):
+    p = reviewed(world, {**FIX, "stage": "review"}).launch.prompt
+    words = (stage_job_start.REVIEW_BRIEFS / "fix.md").read_text(encoding="utf-8").strip()
+    assert words in p and "a finding the code must answer" in p
+    brief = stage_start._body((flow3.STANDARD_DIR / "review.md").read_text(encoding="utf-8"))
+    assert p.index(brief) < p.index(words)
+    plain = reviewed(world, {**PR, "stage": "review", "pr": 42}).launch.prompt
+    assert "an audit's wording fix" not in plain
+
+
+def test_a_fix_jobs_rework_is_told_the_fix_kinds_brief_and_its_paths(world):
+    p = made(world, {**FIX, "stage": "build"}).launch.prompt
+    assert "**An audit's fix pull request**" in p and "a **fix** one" in p and "`docs/**`" in p
+    assert stage_job_start.brief_of("unheld-pull-requests", "fix").count("An audit's fix pull request") == 1

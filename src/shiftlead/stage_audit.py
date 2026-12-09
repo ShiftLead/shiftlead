@@ -45,11 +45,28 @@ QUEUED_FOR = timedelta(minutes=60)  # a measure queued this long is begun again 
 STALE_PAST = timedelta(minutes=10)  # a running measure past its tools' timeouts and this, from its slot's take
 PERSON_KEYS = ("person_line", "person_reason", "repeats")  # the one open board line across repeats (TD-3040)
 LEASE_PREFIX = "audit:"
+FIX_PREFIX = "audit-fix/"  # a run's fix branch (§4.9c *An audit may fix the docs itself*, TD-3039)
 
 
 def lease_ref(team: str, name: str) -> str:
     """The reference an audit run's holder claims, its lease: `audit:<team>/<audit>`."""
     return f"{LEASE_PREFIX}{team}/{name}"
+
+
+def fix_branch(team: str, name: str, started_at: Any) -> str | None:
+    """The run's fix branch, `audit-fix/<team>/<audit>/<start>`, its start the run record's `started_at` written
+    `YYYYMMDDTHHMMSSZ` (§4.9c *An audit may fix the docs itself*, TD-3039): every run writes a start of its own, so no
+    two runs share one. None where the start cannot be read."""
+    at = _at(started_at)
+    return None if at is None else f"{FIX_PREFIX}{team}/{name}/{at.strftime('%Y%m%dT%H%M%SZ')}"
+
+
+def fixes_of(audit: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """An audit's `fixes: {paths, to}` where it has a usable one (a list of globs and a stage), else None."""
+    raw = (audit or {}).get("fixes")
+    if not isinstance(raw, Mapping) or not isinstance(raw.get("paths"), list) or not raw["paths"] or not raw.get("to"):
+        return None
+    return {"paths": [str(g) for g in raw["paths"]], "to": str(raw["to"])}
 
 
 @dataclass(frozen=True)
@@ -360,13 +377,16 @@ def rested(run: Mapping[str, Any], act: AuditAct, base: str, now: datetime) -> d
     }
 
 
-def end_refusal(outcome: str, reason: str, filed: Sequence[str]) -> str | None:
+def end_refusal(outcome: str, reason: str, filed: Sequence[str], fix_pr: int | None = None) -> str | None:
     """Why `ao stage end` refuses an audit's outcome, or None (§4.9c's outcome table): `findings-filed` names at least
-    one entry filed in this run, and `nothing-found` and `other` give a reason."""
+    one entry filed in this run or gives a fix pull request (`--fix-pr`, taken with it alone), and `nothing-found` and
+    `other` give a reason."""
     if outcome not in OUTCOMES:
         return f"`{outcome}` is no outcome of an audit; it ends with {', '.join(OUTCOMES)}"
-    if outcome == "findings-filed" and not [t for t in filed if str(t).strip()]:
-        return "`findings-filed` names at least one entry filed in this run"
+    if fix_pr is not None and outcome != "findings-filed":
+        return f"`--fix-pr` is taken with `findings-filed` alone, not with `{outcome}`"
+    if outcome == "findings-filed" and fix_pr is None and not [t for t in filed if str(t).strip()]:
+        return "`findings-filed` names at least one entry filed in this run, or its fix pull request with `--fix-pr`"
     if outcome != "findings-filed" and not reason.strip():
         return f"`{outcome}` needs a reason"
     return None
@@ -384,13 +404,16 @@ def finished(
     filing_head: str | None = None,
     person: Mapping[str, Any] | None = None,
     waived: Sequence[str] | None = None,
+    fix_pr: int | None = None,
 ) -> dict[str, Any]:
     """The run ended by its session's outcome: no holder; its start and base stand, so the next clock runs from them.
     `by` is the session that ended it (a repeat of its call is answered from it), `line` the home's board line an
     `other` wrote. A `findings-filed` under `batch:` keeps its `filing` pull request and the head the end read,
     `filing_head`, marks it for the merge gate (`filing_merge`, *Findings that share a cause share an entry*,
     TD-3038) and hands it on with the run's `read_from` (TD-3037). `person` is an `other`'s board-line fields
-    (`person_fields`, with `person_line`), `waived` the waivers an end under `coverage:` gave (TD-3040)."""
+    (`person_fields`, with `person_line`), `waived` the waivers an end under `coverage:` gave (TD-3040). A fix pull
+    request it handed on (`fix_pr`) is kept, and added to `handed` with the run's own `read_from`, which a close
+    unmerged gives back (TD-3039)."""
     ended: dict[str, Any] = {"outcome": outcome, "reason": reason, "at": _stamp(now)}
     if by:
         ended["by"] = by
@@ -408,6 +431,10 @@ def finished(
         if run.get("read_from"):
             item["read_from"] = run["read_from"]
         out["handed"] = [*(i for i in run.get("handed") or [] if _pr_of(i) != filing), item]
+    out.pop("fix_pr", None)  # a later run's record names only its own
+    if fix_pr is not None:
+        out["fix_pr"] = fix_pr
+        out["handed"] = [*(out.get("handed") or []), {"pr": fix_pr, "read_from": run.get("read_from")}]
     if outcome in READ and run.get("base"):  # the run read its range: the next reads from its base (TD-3037)
         out["read_from"] = run["base"]
     return out
