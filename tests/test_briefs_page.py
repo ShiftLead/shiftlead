@@ -165,11 +165,12 @@ def test_the_bands_are_standard_then_yours_each_a_list_of_four_columns(home, mon
     )
     row = text[text.index('data-brief="careful"') :]
     assert '<span class="bopens">House rules</span>' in row and '<span class="bwords mono">6 words</span>' in row
-    assert '<span class="bkind kind-build"><span class="kshape" aria-hidden="true">■</span> build</span>' in row
+    build = '<span class="bkind kind-build"><span class="kshape ks-build" aria-hidden="true">■</span> build</span>'
+    assert build in row
     review = text[text.index('data-standard="review"') :]
-    assert '<span class="kshape" aria-hidden="true">◎</span> review' in review
+    assert '<span class="kshape ks-review" aria-hidden="true">◎</span> review' in review
     code = text[text.index('data-standard="code"') :]
-    assert '<span class="kshape" aria-hidden="true">◔</span> audit' in code
+    assert '<span class="kshape ks-audit" aria-hidden="true">◔</span> audit' in code
 
 
 def test_a_standard_brief_opens_as_a_card_and_the_persons_own_as_a_form(home, monkeypatch):
