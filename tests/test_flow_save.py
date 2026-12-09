@@ -284,3 +284,47 @@ def test_a_flow_saved_before_the_rule_is_read_as_usable_and_its_next_save_names_
     with pytest.raises(FlowError, match="second-build-readings` is 21 characters"):
         flow_save.save("mine", edited, version=briefs.version_of(text))
     assert path.read_text() == text
+
+
+def _no_defined_team(monkeypatch):
+    org = SimpleNamespace(teams={}, unlanded={})
+    monkeypatch.setattr(flow_save.orgmod, "load", lambda: org)
+    monkeypatch.setattr(flow_save.orgmod, "with_repos", lambda o, roots: (o, []))
+
+
+def test_a_delete_is_refused_while_a_team_only_the_setting_holds_picks_the_flow(home, monkeypatch):
+    """TD-2583: a switched team that no org file or repo defines is read from `settings.yml` itself."""
+    v = _call(text=_flow())["version"]
+    _no_defined_team(monkeypatch)
+    teams = "teams:\n  beta: {repo: shiftlead, flow: mine}\n  gamma: {repo: x, flow: build}\n"
+    (home / "settings.yml").write_text(teams)
+    got = _call(delete=True, version=v)["refused"]
+    assert "run by beta" in got and "gamma" not in got
+    assert (home / "flows" / "mine").exists()
+    (home / "settings.yml").write_text("teams:\n  gamma: {repo: x, flow: build}\n")
+    assert _call(delete=True, version=v) == {"name": "mine", "deleted": True}
+
+
+def test_a_delete_is_refused_while_the_settings_cannot_be_read(home, monkeypatch):
+    v = _call(text=_flow())["version"]
+    _no_defined_team(monkeypatch)
+    (home / "settings.yml").write_text("teams: [unclosed\n")
+    assert "settings.yml cannot be read" in _call(delete=True, version=v)["refused"]
+    assert (home / "flows" / "mine").exists()
+
+
+def test_a_delete_is_refused_while_an_open_record_was_written_under_the_flow(home, monkeypatch, records, tmp_path):
+    v = _call(text=_flow())["version"]
+    _no_defined_team(monkeypatch)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    records[str(repo)] = {
+        "TD-7": new_record("TD-7", "mine", "build"),
+        "TD-8": {**new_record("TD-8", "mine", "build"), "closed_at": "2026-12-01T00:00:00"},
+        "TD-9": new_record("TD-9", "other", "build"),
+    }
+    got = _call(delete=True, version=v, roots=[repo])["refused"]
+    assert "still holds TD-7:" in got and "TD-8" not in got and "TD-9" not in got
+    assert (home / "flows" / "mine").exists()
+    records[str(repo)]["TD-7"]["closed_at"] = "2026-12-02T00:00:00"
+    assert _call(delete=True, version=v, roots=[repo]) == {"name": "mine", "deleted": True}
