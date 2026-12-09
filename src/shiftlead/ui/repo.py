@@ -892,6 +892,9 @@ def team_groups(
                 else [],
                 # a definition exists, so the group's card carries Start, or Stop / Stop now (§4.5a)
                 "defined": team in defs,
+                # the + card ends the grid of every team the New session form's Team pick lists: one a file defines,
+                # or a switched team, `settings.yml`'s alone or not (§4.5a *team card: + card*, TD-3012)
+                "plus": team in defs or team in switched,
                 # a switched team's started mark, which its Start or Wind down is drawn by (§4.9d); None on any other
                 "run": run,
                 "source": row.get("source"),

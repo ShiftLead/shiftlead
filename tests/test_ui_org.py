@@ -1641,6 +1641,51 @@ def test_a_delta_carries_the_plus_card_for_a_defined_team_and_none_for_the_rest(
     assert render_heads(None) is None  # the flat page has no groups to carry
 
 
+def test_a_switched_team_ends_its_grid_in_the_plus_card_on_the_sessions_page(monkeypatch, tmp_path):
+    """TD-3012 (§4.5a *team card: + card*): after the cut-over a switched team — one only `settings.yml` holds, with
+    no file defining it, and one a file defines too — draws the + card last in its grid, on the page and in a delta,
+    its press the form on that team; a badge nothing defines or switches still has none."""
+    from shiftlead.ui import uiconf
+    from shiftlead.ui.app import render_heads, view
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    (tmp_path / "hosts.yml").write_text("local:\n  name: kmaster\n  local: true\n")
+    uiconf.set_read({"cut_over": "2026-11-28", "switched_teams": {"sw-only": "r", "sw-def": "r"}})
+    try:
+        records = [
+            {"id": "ao-g1", "name": "b-1", "state": "working", "dir": "/tmp/r", "kind": "agent", "team": "sw-only"},
+            {"id": "ao-x1", "name": "stray-1", "state": "idle", "dir": "/tmp/r", "kind": "agent", "team": "badge-only"},
+        ]
+        rows = [{"name": "sw-def", "manager": "orc", "members": 1, "projects": ["p"], "wound_down": None}]
+        marks = {"sw-only": {"started": {"since": "2026-12-08T00:00:00Z", "by": "person"}}}
+        groups = team_groups([view(r, records) for r in records], rows, team_marks=marks)
+        assert {g["team"]: g["plus"] for g in groups} == {"sw-only": True, "sw-def": True, "badge-only": False}
+        assert {g["team"]: g["defined"] for g in groups}["sw-only"] is False, "defined keeps its meaning (§4.9d)"
+        html = templates.get_template("org.html").render(
+            sessions=[],
+            groups=groups,
+            counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
+            strip={"teams": [], "source": "", "notes": []},
+            host="kmaster",
+            active="Sessions",
+            agent_down=False,
+            volatile=False,
+            usage={},
+        )
+        sections = {s.split('"', 1)[0]: s for s in html.split('<section class="tgroup" data-team="')[1:]}
+        for team in ("sw-only", "sw-def"):
+            grid = sections[team][sections[team].index('<div class="grid">') :]
+            assert grid.count('class="card sc plus"') == 1 and f'href="/new?team={team}"' in grid, team
+            assert grid.rindex('class="card sc') == grid.index('class="card sc plus"'), team
+        assert sections["sw-only"].index('id="card-ao-g1"') < sections["sw-only"].index('class="card sc plus"')
+        assert "plus" not in sections["badge-only"]
+        heads = {h["team"]: h["plus"] for h in render_heads(groups)}
+        assert 'data-plus="sw-only"' in heads["sw-only"] and 'data-plus="sw-def"' in heads["sw-def"]
+        assert heads["badge-only"] == ""
+    finally:
+        uiconf.set_read({})
+
+
 # ── no anchor seat's words (§4.9b *No anchor seat*, TD-757) ──
 
 

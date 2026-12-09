@@ -139,10 +139,10 @@ HELP: tuple[Help, ...] = (
         "team card",
         (
             "Starts a session of your own in this team, and changes no definition: the New session form "
-            "opens with the team picked and Role at Interactive, so the session gets the team's host, repo, "
-            "manager and techlead. Press it to work beside the team — on its repo, under its manager, its held "
-            "PRs read by its techlead. Nothing is written to org.yml and no member is added: for a permanent "
-            "member, Members…."
+            "opens with the team picked and Role at Interactive, so the session gets the team's host and repo, "
+            "and on a team a file defines its manager and techlead too. Press it to work beside the team, on its "
+            "repo. Nothing is written to org.yml or settings.yml and no member is added: for a permanent member "
+            "of a team a file defines, Members…."
         ),
     ),
     Help(
