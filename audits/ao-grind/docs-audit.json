@@ -1,12 +1,7 @@
 {
- "base": "ee15e685b03fb4db2c8b113a8625f1da5fd60ef9",
- "ended": {
-  "at": "2026-12-08T19:17:36Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "nothing-found",
-  "reason": "docs of the 10 pull requests 4f18cff8b37c..ee15e685b03f (five test-only builds TD-2797..2801, three gate lifts, one board sweep, the TD-3021 filing): archived entries' Resolved lines and test names, links to the moved entries, the five board items against their gates, and design \u00a74.10 (wake budget, doorbell), \u00a74.3 (No send until it is in), \u00a76 (A rollback), \u00a79 invariant 13 and the glossary's wake budget against the code they test"
- },
- "holder": null,
+ "base": "f990be8b6b03d3a34308be2624cc90bc49911e3a",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
- "started_at": "2026-12-08T19:15:53Z"
+ "started_at": "2026-12-09T00:03:08Z"
 }
