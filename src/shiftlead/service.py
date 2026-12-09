@@ -83,6 +83,32 @@ def unit_home(name: str) -> Path | None:
     return Path(home or str(paths.DEFAULT_HOME)).expanduser().resolve()
 
 
+def unit_ports(name: str = "shiftlead-ui") -> tuple[int, int]:
+    """The UI's plain and route ports as its installed unit's `ExecStart` names them (design §4.5b *The ports
+    are the defaults*, TD-2925): `--port` and `--route-port`, each its default where the unit is absent,
+    unreadable or names none; `--route-port 0` is read as 0, no route listener."""
+    import shlex
+
+    try:
+        text = (UNIT_DIR / f"{name}.service").read_text()
+    except OSError:
+        text = ""
+    line = next((ln.split("=", 1)[1] for ln in text.splitlines() if ln.startswith("ExecStart=")), "")
+    try:
+        argv = shlex.split(line)
+    except ValueError:
+        argv = line.split()
+
+    def opt(flag: str, default: int) -> int:
+        for i, a in enumerate(argv):
+            value = argv[i + 1] if a == flag and i + 1 < len(argv) else a.removeprefix(flag + "=")
+            if (a == flag or a.startswith(flag + "=")) and value.isdigit():
+                return int(value)
+        return default
+
+    return opt("--port", DEFAULT_PORT), opt("--route-port", DEFAULT_ROUTE_PORT)
+
+
 def unit_text(
     name: str,
     *,

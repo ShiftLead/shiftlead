@@ -362,6 +362,9 @@ def route_line(
     p = ask(plain)
     if p["state"] == "down":
         return [doctor._row("route", doctor.LACKING, "route — the UI is not running (`ao service install`)")]
+    if route == 0:  # the unit says `--route-port 0`: nothing to ask (§4.5b, TD-2925)
+        text = "route — the UI runs no route listener (`--route-port 0`; `ao service install` without it)"
+        return [doctor._row("route", doctor.LACKING, text)]
     r = ask(route)
     tail = _refused(r if r["state"] == "ui" else p)
     if r["state"] != "ui" or r.get("listener") != "route":
