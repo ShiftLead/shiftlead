@@ -40,6 +40,7 @@ from shiftlead.stage_audit import AuditAct, AuditReading
 from shiftlead.stage_make import CREATE_MOVED, MOVED, Made
 from shiftlead.stage_read import holder_on
 from shiftlead.stage_size import Limits, Room
+from shiftlead.stage_start import NotStarted
 from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
@@ -183,6 +184,8 @@ def _offer(
         base = str(run.get("base") or "") or None
     try:
         holder = r.start(team, key, base, CAME.get(act.case) if act.name == "offer-again" else None)
+    except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
+        return Made(False, f"no session was started: {e}")
     except Exception as e:  # noqa: BLE001 — one audit's failure is that audit's
         return Made(False, f"the session could not be started: {e}")
     if holder is None:

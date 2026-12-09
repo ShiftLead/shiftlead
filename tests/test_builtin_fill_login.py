@@ -7,7 +7,7 @@ cut-over a fill is as it was."""
 from __future__ import annotations
 
 import dataclasses
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -369,25 +369,33 @@ async def test_a_built_in_seat_on_a_node_sends_its_sets_list_as_names(agent, tmp
     assert (await agent._builtin_login(s))["seat_model"] == "opus" and sid not in agent.unfillable
 
 
-async def test_a_node_mark_holds_the_seats_fill_on_that_node_alone(agent, tmp_path, launched, rows):
-    """The home's mark that a node found no login of the set's list offering the seat's model (`builtins_node_cannot`)
-    makes the seat *cannot run* there with nothing sent, while the list and the model are the ones it names; a mark
-    for another node, another model or another list holds nothing."""
+async def test_a_node_hold_holds_the_seats_fill_on_that_node_and_model_alone(agent, tmp_path, launched, rows):
+    """TD-2582: the home's memory that a node found no login of the set's list offering the seat's model
+    (`teamstore.NODE_HOLDS`) makes the seat *cannot run* there with nothing sent while its back-off stands; a hold for
+    another node or another model, or one whose back-off lapsed, holds nothing, and the set's stored mark is the
+    page's alone."""
     sid = await _held_seat(agent, tmp_path)
     s = agent.sessions[sid]
     s.host = "a-node"
     order = ["hookstub:first", "hookstub:second"]
-    for mark, held in (
-        ({"other-node": {"model": "opus", "logins": order}}, False),
-        ({"a-node": {"model": "sonnet", "logins": order}}, False),
-        ({"a-node": {"model": "opus", "logins": ["hookstub:first"]}}, False),
-        ({"a-node": {"model": "opus", "logins": order}}, True),
+    owner, long_ago = teamstore.seat_owner("default", "tech-lead"), datetime.now(UTC) - timedelta(hours=3)
+    agent._host_rec["builtins"] = {
+        "default": {"node_cannot_run": {"tech-lead": {"a-node": {"model": "opus", "logins": order}}}}
+    }
+    for hold, held in (
+        (None, False),  # the stored mark alone holds nothing
+        (("other-node", "opus", None), False),
+        (("a-node", "sonnet", None), False),
+        (("a-node", "opus", long_ago), False),  # its back-off lapsed: the node is asked again
+        (("a-node", "opus", None), True),
     ):
+        teamstore.NODE_HOLDS = teamstore.NodeHolds()
+        if hold is not None:
+            teamstore.NODE_HOLDS.refuse(owner, hold[0], hold[1], "no login offers", now=hold[2])
         agent.unfillable.pop(sid, None)
-        agent._host_rec["builtins"] = {"default": {"node_cannot_run": {"tech-lead": mark}}}
         got = await agent._builtin_login(s)
-        assert (got is None) is held, mark
-        assert (agent.unfillable.get(sid) == "cannot run") is held, mark
+        assert (got is None) is held, hold
+        assert (agent.unfillable.get(sid) == "cannot run") is held, hold
 
 
 def _on_a_node(agent, monkeypatch, sid: str, refused: str | None, **launch) -> list[dict]:
@@ -687,8 +695,8 @@ async def test_a_refused_lost_brief_replay_is_tried_again_and_never_filled(
         filled.assert_not_awaited()  # a question waits, but the replay is rule 1's (§6 rule 3, *not filled here*)
         assert await agent._lost_brief(s, datetime.now(UTC)), "the pending replay is taken again"
         assert creates() == (1 if marked else 2), "a marked set sends nothing; a wait is asked again"
-        if marked:
-            agent._host_rec["builtins"] = {}  # the set's mark lifts (its list or flow changed)
+        if marked:  # the hold's back-off lapses
+            teamstore.NODE_HOLDS.clear(teamstore.seat_owner("default", "tech-lead"), "a-node", "opus")
         refused[0] = None
         assert await agent._lost_brief(s, datetime.now(UTC))
         assert creates() == (2 if marked else 3), "sent once the node answers or the mark is gone"
