@@ -6,9 +6,10 @@
 {% block body %}
 {% set rail_on = "Teams" %}<div class="setarea">{% include "settings_rail.html" %}
 <div class="page inboxpage setpage teampage" id="setpage" data-set-at="{{ set_at }}">
+  {% from "settings_head.html" import page_head %}{{ page_head("Teams", "Each team: the flow it runs, its logins in the order they are tried, and when it runs.") }}
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable</div>
   {% for n in notes %}<div class="note warn">{{ n }}</div>{% endfor %}
-  <div class="row wrap teamtabs">{% for x in tabs %}<a class="teamtab{% if x == team %} on{% endif %}" href="/teams/{{ x | urlencode }}"{% if x == team %} aria-current="page"{% endif %}>{% if dots and dots.get(x) %}<span class="teamdot" role="img" aria-label="cannot run" title="{{ dots[x] }}"></span>{% endif %}{{ x }}</a>{% endfor %}<span class="grow"></span>{% if new_team %}<button class="btn sm ghost" type="button" id="teamnewopen">+ New team</button>{% else %}<button class="btn sm ghost" type="button" disabled title="after the switch-over">+ New team</button>{% endif %}</div>
+  <div class="row wrap teamtabs">{% for x in tabs %}<a class="teamtab{% if x == team %} on{% endif %}" href="/teams/{{ x | urlencode }}"{% if x == team %} aria-current="page"{% endif %}>{% if dots and dots.get(x) %}<span class="teamdot" role="img" aria-label="cannot run" title="{{ dots[x] }}">!</span>{% endif %}{{ x }}</a>{% endfor %}<span class="grow"></span><span class="tabnew">{% if new_team %}<button class="btn sm ghost" type="button" id="teamnewopen">+ New team</button>{% else %}<button class="btn sm ghost" type="button" disabled title="after the switch-over">+ New team</button>{% endif %}</span></div>
   {% if new_team %}<form class="card pad setcard" id="teamnew" hidden data-hosts="{{ new_team.hosts | tojson | forceescape }}" data-teams="{{ new_team.teams | tojson | forceescape }}" data-declared="{{ new_team.declared | tojson | forceescape }}">
     <div class="h2">New team</div>
     <label class="setrow"><span class="setlabel">Name</span><input class="input setin" name="name" required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" autocomplete="off" spellcheck="false"><span class="note">fixed once made</span></label>
@@ -83,7 +84,10 @@
     </form>
     {% endif %}
   </section>
-  {% if sw %}<section class="isec"><button class="btn sm ghost" type="button" id="teamdelete" data-team="{{ sw.team }}" data-version="{{ sw.version }}"{% if not cut_over %} disabled title="after the switch-over"{% endif %}>Delete {{ sw.team }}</button><div class="note warn" id="teamdeletesaid" role="status" hidden></div></section>{% endif %}
+  {#- **Delete** (§4.5 screen 16 *Delete*, TD-2899): the page's last row behind a rule, disabled with its reason said beside
+      it where the page's own read already shows the press would be refused -#}
+  {% if sw %}{% set del_why = "after the switch-over" if not cut_over else ("Refused while the team is started. Wind it down first." if sw.running else "") %}
+  <section class="isec setdelete"><div class="row gap wrap"><button class="btn sm danger" type="button" id="teamdelete" data-team="{{ sw.team }}" data-version="{{ sw.version }}"{% if del_why %} disabled title="{{ del_why }}"{% endif %}>Delete {{ sw.team }}</button>{% if del_why %}<span class="note">{{ del_why }}</span>{% endif %}</div><div class="note warn" id="teamdeletesaid" role="status" hidden></div></section>{% endif %}
   {% endif %}
   {% endif %}
 </div>

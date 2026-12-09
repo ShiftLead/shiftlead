@@ -42,7 +42,8 @@
 {% set seth = "set at " ~ set_at ~ " — a write forwards to the home, and is refused while the link is down (§4.4a)" %}
 {% set rail_on = "Settings" %}<div class="setarea">{% include "settings_rail.html" %}
 <div class="page inboxpage setpage" id="setpage" data-set-at="{{ set_at }}">
-  <div class="row gap wrap"><span class="h1">Settings</span>{% if set_at %}<span class="badge setat" title="{{ seth }}">set at {{ set_at }}</span>{% endif %}</div>
+  {% from "settings_head.html" import page_head %}{{ page_head("Settings", "What you set for this install, and what it reads from files.") }}
+  {% if set_at %}<div class="row gap"><span class="badge setat" title="{{ seth }}">set at {{ set_at }}</span></div>{% endif %}
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — the settings cannot be read or written until it is back <span class="grow"></span><a class="btn sm ghost" href="/settings">Retry</a></div>
   {% for n in notes %}<div class="note warn">{{ n }}</div>{% endfor %}
   {% for m in migrate %}<div class="note warn" id="migratenote">migrate: {{ m }}</div>{% endfor %}

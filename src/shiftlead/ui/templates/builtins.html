@@ -5,10 +5,11 @@
 {% block body %}
 {% set rail_on = "Built-in seats" %}<div class="setarea">{% include "settings_rail.html" %}
 <div class="page inboxpage setpage teampage" id="setpage">
+  {% from "settings_head.html" import page_head %}{{ page_head("Built-in seats", "The seats outside every flow, and the logins they start on.") }}
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable</div>
   {% for n in notes %}<div class="note warn">{{ n }}</div>{% endfor %}
   {% if b %}
-  <div class="row wrap teamtabs">{% for x in b.tabs %}<a class="teamtab{% if x.name == b.set %} on{% endif %}" href="/builtins/{{ x.name | urlencode }}"{% if x.name == b.set %} aria-current="page"{% endif %}>{% if x.dot %}<span class="teamdot" role="img" aria-label="cannot run" title="{{ x.dot }}"></span>{% endif %}{{ x.name }}</a>{% endfor %}<span class="grow"></span>{% if b.cut_over %}<button class="btn sm ghost" type="button" id="bnewopen">+ New set</button>{% else %}<button class="btn sm ghost" type="button" disabled title="after the switch-over">+ New set</button>{% endif %}</div>
+  <div class="row wrap teamtabs">{% for x in b.tabs %}<a class="teamtab{% if x.name == b.set %} on{% endif %}" href="/builtins/{{ x.name | urlencode }}"{% if x.name == b.set %} aria-current="page"{% endif %}>{% if x.dot %}<span class="teamdot" role="img" aria-label="cannot run" title="{{ x.dot }}">!</span>{% endif %}{{ x.name }}</a>{% endfor %}<span class="grow"></span><span class="tabnew">{% if b.cut_over %}<button class="btn sm ghost" type="button" id="bnewopen">+ New set</button>{% else %}<button class="btn sm ghost" type="button" disabled title="after the switch-over">+ New set</button>{% endif %}</span></div>
   {% if b.cut_over %}<form class="card pad setcard" id="bnew" hidden>
     <div class="h2">New set</div>
     <label class="setrow"><span class="setlabel">Name</span><input class="input setin" name="name" required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" autocomplete="off" spellcheck="false"><span class="note">fixed once made</span></label>
@@ -39,7 +40,7 @@
     <div class="note">Each repo uses one set. The seats that act for a repo run while any of its teams is started.</div>
     <div class="card bseats">{% for r in b.repos %}<label class="bseat"><b>{{ r.repo }}</b><select class="input setin" data-repo="{{ r.repo }}" aria-label="{{ r.repo }}'s built-in set">{% for x in b.tabs %}<option value="{{ x.name }}"{% if x.name == r.set %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>{% else %}<div class="bseat note">No repo is registered here.</div>{% endfor %}</div>
   </section>
-  <section class="isec"><button class="btn sm ghost" type="button" id="bdelete"{% if b.delete_why %} disabled title="{{ b.delete_why }}"{% endif %}>Delete {{ b.set }}</button>{% if b.delete_why %} <span class="note">{{ b.delete_why }}</span>{% endif %}<div class="note warn" id="bdeletesaid" role="status" hidden></div></section>
+  <section class="isec setdelete"><div class="row gap wrap"><button class="btn sm danger" type="button" id="bdelete"{% if b.delete_why %} disabled title="{{ b.delete_why }}"{% endif %}>Delete {{ b.set }}</button>{% if b.delete_why %}<span class="note">{{ b.delete_why }}</span>{% endif %}</div><div class="note warn" id="bdeletesaid" role="status" hidden></div></section>
   </div>
   {% endif %}
   {% endif %}

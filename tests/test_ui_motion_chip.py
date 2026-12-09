@@ -148,7 +148,9 @@ def test_a_flows_written_color_and_the_heading_in_stage_order():
         g={"team": "td", "summary": {**s, "drawn": ["motion"]}}
     )
     assert "TDs in motion (3)" in html and "1 design · 1 build · 1 hunter" in html
-    assert '<span class="phase hue-indigo">design</span>' in html and '<span class="phase st-out">hunter</span>' in html
+    # a stage's chip is drawn in its kind's hue with its shape (§4.5 screen 16, TD-2899); a role's word is grey
+    assert '<span class="phase kind-design"><span class="kshape" aria-hidden="true">◆</span>design</span>' in html
+    assert '<span class="phase st-out">hunter</span>' in html
     assert "--phase-n: 6" in html
 
 
@@ -174,3 +176,17 @@ def test_one_role_with_a_worker_and_a_review_stage_reads_each_by_its_kind():
         names = [s.name for s in flow]
         assert [x[1] for x in chips([lead], reading(), flow)] == ["fix"], names
         assert [x[1] for x in chips([lead], reading({"9": [ask(TL, "open", "1")]}), flow)] == ["review"], names
+
+
+def test_a_stage_chip_carries_its_kind_for_its_hue_and_shape():
+    """TD-2899 (§4.5 screen 16 *A kind*, §4.9c *A claim's chip is its stage*): a stage's chip carries its kind — design,
+    build, review — which draws its hue and shape; a grey chip (you, a role's word) carries none."""
+    from shiftlead.ui.org import stage_kind
+
+    assert [stage_kind(s) for s in TD] == ["design", "build", "review"]
+    rows = ui.motion_rows([g()], reading({"9": [ask(TL, "open", "1")]}), {}, TD, (SEAT,), {})
+    assert [(x["stage"], x["kind"]) for x in rows] == [("review", "review")]
+    rows = ui.motion_rows([g()], reading(), {}, TD, (SEAT,), {})
+    assert [(x["stage"], x["kind"]) for x in rows] == [("build", "build")]
+    rows = ui.motion_rows([g(pr=7, waits_on=["#7"])], reading(), {}, TD, (SEAT,), {})
+    assert [x["kind"] for x in rows] == [""]

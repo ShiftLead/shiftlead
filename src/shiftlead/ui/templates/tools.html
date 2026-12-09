@@ -17,9 +17,9 @@
         {%- if lg.pin or lg.note %}<span class="note toolnote"><i>{% if lg.pin %}pinned: {{ lg.pin }}{% endif %}{% if lg.pin and lg.note %} · {% endif %}{{ lg.note or "" }}</i></span>{% endif %}
         {%- if lg.lists %}<span class="note toollists">{% if lg.lists.teams or lg.lists.sets %}in {% for x in lg.lists.teams %}<a href="/teams/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last or lg.lists.sets %}, {% endif %}{% endfor %}{% for x in lg.lists.sets %}built-in set <a href="/builtins/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}in no team's list{% endif %}</span>{% endif %}
         <span class="grow"></span><span class="toolstate state-{{ lg.state }}">{{ lg.said }}</span>
-        {%- if lg.state == 'not_signed_in' %}<button class="btn sm toolact" type="button" data-tool-act="shell" title="{{ help_title('tools-sign-in') }}">Sign in</button>
-        {%- elif lg.state == 'sign_in_again' %}<button class="btn sm toolact" type="button" data-tool-act="shell" title="{{ help_title('tools-sign-in') }}">Sign in again</button>{% endif %}
-        {%- if lg.state == 'name_account' or lg.mismatch %}<button class="btn sm toolact" type="button" data-tool-act="account" title="{{ help_title('tools-name-account') }}">Name its account</button>{% endif %}
+        {%- if lg.state == 'not_signed_in' %}<button class="btn sm primary toolact" type="button" data-tool-act="shell" title="{{ help_title('tools-sign-in') }}">Sign in</button>
+        {%- elif lg.state == 'sign_in_again' %}<button class="btn sm primary toolact" type="button" data-tool-act="shell" title="{{ help_title('tools-sign-in') }}">Sign in again</button>{% endif %}
+        {%- if lg.state == 'name_account' or lg.mismatch %}<button class="btn sm primary toolact" type="button" data-tool-act="account" title="{{ help_title('tools-name-account') }}">Name its account</button>{% endif %}
         <details class="more"><summary class="btn sm link" title="more">⋯</summary>
           <div class="menu">
             <button type="button" data-tool-act="shell" title="{{ help_title('tools-login-shell') }}">Open a shell here</button>
@@ -37,7 +37,7 @@
           <label>unattended_args <input class="mono" name="unattended_args" value="{{ lg.form.unattended_args }}" data-was="{{ lg.form.unattended_args }}" placeholder='["--flag"]'></label>
           <label>permission_wait <input class="mono" name="permission_wait" value="{{ lg.form.permission_wait }}" data-was="{{ lg.form.permission_wait }}" placeholder="seconds" inputmode="numeric"></label>
           <label>pin <select name="pin" data-was="{{ lg.form.pin }}"><option value="">none</option>{% for f in lg.families %}<option{% if lg.form.pin == f %} selected{% endif %}>{{ f }}</option>{% endfor %}{% if lg.form.pin and lg.form.pin not in lg.families %}<option selected>{{ lg.form.pin }}</option>{% endif %}</select></label>
-          <div class="row gap"><button class="btn sm" type="submit">Save</button><button class="btn sm ghost" type="button" data-cancel>Cancel</button></div>
+          <div class="row gap"><button class="btn sm primary" type="submit">Save</button><button class="btn sm ghost" type="button" data-cancel>Cancel</button></div>
         </form></div>
 {% endmacro %}
 {#- an account's gauges (§4.2b *The gauge*, §4.5a *Tools page: an account*; TD-1975): one per window, the use from
@@ -53,8 +53,9 @@
     <div class="gauge{% if w.used is none %} unread{% endif %}{% if g.stale %} stale{% endif %}">
       {%- if w.used is not none %}<div class="used" style="width:{{ w.used }}%"></div>{% endif %}
       {%- if w.keep %}<div class="keep" style="width:{{ w.keep }}%"></div>{% endif %}
-      {%- if w.room is not none and not g.metered %}<div class="room" style="left:{{ w.used }}%;right:{{ w.keep or 0 }}%">room for unattended work: {{ w.room }}%</div>{% endif %}
     </div>
+    {#- the gauge's words under it, never inside it (§4.5 screen 16 *The gauge*, TD-2899) -#}
+    {%- if w.room is not none and not g.metered %}<div class="note room">room for unattended work: {{ w.room }}%</div>{% endif %}
     <div class="glegend row gap wrap">
       {%- if g.metered %}<span title="{{ g.age }}">{{ w.label }} · {{ w.line }}{% if g.stale and w.used is not none %} · <span class="toolstale">stale</span>{% endif %}</span>
       {%- elif w.used is none %}<span>No usage reading yet{% if g.gauges | length > 1 or w.label != "week" %} · {{ w.label }}{% endif %}</span>
@@ -74,14 +75,13 @@
 {% block body %}
 {% set rail_on = "Tools" %}<div class="setarea">{% include "settings_rail.html" %}
 <div class="page inboxpage toolspage" id="toolspage">
-  <div class="row gap wrap toolshead"><span class="h1">Tools</span>{% if t %}<span class="note">on <span class="mono">{{ t.host }}</span></span>{% endif %}<span class="grow"></span>
+  {% from "settings_head.html" import page_head %}{% call page_head("Tools on" if t else "Tools", "The coding tools found on this host: each account, how much of it is used, and the logins sessions start from.", t.host if t else "") %}
     {% if t %}<span class="note" id="toolsread" title="{{ t.read_at }}">read {{ t.read_ago }} ago</span>{% endif %}
-    <button class="btn sm" type="button" id="toolscheck" title="{{ help_title('tools-check') }}"{% if agent_down %} disabled{% endif %}>Check again</button></div>
+    <button class="btn sm" type="button" id="toolscheck" title="{{ help_title('tools-check') }}"{% if agent_down %} disabled{% endif %}>Check again</button>{% endcall %}
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — this host's tools cannot be read until it is back <span class="grow"></span><a class="btn sm ghost" href="/tools">Retry</a></div>
   {% if why %}<div class="note warn">{{ why }}</div>{% endif %}
   <div class="note toolssaid" id="toolssaid" hidden></div>
   {% if t %}
-  <div class="note">What can run here: each coding tool ShiftLead has an adapter for and found on this host, its version, and the folder it is signed in from.</div>
   {% for c in t.tools %}
   <section class="toolcard" data-adapter="{{ c.adapter }}">
     <div class="row gap toolname"><span class="h2">{{ c.label }}</span><span class="mono note" title="{{ c.version or '' }} · {{ c.binary }}">{{ c.short or "version not read" }}</span></div>
@@ -123,7 +123,7 @@
         <label>folder <input class="mono" name="path" placeholder="empty: a new folder beside the tool's own" title="Use an existing folder: a {{ c.label }} home, or an empty or missing folder to make one"></label>
         <label>account <input class="mono" name="account" placeholder="optional: its account's name"></label>
         <label>billing <select name="billing" title="the person's: a found folder's Add chooses what the tool's record reads, which you may change"><option value="">not set</option>{% for b in ("subscription", "metered") %}<option>{{ b }}</option>{% endfor %}</select></label>
-        <button class="btn sm" type="submit">Add</button><button class="btn sm ghost" type="button" data-cancel>Cancel</button>
+        <button class="btn sm primary" type="submit">Add</button><button class="btn sm ghost" type="button" data-cancel>Cancel</button>
       </form></div>
     {% endif %}
   </section>
