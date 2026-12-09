@@ -1,0 +1,9 @@
+{#- design §4.5 screen 16 *The page head* (TD-2899): a settings-area page's name at `--t-head`, one plain sentence saying
+    what the page is for, and a 1 px rule under it; `caller()`, where given, draws the readings and buttons at its right
+    (Tools' alone) -#}
+{% macro page_head(name, sentence, mono_name="") -%}
+<header class="sethead">
+  <div class="setheadtext"><h1 class="setname">{{ name }}{% if mono_name %} <span class="mono">{{ mono_name }}</span>{% endif %}</h1><p class="setsentence">{{ sentence }}</p></div>
+  {%- if caller is defined %}<div class="setheadright">{{ caller() }}</div>{% endif %}
+</header>
+{%- endmacro %}

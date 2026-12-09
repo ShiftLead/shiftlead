@@ -885,6 +885,22 @@
     AO.barDecide = decide;
   };
 
+  // §4.5 screen 16 *The rail* (TD-2899): on a phone the settings rail is a row that scrolls sideways, faded at an edge
+  // with more beyond it; the current page is scrolled into view once
+  AO.railFade = function (rail) {
+    if (!rail) return;
+    const mark = () => {
+      const more = rail.scrollWidth - rail.clientWidth;
+      rail.classList.toggle("fade-l", more > 1 && rail.scrollLeft > 1);
+      rail.classList.toggle("fade-r", more > 1 && rail.scrollLeft < more - 1);
+    };
+    rail.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener?.("resize", mark);
+    const on = rail.querySelector("a.on");
+    if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft = Math.max(0, on.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + on.offsetWidth / 2);
+    mark();
+  };
+
   // A *more ▾* or *Snooze* menu is drawn fixed to the viewport, placed from its summary's rect
   // (TD-121): drawn inside the card, the card's `overflow: hidden` clipped it to a sliver of border.
   // Right-aligned under the summary; above it where the space below is short; kept on screen.
@@ -10693,6 +10709,7 @@
   window.addEventListener?.("resize", fitUsage);  // `?.`: the node probe of test_ui_inbox has no real window
   fitUsage();
   AO.holdBar();
+  AO.railFade($(".setrail"));
   // design §4.5a the ***i*** mark (TD-157, built by TD-167): the team card's, the Focus header's and
   // the exited banner's. One delegated press for all of them — a header or a banner is redrawn by
   // the stream, which would drop a listener bound to the button — and which are open is this

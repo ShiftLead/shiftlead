@@ -11,6 +11,10 @@
     build: ["work-pushed", "design-needs-changing", "not-needed"],
     review: ["ship", "changes-wanted"],
   };
+  // a kind's shape beside its hue on every page it is drawn (§4.5 screen 16 *A kind*, TD-2899); the hue colours the
+  // shape and the edge, never a word or number
+  const SHAPE = { design: "◆", build: "■", review: "◎", audit: "◔" };
+  const shape = (k) => `<span class="kshape" aria-hidden="true">${SHAPE[k] || ""}</span>`;
   const KIND = {
     __proto__: null,
     design: ["Design", "Writes the design for an entry and files the builds it needs."],
@@ -123,7 +127,7 @@
     if (editable(f)) {
       const after = stagesOf(f)[openIdx(f)];
       h += `<h4>Kinds of stage</h4><p class="note">Click one to add a stage${after ? ` after <b>${esc(after.name)}</b>` : ""}, or drag it to where it belongs.</p>`;
-      h += ["design", "build", "review"].map((k) => `<button type="button" class="pal k-${k}" draggable="true" data-pal="${k}" data-fl="palette" data-k="${k}">${KIND[k][0]}<small>${esc(KIND[k][1])}</small></button>`).join("");
+      h += ["design", "build", "review"].map((k) => `<button type="button" class="pal k-${k}" draggable="true" data-pal="${k}" data-fl="palette" data-k="${k}">${shape(k)} ${KIND[k][0]}<small>${esc(KIND[k][1])}</small></button>`).join("");
     }
     document.getElementById("fllist").innerHTML = h;
   }
@@ -195,7 +199,7 @@
   function stageCard(f, s, si, num) {
     const ro = !editable(f), k = OUT[s.does] ? s.does : "build", at = `s${si}`, errs = problemsOf(s.name);
     const up = ro ? "" : `<button type="button" data-fl="up" data-si="${si}" aria-label="Move up" title="Move up">▲</button><button type="button" data-fl="down" data-si="${si}" aria-label="Move down" title="Move down">▼</button>`;
-    let h = `<div class="flrec k-${k}${errs.length ? " err" : ""}${!ro && openIdx(f) === si ? " open" : ""}" data-drop="${si}"><div class="n">${num}${up}</div><div class="who">`;
+    let h = `<div class="flrec k-${k}${errs.length ? " err" : ""}${!ro && openIdx(f) === si ? " open" : ""}" data-drop="${si}"><div class="n">${shape(k)}${num}${up}</div><div class="who">`;
     h += ro ? `<div class="nm">${esc(s.name)}</div>` : `<input type="text" class="input nm" id="sn-${si}" data-fl="sname" data-si="${si}" value="${esc(s.name)}" aria-label="Stage name">`;
     h += `<span class="slug">Stage: ${esc(keyOf(s.name))}</span><dl><dt>Does</dt><dd>`;
     h += ro ? esc(KIND[k][0]) : `<select class="input" id="sk-${si}" data-fl="kind" data-si="${si}" aria-label="Kind of work">${["design", "build", "review"].map((x) => `<option value="${x}"${x === s.does ? " selected" : ""}>${KIND[x][0]}</option>`).join("")}</select>`;
@@ -210,7 +214,7 @@
     h += `<dt>Prompts</dt><dd>${promptsPick(f, s, `sp-${si}`, at)}</dd>`;
     h += "</dl>";
     if (!ro) h += `<p><button type="button" class="btn sm ghost" data-fl="delstage" data-si="${si}">Remove stage</button></p>`;
-    h += `</div><div class="ends"><div class="flahead"><b>${esc(KIND[k][0])}</b><span>${esc(KIND[k][1])}${s["only-when"] ? " Passed without a session, counting as ship, when no protected file is touched." : ""}</span><button type="button" class="fllink" data-fl="brief" data-at="${at}">${S.brief === at ? "hide brief" : "brief"}</button></div>`;
+    h += `</div><div class="ends"><div class="flahead"><b>${shape(k)} ${esc(KIND[k][0])}</b><span>${esc(KIND[k][1])}${s["only-when"] ? " Passed without a session, counting as ship, when no protected file is touched." : ""}</span><button type="button" class="fllink" data-fl="brief" data-at="${at}">${S.brief === at ? "hide brief" : "brief"}</button></div>`;
     if (S.brief === at) h += briefPanel(f, s, k, at);
     h += '<div class="flhrow"><span>Outcome</span><span>Checked first</span><span>Next</span></div>';
     const placed = new Set();
@@ -225,7 +229,7 @@
 
   function auditCard(f, a, ai) {
     const ro = !editable(f), at = `a${ai}`, errs = problemsOf(a.name), m = /^(\d+) (.+)$/.exec(String(a.every || "")) || [0, "", "days"];
-    let h = `<div class="flrec k-audit${errs.length ? " err" : ""}"><div class="n"></div><div class="who">`;
+    let h = `<div class="flrec k-audit${errs.length ? " err" : ""}"><div class="n">${shape("audit")}</div><div class="who">`;
     h += ro ? `<div class="nm">${esc(a.name)}</div>` : `<input type="text" class="input nm" id="an-${ai}" data-fl="aname" data-ai="${ai}" value="${esc(a.name)}" aria-label="Audit name">`;
     h += `<dl><dt>Model</dt><dd>${modelPick(f, a, `am-${ai}`, at)}</dd><dt>Starts</dt><dd>every `;
     h += ro ? `<b>${esc(m[1])}</b> ${esc((UNITS.find((u) => u[0] === m[2]) || [0, m[2]])[1])}` : `<input type="number" min="1" class="input" id="ae-${ai}" data-fl="every" data-ai="${ai}" value="${esc(m[1])}" aria-label="Every"> <select class="input" id="au-${ai}" data-fl="unit" data-ai="${ai}" aria-label="Unit">${UNITS.map(([v, t]) => `<option value="${v}"${v === m[2] ? " selected" : ""}>${t}</option>`).join("")}</select>`;
@@ -316,7 +320,7 @@
     if (f.doc) h += `<button type="button" class="btn sm" data-fl="copy" title="${esc(page.dataset.helpCopy)}">Copy</button>`;
     if (!ro) {
       h += `<button type="button" class="btn sm ghost" data-fl="${S.del ? "del2" : "del"}" title="${esc(page.dataset.helpDelete)}">${S.del ? "Really delete?" : "Delete"}</button>`;
-      h += `<button type="button" class="btn sm" id="flsave" data-fl="save" title="${esc(page.dataset.helpSave)}"${n || S.pending ? " disabled" : ""}>Save</button>`;
+      h += `<button type="button" class="btn sm primary" id="flsave" data-fl="save" title="${esc(page.dataset.helpSave)}"${n || S.pending ? " disabled" : ""}>Save</button>`;
     }
     h += "</span></div>";
     if (f.place === "repo") h += '<p class="note">A repo\'s flow changes by a pull request: The file is the text to copy into it.</p>';
