@@ -2,22 +2,29 @@
  "id": "TD-3015",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3015",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3015",
  "pr": 5538,
- "entered_at": "2026-12-09T02:32:10Z",
+ "entered_at": "2026-12-09T02:36:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "205aed6663052da86a341bde88c5a9e5d93ca332",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T02:32:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship, read at 205aed666. The gates and readers the entry names get the one graph, and a node's record cannot report another host to escape it (_take_records drops it). The design markers are gone. Two non-blocking findings. 1. Tests miss two of the wirings the PR adds. I removed `records=graph` from both `stuck_mod.judge` calls in agent_tick.py and from `persons_own`'s `mail.by_person` call: tests/test_node_no_person_records.py, test_stuck.py and test_person_only.py still passed (64 passed). I put `records=self.sessions` back on agent_serve.py's `offline_refusal` call: the new file and test_person_only.py still passed (17 passed). The new tests call `_unanswered_at` and `modes.offline_refusal` directly, so rule 13's never-stuck reading and the node's own-socket road, both in the entry's test list, are not exercised. The code itself is right on reading. 2. One `person_only` refusal does not use \u00a74.4a's words. `_entry_request` (agent_inbox.py) calls `person_only(me.id, ENTRY_ACT, ..., {})` with an empty map. A person-shaped shell on a `person: false` node running `entry_add` for its own repo is therefore told \"refused to every session but the person's own shell\", not \"<host> carries agents only: ...\" (reproduced through `_forwarded`). It is still refused; only the wording is wrong.",
+   "by": "ao-shiftlead-review-td-3015",
+   "to": "protected-read",
+   "head": "205aed6663052da86a341bde88c5a9e5d93ca332",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3015",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T02:33:20Z",
+    "ended": "2026-12-09T02:36:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1469677,
+      "cache_write": 143211,
+      "input": 26,
+      "output": 11811,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9849
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T02:36:15Z"
   }
  ],
  "intent": null,
