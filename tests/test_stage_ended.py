@@ -260,11 +260,13 @@ def test_a_close_that_fails_is_logged_and_tried_again_next_pass(store) -> None:
 
 
 def test_a_reach_with_no_close_ended_closes_nothing(store) -> None:
+    ended_ones: list[str] = []
     none = lambda *_a: None  # noqa: E731
-    reach = Reach(none, none, none, none, none)
+    reach = Reach(none, none, none, none, ended_ones.append)
     read = read_of({"a": ended()})
     first = stage_pass.team_pass(store, repo_facts(store), read, reach, local="home")
-    assert stage_pass.team_pass(store, repo_facts(store), read, reach, local="home", ended_before=first.ended)
+    got = stage_pass.team_pass(store, repo_facts(store), read, reach, local="home", ended_before=first.ended)
+    assert got.ended == ("a",) and got.unended == () and ended_ones == []
 
 
 class Teams:

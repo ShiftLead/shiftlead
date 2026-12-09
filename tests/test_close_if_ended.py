@@ -113,10 +113,36 @@ async def test_the_home_sends_if_ended_to_a_node_at_its_build_and_a_left_reply_l
     got = await agent._route_act("close", {"id": "ao-w@node", "closer": CLOSER, "if_ended": True}, None, "node")
     assert got["left"] is True and mux.sent[-1]["if_ended"] is True and mux.sent[-1]["id"] == "ao-w"
     assert w.closed_for == {"why": "mark"} and w.closer is None, "no closed_for cleared, no closer on a left reply"
-    # a close the node took stamps the home's copy, as any close does
+    # the request itself leaves `closed_for` as it was: read while it is out
+    seen: list = []
+    send = mux.request
+
+    async def watching(name, timeout=None, **kw):
+        seen.append(w.closed_for)
+        return await send(name, timeout=timeout, **kw)
+
+    mux.request = watching
     mux.result = {"id": "ao-w", "state": "closed"}
     await agent._route_act("close", {"id": "ao-w@node", "closer": CLOSER, "if_ended": True}, None, "node")
-    assert w.closer["by"] == "tick"
+    assert seen == [{"why": "mark"}] and w.closer["by"] == "tick"  # a close the node took stamps the home's copy
+
+
+async def test_a_failed_request_leaves_the_homes_copy_alone(agent, monkeypatch):
+    from sessionorc import link
+
+    await park_ticks(agent)
+    w = _node_record(agent)
+    monkeypatch.setattr(containers, "home_build", lambda: "b1")
+    agent.links["node"] = {"up": True, "build": "b1"}
+
+    class Down:
+        async def request(self, name, timeout=None, **kw):
+            raise link.LinkError("down")
+
+    monkeypatch.setattr(agent, "_node_mux", lambda host: Down())
+    with pytest.raises(RpcError):
+        await agent._route_act("close", {"id": "ao-w@node", "closer": CLOSER, "if_ended": True}, None, "node")
+    assert w.closed_for == {"why": "mark"} and w.closer is None
 
 
 @pytest.mark.parametrize("theirs", ["b0", None])
