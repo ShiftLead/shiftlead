@@ -2,18 +2,19 @@
  "id": "TD-2714",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2714",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2714",
  "pr": 5701,
- "entered_at": "2026-12-09T19:12:32Z",
+ "entered_at": "2026-12-09T19:14:37Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,9 +27,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "5aa7322c5e747e244cd72dac110dd1ea58369f2e",
+   "head": "4a6981c1d64cbfd554134566bb94c42d533c14a8",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -240,6 +241,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T19:12:32Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 4a6981c1d. Ready. The design text matches the code at the head: _fill writes the at/levels lines for _director(s) alone (agent_tick.py), agent_hook.py records a level only for a prompt seat with no builtin, prompts_paragraph names the checkout and no level, REWRITTEN and LAUNCH_SLOTS_COMPARED leave the prompts seat out, and each unbuilt part is marked designed, not built against TD-3083. \u00a74.9d states the level (conservative, always) and why; \u00a74.9b's two places agree; the Director card row in \u00a74.5a is drawn only where org.yml defines director:, as the reasoning says; no control changes. History is under both sections; the synopsis keeps the README's shape and says nothing the design does not. TD-3083's rewrite plan fits _rewrite and _launch_slots as they stand (an existing seat's recorded {org} text differs, so it is written again once ended). One finding, not blocking: the entry's Done when says the brief names no line it is not given, and the design keeps director.md's sentences that name the filled-for level line and the levels line, countering them in the repo paragraph (read conservative; the path is here). That meets the intent, and the paragraph stands before those sentences in the brief, but TD-3083's Done when words it as 'names no line it is not given', which its build will not literally make true; the builder should read it as 'is told what to read in place of each line it is not given'.",
+   "by": "ao-shiftlead-second-read-td-2714",
+   "to": "fact-check",
+   "head": "4a6981c1d64cbfd554134566bb94c42d533c14a8",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2714",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T19:13:14Z",
+    "ended": "2026-12-09T19:14:37Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 222690,
+      "cache_write": 51068,
+      "input": 8,
+      "output": 1905,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1724
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 26,
+      "output": 11400,
+      "cache_read": 1079416,
+      "cache_write": 90121,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6425
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T19:14:37Z"
   }
  ],
  "intent": null,
