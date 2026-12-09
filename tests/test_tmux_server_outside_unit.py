@@ -8,13 +8,16 @@ such a server itself. These tests run the agent on a private socket with the uni
 from __future__ import annotations
 
 import asyncio
+import sys
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import kill_private_server, private_socket_name
 from test_cli_teams import world  # noqa: F401 — `world` is a fixture
 
 from sessionorc import identity
 from sessionorc.client import AgentError, LocalClient
+from sessionorc.tmux import Tmux, TmuxError
 
 UNIT_CGROUP = "/system.slice/shiftlead-tmux.service"
 
@@ -321,3 +324,45 @@ async def test_a_server_gone_between_the_check_and_the_create_is_not_made_again(
     with pytest.raises(Exception, match="shiftlead-tmux.service is installed and not running"):
         await _create("raced", tmp_path)
     assert await asyncio.to_thread(agent.tmux.server_pid) is None, "the create started a server outside the unit"
+
+
+def test_ensure_server_with_start_off_and_no_server_fails_and_starts_none():
+    """TD-2842: with `start` off `ensure_server` only sets the options of a server that runs; against none it fails
+    and makes none. A copy that runs `start-server` whatever `start` says fails here."""
+    t = Tmux(socket_name=private_socket_name())
+    try:
+        assert t.server_pid() is None
+        with pytest.raises(TmuxError):
+            t.ensure_server(start=False)
+        assert t.server_pid() is None, "ensure_server(start=False) started a server"
+    finally:
+        kill_private_server(t)
+
+
+async def test_a_unit_server_gone_after_the_check_and_before_ensure_server_is_not_made_again(
+    agent, unit, tmp_path, monkeypatch
+):
+    """TD-2842: the window between `_server_refusal` and `ensure_server(start=False)` inside `_ensure_server`. The
+    unit's server answers the check and is gone before the options are set: the create fails, and no server runs
+    outside the unit afterwards."""
+    read = agent.proc.cgroup
+    server = await asyncio.to_thread(agent.tmux.server_pid)
+    monkeypatch.setattr(agent.proc, "cgroup", lambda pid: UNIT_CGROUP if pid == server else read(pid))
+    refusal = agent._server_refusal
+    reached = []
+
+    def then_gone() -> str | None:
+        got = refusal()  # the unit's server answers the check…
+        # A create asks `_server_refusal` before it touches anything too; only `_ensure_server`'s own ask opens the
+        # window this test is for.
+        if got is None and sys._getframe(1).f_code.co_name == "_ensure_server":
+            reached.append(True)
+            agent.tmux.kill_server()  # …and is gone before `ensure_server(start=False)`
+        return got
+
+    monkeypatch.setattr(agent, "_server_refusal", then_gone)
+    with pytest.raises(Exception):  # noqa: B017 — any refusal will do; what matters is the server below
+        await _create("windowed", tmp_path)
+    assert reached, "`_ensure_server`'s check did not pass, so the window was never reached"
+    assert await asyncio.to_thread(agent.tmux.server_pid) is None, "the create started a server outside the unit"
+    assert not [s for s in agent.sessions.values() if s.name == "windowed"]
