@@ -2,19 +2,19 @@
  "id": "TD-3036",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3036",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3036",
  "pr": 5551,
- "entered_at": "2026-12-09T17:42:44Z",
+ "entered_at": "2026-12-09T17:47:03Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 2
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "46ecfd0c2b32e57a39e6865cc7bf40fd9704aade",
+   "head": "a934895a5e695d5fdd3a69dd3dd3b3b2ea4d96ca",
    "stage": "second-read",
    "outcome": "changes-wanted"
   }
@@ -559,6 +559,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T17:42:44Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #5551 at a934895a5e695d5fdd3a69dd3dd3b3b2ea4d96ca: changes wanted. 2 findings, 1 blocking. Sections are in docs/design/4.9c-flows.md. Checked and holding: the four answers to the last second read (an open entry's or a filing job's finding answers an uncovered line, in the text, the outcome table, the breach table and TD-3040's tests; report names resolve through Cobertura's sources or the tree, and a report none of whose names resolves ends other; handed gives a closed pull request's range back, in \u00a74.4, TD-3037, TD-3038 and TD-3039; globs led by ! or * are quoted, in the built-in's list and TD-3037). Every file the builds cite exists at the head; docs/design is not a held path, so a fix job's ship at Fact-check skips no protected read; the synopsis has its four sections in 38 non-blank lines and says nothing the design does not; the review record follows the form merged designs use under a flow; the primer is left to TD-3039. 1 (BLOCKING) \"An audit may fix the docs itself\", \"The pull request is bound to its run\": the fix branch is audit-fix/<audit>-<base>, and the base is the default branch's head at the run's start (stage_audit_pass._offer: base = r.head(), for every clock). fixes: is allowed on any audit, rule 10 does not tie it to a count of merges, and an hours or days clock starts a run whether or not anything merged. So two runs of such an audit on a quiet repo share a base and a fix branch. Run 1 hands on its fix pull request, which a job then holds in review. Run 2, a day later with nothing merged, is told the same branch and finds that pull request open from it. Its nothing-found and its findings-filed without --fix-pr are refused (\"while a pull request is open from the run's fix branch\"), naming it is refused (an open job record names it), and the text tells the session to \"name it or close it\". It closes a pull request under review, or ends other and the home closes it and deletes the branch; handed then moves read_from back and the next run repeats. A count clock is safe only because its base must move. Say what binds the branch to one run (the run's start in the name, or the check and the home's close leaving alone a pull request a job record names), or have rule 10 refuse fixes: beside hours and days; add the case to TD-3039's tests. 2 (minor) \"Coverage\", \"At the end\": \"nothing-found is accepted while every uncovered changed line lies in such an entry or a waiver\" reads against the same paragraph's \"nothing-found is refused with --waive\" and the outcome table's \"no waiver\". A waiver exists only as a line of this end's --waive file, so drop \"or a waiver\" there, or say an earlier run's recorded waivers count (the text nowhere says they do).",
+   "by": "ao-shiftlead-second-read-td-3036",
+   "to": "design",
+   "head": "a934895a5e695d5fdd3a69dd3dd3b3b2ea4d96ca",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3036",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T17:43:03Z",
+    "ended": "2026-12-09T17:47:03Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2547961,
+      "cache_write": 172666,
+      "input": 36,
+      "output": 18656,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0235
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 18261,
+      "cache_read": 1060325,
+      "cache_write": 120735,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.593
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T17:47:03Z"
   }
  ],
  "intent": null,
