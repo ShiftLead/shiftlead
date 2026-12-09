@@ -225,3 +225,42 @@ async def test_a_second_not_clear_leaves_one_pass_history(agent, tmp_path, monke
             assert e.passes == [first] and e.passed_up == first["at"], "the director's pass undone, the techlead's kept"
         for sid in (w, tl, d):
             await person.call("kill", id=sid)
+
+
+async def test_a_director_holding_the_question_lands_nothing_and_a_retry_after_a_partial_mark_repeats(
+    agent, tmp_path, monkeypatch
+):
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        w = await _mk(person, tmp_path, "w", team="ao-grind")
+        tl = await _mk(person, tmp_path, "tl", team="ao-grind")
+        d = await _mk(
+            person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"}, supervised=True, team="ao-grind"
+        )
+        async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc:
+            q = (await wc.call("msg", to=[tl, d], text="rename the flag?", kind="ask"))["entry"]["id"]
+            assert len([e for e in agent.sessions[d].inbox if e.id == q]) == 1
+            # a kill inside the marks, after the director's copy and before the passer's: the director's copy, an
+            # addressee's, carries the pass to it, and the passer's own copy is unmarked
+            real = agent._mark_pass
+
+            def director_first(msg, one):
+                (mine,) = [e for e in agent.sessions[d].inbox if e.id == msg]
+                agent._apply_pass(mine, one)
+                agent._save(agent.sessions[d], sync=True)
+                raise RuntimeError("killed inside the marks")
+
+            with monkeypatch.context() as m:
+                m.setattr(agent, "_mark_pass", director_first)
+                with pytest.raises(AgentError):
+                    await tc.call("pass_up", id=q, recommend="keep it")
+            assert len([e for e in agent.sessions[d].inbox if e.id == q]) == 1, "nothing landed beside it"
+            assert not next(e for e in agent.sessions[tl].inbox if e.id == q).passes
+            assert agent._mark_pass == real
+            got = await tc.call("pass_up", id=q, recommend="another line")
+            assert got["repeat"] is True and got["id"] == d
+            assert len([e for e in agent.sessions[d].inbox if e.id == q]) == 1
+            for e in _copies(agent, q):
+                assert [(p["by"], p["to"]) for p in e.passes] == [(tl, d)]
+        for sid in (w, tl, d):
+            await person.call("kill", id=sid)
