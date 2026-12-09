@@ -1392,3 +1392,27 @@ def test_a_plain_refusal_of_the_landing_is_tried_again_at_the_next_pass(store, m
     assert "refused" not in store.entry(TID)["intent"]
     assert step(store, store.entry(TID), facts(), World().reach, tries=tries).act == Act("reconcile", "land-intent")
     assert len(tried) == 2
+
+
+def test_the_repo_pass_keeps_its_landing_memory_from_one_pass_to_the_next(store, monkeypatch, caplog):
+    """TD-3057: the memory a refused landing rests on is the repo's (`RepoState.tries`), handed by `repo_pass` to each
+    team's sweep, so a pass under the hour after a refusal tries nothing and says nothing again."""
+    from datetime import timedelta
+
+    tried = refuse_landing(monkeypatch)
+    clock = [NOW]
+    monkeypatch.setattr(stage_pass, "facts_on", lambda _repo, tid, _record: facts(tid=tid, now=clock[0]))
+    store.put_flow("t", GOOD)
+    an_intent(store)
+    state, teams = stage_pass.RepoState(), Teams(store)
+    refused = []
+    with caplog.at_level("INFO"):
+        for minutes in range(0, 60, 5):
+            clock[0] = NOW + timedelta(minutes=minutes)
+            got = stage_pass.repo_pass(
+                store, state, {"t": (GOOD, [])}, teams.facts, no_sessions(), teams.reach, local="h", now=clock[0]
+            )
+            refused += got.refused
+    assert len(tried) == 1, "a pass under the hour after a refused landing tries it again"
+    assert refused == [] and len(loud(caplog)) == 1
+    assert TID in state.tries
