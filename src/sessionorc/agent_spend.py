@@ -519,7 +519,7 @@ class SpendMixin:
             if end is None or now - end >= keep:
                 continue
             read = self._seat_read.get((s.adapter, s.profile))
-            if read is None or end >= read:
+            if read is None or not work_mod.begun_past(read, end):
                 out.add((s.adapter, s.profile))
         return out
 

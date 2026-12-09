@@ -5,18 +5,21 @@ not, once nothing names or holds it; a home not cut over forgets as before."""
 from __future__ import annotations
 
 import asyncio
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from conftest import park_ticks
 
-from sessionorc import containers, gitinfo, work
+from sessionorc import agent_stage, containers, gitinfo, hosts, work
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import CLOSED_KEEP, RpcError
 from sessionorc.client import LocalClient
 from sessionorc.models import MailEntry, Session
+from shiftlead.stage_pass import RepoPass, TeamPass
 
 NOW = datetime.now(UTC)
 KEEP = timedelta(minutes=settings_mod.UNATTENDED_KEEP_DEFAULT)
@@ -189,6 +192,25 @@ async def test_a_reading_begun_before_the_end_does_not_release_it(home) -> None:
     assert s.id in home.sessions and home._forget_seen[s.id]["held"] == "unread"
 
 
+async def test_a_reading_begun_in_the_second_an_end_names_is_not_past_it(home, hookstub) -> None:
+    """An end is stamped to the second, so a stage reading or a seat read begun within that second may have begun
+    before the end itself: neither releases the record; one begun in the next second does."""
+    cut_over(home, {"t": {"repo": "r"}})
+    end = (NOW - timedelta(minutes=10)).replace(microsecond=0)
+    s = record(home, "build-td-7", at=end, team="t", adapter="hookstub", profile="sub")
+    s.kind = "interactive"
+    home._seat_read[("hookstub", "sub")] = end + timedelta(milliseconds=900)
+    read_team(home, "t", began=end + timedelta(milliseconds=900))
+    await forget(home)
+    assert home._forget_seen[s.id]["held"] == "unread"
+    read_team(home, "t", began=end + timedelta(seconds=1))
+    assert ("hookstub", "sub") in home._seat_owed(NOW) and not home._forget_ready(s, work.record_end(s), NOW)
+    home._seat_read[("hookstub", "sub")] = end + timedelta(seconds=1)
+    assert not home._seat_owed(NOW)
+    await forget(home)
+    assert s.id not in home.sessions
+
+
 async def test_a_team_with_no_reading_or_before_the_first_pass_loses_no_record(home) -> None:
     cut_over(home, {"t": {"repo": "r"}})
     s = record(home, "a", at=NOW - timedelta(hours=1), ended={"how": "gone"}, team="t")
@@ -215,16 +237,105 @@ async def test_an_exited_stage_session_a_pass_will_close_waits_for_its_close(hom
     assert s.id in home.sessions and home._forget_seen[s.id]["held"] == "close"
 
 
-async def test_a_switching_team_keeps_what_its_last_reading_names_and_holds_later_ends_as_unread(home) -> None:
-    cut_over(home, {"t": {"repo": "r"}})
+# -- the stage passes themselves: `_stage_pass` and `_stage_repo` write the reading the forget pass reads -------------
+
+
+class StageRun:
+    """`stage_tick` as the home calls it, for repo `r` (checkout `/c/r`): each call answers what `answer` holds then
+    (a `RepoPass`, or None for a run that answers nothing), and the teams each call was handed are kept."""
+
+    def __init__(self, agent, monkeypatch) -> None:
+        self.answer: Any = None
+        self.handed: list[set[str]] = []
+        agent._repos["/c/r"] = {"ledger": {"entries": []}, "prs": {"open": [], "recent": []}}
+        agent._stage_teams = None  # as after a start: only a pass sets it
+        module = SimpleNamespace(call=self.call, Kept=lambda: SimpleNamespace())
+        monkeypatch.setattr(agent_stage, "home_call", lambda name: module)
+        monkeypatch.setattr(hosts, "local_host", lambda: SimpleNamespace(repos=lambda: ["/c/r"]))
+        monkeypatch.setattr(hosts, "nodes", lambda: {})
+        self.agent = agent
+
+    def call(self, **kw: Any) -> Any:
+        self.handed.append(set(kw["teams"]))
+        return self.answer
+
+    async def run(self, **holds: TeamPass | None) -> datetime:
+        """One stage pass whose run reads each team given (None: a team its pass did not read whole), and its repo's
+        task run to its end; answers the pass's start, as `_stage_pass` takes it."""
+        self.answer = RepoPass({}, (), {}, (), (), holds={t: tp for t, tp in holds.items() if tp is not None})
+        return await self.run_answering(self.answer)
+
+    async def run_answering(self, answer: Any) -> datetime:
+        self.answer = answer
+        began = datetime.now(UTC)
+        await self.agent._stage_pass()
+        await asyncio.gather(*self.agent.__dict__.get("_stage_repos", {}).values())
+        return began
+
+
+def read_whole(*, holders=(), closing=()) -> TeamPass:
+    return TeamPass(read=True, holders=frozenset(holders), closing=frozenset(closing))
+
+
+def stage_cut_over(agent, teams: dict[str, Any]) -> None:
+    settings_mod.save({"cut_over": "2026-12-01", "teams": teams})
+    agent._first_shape_off = True
+
+
+async def test_the_stage_pass_writes_each_teams_reading_and_a_team_left_out_keeps_its_older_one(
+    home, monkeypatch
+) -> None:
+    stage_cut_over(home, {"t": {"repo": "r", "flow": "f"}, "u": {"repo": "r", "flow": "f"}})
+    runs = StageRun(home, monkeypatch)
+    a = record(home, "build-td-7", at=NOW - timedelta(hours=1), team="t")
+    b = record(home, "build-td-8", at=NOW - timedelta(hours=1), team="u")
+    began = await runs.run(t=read_whole(holders={a.id}), u=read_whole(holders={b.id}, closing={"x@n"}))
+    assert runs.handed == [{"t", "u"}] and home._stage_teams == {"t": "r", "u": "r"}
+    got = home._stage_holds
+    assert got["t"][1] == {a.id} and got["u"][1:] == ({b.id}, {"x@n"})
+    assert began <= got["t"][0] <= datetime.now(UTC), "each reading is stamped with its pass's start"
+    await forget(home)
+    assert home._forget_seen[a.id]["held"] == "stage" and home._forget_seen[b.id]["held"] == "stage"
+    later = record(home, "build-td-9", at=datetime.now(UTC), team="u")  # ended after the first pass began
+    await runs.run(t=read_whole(), u=None)  # u's pass did not read its records whole
+    await forget(home, datetime.now(UTC))
+    assert a.id not in home.sessions, "no reading names it any more"
+    assert home._forget_seen[b.id]["held"] == "stage", "u's older reading still names it"
+    assert home._forget_seen[later.id]["held"] == "unread", "an end after u's last reading waits for its next"
+
+
+async def test_a_team_whose_run_answers_none_loses_no_record(home, monkeypatch) -> None:
+    stage_cut_over(home, {"t": {"repo": "r", "flow": "f"}})
+    runs = StageRun(home, monkeypatch)
+    s = record(home, "build-td-7", at=NOW - timedelta(hours=1), ended={"how": "gone"}, team="t")
+    await runs.run_answering(None)
+    assert (
+        runs.handed == [{"t"}] and home._stage_teams == {"t": "r"} and "t" not in home.__dict__.get("_stage_holds", {})
+    )
+    await forget(home, NOW + timedelta(days=2))
+    assert s.id in home.sessions and home._forget_seen[s.id]["held"] == "unread"
+    await runs.run(t=read_whole(holders={s.id}))
+    await runs.run_answering(None)  # a later run answering nothing keeps the reading before it
+    await forget(home, datetime.now(UTC))
+    assert s.id in home.sessions and home._forget_seen[s.id]["held"] == "stage"
+
+
+async def test_a_switching_team_across_two_passes_keeps_what_its_last_reading_names(home, monkeypatch) -> None:
+    """The pass leaves a switching team out of `stage_teams` and so out of every run; `_stage_teams` keeps it, so its
+    ended records, a lost holder among them, read as unread or named and never as no stage record's."""
+    stage_cut_over(home, {"t": {"repo": "r", "flow": "f"}})
+    runs = StageRun(home, monkeypatch)
+    lost = record(home, "build-td-7", at=NOW - timedelta(hours=1), ended={"how": "gone"}, team="t")
+    await runs.run(t=read_whole(holders={lost.id}))
     home._host_rec.setdefault("teams", {})["t"] = {"switching": "f2"}
-    before = record(home, "a", at=NOW - timedelta(hours=1), ended={"how": "gone"}, team="t")
-    after = record(home, "b", at=NOW - timedelta(minutes=50), ended={"how": "gone"}, team="t")
-    read_team(home, "t", began=NOW - timedelta(minutes=55), holders={before.id})
-    for _ in range(3):
-        await forget(home)
-        assert home._forget_seen[before.id]["held"] == "stage" and home._forget_seen[after.id]["held"] == "unread"
-    assert {before.id, after.id} <= set(home.sessions)
+    after = record(home, "build-td-8", at=datetime.now(UTC), team="t")
+    await runs.run(t=read_whole())  # would release `lost` were t handed to it: it is not
+    assert runs.handed == [{"t"}], "the switching team is handed to no run"
+    assert home._stage_teams == {"t": "r"}, "and is kept among the switched teams"
+    for _ in range(2):
+        await forget(home, datetime.now(UTC) + timedelta(days=2))
+        assert home._forget_seen[lost.id]["held"] == "stage" and home._forget_seen[after.id]["held"] == "unread"
+    assert {lost.id, after.id} <= set(home.sessions)
 
 
 # -- the seats -------------------------------------------------------------------------------------------------------
@@ -251,8 +362,11 @@ async def test_a_held_tech_leads_closed_record_is_capped_at_its_close_plus_a_day
     assert home._forget_seen[tl.id] == {"forget_at": iso(NOW - timedelta(hours=3) + KEEP), "held": "seat"}
 
 
-async def test_a_repos_sweeper_and_the_director_stay_while_defined(home) -> None:
+async def test_a_repos_sweeper_stays_while_defined_and_the_director_whatever_org_yml_says(home) -> None:
+    """The host agent reads no `org.yml`: an org with no `director:` leaves the director's record held (§4.4, TD-3025's
+    departure), which keeps a record longer and never loses one."""
     cut_over(home, {"t": {"repo": "r"}})
+    Path(os.environ["SHIFTLEAD_HOME"], "org.yml").write_text("teams: {}\n")
     sw = record(home, "sweeper-r", at=NOW - timedelta(hours=3), ended={"how": "gone"}, builtin="sweeper", repo="/x/r")
     di = record(home, "director", at=NOW - timedelta(hours=3), ended={"how": "gone"}, seat={"trigger": "prompt"})
     await forget(home)
@@ -423,16 +537,33 @@ async def test_a_record_whose_close_is_in_flight_is_left_and_its_reap_writes_not
     assert s.id in home.sessions and home._forget_seen[s.id]["held"] == "worktree"
 
 
-async def test_a_clean_close_waits_for_a_seat_pass_begun_past_its_end(home, hookstub, tmp_path) -> None:
+def turn(uid: str, offset: int, conv: str) -> dict[str, Any]:
+    return {
+        "at": iso(datetime.now(UTC)), "id": uid, "source": "t1", "offset": offset, "response": f"r-{uid}",
+        "model": "claude-sonnet-4-6", "input": 1_000_000, "output": 0, "cache_read": 0, "cache_write": 0,
+        "cost": None, "conversation": conv, "cwd": "", "subagent": False,
+    }  # fmt: skip
+
+
+async def test_a_clean_close_waits_for_a_seat_pass_that_charges_its_last_turns_and_then_goes(home, hookstub) -> None:
+    """A real seat pass on the home (`seats.take`, then `_seat_read`): the pair of an ended record with no live session
+    is read (`_seat_owed`), its last turns are charged to its record, and only then does the record go."""
     cut_over(home)
-    s = record(home, "a", adapter="hookstub", profile="sub")
-    s.kind = "interactive"
-    await forget(home)
-    assert s.id in home.sessions, "no seat read past its end"
-    assert ("hookstub", "sub") in home._seat_owed(datetime.now(UTC))
-    home._seat_read[("hookstub", "sub")] = datetime.now(UTC) + timedelta(seconds=1)
-    await forget(home)
+    hookstub.billing, hookstub.accounts = {}, {}
+    hookstub.spend_turns = [turn("u1", 0, "cv")]
+    s = record(home, "a", adapter="hookstub", profile="sub", at=datetime.now(UTC) - timedelta(seconds=1))
+    s.kind, s.adapter_id = "interactive", "cv"
+    await forget(home, datetime.now(UTC))
+    assert s.id in home.sessions and home._forget_seen[s.id]["held"] is None, "no seat read past its end"
+    assert ("hookstub", "sub") in home._seat_owed(datetime.now(UTC)) and not home._usage_live()
+    await home._refresh_seats_inner()
+    assert home._seat_read[("hookstub", "sub")] > work.end_at(s)
+    day = next(iter(home._seats["days"].values()))
+    assert day[s.id]["models"]["claude-sonnet-4-6"]["turns"] == 1, "its turns are on its record before it goes"
+    assert not home._seat_owed(datetime.now(UTC)), "read past its end: owed no more"
+    await forget(home, datetime.now(UTC))
     assert s.id not in home.sessions
+    assert next(iter(home._seats["days"].values()))[s.id]["models"]["claude-sonnet-4-6"]["turns"] == 1
 
 
 async def test_a_pair_whose_read_fails_holds_its_record_up_to_the_keep(home, hookstub, monkeypatch) -> None:
@@ -462,6 +593,50 @@ async def test_a_pair_answering_no_profile_releases_its_record(home, hookstub, m
     await home._refresh_seats_inner()
     await forget(home)
     assert s.id not in home.sessions
+
+
+@pytest.mark.parametrize("exit_", ["nothing to read", "nothing new", "turns sent", "read failed"])
+async def test_a_nodes_seat_pass_reads_an_ended_records_pair_and_marks_it_read(home, monkeypatch, exit_) -> None:
+    """`_seats_to_home` on a node: each way a read ends but a failure writes `_seat_read` with the pass's start, so the
+    node's own `_forget_ready` lets its record go; a failed read writes none and holds it up to the keep."""
+    s = record(home, "a", adapter="hookstub", profile="sub", at=datetime.now(UTC) - timedelta(seconds=1))
+    s.kind = "interactive"
+    sent: list[dict] = []
+
+    class Home:
+        async def request(self, method, timeout=None, **params):
+            sent.append(params)
+            return {"cursors": params["cursors"] or {"t1": 1}, "seeded": True}
+
+    async def read(name, prof, cursors):
+        if exit_ == "nothing to read":
+            home._seat_why[(name, prof)] = "no_profile"
+            return None
+        if exit_ == "read failed":
+            home._seat_why[(name, prof)] = "error: RuntimeError"
+            return None
+        if exit_ == "nothing new":
+            return {"reason": "ok", "turns": [], "cursors": dict(cursors)}
+        return {"reason": "ok", "turns": [turn("u1", 0, "cv")], "cursors": {"t1": 1}}
+
+    monkeypatch.setattr(home, "_read_seats", read)
+    home.mode, home._home_mux, home._snapshot_sent = "node", Home(), True
+    try:
+        if exit_ == "nothing new":
+            await home._refresh_seats_inner()  # the first call seeds; the second finds nothing new
+            home._seat_read.clear()
+            sent.clear()
+        before = datetime.now(UTC)
+        await home._refresh_seats_inner()
+    finally:
+        home.mode, home._home_mux, home._snapshot_sent = "home", None, False
+    end = work.record_end(s)
+    if exit_ == "read failed":
+        assert ("hookstub", "sub") not in home._seat_read and not home._forget_ready(s, end, datetime.now(UTC))
+        return
+    assert home._seat_read[("hookstub", "sub")] >= before > work.end_at(s)
+    assert home._forget_ready(s, end, datetime.now(UTC))
+    assert bool(sent and sent[-1].get("turns")) is (exit_ == "turns sent")
 
 
 async def test_a_shells_record_is_not_held_by_the_seat_read(home) -> None:
@@ -543,6 +718,22 @@ async def test_a_node_record_reads_its_own_stamp_not_a_home_records_of_the_same_
     home._link_muxes["node"] = object()
     await forget(home)
     assert home._forget_seen["ao-w@node"]["held"] == "git" and mine.id not in home.sessions
+
+
+async def test_a_nodes_record_named_since_the_pass_read_it_is_sent_no_remove(home, monkeypatch) -> None:
+    cut_over(home, {"t": {"repo": "r"}})
+    end = NOW - timedelta(minutes=1)
+    w = node_record(home, at=end, team="t", git={"dirty": 0, "unpushed": 0}, git_end={"end": iso(end), "how": "read"})
+    read_team(home, "t", began=NOW)
+    monkeypatch.setattr(containers, "home_build", lambda: "b1")
+    home.links["node"] = {"up": True, "build": "b1"}
+    home._link_muxes["node"] = object()
+    mux = Mux({"id": "ao-w", "removed": True})
+    monkeypatch.setattr(home, "_node_mux", lambda host: mux)
+    read_team(home, "t", began=NOW + timedelta(seconds=1), holders={"ao-w@node"})  # a stage pass ended meanwhile
+    assert await home._forget_one("ao-w@node", w, iso(end)) is False and mux.sent == []
+    read_team(home, "t", began=NOW + timedelta(seconds=2))
+    assert await home._forget_one("ao-w@node", w, iso(end)) is True and mux.sent == [{"id": "ao-w", "if_end": iso(end)}]
 
 
 @pytest.mark.parametrize("theirs", ["b0", None])

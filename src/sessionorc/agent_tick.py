@@ -7549,9 +7549,9 @@ class TickMixin:
 
     @staticmethod
     def _read_past_end(s: Session, now: datetime) -> str | None:
-        """`s`'s `record_end` where a reading begun at `now` is past it, compared as instants, else None."""
+        """`s`'s `record_end` where a reading begun at `now` is past it (`work.begun_past`), else None."""
         at = work_mod.end_at(s)
-        return work_mod.record_end(s) if at is not None and now > at else None
+        return work_mod.record_end(s) if at is not None and work_mod.begun_past(now, at) else None
 
     async def _derive_reports(self, now: datetime) -> None:
         """A detached task: log a failure, never let it vanish silently, and announce what changed

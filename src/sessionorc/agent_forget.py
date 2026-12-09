@@ -112,6 +112,8 @@ class ForgetMixin:
             return done
         if s.host not in self._link_muxes:  # type: ignore[attr-defined]
             return False  # its link is down: the next pass tries again
+        if not self._still_unheld(address, s):
+            return False  # held since the pass read it: the node tests no home hold, so it is read here
         try:
             got = await self._route_act("remove", {"id": s.id, "if_end": end}, None, s.host)  # type: ignore[attr-defined]
         except RpcError as e:
@@ -153,7 +155,7 @@ class ForgetMixin:
             return False
         pair = (s.adapter, s.profile)
         read = self._seat_read.get(pair)  # type: ignore[attr-defined]
-        if read is not None and read > at:
+        if read is not None and work_mod.begun_past(read, at):
             return True
         keep = timedelta(minutes=settings_mod.unattended_keep(settings_mod.load()))
         if now - at < keep:
@@ -174,7 +176,7 @@ class ForgetMixin:
         teams: dict[str, str] | None = self._stage_teams  # type: ignore[attr-defined]
         holds: Mapping[str, Any] = self.__dict__.get("_stage_holds") or {}
         reading = holds.get(team) if team else None
-        fresh = reading is not None and reading[0] > end  # a reading begun after the end
+        fresh = reading is not None and work_mod.begun_past(reading[0], end)  # a reading begun after the end
         staged = bool(team) and teams is not None and team in teams
         if fresh and staged and (here in reading[1] or s.id in reading[1]):
             return "stage"
@@ -198,8 +200,9 @@ class ForgetMixin:
     def _seat_defined(self, s: Session, doc: Mapping[str, Any]) -> bool:
         """Whether `s` is a seat's record whose name the home still defines (§4.9d *How each one runs*): a built-in
         tech lead's while its team is in `settings.yml`, a repo's sweeper's or prompts seat's while a team of its repo
-        is, started or stopped, and the director's while `org.yml` has one (the home removes the director's records
-        once it has none). A superseded record is no seat's record."""
+        is, started or stopped, and the director's whatever `org.yml` says: the host agent reads no `org.yml`, so a
+        director taken out of the org keeps its ended record until the person removes it (§4.4, TD-3025's departure).
+        A superseded record is no seat's record."""
         if s.superseded_by:
             return False
         if _director(s):

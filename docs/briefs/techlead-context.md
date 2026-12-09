@@ -133,7 +133,9 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
   session — a person's own, or one a controller started — is restarted by nothing since the cut-over:
   rule 1 restarts no such exit and rule 2 acts on nobody's `ao progress restart`, so its
   `ao progress none|restart --why` (§4.9a) is a word on its record for the person or controller who
-  started it, and an exit stays exited until one of them acts.
+  started it, and an exit stays exited until one of them acts — or, for an unattended one a controller started,
+  until the home forgets its record (§4.4 *An ended unattended record goes by how it ended*): once its checkout
+  reads clean and pushed, at once where it exited with code 0, after `unattended_keep` where it did not.
 - **A techlead's seat is empty or filled, never finished** (§4.9b): it makes no ending
   declaration; the tick fills it when a question waits (`seat_due`, from `asks_waiting`) with its
   mail kept, and closes it once it sits idle with nothing due (§6 rule 3).

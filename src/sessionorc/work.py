@@ -161,6 +161,13 @@ def end_at(r: Session) -> datetime | None:
     return _instant(record_end(r))
 
 
+def begun_past(began: datetime, end: datetime) -> bool:
+    """Whether a reading begun at `began` is surely past an end written as `end` (§4.4 *An ended unattended record goes
+    by how it ended*, TD-3025): an end is stamped to the second (`now_iso`), so the record ended within the second it
+    names, and only a reading begun in a later second is past it."""
+    return began.replace(microsecond=0) > end
+
+
 def _instant(v: Any) -> datetime | None:
     try:
         at = datetime.fromisoformat(str(v))
