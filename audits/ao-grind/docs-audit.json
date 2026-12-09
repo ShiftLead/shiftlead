@@ -1,12 +1,7 @@
 {
- "base": "e52a126911b6102c810599c3e01637f9a9f439a9",
- "ended": {
-  "at": "2026-12-09T15:32:40Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "nothing-found",
-  "reason": "Read the 10 merged PRs (#5323, #5438, #5662 are the behaviour changes; the rest are tests): design 4.4 'A push builds the records that changed' and 4.9 'Room on a host' against agent*.py, stage_pass.py (read_rooms, RepoPass.settled/unread_refs), agent_common (PUSH_WRITE, SEND_WRITE, REPORT_EVERY); archived TD-2886, TD-2603 and TD-2588 Resolved lines and their named tests; the 'designed, not built' markers (TD-1951, TD-1936, TD-663 still open). All matched."
- },
- "holder": null,
+ "base": "cd4b6d1023a38259b7898ec1396fb6ddc3ba3577",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
- "started_at": "2026-12-09T15:31:00Z"
+ "started_at": "2026-12-09T16:11:49Z"
 }
