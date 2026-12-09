@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "1ad7b4480826",
+  "ask": "Build ended as other, what next?",
+  "context": "PR #5655 is built, pushed and archives TD-2971, but its precheck is red on tests/test_ui.py::test_the_top_bar_person_inbox_lists_replies_and_deletes alone, which TD-3065 records as failing every full suite run on 8 workers (also red on #5648 at the same time); it passes alone here. Run 1 failed on a separate tmux flake, filed in the PR as TD-3072. Re-precheck #5655 once TD-3065 lands; nothing else is owed.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T14:03:15Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,18 +68,7 @@
    "at": "2026-12-09T14:03:15Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as other, what next?",
-  "context": "PR #5655 is built, pushed and archives TD-2971, but its precheck is red on tests/test_ui.py::test_the_top_bar_person_inbox_lists_replies_and_deletes alone, which TD-3065 records as failing every full suite run on 8 workers (also red on #5648 at the same time); it passes alone here. Run 1 failed on a separate tmux flake, filed in the PR as TD-3072. Re-precheck #5655 once TD-3065 lands; nothing else is owed.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-09T14:03:15Z",
-  "nonce": "1ad7b4480826",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2971": {}
