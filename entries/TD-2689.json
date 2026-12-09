@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2689",
+ "holder": null,
  "branch": "build-td-2689",
  "pr": 5734,
  "entered_at": "2026-12-09T22:30:06Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "94b9c1d79b9fc5eeb86dc83b8556707b9306b53d",
+   "head": "6841348bd86f1fca89e76b834665685564bc47d3",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -240,6 +240,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T22:30:06Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5734 at 6841348bd: ready. Text only (design, docstrings, one comment, six test docstrings); no behaviour change, precheck green at this head. Checked: every changed place names the reader that is meant, and each is right against the code (set_settings, create, entry_add, inbox_hand and the ledger road are sessionorc RPCs; sessionorc loads no org.yml; the director's seat_model and login_list are written by the stage pass, stage_tick -> stage_seats, as \u00a74.9e now says); docs/history/TD-2689.md has a line under each design section the diff touches; \u00a74.5a's two rows keep their first cells; the UI check's screenshot shows the Inbox drawn as its line says. A multi-line sweep of docs/design, src, tests and docs/briefs at the head finds no remaining unqualified \"the host agent / the home reads no org.yml or definition\". Two findings, neither blocking: (1) src/sessionorc/defs.py's module docstring (line 5) still reads \"The home's host agent is the one committer; it reads none of the files for meaning\" - the design's twin sentence in \u00a74.9 was reworded here to name the committer (sessionorc.defs), the docstring was not; it is scoped by \"the one committer\", so it can follow. (2) docs/synopses/TD-1573.md (\"the home reads no team definition\") and docs/synopses/TD-2103.md (\"The host agent does not read the team definitions\") keep the old wording; synopses are outside the entry's Done when (design and code text), so a follow-up at most.",
+   "by": "ao-shiftlead-protected-read-td-2689",
+   "to": "merge",
+   "head": "6841348bd86f1fca89e76b834665685564bc47d3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2689",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T22:31:55Z",
+    "ended": "2026-12-09T22:37:31Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 815331,
+      "cache_write": 78022,
+      "input": 20,
+      "output": 7437,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1363
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 30,
+      "output": 10225,
+      "cache_read": 1329754,
+      "cache_write": 92985,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7037
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T22:37:31Z"
   }
  ],
  "intent": null,
@@ -286,5 +339,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "6841348bd86f1fca89e76b834665685564bc47d3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
