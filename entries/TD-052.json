@@ -116,12 +116,14 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-09T05:32:20Z",
  "spent_before": {
   "ao-shiftlead-build-td-052": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": 5210,
  "merging": null,
- "gate_after_merge": false
+ "gate_after_merge": false,
+ "clearing": null,
+ "carried": null
 }
