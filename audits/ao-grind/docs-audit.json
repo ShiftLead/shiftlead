@@ -1,7 +1,12 @@
 {
  "base": "cd4b6d1023a38259b7898ec1396fb6ddc3ba3577",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-09T16:13:13Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "nothing-found",
+  "reason": "Read the 10 PRs in e52a12691..cd4b6d102 (8 test/ledger-only; #5668 TD-2887, #5673 TD-2512 archive). Checked \u00a74.5a row/help (room-wait-snooze), \u00a74.9 room_waits, \u00a74.7 ao disk, ROOM_WAIT/ROOM_STALE, look_home --room-wait, history TD-2887, and archived Resolved lines against code: all consistent."
+ },
+ "holder": null,
  "offers": 1,
  "started_at": "2026-12-09T16:11:49Z"
 }
