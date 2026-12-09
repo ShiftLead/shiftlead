@@ -1684,13 +1684,57 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .bpick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .bpick .bnode { flex-basis: 100%; }
 
-/* The Briefs page (§4.5a *Briefs page*, TD-2055) */
-.inboxpage.briefspage { max-width: 880px; display: flex; flex-direction: column; gap: 12px; }
-.briefspage .toolshead { align-items: baseline; border-bottom: 2px solid var(--strong); padding-bottom: 6px; }
-.briefspage h2 { font-size: var(--t-body); margin: 8px 0 0; }
-.briefspage .briefform { display: flex; flex-direction: column; gap: 8px; }
-.briefspage textarea { width: 100%; box-sizing: border-box; resize: vertical; }
-.briefspage .briefbody { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }
+/* The Briefs page (§4.5a *Briefs page*, TD-2055), drawn as §4.5 screen 16 *Briefs* says (TD-2904): two bands, each a
+   list of *Name | Kind | Opens with | words*; a row opens to an indented card at 84 characters a line */
+.inboxpage.briefspage { max-width: 880px; display: flex; flex-direction: column; }
+.briefspage .bband { display: flex; flex-direction: column; gap: 10px; }
+.briefspage .bband .sechead { border-bottom: 1px solid var(--strong); padding-bottom: 8px; }
+.briefspage .sechead h2 { flex: none; white-space: nowrap; }
+.briefspage .sechead > .note { min-width: 0; overflow-wrap: anywhere; }
+.briefspage .blist { display: flex; flex-direction: column; }
+.briefspage .bhead, .briefspage .brow { display: grid; grid-template-columns: 14px 150px 96px minmax(0, 1fr) max-content; gap: 0 14px; align-items: baseline; padding: 8px 8px; }
+.briefspage .bhead { font-size: var(--t-small); color: var(--muted); border-bottom: 1px solid var(--line); padding-top: 2px; }
+.briefspage .bhead > span:first-child { grid-column: 2; }
+.briefspage .bitem { border-bottom: 1px solid var(--line); }
+.briefspage .brow { cursor: pointer; list-style: none; }
+.briefspage .brow::-webkit-details-marker { display: none; }
+.briefspage .brow::before { content: "▸"; color: var(--muted); font-size: var(--t-small); }
+.briefspage .bitem[open] > .brow::before { content: "▾"; }
+.briefspage .brow:hover { background: var(--hover); }
+.briefspage .bname { font-weight: 600; overflow-wrap: anywhere; }
+.briefspage .bkind { white-space: nowrap; }
+.briefspage .bnokind { color: var(--warn-fg); }
+.briefspage .bopens { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--t-btn); }
+.briefspage .bitem[open] .bopens { visibility: hidden; }  /* the card under it says it whole */
+.briefspage .bwords { color: var(--muted); font-size: var(--t-small); text-align: right; }
+/* the opened card, indented under the name; a standard one read-only, the person's own a form */
+.briefspage .bcard { margin: 0 8px 12px 36px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+.briefspage .bcard.bnew { margin-left: 0; }
+.briefspage .briefbody { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 84ch; margin: 0; font-size: var(--t-mono); line-height: 1.55; }
+.briefspage .briefform { display: flex; flex-direction: column; gap: 12px; }
+.briefspage .bfields { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+.briefspage .bfield { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-small); }
+.briefspage .bfield small { color: var(--muted); font-size: var(--t-small); }
+.briefspage .bfield input[readonly] { color: var(--muted); }
+.briefspage textarea { width: 100%; max-width: calc(84ch + 26px); box-sizing: border-box; resize: vertical; font-size: var(--t-mono); line-height: 1.55; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: 4px; background: var(--input); color: var(--fg); }
+.briefspage .bfoot { display: flex; align-items: center; gap: 10px; }
+.briefspage .bpath { color: var(--muted); font-size: var(--t-small); overflow-wrap: anywhere; }
+.briefspage .bempty { padding: 4px 8px; }
+.briefspage .bempty p { margin: 0 0 4px; }
+.briefspage .bempty .note { max-width: 62ch; }
+@media (max-width: 720px) {
+  /* a row is its name and kind, *Opens with* and the word count under them */
+  .briefspage .bhead { display: none; }
+  .briefspage .bband .sechead { flex-wrap: wrap; }
+  .briefspage .sechead > .note { order: 3; flex-basis: 100%; }
+  .briefspage .brow { grid-template-columns: 14px minmax(0, 1fr) max-content; gap: 2px 10px; padding: 10px 4px; }
+  .briefspage .bopens { grid-column: 2 / -1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .briefspage .bwords { grid-column: 2 / -1; text-align: left; }
+  .briefspage .bitem[open] .bopens { display: none; }
+  .briefspage .bcard { margin: 0 0 12px; padding: 12px; }
+  .briefspage .bfield, .briefspage .bfield .input { width: 100%; }
+}
 
 /* The Flows page (§4.9c *The Flows page*, §4.5a, TD-2054). A kind's colour is a state token, so both themes hold. */
 .inboxpage.flowspage { max-width: 1180px; display: flex; flex-direction: column; gap: 12px; }
