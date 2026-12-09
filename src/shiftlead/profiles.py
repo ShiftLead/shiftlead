@@ -129,17 +129,19 @@ def _metered_dirs(profiles: dict[str, Profile]) -> None:
 
 
 def _adapter_rules(profiles: dict[str, Profile]) -> None:
-    """The two rules of the load that read a profile's adapter (design §4.2a, §4.3, TD-1550), naming no tool: a
+    """The rules of the load that read a profile's adapter (design §4.2a, §4.3, TD-1550), naming no tool: a
     profile of an adapter that writes into its tool home (`own_home`) names a `config_dir` of its own — set, not
     that home, and shared only with profiles of the same account — and a metered profile of an adapter that
-    reports no `spend` is refused, since its amount would bind nothing. The adapter is resolved here, lazily,
-    since the adapters import this module; a profile whose adapter is not registered is checked by neither."""
+    reports no `spend` is refused, since its amount would bind nothing, and so is a metered profile on its adapter's
+    `default_home` (TD-2812), whose spend would count every account's turns there, as the login writer's refusal
+    says. The adapter is resolved here, lazily, since the adapters import this module; a profile whose adapter is
+    not registered is checked by none."""
     from sessionorc import adapters
 
     for p in profiles.values():
         try:
             ad = adapters.get(p.adapter)
-        except (KeyError, TypeError):  # not registered (or no name at all): neither rule reads it
+        except (KeyError, TypeError):  # not registered (or no name at all): no rule reads it
             continue
         own = getattr(ad, "own_home", None)
         if own is not None:
@@ -155,6 +157,11 @@ def _adapter_rules(profiles: dict[str, Profile]) -> None:
                 raise ValueError(f"profiles.yml: {p.name} needs a config_dir of its own ({p.adapter} writes into it)")
         if p.metered and not callable(getattr(ad, "spend", None)):
             raise ValueError(f"profiles.yml: {p.name} is metered, but {p.adapter} reports no spend")
+        if p.metered and p.config_dir is not None and _default_home(p.adapter, p.config_dir):
+            raise ValueError(
+                f"profiles.yml: {p.name} is metered and its config_dir {p.config_dir} is {p.adapter}'s default home — "
+                "its spend would count every turn there, another account's too (design §4.2a)"
+            )
 
 
 DEFAULT = "default"  # the placeholder profile's name: the tool's own home, for a record with no `profile`
