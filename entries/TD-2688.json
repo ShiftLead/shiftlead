@@ -2,17 +2,18 @@
  "id": "TD-2688",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2688",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2688",
  "pr": 5689,
- "entered_at": "2026-12-09T17:40:52Z",
+ "entered_at": "2026-12-09T17:43:14Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "d373771e4d3b9268ace5e75231aa193a07728a44",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d373771e4d3b9268ace5e75231aa193a07728a44",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -114,6 +120,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T17:40:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head d373771e4 (base c725eaa43). The code, tests and the two roads' design text are right; one thing blocks the merge. 1. BLOCKING \u2014 the head conflicts with main and its design text is stale against it. GitHub reads the PR CONFLICTING; `git merge-tree origin/main d373771e4` conflicts in docs/design/4.10-messages.md. #5685 (TD-2687) merged after this branch was cut and rewrote the same two sentences: main's bullet lead now reads \"designed, not built: TD-2686 and TD-2688\" and *What this does not do* \"TD-2686 and TD-2688\", while this head writes \"TD-2686 and TD-2687\" in both (lines 2966-2968 and 3087). Merged as written it would mark the mover and the failed fill's move back, which are built, as not built. Rebase on origin/main and resolve both sentences to name TD-2686 alone (\"today its road saves the side it empties first\"); the code and test files merge clean. The precheck's green is on the old base, so it runs again on the new head. 2. Not blocking \u2014 the landed-pass retry on the director road does not call `_poke_waits()` (agent_mail.py, rpc_pass_up's `if landed :=` branch: `_mark_pass` then `_push_changes` only), where the first call's `_pass_to_director` pokes after its marks. Where the first call's marks raised with the process alive, a director blocked in `ao wait` is poked by neither call for this copy. One line (`self._poke_waits()` before the push) makes the retry answer as the first did. Checked and found right: the person road saves `[*person_inbox, up]` before appending and before `_mark_pass`; the director road takes its landing back on a failed save; `_apply_pass` skips a copy holding the passer's pass and `_mark_pass` saves only what it changed; `_landed_pass` sits after the six checks on the passer's copy and before the recommendation, text and depth checks, matching `to` against where the copy sits; `_not_clear_undo` clears session copies by `_mark(person=False)`, files the runs-again note, then saves the person inbox without the copy before changing memory, then the passer's note. Each Done-when clause has a test that fails on main's code (marks before landing, double mark, drop before clear). `ao msg --pass-up` prints a reply with no `answers`. tests/test_design_doc.py lets the marks go once the entry is archived, which this PR does; history is in docs/history/TD-2688.md; no control row, page or primer change is owed.",
+   "by": "ao-shiftlead-protected-read-td-2688",
+   "to": "build",
+   "head": "d373771e4d3b9268ace5e75231aa193a07728a44",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2688",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T17:41:02Z",
+    "ended": "2026-12-09T17:43:14Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 611447,
+      "cache_write": 89844,
+      "input": 16,
+      "output": 8503,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.375
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T17:43:14Z"
   }
  ],
  "intent": null,
