@@ -383,7 +383,7 @@ async def test_the_moves_a_note_and_a_mark_sync_and_a_hook_does_not(agent, tmp_p
     # a succession across names carries the mail too
     writes.clear()
     agent._succeed(recs[a], recs[c])
-    assert _synced(writes, a, c, by="_succeed"), writes
+    assert _synced(writes, a, by="_succeed") and _synced(writes, c, by="_move_mail"), writes  # receiver first (TD-2686)
     # a hook's save is not synced
     writes.clear()
     await agent.rpc_hook(b, state="working")
@@ -466,7 +466,7 @@ async def test_a_start_that_keeps_the_mail_syncs_the_record_it_carries_it_to(age
         await person.call("close", id=w)
         writes.clear()
         w2 = await _mk(person, tmp_path, "w", team="ao-grind", keep_mail=True)
-        assert agent.sessions[w2].inbox and _synced(writes, w2, by="rpc_create"), writes
+        assert agent.sessions[w2].inbox and _synced(writes, w2, by="_move_mail"), writes  # before its first save
         seat = {"trigger": "asks", "pool": "qa", "rank": 2}
         s1 = await _mk(person, tmp_path, "qa", team="ao-grind", seat=seat, held=True)
         await person.call("msg", to=s1, text="is this figure right?", kind="ask")
@@ -487,7 +487,7 @@ async def test_a_seats_move_of_host_syncs_both_records(agent, writes):
     writes.clear()
     await agent.rpc_seat_moved(old=old.id, new=f"{new.id}@node")
     assert _ids(new) == ["m-1"]
-    mine = [w for w in writes if w.by == "rpc_seat_moved"]
+    mine = [w for w in writes if w.by in ("rpc_seat_moved", "_move_mail")]  # the receiver's is the move's (TD-2686)
     assert len(mine) == 2 and all(w.sync for w in mine), writes
 
 
