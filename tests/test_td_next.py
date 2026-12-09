@@ -626,8 +626,10 @@ def test_the_cli_says_an_unreserved_id_and_each_warning_on_stderr_and_exits_0(tm
 
 
 def test_the_offline_refusal_names_the_script():
+    """TD-2651: the refusal is given no repo, so it names both commands: a pinned repo has no `scripts/` copy."""
     why = modes.offline_refusal("td_next", "ao-x", {}, host="laptop", home="kmaster")
-    assert "scripts/ledger_next_id.py" in why
+    assert "`agent-cadence run ledger_next_id.py` in a repo that pins agent-cadence" in why
+    assert "scripts/ledger_next_id.py in one that syncs it" in why
 
 
 # -- TD-1089: the caller's branch (§4.4 *The branch*, *Its answer*) -------------------------------------------------
