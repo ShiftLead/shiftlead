@@ -32,6 +32,7 @@ from sessionorc import (
     teamstore,
 )
 from sessionorc import cadence as cadence_mod
+from sessionorc import logins as logins_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
@@ -793,25 +794,44 @@ class SettingsMixin:
         version: str | None = None,
         caller: Any = None,
     ) -> dict[str, Any]:
-        """The team page's write of a label, the login list, a stage's number or the team limit (§4.9d *Controls and
-        verbs*, TD-2060), one per call: a person's own act, version-checked, refused before the cut-over. The client
-        sends no parameter that is None, so Remove on the team limit is named, `clear="most"`; an empty label clears
-        the label."""
+        """The write of a label, the login list, stage numbers and the team limit (§4.9d *Controls and verbs*, TD-2060,
+        TD-3001), from the team page (one key a press) or `ao team set` (several): a person's own act, refused before
+        the cut-over, for a team that is not switched and over a newer version, then on any value, every key or none.
+        For a team on the home, a login the call adds to the list must be one this home's `tools` read holds. Only then
+        is each key equal to what the team holds left out; with none left nothing is saved or committed, and `set` is
+        empty. The client sends no parameter that is None, so Remove on the team limit is named, `clear="most"`, which
+        may stand beside the other keys but not beside `most`; an empty label clears the label."""
         agent_common.person_only(caller, "change a team", "§4.9d *Controls and verbs*", self._graph())
+        name = str(team or "")
         given = {"label": label, "logins": logins, "at_once": at_once, "most": most}
         change = {k: v for k, v in given.items() if v is not None}
-        if clear is not None:
-            if clear != "most" or change:
-                raise RpcError("team_set clears most alone, and sets nothing else in that call")
-            change = {"most": None}
+
+        def planned(doc: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return teamstore.plan(doc, name, change, version, clear=clear)
+            except teamstore.TeamError as e:
+                raise RpcError(str(e)) from None
+
         doc = settings_mod.load()
+        new = planned(doc)
+        here = hosts.local_host().name
+        on_home = str(doc["teams"][name].get("host") or here) == here
+        if on_home and (adds := teamstore.added(doc, name, new)):
+            read = await self.rpc_tools()
+            held = {
+                logins_mod.key(str(card.get("adapter")), str(lg.get("name")))
+                for card in read.get("tools") or ()
+                for lg in card.get("logins") or ()
+            }
+            if missing := [lk for lk in adds if lk not in held]:
+                raise RpcError(f"{', '.join(missing)}: no such login on this home (ao tools lists them)")
+            doc = settings_mod.load()  # read after the wait, so nothing awaits between this load and the save
+            new = planned(doc)
         before = copy.deepcopy(doc)
-        try:
-            words = teamstore.apply(doc, str(team or ""), change, version)
-        except teamstore.TeamError as e:
-            raise RpcError(str(e)) from None
-        await self._team_store_saved(before, doc)
-        return {"team": team, "change": words, "version": teamstore.version(doc, str(team))}
+        words, done = teamstore.write(doc, name, new)
+        if done:
+            await self._team_store_saved(before, doc)
+        return {"team": team, "change": words, "version": teamstore.version(doc, name), "set": done}
 
     async def rpc_team_new(
         self,

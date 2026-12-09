@@ -1290,11 +1290,110 @@ def cmd_org(args: argparse.Namespace) -> int:
     return emit(args, got, prose)
 
 
-def _first_shape_gone(args: argparse.Namespace) -> int | None:
-    """The exit of a first-shape team verb after the cut-over (§4.9e *What decides which shape runs*), else None."""
+def _first_shape_gone(args: argparse.Namespace, words: str = teamstore.GONE) -> int | None:
+    """The exit of a first-shape team verb after the cut-over (§4.9e *What decides which shape runs*), else None:
+    `words` its refusal, `teamstore.GONE_SET` for `size` and `max`, which name `ao team set`."""
     if teamstore.first_shape_off():
-        return fail(args, teamstore.GONE, 1)
+        return fail(args, words, 1)
     return None
+
+
+TEAM_SET_STALE = "the team changed while this read it: run it again"
+
+
+def _team_set_number(value: str, what: str) -> int | None:
+    """A `<n>|none` of `ao team set`: a whole number, or None for `none`; anything else is a usage error. The home
+    refuses a number below 1, in its own words."""
+    if value.strip().lower() == "none":
+        return None
+    if not re.fullmatch(r"-?\d+", value.strip()):
+        raise ValueError(f"{what} takes a whole number or none, not {value!r}")
+    return int(value)
+
+
+def _team_set_stages(got: dict[str, Any], given: list[tuple[str, int | None]]) -> dict[str, int | None]:
+    """Each `--at-once <stage>` read as its key (§4.7 *`ao team set`*): on a switched team, checked against the flow's
+    stages as `team_show` read them; on any other, sent as its key for the home to refuse. Raises `TeamError` with
+    the refusal."""
+    out: dict[str, int | None] = {}
+    said: dict[str, str] = {}
+    flow = got.get("flow") or {}
+    if given and got.get("switched") and not flow.get("read"):
+        raise teamstore.TeamError(f"{got.get('team')}'s flow {flow.get('name')!r} is not read, so no stage is known")
+    keys = [str(s.get("key")) for s in flow.get("stages") or ()]
+    gone = set(flow.get("no_such_stage") or {})
+    for stage, n in given:
+        key = flow3.key_of(stage)
+        if got.get("switched") and key not in keys and not (n is None and key in gone):
+            raise teamstore.TeamError(f"{stage!r} is no stage of {flow.get('name')}: its stages are {', '.join(keys)}")
+        if key in said:
+            raise teamstore.TeamError(f"--at-once {said[key]} and --at-once {stage} name one stage, {key}")
+        said[key] = stage
+        out[key] = n
+    return out
+
+
+def cmd_team_set(args: argparse.Namespace) -> int:
+    """`ao team set <team>` (design §4.7 *`ao team set`*, §4.9d *Controls and verbs*, TD-3001): the team page's own
+    `team_set` from a shell, every option in one call at the version `team_show` read. The command checks only the
+    stage names; the home decides the rest, a session's call, the cut-over and the values among it."""
+    stages: list[tuple[str, int | None]] = []
+    most: int | None = None
+    try:
+        for item in args.at_once or ():
+            stage, eq, n = item.partition("=")
+            if not eq or not stage.strip():
+                raise ValueError(f"--at-once takes <stage>=<n> or <stage>=none, not {item!r}")
+            stages.append((stage.strip(), _team_set_number(n, f"--at-once {stage.strip()}")))
+        if args.most is not None:
+            most = _team_set_number(args.most, "--most")
+    except ValueError as e:
+        return fail(args, str(e), 2)
+    if not stages and args.most is None and args.logins is None and args.label is None:
+        return fail(args, "ao team set takes --at-once, --most, --logins or --label: ao team show prints them", 2)
+    got = call_sync("team_show", team=args.name, entries=False)
+    try:
+        at_once = _team_set_stages(got, stages)
+    except teamstore.TeamError as e:
+        return fail(args, str(e), 1)
+    params: dict[str, Any] = {"team": args.name, "version": got.get("version")}
+    if at_once:
+        params["at_once"] = at_once
+    if args.most is not None:
+        params.update({"most": most} if most is not None else {"clear": "most"})
+    if args.logins is not None:
+        params["logins"] = [lk.strip() for lk in args.logins.split(",") if lk.strip()]
+    if args.label is not None:
+        params["label"] = args.label
+    try:
+        done = call_sync("team_set", **params)
+    except AgentUnavailable:
+        raise
+    except AgentError as e:
+        return fail(args, TEAM_SET_STALE if str(e) == teamstore.STALE else str(e), 1)
+    return emit(args, done, lambda: _team_set_prose(args.name, done.get("set") or {}))
+
+
+def _team_set_value(key: str, value: Any) -> str:
+    if value is None or value == []:
+        return "none"
+    if key.startswith("at_once."):
+        return f"at most {value} at once"
+    if key == "logins":
+        return ", ".join(str(lk) for lk in value)
+    if key == "label":
+        return f'"{value}"'
+    return str(value)
+
+
+def _team_set_prose(team: str, done: dict[str, Any]) -> None:
+    """A line a key set, with what it was (§4.7): *ao-grind build: at most 3 at once (was 2)*."""
+    if not done:
+        print("nothing to change")
+    for key, row in done.items():
+        was = row.get("was")
+        before = str(was) if key.startswith("at_once.") and was is not None else _team_set_value(key, was)
+        print(f"{team} {key.removeprefix('at_once.')}: {_team_set_value(key, row.get('now'))} (was {before})")
 
 
 def _team_mark(args: argparse.Namespace, started: bool) -> int:
@@ -3090,7 +3189,7 @@ def cmd_team_size(args: argparse.Namespace) -> int:
     Members dialog's **− / +**), refused for a line the definition does not name, below 0, below what
     a listed flow needs, and where a step up's next name is another line's. Prints *grinder-ao: 3 (file
     says 2)* and what it started or wound down."""
-    if (gone := _first_shape_gone(args)) is not None:
+    if (gone := _first_shape_gone(args, teamstore.GONE_SET)) is not None:
         return gone
     try:
         org = _org_here()
@@ -3108,7 +3207,7 @@ def cmd_team_max(args: argparse.Namespace) -> int:
     """`ao team max <team> <name> <n>` and `ao team max <team> off|on` (design §4.7, §4.9 *Scaling with the work*,
     TD-1545): the line's or seat's ceiling written to `teams.<team>.max.<name>`, or the team's `max: off`, or the
     whole key removed, through `set_settings` (`teamrun.set_max`) — a person's own, refused to a session."""
-    if (gone := _first_shape_gone(args)) is not None:
+    if (gone := _first_shape_gone(args, teamstore.GONE_SET)) is not None:
         return gone
     if os.environ.get("SHIFTLEAD_SESSION"):
         return fail(args, "ao team max writes a person's setting: refused to a session (design §4.7)", 1)
@@ -6937,6 +7036,19 @@ def build_parser() -> argparse.ArgumentParser:
     q = add_team("show", help="what the team page shows: head, flow, audits, built-in set, logins, running settings")
     q.add_argument("name")
     q.set_defaults(fn=cmd_team_show)
+
+    q = add_team("set", help="a switched team's sessions at once, limit, logins and label: the team page's writes")
+    q.add_argument("name")
+    q.add_argument(
+        "--at-once",
+        action="append",
+        metavar="STAGE=N",
+        help="a stop's sessions at once, by its key or name; <stage>=none removes its number (repeatable)",
+    )
+    q.add_argument("--most", metavar="N", help="the team's limit on sessions at once; none for no limit")
+    q.add_argument("--logins", metavar="TOOL:NAME,...", help="the whole login list in its order; '' for an empty one")
+    q.add_argument("--label", help="the team's label; '' for none")
+    q.set_defaults(fn=cmd_team_set)
 
     q = add_team("list", help="every definition, its source file and whether it is live")
     q.set_defaults(fn=cmd_team_list)
