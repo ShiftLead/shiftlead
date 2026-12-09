@@ -278,15 +278,25 @@ def resolve(
 
 
 def changed_lines(diff: str) -> dict[str, set[int]]:
-    """The lines `git diff -U0 <read_from> <base>` adds or changes, by file and by their numbers at the base."""
+    """The lines `git diff -U0 <read_from> <base>` adds or changes, by file and by their numbers at the base.
+
+    A `+++ ` line is the file's header only between its `diff --git` line and its first hunk: within a hunk it is an
+    added line whose text begins `++ `."""
     out: dict[str, set[int]] = {}
     path: str | None = None
+    header = False
     for line in diff.splitlines():
-        if line.startswith("+++ "):
+        if line.startswith("diff --git "):
+            header, path = True, None
+            continue
+        if header and line.startswith("+++ "):
             target = line[4:].strip()
             path = None if target == "/dev/null" else target[2:] if target.startswith("b/") else target
             continue
-        if path is None or not (m := HUNK.match(line)):
+        if not (m := HUNK.match(line)):
+            continue
+        header = False
+        if path is None:
             continue
         start, count = int(m.group(1)), int(m.group(2)) if m.group(2) is not None else 1
         if count:

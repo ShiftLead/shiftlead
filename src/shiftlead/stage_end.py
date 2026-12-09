@@ -726,9 +726,12 @@ def _findings_of(text: str | None) -> tuple[list[str], list[str]]:
 
 def _open_entries(root: str, ledger_dir: str) -> list[str]:
     """The text of each entry open at the default branch's head, as the home's checkout last fetched it: its file
-    under the ledger's directory, not `archive/`."""
+    under the ledger's directory, not `archive/`. A git that cannot list or read them is a refusal to try again, never
+    an answer of no open entry. The batch is read as bytes and each object decoded on its own, since git gives its
+    size in bytes."""
     branch = board.default_branch(Path(root))
     ref = f"refs/remotes/origin/{branch}"
+    unread = Refused("the ledger at the default branch's head could not be read: try again")
     try:
         cp = subprocess.run(
             ["git", "-C", root, "ls-tree", "--name-only", ref, f"{ledger_dir}/"],
@@ -737,28 +740,36 @@ def _open_entries(root: str, ledger_dir: str) -> list[str]:
             timeout=GIT_TIMEOUT,
             check=False,
         )
+        if cp.returncode != 0:
+            raise unread
         names = [n for n in cp.stdout.splitlines() if re.fullmatch(r".*/TD-[1-9]\d*\.md", n)]
-        if cp.returncode != 0 or not names:
+        if not names:
             return []
         got = subprocess.run(
             ["git", "-C", root, "cat-file", "--batch"],
-            input="".join(f"{ref}:{n}\n" for n in names),
+            input="".join(f"{ref}:{n}\n" for n in names).encode(),
             capture_output=True,
-            text=True,
             timeout=GIT_TIMEOUT,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
-        raise Refused("the ledger at the default branch's head could not be read: try again") from None
-    out, rest = [], got.stdout
-    while rest:
-        head, _, rest = rest.partition("\n")
-        parts = head.split()
-        if len(parts) < 3 or not parts[2].isdigit():
-            break
+        raise unread from None
+    if got.returncode != 0:
+        raise unread
+    out, at, data = [], 0, got.stdout
+    while at < len(data):
+        end = data.find(b"\n", at)
+        if end < 0:
+            raise unread
+        parts = data[at:end].split()
+        at = end + 1
+        if len(parts) != 3 or not parts[2].isdigit():  # `<name> missing`: not there, so not open
+            continue
         size = int(parts[2])
-        out.append(rest[:size])
-        rest = rest[size + 1 :]
+        if at + size > len(data):
+            raise unread
+        out.append(data[at : at + size].decode("utf-8", errors="replace"))
+        at += size + 1
     return out
 
 

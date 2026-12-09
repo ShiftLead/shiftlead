@@ -191,8 +191,8 @@ def coverage_reading(
     `read()` gives the findings' `<where>`s (the run's named entries', the entries open at the default branch's head
     and those a `filing` job's pull request adds), the tools a `coverage goal` entry names, and the filing pull
     request's body (None: no filing); None where they could not be read."""
-    if waive is not None and outcome == "nothing-found":
-        return "`--waive` goes with `findings-filed`: every waiver is read by the filing pull request's fact-check", []
+    if waive is not None and outcome != "findings-filed":
+        return "`--waive` goes with `findings-filed` alone: the filing pull request's fact-check reads every waiver", []
     if waive is not None and not measures:
         return "`--waive` is for an audit with `coverage:`", []
     if not measures or outcome not in stage_audit.READ:

@@ -284,7 +284,7 @@ def test_a_file_two_tools_match_and_a_changed_file_no_tool_takes_under_ask_end_o
     assert "two tools" in ended[0]
     ask = cov.config_of({"coverage": CFG})
     store, ended = Store(_queued()), []
-    readme = "+++ b/README.md\n@@ -1,0 +1,1 @@\n"
+    readme = "diff --git a/README.md b/README.md\n+++ b/README.md\n@@ -1,0 +1,1 @@\n"
     stage_audit_measure.measure(
         store, "core", "tests", ask, store.record, _reach(tmp_path, ended=ended, diff=readme), home=tmp_path
     )
@@ -412,10 +412,12 @@ def test_an_open_coverage_goal_entry_satisfies_a_goal_below(tmp_path):
     assert _end(store, "nothing-found", goals=["pytest"])["went"] == "done"
 
 
-def test_waive_with_nothing_found_is_refused(tmp_path):
+@pytest.mark.parametrize("outcome", ["nothing-found", "other"])
+def test_waive_with_any_end_but_findings_filed_is_refused(tmp_path, outcome):
     store = Store(_measured_run(tmp_path, {"src/a.py": [4]}))
-    with pytest.raises(Refused, match="`--waive` goes with `findings-filed`"):
-        _end(store, "nothing-found", waive="src/a.py:4 — live only", waive_max=1)
+    with pytest.raises(Refused, match="`--waive` goes with `findings-filed` alone"):
+        _end(store, outcome, waive="src/a.py:4 — live only", waive_max=1)
+    assert store.writes == []
 
 
 def test_waivers_over_the_cap_refuse_and_under_it_are_kept_on_the_record(tmp_path):
@@ -486,3 +488,42 @@ def test_read_findings_reads_open_entries_and_a_filing_jobs_pull_request(monkeyp
 
     wheres, goals, body = stage_end._read_findings(Facts(), str(tmp_path), Jobs(), [], None, None)
     assert "src/a.py:4-5" in wheres and goals == {"pytest"} and body is None
+
+
+def _git(*args, cwd):
+    import subprocess
+
+    subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True)
+
+
+def test_open_entries_reads_every_entry_at_the_head_of_a_real_repo(tmp_path):
+    """Git gives each object's size in bytes: an entry holding an em dash must not swallow the next one."""
+    ledger_dir = tmp_path / "docs" / "ledger"
+    (ledger_dir / "archive").mkdir(parents=True)
+    first = "## TD-5: x\n\n**Findings:** - src/a.py:4-5 — no test (Cause: #12)\n"
+    second = "## TD-6: y\n\n**Cause:** coverage goal\n"
+    (ledger_dir / "TD-5.md").write_text(first, encoding="utf-8")
+    (ledger_dir / "TD-6.md").write_text(second, encoding="utf-8")
+    (ledger_dir / "README.md").write_text("# Ledger\n")
+    (ledger_dir / "archive" / "TD-4.md").write_text("## TD-4: closed\n")
+    _git("init", "-q", "-b", "main", cwd=tmp_path)
+    _git("add", "-A", cwd=tmp_path)
+    _git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x", cwd=tmp_path)
+    _git("update-ref", "refs/remotes/origin/main", "HEAD", cwd=tmp_path)
+    assert stage_end._open_entries(str(tmp_path), "docs/ledger") == [first, second]
+
+
+def test_open_entries_refuses_where_git_cannot_list_the_ledger(tmp_path):
+    _git("init", "-q", "-b", "main", cwd=tmp_path)  # no origin/main: ls-tree fails
+    with pytest.raises(Refused, match="try again"):
+        stage_end._open_entries(str(tmp_path), "docs/ledger")
+
+
+def test_an_added_line_that_prints_as_a_header_keeps_its_files_later_hunks():
+    """Under -U0 an added line whose text begins `++ ` prints `+++ …`: it is a header only before the first hunk."""
+    diff = (
+        "diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n"
+        "@@ -1,0 +2 @@\n+++ x\n@@ -5,0 +7,2 @@\n+y\n+z\n"
+        "diff --git a/src/b.py b/src/b.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/b.py\n@@ -0,0 +1 @@\n+w\n"
+    )
+    assert cov.changed_lines(diff) == {"src/a.py": {2, 7, 8}, "src/b.py": {1}}
