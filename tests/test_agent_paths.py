@@ -96,6 +96,9 @@ async def test_closed_sessions_are_forgotten_after_keep(agent, tmp_path, monkeyp
 
 
 async def test_hand_started_session_is_adopted(agent, tmp_path):
+    """§4.1 *adopted* (TD-2617): the tick adopts a hand-started tmux session under the `ao-` prefix, as a shell named
+    its id less the prefix; one under any other name is never adopted, and nothing offers to adopt it."""
+    agent.tmux.new_session("byhand-y", str(tmp_path), ["bash", "--norc"], {})
     agent.tmux.new_session("ao-byhand-x", str(tmp_path), ["bash", "--norc"], {})
     async with LocalClient() as c:
 
@@ -105,6 +108,7 @@ async def test_hand_started_session_is_adopted(agent, tmp_path):
         assert await wait_for(adopted)
         s = await c.call("get", id="ao-byhand-x")
         assert s["adapter"] == "shell" and s["name"] == "byhand-x" and s["confidence"] == "scraped"
+        assert all(x["name"] != "byhand-y" and "byhand-y" not in x["id"] for x in await c.call("list"))
 
 
 async def test_offline_hook_events_are_drained(agent, hookstub, tmp_path):
