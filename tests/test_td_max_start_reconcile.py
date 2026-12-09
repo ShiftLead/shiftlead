@@ -1,7 +1,7 @@
 """Rule 8's and a schedule's start first drop the held extras the merged `max` no longer holds (design §6 rule 14,
-§4.9 *Scaling with the work*; TD-1545): read from `settings.yml` and the records alone, since the home reads no
-definition. A missing extra is never written here — it waits for the person's next Start or Apply — and one with
-unread mail is kept."""
+§4.9 *Scaling with the work*; TD-1545): read from `settings.yml` and the records alone, since `sessionorc`'s own code
+reads no definition. A missing extra is never written here — it waits for the person's next Start or Apply — and
+one with unread mail is kept."""
 
 from __future__ import annotations
 
