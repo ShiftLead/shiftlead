@@ -29,7 +29,7 @@ from shiftlead import stage_job, stage_job_merge, stage_job_pass, stage_job_star
 from shiftlead.stage_fetch import SessionsRead, held_read
 from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_pass import JobFacts, JobStep
-from shiftlead.stage_merge import Gate, Land
+from shiftlead.stage_merge import Gate, Head, Land
 from shiftlead.stage_read import pickable_on
 from shiftlead.stagerecord import StageStore, StateError
 
@@ -219,6 +219,7 @@ def run(
     gate_land: tuple[Gate, Land] | None = None,
     waits: list[dict[str, dict[str, Any]] | None] | None = None,
     cannot: Callable[[], str | None] = lambda: None,
+    reread: Head | None = None,
 ) -> dict[str, tuple[JobStep, ...] | None]:
     """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
@@ -266,7 +267,7 @@ def run(
             log.exception("the job pass of seat %s failed", seat)
             out[seat] = None
     if gate_land is not None:
-        for seat, steps in merges(store, rows, docs, gate_land, reach).items():
+        for seat, steps in merges(store, rows, docs, gate_land, reach, reread).items():
             if out.get(seat) is not None:
                 out[seat] = (*(out[seat] or ()), *steps)
     if waits is not None:
@@ -287,11 +288,13 @@ def merges(
     docs: Mapping[str, Mapping[str, Any]],
     gate_land: tuple[Gate, Land],
     reach: JobReach,
+    reread: Head | None = None,
 ) -> dict[str, tuple[JobStep, ...]]:
     """Each job waiting `merging` has its merge made, by seat. Its head is its pull request's as `rows` read it (an
     open one's `head`), and its flow its team's (`docs`); a job whose team's flow is not read this pass is left as it
     is. One whose pull request `rows` read merged or closed is never gated again (TD-2579): it waits for Reconcile to
-    read its object gone. One job's failure is that job's."""
+    read its object gone. A head `rows` read that is not the record's is read again (`reread`, TD-2772) before it
+    refuses. One job's failure is that job's."""
     gate, land = gate_land
     rows = tuple(rows)
     heads = {r.get("number"): r.get("head") for r in rows if r.get("state") == "open"}
@@ -311,7 +314,9 @@ def merges(
             continue
         try:
             pr = record.get("pr")
-            made = stage_job_merge.run(store, key, heads.get(pr), doc, gate, land, reach.line, shut=pr in shut)
+            made = stage_job_merge.run(
+                store, key, heads.get(pr), doc, gate, land, reach.line, shut=pr in shut, reread=reread
+            )
         except Exception:  # noqa: BLE001 — one job's merge failing is that job's
             log.exception("the merge of job %s failed", key)
             continue
