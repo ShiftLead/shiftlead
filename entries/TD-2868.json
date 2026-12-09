@@ -2,19 +2,20 @@
  "id": "TD-2868",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2868",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
- "entered_at": "2026-12-09T03:22:10Z",
+ "entered_at": "2026-12-09T03:27:04Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:ship": 1,
   "second-read:ship": 1,
-  "fact-check:changes-wanted": 1
+  "fact-check:changes-wanted": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "2615f721349d43ec7056bfeb46cf8825964cef63",
+   "head": "b826e67fcabb2ff8c2b318e50fcb8c1aed9956a7",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -667,6 +668,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T03:22:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #5512 at b826e67fc. The four findings of the last read are fixed. One new blocking finding, in the git hold that read added. 1. BLOCKING: the git and work holds cannot work for a node's record. \u00a74.4 has the home's forget_ended read every record of the graph, a node's from the home's copy. The `git` hold (\u00a74.4, and TD-3025's Fix) holds an exited record until _git_checked's time for its id is later than record_end. _refresh_git (src/sessionorc/agent_tick.py:7451) reads and stamps only this host's self.sessions, and a node's record carries git but no read time. So the home never has that time for a node's session: every exited one is held as `git` for good, and neither a clean nor a bad end goes without a press (against the entry's Done when). A node id equal to a home id would read the home record's time. The no_checkout(dir) fallback would also run on the home's disk, where a node's directory is missing, so it answers \"no checkout\" for a checkout that may hold unpushed work. Neither `git` nor `no_checkout` is among the checks the design puts on the record's own host. Fix: say in \u00a74.4 and TD-3025 how the record's own host answers this. For example, the node stamps on the record that its git was read after this end (once per end, so it pushes no churn), with no checkout told apart from a failed read there, and the home's hold reads that field. Add TD-3025 tests: a node's clean exited record goes at its keep, and a node's exited record with unpushed work stays.",
+   "by": "ao-shiftlead-first-read-td-2868",
+   "to": "design",
+   "head": "b826e67fcabb2ff8c2b318e50fcb8c1aed9956a7",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T03:24:58Z",
+    "ended": "2026-12-09T03:27:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 818660,
+      "cache_write": 134488,
+      "input": 18,
+      "output": 6204,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7638
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 176,
+      "output": 93490,
+      "cache_read": 11693011,
+      "cache_write": 806837,
+      "turns": 88,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.5012
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T03:27:04Z"
   }
  ],
  "intent": null,
