@@ -2629,9 +2629,9 @@ class HostAgent(
                 # record with no mail over the holder's only copy (§4.10 *A carry*, TD-2686): the seat's mail to the
                 # seat's next holder (§4.9b), a scheduled record's to the session it becomes (§6 *Start time*), and
                 # a resume's continuing at the holder's id, whose `_supersede` then finds nothing left to move
-                self._move_mail(holder, s)  # the first write of this record's file
-                if not resume:
+                if not resume:  # in the first write, with the mail, never a save after it (TD-2686)
                     _carry_filled(holder, s)
+                self._move_mail(holder, s)  # the first write of this record's file
             self.store.save(s)
             if dropped and self.mode != "node":
                 # a create that does not carry the mail replaces it in place, so nobody is left to report
@@ -2763,8 +2763,8 @@ class HostAgent(
         self.sessions[sid] = s
         self._mark_record(self.host, sid)
         if kept:
+            _carry_filled(holder, s)  # in the first write, with the mail (TD-2686)
             self._move_mail(holder, s)
-            _carry_filled(holder, s)
         elif isinstance(holder, Session) and self.mode != "node":
             # a scheduled start carries no mail (its start moves its own), so the old run's debt is settled
             # here, as any create's that does not carry it (§4.9a *The third declaration*, TD-1485)

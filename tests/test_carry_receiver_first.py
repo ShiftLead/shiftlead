@@ -317,6 +317,27 @@ async def test_a_create_that_keeps_the_mail_writes_it_in_the_records_first_save(
 
 
 @pytest.mark.integration
+async def test_a_seats_keep_mail_create_writes_its_seat_filled_in_the_first_save_with_the_mail(agent, tmp_path, writes):
+    """The rest of the carry that is not mail is in the receiver's first save: a kill after it never leaves a seat's
+    record holding the mail without the `seat_filled` that stops it filling again for causes already filled."""
+    await park_ticks(agent)
+    (tmp_path / "w").mkdir()
+    filled = {"by": "tag", "ids": ["TD-9"], "at": T0}
+    async with LocalClient() as person:
+        kw = dict(name="w", dir=str(tmp_path / "w"), adapter="agentshell", argv=["bash", "--norc"], unattended=True)
+        w = (await person.call("create", **kw))["id"]
+        sent = (await person.call("msg", to=w, text="the figures are in", kind="note"))["entry"]["id"]
+        await person.call("close", id=w)
+        old = agent.sessions[w]
+        old.seat, old.seat_filled = {"trigger": "asks"}, [dict(filled)]
+        writes.clear()
+        w2 = (await person.call("create", **kw, keep_mail=True))["id"]
+    first = next(x for x in writes if x.name.endswith(f"/{w2}.json"))
+    assert sent in first.text and '"TD-9"' in first.text, "the first write holds the mail and the seat's seat_filled"
+    assert agent.sessions[w2].seat_filled == [filled]
+
+
+@pytest.mark.integration
 async def test_a_same_id_resume_writes_the_mail_in_the_records_first_save(agent, hookstub, tmp_path, writes):
     await park_ticks(agent)
     (tmp_path / "w").mkdir()
