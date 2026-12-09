@@ -9,6 +9,7 @@ import asyncio
 import json
 import logging
 import os
+import pathlib
 import subprocess
 from types import SimpleNamespace
 
@@ -629,3 +630,58 @@ async def test_a_flip_to_unattended_on_an_exited_interactive_pane_writes_no_true
             assert agent._pane_verdicts_read().get(da) is not True
         finally:
             await c.call("kill", id=a["id"])
+
+
+async def _a_gone_unattended_pane(agent, tmp_path, monkeypatch, c) -> pathlib.Path:
+    """Through the host agent, ticks parked: an unattended run on a fake cgroup root, its directory holding a
+    leftover beside the pane's pid, then killed. Returns the directory; its `cgroup.kill` reads `1` once ended."""
+    await park_ticks(agent)
+    root = tmp_path / "cgroup"
+    (root / SYSTEM.strip("/")).mkdir(parents=True)
+    agent.cgroup_root = str(root)
+    monkeypatch.setattr(agent.proc, "cgroup", lambda pid: SYSTEM)
+    a = await c.call("create", name="a", dir=str(tmp_path), adapter="agentshell", unattended=True, argv=["sleep", "30"])
+    pid = agent.tmux.pane_pid(a["id"])
+    d = root / SYSTEM.strip("/") / identity.pane_dir_name(a["id"], pid)
+    assert agent._pane_verdicts_read() == {d.name: True}
+    (d / "cgroup.procs").write_text(f"{pid}\n4194000\n")  # what the pane started, running on past it
+    (d / "cgroup.kill").write_text("0\n")
+    await c.call("kill", id=a["id"])
+    return d
+
+
+async def test_the_hosts_tick_ends_what_a_gone_unattended_pane_left(agent, tmp_path, monkeypatch, clock):
+    """The tick runs the pass (TD-3003): a gone unattended pane's directory is ended by `agent.tick()` past the
+    grace, and not before."""
+    async with LocalClient() as c:
+        d = await _a_gone_unattended_pane(agent, tmp_path, monkeypatch, c)
+        await agent.tick()
+        clock[0] += GRACE / 2
+        await agent.tick()
+        assert (d / "cgroup.kill").read_text() == "0\n", "not before the grace"
+        clock[0] += GRACE / 2 + 0.1
+        await agent.tick()
+        assert (d / "cgroup.kill").read_text() == "1\n"
+
+
+async def test_a_tick_that_raises_before_the_pass_starts_the_grace_again(agent, tmp_path, monkeypatch, clock):
+    """A tick that raises before its pane pass clears the gone marks at the next tick's head (§4.1 *When it ends*,
+    TD-3003): the grace counts again from the first pass after it."""
+    async with LocalClient() as c:
+        d = await _a_gone_unattended_pane(agent, tmp_path, monkeypatch, c)
+        await agent.tick()  # the directory is marked gone
+        real = agent._read_cut_over
+
+        def boom() -> None:
+            raise RuntimeError("a tick's fault before its pane pass")
+
+        agent._read_cut_over = boom
+        with pytest.raises(RuntimeError):
+            await agent.tick()
+        agent._read_cut_over = real
+        clock[0] += GRACE + 1
+        await agent.tick()  # past the first mark's grace, but the marks were cleared: marked again here
+        assert (d / "cgroup.kill").read_text() == "0\n", "the grace started again"
+        clock[0] += GRACE + 1
+        await agent.tick()
+        assert (d / "cgroup.kill").read_text() == "1\n"
