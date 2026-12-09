@@ -2636,6 +2636,9 @@ async def test_an_orphaned_look_of_another_kind_or_a_live_check_keeps_the_open_l
     *Works* too, and its standing is that road's."""
     from sessionorc import mail
 
+    # the test owns the clock: `live()` plants the repo's reading by hand, and a tick's repo pass landing between it
+    # and the press would put back the repo's own reading, with no live check in it (TD-2984)
+    await park_ticks(agent)
     _registry(tmp_path, repo)
     async with LocalClient() as me:
         _, d = await _look(me, repo, stage="design", kind="ask", name="d")
