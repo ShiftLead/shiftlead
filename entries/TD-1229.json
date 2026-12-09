@@ -13,10 +13,23 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "81607eb91da2",
+  "ask": "Build ended as other, what next?",
+  "context": "Both review findings dealt with on #5548 (477768f29, precheck green): the message's unreached-tick case now prints the last tick's offset from the close, and TD-1229 is kept Open as the review asked (neither half of its Done when is met), re-gated on event (forget-after-keep-flake) with a Fix saying how to read the failure and a Log note of what shipped; PR body corrected. work-pushed is refused because the PR no longer archives the entry, which is exactly what the review required: the PR is ready for review/merge as a partial fix that leaves the entry open on its gate.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-09T03:20:20Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -154,18 +167,7 @@
    "at": "2026-12-09T03:20:20Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as other, what next?",
-  "context": "Both review findings dealt with on #5548 (477768f29, precheck green): the message's unreached-tick case now prints the last tick's offset from the close, and TD-1229 is kept Open as the review asked (neither half of its Done when is met), re-gated on event (forget-after-keep-flake) with a Fix saying how to read the failure and a Log note of what shipped; PR body corrected. work-pushed is refused because the PR no longer archives the entry, which is exactly what the review required: the PR is ready for review/merge as a partial fix that leaves the entry open on its gate.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-09T03:20:20Z",
-  "nonce": "81607eb91da2",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-1229": {
