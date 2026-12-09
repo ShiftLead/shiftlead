@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3010",
+ "holder": null,
  "branch": "design-td-3010-seat-runs",
  "pr": 5492,
  "entered_at": "2026-12-09T00:06:36Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "9a60fabafa40ee6a6b487982326a88396e5c4d31",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "9a60fabafa40ee6a6b487982326a88396e5c4d31",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T00:06:36Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready at 9a60fab. Fact-checked by reading, no code run, against scratch.py (keep_alive, seat_step, seats_over, seat_note, _seats, _test_runs, _listed_base, reclaim, holders), conftest (_mark_run, sweep_dead_pytest_runs), diskbook.write and agent_tick._tell_seats. The mechanism claims bear out and both builds meet TD-3010's Done when. 3 non-blocking findings beyond second-read's. 1. \u00a74.6 part 2 says 'A base temp under copies/ resolves into the run's twin ... it is part 4's, a copy aged as one'. That holds only where copies is the twin link. Where copies/ is a real directory in the seat (copies_root '' or link_copies failed, both in \u00a74.6 'A seat's copies lie on disk'), the base temp lies under the seat, _mark_run lists it, and part 3 takes it after 2 hours (rule 1 after 10 minutes), not as a copy. 2. TD-3018 step 2 puts into the 13 role briefs that an env -i suite with no --basetemp puts its tree in /tmp 'where nothing removes it'. Untrue: pytest's retention (tmp_path_retention_count = 1) and sweep_dead_pytest_runs let the next such run remove an earlier one, a passing run removes its own, and check_tmp.py reaps aged pytest-* there when its temp directory is /tmp and over 80% used. 'where no seat's sweep looks' would be true. Same overstatement as second-read's finding 4, here in text the build would ship. 3. The design diff adds two dated incident lines to \u00a74.6 ('on 2026-11-29 three such failed runs...', 'on 2026-11-29 the 16:01Z pass...'). The repo's rule is no dated line in the design; both facts are already in docs/history/TD-3010.md. Of second-read's five, 2, 3, 4 and 5 I confirmed in the code and text; 1 I did not re-check.",
+   "by": "ao-shiftlead-fact-check-td-3010",
+   "to": "merge",
+   "head": "9a60fabafa40ee6a6b487982326a88396e5c4d31",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3010",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T00:07:45Z",
+    "ended": "2026-12-09T00:09:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 743909,
+      "cache_write": 120700,
+      "input": 18,
+      "output": 10488,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7365
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T00:09:17Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3010": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9a60fabafa40ee6a6b487982326a88396e5c4d31",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
