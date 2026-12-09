@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -174,6 +175,22 @@ def test_a_lost_job_is_offered_again_once_and_the_lost_session_named_to_end(stor
     assert got.made and got.end is None and w.ended == ["s-0"]
     assert (store.job(KEY)["holder"], store.job(KEY)["offers"]) == ("s-2", 2)
     assert w.started[0][0]["holder"] is None
+
+
+def test_a_stuck_job_is_offered_again_free_once_then_counted(store):
+    """TD-2910: a job session whose start never took ends, and a fresh one holds the job with no offer spent; the
+    `never-took` row the offer writes makes the next such start count."""
+    put(store, holder="s-0", offers=2)
+    stuck = Holder(never_took=True, at_composer=True, age=timedelta(minutes=10))
+    s = JobReading(may_start=True, holder=stuck)
+    act = stage_job.choose(store.job(KEY), s)
+    assert act == JobAct("offer-again", "never-took", counted=False)
+    w = World(holder="s-3")
+    got = make(store, act, s, w)
+    assert got.made and w.ended == ["s-0"]
+    r = store.job(KEY)
+    assert (r["holder"], r["offers"], r["history"][-1]["reason"]) == ("s-3", 2, "never-took")
+    assert stage_job.choose(r, s) == JobAct("offer-again", "to-person")
 
 
 def test_a_second_loss_goes_to_the_person_by_the_homes_line(store):

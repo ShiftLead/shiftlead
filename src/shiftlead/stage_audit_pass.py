@@ -43,7 +43,8 @@ from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
 
-CAME = {"lost": "lost", "silent": "silent", "stopped": "stopped"}  # how a run's last session went, as told()'s `came`
+# how a run's last session went, as told()'s `came`
+CAME = {"lost": "lost", "silent": "silent", "stopped": "stopped", "never-took": "lost before its first turn"}
 
 
 @dataclass(frozen=True)

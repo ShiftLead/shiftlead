@@ -11,7 +11,10 @@ A job's record enters its team's flow at `work-pushed`, as a record of the stage
 then on, while it stands at one of its flow's review stages, that stage reads its pull request with a fresh session of
 its own (§4.9d *Its pull request is reviewed and merged by the team's flow*): `choose` offers it (case `review`), and
 offers it again once where its holder was lost or went silent (cases `review-lost`, `review-silent`, `review-stopped`),
-the second loss going to the person as a job session's does. A review stage's session is no job session of the seat,
+the second loss going to the person as a job session's does. A holder whose start never took (`Holder.never_took`)
+is offered again once a stage spending no offer (case `never-took`, or `review-never-took`), lost, silent or stuck,
+as an entry's is (§4.9c act 4, TD-2910): `offered` writes a `lost` row of that case on the record's `history`, and
+`never_took_spent` reads it from the record's `entered_at`. A review stage's session is no job session of the seat,
 so the seat's one job session at a time never holds it back. `JobReading.at_job_stage` says which stage the record is
 at; a record at a stage that is neither the job's nor a review stage reads as its stage gone.
 """
@@ -25,7 +28,7 @@ from typing import Any, Literal, NamedTuple
 
 from sessionorc import workorders
 from shiftlead import stage_work
-from shiftlead.stage_acts import SECOND_LOSS, Holder
+from shiftlead.stage_acts import NEVER_TOOK, SECOND_LOSS, Holder
 from shiftlead.stagerecord import JOB_KEY
 
 SEATS = ("board-answers", "unheld-pull-requests")
@@ -148,6 +151,19 @@ def _reconcile(record: Mapping[str, Any], s: JobReading) -> str | None:
     return None
 
 
+def never_took_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the job's current stage has had its uncounted start that never took already: a `lost` row of case
+    `never-took` or `review-never-took` at or after the record's `entered_at` (§4.9c act 4, TD-2910)."""
+    since = str(record.get("entered_at") or "")
+    return any(
+        isinstance(h, Mapping)
+        and h.get("outcome") == "lost"
+        and h.get("reason") in (NEVER_TOOK, f"review-{NEVER_TOOK}")
+        and str(h.get("at") or "") >= since
+        for h in record.get("history") or []
+    )
+
+
 def _offer_again(record: Mapping[str, Any], holder: Holder, s: JobReading) -> JobAct | None:
     if not s.may_start:
         return None
@@ -156,11 +172,15 @@ def _offer_again(record: Mapping[str, Any], holder: Holder, s: JobReading) -> Jo
     busy = s.seat_busy and not review
     if holder.ended_by_stop:
         return JobAct("offer-again", f"{pre}stopped", counted=False) if not busy else None
+    if holder.never_took and not never_took_spent(record):  # a start that never took spends no offer, once a stage
+        return JobAct("offer-again", f"{pre}{NEVER_TOOK}", counted=False) if not busy else None
     if int(record.get("offers") or 0) >= SECOND_LOSS:
         return JobAct("offer-again", "to-person")
     if busy:
         return None  # another job session of the seat is live: this one waits, its lost holder named until then
-    return JobAct("offer-again", f"{pre}lost" if holder.lost else f"{pre}silent")
+    if holder.lost or holder.silent:
+        return JobAct("offer-again", f"{pre}lost" if holder.lost else f"{pre}silent")
+    return JobAct("offer-again", f"{pre}{NEVER_TOOK}")  # stuck a second time in the stage: counted as any loss
 
 
 def choose(record: Mapping[str, Any] | None, s: JobReading) -> JobAct | None:
@@ -175,7 +195,7 @@ def choose(record: Mapping[str, Any] | None, s: JobReading) -> JobAct | None:
         return None  # on the person, or on the home's merge
     if record.get("holder"):
         h = s.holder
-        if h is not None and (h.lost or h.silent or h.ended_by_stop):
+        if h is not None and (h.lost or h.silent or h.ended_by_stop or h.stuck):
             return _offer_again(record, h, s)
         return None
     if not s.at_job_stage:  # at a review stage, a cleared wait among them: that stage's fresh session reads it
@@ -307,10 +327,16 @@ def _now() -> str:
 
 
 def offered(record: Mapping[str, Any], holder: str, act: JobAct) -> dict[str, Any]:
-    """The record an offer writes: `holder` named, and a counted offer spent."""
+    """The record an offer writes: `holder` named, and a counted offer spent. An offer again whose case is a start that
+    never took writes its `lost` row on the history, from which `never_took_spent` reads it (TD-2910)."""
     offers = int(record.get("offers") or 0)
     spent = offers + 1 if act.counted else max(offers, 1)
-    return {**record, "holder": holder, "offers": spent}
+    out = {**record, "holder": holder, "offers": spent}
+    if act.name == "offer-again" and act.case.endswith(NEVER_TOOK):
+        stage = record.get("stage")
+        row = {"from": stage, "to": stage, "outcome": "lost", "by": "home", "reason": act.case, "at": _now()}
+        out["history"] = [*(record.get("history") or []), row]
+    return out
 
 
 def to_person(record: Mapping[str, Any], line: str) -> dict[str, Any]:
