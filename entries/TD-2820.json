@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2820",
+ "holder": null,
  "branch": "build-td-2820",
  "pr": 5625,
  "entered_at": "2026-12-09T09:06:26Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "9bd6b5c018c9dffa804ee81fa00b4d8496c5d717",
+   "head": "74847244615c9d4e09d58186f6702526486d698e",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T09:06:26Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 74847244615c9d4e09d58186f6702526486d698e. Ready: the code, the tests and the design text bear out the entry's Done when, and nothing stops the merge. Checked and found right: the pass sits after _reconcile and before _keep_running and every stage, job or audit close; take reads machine_ended, leaves out tools shells, keeps (address, ended.at) so no session is taken twice; a restart clears ended (set_state) so the line settles; node records are loaded from the remote stores at start, so a home restart settles none as forgotten; holds.pr reads the facts' open rows by branch and number under the record's repo root; killed_dismiss is in PERSON_ONLY, HOME_EDITS and FORWARDED and is no snoozable kind; the home's told state kinds exclude unpushed, so the hidden state row is not told beside the incident; section 4.5a's row no longer reads designed, the help text matches help.py, the history is under 4.2, 4.5a and 4.10; the screenshot shows what the UI check lines say (two lines, SIGKILL, branch main, 1 unpushed, Open, Dismiss, the range head line). Four findings, none blocking. 1. A Dismiss pressed while the tick's own write of killed.json is in flight can lose the race: the tick's older copy is renamed last, the file lacks dismissed, and nothing marks the book, so a restart before the next change brings the row back (and tells it, if it was not yet told). rpc_killed_dismiss could set _killed_marked as well as write. 2. An incident's key is killed:<host>:<first ended.at>, to the second; a kill taken after an incident of that host was told or dismissed, with the same ended.at as that incident's opening line, opens a second incident under the same key: killed.dismiss finds only the first, and the notify pass's notified mark is shared, so the second is never told. Rare (a late-arriving record of the same second), but the key is not checked for uniqueness. 3. killed_rows draws Resume on any unsettled line whose view holds a tool session id, whatever the record's state; a member rule 1 restarted in the tick that took it is live with its line unsettled until the next pass, so the row offers Resume on a running session for that tick, where the Focus banner (exited or closed alone) would not. Reading v.state there closes it. 4. _killed_pass's opened() lookup into self._repos is run by no test: the unit test hands take its own list, and the integration test's shell record has no repo, so a wrong key there would pass every test. It reads right at this head.",
+   "by": "ao-shiftlead-protected-read-td-2820",
+   "to": "merge",
+   "head": "74847244615c9d4e09d58186f6702526486d698e",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2820",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T09:07:12Z",
+    "ended": "2026-12-09T09:11:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3169749,
+      "cache_write": 140572,
+      "input": 52,
+      "output": 18036,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5062
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 48,
+      "output": 15744,
+      "cache_read": 2650633,
+      "cache_write": 135365,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1576
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T09:11:16Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "74847244615c9d4e09d58186f6702526486d698e",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
