@@ -668,8 +668,17 @@ class RemoteMixin:
             raise RpcError(f"no session {rid}@{host}")
         if method == "create":
             await self._check_occupancy_for(host, params)
+        if_ended = method == "close" and bool(params.get("if_ended"))
+        if if_ended:
+            # the stage pass's close of an ended session (§4.9c act 5, TD-2679): the home's word alone, sent only to
+            # a node at this home's build — an older node would drop `if_ended` unread and close whatever it holds
+            if not mail.is_person(caller):
+                raise RpcError("a close's if_ended is the home's word: a session closes without it")
+            ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
+            if not ours or theirs != ours:
+                return {"id": params.get("id"), "left": True, "skipped": "build"}
         home_copy = self.remote.get(host, {}).get(rid) if method == "close" else None
-        if home_copy is not None:
+        if home_copy is not None and not if_ended:
             # any close clears the tick's mark; the tick writes its own after this returns (§6 rule 2, TD-237)
             home_copy.closed_for = None
             self._save(home_copy)
@@ -747,7 +756,8 @@ class RemoteMixin:
             # nothing (§4.8a *An alarm's answers*, TD-077 a1)
             self._attention_ended(f"{rid}@{host}", "dismissed by you", "alarm")
         reply = reply if isinstance(reply, dict) else {}
-        if home_copy is not None:
+        left = if_ended and isinstance(reply.get("result"), dict) and bool(reply["result"].get("left"))
+        if home_copy is not None and not left:
             # who closed it is the home's to record (§4.5 row 5 (b), TD-265), and only once the node
             # took the close: a refused or unreachable one leaves a live record with no closer. The
             # node writes the same word from the params it is handed; an older node drops them.

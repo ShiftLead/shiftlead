@@ -486,6 +486,7 @@ def end(call: Any, holder: str, why: str = "its stage record no longer names it"
 
 
 FINISHED = "its part is over"
+NO_HOLDER = "no open record names it"  # an ended session the pass started that nothing names (§4.9c act 5, TD-2679)
 
 
 def finish(call: Any, holder: str, stamp: str) -> bool:
@@ -506,4 +507,24 @@ def finish(call: Any, holder: str, stamp: str) -> bool:
     if idle_stamp(now) != stamp:
         return False
     end(call, holder, FINISHED)
+    return True
+
+
+def close_ended(call: Any, holder: str, why: str) -> bool:
+    """Close an ended session no open record names (§4.9c act 5, TD-2679), with no `get` first: the close carries its
+    condition (`if_ended`), so the record's own host closes it only where it still reads `exited`, unattended,
+    unsuspended and not `moving`, and otherwise answers `left` and changes nothing; a node at another build is skipped
+    by the home (`skipped: build`). A `no session` answer is no failure. Whether it was closed; any other error raises,
+    and the pass tries again next time."""
+    try:
+        got = call("close", id=holder, closer={"by": "tick", "why": why}, if_ended=True)
+    except AgentUnavailable:
+        raise
+    except AgentError as e:
+        if str(e).startswith(f"no session {holder.split('@', 1)[0]}"):
+            return False
+        raise
+    if isinstance(got, Mapping) and got.get("left"):
+        return False
+    log.info("%s: closed, %s", holder, why)
     return True

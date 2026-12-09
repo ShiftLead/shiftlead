@@ -422,6 +422,12 @@ def restart_waits_of(rec: Any) -> dict[str, Any] | None:
     return restart_waits(rec.restart_wanted, rec.restart_ceiling, rec.restart_blocked, rec.superseded_by, rec.state)
 
 
+def ended_unheld(s: Session) -> bool:
+    """Whether a close with `if_ended` may close `s` (§4.9c act 5, TD-2679): it reads `exited`, unattended,
+    unsuspended and not `moving`."""
+    return s.state == "exited" and bool(s.unattended) and not s.suspended and not s.moving
+
+
 def closer_of(caller: Any, closer: Any, at: str) -> dict[str, Any]:
     """A close's `closer: {by, why, at}` (§4.5 row 5 (b), TD-265): `closer` as handed in — the
     tick's word, or the home's over the link — only from a call with no session caller; otherwise

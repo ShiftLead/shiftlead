@@ -23,9 +23,9 @@ from typing import Any, NamedTuple
 
 import yaml
 
-from sessionorc import agent_common, held, ledger, ledgerboard, naming, reports
+from sessionorc import agent_common, held, ledger, ledgerboard, mail, naming, reports, workorders
 from sessionorc.models import Session
-from shiftlead import flow3, repoconfig
+from shiftlead import flow3, repoconfig, stage_audit
 from shiftlead.stage_read import (
     EntryFacts,
     EntryLedger,
@@ -356,6 +356,10 @@ class Stranded(NamedTuple):
     end: tuple[str, ...] = ()
     finished: Mapping[str, str] = MappingProxyType({})
     over: tuple[str, ...] = ()
+    # the ended sessions of the team no open record names (§4.9c act 5, TD-2679), each True where it reads finished,
+    # kept for the next pass's `ended_before`; `close`: those also in it, which are the ones to close
+    ended: Mapping[str, bool] = MappingProxyType({})
+    close: tuple[str, ...] = ()
 
 
 # a `scraped` idle of a finished session is believed this long after it began: no hook comes to confirm one that is over
@@ -379,6 +383,9 @@ def stranded(
     before: Collection[str] = (),
     rested: Mapping[str, str] | None = None,
     now: datetime | None = None,
+    holders: Collection[str] = (),
+    lost: Collection[str] = (),
+    ended_before: Collection[str] = (),
 ) -> Stranded:
     """The live sessions of `team`'s stages that no open record names and that have not reported their stage over: left
     by a crash between a start and its record, or by an end that failed (design §4.9c act 5). Each holds its stage's
@@ -393,20 +400,34 @@ def stranded(
     Code does (TD-2489). It rests while it reads `idle` (a `scraped` one once it is `SCRAPED_REST` old), runs no
     subagent and no background shell of its own and has no question of its own open (TD-2574), a build stage's look
     aside (`looks_alone`, TD-2562). `rested` is the last pass's `finished`; `now` is the time a live shell or
-    subagent is read at, the clock where none is given."""
+    subagent is read at, the clock where none is given.
+
+    An **ended** session of the team that no open record names is closed too (TD-2679): `exited`, unattended, no seat,
+    not superseded, suspended or `moving`, that the pass started (`started_by_pass`, read from its name and lane alone)
+    or that reads finished. `holders` are the other open records' holders (each open job record's, each audit run's),
+    and `lost` the bare ids a stage record waiting on the person after a second loss names (`lost_ids`), whose ended
+    sessions on any host wait with that question. `ended_before` is the last pass's `ended`: only a session in both
+    is to be closed. An ended one is never in `seen`, so it holds no entry back from an offer."""
     now = now or datetime.now(UTC)
     keys = {flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping)}
-    holders = {
+    named = {
         naming.qualify(str(r["holder"]), local=local)
         for r in records.values()
         if r.get("holder") and not r.get("closed_at")
-    }
+    } | {naming.qualify(str(h), local=local) for h in holders if h}
+    lost_ids = {str(i) for i in lost if i}
     out: list[str] = []
     done: dict[str, str] = {}
+    ended: dict[str, bool] = {}
     for address, s in read.sessions.items():
         at = naming.qualify(address, local=local)
         node = at.partition("@")[2]
-        if at in holders or (node and node not in read.read_nodes):
+        if at in named or (node and node not in read.read_nodes):
+            continue
+        if s.state == "exited" and at.partition("@")[0] not in lost_ids:
+            how = _ended_how(s, team, doc, read.sessions)
+            if how is not None:
+                ended[address] = how
             continue
         if (
             s.team != team
@@ -440,7 +461,88 @@ def stranded(
         tuple(a for a in out if a in before),
         done,
         tuple(a for a, at in done.items() if was.get(a) == at),
+        ended,
+        tuple(a for a in ended if a in ended_before),
     )
+
+
+def _finished_ref(s: Session) -> bool:
+    """Whether `s` has reported its part over: one lane ref with a progress row and none of them `claimed`."""
+    ref = str(s.lane[0]) if len(s.lane) == 1 else ""
+    rows = [p for p in s.progress if ref and p.ref == ref]
+    return bool(rows) and not any(p.status == "claimed" for p in rows)
+
+
+def _ended_how(s: Session, team: str, doc: Mapping[str, Any], graph: Mapping[str, Session]) -> bool | None:
+    """Whether the ended session `s` is one of `team`'s for the pass to close once nothing names it (§4.9c act 5,
+    TD-2679): True where it reads finished, False where only its name and lane say the pass started it, None where it
+    is neither or not the pass's to close."""
+    if (
+        s.state != "exited"
+        or s.team != team
+        or s.seat is not None
+        or not s.unattended
+        or s.superseded_by
+        or s.suspended
+        or s.moving
+    ):
+        return None
+    if _finished_ref(s):
+        return True
+    if mail.by_person(s, graph) or not started_by_pass(s.name, list(s.lane), team, doc):
+        return None
+    return False
+
+
+def _key_form(key: str) -> bool:
+    """Whether `key` is in the form `flow3.key_of` writes: not empty, lower case, no space."""
+    return bool(key) and key == flow3.key_of(key) and not any(c.isspace() for c in key)
+
+
+def started_by_pass(name: str, lane: list[Any], team: str, doc: Mapping[str, Any]) -> bool:
+    """Whether a session's `name` and `lane` are those the stage pass gives a session it starts (§4.9c act 5,
+    TD-2679), each a pattern, never a look-up in the flow's present stages, so a stage since renamed still matches: a
+    stage's `<key>-td-<n>` whose one lane ref is that entry, `n` in the stranded test's spellings; a job's `job-<key>`
+    or its review's `<stage key>-job-<key>` whose one lane ref is that work order (`board:<id>`, `pr:<n>`); an audit's
+    `audit-<team>-<audit>` for an audit `doc` names, whose one lane ref is `audit:<team>/<audit>`."""
+    if len(lane) != 1 or not name:
+        return False
+    ref = str(lane[0])
+    if TD_ID.fullmatch(ref):
+        for t in (ref.lower(), f"td-{int(ref[3:])}"):
+            if name.endswith(f"-{t}") and _key_form(name[: -len(t) - 1]):
+                return True
+        return False
+    if ref.startswith(workorders.PREFIX) or ref.startswith(workorders.PR_PREFIX):
+        prefix, _, obj = ref.partition(":")
+        key = f"{prefix}-{obj}"
+        if name == f"job-{key}":
+            return True
+        stage = name[: -len(f"-job-{key}")] if name.endswith(f"-job-{key}") else ""
+        return _key_form(stage)
+    if ref.startswith(stage_audit.LEASE_PREFIX):
+        for a in doc.get("audits") or []:
+            if not isinstance(a, Mapping):
+                continue
+            audit = flow3.key_of(a.get("name"))
+            if ref == stage_audit.lease_ref(team, audit) and name == f"audit-{flow3.key_of(team)}-{audit}":
+                return True
+    return False
+
+
+def lost_ids(records: Mapping[str, Mapping[str, Any]]) -> set[str]:
+    """The bare session ids that open stage records waiting on the person after a second loss name in their last
+    `lost` row's `run` (§4.9c act 5, TD-2679): the ended sessions of each wait with that question."""
+    out: set[str] = set()
+    for r in records.values():
+        if r.get("closed_at") or r.get("holder") or not (r.get("intent") or r.get("waits") == "person"):
+            continue
+        rows = [h for h in r.get("history") or [] if isinstance(h, Mapping) and h.get("outcome") == "lost"]
+        if rows and rows[-1].get("reason") == "to-person" and isinstance(rows[-1].get("run"), Mapping):
+            sid = rows[-1]["run"].get("session")
+            if sid:
+                out.add(str(sid).split("@", 1)[0])
+    return out
 
 
 @dataclass(frozen=True)

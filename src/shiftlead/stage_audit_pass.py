@@ -11,8 +11,9 @@ keyed by the team and the audit's key), reads its holder as an entry's is (`stag
   (`stage_audit.again`);
 - **rest**: lost again, the run ends as `lost` with its clock afresh from now and the head (`stage_audit.rested`).
 
-A holder still running (silent, or its lease lapsed) is ended before either, since a run's session always takes the
-same name (`stage_audit_start.name_of`); one already gone is not ended again. At a rest the person is told with one
+The old holder, still running (silent, or its lease lapsed) or `exited`, is ended before either, since a run's
+session always takes the same name (`stage_audit_start.name_of`) and an ended one is named by nothing once the run moves
+on (TD-2679); one already gone or `closed` is not ended again. At a rest the person is told with one
 note, which is the caller's: a step whose act is `rest` and whose write was made says so (`AuditStep.tell`), as
 `RepoPass.tell` does of a flow.
 
@@ -213,9 +214,10 @@ def make(
     was: str = "",
 ) -> Made:
     """Write `act` on the audit `key` of `team`, if a fresh read under the lock still chooses it and names the holder
-    `was` that `s` read. A holder still running (silent, or its lease lapsed) is ended before anything starts, since
-    the run's session takes the same name; one already gone is not ended again. A start's session is created with the
-    lock let go (§4.9c act 5), the holder ended before it is let go."""
+    `was` that `s` read. The old holder, ended or live, is ended before anything starts, as `stage_make.make` ends a
+    stage's (TD-2679): a live one holds the run's name, and an ended one would otherwise stay `exited` for good; one
+    whose record is gone or `closed` is not ended again. A start's session is created with the lock let go (§4.9c
+    act 5), the holder ended before it is let go."""
     with store.locked():
         run = store.audit(team, key)
         held = str(run.get("holder") or "") if run else ""
@@ -226,8 +228,9 @@ def make(
             base = reach.head()
             if not base:
                 return Made(False, "the default branch's head could not be read")
-        if held and s.holder is not None and not s.holder.ended:
-            try:  # a holder may still run: it is ended before another takes the run (§4.9c, act 4)
+        was_s = _session(f, held)[1] if held else None
+        if held and s.holder is not None and (not s.holder.ended or (was_s is not None and was_s.state != "closed")):
+            try:  # the old holder, ended or live, is ended before another takes the run (§4.9c acts 4 and 5)
                 reach.end(held)
             except Exception as e:  # noqa: BLE001 — nothing is started beside it; the next pass tries again
                 return Made(False, f"the session holding the run could not be ended: {e}")

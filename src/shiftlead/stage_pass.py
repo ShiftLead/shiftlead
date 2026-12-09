@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import ledgerboard
+from shiftlead import flow3, stage_make, stage_merge, stage_size, stage_start
 from shiftlead import org as orgmod
-from shiftlead import stage_make, stage_merge, stage_size, stage_start
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_fetch import (
     TD_ID,
@@ -31,6 +31,7 @@ from shiftlead.stage_fetch import (
     TeamFlow,
     facts_on,
     held_read,
+    lost_ids,
     over_line,
     rows_of,
     stranded,
@@ -61,6 +62,8 @@ class Reach:
     # and the entry `tid` in the ledger since the pass read them, or None; None reads nothing
     look: Callable[[str], str | None] | None = None
     head: stage_merge.Head | None = None  # a merge's pull request read again by its number (TD-2772); None reads none
+    # closes an ended session no open record names, with its why (§4.9c act 5, TD-2679); None: closes none
+    close_ended: Callable[[str, str], Any] | None = None
 
 
 def reach_for(
@@ -90,6 +93,7 @@ def reach_for(
         claim=lambda holder, tid: stage_start.claim(call, holder, tid),
         end=lambda holder: stage_start.end(call, holder),
         finish=lambda holder, stamp: stage_start.finish(call, holder, stamp),
+        close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
         spent=lambda sid: call("seats", record=sid)["models"],
         briefs=lambda flow: stage_start.briefs(org, team, flow, **where),
     )
@@ -245,6 +249,7 @@ class TeamPass:
     left: str | None | object = (
         ANY  # the team's copy of its flow as its turn left it: the text stored, else the one read
     )
+    ended: tuple[str, ...] = ()  # the next pass's `ended_before` (§4.9c act 5, TD-2679)
 
 
 def _rank_order(e: Mapping[str, Any]) -> tuple[int, int, int]:
@@ -285,6 +290,7 @@ def team_pass(
     put: str | None = None,
     kept: str | None | object = ANY,
     tries: dict[str, datetime] | None = None,
+    ended_before: Collection[str] = (),
 ) -> TeamPass:
     """One pass over `repo.team`'s entries. `read` was taken before this call, so a session an offer starts after it
     cannot read as stranded; the records are read under the store's lock. `put` is the flow text to store as the team's
@@ -294,14 +300,25 @@ def team_pass(
     as read here, and each offer the pass makes is taken from it. `kept` is the team's copy of its flow as the choice of
     the flow it runs (and of `put`) read it: where the records' span or `put`'s reads another, a Switch or another
     writer moved it since, so the team has no reading this pass and its flow is chosen again at the next (§4.9c *A write
-    is made only over the tip its act read*)."""
+    is made only over the tip its act read*). `ended_before` is the last pass's `ended`: an ended session no open
+    record names, read so on both passes, is closed (§4.9c act 5, TD-2679)."""
     try:
         with store.locked():
             if kept is not ANY and store.flow(repo.team) != kept:
                 raise StateMoved()
             records = {k: r for k, r in store.entries().items() if isinstance(r, dict)}
             found = stranded(
-                read, records, repo.team, repo.doc, local=local, before=before, rested=rested, now=repo.now
+                read,
+                records,
+                repo.team,
+                repo.doc,
+                local=local,
+                before=before,
+                rested=rested,
+                now=repo.now,
+                holders=_other_holders(store, repo.team, repo.doc),
+                lost=lost_ids(records),
+                ended_before=ended_before,
             )
             # the room from the records and the audits' runs of one tip (§4.9c *The records are read once*)
             room = (
@@ -309,10 +326,10 @@ def team_pass(
             )
     except StateMoved:
         log.info("the flow copy of team %s moved since its pass chose its flow; chosen again next pass", repo.team)
-        return TeamPass(seen=tuple(before), finished=dict(rested or {}), read=False)
+        return TeamPass(seen=tuple(before), finished=dict(rested or {}), read=False, ended=tuple(ended_before))
     except (StateError, ValueError):
         log.exception("the stage records of team %s could not be read", repo.team)
-        return TeamPass(seen=tuple(before), finished=dict(rested or {}), read=False)
+        return TeamPass(seen=tuple(before), finished=dict(rested or {}), read=False, ended=tuple(ended_before))
     unended = []
     for address in found.end:
         try:
@@ -326,16 +343,28 @@ def team_pass(
         except Exception:  # noqa: BLE001 — as above
             log.exception("closing the finished session %s failed", address)
             unended.append(address)
+    for address in found.close if reach.close_ended is not None else ():
+        why = stage_start.FINISHED if found.ended[address] else stage_start.NO_HOLDER
+        try:
+            reach.close_ended(address, why)
+        except Exception:  # noqa: BLE001 — logged; it is still ended and unnamed, so the next pass tries again
+            log.exception("closing the ended session %s failed", address)
+    ended = tuple(found.ended)
     if put is not None:
         try:
             store.put_flow(repo.team, put, over=kept)
         except StateMoved:
             log.info("the flow copy of team %s moved before its new copy was stored; chosen again next pass", repo.team)
-            return TeamPass(seen=found.seen, finished=found.finished, unended=tuple(unended), read=False)
+            return TeamPass(seen=found.seen, finished=found.finished, unended=tuple(unended), read=False, ended=ended)
         except (StateError, ValueError):
             log.exception("the flow copy of team %s could not be stored", repo.team)
             return TeamPass(
-                seen=found.seen, finished=found.finished, unended=tuple(unended), flow_unstored=True, read=False
+                seen=found.seen,
+                finished=found.finished,
+                unended=tuple(unended),
+                flow_unstored=True,
+                read=False,
+                ended=ended,
             )
     left = put if put is not None else kept  # what an offer's second look compares the team's copy with (§4.9c act 5)
     waiting = {ledgerboard._num(str(read.sessions[a].lane[0])) for a in found.seen}
@@ -353,7 +382,20 @@ def team_pass(
         except Exception:  # noqa: BLE001 — a failed read is no reading of this entry and never stops the pass
             log.exception("reading the stage entry %s failed", tid)
             steps.append(Step(tid, read=False))
-    return TeamPass(tuple(steps), found.seen, tuple(unended), finished=found.finished, left=left)
+    return TeamPass(tuple(steps), found.seen, tuple(unended), finished=found.finished, left=left, ended=ended)
+
+
+def _other_holders(store: StageStore, team: str, doc: Mapping[str, Any]) -> set[str]:
+    """The holders the team pass reads beside its stage records, under its lock (§4.9c act 5, TD-2679): every open job
+    record's `holder` (a closed one's `closed_holder` is no holder) and each audit run's the team's flow names that has
+    one. A read that fails raises, so the team has no reading this pass."""
+    out = {str(r["holder"]) for r in store.jobs().values() if r.get("holder") and not r.get("closed_at")}
+    for a in doc.get("audits") or []:
+        if isinstance(a, Mapping) and a.get("name"):
+            run = store.audit(team, flow3.key_of(a.get("name")))
+            if isinstance(run, Mapping) and run.get("holder"):
+                out.add(str(run["holder"]))
+    return out
 
 
 def addressed(read: SessionsRead, local: str) -> SessionsRead:
@@ -448,6 +490,7 @@ class RepoState:
 
     seen: dict[str, tuple[str, ...]] = field(default_factory=dict)
     finished: dict[str, Mapping[str, str]] = field(default_factory=dict)  # by team: each finished session's idle stamp
+    ended: dict[str, tuple[str, ...]] = field(default_factory=dict)  # by team: the ended sessions nothing named
     told: dict[str, tuple[str, ...]] = field(default_factory=dict)
     spells: dict[tuple[str, str], Spell] = field(default_factory=dict)  # by (team, entry): an act refused alike
     tries: dict[str, datetime] = field(default_factory=dict)  # by entry: when its stage record's landing was last tried
@@ -554,6 +597,8 @@ def repo_pass(
         del state.seen[gone]
     for gone in set(state.finished) - set(flows):
         del state.finished[gone]
+    for gone in set(state.ended) - set(flows):
+        del state.ended[gone]
     for gone in set(state.told) - set(flows):
         del state.told[gone]
     for key in [k for k in state.spells if k[0] not in flows]:
@@ -629,7 +674,9 @@ def _repo_team(
         put=flow.put,
         kept=kept,
         tries=state.tries,
+        ended_before=state.ended.get(team, ()),
     )
     state.seen[team] = got.seen
     state.finished[team] = got.finished
+    state.ended[team] = got.ended
     return got
