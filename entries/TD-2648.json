@@ -12,8 +12,25 @@
  "offers": 1,
  "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Design": "design",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "6fee01cf589d",
+  "ask": "Design ended as other, what next?",
+  "context": "Design PR #5257 merged (2 rounds + closing fact-check, judge CONFIRM, reach far-reaching): \u00a74.8 now names one director, the seat; build TD-2837 filed; the design and TD-2837 wait on Paul's end-of-rounds item 2026-12-03-cf5aaa28 (decision (paul)). work-pushed refused only because the PR is already merged.",
+  "answers": {
+   "Back to Design \u2014 a session takes it back to this stage": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-04T06:22:51Z",
+  "after_merge": false,
+  "adopted": {
+   "gate": "decision (paul)",
+   "lifts": 0
+  }
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -77,18 +94,7 @@
    "at": "2026-12-04T06:22:51Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Design ended as other, what next?",
-  "context": "Design PR #5257 merged (2 rounds + closing fact-check, judge CONFIRM, reach far-reaching): \u00a74.8 now names one director, the seat; build TD-2837 filed; the design and TD-2837 wait on Paul's end-of-rounds item 2026-12-03-cf5aaa28 (decision (paul)). work-pushed refused only because the PR is already merged.",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-04T06:22:51Z",
-  "nonce": "6fee01cf589d",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2648": {}
