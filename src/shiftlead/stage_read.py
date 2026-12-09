@@ -7,8 +7,10 @@ any lift in the Log was of an earlier gate.
 
 `holder_on` reads what became of a record's holder from its session's record (§4.9c act 4). A holder the person or the
 home stopped or holds is neither lost nor silent: one still there is `held`, and one whose end a Stop or a person made
-is `stopped`. A claim released by `done` or `drop` is not a lapsed lease, so a live session that released its claim is
-judged by the silent rule.
+is `stopped`. One whose end the machine made (`sessionorc.killed.machine_ended`: its tmux session gone, or a signal
+not the person's own quit) is `killed`, which spends no offer once a stage; a record that is gone is not (TD-2819). A
+claim released by `done` or `drop` is not a lapsed lease, so a live session that released its claim is judged by the
+silent rule.
 
 `ledger_on` reads where the entry stands in the ledger and its archive, and whether it is a design with parts.
 `renumbered_on` reads the id an entry that left both was renumbered to, from the commit that removed its file.
@@ -41,6 +43,7 @@ from typing import Any, Literal, NamedTuple
 
 from sessionorc import board, gatesweep, held, ledger, ledgerboard, work, workorders
 from sessionorc.agent_common import OPEN_TOOL_CEILING, _parse, shells_live, subagents_live
+from sessionorc.killed import machine_ended
 from sessionorc.mail import LEASE_TTL
 from sessionorc.models import Session, normalize_ref
 from shiftlead.flow3 import key_of
@@ -377,12 +380,13 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
     open_prompts = s.pendings or ([s.pending] if s.pending else [])
     permission = any(p.kind == "permission" for p in open_prompts)
     tool_at = _instant(s.tool_open_at)  # a lost tool-end must not hold it from silent for good, as the tick reads it
+    stopped = ended and work._how_stopped(s) is not None
     busy = (tool_at is not None and now - tool_at <= OPEN_TOOL_CEILING) or subagents_live(s, now) or shells_live(s, now)
     return Holder(
         ended=ended,
         lease_lapsed=_lapsed(s, tid, now),
         held=bool(s.suspended or s.moving) or (not ended and live_hold),  # a move's mark: neither lost nor silent
-        stopped=ended and work._how_stopped(s) is not None,
+        stopped=stopped,
         person=not ended and not s.unattended,
         idle_for=_idle_for(s, tid, now),
         waiting=open_ask or busy or any(p.kind != "permission" for p in open_prompts),
@@ -390,6 +394,7 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
         never_took=_never_took(s),
         at_composer=s.state == "idle",
         age=max(now - created, timedelta(0)) if (created := _instant(s.created)) is not None else timedelta(0),
+        killed=ended and not stopped and machine_ended(s.ended),  # §4.9c act 4 *A kill counts no offer* (TD-2819)
     )
 
 

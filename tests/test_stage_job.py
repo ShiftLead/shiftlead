@@ -19,6 +19,7 @@ from shiftlead.stage_job import (
     entries_work,
     fork_sync,
     key_of,
+    killed_spent,
     moved,
     never_took_spent,
     new_job,
@@ -437,3 +438,47 @@ def test_a_job_not_stuck_keeps_its_session(holder: Holder) -> None:
 
 def test_an_offer_that_is_no_never_took_writes_no_row() -> None:
     assert offered(held(), "board-answers-2", JobAct("offer-again", "lost"))["history"] == []
+
+
+# -- a kill counts no offer, once a stage (§4.9c act 4, TD-2819) ------------------------------------------------------
+
+KILLED = Holder(ended=True, killed=True)
+
+
+@pytest.mark.parametrize(("stage", "at", "case"), [(None, True, "killed"), ("review", False, "review-killed")])
+def test_a_job_whose_holder_the_machine_ended_is_offered_again_spending_no_offer(
+    stage: str | None, at: bool, case: str
+) -> None:
+    for offers in (1, 2):
+        r = held(offers=offers, stage=stage)
+        act = choose(r, JobReading(holder=KILLED, at_job_stage=at, **GO))
+        assert counted(act) == ("offer-again", case, False)
+        again = offered(r, "board-answers-2", act)
+        assert again["offers"] == offers and killed_spent(again) and not never_took_spent(again)
+        row = again["history"][-1]
+        assert (row["outcome"], row["reason"], row["from"], row["to"]) == ("lost", case, stage, stage)
+
+
+@pytest.mark.parametrize(("stage", "at", "pre"), [(None, True, ""), ("review", False, "review-")])
+def test_a_second_kill_of_a_job_in_the_stage_counts_as_any_loss(stage: str | None, at: bool, pre: str) -> None:
+    once = offered(held(stage=stage), "board-answers-2", JobAct("offer-again", f"{pre}killed", counted=False))
+    s = {"at_job_stage": at, **GO}
+    assert counted(choose(once, JobReading(holder=KILLED, **s))) == ("offer-again", f"{pre}lost", True)
+    assert named(choose({**once, "offers": 2}, JobReading(holder=KILLED, **s))) == ("offer-again", "to-person")
+
+
+def test_a_killed_row_of_either_case_counts_and_only_from_entered_at() -> None:
+    row = {"outcome": "lost", "by": "home", "at": "2026-11-25T02:00:00Z"}
+    for reason in ("killed", "review-killed"):
+        assert killed_spent(held(history=[{**row, "reason": reason}]))
+    assert not killed_spent(held(history=[{**row, "reason": "never-took"}]))
+    later = held(entered_at="2026-11-25T03:00:00Z", history=[{**row, "reason": "killed"}])
+    assert not killed_spent(later)
+    assert counted(choose(later, JobReading(holder=KILLED, **GO))) == ("offer-again", "killed", False)
+
+
+def test_a_killed_job_waits_while_another_job_session_of_the_seat_is_live() -> None:
+    busy = {"seat_busy": True, **GO}
+    assert choose(held(offers=1), JobReading(holder=KILLED, **busy)) is None
+    review = JobReading(holder=KILLED, at_job_stage=False, **busy)  # a review stage's session never waits on the seat
+    assert counted(choose(held(stage="review"), review)) == ("offer-again", "review-killed", False)

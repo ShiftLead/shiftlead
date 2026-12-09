@@ -17,7 +17,9 @@ ends as `lost`, its clock runs afresh from the second loss (so a `merged-pull-re
 does not start it at once), and the caller tells the person once. A run whose session's start never took
 (`Holder.never_took`), lost, silent or stuck, is offered again once spending no offer (case `never-took`), as an
 entry's holder is (act 4, TD-2910): `again` marks the run `never_took: true`, so the next such start of the run counts;
-a fresh run (`started`) carries no mark.
+a fresh run (`started`) carries no mark. A run whose holder the machine ended (`Holder.killed`) is offered again
+the same way, once a run, its case `killed`: `again` marks it `killed: true`, and the next kill of the run counts
+(§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819).
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from shiftlead.flow3 import EVERY
-from shiftlead.stage_acts import NEVER_TOOK, SECOND_LOSS, Holder
+from shiftlead.stage_acts import KILLED, NEVER_TOOK, SECOND_LOSS, Holder
 
 OUTCOMES = ("findings-filed", "nothing-found", "other")
 
@@ -151,6 +153,8 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
             return None
         if h.ended_by_stop:
             return AuditAct("offer-again", "stopped", counted=False)
+        if h.killed and h.lost and not run.get("killed"):  # the machine ended it: no offer, once a run
+            return AuditAct("offer-again", KILLED, counted=False)
         if h.never_took and not run.get("never_took"):  # a start that never took spends no offer, once a run
             return AuditAct("offer-again", NEVER_TOOK, counted=False)
         case = "lost" if h.lost else "silent" if h.silent else NEVER_TOOK  # the last: stuck a second time in the run
@@ -169,11 +173,14 @@ def started(holder: str, base: str, now: datetime) -> dict[str, Any]:
 
 def again(run: Mapping[str, Any], holder: str, act: AuditAct) -> dict[str, Any]:
     """The same run offered to `holder`: its start and base stand, and a counted loss spends an offer. A start that
-    never took, offered again free, marks the run `never_took: true`, which spends that run's free offer (TD-2910)."""
+    never took, offered again free, marks the run `never_took: true`, which spends that run's free offer (TD-2910);
+    a kill, `killed: true` (TD-2819)."""
     offers = int(run.get("offers") or 0)
     out = {**run, "holder": holder, "offers": offers + 1 if act.counted else max(offers, 1)}
     if act.case == NEVER_TOOK and not act.counted:
         out["never_took"] = True
+    if act.case == KILLED and not act.counted:
+        out["killed"] = True
     return out
 
 

@@ -348,3 +348,49 @@ def test_a_design_released_to_its_parts_by_a_go_names_no_pull_request_and_archiv
     assert choose(parts, Reading(design=True, open_parts=1, had_parts=True)) is None
     assert named(choose(parts, Reading(design=True, had_parts=True))) == ("reconcile", "archive-design")
     assert choose(parts, Reading(design=True, had_parts=True, archive_open=True)) is None
+
+
+# -- a kill counts no offer, once a stage (§4.9c act 4, TD-2819) ------------------------------------------------------
+
+KILLED = Holder(ended=True, killed=True)
+
+
+def killed_row(at: str = "2026-12-04T10:00:00Z") -> dict[str, Any]:
+    return {"from": "build", "to": "build", "outcome": "lost", "by": "home", "reason": "killed", "at": at}
+
+
+def test_a_first_kill_in_the_stage_keeps_offers_even_at_the_second() -> None:
+    for offers in (1, 2):
+        act = choose(held(offers=offers, entered_at="2026-12-04T09:00:00Z"), Reading(holder=KILLED, **GO))
+        assert counted(act) == ("offer-again", "killed", False)
+
+
+def test_a_first_kill_in_a_record_in_its_first_stage_is_free() -> None:
+    assert counted(choose(held(), Reading(holder=KILLED, **GO))) == ("offer-again", "killed", False)
+
+
+def test_a_second_kill_in_the_stage_counts_as_any_loss() -> None:
+    once = held(entered_at="2026-12-04T09:00:00Z", history=[killed_row()])
+    assert counted(choose(once, Reading(holder=KILLED, **GO))) == ("offer-again", "lost", True)
+    assert named(choose({**once, "offers": 2}, Reading(holder=KILLED, **GO))) == ("offer-again", "to-person")
+
+
+def test_a_kill_after_a_move_or_an_answer_into_the_stage_is_free_again() -> None:
+    """`entered_at` is set at every move and every answer, so an earlier stay's kill row no longer counts."""
+    record = held(offers=2, entered_at="2026-12-04T11:00:00Z", history=[killed_row("2026-12-04T10:00:00Z")])
+    assert counted(choose(record, Reading(holder=KILLED, **GO))) == ("offer-again", "killed", False)
+
+
+def test_a_kill_free_case_waits_for_the_team_and_a_stop_comes_first() -> None:
+    assert choose(held(), Reading(holder=KILLED)) is None
+    stopped = Holder(ended=True, killed=True, stopped=True)  # holder_on never reads both; a Stop wins
+    assert counted(choose(held(), Reading(holder=stopped, **GO))) == ("offer-again", "stopped", False)
+
+
+def test_a_kill_spends_no_never_took_and_a_never_took_spends_no_kill() -> None:
+    both = Holder(ended=True, killed=True, never_took=True)
+    assert counted(choose(held(), Reading(holder=both, **GO))) == ("offer-again", "killed", False)
+    killed_once = held(entered_at="2026-12-04T09:00:00Z", history=[killed_row()])
+    assert counted(choose(killed_once, Reading(holder=both, **GO))) == ("offer-again", "never-took", False)
+    took_once = held(entered_at="2026-12-04T09:00:00Z", history=[took_no_turn()])
+    assert counted(choose(took_once, Reading(holder=KILLED, **GO))) == ("offer-again", "killed", False)

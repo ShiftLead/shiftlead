@@ -20,6 +20,7 @@ from shiftlead.stage_work import EntryWork
 SILENT_AFTER = timedelta(hours=2)
 NEVER_TOOK_AFTER = timedelta(minutes=10)  # a live holder at its composer that never took a turn is stuck (TD-2642)
 NEVER_TOOK = "never-took"
+KILLED = "killed"  # a holder the machine ended, offered again free once a stage (TD-2641, built by TD-2819)
 CLOSED_KEPT = timedelta(days=30)
 SECOND_LOSS = 2
 
@@ -31,7 +32,9 @@ class Holder:
     """What the home read of a record's holder. `held`: stopped, paused or being moved to another login, and still
     there, so its entry waits with it. `stopped`: its session was ended by a Stop or a hold, which spends no offer.
     `never_took`: its session has taken no turn since it was created, as a record a hook reaches reads it (§4.9c act
-    4, TD-2642); `at_composer` and `age` (since it was created) say whether a live one is stuck there."""
+    4, TD-2642); `at_composer` and `age` (since it was created) say whether a live one is stuck there. `killed`: its
+    session was ended by the machine (`sessionorc.killed.machine_ended`), which spends no offer once a stage (§4.9c act
+    4 *A kill counts no offer, once a stage*, TD-2819)."""
 
     ended: bool = False
     lease_lapsed: bool = False
@@ -44,6 +47,7 @@ class Holder:
     never_took: bool = False
     at_composer: bool = False  # the session reads `idle`
     age: timedelta = timedelta(0)
+    killed: bool = False
 
     @property
     def lost(self) -> bool:
@@ -238,17 +242,29 @@ def _first_offer(s: Reading) -> Act | None:
     return Act("offer", work=s.work) if s.may_start and s.within_size else None
 
 
-def never_took_spent(record: Mapping[str, Any]) -> bool:
-    """Whether the record's current stage has had its uncounted start that never took already: a `never-took` loss
-    row at or after its `entered_at` (§4.9c act 4, TD-2642)."""
+def free_spent(record: Mapping[str, Any], cases: tuple[str, ...]) -> bool:
+    """Whether the record's current stage has had its uncounted loss of one of `cases` already: a `lost` row of that
+    case at or after its `entered_at`, which every move and every answer sets (§4.9c act 4)."""
     since = str(record.get("entered_at") or "")
     return any(
         isinstance(h, Mapping)
         and h.get("outcome") == "lost"
-        and h.get("reason") == NEVER_TOOK
+        and h.get("reason") in cases
         and str(h.get("at") or "") >= since
         for h in record.get("history") or []
     )
+
+
+def never_took_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the record's current stage has had its uncounted start that never took already: a `never-took` loss
+    row at or after its `entered_at` (§4.9c act 4, TD-2642)."""
+    return free_spent(record, (NEVER_TOOK,))
+
+
+def killed_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the record's current stage has had its uncounted kill already: a `killed` loss row at or after its
+    `entered_at` (§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819)."""
+    return free_spent(record, (KILLED,))
 
 
 def _offer_again(record: Mapping[str, Any], holder: Holder, s: Reading) -> Act | None:
@@ -256,6 +272,8 @@ def _offer_again(record: Mapping[str, Any], holder: Holder, s: Reading) -> Act |
         return None
     if holder.ended_by_stop:
         return Act("offer-again", "stopped", counted=False)
+    if holder.killed and holder.lost and not killed_spent(record):  # the machine ended it: no offer, once a stage
+        return Act("offer-again", KILLED, counted=False)
     if holder.never_took and not never_took_spent(record):  # a start that never took spends no offer, once a stage
         return Act("offer-again", NEVER_TOOK, counted=False)
     if int(record.get("offers") or 0) >= SECOND_LOSS:
