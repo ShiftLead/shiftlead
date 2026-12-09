@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2603",
+ "holder": null,
  "branch": "build-td-2603",
  "pr": 5662,
  "entered_at": "2026-12-09T15:05:45Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "bc68e7e42c4bb44ab79a71948e28ced2f81fdeb6",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "bc68e7e42c4bb44ab79a71948e28ced2f81fdeb6",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T15:05:45Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at bc68e7e. The report and the intent build the marked records alone, whole at the tick's push and a link's first, as design 4.4 says; the design, its history and the entry are in the pull request. tests/test_push_marked_link.py and tests/test_link.py pass (89), and the three build-count tests fail when every report and intent is forced whole. No findings.",
+   "by": "ao-shiftlead-protected-read-td-2603",
+   "to": "merge",
+   "head": "bc68e7e42c4bb44ab79a71948e28ced2f81fdeb6",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2603",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T15:06:35Z",
+    "ended": "2026-12-09T15:10:01Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 477951,
+      "cache_write": 79939,
+      "input": 14,
+      "output": 6623,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0496
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T15:10:01Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2603": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bc68e7e42c4bb44ab79a71948e28ced2f81fdeb6",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
