@@ -31,7 +31,17 @@ from shiftlead.stage_end import destination
 from shiftlead.stage_job_end import _stage, _where
 from shiftlead.stage_job_start import job_stage
 from shiftlead.stage_make import Made
-from shiftlead.stage_merge import _STAMP, CONFLICT, NO_READING_FOR, SESSION_ROWS, Gate, Head, Land, conflicts, head_again
+from shiftlead.stage_merge import (
+    _STAMP,
+    CONFLICT,
+    NO_READING_FOR,
+    SESSION_ROWS,
+    Gate,
+    Head,
+    Land,
+    conflicts,
+    head_again,
+)
 from shiftlead.stagerecord import StageStore, _now
 
 Line = Callable[[Mapping[str, Any], str], str | None]  # `JobReach.line`: the home's plain board line, its id or None
