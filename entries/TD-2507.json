@@ -2,17 +2,17 @@
  "id": "TD-2507",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2507",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2507",
  "pr": 5561,
- "entered_at": "2026-12-09T03:46:41Z",
+ "entered_at": "2026-12-09T03:50:06Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "cf258b045d8ddb34dbce4f15958d530de2609f8c",
+   "head": "30af65c51f2f9adeb3da7efc012e39d28a7ea445",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -210,6 +210,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T03:46:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 30af65c. One finding, blocking: no session would act on Paul's answer to TD-3043. It is written Owner: paul, and both answers (Taken, Not needed) are in Lifts. The press is then a decide lift: it lifts decision (paul) and closes the board item, so no board-answers job remains (design 4.4 'A decide on a gated item is the decide lift'). The entry is left Owner: paul, which no flow stage takes (shiftlead/stage_read.py pickable_on; design 4.9c Ways in) and a [free-pick, owner:grinder] lane leaves out (sessionorc/ledger.py lane_matches). So after Taken nobody reads ~/td3043.svg, and after Not needed nobody archives the entry; it stays open. That contradicts the Answers' own words ('a session reads it', 'a session archives this entry'), the Fix ('Then a session reads the share') and the board item's Recommended. Change: write Owner: grinder (ledger.py set TD-3043 --owner grinder). The decision (paul) gate already holds it until Paul runs the profile, and once lifted it is a live check a session takes. If it stays Paul's, reword the answers, Fix and Recommended to say Paul reads the profile and archives it. The rest checked out: the six parts are merged and in a0d1276; the journal since 2026-12-07 08:34 has two stack dumps (12-07 08:55, 12-08 06:44) with no usage_report frame; ptrace_scope is 1; py-spy is at ~/.local/bin; Kind and the event (live) gate follow the convention; cadence/precheck is green.",
+   "by": "ao-shiftlead-review-td-2507",
+   "to": "build",
+   "head": "30af65c51f2f9adeb3da7efc012e39d28a7ea445",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2507",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T03:48:10Z",
+    "ended": "2026-12-09T03:50:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 894099,
+      "cache_write": 87315,
+      "input": 22,
+      "output": 7296,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6011
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 8084,
+      "cache_read": 900453,
+      "cache_write": 97669,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6516
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T03:50:06Z"
   }
  ],
  "intent": null,
