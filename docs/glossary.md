@@ -284,8 +284,8 @@ not mix:
 - **tick** — one pass of the host agent's own loop: derived reports, policies, the doorbell's
   next check. *Not:* a manager's loop (that is a *round*), pass. — **decided** 2026-09-16 (Paul),
   matching the code.
-- **policies** — the host agent's rules that act on unattended sessions (run window, usage gate,
-  stall; design §6). *Not:* supervisor. — *proposed*.
+- **policies** — the host agent's rules that act on unattended sessions (usage gate, stall; design §6;
+  the run window is *not built*). *Not:* supervisor. — *proposed*.
 
 ## What a session does
 
@@ -307,7 +307,7 @@ not mix:
   killer, a stray `kill`), read from tmux's dead pane; the record is `exited` and its ending says *killed*. The
   person is told once per incident, with the sessions whose tmux session vanished (*pane gone*). *Not:* a state, nor a Kill press, which reads
   *killed by you* (design §4.2 *A session the machine ended*, TD-2641). — *proposed* 2026-12-03.
-- **unattended / interactive** — whether policies (run window, usage gate, stall) may act on a
+- **unattended / interactive** — whether policies (usage gate, stall; the run window once built) may act on a
   session. An interactive session is never acted on by another session (invariant 5). —
   *proposed*.
 - **the person's own session** — a session the person started by hand (`by_person: true`: `ao new`
@@ -407,11 +407,11 @@ not mix:
   themselves as a `feedback report: ` issue on `ShiftLead/shiftlead`, and which a file-mode run at shiftlead's
   home reads beside its seats (design §4.7 *Feedback*, *Reports from other installs*; TD-1718). *Not:*
   telemetry: nothing is sent by the procedure. — *proposed* 2026-11-13 (the designer).
-- **run window** — the hours unattended sessions may work (design §6). — *proposed*.
+- **run window** — the hours unattended sessions would be allowed to work: *not built* (design §6 *Run window*, phase 3). — *proposed*.
 - **setting** — a value the person turns without redefining anything: a reserve, a team's stop time or priority, a schedule, the promote's `auto`, the person's own editor and terminal. Every setting lives in the home's `settings.yml` (design §5), written only through `set_settings`, and the Settings page (§4.5 screen 8) is where it is turned. *Not:* definition, option, config. — *proposed* 2026-09-25 (Paul's line).
 - **definition** — what a team, a repo, a host or a profile *is*: `org.yml`, `.shiftlead.yml`, `hosts.yml`, `profiles.yml`, edited by hand or by PR and shown read-only on the Settings page with where each comes from. *Not:* setting. — *proposed* 2026-09-25.
 - **start time** — the instant a `scheduled` record becomes a session (design §6 *Start time*, TD-026): set at `ao new --at` or on the New session form, moved by `ao at`; the stop time's twin. *Not:* schedule (a team's standing rule), start_at (the field). — *proposed* 2026-09-25.
-- **schedule** — a person's standing press to start a team, kept in `settings.yml` under `teams.<team>.schedule` (design §6 *Schedule*, TD-026): today one shape, *at the reset* of a profile's window, carried out as a replay of the team's last start. *Not:* cron, timer, run window (the hours a schedule keeps a team inside). — *proposed* 2026-09-24.
+- **schedule** — a person's standing press to start a team, kept in `settings.yml` under `teams.<team>.schedule` (design §6 *Schedule*, TD-026): today one shape, *at the reset* of a profile's window, carried out as a replay of the team's last start. *Not:* cron, timer, run window (the hours a schedule would keep a team inside; *not built*). — *proposed* 2026-09-24.
 - **promote** — make a repo's `main` the live copy: for this repo, install main's head, from a worktree made for the run, into the live venv and restart the units (design §6 *Promote*, *A rollback* → *How it reaches `run`*; the hand-run pair in AGENTS.md is the one road that installs the checkout); for any repo, its `promote.run` (design §5 `promote:`, §6 *Promote*, TD-120). A person's press (`ao promote`, the Inbox row) or the home's policy under `auto: true`; never an agent's, the anchor session's included (neither its press nor the hand-run pair), and the pair is typed by the person themselves, only where no press can reach it: a first install, a press that cannot run (the host agent does not answer, or neither the row nor `ao promote` runs; for a going back, `ao`), and, for another repo's `run`, a checkout on a node only (design §6 *Who runs the pair by hand*, TD-2435). *Not:* deploy (a repo's own word for its `run`), release, upgrade. — *proposed* 2026-09-24.
 - **rollback** — a person's promote of a commit of `main` older than what is live (`ao promote --sha`, `--back`; design §6 *A rollback*, TD-212). It leaves a **hold**: the automatic promote starts nothing for that repo until a promote of main's head the person presses concludes (TD-1554: there is no Dismiss). *Not:* revert (a commit on `main` that undoes another; the cure a rollback buys time for), downgrade. — *proposed* 2026-09-28.
 - **reserve** — the usage gate's setting (design §6, TD-100, 2026-09-22): what the person keeps back of a quota window for their own interactive work — a flat percent (`30` of a session window) or a percent per day (`{per_day: 10}` of a weekly one). Per account (the usage key `<adapter>:<account>` every profile on it shares; TD-1581, 2026-11-11), per window label, in the home's `settings.yml` (replicated to nodes, §4.4a); a team may add its own **reserve priority** on top (§6), for its sessions on its own list of logins and never for a built-in seat's or a job's (TD-2544; *designed, not built*, TD-2624). The gate computes the **line** from it. On a **metered** account the reserve is an **amount** per window — money (`$5`) with prices, tokens (`2M tok`) without — that is the window's 100, read against the account's spend (design §4.2a, §6; 2026-09-25). — *proposed 2026-09-22*
@@ -441,7 +441,7 @@ not mix:
   team" if that feature is meant; never call an shiftlead member a *teammate*.
 - **session** — bare *session* is the shiftlead record. Say *tmux session* and *the tool's session
   id* in full when those are meant.
-- **window** — tmux's word. shiftlead's *run window* is a time range and is always the compound;
+- **window** — tmux's word. shiftlead's *run window* (*not built*) is a time range and is always the compound;
   never say *window* bare for one.
 - **turn, hook, worktree, branch** — deliberately aligned with Claude Code and git.
 
