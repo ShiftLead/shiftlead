@@ -801,7 +801,9 @@ def view(
     # trigger and the Inbox row all draw from it, and the page derives nothing of its own.
     d["open_work"] = state == "idle" and isinstance(s.get("idle_open"), dict)
     # how long a closed card stays (§4.5 row 6, TD-266): said only where the reap's own clock is set
-    d["closed_keep"] = closed_keep() if state == "closed" and s.get("closed_at") else ""
+    # an unattended record's from the view's `forget_at` and `held` (§4.4 *What the card says*, TD-3026)
+    d["closed_keep"] = keep_words(s, now)
+    d["keep_line"] = keep_line(s, d["closed_keep"])
     # who closed it (§4.5 row 5 (b), TD-265): a session named by its name where the fleet holds it
     names = {str(o.get("id")): str(o.get("name") or "") for o in fleet or []}
     d["closer_text"] = closer_words(s, names)
@@ -1533,6 +1535,47 @@ def closed_keep() -> str:
     days = CLOSED_KEEP / timedelta(days=1)
     span = "a day" if days == 1 else f"{days:g} days"
     return f"forgotten by itself {span} after the close"
+
+
+# a hold's words, by its name in the view's `held` (§4.4 *What the card says*, TD-3026)
+HOLD_WORDS = {
+    "stage": "a stage holds it",
+    "seat": "its seat is set up",
+    "close": "a stage pass has yet to close it",
+    "unread": "its team's records cannot be read",
+    "work": "it has work left",
+    "git": "its work has not been read",
+    "worktree": "its worktree is kept",
+}
+
+
+def keep_words(s: Mapping[str, Any], now: datetime) -> str:
+    """When an ended record goes by itself, said where the card says it ended (§4.5 row 6, §4.4 *What the card
+    says*, TD-3026): an unattended record's view carries `forget_at`, and `held` while a hold keeps it; *kept while*
+    and the hold's words, with the day's bound on a closed one; else *forgotten by itself at <forget_at>*, or *in a
+    minute or two* once that has passed. A record that carries neither keeps the closed card's day (`closed_keep`),
+    said only where the reap's own clock is set; "" for an exited one, which no reconcile forgets."""
+    state = s.get("state")
+    if state not in ("exited", "closed"):
+        return ""
+    held, at = s.get("held"), _instant(s.get("forget_at"))
+    closed = _instant(s.get("closed_at")) if state == "closed" else None
+    if held:
+        words = f"kept while {HOLD_WORDS.get(str(held), str(held))}"
+        if closed is not None:
+            words += f" · forgotten by itself by {_clock((closed + CLOSED_KEEP).isoformat())} at the latest"
+        return words
+    if at is not None:
+        return "forgotten by itself " + (f"at {_clock(s['forget_at'])}" if at > now else "in a minute or two")
+    return closed_keep() if closed is not None else ""
+
+
+def keep_line(s: Mapping[str, Any], words: str) -> str:
+    """The Details banner's **i** paragraph on how long the record stays (§4.5 *The Focus screen's anatomy* item 3,
+    TD-964, TD-3026): the record's own words where its view carries them, else the closed record's day."""
+    if words and (s.get("held") or s.get("forget_at")):
+        return f"This record is {words}; until then its run log stays readable."
+    return f"A closed record is {closed_keep()}; until then its run log stays readable."
 
 
 def next_act(d: dict[str, Any]) -> str:

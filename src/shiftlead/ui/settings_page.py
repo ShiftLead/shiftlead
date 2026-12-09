@@ -295,6 +295,24 @@ def weights_card(weights: Mapping[str, Any] | None) -> dict[str, Any]:
     return {"as_of": str(got.get("as_of") or ""), "rows": rows}
 
 
+def keep_card(minutes: Any) -> dict[str, Any]:
+    """**keep ended sessions** as the card draws it (§4.5a, §5 `unattended_keep`, TD-3026): the minutes the home
+    reads, empty while that is the built-in, with the bounds and the built-in for the placeholder."""
+    default = settings_mod.UNATTENDED_KEEP_DEFAULT
+    n = minutes if isinstance(minutes, int) and not isinstance(minutes, bool) else default
+    bounds = settings_mod.UNATTENDED_KEEP
+    return {"keep": "" if n == default else str(n), "keep_default": default, "keep_bounds": bounds}
+
+
+def keep_body(text: Any) -> Any:
+    """The card's field as `set_settings`' `unattended_keep` (TD-3026): empty is the built-in, whole minutes a
+    number, and anything else passed on as it was typed, so the RPC refuses it in its own words."""
+    raw = str(text if text is not None else "").strip()
+    if not raw:
+        return settings_mod.UNATTENDED_KEEP_DEFAULT
+    return int(raw) if raw.isdigit() else raw
+
+
 def weights_body(rows: Any, as_of: Any = "") -> dict[str, Any]:
     """The card's rows as `set_settings`' `spend` (§5 `spend.weights`): each row that is not the design's own
     at its own prices — a new model, or a shipped one repriced — and `as_of` where it is not the default's;

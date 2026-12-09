@@ -1216,6 +1216,8 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
   .toolspage :is(.toolpen, .tooldots) { min-width: 40px; min-height: 40px; }  /* a 40 px target on a touch screen */
 }
 .setpage .setcard { display: flex; flex-direction: column; gap: 10px; }
+.setpage .setpair { display: flex; flex-wrap: wrap; gap: 12px; } .setpage .setpair > .setcard { flex: 1 1 360px; min-width: 0; }  /* **settle** and **keep ended sessions**, side by side (§4.5 screen 16, TD-3026) */
+.setpage .setpair .setrow { grid-template-columns: 160px minmax(0, 1fr); } .setpage .setpair .setrow > .note { grid-column: 2; }  /* half a row wide: the note under its field */
 .setpage .setrow { display: grid; grid-template-columns: 160px minmax(0, max-content) minmax(0, 1fr); gap: 10px; align-items: start; }
 .setpage .setpullcol { display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; align-items: baseline; min-width: 0; }  /* the pull row's note and its reading, one column (TD-296 #17) */
 .setpage .setage { grid-column: 3; margin-top: -8px; }  /* the reading's age under its line (TD-233) */
