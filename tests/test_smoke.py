@@ -435,7 +435,7 @@ def test_the_reach_url_is_read_from_settings_and_handed_to_the_smoke(tmp_path, m
 
 class _Page:
     """A fake Playwright page: `script` fires its `pageerror` during the load, `never` times out every `goto`,
-    `once` times out the first, `refused` raises another error."""
+    `script-never` does both, `once` times out the first, `refused` raises another error."""
 
     def __init__(self, behave: dict[str, str], error: type, timeout: type):
         self.behave, self.error, self.timeout, self.handlers, self.loads = behave, error, timeout, {}, 0
@@ -447,10 +447,10 @@ class _Page:
     def goto(self, url, wait_until, timeout):
         b = self.behave.get("/" + url.split("://", 1)[1].partition("/")[2])
         assert wait_until == "load" and timeout == 500
-        if b == "script":
+        if b in ("script", "script-never"):
             self.handlers["pageerror"](RuntimeError("TypeError: x is undefined\n    at app.js:1"))
         self.gotos += 1
-        if b == "never" or (b == "once" and self.gotos == 1):
+        if b in ("never", "script-never") or (b == "once" and self.gotos == 1):
             raise self.timeout("Timeout 500ms exceeded.\n=== logs ===")
         if b == "refused":
             raise self.error("net::ERR_CONNECTION_REFUSED at http://ui/\n=== logs ===")
@@ -523,6 +523,17 @@ def test_browse_reports_a_script_error_and_retries_a_load_that_never_fired(monke
     assert rows["/settings"]["error"] == "load failed: net::ERR_CONNECTION_REFUSED at http://ui/"
     assert not rows["/settings"]["slow"]  # another error is no slowness: never retried
     assert log == ["browser closed", "stopped"]
+
+
+def test_browse_reports_a_script_error_on_a_page_whose_load_also_never_fires(monkeypatch, capsys):
+    """design §6 *The smoke* (TD-2989): an uncaught script error is the build's and fails at once, even where the
+    page's `load` never fires either: it is never reported as mere slowness, retried or spent."""
+    _playwright(monkeypatch, {"/inbox": "script-never", "/queue": "script-never"})
+    assert sm.browse("http://ui", bound=0.5, pause=0, retried={"/queue"}) == 0
+    rows = {r["route"]: r for r in map(json.loads, capsys.readouterr().out.strip().splitlines())}
+    for route in ("/inbox", "/queue"):  # retried and failed twice; its retry spent by the HTTP half
+        assert rows[route]["error"] == "script error: TypeError: x is undefined", route
+        assert rows[route]["slow"] is False, route
 
 
 def test_browse_that_cannot_launch_is_unavailable_with_its_first_line(monkeypatch, capsys):
