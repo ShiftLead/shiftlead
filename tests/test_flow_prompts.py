@@ -239,7 +239,7 @@ async def test_a_login_move_relaunches_with_the_word(agent, tmp_path, launched, 
         "hookstub:first": {"state": "limited", "account": "acct-1", "models": ["opus"], "at_reserve": False},
         "hookstub:second": {"state": "signed_in", "account": "acct-2", "models": ["opus"], "at_reserve": False},
     }
-    monkeypatch.setattr(agent, "rpc_tools", AsyncMock(return_value={"tools": []}))
+    monkeypatch.setattr(agent, "_tools_fresh", AsyncMock(return_value={"tools": []}))
     monkeypatch.setattr(agent, "rpc_gate", AsyncMock(return_value={"accounts": {}}))
     monkeypatch.setattr(teamstore, "login_rows", lambda *a, **kw: rows)
     monkeypatch.setattr(adapters, "handoff_of", lambda ad, path: None)

@@ -283,7 +283,7 @@ def test_a_job_with_its_set_named_picks_its_seat_from_that_sets_reading(world):
 def test_after_the_cut_over_a_job_starts_on_its_sets_login_with_the_seats_model_and_the_list(world, monkeypatch):
     made_, calls = _start_job(world, monkeypatch, _set_shown(login="gemini:g"), made(world, BOARD, on_set="cheap"))
     assert made_ == {"id": "new"}
-    assert ("builtins_show", {"set": "cheap"}) in calls and "team_show" not in [m for m, _ in calls]
+    assert ("builtins_show", {"set": "cheap", "fresh": True}) in calls and "team_show" not in [m for m, _ in calls]
     create = calls[-1][1]
     assert (create["login"], create["adapter"], create["profile"]) == ("gemini:g", "gemini", "")
     assert create["seat_model"] == "sonnet" and create["login_list"] == SET_ORDER
@@ -309,7 +309,7 @@ def test_a_job_on_a_node_sends_its_sets_list_as_names_and_the_seats_model_and_no
     """§4.9d *Where a seat's session launches*, §4.9e *A team on a node*: the home does not read a node's logins, so the
     node's own pick takes the login from the set's list."""
     made_, calls = _start_job(world, monkeypatch, _set_shown(state="none", login=None), _job_on_node(world))
-    assert made_ == {"id": "new"} and ("builtins_show", {"set": "c"}) in calls
+    assert made_ == {"id": "new"} and ("builtins_show", {"set": "c"}) in calls, "no fresh: a node picks"
     create = next(kw for m, kw in calls if m == "create")
     assert create["host"] == "n" and (create["seat_model"], create["login_list"], create["profile"]) == (
         "sonnet",

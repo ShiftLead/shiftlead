@@ -62,7 +62,7 @@ def launched(hookstub, monkeypatch):
 def rows(agent, monkeypatch):
     """The login rows the fill's pick reads, as the test sets them; no tool is read and no account is asked."""
     held: dict[str, dict] = {}
-    monkeypatch.setattr(agent, "rpc_tools", AsyncMock(return_value={"tools": []}))
+    monkeypatch.setattr(agent, "_tools_fresh", AsyncMock(return_value={"tools": []}))
     monkeypatch.setattr(agent, "rpc_gate", AsyncMock(return_value={"accounts": {}}))
     monkeypatch.setattr(teamstore, "login_rows", lambda *a, **kw: held)
     return held
@@ -281,7 +281,7 @@ async def test_a_fill_reads_the_real_logins_and_passes_over_one_at_its_reserve(a
         ],
     }
     over = {"label": "week", "pct": 90, "reserve": 20, "resets": "2099-01-01T00:00:00Z"}
-    monkeypatch.setattr(agent, "rpc_tools", AsyncMock(return_value={"tools": [card]}))
+    monkeypatch.setattr(agent, "_tools_fresh", AsyncMock(return_value={"tools": [card]}))
     monkeypatch.setattr(agent, "rpc_gate", AsyncMock(return_value={"accounts": {"acct-1": {"windows": [over]}}}))
     agent._usage, agent._usage_acct = {}, {}
     sid = await _held_seat(agent, tmp_path)
@@ -301,15 +301,15 @@ async def test_a_pass_reads_the_tools_and_the_gate_once_for_its_undue_seats_and_
     s.seat_due = None
     agent.sessions["ao-x-second"] = dataclasses.replace(s, id="ao-x-second", name="second")
     agent._builtin_hold = lambda *_a: None  # its team is started
-    agent.rpc_tools.reset_mock()
+    agent._tools_fresh.reset_mock()
     agent.rpc_gate.reset_mock()
     try:
         await agent._keep_running(datetime.now(UTC))
-        assert (agent.rpc_tools.await_count, agent.rpc_gate.await_count) == (1, 1), "one reading for the two seats"
+        assert (agent._tools_fresh.await_count, agent.rpc_gate.await_count) == (1, 1), "one reading for the two seats"
         await agent._keep_running(datetime.now(UTC))
-        assert agent.rpc_tools.await_count == 2, "each pass reads for itself"
+        assert agent._tools_fresh.await_count == 2, "each pass reads for itself"
         await agent._builtin_login(s)
-        assert agent.rpc_tools.await_count == 3, "a fill's own reading is never the pass's"
+        assert agent._tools_fresh.await_count == 3, "a fill's own reading is never the pass's"
     finally:
         agent.sessions.pop("ao-x-second", None)
 

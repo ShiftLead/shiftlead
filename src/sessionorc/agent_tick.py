@@ -4491,7 +4491,7 @@ class TickMixin:
             return  # a node with no link moves nothing: the home holds what a move replays
         try:
             doc = settings_mod.load()
-            read, gate = await self.rpc_tools(), await self.rpc_gate()
+            read, gate = await self._tools_fresh(), await self.rpc_gate()  # a pick's read (§4.2b, TD-2734)
             accounts = self._projected(gate["accounts"], doc, now)
         except Exception as e:  # noqa: BLE001 — no reading moves nothing; the next tick reads again
             log.warning("the logins could not be read for a move: %s", e)
@@ -5508,14 +5508,15 @@ class TickMixin:
         director's fill picks from its own record's `seat_model` and `login_list`, which the home writes from
         `org.yml`'s `director:` (this host reads no `org.yml`), passing over a login that leaves its prompts on
         (§4.9d). `shared` takes the pass's one reading of the tools and the gate, which is the same for every seat of
-        it: a fill never does, and reads afresh (TD-2507)."""
+        it: a fill never does, and reads afresh (TD-2507). The tools read is a pick's (`_tools_fresh`, §4.2b *A
+        launch's pick reads the logins*, TD-2734): the logins read again where the kept read is over a minute old."""
         if not self._on_set_login(s):
             return {}
         if s.host and s.host != self.host:
             return self._node_seat_list(s)
         doc = settings_mod.load()
         if not shared or self._login_read is None:
-            got = await self.rpc_tools(), await self.rpc_gate()
+            got = await self._tools_fresh(), await self.rpc_gate()  # a pick's read (§4.2b, TD-2734)
             if shared:
                 self._login_read = got
         else:

@@ -630,6 +630,9 @@ async def _in_daemon_thread(fn: Callable[..., Any], *args: Any) -> Any:
 TOOLS_POLL_SECONDS = 5.0
 # how long a tools shell's poll waits after a full read that failed (§4.2b): it runs every tool's `--version`
 TOOLS_FULL_RETRY_SECONDS = 60.0
+# how old the kept read of the logins may be when a launch picks from it (§4.2b *A launch's pick reads the logins*,
+# TD-2734): an older one is read again by one poll pass first
+LOGINS_FRESH = 60.0
 
 
 def _keep_file(path: Path) -> bool:
@@ -1307,6 +1310,10 @@ class HostAgent(
         self._tools_poll_task: asyncio.Task[Any] | None = None
         self._tools_polled_at = -TOOLS_POLL_SECONDS  # the first poll is due at once
         self._tools_poll_failing = False  # a failing poll is logged once, until one succeeds
+        # a launch's pick (§4.2b *A launch's pick reads the logins*, TD-2734): when the last pass or full read was kept
+        # (or a pick's pass failed), and whether a pick's pass is failing, logged once until one succeeds
+        self._tools_fresh_at: float | None = None
+        self._tools_fresh_failing = False
         # whether the last kept read was switched over: a logins write clears the read, and the poll goes on after it
         self._tools_was_switched = False
 
@@ -4923,6 +4930,7 @@ class HostAgent(
         if gen == self._tools_gen:
             self._tools_kept, self._tools_memory = got, memory
             self._tools_was_switched = bool(got.get("switched"))
+            self._tools_fresh_at = time.monotonic()
 
     def _tools_poll_due(self, panes: Mapping[str, Any]) -> None:
         """Start a tools shell's poll where one is due (design §4.2b *The tools shell*), from the tick: while a login's
@@ -4992,6 +5000,40 @@ class HostAgent(
                 pass
         kept = self._tools_kept if self._tools_kept is not None else await self._tools_reread()
         return await self._tools_gauges(kept)
+
+    async def _tools_fresh(self) -> dict[str, Any]:
+        """The read a launch's pick takes (design §4.2b *A launch's pick reads the logins*, TD-2734): the kept read,
+        after one poll pass (`tools.repoll`, as a tools shell's) where the last pass or full read kept is older than
+        `LOGINS_FRESH`, so an expired sign-in is not picked and one made outside a tools shell is. Under `_tools_lock`:
+        a pass or full read in flight is waited on and the age checked again, so two picks make one pass. A pass that
+        fails leaves the kept read, which is returned, is logged once until one succeeds and counts as a pass; one a
+        logins write overtook is not kept and sets no time. With none kept, a full read, whose failure raises as
+        `rpc_tools`'s does and sets no time. Its gauges as `rpc_tools`'s."""
+        async with self._tools_lock:
+            kept, at = self._tools_kept, self._tools_fresh_at
+            if kept is None:
+                got = await self._tools_read_held()
+            elif at is not None and time.monotonic() - at < LOGINS_FRESH:
+                got = kept
+            else:
+                gen, memory = self._tools_gen, copy.deepcopy(self._tools_memory)
+                try:
+                    got = await _in_daemon_thread(
+                        functools.partial(tools_mod.repoll, kept, self._tools_salt, memory=memory)
+                    )
+                except Exception:  # noqa: BLE001 — the kept read stands; the pass is tried again a LOGINS_FRESH on
+                    if not self._tools_fresh_failing:
+                        log.exception(
+                            "a launch's read of the logins failed; the kept read is picked from, and its "
+                            "next failures are not logged until one succeeds"
+                        )
+                    self._tools_fresh_failing = True
+                    self._tools_fresh_at = time.monotonic()
+                    got = kept
+                else:
+                    self._tools_fresh_failing = False
+                    self._tools_keep(gen, got, memory)
+        return await self._tools_gauges(got)
 
     async def rpc_tools_check(self, caller: Any = None) -> dict[str, Any]:
         """`ao tools check`, the Tools page's **Check again** (design §4.2b, TD-1973): read this host's tools again
