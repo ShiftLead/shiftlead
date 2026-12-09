@@ -1802,7 +1802,6 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .setarea .page :is(input.input, select.input, input.setin, select.setin, .toolkeep):not([type="checkbox"]):not([type="radio"]) {
   display: inline-block; height: 26px; padding: 0 6px; font-size: var(--t-small); width: auto; max-width: 100%; }
 .setarea .btn.link { background-color: transparent; border-color: transparent; color: var(--link); padding: 0 4px; }
-.setarea .btn.link:hover { color: var(--fg); }
 .setarea .warn-word, .setarea .unsaved { color: var(--warn-fg); }
 /* a setting that is on or off is a switch */
 .setarea input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 30px; height: 18px; margin: 0 4px 0 0; vertical-align: -4px;

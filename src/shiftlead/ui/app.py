@@ -472,6 +472,7 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     rollup,  # noqa: F401
     rollup_counted,  # noqa: F401
     rollup_rows,  # noqa: F401
+    stage_kind,  # noqa: F401
     team_lanes,  # noqa: F401
     team_named,  # noqa: F401
     team_repo,  # noqa: F401
