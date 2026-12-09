@@ -1711,69 +1711,164 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .k-review, .kind-review { --k: var(--hue-teal); } .k-audit, .kind-audit { --k: var(--hue-pink); }
 .kshape { color: var(--k); font-weight: 400; }  /* a kind's shape, in its hue; the word beside it keeps --fg (§4.5 screen 16) */
 .flcols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; }
+/* the flow list: each flow a strip of its stages in their kinds' hues and shapes; on a phone a pick (§4.5 screen 16) */
 .fllist h4 { margin: 14px 0 4px; font-size: var(--t-cap); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.fllist h4:first-child { margin-top: 0; }
-.fllist button.fl { display: block; width: 100%; text-align: left; padding: 5px 9px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--fg); font-family: var(--mono, monospace); font-size: var(--t-mono); cursor: pointer; overflow-wrap: anywhere; }
-.fllist button.fl.on { background: var(--card); border-color: var(--line); box-shadow: inset 3px 0 0 var(--fg); }
-.fllist button.fl small { display: block; font-family: var(--sans, inherit); font-size: var(--t-small); color: var(--muted); }
-.fllist .dot { color: var(--stalled); }
-.fllist .pal { display: block; width: 100%; text-align: left; margin-bottom: 4px; padding: 4px 8px; background: var(--card); border: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--k); border-radius: 4px; color: var(--fg); font-size: var(--t-btn); cursor: grab; }
-.fllist .pal small { display: block; color: var(--muted); font-size: var(--t-small); }
-.flhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fllist .flitems > h4:first-child { margin-top: 0; }
+.fllist .flpick { display: none; }
+.fllist button.fl { display: block; width: 100%; text-align: left; margin-bottom: 2px; padding: 6px 9px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--fg); font-size: var(--t-mono); cursor: pointer; overflow-wrap: anywhere; }
+.fllist button.fl:hover { background: var(--hover); }
+.fllist button.fl.on { background: var(--card); border-color: var(--line); box-shadow: inset 2px 0 0 var(--link); font-weight: 600; }
+.fllist .flrow1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fllist .flrow1 .mono { min-width: 0; overflow-wrap: anywhere; }
+.flstrip { margin-left: auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 1px; font-size: var(--t-small); line-height: 1; }
+.fllist button.fl small { display: block; margin-top: 2px; font-weight: 400; font-size: var(--t-small); color: var(--muted); }
+.fllist .dot { color: var(--stalled); font-weight: 700; }
+.fllist .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fllist .flitems > .btn { margin-top: 10px; }
+.flpal .pal { display: block; width: 100%; text-align: left; margin-bottom: 4px; padding: 4px 8px; background: var(--card); border: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--k); border-radius: 4px; color: var(--fg); font-size: var(--t-btn); cursor: grab; }
+.flpal .pal:hover { background: var(--hover); }
+.flpal .pal small { display: block; color: var(--muted); font-size: var(--t-small); }
+.fladd { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-bottom: 10px; }
+.fladd .flpal { display: none; }
+/* the flow's head: its name and tag, *It flows* or its problems' count, the total cap, Copy, Delete, Save */
+.flhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .flhead .flname { font-size: var(--t-title); font-weight: 600; max-width: 100%; }
 .flhead input.flname { flex: 0 1 16rem; min-width: 8rem; }
 .flhead .act { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fltag { border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; font-size: var(--t-small); color: var(--muted); }
-.flbad { color: var(--stalled); } .flok { color: var(--working); } .flwarn { color: var(--alarm); }
-.flcap { margin: 8px 0; color: var(--muted); }
-.flcap input.input, .flrec input.input[type=number] { display: inline-flex; width: 58px; height: 28px; padding: 0 6px; }
-.fltabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; overflow-x: auto; }
+.fltag.unsaved { border-color: var(--warn-line); }
+.flbad { color: var(--stalled); } .flok { color: var(--working); } .flwarn { color: var(--warn-fg); }
+.flcap { color: var(--muted); font-size: var(--t-small); }
+.flcap b { color: var(--fg); }
+.setarea .page.flowspage .flcap input.input[type=number] { width: 58px; }
+/* *Does it flow?*: a band under the head */
+.flband { display: grid; gap: 4px; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--working); border-radius: 6px; padding: 8px 12px; font-size: var(--t-btn); }
+.flband.bad { border-left-color: var(--stalled); }
+.flband .note { font-size: var(--t-btn); }
+.flasks b { font-weight: 600; }
+.fltabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .fltabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 5px 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.fltabs button:hover { color: var(--fg); }
 .fltabs button.on { color: var(--fg); border-bottom-color: var(--link); font-weight: 600; }
-.flrec { display: grid; grid-template-columns: 28px 230px minmax(0, 1fr); background: var(--card); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10px; }
-.flrec.err { border-color: var(--stalled); } .flrec.open { box-shadow: 0 0 0 2px var(--link); } .flrec.over { outline: 2px solid var(--link); }
-.flrec .n { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 10px; border-radius: 6px 0 0 6px; box-shadow: inset 3px 0 0 var(--k); color: var(--fg); font-weight: 600; }
-.flrec .n button { background: none; border: none; color: inherit; padding: 0; cursor: pointer; font-size: var(--t-small); }
-.flrec .who { padding: 10px 12px; border-right: 1px solid var(--line); min-width: 0; }
-.flrec .who input.nm { width: 100%; font-weight: 600; }
-.flrec .nm { font-weight: 600; }
-.flrec .slug { display: block; margin-top: 2px; font-family: var(--mono, monospace); font-size: var(--t-mono-s); color: var(--muted); overflow-wrap: anywhere; }
-.flrec dl { margin: 8px 0 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 6px 8px; align-items: center; font-size: var(--t-btn); }
-.flrec dt { color: var(--muted); } .flrec dd { margin: 0; min-width: 0; } .flrec select { max-width: 100%; }
-.flrec .ends { padding: 8px 12px; min-width: 0; }
-.flahead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: var(--t-btn); color: var(--muted); margin-bottom: 6px; }
-.flahead b { color: var(--fg); box-shadow: inset 3px 0 0 var(--k); padding-left: 8px; }
-.flahead span { flex: 1 1 180px; min-width: 0; }
-.flhrow, .flerow { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; align-items: baseline; }
-.flhrow { font-size: var(--t-cap); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 3px; }
-.flerow { padding: 4px 0; border-bottom: 1px solid var(--line2); font-size: var(--t-btn); }
-.flerow.err > span:first-child { color: var(--stalled); }
-.flerow .ck { color: var(--muted); }
+/* the path above the stages, in the team page's stop shape and lines, and the legend under it */
+.flpanel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
+.flpath { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.flwalk .flpath { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
+.flline .note { font-size: var(--t-small); margin-bottom: 4px; }
+.flstops { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px 18px; }
+.flstop { position: relative; flex: 1 1 0; min-width: 92px; max-width: 190px; display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--line); border-top: 3px solid var(--k, var(--line)); border-radius: 6px; padding: 6px 8px; font-size: var(--t-small); background: var(--bg); }
+.flstop + .flstop::before { content: "→"; position: absolute; left: -15px; top: 8px; color: var(--muted); }
+.flstop b { font-size: var(--t-btn); font-weight: 600; }
+.flstop .mono { color: var(--muted); }
+.flstop.maybe { border-style: dashed; border-top-style: dashed; }  /* an only-when stage, which may not run (§4.5 screen 16 *A dashed edge*) */
+.flstop.ring { outline: 2px solid var(--fg); outline-offset: 2px; }
+.flstop.flend { flex: 0 1 auto; min-width: 0; align-self: flex-start; }
+.flstop.merged { border-top-color: var(--working); }
+.flstop.you { border-style: dashed; }
+.flstopn { color: var(--muted); }
+.fldir { color: var(--muted); font-weight: 600; }
+.fllimx { font-family: var(--mono, monospace); font-size: var(--t-mono-s); color: var(--fg); }
+.fllegend { display: grid; gap: 2px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line2); font-size: var(--t-small); color: var(--muted); }
+.fllegend b { color: var(--fg); font-weight: 600; }
+.fllegend .note { font-size: var(--t-small); }
+/* a stage's card: one head line, a 3 px edge in its kind's hue, then its outcomes at the card's full width */
+.flrec { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--k); border-radius: 6px; margin-bottom: 10px; }
+.flrec.err { border-color: var(--stalled); border-left-color: var(--k); } .flrec.open { box-shadow: 0 0 0 2px var(--link); } .flrec.over { outline: 2px solid var(--link); }
+.flsh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 12px; }
+.flnum { display: inline-flex; gap: 4px; align-items: baseline; font-weight: 600; min-width: 24px; }
+.flsh .nm { font-weight: 600; font-size: var(--t-body); }
+.flsh input.nm { font-weight: 600; }
+.flsh .slug { font-family: var(--mono, monospace); font-size: var(--t-mono-s); color: var(--muted); overflow-wrap: anywhere; }
+.flsh .flon { font-size: var(--t-btn); color: var(--muted); } .flsh .flon .mono, .flsh .flon b { color: var(--fg); }
+.flmove button { background: none; border: none; color: var(--muted); padding: 0 2px; cursor: pointer; font-size: var(--t-small); }
+.flmove button:hover { color: var(--fg); }
+.flsub { padding: 0 12px 8px 46px; margin-top: -4px; font-size: var(--t-small); color: var(--muted); }
+.flfields { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 0 12px 8px 46px; font-size: var(--t-small); color: var(--muted); }
+.flfields label { display: inline-flex; align-items: center; gap: 6px; }
+.flfields label span { color: var(--fg); }
+.setarea .page.flowspage .flfields input.input[type=number] { width: 58px; }
+.flpad { padding: 0 12px; }
+.flouts { padding: 0 12px 6px; border-top: 1px solid var(--line2); }
+.flhrow, .flerow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 250px; gap: 12px; align-items: baseline; }
+/* the header sticks at the top of its card while the card is in view, at the rail's offset */
+.flhrow { position: sticky; top: calc(var(--barh) + 12px); z-index: 1; background: var(--card); font-size: var(--t-small); color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 0 3px; }
+.flerow { padding: 6px 0; border-bottom: 1px solid var(--line2); font-size: var(--t-btn); }
+/* an edited card's Next holds its pick and its limit on one line */
+.flrec.edit :is(.flhrow, .flerow) { grid-template-columns: 120px minmax(96px, 1fr) minmax(250px, auto); }
+.flrec.edit .flnext { flex-wrap: nowrap; }
+.flerow:last-child { border-bottom: none; }
+.flerow.quiet .oc, .flerow.quiet .ck { color: var(--muted); }
+.flerow.err .oc { color: var(--stalled); }
+.flerow .ck { color: var(--muted); font-size: var(--t-small); }
 .flerow .to { min-width: 0; } .flerow .to small { display: block; color: var(--muted); font-size: var(--t-small); margin-top: 2px; }
+.flerow .to small b { color: var(--fg); }
+.flnext { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.fllim { color: var(--muted); font-size: var(--t-small); white-space: nowrap; }
+.setarea .page.flowspage .fllim input.input[type=number] { width: 40px; }
+.setarea .page.flowspage .flrec.edit .flnext select.input { max-width: 130px; }
 .flerow .bad { border-color: var(--stalled); }
+.flmerge { color: var(--working); font-weight: 600; }
 .flwhy { grid-column: 1 / -1; color: var(--stalled); font-size: var(--t-small); }
-.flkey { font-family: var(--mono, monospace); font-size: var(--t-mono-s); background: var(--hover); color: var(--fg); border-radius: 3px; padding: 0 6px; }
+.flkey { font-size: var(--t-btn); background: var(--hover); color: var(--fg); border-radius: 3px; padding: 0 6px; }
 .flyou { border: 1px dashed var(--muted); border-radius: 3px; padding: 0 6px; }
 .flans { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.flans input.input, .flans select.input { flex: 1 1 90px; width: auto; min-width: 0; }
-.fllink { background: none; border: none; padding: 0; color: var(--link); text-decoration: underline; cursor: pointer; font-size: var(--t-small); }
-.flbrief { background: var(--hover); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; margin: 4px 0 6px; font-size: var(--t-btn); color: var(--fg); }
+.fllink { background: none; border: none; padding: 0; color: var(--link); text-decoration: underline; cursor: pointer; font-size: var(--t-small); font-family: inherit; }
+.fllink.danger { color: var(--stalled); }
+.flbrief { background: var(--hover); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; margin: 0 0 8px; font-size: var(--t-btn); color: var(--fg); }
 .flbrief pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; max-height: 240px; overflow-y: auto; }
-.flbrief textarea { width: 100%; box-sizing: border-box; min-height: 54px; }
-.flmain h3 { margin: 18px 0 6px; font-size: var(--t-title); }
-.flchk { display: grid; gap: 4px; }
-.flfile { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin: 0; overflow-x: auto; font-family: var(--mono, monospace); font-size: var(--t-mono); }
-.flwalk { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
-.flwalk .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
-.flwalk ol { margin: 0; padding-left: 22px; color: var(--muted); font-size: var(--t-btn); }
-.flwalk ol b { color: var(--fg); font-weight: 500; }
+.setarea .page .flbrief textarea { width: 100%; box-sizing: border-box; min-height: 54px; }
+.flmain h3.flsec { margin: 22px 0 4px; font-size: var(--t-title); font-weight: 600; }
+/* Audits: one card under the stages, a row each */
+.flaudits { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--k); border-radius: 6px; }
+.flarow + .flarow { border-top: 1px solid var(--line2); }
+.flarow.err { box-shadow: inset 0 0 0 1px var(--stalled); }
+.flarow > .flwhy { padding: 0 12px 6px 46px; }
+/* the file: its path in its head, its lines wrapped, its keys tinted */
+.flfilehead { font-size: var(--t-mono-s); color: var(--muted); margin-bottom: -4px; }
+.flfile { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono, monospace); font-size: var(--t-mono); }
+.flfile .flk { color: var(--link); }
+/* Walk an entry: the path with the entry's stop ringed, its log a rail ending in the question */
+.flwalk .btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.flrail { list-style: none; margin: 0; padding: 0; counter-reset: fl; font-size: var(--t-btn); color: var(--muted); }
+.flrail li { counter-increment: fl; position: relative; padding: 4px 0 10px 34px; }
+.flrail li::before { content: counter(fl); position: absolute; left: 0; top: 3px; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; font-size: var(--t-cap); background: var(--bg); z-index: 1; }
+.flrail li::after { content: ""; position: absolute; left: 10px; top: 4px; bottom: -4px; border-left: 1px solid var(--line); }
+.flrail li:last-child::after { display: none; }
+.flrail li b { color: var(--fg); font-weight: 500; }
+.flrail li.flq { color: var(--fg); }
+.flrail li.flq::before { border-color: var(--fg); color: var(--fg); }
+.flrail .flq p { margin: 0 0 8px; }
+.flrail .flq { background: var(--card); border: 1px solid var(--line); border-radius: 6px; margin-left: 34px; padding: 10px 12px 2px; }
+.flrail .flq::before { left: -35px; top: 10px; }
+.flused { display: flex; align-items: center; gap: 10px; font-size: var(--t-small); }
+.flused b { color: var(--fg); }
+.flbar { display: inline-block; width: 120px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.flbar span { display: block; height: 100%; background: var(--fg); }
 @media (max-width: 980px) {
-  .flrec { grid-template-columns: 28px minmax(0, 1fr); }
-  .flrec .who { border-right: none; border-bottom: 1px solid var(--line); }
-  .flrec .ends { grid-column: 2; }
-  .flhrow { display: none; } .flerow { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .flhrow, .flerow { grid-template-columns: 120px minmax(0, 1fr) 210px; }
 }
 @media (max-width: 820px) { .flcols { grid-template-columns: minmax(0, 1fr); } }
+/* on a phone: the flow list a pick above the page, the palette and + Add a stage under the stages, two stops to a
+   row, and the outcome grid two columns, the check under the outcome and Next right-aligned, its header not sticky */
+@media (max-width: 720px) {
+  .fllist .flitems { display: none; }
+  .fllist .flpick { display: flex; gap: 8px; align-items: center; }
+  .fllist .flpick select { flex: 1 1 auto; }
+  .fladd .flpal { display: block; width: 100%; }
+  .flstops { gap: 6px 18px; }
+  .flstop { flex: 0 0 calc(50% - 9px); min-width: 0; max-width: none; box-sizing: border-box; }
+  .flstop:nth-child(odd)::before { display: none; }
+  .flstop.flend { flex: 0 0 calc(50% - 9px); }
+  .flsub, .flfields { padding-left: 12px; }
+  .flhrow { display: none; }
+  .flerow, .flrec.edit .flerow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "oc to" "ck to"; gap: 2px 10px; }
+  .flrec.edit .flerow { grid-template-columns: minmax(0, 1fr); grid-template-areas: "oc" "ck" "to"; }
+  .flrec.edit .flerow .to { text-align: left; justify-self: start; max-width: none; }
+  .flrec.edit .flnext { flex-wrap: wrap; justify-content: flex-start; }
+  .flerow .oc { grid-area: oc; } .flerow .ck { grid-area: ck; } .flerow .to { grid-area: to; text-align: right; justify-self: end; max-width: 60vw; }
+  .flerow .flnext { justify-content: flex-end; }
+  .flarow > .flwhy { padding-left: 12px; }
+}
 
 /* a switched team's page (§4.9d *The page*, TD-2060) */
 .teampage .teammap { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; min-width: 0; }
