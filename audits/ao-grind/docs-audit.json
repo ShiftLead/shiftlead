@@ -1,12 +1,7 @@
 {
- "base": "8c20b0d0737992ad07eb8faad76cabf638a4793f",
- "ended": {
-  "at": "2026-12-09T18:20:44Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "nothing-found",
-  "reason": "Read the 10 PRs merged 64f50d9fd22a..8c20b0d07379 against origin/main: the design sections they touched (\u00a74.1, \u00a74.7, \u00a74.10, \u00a74.5a, \u00a74.2b), the archived ledger entries' Resolved lines (TD-2734, TD-2863, TD-2686, TD-2617, TD-2618, TD-2614, TD-2511), the names they cite in src/ and tests/ (_tools_fresh, LOGINS_FRESH, suites.py, test_logins_fresh.py), and TD-3036's designed-not-built marks. Each matched; no finding."
- },
- "holder": null,
+ "base": "f32783bc665b4926b4f2acb8a9f518e92f849085",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
- "started_at": "2026-12-09T18:19:37Z"
+ "started_at": "2026-12-09T19:01:27Z"
 }
