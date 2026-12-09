@@ -76,21 +76,68 @@ async def test_a_forget_during_the_git_read_leaves_no_git_key(agent, tmp_path, m
         await c.call("kill", id=s["id"])
 
 
+# what a wait on the tick's forget outlasts: one tmux call's own timeout (`Tmux.run`, 15 s), the slowest call a
+# tick makes before its reconcile, with room for the reads beside it (TD-1229)
+TICK_SLOWEST_WAIT = 20.0
+
+
+def _tick_trace(agent, monkeypatch) -> dict[str, list[float]]:
+    """When each tick began and each `_reconcile` ran, on the monotonic clock, so a forget that never came names
+    whether the tick never reached the reconcile or the reconcile ran and kept the record (TD-1229)."""
+    trace: dict[str, list[float]] = {"ticks": [], "reconciles": []}
+    tick, reconcile = agent.tick, agent._reconcile
+
+    async def traced_tick():
+        trace["ticks"].append(time.monotonic())
+        await tick()
+
+    def traced_reconcile(*a, **kw):
+        trace["reconciles"].append(time.monotonic())
+        return reconcile(*a, **kw)
+
+    monkeypatch.setattr(agent, "tick", traced_tick)
+    monkeypatch.setattr(agent, "_reconcile", traced_reconcile)
+    return trace
+
+
+def _not_forgotten(agent, sid: str, closed: float, trace: dict[str, list[float]]) -> str:
+    """What the tick did after the close, for a forget that never came (TD-1229, as TD-1218's `_unmarked`)."""
+    rec = agent.sessions.get(sid)
+    now = time.monotonic()
+
+    def since(ts: list[float]) -> str:
+        after = [round(t - closed, 2) for t in ts if t >= closed]
+        if not after:
+            last = f"last at {ts[-1] - closed:+.2f} s" if ts else "none at all"
+            return f"none since the close ({last})"
+        return f"{len(after)} after the close, at +{after[-5:]} s"
+
+    return (
+        f"not forgotten {now - closed:.1f} s after the close: state {rec and rec.state}, closed_at "
+        f"{rec and rec.closed_at}, ticks begun {since(trace['ticks'])}, reconciles {since(trace['reconciles'])}"
+    )
+
+
 async def test_closed_sessions_are_forgotten_after_keep(agent, tmp_path, monkeypatch):
     monkeypatch.setattr("sessionorc.agent_common.CLOSED_KEEP", timedelta(seconds=0))
+    trace = _tick_trace(agent, monkeypatch)
     async with LocalClient() as c, LocalClient() as sub:
         s = await c.call("create", name="c", dir=str(tmp_path), adapter="shell", argv=["bash", "--norc"])
         await sub.call("subscribe")
+        closed = time.monotonic()
         await c.call("close", id=s["id"])
         assert (await c.call("get", id=s["id"]))["state"] == "closed"
 
         async def gone():
             return all(x["id"] != s["id"] for x in await c.call("list"))
 
-        assert await wait_for(gone)
+        assert await wait_for(gone, timeout=TICK_SLOWEST_WAIT), _not_forgotten(agent, s["id"], closed, trace)
         assert not (paths.sessions_dir() / f"{s['id']}.json").exists()
-        # the tick's forget is announced to subscribers too (TD-009 routes every forget one way)
-        while (ev := json.loads(await asyncio.wait_for(sub._reader.readline(), 5))).get("event") != "gone":
+        # the tick's forget is announced to subscribers too (TD-009 routes every forget one way), by the push after
+        # the tick ends, which a slow pass later in the same tick holds as long
+        while (ev := json.loads(await asyncio.wait_for(sub._reader.readline(), TICK_SLOWEST_WAIT))).get(
+            "event"
+        ) != "gone":
             pass
         assert ev["id"] == s["id"]
 
