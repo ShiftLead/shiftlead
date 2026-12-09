@@ -77,6 +77,23 @@ def test_path_web_and_mcp_rules(tmp_path):
     assert not m("AskUserQuestion", "AskUserQuestion", {})  # a question is never a rule's
 
 
+def test_a_path_rule_resolves_links_before_it_matches(tmp_path):
+    """Design §4.9b (TD-641): a link inside an allowed folder that leads outside it is matched where it
+    leads, so `Edit(src/**)` never covers an edit through it (TD-2845)."""
+    m = rules_mod.matches
+    (tmp_path / "src").mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.py").write_text("")
+    (tmp_path / "src" / "file_link.py").symlink_to(outside / "secret.py")
+    (tmp_path / "src" / "dir_link").symlink_to(outside, target_is_directory=True)
+    for raw in ("src/file_link.py", "src/dir_link/secret.py", str(tmp_path / "src" / "dir_link" / "secret.py")):
+        assert not m("Edit(src/**)", "Edit", {"file_path": raw}, cwd=tmp_path), raw
+    (tmp_path / "src" / "real.py").write_text("")
+    (tmp_path / "src" / "inside_link.py").symlink_to(tmp_path / "src" / "real.py")
+    assert m("Edit(src/**)", "Edit", {"file_path": "src/inside_link.py"}, cwd=tmp_path)
+
+
 def test_a_malformed_rule_is_named():
     assert rules_mod.problem("Bash(pdm run test:*)") is None
     assert rules_mod.problem("Bash") is None
