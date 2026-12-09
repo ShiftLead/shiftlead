@@ -3,7 +3,7 @@
 1. **One view** of every session across hosts and repos with a trustworthy state:
    `working` / `needs-you` (waiting on a prompt, permission, or question) / `limited` (hit a
    usage or token cap, waiting on a reset) / `stalled?` / `idle` / `exited` / `closed` /
-   `unreachable`, plus last-activity age and the pending question or reset time when there is one.
+   `unreachable` / `scheduled` (created with a start time, not started yet), plus last-activity age and the pending question or reset time when there is one.
 2. **Read and drive a session in place**: full conversation in an embedded terminal, type
    prompts, answer menus in the terminal, attach files from the laptop (drag and drop, a picker,
    or a pasted screenshot) — effortless, because it is how briefs and specs reach a session.

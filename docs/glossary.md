@@ -302,7 +302,7 @@ not mix:
   (kill + reap worktree); forget removes the record; resume continues a tool conversation in a
   new session. — *proposed* (design §4.5a).
 - **states** — `working`, `idle`, `needs-you`, `limited`, `stalled?`, `exited`, `closed`,
-  `unreachable` (design §2). — *proposed*.
+  `unreachable`, `scheduled` (design §2). — *proposed*.
 - **killed (an ending)** — of a session: its process was ended by a signal nobody in shiftlead sent (the kernel's OOM
   killer, a stray `kill`), read from tmux's dead pane; the record is `exited` and its ending says *killed*. The
   person is told once per incident, with the sessions whose tmux session vanished (*pane gone*). *Not:* a state, nor a Kill press, which reads
