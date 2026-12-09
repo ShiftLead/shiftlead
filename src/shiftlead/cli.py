@@ -1313,7 +1313,8 @@ def _team_set_number(value: str, what: str) -> int | None:
 
 def _team_set_stages(got: dict[str, Any], given: list[tuple[str, int | None]]) -> dict[str, int | None]:
     """Each `--at-once <stage>` read as its key (§4.7 *`ao team set`*): on a switched team, checked against the flow's
-    stages as `team_show` read them; on any other, sent as its key for the home to refuse. Raises `TeamError` with
+    stages as `team_show` read them, two that read as one key refused; on any other, sent as its key unchecked for the
+    home to refuse. Raises `TeamError` with
     the refusal."""
     out: dict[str, int | None] = {}
     said: dict[str, str] = {}
@@ -1326,7 +1327,7 @@ def _team_set_stages(got: dict[str, Any], given: list[tuple[str, int | None]]) -
         key = flow3.key_of(stage)
         if got.get("switched") and key not in keys and not (n is None and key in gone):
             raise teamstore.TeamError(f"{stage!r} is no stage of {flow.get('name')}: its stages are {', '.join(keys)}")
-        if key in said:
+        if got.get("switched") and key in said:
             raise teamstore.TeamError(f"--at-once {said[key]} and --at-once {stage} name one stage, {key}")
         said[key] = stage
         out[key] = n
@@ -1362,7 +1363,8 @@ def cmd_team_set(args: argparse.Namespace) -> int:
     if args.most is not None:
         params.update({"most": most} if most is not None else {"clear": "most"})
     if args.logins is not None:
-        params["logins"] = [lk.strip() for lk in args.logins.split(",") if lk.strip()]
+        # only a blank value is the empty list (§4.7); each part goes as it is, the home's to refuse
+        params["logins"] = args.logins.split(",") if args.logins.strip() else []
     if args.label is not None:
         params["label"] = args.label
     try:

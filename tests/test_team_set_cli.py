@@ -243,3 +243,17 @@ def test_flow_add_and_on_work_keep_the_plain_refusal(home, capsys, monkeypatch, 
     monkeypatch.setattr(cli.teamstore, "first_shape_off", lambda: True)
     assert cli.main(["team", *verb]) == 1
     assert capsys.readouterr().err.strip() == f"error: {ts.GONE}"
+
+
+@pytest.mark.parametrize("value, sent", [(",", ["", ""]), ("claude-code:max-a,,claude-code:max-b", None)])
+def test_only_a_blank_logins_is_the_empty_list_and_each_part_goes_as_it_is(home, capsys, value, sent):
+    assert cli.main(["team", "set", "ao-grind", "--logins", value]) == 1
+    assert "'' is not a login" in capsys.readouterr().err
+    assert _sets(home)[0]["logins"] == (sent or value.split(","))
+    assert _team()["logins"] == ["claude-code:max-a"] and home.pushed == 0
+
+
+def test_two_at_once_as_one_key_on_a_team_not_switched_is_the_homes_to_answer(home, capsys):
+    assert cli.main(["team", "set", "first", "--at-once", "build=2", "--at-once", "Build=3"]) == 1
+    err = capsys.readouterr().err
+    assert "no switched team 'first'" in err and "name one stage" not in err
