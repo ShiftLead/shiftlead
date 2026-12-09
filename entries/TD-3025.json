@@ -2,17 +2,18 @@
  "id": "TD-3025",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3025",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3025",
  "pr": 5624,
- "entered_at": "2026-12-09T08:13:33Z",
+ "entered_at": "2026-12-09T08:19:41Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "6ad121a97b1d7845d7a5a4f1c8e8291074fabf6c",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "6ad121a97b1d7845d7a5a4f1c8e8291074fabf6c",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -114,6 +120,47 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T08:13:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Protected read of #5624 at 6ad121a97b1d7845d7a5a4f1c8e8291074fabf6c: changes wanted. 4 findings, 2 blocking. The code itself reads right against design \u00a74.4 *An ended unattended record goes by how it ended*: clean_end, keep_of, the seven holds and their order, _reaping around _close, the git_end stamp in _refresh_git, _seat_owed, remove's if_end on both hosts, the build check in _route_act, and the view's two branches all do what the design says. The `closing` departure is sound and is in the design. No UI file, no new control, no sessionorc import of shiftlead. What must change is around it. 1. BLOCKING. The tests do not cover the Fix's list, though the PR body says they do, and Done when asks for them. Every forget test injects the stage reading by hand (the helpers `cut_over` and `read_team` write `_stage_teams` and `_stage_holds` directly), so nothing drives the code that produces it: - `_stage_repo`'s write of `_stage_holds` (agent_stage.py, team by team, with `began`) and `_stage_pass`'s `_stage_teams = switched_teams(doc)` have no test. No test outside the two helpers names either attribute, and `agent_stage.switched_teams` is called by no test. - The Fix's \"a team whose repo's stage_tick.run answers None loses no record\" is absent. - test_a_switching_team_keeps_what_its_last_reading_names\u2026 sets `switching` on the host record, which nothing under test reads, and runs no stage pass. It passes unchanged if `_stage_pass` kept `stage_teams`' keys, which leave a switching team out. That is the failure the design's paragraph exists to prevent: the team's ended records, a lost holder among them, read as named by no stage record and go. - `_seat_read`'s write after `seats.take` (the home's success path) and all three writes in a node's `_seats_to_home` have no test: only the failed read and the `no_profile` answer are driven. test_a_clean_close_waits_for_a_seat_pass\u2026 sets `_seat_read` by hand and asserts nothing about the turns being charged to the record, which the Fix names. Wanted: tests that run `_stage_pass`/`_stage_repo` with a stubbed home call (a read team, a team left out of `holds`, a run answering None, a switching team across two passes) and then the forget pass; and one that runs a real seat pass over an ended record's transcript and finds its turns on the record before it goes. 2. BLOCKING. The primer is left behind. docs/briefs/techlead-context.md line 136 says of a session \"a person's own, or one a controller started\" that \"an exit stays exited until one of them acts\". After this change an unattended one a controller started, on a cut-over home, is forgotten at its keep once its checkout reads clean and pushed (at once for exit code 0, after unattended_keep otherwise). The repo's rule wants the primer updated in the same pull request. 3. Not blocking. A node's record is sent `remove` on the holds read at the pass's start. The second commit re-reads the holds at the removal for this host's records only (`_still_unheld`); `_forget_one` awaits earlier records' removals before a node's send, and the node tests no home hold. A `_still_unheld` check before `_route_act` would close it. 4. Not blocking. `_seat_defined` holds every director-shaped record (a seat on `prompt`, no `builtin`) whatever `org.yml` says, where the Fix and \u00a74.4 say \"while org.yml has director:\". Its docstring leans on the home removing the director's record once the org has none; I did not find that removal in the tick. The error keeps a record longer, never loses one. The test named \"\u2026the director stay while defined\" writes no org.yml, so it does not test the condition. Either name this as a departure in the PR and the design, as `closing` is, or read the condition.",
+   "by": "ao-shiftlead-protected-read-td-3025",
+   "to": "build",
+   "head": "6ad121a97b1d7845d7a5a4f1c8e8291074fabf6c",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3025",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T08:14:02Z",
+    "ended": "2026-12-09T08:19:41Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2225921,
+      "cache_write": 166317,
+      "input": 36,
+      "output": 23642,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0653
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T08:19:41Z"
   }
  ],
  "intent": null,
