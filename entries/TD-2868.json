@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2868",
+ "holder": null,
  "branch": "design-td-2868",
  "pr": 5512,
  "entered_at": "2026-12-09T04:41:47Z",
@@ -16,7 +16,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "b7d4a1bbbe3d4af02adc8582b05446671bc8840b",
+   "head": "531cebfa3f67aed606a2096ebdcddec164479abb",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -978,6 +978,59 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-09T04:41:47Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-fact-check-td-2868",
+   "to": "merge",
+   "head": "531cebfa3f67aed606a2096ebdcddec164479abb",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2868",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.340 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-09T04:43:41Z",
+    "ended": "2026-12-09T04:44:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 139389,
+      "cache_write": 50159,
+      "input": 6,
+      "output": 1045,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2389
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 18774,
+      "cache_read": 1681848,
+      "cache_write": 144074,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1005
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
+   },
+   "at": "2026-12-09T04:44:06Z"
   }
  ],
  "intent": null,
@@ -1038,6 +1091,10 @@
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "531cebfa3f67aed606a2096ebdcddec164479abb",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
