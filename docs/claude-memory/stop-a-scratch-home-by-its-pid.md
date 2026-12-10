@@ -13,7 +13,9 @@ command line too: exit 144, and the helper may survive. It happened twice in one
 
 **How to apply:** first `ps -eo pid,args | grep '[l]ook_home.py --port NNNN'` (the bracket keeps grep
 from matching itself) in one call, then `kill -TERM <pid>` of the python child in the next. look_home
-tears its home down on SIGTERM; check `/tmp/aolook-*` is gone. See [[headless-screenshots-on-kmaster]].
+tears its home down on SIGTERM; check its `aolook-*` home is gone where the script made it:
+`$SHIFTLEAD_SCRATCH/copies/` where that exists, else `$SHIFTLEAD_SCRATCH`, else `/tmp` (`scratch_home`; its
+`look home:` line prints `SHIFTLEAD_HOME=` too). See [[headless-screenshots-on-kmaster]].
 
 Always match on *your own* home or port, never on `look_home.py` alone: every session on kmaster runs
 scratch homes, and on 2026-10-03 a `grep '[l]ook_home.py'` loop stopped another session's home too.
