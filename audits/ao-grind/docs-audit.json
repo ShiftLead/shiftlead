@@ -1,13 +1,8 @@
 {
- "base": "69c818a5c086adaa272cbdac544b37ef06d66e86",
- "ended": {
-  "at": "2026-12-10T10:48:01Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "nothing-found",
-  "reason": "Read the 20 counted PRs (#5164..#5818) from origin/main: ran every doc-bound test (1680 pass; the one failure, test_cli's switched-team list, is this scratch install lacking the home_calls entry point). Checked design vs code for director settings (\u00a75/\u00a74.9b/\u00a74.7 built-vs-designed marks), heap SIGUSR2/trim (\u00a74.4), ao inbox --old, ao director brief, briefs README vs .shiftlead.yml roles, history files, archived Resolved lines of TD-2702..2705 (tests exist). No stale name, path or contradiction found."
- },
- "holder": null,
+ "base": "2dcef0e5453a81105dcf10b46d61981c449390c6",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
  "read_from": "69c818a5c086adaa272cbdac544b37ef06d66e86",
- "started_at": "2026-12-10T10:40:20Z"
+ "started_at": "2026-12-10T14:12:30Z"
 }
