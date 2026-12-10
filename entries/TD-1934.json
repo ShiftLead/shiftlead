@@ -2,17 +2,18 @@
  "id": "TD-1934",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1934",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-1934",
  "pr": 5164,
- "entered_at": "2026-12-10T04:27:21Z",
+ "entered_at": "2026-12-10T04:32:40Z",
  "counts": {
   "build:work-pushed": 5,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "e0d21c9407ffe24f106d2dca8133104578dd2d76",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e0d21c9407ffe24f106d2dca8133104578dd2d76",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -524,6 +530,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T04:27:21Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at e0d21c940. 2 findings, 1 blocking. Read: the whole diff, the four screenshots (each matches its UI check line), tests/test_director_work.py (37 pass in a clone at the head), cadence/precheck green. The fix for the review at ce5da03a1 holds for the three closes it names. 1. BLOCKING, reproduced. The director seat's open questions still die, a day after its last close. Each host's reconcile forgets every closed record CLOSED_KEEP (a day) after its close, reading no hold (agent_tick.py _reconcile; design 4.4 \"A closed record's holds end at a day\": \"a held or closed built-in seat's or director's record goes a day after its close\"). _forget calls _asker_gone(how=\"forgotten\"), which this PR keeps as a gone asker for the director seat. Probe in a clone at the head: director with work on sends a gap ask and an ask about shiftlead#TD-1; rpc_close(closer={by: tick, why: seat}) leaves both open (_forget_hold answers \"seat\"); closed_at set a day and a minute back, then _reconcile: the record is gone and both asks are open=False, closed_reason=asker_gone, orphaned=None. So a question the person does not answer within a day of the seat's last fill is lost: always with director.work off, where only a prompt fills the seat (4.9b \"every other item already sent stays, an open File this? among them, and its answer is still carried out\"), and with work on over any quiet day, since watch fills only on a change. The record's outbox goes with it, so the thirty-day gap asks that \"already asked\" and \"ao inbox --sent\" read are lost too (4.9b \"the seat keeps each of its asks about a gap key in its outbox those thirty days\"). The new text in 4.9b and 4.10 says only a forget with \"the director taken out of org.yml\" is a gone asker; 4.4 says the opposite on both counts (the record goes after a day; a director taken out of the org keeps its ended record). test_a_forgotten_seats_gap_ask calls _asker_gone by hand and never asks when a forget happens. Fix: make the reconcile's day no gone asker for the director seat while its seat stands (keep its open asks, its debt and its gap asks across the fresh record, or keep the record), say in 4.9b, 4.10 and 4.4 which forget is one, and test a close, a day, the reconcile, then the person's answer reaching the next fill. 2. Not blocking. docs/glossary.md line 86 still reads \"holding `work` (designed, TD-1910; not built)\"; the entry's Log (2026-12-04, TD-2644) names the glossary among the marks this PR takes off, and 4.8 now says the grant exists.",
+   "by": "ao-shiftlead-protected-read-td-1934",
+   "to": "build",
+   "head": "e0d21c9407ffe24f106d2dca8133104578dd2d76",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1934",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T04:28:11Z",
+    "ended": "2026-12-10T04:32:40Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3681549,
+      "cache_write": 197794,
+      "input": 46,
+      "output": 19231,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.8383
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T04:32:40Z"
   }
  ],
  "intent": null,
