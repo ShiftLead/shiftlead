@@ -479,3 +479,18 @@ def test_a_login_of_a_tool_that_writes_into_its_home_keeps_its_folder(tmp_path, 
     assert profiles._default_home("grok", home) is False
     monkeypatch.setattr(adapters, "get", lambda _name: SimpleNamespace(default_home=lambda _env: home))
     assert profiles._default_home("claude-code", home) is True
+
+
+@pytest.mark.parametrize("key", ["extra_args", "unattended_args"])
+@pytest.mark.parametrize("value", ["--verbose", "5", "{a: b}", "[--x, 5]"])
+def test_an_argument_list_that_is_not_a_list_of_strings_fails_the_load_naming_profile_and_key(tmp_path, key, value):
+    """TD-2718, design §4.2a: a string where a list belongs was split into its characters, each passed to the tool."""
+    with pytest.raises(ValueError, match=rf"profiles\.yml: grind\.{key} is a list of arguments, not "):
+        _load(tmp_path, f"profiles:\n  grind:\n    {key}: {value}\n")
+
+
+@pytest.mark.parametrize("key", ["extra_args", "unattended_args"])
+def test_an_absent_or_empty_argument_list_is_none(tmp_path, key):
+    for value in ("", "[]"):
+        got = _load(tmp_path, f"profiles:\n  grind:\n    {key}: {value}\n")["grind"]
+        assert getattr(got, key) == []
