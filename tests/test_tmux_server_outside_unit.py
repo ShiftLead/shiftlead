@@ -435,3 +435,36 @@ async def test_an_agent_started_with_the_unit_installed_and_down_serves_and_refu
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await task
         kill_private_server(tmux)
+
+
+# TD-2848: a team's start is held only where a record it would replay here makes a pane (design §4.1, §6 *Schedule*).
+# An unattended seat is written held, with none: a team whose only records here are seats starts under a refusal.
+
+
+async def test_a_team_whose_records_here_are_unattended_seats_alone_starts_under_a_refusal(agent, monkeypatch):
+    import json
+
+    import test_schedule as ts
+
+    from sessionorc import paths
+
+    seats = [ts._rec(f"{r}-ao", seat={"trigger": "asks"}, out_of_work=None, lane=[]) for r in ("techlead", "reader")]
+    far = ts._rec("grinder-ao-1")  # a wound-down team needs a declared member: it runs on a linked node
+    replays = await ts._setup(agent, monkeypatch, *seats, far)
+    far.host = "far"
+    (paths.launch_dir() / f"{agent._address(far)}.json").write_text(json.dumps({"name": far.id}), encoding="utf-8")
+    agent._link_muxes["far"] = object()
+    _refusing(agent, monkeypatch, [REFUSED])
+    here = ts._rec("grinder-ao-2")
+    here.host = agent.host
+    assert await agent._team_refused([*seats, here]) == REFUSED, "a record here that makes a pane is refused"
+    now = datetime.now(UTC)
+    past = now - timedelta(minutes=2)
+    ts._reading(agent, past + timedelta(days=7))
+    agent._host_rec.setdefault("teams", {})["g"] = {
+        "schedule_next": {"profile": "grind", "window": "week", "at": ts._iso(past)}
+    }
+    await agent._schedules(now)
+    got = {c[0]: c[3].get("held") for c in replays.calls}
+    assert got == {"techlead-ao": True, "reader-ao": True, "grinder-ao-1": False}, "a held seat held the start"
+    assert ts._rec_of(agent)["schedule_fired"] == ts._iso(past)
