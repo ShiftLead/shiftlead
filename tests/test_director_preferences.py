@@ -323,6 +323,9 @@ def test_the_level_is_the_org_s_and_a_repo_s_override_wins_for_its_questions():
         "work": "off",
         "watch": "1h",
         "delegate": [],
+        "merge_paths": "docs",
+        "review": "none",
+        "digest_at": "08:00",
         "repos": {},
     }
     # a hand edit that is no level is read as absent
@@ -334,7 +337,10 @@ def test_the_level_is_the_org_s_and_a_repo_s_override_wins_for_its_questions():
     "value,ok",
     [({"level": "liberal"}, True), ({"groom": "off"}, True), ({"groom": "36h"}, True), ({"level": "bold"}, False),
      ({"groom": "weekly"}, False), ({"watch": "1h"}, True), ({"work": "on"}, True),
-     ({"delegate": ["direct"]}, True), ({"delegate": ["decide"]}, False), ({"review": "each"}, False)],
+     ({"delegate": ["merge"]}, True), ({"delegate": ["direct"]}, True), ({"delegate": ["decide"]}, False),
+     ({"merge_paths": "docs"}, True),
+     ({"merge_paths": ["docs/notes/**"]}, True), ({"merge_paths": []}, False), ({"review": "each"}, True),
+     ({"review": "weekly"}, False), ({"digest_at": "07:30"}, True), ({"digest_at": "25:00"}, False)],
 )  # fmt: skip
 def test_parse_director_takes_a_level_and_a_duration_or_off(value, ok):
     if ok:
@@ -376,6 +382,9 @@ async def test_set_settings_writes_the_level_per_org_and_per_repo_and_refuses_a_
             "work": "off",
             "watch": "1h",
             "delegate": [],
+            "merge_paths": "docs",
+            "review": "none",
+            "digest_at": "08:00",
             "repos": {"alpha": "liberal"},
         }
         doc = settings_mod.load()
@@ -390,6 +399,9 @@ async def test_set_settings_writes_the_level_per_org_and_per_repo_and_refuses_a_
             "work": "off",
             "watch": "1h",
             "delegate": [],
+            "merge_paths": "docs",
+            "review": "none",
+            "digest_at": "08:00",
             "repos": {},
         }
         async with LocalClient(caller="ao-x") as session:
@@ -796,6 +808,9 @@ def test_the_director_card_is_drawn_and_its_save_writes_both_keys(client, subpro
             "work": "off",
             "watch": "1h",
             "delegate": [],
+            "merge_paths": "docs",
+            "review": "none",
+            "digest_at": "08:00",
             "repos": {"alpha": "conservative"},
         }
         bad = client.post("/api/settings/director", json={"level": "bold", "groom": "", "repos": {}})
@@ -810,6 +825,9 @@ def test_the_director_card_is_drawn_and_its_save_writes_both_keys(client, subpro
             "work": "off",
             "watch": "1h",
             "delegate": [],
+            "merge_paths": "docs",
+            "review": "none",
+            "digest_at": "08:00",
             "repos": {},
         }
     finally:

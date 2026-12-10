@@ -25,6 +25,9 @@ SHOWS = ("fyi", "watch", "recommend", "done")
 SHOWS_HOME = ("act", "digest")
 # an `fyi` note closes this long after it was sent, its refs open or not (§4.9b *What closes them*)
 FYI_DAYS = 7
+# an act record closes this long after the host agent wrote it, or at its Dismiss or Seen (§4.9b *What closes them*,
+# TD-1936)
+ACT_DAYS = 7
 # a gap the director asked about is not asked again for this long, its ask kept in the seat's outbox as long (§4.9b
 # *A gap*, §4.7 *already asked*)
 ASKED_FOR = timedelta(days=30)

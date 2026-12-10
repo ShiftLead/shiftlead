@@ -347,6 +347,8 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 /* §4.5a **subject** (§4.10 *A subject on every entry*, TD-566): the row's first text line, bold, one line
    clipped with an ellipsis — the whole on hover — and the first paragraph under it */
 .inboxpage .mailrow .subj { font-size: var(--t-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* the director's digest (§4.5a *Inbox row: the director's digest*, TD-1936): each act it lists, one line */
+.mailrow .digest-acts { margin: 4px 0 2px 1.25em; padding: 0; }
 .inboxpage:not(.msgpage) .mailrow[data-page] > .subj { cursor: pointer; }
 /* the message page: the subject is its heading, so the entry's own row does not say it twice */
 .msgpage .msgsubj { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

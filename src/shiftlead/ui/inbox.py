@@ -66,7 +66,9 @@ from .queue import (
     asker_repos,
     beside_td,
     design_link,
+    digest_acts,
     director_joins,
+    director_needs,
     director_senders,
     item_home,
     mark_director,
@@ -3209,6 +3211,9 @@ def inbox_sections(
             out["snoozed"].append(e)
         elif _entry_open(e) and (e.get("kind") in PERSON_ASK_KINDS or e.get("paused_at") or _orphan_held(e)):
             out["needs"].append(e)
+        elif director_needs(e) and not e.get("closed_reason"):
+            # the director's digest, and an act record under `review: each`: *Needs you*, counted (§4.9b, TD-1936)
+            out["needs"].append(e)
         elif _entry_open(e) and e.get("kind") == "steer":
             out["steering"].append(e)
         elif outcome and outcome.get("state") == "blocked":
@@ -3285,6 +3290,8 @@ def inbox_sections(
         ]
     # the director's recommendation under its question, and a note about a board line on that line's card (TD-1934)
     director_joins(out)
+    # each act a digest lists, linked to its card, else to its PR (§4.9b *How the person sees the acts*, TD-1936)
+    digest_acts(out)
     # the rows the Director filter picks, and whether any open director mail stands (§4.9b, TD-1935)
     director_open = mark_director(out, director_senders(fleet))
     # a stuck row and its actor's own pending or stopped holder's row: one counted item for one cause (TD-1497)

@@ -110,9 +110,9 @@ def test_the_director_cards_delegate_and_brief_me():
     )  # fmt: skip
     assert "`ao director brief`" in row and "drawn only while **work** is on" in row
     card = director_card(True, {"level": "conservative", "work": "on", "delegate": ["merge", "direct"]}, [])
-    assert (card["direct"], card["delegate_kept"]) == (True, ["merge"])
+    assert (card["direct"], card["merge"]) == (True, True)
     off = director_card(True, {"level": "conservative"}, [])
-    assert (off["work"], off["direct"], off["delegate_kept"]) == (False, False, [])
+    assert (off["work"], off["direct"], off["merge"]) == (False, False, False)
 
 
 def test_the_settings_template_draws_brief_me_only_while_work_is_on():

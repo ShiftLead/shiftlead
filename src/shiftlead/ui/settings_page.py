@@ -1082,6 +1082,21 @@ def sweep_card(
     }
 
 
+# the Director card's **review** picks, each with what the person sees (§4.9b *How the person sees the acts*, TD-1936)
+REVIEW_MEANS = {
+    "none": "each act under Read on its card",
+    "digest": "also once a day, a digest in your Inbox",
+    "each": "every act needs your Seen",
+}
+
+
+def _paths_text(v: Any) -> str:
+    """`director.merge_paths` as the card's field holds it: empty for `docs`, else the globs space-separated."""
+    if v in (None, settings_mod.MERGE_PATHS_DOCS) or not isinstance(v, list):
+        return ""
+    return " ".join(str(g) for g in v)
+
+
 def director_card(
     defined: bool, reading: Any, checkouts: list[str], names: Mapping[str, str] | None = None
 ) -> dict[str, Any]:
@@ -1089,7 +1104,9 @@ def director_card(
     TD-662), drawn only where `org.yml` defines `director:` (`defined`): the org's **level** (each of the three with
     its one-line meaning), each registered repo's pick (*as the org* or a level), **groom every** (`7d` when empty), the
     **work** toggle and **watch every** (`1h` when empty; §4.9b *The director works for the person*, TD-1934), the
-    **delegate** tick *direct* and **Brief me** while work is on (§4.9b *Acting by delegation*, *Brief me*, TD-1938),
+    **delegate** ticks *merge*, with its **merge paths** (*docs* when empty), and *direct*, **review** with the digest's
+    time, and **Brief me** while work is on (§4.9b *Acting by delegation*, *How the person sees the acts*, *Brief me*,
+    TD-1936, TD-1938),
     and under them, display only, the layers in the order the director reads them (`prefs.listing`), each with its
     file. Each repo is named as the repo readings name it (`names`, `{name: root}`, `queue.repo_roots`'), else by its
     directory's last component — the name its override is kept under and the director's reads look it up by (TD-1509).
@@ -1112,9 +1129,15 @@ def director_card(
         "work": d.get("work") == "on",
         "watch": "" if d.get("watch") in (None, settings_mod.WATCH_EVERY) else str(d["watch"]),
         "watch_default": settings_mod.WATCH_EVERY,
-        # delegate (§4.9b *Acting by delegation*): the *direct* tick (TD-1938), the rest kept as the file has it
-        "direct": "direct" in list(d.get("delegate") or []),
-        "delegate_kept": [x for x in list(d.get("delegate") or []) if x != "direct"],
+        # acting for you (§4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936, TD-1938): the merge
+        # tick and its paths (empty: docs), the direct tick, and how the acts are shown
+        "merge": "merge" in (d.get("delegate") or ()),
+        "direct": "direct" in (d.get("delegate") or ()),
+        "merge_paths": _paths_text(d.get("merge_paths")),
+        "review": str(d.get("review") or settings_mod.REVIEWS[0]),
+        "reviews": [{"name": n, "means": REVIEW_MEANS[n]} for n in settings_mod.REVIEWS],
+        "digest_at": "" if d.get("digest_at") in (None, settings_mod.DIGEST_AT) else str(d["digest_at"]),
+        "digest_default": settings_mod.DIGEST_AT,
         "repos": [{"name": n, "level": str(over.get(n) or "")} for n in named],
         "layers": [layer.as_dict() for layer in prefs.listing(checkouts)],
     }

@@ -307,11 +307,22 @@
       <label class="setrow setdirwatch"{% if not director.work %} hidden{% endif %}><span class="setlabel">watch every</span>
         <input class="input setin" name="director_watch" value="{{ director.watch }}" placeholder="{{ director.watch_default }}" autocomplete="off" spellcheck="false">
         <span class="note">a duration · {{ director.watch_default }} when empty; read only when something it watches changed</span></label>
-      {#- delegate (§4.5a, §4.9b *Acting by delegation*): *direct* (TD-1938) shows with work ticked; *merge* is TD-1936's,
-          a hand-written one kept as it is -#}
+      {#- delegate (§4.5a, §4.9b *Acting by delegation*, TD-1936, TD-1938): the ticks show with work ticked, and with
+          *merge* its paths; review, and with digest its time -#}
       <div class="setrow setdirdelegate"{% if not director.work %} hidden{% endif %}><span class="setlabel">delegate</span>
-        <label class="row gap"><input type="checkbox" name="director_direct"{% if director.direct %} checked{% endif %}> <span><b>direct</b> <span class="note">— mails your seats about work you answered</span></span></label>
-        <input type="hidden" name="director_delegate_kept" value="{{ director.delegate_kept | join(',') }}"></div>
+        <span class="col" style="gap: 6px; grid-column: 2 / -1"><label class="row gap"><input type="checkbox" class="setdirmerge" name="director_merge"{% if director.merge %} checked{% endif %}> <span><b>merge</b> <span class="note">— merges in your merge line what waits on your merge</span></span></label>
+        <label class="row gap"><input type="checkbox" name="director_direct"{% if director.direct %} checked{% endif %}> <span><b>direct</b> <span class="note">— mails your seats about work you answered</span></span></label></span></div>
+      <label class="setrow setdirpaths"{% if not (director.work and director.merge) %} hidden{% endif %}><span class="setlabel">merge paths</span>
+        <input class="input setin" name="director_merge_paths" value="{{ director.merge_paths }}" placeholder="docs" autocomplete="off" spellcheck="false">
+        <span class="note">docs when empty: each repo's docs globs less its design and its index, briefs, decisions and held: paths · or globs, space-separated, less held:</span></label>
+      <label class="setrow"><span class="setlabel">review</span>
+        <select class="input setin setdirreview" name="director_review">
+          {% for r in director.reviews %}<option value="{{ r.name }}"{% if r.name == director.review %} selected{% endif %}>{{ r.name }} — {{ r.means }}</option>{% endfor %}
+        </select>
+        <span class="note">how you see what the director did for you</span></label>
+      <label class="setrow setdirdigest"{% if director.review != 'digest' %} hidden{% endif %}><span class="setlabel">digest at</span>
+        <input class="input setin" name="director_digest_at" value="{{ director.digest_at }}" placeholder="{{ director.digest_default }}" autocomplete="off" spellcheck="false">
+        <span class="note">a local time · {{ director.digest_default }} when empty</span></label>
       {#- Brief me (§4.5a, §4.9b *Brief me*, TD-1938): drawn only while work is on, as saved -#}
       {% if director.work %}
       <div class="setrow setdirbriefrow"><span class="setlabel">talk</span>
@@ -324,7 +335,7 @@
         <span class="note mono">{% if l.path %}{{ l.path }}{% if not l.exists %} · none{% endif %}{% if l.note %} · {{ l.note }}{% endif %}{% else %}{{ l.note }}{% endif %}</span>
         {%- if l.path %}{% set ed = editor_file_link(l.path, folder=(l.who != "yours")) %}{% if ed %} {{ file_link(ed, "Open file" if l.exists else ("create it" if l.who == "yours" else "Open file"), "open " ~ l.path ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}</div>
       {% endfor %}
-      {{ saverow("level, groom every, work, watch every and delegate write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
+      {{ saverow("level, groom every, work, watch every, delegate, merge paths, review and digest at write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
     </form>
   </section>
   {% endif %}

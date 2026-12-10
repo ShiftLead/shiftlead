@@ -798,6 +798,34 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <button class="btn sm ghost" data-act="board_add" data-id="person" data-msg="{{ e.id }}" data-board="{{ e.board_default or '' }}" data-text="{{ e.text or '' }}" title="one line on a board, with a Due date — landed on origin — and this entry dismissed">Put on the board</button>
 {%- endmacro %}
 
+{#- the director's acts (§4.9b *How the person sees the acts*, TD-1936): an act record (`shows: act`) under **Read**
+    with the row's own Dismiss, or under `director.review: each` under *Needs you* with **Seen** (§4.5a *Queue card: the
+    director's act record*); the digest (`shows: digest`) in the Inbox under *Needs you*, each act it lists linked to
+    its card, else its PR, with **Dismiss all**, which dismisses it and every act it lists (§4.5a *Inbox row: the
+    director's digest*) -#}
+{% macro director_act(e, section) -%}
+{{ head(e) }}
+{%- if e.shows == 'digest' %}
+<div class="director-digest"><div class="subj">{{ (e.text or '').split('\n')[0] }}</div>
+{%- if e.digest_acts %}<ul class="digest-acts">
+{%- for a in e.digest_acts %}<li>{% if a.href %}<a href="{{ a.href }}">{{ a.ref or 'the PR' }}</a>{% else %}{{ a.ref }}{% endif %}: {{ a.text }}</li>{% endfor -%}
+</ul>{% endif %}</div>
+{%- else %}
+{{ body(e) }}
+{%- endif %}
+<div class="row gap wrap mfoot">
+  <span class="st">{% if e.shows == 'digest' %}what the director did for you since its last digest{% else %}the director acted for you{% endif %}</span>
+  <span class="grow"></span>
+  {%- if e.shows == 'digest' %}
+  <button class="btn sm" data-act="dismiss" data-id="person" data-msg="{{ e.id }}" data-msgs="{{ (e.dismiss_all or [e.id]) | join(' ') }}" title="dismiss this digest and every act it lists">Dismiss all</button>
+  {%- elif e.review == 'each' %}
+  <button class="btn sm" data-act="dismiss" data-id="person" data-msg="{{ e.id }}" title="you have seen what the director did: the record leaves">Seen</button>
+  {%- else %}
+  {{ fyi_dismiss(e) }}
+  {%- endif %}
+</div>
+{%- endmacro %}
+
 {# §4.5a **Inbox row: `note` and the rest of FYI** — the text; **Dismiss** deletes. No Reply here,
    on a `system` note least of all: it reports what happened to your own message, and there is
    nobody to reply to (§4.10). #}
@@ -2070,6 +2098,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
     not offer Pause or Go with it, which the agent would refuse anyway (§4.10). -#}
 {%- call read_line(e, section) %}
 {%- if e.handed_row %}{{ handed(e, section) }}
+{%- elif e.shows in ('act', 'digest') and section != 'snoozed' %}{{ director_act(e, section) }}
 {%- elif section == 'waiting' %}{{ waiting(e, section) }}
 {%- elif section == 'answered' %}{{ answered(e, section) }}
 {#- in *Needs you* an entry that is not open is one of the two §4.10 puts there: a `blocked`
