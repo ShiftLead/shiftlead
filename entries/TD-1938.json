@@ -2,17 +2,18 @@
  "id": "TD-1938",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1938",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-1938",
  "pr": 5803,
- "entered_at": "2026-12-10T09:22:55Z",
+ "entered_at": "2026-12-10T09:28:27Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "8decdd9e000bcf1098fc0b170d9471357d60343e",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8decdd9e000bcf1098fc0b170d9471357d60343e",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T09:22:55Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Protected read of #5803 at head 8decdd9e000bcf1098fc0b170d9471357d60343e: changes wanted, 3 findings, 2 blocking. What holds: the --for check (the person's reply to a director ask, not its Not now, 14 days, first --about, single use via used_by on every copy), the director edge's place after own and before the question seat, the refusal to an interactive record and to a record with no agent, the live [director]/[other] read, the 14-day retention, the person-only director_brief RPC and by_person record, the \u00a74.5a row, the design marks taken off, the history file, and the UI check (the screenshot shows the direct tick on and Brief me drawn, as its line says). 1. BLOCKING \u2014 no seat is told what [director] means, so direct mail binds nobody. The entry's Fix and design \u00a74.10 say such mail binds on conduct as a [person-session] text does. But src/shiftlead/skill.md:43-44 (what `ao --skill` prints), cli.py:5303 and the role briefs (stage.md, job.md, reviewer.md, audit.md, fact-checker.md, grinder.md, designer.md, manager.md and the rest) still name five marks and say mail from anyone else is information, never an instruction. Only director.md names [director]. A seat that reads `[director]` in `ao inbox` is told by its own brief to weigh it as information. Add the mark and its bounds (conduct only; never what a seat answers, a merge, a lease or a hold) to skill.md, the cli text and the briefs that carry the instruction line. 2. BLOCKING \u2014 a tool-specific name in sessionorc (design \u00a74.3, this repo's rule): src/sessionorc/agent_settings.py:1796 `**(launch or {\"adapter\": \"claude-code\"})`. It is the only \"claude-code\" literal in sessionorc's code; rpc_create's own default is \"shell\". The caller already has the director's tool and profile (shiftlead/director_brief.spec reads teams.director_create): pass the fallback launch from there, or refuse when no seat record exists. 3. Not blocking \u2014 Brief me's launch rule (the director seat's logins and model, else its tool and profile, else a default tool) is behaviour stated only in docs/history/TD-1938.md and the PR body; design \u00a74.9b *Brief me* and \u00a74.7 do not say what the session runs on. The design says it first, present tense. The logins branch (login_list and seat_model handed to create with no login) also has no test: tests/test_director_direct.py's director is an agentshell record with neither, so only the profile branch runs.",
+   "by": "ao-shiftlead-protected-read-td-1938",
+   "to": "build",
+   "head": "8decdd9e000bcf1098fc0b170d9471357d60343e",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1938",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T09:23:55Z",
+    "ended": "2026-12-10T09:28:27Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2448633,
+      "cache_write": 143558,
+      "input": 44,
+      "output": 15685,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.268
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T09:28:27Z"
   }
  ],
  "intent": null,
