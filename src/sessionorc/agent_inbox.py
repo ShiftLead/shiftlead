@@ -680,7 +680,9 @@ class InboxMixin:
         try:
             await self._question_seat(repo=name, entry=True)
             seated = True
-        except RpcError:
+        except RpcError as e:
+            if not e.data.get("no_seat"):
+                raise  # a repo two teams serve, or a team with two seats left: refused, never a board line
             seated = False  # no question seat: an `act` line on the repo's board, as §4.9b says
         to: str | None = None
         key: str | None = None

@@ -5167,13 +5167,21 @@ def cmd_td_add(args: argparse.Namespace) -> int:
     it files the gap of its own *File this?* ask the person answered *File it*, in the gap key's repo and the ask's
     own words, and takes no words, `--repo`, `--type`, `--priority` or `--team`; the host agent checks the rest."""
     if args.approved is not None:
-        extra = [f for f, given in (("words", args.words), ("--repo", args.repo), ("--team", args.team)) if given]
+        given = (
+            ("words", args.words),
+            ("--repo", args.repo),
+            ("--type", args.type),
+            ("--priority", args.priority),
+            ("--team", args.team),
+        )
+        extra = [f for f, there in given if there]
         if extra:
             raise AgentError(
                 f"--approved files the ask's own words in its gap key's repo: drop {', '.join(extra)} (design §4.7)"
             )
         got = call_sync("entry_approved", ask=args.approved)
         return emit(args, got, lambda: _approved_prose(got))
+    args.type, args.priority = args.type or "debt", args.priority or "medium"  # unset, so --approved can refuse them
     session = (sid := os.environ.get("SHIFTLEAD_SESSION")) and not mailmod.person_shell(
         Session.from_dict(call_sync("get", id=sid))
     )
@@ -7719,10 +7727,8 @@ def build_parser() -> argparse.ArgumentParser:
     q = dsub.add_parser("add", help="the words go to the repo's techlead seat as an ask it owes an outcome on")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
     q.add_argument("--repo", help="a registered repo's name (default: the one this directory is in)")
-    q.add_argument("--type", choices=orgmod.ENTRY_TYPES, default="debt", help="the ledger's Type (default: debt)")
-    q.add_argument(
-        "--priority", choices=orgmod.ENTRY_PRIORITIES, default="medium", help="the ledger's Priority (default: medium)"
-    )
+    q.add_argument("--type", choices=orgmod.ENTRY_TYPES, help="the ledger's Type (default: debt)")
+    q.add_argument("--priority", choices=orgmod.ENTRY_PRIORITIES, help="the ledger's Priority (default: medium)")
     q.add_argument(
         "--team", help="the team whose techlead seat drafts it, carried as the entry's Team (default: the first)"
     )

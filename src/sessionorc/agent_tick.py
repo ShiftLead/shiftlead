@@ -5046,8 +5046,6 @@ class TickMixin:
         # `since` is the watch fill the cause is read after, so a cause raised after a fill never matches the entry
         # `seat_filled` keeps for that fill, which would block it until the next (review of #5164)
         cause: dict[str, Any] = {"by": "watch", "seen": digest, "since": seen.get("at")}
-        if filing := self._filing_answers(s):
-            cause["filing"] = filing  # named on the fill's line, as a filing fill's are (TD-1937)
         if not seen.get("at"):
             return cause
         last = _parse(str(seen["at"]))

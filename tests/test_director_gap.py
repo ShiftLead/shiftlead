@@ -130,7 +130,10 @@ async def test_a_file_it_is_filed_once_handed_at_the_fill_the_answer_makes_due(
         await person.call("msg", kind="reply", reply_to=gap, text="File it", answer=0)
         rec = agent.sessions[d]
         cause = agent._watch_cause(rec, list(agent._graph().values()), datetime.now(UTC))
-        assert cause is not None and cause["by"] == "watch" and cause["filing"] == [gap]
+        assert cause is not None and cause["by"] == "watch"
+        # off, a fill that files and does nothing else; on, a full watch fill whose brief files it (§6 rule 3)
+        assert cause.get("filing") == ([gap] if work_after == "off" else None)
+        assert agent._filing_answers(agent.sessions[d]) == [gap]
         rec.seat_due = {**cause, "at": now_iso()}
         await agent._fill(rec, datetime.now(UTC), list(agent._graph().values()))
         assert agent.sessions[d].state not in ("closed", "exited"), "filled for the filing"
@@ -218,6 +221,28 @@ async def test_with_no_question_seat_it_is_an_act_line_on_the_repos_board(agent,
         await person.call("kill", id=d)
 
 
+async def test_a_seat_lookup_refused_otherwise_is_no_board_line(agent, tmp_path, live, monkeypatch):
+    """Only *has no question seat* reads as no seat: a repo two teams serve refuses the filing, and no `act` line is
+    written though the repo has question seats (review of #5801)."""
+    await park_ticks(agent)
+    monkeypatch.setattr(board_mod, "add", lambda *a, **kw: pytest.fail("no board line"))
+
+    async def two_teams(*a, **kw):
+        raise RpcError("shiftlead is served by a, b: name one with --team <team> (design §4.10)")
+
+    async with LocalClient() as person:
+        d, _none, _repo = await _org(agent, person, tmp_path, seat=False)
+        _work(True)
+        await agent._director_work_pass(agent.sessions[d])
+        gap = await _ask(agent, d)
+        await person.call("msg", kind="reply", reply_to=gap, text="File it", answer=0)
+        monkeypatch.setattr(agent, "_question_seat", two_teams)
+        with pytest.raises(RpcError, match="served by a, b"):
+            await agent.rpc_entry_approved(ask=gap, caller=d)
+        assert not next(e for e in agent.person_inbox if e.id == gap).filed, "not filed: it can be used again"
+        await person.call("kill", id=d)
+
+
 def test_an_act_line_is_written_with_its_kind():
     got = board_mod.item_file("File the docs check.", "2026-12-10", "2026-12-10", "director", "kmaster", None, "act")
     assert "**Kind:** act" in got
@@ -242,6 +267,10 @@ def test_ao_td_add_approved_sends_the_ask_alone(monkeypatch, capsys):
     args = cli.build_parser().parse_args(["td", "add", "--approved", "m-a", "--repo", "x", "more words"])
     with pytest.raises(AgentError, match="drop words, --repo"):
         cli.cmd_td_add(args)
+    for flag, value in (("--type", "feature"), ("--priority", "high")):
+        args = cli.build_parser().parse_args(["td", "add", "--approved", "m-a", flag, value])
+        with pytest.raises(AgentError, match=f"drop {flag}"):
+            cli.cmd_td_add(args)
 
 
 def test_the_brief_carries_the_fact_check_the_cap_and_the_home_host_rule():
