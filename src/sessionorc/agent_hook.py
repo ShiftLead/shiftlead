@@ -113,7 +113,12 @@ class HookMixin:
             self._sure_end[session] = time.monotonic()  # a decision: the notice that follows is its (§4.2)
             await self._push_changes()
             return ruled
-        wait = float(event.get("wait_seconds") or 600)
+        # the event's own wait, 0 included (a zero hold, the hook's own: §4.2a, TD-2721); 600 only where it names none
+        given = event.get("wait_seconds")
+        try:
+            wait = 600.0 if given is None or isinstance(given, bool) else max(0.0, float(given))
+        except (TypeError, ValueError):
+            wait = 600.0
         deadline = (datetime.now(UTC) + timedelta(seconds=wait)).replace(microsecond=0)
         # keyed by its call (design §4.2 *A waiter is keyed by its call*, TD-950): the event's own id where
         # it names one (a stub's; Claude Code's names none), else the oldest open call of its thread with
