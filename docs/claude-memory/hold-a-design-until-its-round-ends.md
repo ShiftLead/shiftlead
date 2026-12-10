@@ -27,11 +27,14 @@ entry is a decision on it*). A session can add that gate to a merged entry too, 
 entry before that PR merges, so file the entry held from the start.
 
 **How to apply:**
-- An entry filed for a design conversation still going on lands with
-  `**Blocked by:** decision (paul) — <the conversation>`. The PR that ends the round drops the line.
+- An entry filed for a design conversation still going on lands with a bare
+  `**Blocked by:** decision (paul)` and an `**Ask:**` naming the conversation, written in one `ledger.py`
+  call (`new … --blocked-by "decision (paul)" --ask <file>`), and a `decide` item on the board whose
+  Context is exactly `TD-n decision (paul)` (`docs/ledger/README.md`). Never text after the gate: the
+  writer refuses it. The PR that ends the round drops the gate and its Ask.
 - A design PR from an interactive round, or its build entries, stays unmerged until the reviews
   (Fable and Sonnet, [[design-review-loop-with-sonnet]]) have converged and Paul says it's ready.
-  Otherwise its builds carry `Blocked by: decision (paul)` until then.
+  Otherwise its builds carry the same bare gate, with their Ask and board item, until then.
 - Before a round starts, search the id in every state ([[a-park-is-a-merged-pr]],
   [[check-open-prs-before-a-design-round]]) and check `ao status` for a claim. A lane may already
   hold it.
