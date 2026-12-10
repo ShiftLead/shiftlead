@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-job-board-f59cda0",
  "branch": "job-board-f59cda0d-archive",
  "pr": 5770,
  "entered_at": "2026-12-10T04:06:57Z",
@@ -15,7 +15,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 5,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
