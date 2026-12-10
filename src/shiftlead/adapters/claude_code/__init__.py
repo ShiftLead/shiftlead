@@ -1212,7 +1212,7 @@ class ClaudeCodeAdapter:
     def spend(self, profile: str, cursors: dict[str, int] | None = None) -> dict:
         """Spend per turn for any profile (design §4.3 *Spend per turn*, TD-151 slice 2; a subscription's
         for the seat ledger alone, TD-830):
-        `{turns, cursors, reason}` — the design's `(turns, cursors)` with the reason beside them. Every
+        `{turns, cursors, reason}`, the design's return shape. Every
         transcript under the profile's config directory is read from its cursor (a byte offset; 0
         for one not in `cursors`) to its last whole line, sessions shiftlead did not start and
         subagents' transcripts included, since both are billed. A cursor past its file's end means

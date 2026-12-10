@@ -145,3 +145,14 @@ def test_the_protocols_members_are_all_in_the_block():
     assert {"explain", "spend", "rule_matches", "cadence_hook_line"} <= members, "the protocol's list was not read"
     missing = sorted(members - set(METHODS) - set(ATTRS))
     assert not missing, f"§4.3's block leaves out the protocol's {missing}"
+
+
+def test_spend_has_one_return_shape_the_adapters_return():
+    """§4.3 *Spend per turn* and its Protocol block both give `spend` the dict the adapters return,
+    `{turns, cursors, reason}`, never a `(turns, cursors)` tuple (TD-2825)."""
+    text = section("4.3")
+    assert "(turns, cursors)" not in text
+    assert "`spend(profile, cursors) -> {turns, cursors, reason}`" in text
+    assert "{turns, cursors, reason}, each turn's four token kinds" in text
+    for cls in (ClaudeCodeAdapter, GeminiAdapter):
+        assert set(cls().spend("nope", {})) == {"turns", "cursors", "reason"}
