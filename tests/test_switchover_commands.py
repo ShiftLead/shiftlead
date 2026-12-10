@@ -584,3 +584,30 @@ def test_switch_over_check_move_and_undo_print_one_json_reply(today, monkeypatch
 
     assert cli.main(["switch-over", "undo", "--json"]) == 1
     assert "no journal" in json.loads(capsys.readouterr().out)["error"]
+
+
+def test_switch_over_check_json_exits_1_exactly_when_it_is_not_ready(today, capsys):
+    """TD-2706, §4.7: `check --json`'s exit is the reply's `ready` — 0 with every blocker one of the day, 1 while one to
+    cure beforehand stands — so a script that reads only the exit code never goes on to move past a blocker."""
+    h, calls = today
+    assert cli.main(["switch-over", "check", "--json"]) == 0, capsys.readouterr().out
+    got = json.loads(capsys.readouterr().out)
+    assert got["ready"] is True and all(b["day"] for b in got["blockers"])
+
+    (h / "switch-over" / "answers.yml").write_text(yaml.safe_dump({"teams": {}}))
+    assert cli.main(["switch-over", "check", "--json"]) == 1
+    got = json.loads(capsys.readouterr().out)
+    assert got["ready"] is False and any(not b["day"] for b in got["blockers"])
+    assert calls == []
+
+
+def test_switch_over_move_rehearse_json_prints_one_reply(today, tmp_path, monkeypatch, capsys):
+    """TD-2706, §4.7: `move --rehearse --json` prints one JSON reply, its lines what the home would hold."""
+    h, calls = today
+    _scratch(tmp_path, monkeypatch)
+    before = _tree(h)
+    assert cli.main(["switch-over", "move", "--rehearse", "--json"]) == 0, capsys.readouterr().err
+    got = json.loads(capsys.readouterr().out)
+    assert got["rehearsed"] is True and isinstance(got["lines"], list)
+    assert "--- logins.yml ---" in got["lines"]
+    assert _tree(h) == before and calls == []
