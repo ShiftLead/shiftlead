@@ -521,6 +521,11 @@ def as_person(caller: Any, records: Mapping[str, Session]) -> bool:
     return person_shell(record) and not personless(record, records)
 
 
+# the person inbox's depth refusal opens with these words (§4.10 *The numbers*): a director send refused by it leaves
+# its watch's digest as it was (§4.9b *Woken by the home*, TD-1934)
+PERSON_FULL_LEAD = "the person inbox holds"
+
+
 def personless_words(caller: Any, records: Mapping[str, Session]) -> str | None:
     """Why a person-only act or the acting gate refuses a caller of the person's shape on a host that carries no
     person (design §4.4a *A node that carries no person*, TD-3015): *<host> carries agents only: no session there

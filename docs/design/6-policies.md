@@ -254,12 +254,12 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      up to it is open in its inbox, and by **`groom`** (*designed, not built*, TD-663: no fill is raised by it yet) once `director.groom` has passed since its last
      groom pass concluded (with none concluded, at once) or at a press of **Groom now**, never while
      its proposal stands, §4.9b *The director answers what is passed
-     up to it*, TD-657; and, with `director.work` on, by **`watch`** (*designed, not built*: TD-1934, its wakes on a *File it* and on a
-     person's session's note among it, its wake on a ready PR TD-1936; `director.work` and `watch_seen` do not exist
-     yet) once `director.watch` has passed since its
+     up to it*, TD-657; and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR *designed, not built*, TD-1936) once `director.watch` has passed since its
      last watch fill's close (`seat_filled.at`, as `swept`'s; with none, at once) and the `repos` or `boards`
      reading or its inbox has changed since (`watch_seen`, a digest over the fields §4.9b names, left as it
-     was by a fill whose send to the person was refused for its depth), at once on the person's answer to one
+     was by a fill whose send to the person was refused for its depth; the cause carries `since`, the
+     `watch_seen.at` it was read after, which `seat_filled` compares as it compares `member`, so a cause that
+     came after a watch fill is never taken for that fill's), at once on the person's answer to one
      of its asks (with `director.work` off, a *File it* alone, keeping `seat_due: {at, by: watch, filing}`,
      for a fill that files it and nothing else, which the turn-off's close does not reach) and on a
      note from a person's session, and, while `merge` is in `director.delegate`, at once when the home reads a PR turn ready with every file it changes in `director.merge_paths`

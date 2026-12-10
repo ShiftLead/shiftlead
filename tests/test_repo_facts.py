@@ -66,6 +66,7 @@ def test_entries_read_the_header_fields_and_the_page_kind():
         "id": "TD-010",
         "title": "a pickable build",
         "priority": "high",
+        "status": "",  # its Status line's first word, which the director's watch digests (TD-1934)
         "owner": "grinder",
         "kind": "build",
         "type": "debt",

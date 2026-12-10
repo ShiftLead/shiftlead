@@ -82,8 +82,8 @@ class ForgetMixin:
             keep_until = end + work_mod.keep_of(s, doc)
             at = keep_until
             closed = _when(s.closed_at) if s.state == "closed" else None
-            if closed is not None:
-                at = min(at, closed + agent_common.CLOSED_KEEP)  # the reconcile's day caps every hold
+            if closed is not None and not (_director(s) and not s.superseded_by):
+                at = min(at, closed + agent_common.CLOSED_KEEP)  # the reconcile's day caps all but the director's
             held = self._forget_hold(address, s, end, doc, graph)
             seen[address] = {"forget_at": _iso(at), "held": held}
             if held is None and now >= keep_until:

@@ -1083,7 +1083,8 @@ def director_card(
 ) -> dict[str, Any]:
     """The **Director** card (§4.5a *Settings page*, §4.9b *A level the person sets*, *Preferences, in layers*;
     TD-662), drawn only where `org.yml` defines `director:` (`defined`): the org's **level** (each of the three with
-    its one-line meaning), each registered repo's pick (*as the org* or a level), **groom every** (`7d` when empty),
+    its one-line meaning), each registered repo's pick (*as the org* or a level), **groom every** (`7d` when empty), the
+    **work** toggle and **watch every** (`1h` when empty; §4.9b *The director works for the person*, TD-1934),
     and under them, display only, the layers in the order the director reads them (`prefs.listing`), each with its
     file. Each repo is named as the repo readings name it (`names`, `{name: root}`, `queue.repo_roots`'), else by its
     directory's last component — the name its override is kept under and the director's reads look it up by (TD-1509).
@@ -1102,6 +1103,10 @@ def director_card(
         "levels": [{"name": n, "means": settings_mod.LEVEL_MEANS[n]} for n in settings_mod.LEVELS],
         "groom": "" if d.get("groom") in (None, settings_mod.GROOM_EVERY) else str(d["groom"]),
         "groom_default": settings_mod.GROOM_EVERY,
+        # working for you (§4.9b *The director works for the person*, TD-1934): the toggle and its interval
+        "work": d.get("work") == "on",
+        "watch": "" if d.get("watch") in (None, settings_mod.WATCH_EVERY) else str(d["watch"]),
+        "watch_default": settings_mod.WATCH_EVERY,
         "repos": [{"name": n, "level": str(over.get(n) or "")} for n in named],
         "layers": [layer.as_dict() for layer in prefs.listing(checkouts)],
     }
