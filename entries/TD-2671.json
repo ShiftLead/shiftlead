@@ -2,17 +2,18 @@
  "id": "TD-2671",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2671",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2671",
  "pr": 5391,
- "entered_at": "2026-12-10T06:26:15Z",
+ "entered_at": "2026-12-10T06:31:21Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "6bbfe53c0df59e0655883cf84607325380ec76dc",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "6bbfe53c0df59e0655883cf84607325380ec76dc",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T06:26:15Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5391 at 6bbfe53c0: ready. 3 findings, none blocking. The design does what TD-2671 asks (\u00a74.9d says what a switched home does with a team on an unserved repo; TD-2936 carries the code, tests and the skill's step 0b and 3), and the first read's findings are answered. 1 (non-blocking). docs/design/4.9d-teams.md *When they run* (about l.569) still says the repo's seats \"run while any of the repo's teams is started, wait only while none is\". The new section holds the sweeper, and the tech lead and prompts seat but for a finishing session, while a team is started and its repo reads unserved, and points at *When they run*, which does not point back. Add the exception there in a clause, as *Who may start a stopped team* got. 2 (non-blocking). The mark's `at` is \"when the reading turned\" (\u00a74.9d; TD-2936 fix 8 \"the instant the reading turned, kept while it stands, as stopped.at is\"), but nothing stores that instant: a repo reading carries no time, agent_tick._turned_unserved keeps nothing and fires only on a served-to-unserved change, so a repo read unserved from the home's first reading after a restart never turned. stopped.at is a stored host-record fact; this has none. Say where it comes from (the first tick that holds the seat, kept from the standing mark), since unanswered.words needs `since` or reads the plain line. 3 (non-blocking). The mark's `lack` is not typed: the first lack (as _turned_unserved's note uses lacks[0]) or all of them joined (as teamrun.unserved's refusal does), where `ao team show --json` is said to be a list. seams.serve's words already begin \"unserved: \" and end with the cure, so *<repo> is unserved: <the lack> \u2014 `ao repo <repo>` says the cure* (the hover, the person's read_when, the take-up sentence) gives the cure twice unless the build trims it; say which in fix 8. Checked and found right at the head: the refusal's words against teamrun.unserved and seams.serve; never unserved on a guess (seams.unserved); every reader of stop_held in src (cards._held_words and stop_held_line, card.html's two titles, mail.read_when, agent_mail._held_words at the home and in node mode, unanswered.read and words, stuck.fillable_seat, stage_read.holder_on, teamrun's keep-mail read) is either worded by fix 8 or reads only that a mark stands; _builtin_hold's finishing-session clause holds the sweeper and lets the tech lead and prompts seat answer as fix 8 says; the three built-in kinds are the ones the section names; may_start gates _first_offer, choose and _offer_again, _audits returns early with no started team, stage_merge.run is the one gate call (stage_pass l.139), and job_readings is already empty for an unserved repo; _schedule_switched and rpc_team_mark read no repo facts today; the skill's step 0b and step 3 hold the sentences fix 9 drops. \u00a74.5a's new clauses carry *designed, not built*, TD-2936; the history file has each section's dated lines and the design has none; the synopsis keeps the README's shape and rule (33 lines, no code) and matches the design; the review record's Reach is far-reaching with its reason, so the merge waits for Paul's Go; the primer says nothing of unserved repos and is left to the build. Docs only; I ran no tests (cadence/precheck is green on this head).",
+   "by": "ao-shiftlead-second-read-td-2671",
+   "to": "fact-check",
+   "head": "6bbfe53c0df59e0655883cf84607325380ec76dc",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2671",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:26:44Z",
+    "ended": "2026-12-10T06:31:21Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1914058,
+      "cache_write": 128713,
+      "input": 36,
+      "output": 16358,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.871
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T06:31:21Z"
   }
  ],
  "intent": null,
