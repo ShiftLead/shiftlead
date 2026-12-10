@@ -5,18 +5,18 @@
  "object": "5750",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-5750",
+ "stage": "review",
+ "holder": null,
  "branch": "lift/TD-2532/look-answers-live",
  "pr": 5750,
- "entered_at": "2026-12-10T04:05:05Z",
+ "entered_at": "2026-12-10T06:16:39Z",
  "counts": {
-  "build:work-pushed": 2,
+  "build:work-pushed": 3,
   "review:ship": 2,
   "protected-read:changes-wanted": 2
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -85,6 +85,15 @@
    "to": "build",
    "head": "1823460737684903c89d143d9b8a327e1855dba7",
    "at": "2026-12-10T04:05:05Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-5750",
+   "to": "review",
+   "head": "2c8b0d6e1f31e347731de5df2e99e55cf7ba243e",
+   "at": "2026-12-10T06:16:39Z"
   }
  ],
  "closed_at": null
