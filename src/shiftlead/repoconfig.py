@@ -353,7 +353,7 @@ def merge_line(check: str, squash: str) -> str:
     return (
         f'm=$(mktemp -d); {check} --pr {pr} --trailers "$m/gate"; {squash} {pr} --gate "$m/gate" --out "$m" '
         f'&& gh pr merge {pr} --squash --match-head-commit "$(cat "$m/sha")" --subject "$(cat "$m/subject")" '
-        f'--body-file "$m/body" {MERGE_FALLBACK}'
+        f'--body-file "$m/body"; r=$?; rm -rf "$m"; (exit $r) {MERGE_FALLBACK}'
     )
 
 
