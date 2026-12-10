@@ -996,7 +996,9 @@ class SettingsMixin:
         """**Start** and **Wind down** of a switched team (§4.9d *Started is a mark the home keeps*, *Start and Wind
         down*; §4.7 `ao team start|stop`, TD-2065): a person's own act, refused before the cut-over and for a team
         that is not switched; a Start is refused too for a repo's second team its ledger's `Fields:` line does not
-        declare, naming the line (§4.9d *New team*, TD-2670; a ledger not read passes). `started` true sets the mark
+        declare, naming the line (§4.9d *New team*, TD-2670; a ledger not read passes), and for a team whose repo the
+        home reads as unserved, naming the lack (§4.9d *A team whose repo is unserved is not started*, TD-2936; a repo
+        not read, or read with no `serve`, passes). `started` true sets the mark
         and deletes `stopped`; false clears it and writes
         `stopped: {at, by: person}`. Neither starts nor ends a session: the stage pass reads the mark. A Start on a
         started team, or a Wind down on one that is not, writes nothing and says so."""
@@ -1011,6 +1013,9 @@ class SettingsMixin:
             raise RpcError(f"no switched team {name!r}")
         if started:  # a repo's second team waits on its ledger's `Fields:` line (§4.9d *New team*, TD-2670)
             repo = str(doc["teams"][name]["repo"]).strip()
+            # a repo the home reads as unserved starts no team (§4.9d, TD-2936); Wind down is never refused
+            if why := seams_mod.unserved_refusal(name, repo, seams_mod.reading_named(self._repos, repo)):  # type: ignore[attr-defined]
+                raise RpcError(why)
             by_repo = teamstore.switched_by_repo(doc)
             if len(by_repo.get(repo) or ()) >= 2:
                 readings = await self.rpc_repos()
@@ -1514,6 +1519,10 @@ class SettingsMixin:
             here=hosts.local_host().name,
             roots=hosts.local_host().repos(),
             node_mark=((self._host_rec.get("teams") or {}).get(name) or {}).get("node_cannot_run"),
+            # the home's reading of the team's repo, by its name: the head's unserved line (§4.9d, TD-2936)
+            unserved=seams_mod.unserved(
+                seams_mod.reading_named(self._repos, str(((doc.get("teams") or {}).get(name) or {}).get("repo") or ""))  # type: ignore[attr-defined]
+            ),
         )
 
     async def rpc_team_node_cannot(

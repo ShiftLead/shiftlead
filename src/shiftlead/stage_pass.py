@@ -205,6 +205,8 @@ def step(
     act = choose(record, s)
     if act is None:
         return Step(f.tid, resting=rests)
+    if act == stage_merge.MERGING and not f.gates:  # an unserved repo's gate is not run: it stays `merging` (TD-2936)
+        return Step(f.tid)
     if act == LAND and tries is not None:
         tries[f.tid] = f.now
     try:
@@ -578,6 +580,7 @@ def repo_facts(
     within_size: bool = False,
     named: Callable[[str], Mapping[str, Any] | None] | None = None,
     limits: stage_size.Limits | None = None,
+    gates: bool = True,
 ) -> RepoFacts | None:
     """`team`'s `RepoFacts` from what the pass read once. `prs` is the repo's pull request reading and `read_one` reads
     one by its number, asked for each open record's pull request the reading lacks; `records` are only for which those
@@ -623,6 +626,7 @@ def repo_facts(
         holds_new=over_line(host_teams, team),
         within_size=within_size,
         limits=limits,
+        gates=gates,
     )
 
 

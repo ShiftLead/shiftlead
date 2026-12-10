@@ -421,7 +421,9 @@ class EntryFacts:
     answer and `session` the holder's record. `may_start` is whether the team may start a session, `within_size`
     whether the offer's stage and the team have room, and `holds_new` whether the team is over a Balance line, so only
     an entry already in a stage is offered (§4.9d *Holds new work*). `flow_text` is `doc`'s own text, as the team's turn
-    chose it, which an offer hashes and never reads again (§4.9c *The flow's content hash*).
+    chose it, which an offer hashes and never reads again (§4.9c *The flow's content hash*). `gates` False: the repo
+    reads unserved, so a `merging` record's gate is not run and the record stays `merging` (§4.9d *A team whose repo is
+    unserved is not started*, TD-2936).
     """
 
     tid: str
@@ -449,6 +451,7 @@ class EntryFacts:
     within_size: bool = False
     holds_new: bool = False
     flow_text: str | None = None
+    gates: bool = True
 
 
 def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | None:

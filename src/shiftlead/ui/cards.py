@@ -263,10 +263,19 @@ def _held_words(s: Mapping[str, Any], fleet: Collection[Mapping[str, Any]]) -> d
     """What the seat card's composer sentence tells `mail.read_when` of a held seat (§4.10 *When it is read*, the
     held row; §6 rule 3 *A stopped team's seats are held*, TD-1564): the view's `stop_held` — `{by, team}`, display
     only — with the team's wound-down reading (`work.wound_down` over its crew's records, a person's own and its seats
-    left out, as the team's card reads it); None where the record carries no `stop_held`, or one naming no team."""
+    left out, as the team's card reads it); None where the record carries no `stop_held`, or one naming no team. A
+    mark `by: unserved` gives `{by, team, unserved: {repo, lack}}` from the mark itself, a team-less one too, with no
+    `wound` read (§4.9d *A team whose repo is unserved is not started*, TD-2936)."""
     mark = s.get("stop_held")
     if not isinstance(mark, Mapping):
         return None
+    if mark.get("by") == "unserved":
+        lack = mark.get("lack")
+        return {
+            "by": "unserved",
+            "team": str(mark.get("team") or ""),
+            "unserved": {"repo": str(mark.get("repo") or ""), "lack": list(lack) if isinstance(lack, list) else []},
+        }
     team = str(mark.get("team") or s.get("team") or "")
     if not team:
         return None  # a mark naming no team has no sentence to give: the seat's own row stands
@@ -288,15 +297,33 @@ def stop_held_line(s: Mapping[str, Any], fleet: Collection[Mapping[str, Any]]) -
     words = _held_words(s, fleet)
     if words is None:
         return ""
-    how = "wound down" if words["wound"] else "stopped"
     try:
         n = int(s.get("asks_waiting") or 0)
     except (TypeError, ValueError):
         n = 0
+    if isinstance(unserved := words.get("unserved"), Mapping):  # its repo reads unserved (§4.9d, TD-2936)
+        held = f"held: {unserved.get('repo')} is unserved"
+        if n < 1:
+            return f"{held} — waits until it is cured"
+        return f"{held} — {n} question{'' if n == 1 else 's'} wait{'s' if n == 1 else ''} until it is cured"
+    how = "wound down" if words["wound"] else "stopped"
     if n < 1:
         return f"held: team {how} — waits for Start"
     by = {"person": " (by you)", "until": " (at its stop time)"}.get(str(words.get("by") or ""), "")
     return f"held: team {how}{by} — {n} question{'' if n == 1 else 's'} wait{'s' if n == 1 else ''} for Start"
+
+
+def stop_held_title(s: Mapping[str, Any], line: str) -> str:
+    """The **held** line's hover (§4.5a card **held** line): for a `by: unserved` mark *<repo> is unserved: <the
+    lack> — `ao repo <repo>` says the cure* (TD-2936), otherwise *<line>: questions to it wait in its mailbox until
+    the team's Start (design §6 rule 3)*; "" with no line."""
+    if not line:
+        return ""
+    mark = s.get("stop_held")
+    if isinstance(mark, Mapping) and mark.get("by") == "unserved":
+        repo = str(mark.get("repo") or "")
+        return f"{mail.unserved_is(repo, mark.get('lack') or [])} — `ao repo {repo}` says the cure"
+    return f"{line}: questions to it wait in its mailbox until the team's Start (design §6 rule 3)"
 
 
 def view(
@@ -675,6 +702,7 @@ def view(
     d["routed_why"] = str(s.get("seat_unable") or "")
     # §4.5a card **held** line (§6 rule 3, TD-1564): a seat its team's stop holds says what waits for its Start
     d["stop_held_line"] = stop_held_line(s, fleet or ())
+    d["stop_held_title"] = stop_held_title(s, d["stop_held_line"])
     d["brief_unsent"] = brief_unsent(s)  # §4.5a **brief not sent** (TD-339): the slot's and Focus's mark
     d["grants_all"] = list(GRANTS)
     # §4.3 *A record with no agent* (TD-665, built by TD-666): what is typed at it is a command line,

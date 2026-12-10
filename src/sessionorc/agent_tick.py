@@ -3200,8 +3200,10 @@ class TickMixin:
         TD-2065), in `_schedule_team`'s once-per-reset bookkeeping: the rule's login while it is in the team's list,
         else the first (`_schedule_login`), and that login's account's reset. Nothing is waited for where the list is
         empty or the login is metered. At the reset the started mark is set on a team that is not started and either
-        has no `stopped` record or was stopped by its stop time; a team the person wound down waits for their Start.
-        Either way the reset counts as fired. Nothing is replayed: the stage pass reads the mark."""
+        has no `stopped` record or was stopped by its stop time; a team the person wound down waits for their Start,
+        and one whose repo the home reads as unserved is left alone, logged with the lack (§4.9d *A team whose repo is
+        unserved is not started*, TD-2936). Either way the reset counts as fired. Nothing is replayed: the stage pass
+        reads the mark."""
         login = self._schedule_login(doc, team, rule)
         if login is None:
             rec.pop("schedule_next", None)  # nothing upcoming; `schedule_fired` stays, a fact
@@ -3212,10 +3214,15 @@ class TickMixin:
             return
         held = {team: rec}  # `rec` is the team's own host record, so its mark is written in it
         stopped = rec.get("stopped")
+        repo = str(((doc.get("teams") or {}).get(team) or {}).get("repo") or "").strip()
+        why = seams_mod.unserved_refusal(team, repo, seams_mod.reading_named(self._repos, repo))
         if teamstore.started(held, team) or (isinstance(stopped, dict) and stopped.get("by") != "until"):
             log.info(
                 "schedule: %s at the reset %s is started or wound down by the person: left alone", team, _iso_of(due)
             )
+            how = "left"
+        elif why:  # a repo the home reads as unserved starts no team (§4.9d, TD-2936)
+            log.info("schedule: %s at the reset %s is left alone: %s", team, _iso_of(due), why)
             how = "left"
         else:
             teamstore.mark_started(held, team, "schedule", now_iso())
@@ -4909,7 +4916,9 @@ class TickMixin:
         mark while it holds, None once it does not — saved and pushed as the seat's other home-owned marks are."""
         if s.stop_held == mark or (not s.stop_held and not mark):
             return
-        if mark:
+        if mark and mark.get("by") == "unserved":
+            log.info("%s: held — %s is unserved; filled once it is cured", s.id, mark.get("repo"))
+        elif mark:
             log.info("%s: held — team %s stopped (%s, %s); filled at its Start", s.id, s.team, mark["by"], mark["at"])
         else:
             log.info("%s: no longer held by its team's stop", s.id)
@@ -5342,15 +5351,38 @@ class TickMixin:
             return r.team in started
         return bool(started & self._repo_teams(str(r.repo or "")))
 
+    def _seat_repo(self, s: Session) -> str:
+        """The name of a built-in seat's repo: a tech lead's its team's `repo` (`settings.yml`'s `teams`), a repo's
+        seat's the home's reading's `name` of its record's checkout, else that path's last part, as `_repo_teams` reads
+        it (§4.9d *A team whose repo is unserved is not started*, TD-2936)."""
+        if s.team:
+            doc = settings_mod.load()
+            held = doc.get("teams") if isinstance(doc, dict) else None
+            entry = held.get(s.team) if isinstance(held, dict) else None
+            if isinstance(entry, dict) and entry.get("repo"):
+                return str(entry["repo"]).strip()
+        root = str(s.repo or "")
+        return str((self._repos.get(root) or {}).get("name") or Path(root).name) if root else ""
+
+    def _seat_reading(self, s: Session) -> dict[str, Any] | None:
+        """The home's reading of a built-in seat's repo, found by the repo's name (`_seat_repo`) and never by the
+        record's checkout path, which on a node is the node's (TD-2936); None where the home holds none."""
+        return seams_mod.reading_named(self._repos, self._seat_repo(s))
+
     def _builtin_hold(self, s: Session, records: list[Session]) -> dict[str, Any] | None:
         """After the cut-over, a built-in seat's hold by §4.9d *When they run* (TD-2065): None where a fill is allowed,
         else its `stop_held` mark, `{at, by, team}` from the last `stopped` of the teams it serves. A tech lead's runs
         while its team is started and on while that team's unattended sessions finish; a repo's seat (the sweeper, the
         prompts seat) while any of the repo's teams is started, the prompts seat also on while a session of one of
-        them finishes. A seat is counted as no team's finishing session."""
+        them finishes. A seat is counted as no team's finishing session. A seat whose repo the home reads as unserved
+        (`_seat_reading`) is held as though none of the repo's teams were started, and where one it serves is started
+        its mark is `{at, by: unserved, team, repo, lack}`, `at` kept while the reading stands (§4.9d *A team whose
+        repo is unserved is not started*, TD-2936)."""
         if s.builtin == "prompts" and any(self._is_director(r) for r in records if r is not s):
             return {"at": "", "by": "director", "team": ""}  # a director added to the org answers instead (§4.9d)
-        if self._builtin_runs(s, self._started_teams()):
+        lack = seams_mod.unserved(self._seat_reading(s))
+        started = self._started_teams()
+        if not lack and self._builtin_runs(s, started):
             return None
         serves = {s.team} if s.team else self._repo_teams(str(s.repo or ""))
         if (s.team or s.builtin == "prompts") and any(
@@ -5363,6 +5395,15 @@ class TickMixin:
             for r in records
         ):
             return None  # a wound-down team's session finishing: its question is still answered
+        if lack and serves & started:  # a started team's seat held by its repo's lack, never said to be stopped
+            was = s.stop_held if isinstance(s.stop_held, dict) and s.stop_held.get("by") == "unserved" else {}
+            return {
+                "at": str(was.get("at") or now_iso()),
+                "by": "unserved",
+                "team": s.team or "",
+                "repo": self._seat_repo(s),
+                "lack": list(lack),
+            }
         marks = self._host_rec.get("teams") if isinstance(self._host_rec.get("teams"), dict) else {}
         recs = [m for t in serves if isinstance(m := marks.get(t), dict)]
         stops = [st for m in recs if isinstance(st := m.get("stopped"), dict)]
@@ -5410,7 +5451,10 @@ class TickMixin:
         `{at, by: tag, ids}`, `ids` the repo's `needs_team` that no `seat_filled` tag entry covers —
         coverage by set, so {A, B} filled, A tagged and C joined is a due for {C} alone — and only on
         the repo's tagging seat. A tag entry of `seat_filled` is kept while any of its ids is in
-        `needs_team`. A repo with no reading yet changes nothing."""
+        `needs_team`. A repo with no reading yet changes nothing; one the home reads as unserved raises none, so no
+        tagging is done for it (§4.9d *A team whose repo is unserved is not started*, TD-2936)."""
+        if seams_mod.unserved(self._seat_reading(s)):
+            return None
         led = (self._repos.get(s.repo or "") or {}).get("ledger") or {}
         if "needs_team" not in led:
             return s.seat_due if (s.seat_due or {}).get("by") == "tag" else None
@@ -5791,14 +5835,18 @@ class TickMixin:
     def _turned_unserved(self, root: str, old: Any, new: dict[str, Any]) -> None:
         """A served repo that turns unserved (§5 *The seams*, TD-1011): the person gets one `system` note
         for each team running there, naming the first lack — the reading before said `ok`, so a repo read
-        unserved from the first is told nothing, and the next turn is told once more."""
+        unserved from the first is told nothing, and the next turn is told once more. A started switched team of the
+        repo (the home's started mark, live sessions or none) is named too, its text ending *starts no work until it
+        is cured* (§4.9d *A team whose repo is unserved is not started*, TD-2936)."""
         was = ((old or {}).get("seams") or {}).get("serve") if isinstance(old, dict) else None
         lacks = seams_mod.unserved(new)
         if not (lacks and isinstance(was, dict) and was.get("ok") is True):
             return
         live = {s.team for s in self._graph().values() if s.team and s.repo == root and s.state not in work_mod.DEAD}
-        for team in sorted(live):
-            text = f"{Path(root).name} is {lacks[0]} — team {team} has no lane until it is cured"
+        started = self._repo_teams(root) & self._started_teams()
+        for team in sorted(live | started):
+            tail = "starts no work" if team in started else "has no lane"
+            text = f"{Path(root).name} is {lacks[0]} — team {team} {tail} until it is cured"
             log.info("%s", text)
             self._system_note(PERSON, text, fold=f"unserved:{Path(root).name}:{team}")
 

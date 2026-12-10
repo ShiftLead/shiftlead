@@ -559,7 +559,7 @@ class RepoFacts:
     team's records were written under, read before its copy is replaced. `held` is `held_read`'s, None where it could
     not be known. `may_start` is whether the team may start a session; `limits` its numbers (§4.9d *Sessions at once*),
     from which the pass works out each entry's `within_size`, and None where the caller gives none, so `within_size`
-    is taken as given.
+    is taken as given. `gates` False: the repo reads unserved, so no `merging` record's gate is run (TD-2936).
     """
 
     root: Path | str
@@ -586,6 +586,7 @@ class RepoFacts:
     holds_new: bool = False
     named: Callable[[str], Mapping[str, Any] | None] | None = None  # another flow's doc by its name, for a switch
     flow_text: str | None = None  # `doc`'s own text (`TeamFlow.text`), which an offer hashes
+    gates: bool = True
 
     @cached_property
     def index(self) -> LedgerIndex:
@@ -666,4 +667,5 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         within_size=repo.within_size,
         holds_new=repo.holds_new,
         flow_text=repo.flow_text,
+        gates=repo.gates,
     )

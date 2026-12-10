@@ -357,8 +357,9 @@ class StageMixin:
         wait for those tasks: a repo whose last task is still running is left out of this pass (TD-2600), so no repo is
         ever in two passes at once and one repo's slow pass delays no other's. What only the home holds is read here,
         on the loop, and handed over as copies: the repo facts of `_refresh_repos`' last reading (a repo not read yet
-        waits for it), the graph, the nodes whose snapshot has arrived, every node's checkouts of the repo and the
-        `host` record's teams, and what the built-in seats' jobs read of it (`job_readings`)."""
+        waits for it; one that reads unserved hands over its lack's words, so its teams start and gate nothing,
+        TD-2936), the graph, the nodes whose snapshot has arrived, every node's checkouts of the repo and the `host`
+        record's teams, and what the built-in seats' jobs read of it (`job_readings`)."""
         began = datetime.now(UTC)  # the forget pass's reading of each team is judged from here (TD-3025)
         try:
             doc = await asyncio.to_thread(settings_mod.read)
@@ -409,7 +410,10 @@ class StageMixin:
                     "kept": kept.setdefault(root, calls.Kept()),
                     **job_readings(reading),
                 }
-                started = frozenset(t for t in teams if teamstore.started(host_teams, t))
+                # an unserved repo's teams start nothing and gate nothing while it reads so (§4.9d, TD-2936)
+                if lack := seams.unserved(reading):
+                    args["unserved"] = lack
+                started = frozenset(t for t in teams if not lack and teamstore.started(host_teams, t))
                 jobs = args.get("orders") is not None and args.get("pr_orders") is not None
                 self.__dict__.setdefault("_stage_covers", {})[name] = roomwait.covers(teams, started, jobs)
                 running[name] = asyncio.create_task(

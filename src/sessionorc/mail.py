@@ -1382,6 +1382,15 @@ def _held_by_subagents(s: Session) -> bool:
     return bool(pends) and all(p.subagent for p in pends) and isinstance(kept, dict) and kept.get("state") == "idle"
 
 
+def unserved_is(repo: Any, lack: Any) -> str:
+    """*<repo> is unserved: <the lack>* (§4.9d *A team whose repo is unserved is not started*, TD-2936): the lack's
+    words as `seams.unserved` gives them, each already led by *unserved:*, joined as a start's refusal joins them; a
+    list of bare words is led by it here."""
+    words = [str(x) for x in (lack if isinstance(lack, list | tuple) else [lack]) if x]
+    text = "; ".join(words)
+    return f"{repo} is {text}" if text.startswith("unserved") else f"{repo} is unserved: {text}"
+
+
 def read_when(
     s: Session | None,
     kind: str,
@@ -1419,7 +1428,8 @@ def read_when(
     the screen*: `agent_common.limit_is_modal` on a record of its own host). `held` is the home's word that the
     record is a seat held by its team's stop (§6 rule 3 *A stopped team's seats are held*, TD-1564): `{by, team,
     wound}` (after the cut-over a built-in seat's §4.9d hold: `repo` set for a repo's seat, `by: director` for a
-    prompts seat a director stands in for, TD-2065), computed by the caller from `work.held_for` over the team's
+    prompts seat a director stands in for, TD-2065; `unserved: {repo, lack}` for a seat held while its repo reads
+    unserved, TD-2936), computed by the caller from `work.held_for` over the team's
     records, never from the stored mark — first
     among the seat-on-call rows, below `unreachable`. `extras` is the send's choice for a scaled seat (§4.9 *Mail to
     a scaled seat*, TD-1547), made by the host agent over the seat's extras' records and whether one can be filled
@@ -1466,6 +1476,11 @@ def read_when(
         if held.get("by") == "director":  # a prompts seat once the org has a director (§4.9d, TD-2065)
             line = "waits in the seat's mailbox: the org's director answers in its place, so the seat is not filled"
             return line + tail
+        if isinstance(unserved := held.get("unserved"), Mapping):  # its repo reads unserved (§4.9d, TD-2936)
+            repo = unserved.get("repo") or ""
+            is_ = unserved_is(repo, unserved.get("lack"))
+            line = f"waits in the seat's mailbox: {is_} — the seat is filled once it is cured"
+            return line + (f" — `ao repo {repo}` says the cure" if person else after) + tail
         if held.get("repo"):  # a repo's built-in seat, held while none of the repo's teams is started (§4.9d)
             line = (
                 "waits in the seat's mailbox: every team of its repo is stopped,"

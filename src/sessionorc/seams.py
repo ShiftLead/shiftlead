@@ -15,7 +15,7 @@ import functools
 import json
 import re
 from collections.abc import Iterable
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from sessionorc import cadence, gitinfo, hosts, reports, sync, workorders
@@ -372,6 +372,27 @@ def unserved(r: Any, but: tuple[str, ...] = ()) -> list[str]:
         return []
     lacks = [x for x in serve.get("lacks") or [] if isinstance(x, dict) and x.get("key") not in but]
     return [str(x.get("words") or x.get("key")) for x in lacks]
+
+
+def reading_named(readings: Any, name: str) -> dict[str, Any] | None:
+    """The home's reading (`readings`, its repo facts by registered checkout) of the checkout named `name` by its
+    path's last part, as the stage pass finds a team's repo; None where none is (TD-2936)."""
+    if not name or not isinstance(readings, dict):
+        return None
+    for root, r in readings.items():
+        if PurePath(str(root)).name == name and isinstance(r, dict):
+            return r
+    return None
+
+
+def unserved_refusal(team: str, name: str, r: Any) -> str | None:
+    """A start's refusal for `team` of the repo `name` whose reading `r` names it unserved, each lack in §5's words,
+    *<team>: <repo> is <lack>; <lack> (design §5 The seams)*: the first shape's (`teamrun.unserved`) and a switched
+    team's Start and schedule (§4.9d *A team whose repo is unserved is not started*, TD-2936) alike. None for a served
+    repo, or one with no reading or no `serve` read: a repo is never unserved on a guess."""
+    if lacks := unserved(r):
+        return f"{team}: {name} is {'; '.join(lacks)} (design §5 The seams)"
+    return None
 
 
 def shimmed(root: Path | str, pinned: bool = False) -> bool | None:

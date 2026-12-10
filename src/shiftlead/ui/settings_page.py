@@ -26,7 +26,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import hosts, identity, paths, teamstore, work, yamltext
+from sessionorc import hosts, identity, paths, seams, teamstore, work, yamltext
 from sessionorc import promote as promote_mod
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
@@ -486,8 +486,9 @@ def new_team_form(
 ) -> dict[str, Any]:
     """What **+ New team**'s form offers (§4.9d *New team*, TD-2063): the registered checkouts, each repo's hosts (the
     home, then the nodes the org lists it on), its teams and the names its ledger declares, which the second-team
-    line keeps first (a deleted name stays declared until a ledger pull request changes it), and the flows with the
-    built-in `build` first."""
+    line keeps first (a deleted name stays declared until a ledger pull request changes it), the lack's words of each
+    repo the home reads as unserved, which the form says once that repo is picked (§4.9d *New team*, TD-2936), and
+    the flows with the built-in `build` first."""
     repos = sorted({str(n) for n in names}, key=str.casefold)
     hosts_of = {r: [here, *sorted(h for h in (org.checkouts.get(r) or {}) if h != here)] for r in repos}
     listed = sorted({str(f) for f in flows}, key=lambda f: (f != "build", f.casefold()))
@@ -496,6 +497,7 @@ def new_team_form(
         "hosts": hosts_of,
         "teams": {r: list(teams.get(r) or ()) for r in repos},
         "declared": {r: declared_names(r, readings) or [] for r in repos},
+        "unserved": {r: lack for r in repos if (lack := seams.unserved(seams.reading_named(dict(readings), r)))},
         "flows": listed,
     }
 
@@ -679,6 +681,8 @@ def switched_team(show: Mapping[str, Any], tools: Mapping[str, Any] | None) -> d
         "running": (show.get("head") or {}).get("word") == "running",
         "cannot_run": show.get("cannot_run"),
         "no_precheck": show.get("no_precheck"),
+        # the home reads the team's repo as unserved: the head's line, and Start drawn disabled (§4.9d, TD-2936)
+        "unserved": "; ".join(str(x) for x in show.get("unserved") or ()),
         "note": show.get("note"),
         "unread": show.get("unread"),
         "builtins": show.get("builtins"),
