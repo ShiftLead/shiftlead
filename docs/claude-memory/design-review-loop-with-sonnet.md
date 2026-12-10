@@ -1,16 +1,18 @@
 ---
 name: design-review-loop-with-sonnet
-description: How many review rounds a design gets is cadence §4.8; when rounds keep finding holes in one mechanism, ask whether it is needed
+description: How many review rounds a design gets is cadence §4.8 outside a flow, the flow's stages under one; when rounds keep finding holes in one mechanism, ask whether it is needed
 metadata:
   type: feedback
 ---
 
 How many rounds a review gets — one for a wording, rounds until the reviewers agree for a mechanism or
-a rule — is cadence §4.8; here a design's Fable and Sonnet rounds both iterate until they agree. Merge
-nothing the round is still changing: [[hold-a-design-until-its-round-ends]]. Asked to review a design,
-deliver the findings first and wait for Paul's go. Once each round returns only a follow-on of the last
-adoption, Fable may close the loop, recording the override in `docs/history/TD-<n>.md` and the entry's Log (`agent-cadence run ledger.py note`)
-(TD-103, 2026-09-22; Paul accepted it).
+a rule — is cadence §4.8. **Under a flow** a design's rounds are passes through its review stages and end only as
+design §4.9c *What ends a design's rounds* says: no session judges them over. **Outside a flow** (a round Paul runs
+in a session he started) the reviewers iterate until they agree, in the order [[alternate-review-rounds]] gives.
+Merge nothing the round is still changing: [[hold-a-design-until-its-round-ends]]. Asked to review a design,
+deliver the findings first and wait for Paul's go. Outside a flow, once each round returns only a follow-on of the
+last adoption, Fable may close the loop, recording the override in `docs/history/TD-<n>.md` and the entry's Log
+(`agent-cadence run ledger.py note`) (TD-103, 2026-09-22; Paul accepted it).
 
 **When rounds keep finding gaps in the same mechanism, ask whether the mechanism is needed** (TD-722
 amendment, #1850, 2026-10-15). Fable rounds 1–3 and Sonnet round 2 each found new lifecycle holes in
