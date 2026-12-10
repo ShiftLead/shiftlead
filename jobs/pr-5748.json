@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5748",
+ "holder": null,
  "branch": "lift/TD-2532/primer-live",
  "pr": 5748,
- "entered_at": "2026-12-10T00:27:54Z",
+ "entered_at": "2026-12-10T00:30:36Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "5a715a3ebde73cd32fe84a3043a2cf1565de56c2",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5a715a3ebde73cd32fe84a3043a2cf1565de56c2",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "5a715a3ebde73cd32fe84a3043a2cf1565de56c2",
    "at": "2026-12-10T00:27:54Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5a715a3ebde73cd32fe84a3043a2cf1565de56c2. The lift's check re-run from the Log line's evidence: docs/ledger/archive/TD-2530.md holds a Resolved section at shiftlead@48ea745 (on main) and at promote/live as it stands now (a697443), whose repoconfig.py also has primer in ROLE_KEYS. The diff is the one entry file: the gate dropped from Blocked by, the other blockers and both look gates kept in order, the Event section kept, one gate-lifted Log line in the form earlier lifts carry. No held path, no design or control change.",
+   "by": "ao-shiftlead-protected-read-job-pr-5748",
+   "to": "merge",
+   "head": "5a715a3ebde73cd32fe84a3043a2cf1565de56c2",
+   "at": "2026-12-10T00:30:36Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "5a715a3ebde73cd32fe84a3043a2cf1565de56c2",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
