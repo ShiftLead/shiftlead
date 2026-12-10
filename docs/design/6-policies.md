@@ -617,14 +617,16 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   5. **Context bound.** A supervised member whose **context reading** (§4.3 `context`, on the
      record as `context: {tokens, at, window}` — the window kept beside the tokens, since the
      model may change mid-run) is over its role's **bound** (§4.8 `context: {bound}`; 300k for
-     every built-in that writes a bound — grinder, hunter, auditor, sweeper, fact-checker, reviewer — and for every role that sets none,
-     a seat excepted, and a repo's own number under its `.shiftlead.yml`, §4.8 *The bound has two
-     layers*) is told so **once it is hook-confirmed `idle` and holds no claim in progress** —
+     every built-in preset that writes one — grinder, hunter, auditor, sweeper, fact-checker, reviewer, as `PRESETS` has
+     them — and for every role that sets none, a seat taking no default, and a repo's own number under its `.shiftlead.yml`,
+     §4.8 *The bound has two layers*) is told so **once it is hook-confirmed `idle` and holds no claim in progress** —
      between entries, never mid-turn — by **one fixed line** through `send`'s path, as rule 4's
      is: *[shiftlead] context 231k, over your 200k bound — take nothing new: push, ledger, then
      `ao progress restart --why "context bound"`*, with *; #2015, #2018 carry over* when it holds
      waiting claims; `context_sent_at` marks it, and it is sent again after twenty minutes if the
-     member is still idle and over. **A waiting claim is not in progress, for this rule and rule 4**
+     member is still idle and over. **A seat is never sent the line**: an `auditor`, `sweeper` or `fact-checker` seat keeps
+     the bound its preset writes, and it shows on its card and on its `ao` replies, but a seat is not a member and ends by
+     its own outcome. **A waiting claim is not in progress, for this rule and rule 4**
      (TD-820; and for rule 7's boundary, TD-1485; rules 9 and 3, the flow's restart (§4.9c) and §4.10 still count it as in progress):
      a claim whose PR is open (the claim's `pr` or `review_pr`, TD-814) **and**
      whose next move is someone else's — the *waiting* reading of §4.2: an open `ask` or `steer` of
