@@ -1,0 +1,38 @@
+"""One reading's memo (design §6 *A reserve is the account's*, *The profiles on an account*; TD-3125).
+
+A reader that asks every adapter about every profile — the `gate` RPC's `_gate_accounts` — would otherwise make each
+adapter parse `logins.yml` and `profiles.yml` again for each question, profiles × adapters parses on the loop. Inside
+`one_reading()` a reader of those files (`logins.load`, `shiftlead.profiles.load`) keeps what it read in `memo()` and
+answers the rest of the reading from it; outside one, `memo()` is None and every call reads the files as before. The
+memo lives in a context variable, so it is the one synchronous reading's and never another task's; what it hands out
+is read, never changed.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any
+
+_MEMO: ContextVar[dict[Any, Any] | None] = ContextVar("sessionorc_reading_memo", default=None)
+
+
+@contextmanager
+def one_reading() -> Iterator[dict[Any, Any]]:
+    """A memo for the reading inside; nested, the outer reading's memo is kept."""
+    held = _MEMO.get()
+    if held is not None:
+        yield held
+        return
+    memo: dict[Any, Any] = {}
+    token = _MEMO.set(memo)
+    try:
+        yield memo
+    finally:
+        _MEMO.reset(token)
+
+
+def memo() -> dict[Any, Any] | None:
+    """The current reading's memo, or None outside one."""
+    return _MEMO.get()

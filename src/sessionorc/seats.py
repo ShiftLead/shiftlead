@@ -80,8 +80,32 @@ class SeatStore:
         return raw if isinstance(raw, dict) else {}
 
     def save(self, ledger: dict[str, Any]) -> None:
+        self.write(text_of(ledger))
+
+    def write(self, text: str) -> None:
+        """The ledger's text, as `text_of` makes it, to the file in one rename."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write(self.path, json.dumps(ledger, indent=1, sort_keys=True))
+        _atomic_write(self.path, text)
+
+    def save_changed(self, ledger: dict[str, Any], last: str | None) -> str | None:
+        """Off the loop (TD-3125): the ledger's text made by the yielding encoder, written only where it differs from
+        `last`, the text last written; returns the new text, or None where nothing changed. Its caller holds the
+        ledger still while it runs (the host agent's `_seats_lock`)."""
+        text = text_of(ledger, yielding=True)
+        if text == last:
+            return None
+        self.write(text)
+        return text
+
+
+def text_of(ledger: dict[str, Any], *, yielding: bool = False) -> str:
+    """The seat ledger's file text: JSON, one-space indent, keys sorted. `yielding` makes it by the pure-Python
+    encoder, slower but giving the interpreter back every few milliseconds, so a thread making the text of an
+    11.7 MB ledger never holds the event loop for the whole of it as the C encoder does (TD-3125); both make the same
+    text."""
+    if not yielding:
+        return json.dumps(ledger, indent=1, sort_keys=True)
+    return "".join(json.JSONEncoder(indent=1, sort_keys=True).iterencode(ledger))
 
 
 # -- weighing ------------------------------------------------------------------------------------

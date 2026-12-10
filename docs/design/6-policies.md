@@ -3420,7 +3420,8 @@ teams:
   - **The profiles on an account** come from the adapters, as `account_for` does: an adapter's optional
     `profiles()` (§4.3) lists the profiles naming it, each `{name, account, billing}`, read from
     `profiles.yml`; with node usage and spend calls, which name a node's profiles and their key (§4.4
-    *Usage*), it is the host agent's one list of accounts and their profiles.
+    *Usage*), it is the host agent's one list of accounts and their profiles. One `gate` reading reads `logins.yml` and `profiles.yml` once, however
+    many profiles and adapters it asks: every question in it is answered from the one parse (TD-3125).
   - **The readers.** Every reader of `usage_gate:` reads by account, none by profile: `_gate_reserves`,
     which resolves a profile to its account and returns the account's reserves or amounts and which the
     gate's pass, the projection notes, `_profile_over` (every restart, fill and wake that asks whether a
