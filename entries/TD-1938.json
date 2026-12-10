@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1938",
+ "holder": null,
  "branch": "build-td-1938",
  "pr": 5803,
  "entered_at": "2026-12-10T09:51:03Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "8decdd9e000bcf1098fc0b170d9471357d60343e",
+   "head": "7b2b9e06ee3d1c52d202f7dd90ebdedbdcc45bdf",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T09:51:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5803 at head 7b2b9e06ee3d1c52d202f7dd90ebdedbdcc45bdf: ready, 3 findings, none blocking. The three findings of the read at 8decdd9e are cured: skill.md, ao inbox's header and every brief carrying the instruction line (14 files, techlead-context among them) name [director] and its bounds, held by tests/test_briefs_layout.py; sessionorc names no tool (director_brief takes the launch the caller read from org.yml, and refuses with neither it nor a seat record); design \u00a74.9b Brief me and \u00a74.7 state the launch rule, and a test runs each branch. Checked again against the code: the --for check (the person's reply to a director ask, not its Not now, 14 days, first --about, single use on every copy, nothing used by a refused send), the director edge after own and before the question seat, no edge to an interactive record, the live [director]/[other] read, the 14-day retention, the person-only RPC and by_person record, the note's watch trigger (the test's note is the only cause in its window), the design marks off in every file, the 4.5a row, the screenshot (direct ticked, Brief me drawn). tests/test_director_direct.py, test_briefs_layout.py, test_person_only.py, test_director_preferences.py, test_design_doc.py and test_history.py pass in a clone at the head; cadence/precheck is green there. Not blocking: 1. A typed reply (no pressed answer) to a director ask approves a --for send whatever it says (director_work.direct_for_problem: only a pressed last answer is the doing-nothing one). The docstring says so; design \u00a74.9b Acting by delegation does not, and no test sends one. Say it in the design, or refuse a typed reply. 2. The wake header (agent_wake._header) carries the [director] mark and the new for field, which design \u00a74.10 names as where an unattended member first weighs the text; no test reads it, only rpc_inbox's. 3. docs/history/TD-1938.md has no \u00a74.7 section: \u00a74.7's new text (the director's --for with no outcome, Brief me's launch) is recorded under \u00a74.9b alone, and the repo's rule puts the dated fact under the same section.",
+   "by": "ao-shiftlead-protected-read-td-1938",
+   "to": "merge",
+   "head": "7b2b9e06ee3d1c52d202f7dd90ebdedbdcc45bdf",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1938",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T09:53:03Z",
+    "ended": "2026-12-10T09:57:13Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2373335,
+      "cache_write": 120973,
+      "input": 46,
+      "output": 14401,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7333
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 52,
+      "output": 18939,
+      "cache_read": 3105181,
+      "cache_write": 148438,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6925
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T09:57:13Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7b2b9e06ee3d1c52d202f7dd90ebdedbdcc45bdf",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
