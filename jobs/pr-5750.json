@@ -5,17 +5,18 @@
  "object": "5750",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5750",
+ "stage": "build",
+ "holder": null,
  "branch": "lift/TD-2532/look-answers-live",
  "pr": 5750,
- "entered_at": "2026-12-10T00:48:32Z",
+ "entered_at": "2026-12-10T00:51:00Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -23,6 +24,11 @@
    "head": "d6586a22761ebbc2ea8e7840879345b209877f5a",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d6586a22761ebbc2ea8e7840879345b209877f5a",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -43,6 +49,15 @@
    "to": "protected-read",
    "head": "d6586a22761ebbc2ea8e7840879345b209877f5a",
    "at": "2026-12-10T00:48:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d6586a22761ebbc2ea8e7840879345b209877f5a. The lift itself is right: the diff drops only event (look-answers-live) from TD-2532's Blocked by, keeps the Event section, and adds the Log line; I re-ran the check and it passes both at the evidence commit 48ea745ec and at promote/live as it stands (d56997a05): docs/ledger/archive/TD-2562.md holds '**Resolved:** 2026-12-05 (PR #5435)'. One finding, blocking: the head conflicts with main (mergeable CONFLICTING; git merge-tree origin/main <head> conflicts in docs/ledger/TD-2532.md). The branch is based on c358f74b2, and #5748 (the primer-live lift, d56997a05) has since changed the same Blocked by line and appended at the same place in the Log, so this head still lists event (primer-live) and lacks its lift line. Cure, per design \u00a74.4 (a lift's conflict): take main's copy of docs/ledger/TD-2532.md and write the lift again on it \u2014 agent-cadence run ledger.py lift TD-2532 --gate 'event (look-answers-live)' --by kmaster --evidence 'file-contains passed; shiftlead@48ea745ecb8b24dded78cf02883e8228cec8f47e' \u2014 so the result's Blocked by reads 'TD-2530, TD-2531, TD-2533, TD-2562, event (look-live)' and the Log keeps both lift lines.",
+   "by": "ao-shiftlead-protected-read-job-pr-5750",
+   "to": "build",
+   "head": "d6586a22761ebbc2ea8e7840879345b209877f5a",
+   "at": "2026-12-10T00:51:00Z"
   }
  ],
  "closed_at": null
