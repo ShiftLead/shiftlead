@@ -54,7 +54,9 @@ PERSON_SENDER_DEPTH: int | None = 100
 # question — refuse any other send to the person. A person's read marks nothing, so a note counts
 # until a Dismiss takes it (a closed question ages out with retention); until 2026-10-04 they
 # counted against the questions' figures, and a seat's 100 notes stopped its verdicts and
-# escalations reaching the person (Paul).
+# escalations reaching the person (Paul). A `system` FYI — the home's own note — is outside both FYI figures,
+# so no note of the home's can cause a session's note to be refused (design §4.10 *The person inbox sheds its
+# own*, TD-2593; built by TD-2638); the Inbox's FYI number still counts it.
 PERSON_FYI_DEPTH: int | None = 1000  # Paul's figure
 PERSON_FYI_SENDER_DEPTH: int | None = 500  # so one looping sender leaves the others room
 ASK_BOUND = timedelta(hours=24)  # an `ask`'s default bound, wall-clock on the home's clock

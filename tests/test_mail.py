@@ -821,6 +821,47 @@ async def test_the_person_inbox_depth_refuses_naming_the_board(agent, tmp_path, 
             await person.call("kill", id=sid)
 
 
+async def test_system_notes_are_outside_the_fyi_depths(agent, tmp_path, monkeypatch):
+    """TD-2638 (design §4.10 *The person inbox sheds its own*, rule 1): the FYI depths count only the FYIs a
+    session's send put there. A person inbox holding the depth in `system` notes still takes a session's note; one
+    holding it in session notes refuses it, naming the FYIs, as before; and a `system` note at a full depth lands."""
+    monkeypatch.setattr(mail, "PERSON_FYI_DEPTH", 3)
+    monkeypatch.setattr(mail, "PERSON_FYI_SENDER_DEPTH", None)
+    async with LocalClient() as person:
+        mk = _mk(person, tmp_path)
+        w = await mk("w", unattended=True)
+        for i in range(3):
+            agent._system_note("person", f"The home says {i}.")
+        async with LocalClient(caller=w) as c:
+            for i in range(3):  # the depth in system notes leaves every slot for a session's note
+                assert (await c.call("msg", to="person", text=f"fyi {i}"))["delivered"] == ["person"]
+            with pytest.raises(AgentError, match=r"holds 3 FYIs:.*user_attention\.md with a Due: date"):
+                await c.call("msg", to="person", text="one too many")
+        agent._system_note("person", "The home says once more.")  # the home's own note is never refused
+        texts = [e["text"] for e in (await person.call("inbox"))["entries"]]
+        assert texts.count("The home says once more.") == 1
+        assert sum(1 for t in texts if t.startswith("The home says")) == 4 and "one too many" not in texts
+        await person.call("kill", id=w)
+
+
+async def test_system_notes_are_outside_the_per_sender_fyi_depth(agent, tmp_path, monkeypatch):
+    """TD-2638: the per-sender FYI depth reads the same filtered list, so it is unchanged for a session sender and
+    the home's notes never fill it."""
+    monkeypatch.setattr(mail, "PERSON_FYI_DEPTH", None)
+    monkeypatch.setattr(mail, "PERSON_FYI_SENDER_DEPTH", 2)
+    async with LocalClient() as person:
+        mk = _mk(person, tmp_path)
+        w = await mk("w", unattended=True)
+        for i in range(5):
+            agent._system_note("person", f"The home says {i}.")
+        async with LocalClient(caller=w) as c:
+            await c.call("msg", to="person", text="one")
+            await c.call("msg", to="person", text="two")
+            with pytest.raises(AgentError, match=f"holds 2 FYIs from {w}"):
+                await c.call("msg", to="person", text="three")
+        await person.call("kill", id=w)
+
+
 # -- waking: the `wait` RPC and the wake decision (design §4.10, TD-052 step 3) ------------------
 
 
