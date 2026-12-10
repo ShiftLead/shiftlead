@@ -2,18 +2,19 @@
  "id": "TD-2738",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2738",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2738",
  "pr": 5450,
- "entered_at": "2026-12-10T03:13:44Z",
+ "entered_at": "2026-12-10T03:18:56Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "534b89d9c6669b9fb31914785571ff9640c08d4c",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "534b89d9c6669b9fb31914785571ff9640c08d4c",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -264,6 +270,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T03:13:44Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 534b89d9c6669b9fb31914785571ff9640c08d4c. The code does what the new \u00a74.4 paragraph says: sessionorc/heap.py trims every 10 minutes in a worker thread and logs before and after, SIGUSR2 starts tracemalloc and then writes <home>/heap/ reports, agent.main serves under heap.kept inside stall.watched, nothing else in src uses SIGUSR2, and sessionorc imports no shiftlead. The design is first and in the present tense, the dated fact is in docs/history/TD-2738.md under \u00a74.4, and the cause is worded as the inference it is. tests/test_heap.py's wiring test fails without the agent.py change. One thing to change before it ships. 1 (blocking) docs/ledger/TD-2998.md files a flake that main has already fixed. It names tests/test_board.py::test_an_orphaned_look_of_another_kind_or_a_live_check_keeps_the_open_lines_road failing at the steer look's press with 'works' (closed go_with_it). That is TD-2984, same test and same symptom, archived on main as Resolved 2026-12-09 by #5658 (136b7a76a: the test parks the ticks). Merged as it is, this PR adds an Open, ungated, Owner grinder, Kind build entry, so a lane takes fixed work. Its Why also says #5450 \"changes only docs and ledger files\", which the PR does not bear out: it adds src/sessionorc/heap.py and changes agent.py (only the review-fix commit was docs-only). Take TD-2998.md out of the PR; the id stays spent. 2 (not blocking) docs/ledger/TD-2981.md's `until 2026-12-08` is already past. It was written on 2026-12-05 to hold the entry a day beyond the promote; merging on the 10th it holds nothing, so the entry is pickable the moment `event (live)` lifts, while its Fix needs the agent to have run a day. Move the date to at least a day past the expected promote (ledger.py set). The Fix's \"has run a day since its last start\" is also hard to meet while auto promote restarts the agent at each promote: say whether a day of `heap:` lines across restarts will do, or how the reader gets an unbroken day.",
+   "by": "ao-shiftlead-protected-read-td-2738",
+   "to": "build",
+   "head": "534b89d9c6669b9fb31914785571ff9640c08d4c",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2738",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T03:14:35Z",
+    "ended": "2026-12-10T03:18:56Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 675537,
+      "cache_write": 78855,
+      "input": 18,
+      "output": 9252,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2088
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T03:18:56Z"
   }
  ],
  "intent": null,
