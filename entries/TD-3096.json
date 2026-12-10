@@ -2,17 +2,18 @@
  "id": "TD-3096",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3096",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3096",
  "pr": 5763,
- "entered_at": "2026-12-10T00:53:28Z",
+ "entered_at": "2026-12-10T00:57:13Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "4a9ab924ef4a696778bc5e1447665d8afcd58187",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "4a9ab924ef4a696778bc5e1447665d8afcd58187",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -91,6 +97,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T00:53:28Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #5763 at 4a9ab924e (TD-3096 design): changes wanted, 3 findings, 1 blocking. The arithmetic (160 s cut, 8 m 20 s, over eleven minutes left of the 1200 s PROMOTE_BOUND), the --browser child, UNAVAILABLE, BROWSER_SLACK and the stale \"judged against the HTTP reading\" sentence were each checked against scripts/smoke.py and \u00a76 at the head and hold; no control, page or primer is touched. 1. BLOCKING. The rule passes a build the old build's own browser reading condemns. \u00a76 *A browser load is judged like against like* says the page is told \"where the reading's browser load of the route did not fire within the bound either, or where its HTTP load of the route got no answer within the bound\", and TD-3099's Fix repeats the unconditional \"or\" (\"told where that is null, or where before[\"loads\"][route] is null\"). So with a reading of loads[/queue] = null and browser[/queue] = 14.2 (the one HTTP load met a spike; the browser half runs up to four minutes later, after the ao reads, and fired), a new build whose load never fires is told and stays live. That contradicts the same bullet's \"never its HTTP load\" and its last sentence (a hung script shows only in the browser), and the reason given in brackets, \"a page whose HTML did not come could not have fired its load\", is false in exactly this case: the load did fire. TD-3099's own test list names the HTTP case only \"with no browser reading\", so the design and the build entry already disagree on it. Wanted: the HTTP reading decides only where the route has no browser reading; a browser reading in seconds fails the page whatever the HTTP reading says. State that order in \u00a76, in TD-3099's Fix and tests (add: failed on a numeric browser reading beside a null HTTP reading), and in the synopsis's second bullet. 2. Not blocking. A dated fact is written into the design: \"on 2026-12-09 the Queue's HTTP loads answered in 6.6 s and 12.8 s, near the old build's 9.0 s, while its load did not fire within 20 s, and a working build was put back\" (6-policies.md, the new bullet). AGENTS.md: the dated fact goes to docs/history/TD-3096.md, never a dated line in the design; the history line already carries it. Keep the present-tense reason (the HTTP figure is no measure of a load) and drop the incident. 3. Not blocking. The synopsis's third bullet under *What it rules out* is not something ruled out, and its condition is wrong: \"Where the smoke's browser setup is missing ... a slow browser load is judged as before\". With the setup missing the smoke has no browser half (\u00a76: the HTTP half alone judges), so there is no slow browser load to judge. The case the design means is a reading with no browser load of the route while the smoke has one (a browser that could not start then, a load that failed another way), and there the page fails, named *no browser reading before the install*, unless the old build's plain load got no answer. Say that, under *The key choices*.",
+   "by": "ao-shiftlead-second-read-td-3096",
+   "to": "design",
+   "head": "4a9ab924ef4a696778bc5e1447665d8afcd58187",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3096",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T00:55:01Z",
+    "ended": "2026-12-10T00:57:13Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 380583,
+      "cache_write": 83276,
+      "input": 12,
+      "output": 8945,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.208
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T00:57:13Z"
   }
  ],
  "intent": null,
