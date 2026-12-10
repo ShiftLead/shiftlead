@@ -494,3 +494,26 @@ def test_an_absent_or_empty_argument_list_is_none(tmp_path, key):
     for value in ("", "[]"):
         got = _load(tmp_path, f"profiles:\n  grind:\n    {key}: {value}\n")["grind"]
         assert getattr(got, key) == []
+
+
+@pytest.mark.parametrize("value", ["-5", "3.7", '"12"', "true", "[1]"])
+def test_a_permission_wait_that_is_not_whole_seconds_at_least_0_fails_the_load_naming_the_profile(tmp_path, value):
+    """TD-2721, design §4.2a: `int()` read 3.7 as 3, "12" as 12 and -5 as -5 — a hold timed out at once."""
+    with pytest.raises(ValueError, match=r"profiles\.yml: grind\.permission_wait is a whole number of seconds"):
+        _load(tmp_path, f"profiles:\n  grind:\n    permission_wait: {value}\n")
+
+
+@pytest.mark.parametrize(("value", "want"), [("", 600), ("0", 0), ("90", 90)])
+def test_a_permission_wait_absent_zero_or_whole_is_read_as_written(tmp_path, value, want):
+    assert _load(tmp_path, f"profiles:\n  grind:\n    permission_wait: {value}\n")["grind"].permission_wait == want
+
+
+@pytest.mark.parametrize(("value", "want"), [("-5", 600), ("3.7", 600), ('"12"', 600), ("true", 600), ("0", 0)])
+def test_a_hand_edited_logins_wait_that_is_not_whole_seconds_at_least_0_reads_as_the_default(tmp_path, value, want):
+    """TD-2721, design §4.2a: a login with `permission_wait: -5` was launched with -5, timed out at once."""
+    (tmp_path / "logins.yml").write_text(
+        f"logins:\n  claude-code:grind:\n    folder: /c/grind\n    permission_wait: {value}\n"
+        "accounts: {}\nforgotten: {}\n"
+    )
+    got = profiles.load(tmp_path / "profiles.yml")[0]["grind"]
+    assert got.permission_wait == want, "the wait a launch writes as SHIFTLEAD_PERMISSION_WAIT"

@@ -107,6 +107,22 @@ def _arg_list(name: str, raw: dict, key: str) -> list[str]:
     return list(value)
 
 
+def _is_wait(value: object) -> bool:
+    """A permission wait as `ao login set` checks one (§4.2a, TD-2721): a whole number of seconds at least 0."""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _permission_wait(name: str, raw: dict) -> int:
+    """`permission_wait` (§4.2a, TD-2721): the default when absent; a whole number of seconds at least 0, else the
+    file's error, named — `int()` read 3.7 as 3 and -5 as a hold the host agent timed out at once."""
+    value = raw.pop("permission_wait", None)
+    if value is None:
+        return DEFAULT_PERMISSION_WAIT
+    if not _is_wait(value):
+        raise ValueError(f"profiles.yml: {name}.permission_wait is a whole number of seconds at least 0, not {value!r}")
+    return value
+
+
 def _permission_prompts(name: str, raw: dict) -> str:
     """`permission_prompts: skip | ask | all` (§4.2a, TD-641, TD-823), `skip` when absent; anything else is the file's
     error, named — a guess either way launches a member with or without its prompts."""
@@ -226,7 +242,7 @@ def _load(path: Path, with_logins: bool) -> tuple[dict[str, Profile], str]:
             account=str(raw.pop("account", "") or ""),
             model=raw.pop("model", None),
             config_dir=Path(cfg).expanduser() if cfg else None,
-            permission_wait=int(raw.pop("permission_wait", DEFAULT_PERMISSION_WAIT)),
+            permission_wait=_permission_wait(name, raw),
             extra_args=_arg_list(name, raw, "extra_args"),
             unattended_args=_arg_list(name, raw, "unattended_args"),
             permission_prompts=_permission_prompts(name, raw),
@@ -293,7 +309,7 @@ def _login_profile(lk: str, entry: dict) -> Profile:
         account=_bare_account(tool, logins.account_of(lk, entry)),
         model=str(entry["pin"]) if entry.get("pin") else None,
         config_dir=Path(str(folder)).expanduser() if folder else None,
-        permission_wait=int(wait) if isinstance(wait, int) and not isinstance(wait, bool) else DEFAULT_PERMISSION_WAIT,
+        permission_wait=wait if _is_wait(wait) else DEFAULT_PERMISSION_WAIT,
         extra_args=_args(entry.get("extra_args")),
         unattended_args=_args(entry.get("unattended_args")),
         billing=str(billing),
