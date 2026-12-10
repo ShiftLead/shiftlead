@@ -637,13 +637,22 @@ For what a **role** resolved to, read `ao roles` in the repo; `ao status -v` sho
 ## B6. Stop it
 
 ```
-ao team stop cm-grind                 # wrap up the members, then the manager — each finishes and exits
+ao team stop cm-grind                 # wrap up the members, then the manager; the home closes each member once it settles
 ao team stop cm-grind --now           # kill instead of asking
-ao team stop cm-grind --close         # also close each member that settled clean and pushed
+ao team stop cm-grind --close         # the command also closes each member that settled clean and pushed
 ```
 
-`--close` is what lets `ao team start` run again under the same names without superseding anything.
-`--timeout` bounds the wait for the members (default 300 s).
+The stop asks each member to finish what it holds, waits for each to go idle (`--timeout`, default
+300 s), then sends the manager its wrap-up. A wrapped-up Claude Code worker sits idle rather than
+leaving, so the stop marks each member it wrapped up, and **the home closes each marked member once it
+settles**, with or without `--close` (design §4.9a *A wind-down closes its members*). Each close is
+held to the same check: a member with uncommitted or unpushed work, or whose git state is not known
+yet, is left open as an Inbox row and closed the tick its work reads pushed; one on a dialog is left
+for you. The manager is closed after its last member.
+
+`--close` adds the close inside the command: each member that settled clean and pushed within the
+wait is closed at once, and any it left open is named, so `ao team start` can run again under the
+same names straight away rather than after the home's close.
 
 **One member back** (design §4.9a *One member back, today*). Mail to an exited member waits in its
 inbox and starts nothing: only a seat is filled by a question. To bring one member back into a
