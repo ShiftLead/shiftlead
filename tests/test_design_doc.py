@@ -407,3 +407,22 @@ def test_td_2740_ready_to_close_passages_say_they_are_not_built(num, named):
 def test_td_2740_the_skill_names_the_checklist_not_ready_when():
     skill = (pathlib.Path(__file__).parents[1] / "src/shiftlead/skill.md").read_text(encoding="utf-8")
     assert "ready_when" not in skill and "**Ready to close** checklist" in skill
+
+
+def test_td_2711_every_role_the_host_agent_acts_on_is_named_in_invariant_9():
+    """§9 invariant 9 names each read of `role` that acts (TD-2711): every `.role == "<name>"` (or `!=`) in
+    `src/sessionorc` compares against a role the invariant names, and the person's own shell's *no role* is named."""
+    src = pathlib.Path(__file__).parents[1] / "src/sessionorc"
+    found = {
+        m.group(1)
+        for path in src.rglob("*.py")
+        for m in re.finditer(r"\.role\s*[!=]=\s*\"([^\"]+)\"", path.read_text(encoding="utf-8"))
+    }
+    assert found == {"fact-checker", "anchor", "techlead"}, f"name each in §9 invariant 9: {found}"
+    inv = section("9")
+    start = inv.index("**What `role` is read for** (TD-2711)")
+    named = inv[start : inv.index("A new read of `role` that acts is a change to this list first.", start)]
+    for role in sorted(found):
+        assert f"`{role}`" in named, f"§9 invariant 9 does not name the read of role {role!r}"
+    assert "**the person's own shell has no role**" in named
+    assert "and not record.role" in (src / "mail.py").read_text(encoding="utf-8")
