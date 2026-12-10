@@ -2,17 +2,18 @@
  "id": "TD-2641",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2641",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2641-r2",
  "pr": 5774,
- "entered_at": "2026-12-10T04:28:40Z",
+ "entered_at": "2026-12-10T04:31:14Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "8f5c7da2cbc0985f1485f620a70c91cee73052fc",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "8f5c7da2cbc0985f1485f620a70c91cee73052fc",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -215,6 +221,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T04:28:40Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 8f5c7da2cbc0985f1485f620a70c91cee73052fc. Ready: the one-file diff archives TD-2641 as Resolved, and its claims hold (design merged in #5235; Go 2026-12-08 on board item 2026-12-03-f125e498; TD-2818, TD-2819, TD-2820 are the only entries naming it in Part of and all are archived, merged 2026-12-09 as #5613, #5623, #5625; the design section and synopsis it points to exist; precheck green on this head). One finding, not blocking: design \u00a74.9c 'A design entry archives with its last build' asks for a Resolved line naming each build and the PR that merged it; this Resolved line names the design section and synopsis only, and the archive Log line names the three builds without their PRs (#5613, #5623, #5625). Each build's own archived entry carries its PR and Part of, so nothing is lost.",
+   "by": "ao-shiftlead-second-read-td-2641",
+   "to": "fact-check",
+   "head": "8f5c7da2cbc0985f1485f620a70c91cee73052fc",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2641",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T04:30:14Z",
+    "ended": "2026-12-10T04:31:14Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 287260,
+      "cache_write": 57045,
+      "input": 10,
+      "output": 3455,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3856
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T04:31:14Z"
   }
  ],
  "intent": null,
