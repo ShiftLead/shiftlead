@@ -84,7 +84,14 @@ def parse_open_in(raw: object) -> OpenIn:
 
 WHERE = "settings.yml person.open_in"
 # the last `settings` answer's parts
-_read: dict[str, Any] = {"person": {}, "migrate": [], "teams": {}, "switched": {}, "switched_hosts": {}}
+_read: dict[str, Any] = {
+    "person": {},
+    "migrate": [],
+    "teams": {},
+    "switched": {},
+    "switched_hosts": {},
+    "director_work": False,
+}
 
 
 _listeners: list[Callable[[], None]] = []
@@ -115,6 +122,8 @@ def set_read(answer: dict[str, Any] | None) -> None:
     _read["switched"] = {str(k): str(v) for k, v in held.items()} if isinstance(held, dict) else {}
     hosts = answer.get("switched_hosts") if answer.get("cut_over") else None
     _read["switched_hosts"] = {str(k): str(v or "") for k, v in hosts.items()} if isinstance(hosts, dict) else {}
+    director = answer.get("director")
+    _read["director_work"] = isinstance(director, dict) and director.get("work") == "on"
     had, _had = _had, True
     if had and _read != before:
         for fn in list(_listeners):
@@ -125,6 +134,12 @@ def switched_teams() -> dict[str, str]:
     """The switched teams by name, each to its repo, as last read: those `settings.yml` holds after the cut-over
     (design §4.9d *Before and after the cut-over*), `{}` before it."""
     return dict(_read["switched"])
+
+
+def director_work() -> bool:
+    """`director.work` is on (design §5, §4.9b *On by the person's choice*), as last read: the Queue's **Director**
+    chip and the Inbox rail's **Director** line are drawn while it is (§4.9b *The Director filter*, TD-1935)."""
+    return bool(_read["director_work"])
 
 
 def switched_host(team: str) -> str:

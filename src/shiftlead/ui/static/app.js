@@ -4977,11 +4977,16 @@
     }
     return words.every((w) => r.find.includes(w));
   }
-  AO.railCounts = function (rows, picks) {
+  // the Director line's pick (§4.9b *The Director filter*, TD-1935): the Teams group's last line, drawn where
+  // `director` (the rail's `data-director`, the server's reading) or the URL picks it
+  AO.DIRECTOR_PICK = "@director";
+  AO.railTeamLabel = (t) => (t === "none" ? "no team" : t === AO.DIRECTOR_PICK ? "Director" : t);
+  AO.railCounts = function (rows, picks, director) {
     const words = AO.findWords(picks.find);
-    const teams = [...new Set(rows.flatMap((r) => r.teams).filter((t) => t !== "none"))].sort();
+    const teams = [...new Set(rows.flatMap((r) => r.teams).filter((t) => t !== "none" && t !== AO.DIRECTOR_PICK))].sort();
     if (rows.some((r) => r.teams.includes("none"))) teams.push("none");
-    (picks.team || []).forEach((t) => { if (!teams.includes(t)) teams.push(t); });
+    (picks.team || []).forEach((t) => { if (!teams.includes(t) && t !== AO.DIRECTOR_PICK) teams.push(t); });
+    if (director || (picks.team || []).includes(AO.DIRECTOR_PICK)) teams.push(AO.DIRECTOR_PICK);
     const labels = {};
     rows.forEach((r) => { if (r.repo && !(r.repo in labels)) labels[r.repo] = r.repo_label || r.repo; });
     const repos = Object.keys(labels).sort();
@@ -5065,11 +5070,14 @@
   AO.ledgerFilter = function (root) {
     $$(".inboxpage .ledgergroup", root).forEach((g) => { g.hidden = !$$(".ledgerrow", g).some((el) => !el.hidden); });
   };
-  // a board row carries its repo and its repo's teams (TD-741); every other row its one team
+  // a board row carries its repo and its repo's teams (TD-741); every other row its one team; a row carrying the
+  // director's open mail is the Director line's too (`@director`, §4.9b *The Director filter*, TD-1935)
   const railRow = (el) => {
     const board = el.dataset.teams !== undefined;
-    const teams = board ? el.dataset.teams.split(" ").filter(Boolean) : [el.dataset.team || "none"];
-    return { section: el.dataset.section || "", teams: teams.length ? teams : ["none"], repo: board ? el.dataset.repo || "" : "", repo_label: board ? el.dataset.repoLabel || el.dataset.repo || "" : "", kind: el.dataset.rkind || "", find: el.dataset.find || "" };
+    let teams = board ? el.dataset.teams.split(" ").filter(Boolean) : [el.dataset.team || "none"];
+    if (!teams.length) teams = ["none"];
+    if (el.dataset.director !== undefined) teams = [...teams, AO.DIRECTOR_PICK];
+    return { section: el.dataset.section || "", teams, repo: board ? el.dataset.repo || "" : "", repo_label: board ? el.dataset.repoLabel || el.dataset.repo || "" : "", kind: el.dataset.rkind || "", find: el.dataset.find || "" };
   };
 
   function inboxFilter() {
@@ -5085,12 +5093,13 @@
     // …and the board's rows coming up, the fold's once it is open (TD-220) and the ledger's (TD-565):
     // counted under *Later*, by their kinds and in no number that means *due now*
     const rows = $$([...RAIL_SECS.map((k) => `#rows-${k} .mailrow`), "#rows-coming .mailrow", "details.boardfold[open] #rows-unshown .mailrow", "#ledgerforyou .mailrow"].join(", ")).map(railRow);
-    const c = AO.railCounts(rows, rail);
+    // the Director line is drawn by the server where the org has a director at work or its open mail stands
+    const c = AO.railCounts(rows, rail, !!$('#railteams .railline[data-value="' + AO.DIRECTOR_PICK + '"]'));
     // a team line for a picked team the poll no longer carries, so the pick can be undone
     const rt = $("#railteams");
     if (rt) c.team_order.forEach((t) => {
       if (!$$(".railline", rt).some((b) => b.dataset.value === t)) {
-        rt.insertAdjacentHTML("beforeend", `<button type="button" class="railline" data-group="team" data-value="${esc(t)}" aria-pressed="false"><span class="raillabel">${esc(t === "none" ? "no team" : t)}</span><span class="railn"></span></button>`);
+        rt.insertAdjacentHTML("beforeend", `<button type="button" class="railline" data-group="team" data-value="${esc(t)}" aria-pressed="false"><span class="raillabel">${esc(AO.railTeamLabel(t))}</span><span class="railn"></span></button>`);
       }
     });
     // …and a repo line for a picked repo the poll no longer carries (TD-741)
@@ -5119,7 +5128,7 @@
       const order = [...c.team_order.filter((t) => rail.team.includes(t)), ...c.team_order.filter((t) => !rail.team.includes(t))];
       const html = order.map((t) => {
         const cnt = c.teams[t] || { shown: 0, all: 0 }, on = rail.team.includes(t);
-        return `<button type="button" class="btn sm chip railline${c.filtered && !cnt.shown ? " dim" : ""}" data-group="team" data-value="${esc(t)}" aria-pressed="${on}"><span class="raillabel">${esc(t === "none" ? "no team" : t)}</span> <span class="railn">${num(cnt, c.filtered)}</span></button>`;
+        return `<button type="button" class="btn sm chip railline${c.filtered && !cnt.shown ? " dim" : ""}" data-group="team" data-value="${esc(t)}" aria-pressed="${on}"><span class="raillabel">${esc(AO.railTeamLabel(t))}</span> <span class="railn">${num(cnt, c.filtered)}</span></button>`;
       }).join("");
       if (ct.innerHTML !== html) {
         const had = document.activeElement && ct.contains(document.activeElement) ? document.activeElement.dataset.value : null;
@@ -6359,7 +6368,8 @@
       else p[k] = v;
     });
     const parts = p.filter ? [`filter=${p.filter}`] : [];
-    if (p.team.length) parts.push(`team=${encodeURIComponent(p.team.join(","))}`);
+    // `team=@director` as the design writes it (TD-1935), `picks_query`'s `safe='@'`
+    if (p.team.length) parts.push(`team=${encodeURIComponent(p.team.join(",")).replace(/%40/g, "@")}`);
     if (p.find) parts.push(`find=${encodeURIComponent(p.find)}`);
     return "/queue" + (parts.length ? "?" + parts.join("&") : "");
   };
@@ -6442,17 +6452,20 @@
   AO.qFiltered = (picks) => !!(picks.filter || picks.team.length || picks.find.split(/\s+/).filter(Boolean).length);
   // `item`: {kind: "card" | "line" | "other", status, repos, find}; `teams`: a team's name → its repo, and a
   // name no team holds is a repo — a repo chip's pick (TD-1287)
+  // the Director chip (`@director`, §4.9b *The Director filter*, TD-1935) adds to the team chips: an item passes it
+  // while it carries the director's open mail (`item.director`, a card's `data-director`)
   AO.qPass = (item, picks, teams) => {
     let repos = null;
+    const byDirector = picks.team.includes("@director");
     if (picks.team.length) {
       const own = (t) => Object.prototype.hasOwnProperty.call(teams || {}, t);
-      repos = new Set(picks.team.map((t) => (own(t) ? teams[t] : t)).filter(Boolean));
+      repos = new Set(picks.team.filter((t) => t !== "@director").map((t) => (own(t) ? teams[t] : t)).filter(Boolean));
       if (!repos.size) repos = new Set(["\0"]);
     }
     const words = picks.find.split(/\s+/).filter(Boolean).map(AO.qWord);
     const statusPick = !!picks.filter;
     if (item.kind === "other") return !(statusPick || !!repos || words.length > 0);
-    const byRepoFind = !(repos && !(item.repos || []).some((r) => repos.has(r))) && words.every((w) => AO.qFinds(w, item.find || ""));
+    const byRepoFind = !(repos && !(item.repos || []).some((r) => repos.has(r)) && !(byDirector && item.director)) && words.every((w) => AO.qFinds(w, item.find || ""));
     if (item.kind === "line") return !statusPick && byRepoFind;
     let ok = byRepoFind;
     if (picks.filter === "needs-you") ok = ok && item.status === "needs you";
@@ -6723,7 +6736,7 @@
     // each card's find text, built once per card drawn: at load, and for the cards a re-read swaps in (TD-892)
     const finds = new WeakMap();
     const cardFind = (el) => { if (!finds.has(el)) finds.set(el, AO.qFindText(AO.qCardRows(el))); return finds.get(el); };
-    const card = (el) => ({ kind: "card", status: el.dataset.status || "",
+    const card = (el) => ({ kind: "card", status: el.dataset.status || "", director: el.dataset.director !== undefined,
       repos: (el.dataset.repos || "").split(" ").filter(Boolean), find: cardFind(el) });
     // a press's recount (TD-1461): the summary bar, the legend and the switch's number alone, never the picks' pass —
     // the card stays shown until the next apply

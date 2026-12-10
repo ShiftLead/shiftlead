@@ -6,7 +6,9 @@
    they hide is marked `qoff`, never dropped, so a move's neighbours stay the whole Up next order. A press answers
    in the browser (TD-829): `app.js` reads each link's `data-k`/`data-v` and the cards' `data-` attributes,
    recounts the summary from the cards, and the `href` stays for a page without its script. A repo chip is a
-   `team` pick naming no team, read as the repo on both sides. The section stands outside the lists the page
+   `team` pick naming no team, read as the repo on both sides. After them, where the org has a director at work or
+   its open mail stands, the **Director** chip (`team=@director`, §4.9b *The Director filter*, TD-1935): the cards
+   carrying the director's open mail (`data-director`). The section stands outside the lists the page
    re-reads, so words typed in the find box and its focus survive a re-read. The heading always shows; the parts
    after it are `hidden` while the Queue is not served (`data-served`), a re-read toggling them by the lists'
    `#qcounts` #}
@@ -26,6 +28,7 @@
       {% for t in chips.team %}<a class="qf qfteam" data-k="team" data-v="{{ t }}" href="{{ pq(picks, team=t) }}" aria-pressed="{{ 'true' if t in picks.team else 'false' }}" title="the cards of {{ t }}'s repo">{{ t }}</a>{% endfor %}
       {% if chips.repo %}<span class="qtdiv" aria-hidden="true"></span><span class="qnoteam"><span class="qsub"><i>no team</i></span>
       {% for r in chips.repo %}<a class="qf qfrepo" data-k="team" data-v="{{ r }}" href="{{ pq(picks, team=r) }}" aria-pressed="{{ 'true' if r in picks.team else 'false' }}" title="no team services this repo">{{ r }}</a>{% endfor %}</span>{% endif %}
+      {% if chips.director %}<span class="qtdiv" aria-hidden="true"></span><a class="qf qfdirector" data-k="team" data-v="@director" href="{{ pq(picks, team='@director') }}" aria-pressed="{{ 'true' if '@director' in picks.team else 'false' }}" title="the cards carrying the director’s open mail — an item it sent, or an act it made for you">Director</a>{% endif %}
     </span>
     <span class="qhend qserved"{% if off %} hidden{% endif %}>
       <a class="qf qswitch" id="qfneeds" role="switch" data-k="filter" data-v="needs-you" href="{{ pq(picks, filter='needs-you') }}" aria-checked="{{ 'true' if fp == 'needs-you' else 'false' }}" title="{{ sw.hover }}"><span class="qbox"></span>Needs you <b id="qfneedsn">{{ (q.summary or {}).needs or 0 }}</b></a>

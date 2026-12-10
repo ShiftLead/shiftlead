@@ -875,14 +875,19 @@ def test_the_chips_add_up_and_the_switch_and_find_narrow_them():
 
 
 def test_the_chips_are_a_team_each_then_a_repo_no_team_names():
-    assert filter_chips({"dbteam": "db"}, ["db", "s"], []) == {"team": ["dbteam"], "repo": ["s"]}
-    assert filter_chips({}, ["s"], []) == {"team": [], "repo": ["s"]}  # a one-repo home with no team draws it too
+    assert filter_chips({"dbteam": "db"}, ["db", "s"], []) == {"team": ["dbteam"], "repo": ["s"], "director": False}
+    assert filter_chips({}, ["s"], []) == {
+        "team": [],
+        "repo": ["s"],
+        "director": False,
+    }  # a one-repo home with no team draws it too
     # a repo named like a team with a repo draws no chip, whatever repo that team services
-    assert filter_chips({"s": "db"}, ["db", "s"], []) == {"team": ["s"], "repo": []}
+    assert filter_chips({"s": "db"}, ["db", "s"], []) == {"team": ["s"], "repo": [], "director": False}
     # a team whose repo the Queue does not read is drawn only while picked; a picked unknown name, as a repo chip
     assert filter_chips({"dbteam": "db", "far": "x"}, ["db", "s"], ["far", "gone"]) == {
         "team": ["dbteam", "far"],
         "repo": ["gone", "s"],
+        "director": False,
     }
 
 
