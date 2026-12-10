@@ -2,20 +2,20 @@
  "id": "TD-2621",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2621",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2621",
  "pr": 5215,
- "entered_at": "2026-12-10T03:36:53Z",
+ "entered_at": "2026-12-10T03:42:12Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "bae77e7ccd847562cb9dbf63819da580652d505e",
+   "head": "b7239b2b5e663ddbd89a5e9c0b0b0a3f5f2b8259",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -638,6 +638,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T03:36:53Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at b7239b2b: ship. Done when is covered: the report, the per-host Tools page, the eight acts from the home, the check before a node launch, no pin from a profile's model, and five builds each Part of TD-2621. Read the whole diff and checked against the code at that head: tools.read/repoll/_login_tree (a pass keeps the kept tool cards; a login of a tool not found draws on no card; name_account and not_signed_in give no account), logins.name_taken, NODE_ACTS/HOST_ADDRESSED/DISK_ACTS and the routing in agent_remote, the TD-2582 hold (teamstore.NodeHolds, stage_start.on_node/on_set_node), NODE_NOTE/NODE_LOGINS, applyLogin, the adapters' FAMILIES; every section the new text points at exists; the synopsis keeps the shape and says nothing the design does not; precheck is green. Three minor findings, none blocking. 1: 4.2b Matching across a restart still lists a pass's occasions as start, Check again, a tools shell's poll, the first tools call and a launch's pick; the node's 60-second pass and its read after each logins.yml write are passes too (the states paragraph was updated, this list was not), and they settle and can write a join. 2: TD-2769's Fix ends a hold on a report later than 'the hold's last refusal', but teamstore.Hold keeps only words, refusals and until, and the entry's Location omits src/sessionorc/teamstore.py: name the file and the new field. 3: the PR body and board item 2026-12-03-9f329b48 stop at round 4: the body says the design entry carries Blocked by: decision (paul), which the entry at this head does not (lifted, Back to Design), and lists only F147-F149; the board item's trend and caveats leave out the three build-changing findings read since (F147, F148, F154) and its Due is 2026-12-07.",
+   "by": "ao-shiftlead-second-read-td-2621",
+   "to": "fact-check",
+   "head": "b7239b2b5e663ddbd89a5e9c0b0b0a3f5f2b8259",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2621",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T03:39:09Z",
+    "ended": "2026-12-10T03:42:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1699787,
+      "cache_write": 130973,
+      "input": 32,
+      "output": 12692,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6793
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 38,
+      "output": 13804,
+      "cache_read": 2168609,
+      "cache_write": 128429,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8013
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T03:42:12Z"
   }
  ],
  "intent": null,
