@@ -133,6 +133,7 @@ test-docs = { cmd = ["pytest", "-q", "-n", "8",
     "tests/test_ui.py",
     "tests/test_ui_board.py",
     "tests/test_ui_board_add.py",
+    "tests/test_ui_director_filter.py",
     "tests/test_worktree_reap.py",
 ] }
 # the format check too, so no unformatted file lands for the next `fmt` to sweep into another PR (TD-1487)
