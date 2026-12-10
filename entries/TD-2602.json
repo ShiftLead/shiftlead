@@ -2,17 +2,18 @@
  "id": "TD-2602",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2602",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2602",
  "pr": 5842,
- "entered_at": "2026-12-10T13:24:14Z",
+ "entered_at": "2026-12-10T13:25:34Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "f1d3c2a47ceb49040ff472c9688c21c97b13e7de",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "f1d3c2a47ceb49040ff472c9688c21c97b13e7de",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +97,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T13:24:14Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at f1d3c2a47ceb49040ff472c9688c21c97b13e7de. The PR only archives docs/ledger/TD-2602.md (rename, Status, Design PR, Resolved, two Log lines); no design, synopsis or code changes. Checked: #5111, #5323, #5322, #5662 are merged with the titles claimed; TD-2588, TD-2589, TD-2603 are archived Resolved and Part of TD-2602; design 4.4 holds both passages; docs/reviews/TD-2602.md records Go by paul 2026-12-03; no open entry or board item still names TD-2602; precheck green. Done when is met. One finding, not blocking: the Log line and PR body call TD-2884, TD-3121, TD-3125 and TD-3126 'live reads', but TD-3125 is Kind: build (#5822), and the entry's other part TD-3102 (archived) is not named.",
+   "by": "ao-shiftlead-second-read-td-2602",
+   "to": "fact-check",
+   "head": "f1d3c2a47ceb49040ff472c9688c21c97b13e7de",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2602",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T13:24:52Z",
+    "ended": "2026-12-10T13:25:34Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T13:25:34Z"
   }
  ],
  "intent": null,
