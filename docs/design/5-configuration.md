@@ -3,7 +3,7 @@
 - Hosts: `~/.shiftlead/hosts.yml` on every host — the UI host's copy lists the hosts; each host
   agent's copy carries its own `local` entry and, on a node, `home:` (§4.4a). The `local` entry's
   fields: `name`, `vscode_host`, `local: true|false` (`vscode://file` links, for a UI on the machine
-  you sit at), `volatile: true|false`, `repos_registry` path (unset: the home's own roster, `repos.txt` under the home, into which agent-cadence's `~/.config/agent-cadence/repos.txt` is imported when it exists — *Repos*, below; TD-584), `runs_keep_days`, the disk sweep's `runs_keep_mb`, `scratch_root`, `seat_root` (§4.6 *Temporary space is a pool of its own*, TD-2080; unset by default), `copies_root` (§4.6 *A seat's copies lie on disk*, TD-2626; `/var/tmp` by default, `''` off), `scratch_keep_hours`,
+  you sit at), `volatile: true|false`, `repos_registry` path (unset: the home's own roster, `repos.txt` under the home, into which agent-cadence's `~/.config/agent-cadence/repos.txt` is imported when it exists, on the default home alone — *Repos*, below; TD-584), `runs_keep_days`, the disk sweep's `runs_keep_mb`, `scratch_root`, `seat_root` (§4.6 *Temporary space is a pool of its own*, TD-2080; unset by default), `copies_root` (§4.6 *A seat's copies lie on disk*, TD-2626; `/var/tmp` by default, `''` off), `scratch_keep_hours`,
   `worktree_keep_days` (also the age the disk sweep's *branches* rule reads, TD-2104) and `cache_keep_days` (§4.6 *A session's scratch*, *The disk sweep*, TD-1921; each
   shown read-only on the Settings page's Hosts card as `runs_keep_days` is, `settings_page.host_card`), `identity` (§4.8a)
   and `person` (§4.4a); the top-level keys are `home:`, `nodes:` and `link:` (§4.4a). There are
@@ -214,7 +214,10 @@ reach:                                        # §4.5b *The setting*: the person
 - Repos: **ShiftLead's own roster**, `repos.txt` under the home (one main-checkout path per line, `#`
   comments), read first; **agent-cadence's `~/.config/agent-cadence/repos.txt` is imported** into the
   reading when it exists, so a host that runs the cadence lists both and one without it lists what
-  ShiftLead was given; `hosts.yml`'s `repos_registry` names one file in place of the home's
+  ShiftLead was given. The import is the default home's alone (`~/.shiftlead`, or a link to it): any other
+  `SHIFTLEAD_HOME`, a scratch home or a test's, reads its own roster only, and so never reads, pulls or promotes the
+  machine's real checkouts unasked (`hosts.default_repos_import`, TD-298). The roster is a list of what to serve, not
+  a dependency: what a served repo requires of agent-cadence is *The seams*, below; `hosts.yml`'s `repos_registry` names one file in place of both
   ([ADR 2026-10-12](../decisions/2026-10-12-ledgerboard-dev-cadence-shiftlead.md), *Its own roster*; TD-584, built by TD-590). A repo is
   registered with `ao repo add` (§4.7, TD-1010), which offers agent-cadence's adoption as a PR for a repo
   without it, and a registered repo that lacks what *The seams*, below, require is unserved until it has

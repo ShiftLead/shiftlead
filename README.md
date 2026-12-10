@@ -24,8 +24,8 @@ identity on one host are built, each with the parts still open under its ledger 
 [`docs/ledger/`](docs/ledger/README.md).
 
 Grew out of [samscrape](https://github.com/eyecantell/samscrape)'s `tdgrind` worker supervisor
-and the [agent-cadence](https://github.com/ShiftLead/agent-cadence) working-cadence system, whose
-repo registry it depends on.
+and the [agent-cadence](https://github.com/ShiftLead/agent-cadence) working-cadence system, which every repo it
+serves must run (*Requirements*).
 
 ## Sessions outside tmux
 
@@ -52,6 +52,11 @@ consumer appears (docs/design.md §10).
 Python 3.12+, tmux 3.2+ (`new-session -e`, bracketed `paste-buffer -p`; kmaster has 3.5a), and
 on each session host a user systemd session with `loginctl enable-linger` so the agent and its
 tmux server survive logout and reboot.
+
+Every repo ShiftLead serves runs [agent-cadence](https://github.com/ShiftLead/agent-cadence): its tree
+(synced, or pinned in `docs/cadence.toml`), its merge gate and a ledger in ledgerboard format (design §5
+*The seams*). `ao repo add` offers the adoption as a pull request to a repo without it, and a registered repo that
+lacks one of the three is not served until it has it.
 
 ## Run it (one host)
 
@@ -173,8 +178,9 @@ carries it, so hooks inside find the right agent). Profiles: `~/.shiftlead/profi
 `local: true` when the UI runs on the machine you sit at (`vscode://file/…` links). Without the
 file the machine's hostname is used, which is rarely what VS Code can resolve. The same entry
 takes `volatile: true` (a laptop: an unreachable agent is asleep, not an alert), `repos_registry`
-(one file in place of the default: `~/.shiftlead/repos.txt`, then agent-cadence's
-`~/.config/agent-cadence/repos.txt` when it exists; their repos head the New session directory list) and
+(one file in place of the default: ShiftLead's own roster, `repos.txt` under the home, then agent-cadence's
+`~/.config/agent-cadence/repos.txt` when it exists, imported on the default home `~/.shiftlead` alone, never under
+another `SHIFTLEAD_HOME`; their repos head the New session directory list) and
 `runs_keep_days` (default 30; run logs of exited/closed sessions older than that are deleted on
 the agent's tick; `0` turns off the age rule alone, and `runs_keep_mb`, default 2000, still deletes the oldest ended runs'
 logs and attachments past it, `0` for no bound) — the full shape is in `sessionorc/hosts.py`. A top-level `home: <host>` makes this
