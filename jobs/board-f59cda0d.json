@@ -4,23 +4,23 @@
  "object": "f59cda0d",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-board-f59cda0d",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "job-board-f59cda0d-archive",
  "pr": 5770,
- "entered_at": "2026-12-10T04:04:16Z",
+ "entered_at": "2026-12-10T04:06:57Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "428f1a1aac05fbe827924a6f4c3724aaffae4b16",
+   "head": "d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41",
    "stage": "review",
    "outcome": "ship"
   },
@@ -66,6 +66,15 @@
    "to": "review",
    "head": "d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41",
    "at": "2026-12-10T04:04:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Head d5e748d9: pure helper archive of TD-2592 (design #5121 and all five builds merged; nothing depends on it; TD-2605 stays open) and closing of both board items. One nit, not blocking: the entry's Resolved/Status date and log line say 2026-12-10, but the local date is 2026-12-09 (the board closes say 12-09).",
+   "by": "ao-shiftlead-review-job-board-f59cda0d",
+   "to": "protected-read",
+   "head": "d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41",
+   "at": "2026-12-10T04:06:57Z"
   }
  ],
  "closed_at": null
