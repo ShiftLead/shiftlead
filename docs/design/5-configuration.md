@@ -248,7 +248,7 @@ roles:                                # §4.8 presets; every key optional, built
 controllers: [manager-ao-1]           # §4.8: who may act on a session started here (a preset may
                                       # override it with its own `controllers:`); omitted = nobody
 # ledger:                             # unset: docs/ledger where that is a directory, else docs/technical_debt.md (§4.4 *Either layout*) — what a TD-NNN reference resolves to: a ledger in ledgerboard format (*The seams*)
-board: docs/user_attention.md         # the person's board, agent-cadence's seed (*The seams*); missing: a warning, the Inbox the channel
+board: docs/user_attention.md         # the person's board (*The seams*); unset: docs/user_attention.md, else docs/user_attention/; missing: a warning, the Inbox the channel
 worktree_setup: scripts/hydrate_worktree.sh   # run in every new worktree (*The seams*)
 held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing)
 
@@ -366,11 +366,16 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   as in any directory (New session takes a path). No reader degrades silently and no slot has a
   sentence for agent-cadence's absence. An external tracker is mapped *into* the ledger by an importer,
   never read in its place. The rest are keys of this file, each with a default:
-  - **`board:`** — the person's board, default `docs/user_attention.md`, agent-cadence's seed.
-    The Inbox reads it in-process through `sessionorc.ledgerboard` — the checkout's file and
-    `origin/<default>`'s after the host's own fetch, the origin note derived from the two (§4.5 screen 6
-    *Boards are read against origin*) — and runs no agent-cadence script. A board missing at its path is
-    a warning, never a lack (*no board at docs/user_attention.md*, on the Repo page and in `ao doctor`),
+  - **`board:`** — the person's board, relative to the repo. Unset, it has two defaults, agent-cadence's seeds:
+    the file `docs/user_attention.md` (a ledgerboard v3 board's stub, or a v2 board file) where it is there,
+    else the directory `docs/user_attention/` (ledgerboard v3.0, TD-1881) where only that is; the file wins
+    where both are, as in a split repo, whose stub names the directory (`workorders.board_path`). A brief's
+    `{board}` reads the other way: the directory wherever the checkout holds its `README.md`, even beside the
+    stub, else the file (`repoconfig.layout`). The Inbox reads it in-process through `sessionorc.ledgerboard`
+    — the checkout's board and `origin/<default>`'s after the host's own fetch, the origin note derived from
+    the two (§4.5 screen 6 *Boards are read against origin*) — and runs no agent-cadence script. A board
+    missing at its path is a warning, never a lack (*no board at <the set path>*, or *no board at
+    docs/user_attention.md* when the key is unset and neither default is there, on the Repo page and in `ao doctor`),
     and the Inbox is then that repo's one channel to the person (`workorders.board_path`, built by
     TD-587). A session's own edit of a line is `ao board edit` on its branch (§4.7); the person's
     presses are the write-back (§4.4).
@@ -411,7 +416,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   `squash-message`, which finds no gate file, and nothing merges. That is never a cue to fall back to
   the bare merge. The merge stays the literal `gh pr merge` at the line's end, which a guard on that
   command still sees), `{board}`
-  (the board's path, whether or not the file is there: a missing board is the Repo page's warning,
+  (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
+  holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
   and the board's own reader says the Inbox is then the channel), `{ledger}` (the resolved ledger, a file or a
   v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (*read docs/cadence.md §1–§4*) —
   the cadence's, with no sentence for an absent one, since an unserved repo composes no brief —
