@@ -13,4 +13,4 @@ Two things a ledger or design edit gets wrong silently, and a reviewer has to ca
 
 **Why:** a wrong date sends a future reader to the wrong place, and fails no test — the fact-check is the only thing between it and main.
 
-**How to apply:** before any ledger or design edit that carries a date, run `date`. Related: [[pdm-run-fmt-sweeps-other-sessions-files]].
+**How to apply:** before any ledger or design edit that carries a date, run `date`.

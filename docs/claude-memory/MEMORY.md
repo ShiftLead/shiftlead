@@ -18,7 +18,6 @@
 - [Check in-flight work before a TD step](check-in-flight-before-a-td-step.md) — cadence §2.9 `forge.py in-flight`; conformance-read a held step; `ao msg` for leads, never a peer message
 - [Headless screenshots on kmaster](headless-screenshots-on-kmaster.md) — Playwright (`~/ao-shots/pwlib`, read) with Chromium; script and shots in `$SHIFTLEAD_SCRATCH/shots/`; read-only against the live UI
 - [Open the PR before writing its number](open-the-pr-before-writing-its-number.md) — cadence §2.8: a PR number is the forge's; `ao progress done --pr N` too
-- [pdm run fmt sweeps other sessions' files](pdm-run-fmt-sweeps-other-sessions-files.md) — it formats the whole repo; `git add -A` after it steals a sibling's merged files into your PR
 - [gh comment bodies go in a file](gh-comment-bodies-go-in-a-file.md) — `--body "…"` lets bash run its backticks; use `--body-file`
 - [Dates are local, PR numbers are real](dates-and-pr-numbers-are-local-and-real.md) — `date` before a dated ledger edit (kmaster is local time); PR numbers: cadence §2.8
 - [Read inbox before merging](read-inbox-before-merging.md) — merge rights change by mail; a stage's session never merges; a session with no stage merges a protected change only after the person's read or Go (interim, TD-2869), never after an ask (AGENTS.md)
