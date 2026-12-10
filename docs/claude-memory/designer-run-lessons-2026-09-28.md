@@ -1,6 +1,6 @@
 ---
 name: designer-run-lessons-2026-09-28
-description: Designer run lessons — ao msg's id is .entry.id and a printed warning is not a refusal; run tests/test_ledger.py before a ledger push; a renumber's id comes from ao td reserve; never design the host agent moving the person's checkout
+description: Designer run lessons — ao msg's id is .entry.id, a printed warning is not a refusal, and a duplicate ask or steer is withdrawn with ao msg --withdraw; run tests/test_ledger.py before a ledger push; a renumber's id comes from ao td reserve; never design the host agent moving the person's checkout
 metadata:
   type: feedback
 ---
@@ -8,7 +8,7 @@ metadata:
 Four mistakes from the designer's run of 2026-09-28, each of which cost Paul a message or CI a run.
 
 1. **`ao --json msg` returns the message under `.entry.id`, and a line such as *the person reads the first paragraph: 65 words* is advice, not a refusal.** Reading `.id` gave `null`, the send was repeated, and Paul got the same steer twice.
-   **Why:** there is no withdraw; a duplicate can only be explained by another note.
+   **Why:** a duplicate reaches the person. An open `ask` or `steer` sent to the person by mistake is taken back with `ao msg --withdraw <id>` (design §4.10 *Withdrawing a question*), which tells nobody; a `note` cannot be withdrawn, so a duplicate note can only be explained by another.
    **How to apply:** write the reply to a file, read `.entry.id` and the exit code, and check `ao inbox --sent` before sending anything again. Keep a message's first paragraph under about 50 words.
 2. **Run `tests/test_ledger.py` before pushing a ledger edit**, beside the doc-bound tests. No `**Pickable:**` line is written (pickable is derived, cadence §2.4); a condition goes in the entry's Log (`ledger.py note`; an open entry's Status is `Open` alone) or its `**Blocked by:**`, and an entry that waits on Paul names it in `**Blocked by:** decision (paul) — ask <id>`.
 3. **A reviewer's "TD number taken"**: the renumber's id comes from `ao td reserve` (cadence §2.10). See [[open-the-pr-before-writing-its-number]].
