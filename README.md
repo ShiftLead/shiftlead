@@ -176,7 +176,8 @@ takes `volatile: true` (a laptop: an unreachable agent is asleep, not an alert),
 (one file in place of the default: `~/.shiftlead/repos.txt`, then agent-cadence's
 `~/.config/agent-cadence/repos.txt` when it exists; their repos head the New session directory list) and
 `runs_keep_days` (default 30; run logs of exited/closed sessions older than that are deleted on
-the agent's tick, `0` keeps all) — the full shape is in `sessionorc/hosts.py`. A top-level `home: <host>` makes this
+the agent's tick; `0` turns off the age rule alone, and `runs_keep_mb`, default 2000, still deletes the oldest ended runs'
+logs and attachments past it, `0` for no bound) — the full shape is in `sessionorc/hosts.py`. A top-level `home: <host>` makes this
 host agent a *node* of that home (design §4.4a); leave it out on a single machine.
 
 **Linking a second machine to the home** (design §4.4a). Once the link is up the home holds the org: its

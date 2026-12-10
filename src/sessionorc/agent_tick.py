@@ -7474,14 +7474,14 @@ class TickMixin:
         deadline: float | None = None,
         branches: dict[str, Any] | None = None,
     ) -> None:
-        """Run-log retention (design §4.6): a log older than `runs_keep_days` goes unless it is in
-        `live`, the logs of sessions still running (never truncate a live log: invariant 3). Logs
-        of forgotten sessions are the common case — Forget keeps the file until this sweep. `0`
-        keeps everything. A session's attachments (`attachments/<session>/`, §4.4 *An attachment's
-        life*, TD-469) go by the same bound unless its id is in `live_ids` — any record of it neither
-        exited nor closed; a forgotten one has none — each folder removed once empty; `None` sweeps no
-        attachment. An attachment's `.part` nothing has written to for an hour goes whatever
-        the bound (§4.4 *Attachment drop*, TD-478): a browser closed mid-upload leaves nothing.
+        """Run-log retention (design §4.6): a log older than `runs_keep_days` goes unless it is in `live`, the logs of
+        sessions still running (never truncate a live log: invariant 3). Logs of forgotten sessions are the common case
+        — Forget keeps the file until this sweep. `0` turns off the age rule alone: `_prune_runs_by_size`
+        (`runs_keep_mb`) still bounds them. A session's attachments (`attachments/<session>/`, §4.4 *An attachment's
+        life*, TD-469) go by the same bound unless its id is in `live_ids` — any record of it neither exited nor closed;
+        a forgotten one has none — each folder removed once empty; `None` sweeps no attachment. An attachment's `.part`
+        nothing has written to for an hour goes whatever the bound (§4.4 *Attachment drop*, TD-478): a browser closed
+        mid-upload leaves nothing.
         The Add entry form's draft folders go by their claim (`_prune_drafts`, TD-630), before the
         early returns, and so does `scratch`, each live record of this host's scratch directory (§4.6
         *A session's scratch*, TD-1944): made again where it is gone, its stale files' access times moved
