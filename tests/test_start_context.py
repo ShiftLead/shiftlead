@@ -375,3 +375,41 @@ async def test_the_start_parts_are_kept_beside_the_text_carried_by_a_resume_and_
         bare = await c.call("create", name="n", dir=str(tmp_path), adapter="ctxstub", start_parts=parts)
         assert bare["start_parts"] is None
         await c.call("kill", id=bare["id"])
+
+
+async def test_the_start_parts_survive_a_restart_a_resume_under_another_name_and_a_later_start(
+    agent, ctxstub, tmp_path
+):
+    """§4.3 `start_parts` (TD-2702): the parts ride the launch record, so the tick's restart launches with them; a
+    Resume of the conversation under another name carries them as it carries the text; and a session scheduled for
+    later holds them from the moment it is made, so its card heads the text before it starts."""
+    from datetime import UTC, datetime, timedelta
+
+    lines = "The package's lines.\n\n— from your layer ~/l @ abc1234 —\n\nmine"
+    parts = [
+        {"source": "package", "text": "The package's lines."},
+        {"source": "layer", "text": "mine", "path": "/l/shiftlead/entry.md", "commit": "abc1234", "root": "~/l"},
+    ]
+    kw = {"adapter": "ctxstub", "start_context": lines, "start_parts": parts}
+    async with LocalClient() as c:
+        # a restart replays the launch record
+        s = await c.call("create", name="r", dir=str(tmp_path), supervised=True, **kw)
+        assert _launch_record(s["id"])["start_parts"] == parts
+        agent.sessions[s["id"]].set_state("exited", confidence="hook")
+        await agent._replay(agent.sessions[s["id"]], "crash", keep_mail=True)
+        assert agent.sessions[s["id"]].start_parts == parts and agent.sessions[s["id"]].start_context == lines
+        await c.call("kill", id=s["id"])
+        # a Resume of the conversation under another name
+        (tmp_path / "e").mkdir()
+        e = await c.call("create", name="e", dir=str(tmp_path / "e"), **kw)
+        await c.call("hook", session=e["id"], adapter_id="cc-moved")
+        await c.call("kill", id=e["id"])
+        moved = await c.call("create", name="moved", dir=str(tmp_path / "e"), adapter="ctxstub", resume="cc-moved")
+        assert moved["start_parts"] == parts and moved["start_context"] == lines
+        await c.call("kill", id=moved["id"])
+        # a session scheduled for later
+        (tmp_path / "later").mkdir()
+        at = (datetime.now(UTC) + timedelta(hours=1)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        later = await c.call("create", name="later", dir=str(tmp_path / "later"), unattended=True, start_at=at, **kw)
+        assert later["state"] == "scheduled"
+        assert agent.sessions[later["id"]].start_parts == parts and agent.sessions[later["id"]].start_context == lines
