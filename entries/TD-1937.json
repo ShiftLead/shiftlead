@@ -2,17 +2,18 @@
  "id": "TD-1937",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1937",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-1937",
  "pr": 5801,
- "entered_at": "2026-12-10T09:16:31Z",
+ "entered_at": "2026-12-10T09:20:50Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "0cddb4f43482bbc099277b5f45e1799036237282",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0cddb4f43482bbc099277b5f45e1799036237282",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -91,6 +97,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T09:16:31Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 0cddb4f43482bbc099277b5f45e1799036237282. The filing itself is sound: `entry_approved` checks the caller, the ask, the person's latest pick and `filed`; the handed entry carries the ask's first two paragraphs and `entry.approved`; the board path's key is `board:<8>` as the design says; `filed` round-trips through `MailEntry`; no TD-1937 *designed, not built* mark is left; no page changes. Three findings, one blocking. 1. BLOCKING \u2014 a work-on watch cause now carries `filing`, which the design does not say and the brief reads as a filing-only fill. `agent_tick._watch_cause` (lines 5049-5050 at the head) adds `cause[\"filing\"]` when `director.work` is on. \u00a76 rule 3 and \u00a74.9b *On by the person's choice* give `{at, by: watch, filing}` to the work-off case alone, \"for a fill that files them and does nothing else\", and the function's own docstring still says on is `{by: watch, seen}`. `_fill_line` then prints `for: watch \u2014 <ask ids>` for a full watch fill, the exact line `director.md` defines as the one \"which you file and nothing else\". With work on, the person's *File it* is what makes the seat due at once, so every such fill is worded as filing-only while `_fill` records `watch_seen` (the cause has `seen`): a director that follows its brief files and skips the watch, and what changed is then counted as seen. The test asserts the new key for both `work_after` values, so it pins the undesigned shape. Either drop the two lines (the brief's *On the person's File it* step already tells a work-on fill to file), or write the on-case into \u00a76 rule 3, \u00a74.9b, the docstring and the brief so the line with ids on a work-on fill means watch and file. 2. Not blocking \u2014 any refusal from `_question_seat` is read as \"no question seat\". `_file_approved` catches every `RpcError`, so a repo served by two teams (*served by \u2026: name one with --team*) or a team with two seats left gets an `act` line on the board though it has question seats; the design gives the board line to a repo with no question seat only. No repo on this home has two teams today. 3. Not blocking \u2014 `ao td add --approved` with `--type` or `--priority` is accepted and the flags dropped, while `cmd_td_add`'s docstring says it takes neither; \u00a74.7 names only words, `--repo` and `--team`. Refuse them or drop the two from the docstring.",
+   "by": "ao-shiftlead-protected-read-td-1937",
+   "to": "build",
+   "head": "0cddb4f43482bbc099277b5f45e1799036237282",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1937",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T09:16:45Z",
+    "ended": "2026-12-10T09:20:50Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1947400,
+      "cache_write": 118556,
+      "input": 38,
+      "output": 14891,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6029
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T09:20:50Z"
   }
  ],
  "intent": null,
