@@ -330,8 +330,13 @@ not mix:
 - **waiting** — of a live member: the person inbox holds an open `ask` or `steer` from it that names a reference; it is not finished, whatever it declared, until the answer or the bound (design §4.9a *Waiting is read, never declared*, TD-271). Read from the person inbox each tick, never declared and never a state. *Not:* out of work, the member's own word about its lane, which may stand beside it. — *proposed* 2026-10-02.
 - **unseen** — of an interactive record: a turn of it ended after the person last looked (`turn_at > seen_at`; a visible Focus, or a control used on its card, sets `seen_at`). A **mark** beside the pill, never a pill or a state, so a session can be *working* and unseen (design §4.2 *Unseen*, TD-1222). Never on an `unattended` record. *Not:* *finished* (a declaration, §4.9a); *idle · unseen*, the composed pill it replaced. — *proposed* 2026-10-29.
 - **out of work** — a session's own declaration that its role's test finds nothing left
-  (`out_of_work`, design §4.9a). **Wind down** — a manager stopping its team after every member
-  declared it. — *proposed*.
+  (`out_of_work`, design §4.9a). **Wind down** — ending a team's run, its members finishing what they hold:
+  the presser's word that the team ends — the page's press, `ao team stop` without `--now` (the person's, or a
+  manager's own), or a container's `--wind-down` — after which the home closes each member once it settles; and the
+  host agent's tick winds a team down itself once every member declared *finished* and that reading held for
+  `FINISHED_SETTLE` (§6 rule 9). On a switched home it **clears the team's started mark**: the home starts no new
+  session, each running one ends its stage, and the team reads *Stopped · n finishing* until they end; the stop time
+  is the harder stop (design §4.9a *A wind-down closes its members*, §4.9d *Start and Wind down*). — *proposed*.
 
 ## Reporting and mail
 
