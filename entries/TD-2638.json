@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2638",
+ "holder": null,
  "branch": "build-td-2638",
  "pr": 5775,
  "entered_at": "2026-12-10T04:32:46Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "94e1206de2c6673164c227eb6f837195b6034529",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "94e1206de2c6673164c227eb6f837195b6034529",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T04:32:46Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 94e1206de2c6673164c227eb6f837195b6034529. Ready. The FYI branch of _check_person_depth leaves out entries from system, and both FYI depths read that list; the question branch is unchanged. Every home-written person-inbox note (_system_note, both answered-for-you notes in agent_hook.py) is from system, and a session's sourced-reply FYI stays from its sender, so it is still counted as the design says. The design's marks naming TD-2638 are removed or narrowed to TD-2639/TD-2640, the history file is under \u00a74.10, no control or page changes, and the precheck is green at this head. One finding, not blocking: test_system_notes_are_outside_the_per_sender_fyi_depth passes without the change (the per-sender count already matched only the sender's own entries, and the test sets the overall depth to None), so it guards against a regression but does not prove the fix; the PR body claims only the first test fails without it, which is true.",
+   "by": "ao-shiftlead-protected-read-td-2638",
+   "to": "merge",
+   "head": "94e1206de2c6673164c227eb6f837195b6034529",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2638",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:10:33Z",
+    "ended": "2026-12-10T06:11:51Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 298147,
+      "cache_write": 65198,
+      "input": 10,
+      "output": 2891,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5231
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T06:11:51Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-2638": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "94e1206de2c6673164c227eb6f837195b6034529",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
