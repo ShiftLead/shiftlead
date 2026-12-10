@@ -96,6 +96,17 @@ def _billing(name: str, raw: dict) -> tuple[str, dict[str, float]]:
     return billing, out
 
 
+def _arg_list(name: str, raw: dict, key: str) -> list[str]:
+    """`extra_args` or `unattended_args` (§4.2a, TD-2718): a list of strings, none when absent or empty; anything
+    else is the file's error, named — a string read as a list would pass each of its characters to the tool."""
+    value = raw.pop(key, None)
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(a, str) for a in value):
+        raise ValueError(f"profiles.yml: {name}.{key} is a list of arguments, not {value!r}")
+    return list(value)
+
+
 def _permission_prompts(name: str, raw: dict) -> str:
     """`permission_prompts: skip | ask | all` (§4.2a, TD-641, TD-823), `skip` when absent; anything else is the file's
     error, named — a guess either way launches a member with or without its prompts."""
@@ -216,8 +227,8 @@ def _load(path: Path, with_logins: bool) -> tuple[dict[str, Profile], str]:
             model=raw.pop("model", None),
             config_dir=Path(cfg).expanduser() if cfg else None,
             permission_wait=int(raw.pop("permission_wait", DEFAULT_PERMISSION_WAIT)),
-            extra_args=list(raw.pop("extra_args", []) or []),
-            unattended_args=list(raw.pop("unattended_args", []) or []),
+            extra_args=_arg_list(name, raw, "extra_args"),
+            unattended_args=_arg_list(name, raw, "unattended_args"),
             permission_prompts=_permission_prompts(name, raw),
             billing=billing,
             prices=prices,
