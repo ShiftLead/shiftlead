@@ -181,7 +181,8 @@ class DirectorMixin:
         """What refuses the merge once the live read stands at `--head` (§4.9b): the director's own PR, a PR not
         waiting on the person's merge, one another live session holds, one not ready at that head, one with a file
         outside the merge paths. None: none does."""
-        records = list(self._graph().values())  # type: ignore[attr-defined]
+        # the PR's own repo's records: a PR number repeats across repos (§4.4 *The director's ready fields*)
+        records = self._repo_records(str(r.get("root")))  # type: ignore[attr-defined]
         authors = director_merge.authors(n, got["branch"], records)
         author = authors[0] if authors else None
         if author is not None and director_work.director_seat(author):

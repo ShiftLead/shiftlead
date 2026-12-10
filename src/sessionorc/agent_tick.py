@@ -6142,14 +6142,17 @@ class TickMixin:
         it stands at), beside the `files`, `evidence` and `read_head` the PR reading gives. Not delegated, or another
         forge: every one of them taken off. A change is saved and pushed as a `repos` event."""
         delegated = settings_mod.merge_delegated(settings_mod.load())
-        records = list(self._graph().values())
         for root, r in list(self._repos.items()):
             prs = r.get("prs") if isinstance(r.get("prs"), dict) else None
             rows = (prs or {}).get("open")
             if not isinstance(rows, list):
                 continue
             on = delegated and reports.forge_of(str(r.get("remote") or ""))[0] == "github"
-            bound = r.get("merge_bound") if isinstance(r.get("merge_bound"), dict) else {}
+            bound = r.get("merge_bound") if isinstance(r.get("merge_bound"), dict) else None
+            known = bound is not None and "error" not in bound  # held: unknown: no PR of the repo reads ready
+            bound = bound or {}
+            # the PR's own repo's records: a PR number repeats across repos (§4.4 *The director's ready fields*)
+            records = self._repo_records(root) if on else []
             po = r.get("pr_orders") or {}
             reads = po.get("reads") or {}
             out, changed = [], False
@@ -6172,7 +6175,8 @@ class TickMixin:
                     green = str(p.get("precheck_seen") or "").upper().startswith("SUCCESS")
                     passed = q["reader_pass"]
                     q["ready"] = (
-                        p.get("read_head") == p.get("head")
+                        known
+                        and p.get("read_head") == p.get("head")
                         and not many
                         and director_merge.ready(green, p.get("evidence"), files, bound.get("held") or [], passed)
                     )

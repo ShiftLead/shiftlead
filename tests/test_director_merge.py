@@ -165,16 +165,20 @@ async def _director(agent, person, tmp_path) -> str:
     got = await person.call(
         "create", **SHELL, name="director", dir=str(tmp_path / "director"), prompt="brief", seat={"trigger": "prompt"}
     )
+    agent.sessions[got["id"]].repo = str(tmp_path / "shiftlead")
     await agent._director_work_pass(agent.sessions[got["id"]])
     return got["id"]
 
 
-async def _author(agent, person, tmp_path, branch: str = "docs-notes", interactive: bool = True) -> str:
-    (tmp_path / "author").mkdir(exist_ok=True)
-    got = await person.call("create", **SHELL, name="author", dir=str(tmp_path / "author"))
+async def _author(
+    agent, person, tmp_path, branch: str = "docs-notes", interactive: bool = True, name: str = "author", repo=None
+) -> str:
+    (tmp_path / name).mkdir(exist_ok=True)
+    got = await person.call("create", **SHELL, name=name, dir=str(tmp_path / name))
     rec = agent.sessions[got["id"]]
     rec.git = {"branch": branch}
     rec.unattended = not interactive
+    rec.repo = str(repo or tmp_path / "shiftlead")  # a record of the PR's repo (§4.4 *The director's ready fields*)
     return got["id"]
 
 
@@ -384,6 +388,7 @@ async def test_each_merge_refusal(agent, tmp_path, monkeypatch):
         d = await _director(agent, person, tmp_path)
         a = await _author(agent, person, tmp_path)
         other = (await person.call("create", **SHELL, name="w", dir=str(tmp_path)))["id"]
+        agent.sessions[other].repo = str(root)
 
         async def merge(**kw):
             return await agent.rpc_pr_merge("shiftlead#5", **{"head": HEAD, "why": "docs", "for_": "person",
@@ -457,6 +462,64 @@ async def test_each_merge_refusal(agent, tmp_path, monkeypatch):
         with pytest.raises(RpcError, match="director.work is off"):
             await merge()
         await person.call("kill", id=d)
+
+
+async def test_another_repos_records_never_decide_a_prs_author_or_holder(agent, tmp_path, monkeypatch):
+    """Review of #5804 round 2, finding 1: a PR number repeats across repos, so the author and holders of
+    shiftlead#5 are looked for among shiftlead's records alone, never another registered repo's #5."""
+    await park_ticks(agent)
+    root = _repo(tmp_path)
+    other = tmp_path / "other"
+    (other / "docs").mkdir(parents=True)
+    (other / "docs" / "cadence.toml").write_text(CADENCE)
+    (other / ".shiftlead.yml").write_text("held: []\n")
+    _delegate()
+    _Forge(monkeypatch, tmp_path)
+    monkeypatch.setattr(director_merge, "read_pr", lambda repo, n, timeout=30.0: _live())
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        a = await _author(agent, person, tmp_path, interactive=False)  # shiftlead#5: an unattended builder's
+        b = await _author(agent, person, tmp_path, name="b-person", repo=other)  # other#5: the person's, newer
+        agent.sessions[b].created = "9999-01-01T00:00:00+00:00"
+        two = {**_reading(root, [_row(5)]), str(other): {**_reading(root, [_row(5)])[str(root)], "name": "other",
+                                                        "root": str(other)}}  # fmt: skip
+        agent._repos = two
+        await agent._ready_pass()
+        mine = agent._repos[str(root)]["prs"]["open"][0]
+        assert mine["ready"] and not mine["waits_merge"], "the other repo's interactive record is not its author"
+        assert agent._repos[str(other)]["prs"]["open"][0]["waits_merge"], "its own #5 waits on the person"
+        assert "shiftlead#5" not in agent.ready_in_paths()
+        with pytest.raises(RpcError, match="not waiting on your merge"):
+            await agent.rpc_pr_merge("shiftlead#5", head=HEAD, why="docs", for_="person", caller=d)
+        # the other way: shiftlead#5 the person's, a newer unattended record and a live holder of other#5
+        agent.sessions[a].unattended = False
+        agent.sessions[b].unattended = True
+        agent.sessions[b].progress.append(ProgressEntry(ref="pr:5", status="claimed", at=now_iso()))
+        await agent._ready_pass()
+        assert agent._repos[str(root)]["prs"]["open"][0]["waits_merge"]
+        assert "shiftlead#5" in agent.ready_in_paths()
+        got = await agent.rpc_pr_merge("shiftlead#5", head=HEAD, why="docs", for_="person", caller=d)
+        assert got["merged"], "neither other#5's newer record nor its holder refuses shiftlead#5"
+        await person.call("kill", id=d)
+
+
+async def test_no_pr_reads_ready_while_the_repos_bound_is_absent_or_an_error(agent, tmp_path):
+    """Review of #5804 round 2, finding 2: with no merge_bound yet, or one that is an error, the repo's held: globs
+    are unknown, so no PR of it reads ready."""
+    await park_ticks(agent)
+    root = _repo(tmp_path)
+    _delegate()
+    async with LocalClient() as person:
+        await _author(agent, person, tmp_path)
+        reading = _reading(root, [_row(5, files=("docs/notes/held/x.md",)), _row(6)])
+        for bound in (None, {"error": ".shiftlead.yml: held: could not be read"}):
+            r = {k: v for k, v in reading[str(root)].items() if k != "merge_bound"}
+            agent._repos = {str(root): {**r, **({"merge_bound": bound} if bound else {})}}
+            await agent._ready_pass()
+            assert [p["ready"] for p in agent._repos[str(root)]["prs"]["open"]] == [False, False], bound
+        agent._repos = reading
+        await agent._ready_pass()
+        assert [p["ready"] for p in agent._repos[str(root)]["prs"]["open"]] == [False, True], "held: no pass; ready"
 
 
 # -- how the person sees the acts ---------------------------------------------------------------------------------
