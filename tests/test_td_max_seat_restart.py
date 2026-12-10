@@ -244,3 +244,44 @@ async def test_a_killed_extra_waits_on_no_pause(agent, tmp_path, replays, monkey
         monkeypatch.setattr(agent, "_profile_gated", lambda *a, **k: True)
         await agent._extra_hold(rec, datetime.now(UTC))
         assert rec.state == "closed" and rec.scale["last"]["why"] == "killed"
+
+
+@pytest.mark.parametrize("mark", ["wrapup_at", "wind_down"])
+@pytest.mark.parametrize("held_by", ["restart_wanted", "paused"])
+async def test_a_wound_down_extra_that_exits_wanting_a_restart_is_held_at_the_tick(
+    agent, tmp_path, replays, monkeypatch, mark, held_by
+):
+    """A wind-down's extra that exits by itself, its pane kept, with a restart wanted or its profile paused, is no
+    rule's to restart (§4.9a: rules 1 and 2 pass over a `winding` record), so the tick holds it *exited after a
+    wrap-up* rather than leaving it `exited` (TD-2713)."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        (tmp_path / "w-2").mkdir()
+        wid = (
+            await person.call(
+                "create",
+                name="w-2",
+                dir=str(tmp_path / "w-2"),
+                unattended=True,
+                supervised=True,
+                prompt="p",
+                scale={"line": "w"},
+                **AGENT,
+            )
+        )["id"]
+        rec = agent.sessions[wid]
+        rec.state, rec.pane, rec.confidence, rec.git = "exited", True, "hook", {"dirty": 0, "unpushed": 0}
+        if mark == "wrapup_at":
+            rec.wrapup_at = "2026-11-11T08:00:00Z"
+        else:
+            rec.wind_down = {"at": "2026-11-11T08:00:00Z", "by": "person", "waits": False}
+        if held_by == "restart_wanted":
+            rec.restart_wanted = {"at": "2026-11-11T08:00:00Z", "why": "context bound"}
+        else:
+            monkeypatch.setattr(agent, "_profile_gated", lambda *a, **k: True)
+        now = datetime.now(UTC)
+        assert not agent._crashed(rec, now), "winding: rule 1 passes over it"
+        await agent._keep_running(now)
+        assert rec.state == "closed" and rec.closer["why"] == "extra_held"
+        assert rec.scale["last"]["why"] == "exited after a wrap-up"
+        assert replays == []

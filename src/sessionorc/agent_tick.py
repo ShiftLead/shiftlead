@@ -1709,7 +1709,8 @@ class TickMixin:
         restarts (`_crashed`), one whose git is not known clean (for a person to read, as `_extra_drop` and
         `_scale_down` leave one), and one held by another road — gated, suspended, being dropped, superseded, just
         restarted, and a natural exit (pane kept) with a restart wanted (rule 2's) or its profile paused (rule 1's
-        once the pause ends); a kill waits on neither, since no rule replays it. A worker
+        once the pause ends); a kill waits on neither, since no rule replays it, and nor does a `winding` record,
+        since rules 1 and 2 pass over one (§4.9a, TD-2713): it is held *exited after a wrap-up*. A worker
         extra that declared out of work is rule 14's (`_scale_down`, before this). This home's records alone."""
         if not isinstance(s.scale, dict) or s.state != "exited" or s.host != self.host:
             return
@@ -1717,8 +1718,8 @@ class TickMixin:
             return
         if s.gated or s.suspended:
             return
-        if s.pane and (s.restart_wanted or self._profile_gated(s.profile, now, s.team)):
-            return  # a natural exit rule 2, or rule 1 after the pause, may still replay; a kill neither
+        if s.pane and not winding(s) and (s.restart_wanted or self._profile_gated(s.profile, now, s.team)):
+            return  # a natural exit rule 2, or rule 1 after the pause, may replay; a kill or a winding one, neither
         git = s.git or {}
         if not all(isinstance(git.get(k), int) and git[k] == 0 for k in ("dirty", "unpushed")):
             return
