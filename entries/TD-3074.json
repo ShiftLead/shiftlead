@@ -3,24 +3,79 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3074",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "td-3074-live-check-1",
+ "pr": 5789,
  "entered_at": "2026-12-10T07:19:53Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Live read at 00:25 MST Dec 10: since #5656 went live (48ea745, 16:00 Dec 9, smoke passed) the journals show 0 SEGV and 3 stall dumps with no crash, but only ~8.5 h of the day has passed; TD-3074 now Blocked by until 2026-12-11 (#5789)",
+   "by": "ao-shiftlead-build-td-3074",
+   "to": "merge",
+   "head": "4db1c2a94bbd798e806e9d4596cce5b41fec1e46",
+   "run": {
+    "session": "ao-shiftlead-build-td-3074",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T07:19:52Z",
+    "ended": "2026-12-10T07:35:30Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1042810,
+      "cache_write": 58877,
+      "input": 34,
+      "output": 5822,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7962
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 85462,
+      "cache_write": 48493,
+      "input": 6,
+      "output": 2065,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2317
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T07:35:30Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3074": {}
  },
- "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+ "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
+ "check_waits": 5789,
+ "merging": {
+  "head": "4db1c2a94bbd798e806e9d4596cce5b41fec1e46",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
