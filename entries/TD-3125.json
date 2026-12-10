@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3125",
+ "holder": null,
  "branch": "build-td-3125",
  "pr": 5822,
  "entered_at": "2026-12-10T11:13:55Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "a8ccf18029f48b37b16c5a4143e0379e0c7102ef",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a8ccf18029f48b37b16c5a4143e0379e0c7102ef",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T11:13:55Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at a8ccf180. Ready. Both code halves of Done when hold and each test fails without the change: one gate reading parses logins.yml once and resolves each login's folder once (was 7 and 42), with the same answer as an unmemoised read; _save_seats runs no dumps/loads/encode of the ledger on the loop, and every writer of the ledger (seat pass, node seat_spend, done, prune) now changes it only under _seats_lock, released before each calls the save, so no deadlock. iterencode without one-shot is the pure-Python encoder, so the thread does yield. Design (\u00a74.4, \u00a76) and history are in the PR; no control, page or sessionorc-to-shiftlead import changes. The live hour is TD-3126. Two small findings, neither blocking: (1) _refresh_seats_inner works out 'first' before it waits for the lock, so a node's seat_spend landing during a save on the ledger's very first pass can have its 'began' overwritten and its claims marked partial; (2) a second cancel during _save_seats' wait for its thread releases the lock while the thread still reads (shutdown only; the worst case is a failed, unwritten save).",
+   "by": "ao-shiftlead-protected-read-td-3125",
+   "to": "merge",
+   "head": "a8ccf18029f48b37b16c5a4143e0379e0c7102ef",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3125",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T11:14:02Z",
+    "ended": "2026-12-10T11:15:46Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 219911,
+      "cache_write": 60737,
+      "input": 8,
+      "output": 3394,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4395
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T11:15:46Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-3125": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a8ccf18029f48b37b16c5a4143e0379e0c7102ef",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
