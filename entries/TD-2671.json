@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2671",
+ "holder": null,
  "branch": "design-td-2671",
  "pr": 5391,
  "entered_at": "2026-12-10T06:31:21Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "6bbfe53c0df59e0655883cf84607325380ec76dc",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "6bbfe53c0df59e0655883cf84607325380ec76dc",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T06:31:21Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #5391 at 6bbfe53c0: the design does what TD-2671 asks and the refusal words match teamrun.unserved and seams.serve. Three non-blocking findings: (1) 4.9d When they run (l.573) still says the repo's seats run while any team is started, with no exception for the unserved hold; (2) the mark's at (when the reading turned) has no stored source, so say it comes from the first tick that holds the seat; (3) the mark's lack is not typed (first lack or all joined), and the cure would show twice in the person's sentence unless fix 8 says it is trimmed.",
+   "by": "ao-shiftlead-fact-check-td-2671",
+   "to": "merge",
+   "head": "6bbfe53c0df59e0655883cf84607325380ec76dc",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2671",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:31:53Z",
+    "ended": "2026-12-10T06:32:21Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T06:32:21Z"
   }
  ],
  "intent": null,
@@ -607,6 +641,10 @@
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "6bbfe53c0df59e0655883cf84607325380ec76dc",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
