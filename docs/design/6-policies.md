@@ -2684,7 +2684,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
-    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, built 2026-12-05 by TD-2919). A load past
+    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, built 2026-12-05 by TD-2919; the browser
+      half judged like against like by TD-3096, designed 2026-12-09, built by TD-3099). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
       does not fire within it — is retried, then judged against the old build:
       - It is tried once more after `RETRY_PAUSE` (15 seconds): one retry a page, across its two loads
@@ -2698,6 +2699,20 @@ block. A policy is agent code and needs no grant; a session doing the same work 
         the bound, however slowly, or there is no reading of it — it fails: *Sessions /: no answer within
         20 s, twice; 12.0 s before the install — <the host's load>*, with *no reading before the install*
         in place of the time where there is none.
+      - **A browser `load` is judged like against like**: against the reading's browser load of the same route
+        (*The reading before the install*, below), never its HTTP load. A page's `load` waits for its scripts and
+        styles as well as its HTML, and on a loaded host the browser's own work adds to it, so the HTTP figure is
+        no measure of it: on 2026-12-09 the Queue's HTTP loads answered in 6.6 s and 12.8 s, near the old build's
+        9.0 s, while its `load` did not fire within 20 s, and a working build was put back. The page is told,
+        *Queue /queue slow, as before the install (its load did not fire within 20 s) — <the host's load>*, where
+        the reading's browser load of the route did not fire within the bound either, or where its HTTP load of
+        the route got no answer within the bound (a page whose HTML did not come could not have fired its
+        `load`). Otherwise it fails: *Queue /queue: its load did not fire within 20 s, again, its retry spent;
+        14.2 s before the install — <the host's load>*, the time the reading's browser load, and *no browser
+        reading before the install* in its place where the reading has no browser load of the route (no smoke
+        venv when it was taken, a browser that could not start, a load that failed another way). The new
+        build's own HTTP load of the page answering within the bound excuses nothing: a page whose scripts or
+        styles hang shows only in the browser, and that is the browser half's to catch.
       - So a build that hangs a page the old build answered within the bound is still put back, and a
         host too loaded to serve either build is told so rather than rolled back and back again. Accepted:
         where the old build did not answer a page within the bound either, the smoke cannot tell a slow
@@ -2714,17 +2729,30 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       stops the install. Against the copy still live it loads each page of the smoke's once and makes
       each `ao` read once, under the smoke's bounds, prints a line per load to the run's log as the
       smoke does, and writes `{from, at, loads: {<route>: <seconds or null>}, ao: {<command>: <seconds
-      or null>}}` to `.smoke-before.json` in the run's tree — the directory the smoke runs in, ignored by
+      or null>}, browser: {<route>: <seconds or null>}}` to `.smoke-before.json` in the run's tree — the directory the smoke runs in, ignored by
       git, and made anew for every run (*How it reaches `run`*), so the file never outlives its run. A
       route or command holds seconds where its load passed the smoke's checks within the bound, or its
       read exited 0 with JSON within it, and null for **no answer within the bound**, a body still coming
       at it included. One that failed another way sooner (a connection refused because the old UI is down,
       another status, a body that does not read, `ao` exiting nonzero, 3 among them, output that is not
       JSON) is **left out**: there is no reading of it. `from` is the run's `SHIFTLEAD_PROMOTE_FROM`. It loads once,
-      not twice, with no retry, no wait for the port and no browser half, to keep the run short on the
-      slow host it is for; it always exits 0. Each load and read is cut at its bound by the clock, so it
-      takes at most five minutes forty seconds (five pages at `PAGE_BOUND`, four reads at `AO_BOUND`) of
-      the run's `PROMOTE_BOUND`, leaving over fourteen for the install, and keeps no deadline of its own.
+      not twice, with no retry and no wait for the port, to keep the run short on the slow host it is for; it
+      always exits 0.
+      - **Its browser half** (TD-3096) comes last, where the smoke's venv exists: the same `--browser` child the
+        smoke runs, under that venv's python, with `--once`, which loads each page once in headless Chromium,
+        cold, with no retry, its row carrying `load`, the seconds from the navigation's start to its `load`
+        event, or null where it did not fire within `PAGE_BOUND`. It writes `browser: {<route>: <seconds or
+        null>}` beside `loads`: seconds where the `load` fired within the bound with no uncaught script error,
+        null where it did not fire within it, and the route **left out** where the load failed another way or
+        a script error was caught (the old build's fault is no measure of the new one's speed). A line per page
+        goes to the run's log, *before browser Queue /queue · 14.2 s*. With no smoke venv, or one that cannot
+        start a browser (the child's `UNAVAILABLE`), the file has no `browser` key and the log says *before:
+        browser half skipped* with the reason. The child is cut at five pages at `PAGE_BOUND` and
+        `BROWSER_SLACK` (two minutes forty seconds); cut short, the pages it reported keep their readings and
+        the rest are left out.
+      - Each load and read is cut at its bound by the clock, so it takes at most eight minutes twenty seconds
+        (five pages at `PAGE_BOUND`, four reads at `AO_BOUND`, the browser half's cut) of the run's
+        `PROMOTE_BOUND`, leaving over eleven for the install, and keeps no deadline of its own.
       **Where `SHIFTLEAD_PROMOTE_FROM` is empty or equals `SHIFTLEAD_PROMOTE_SHA` there is no
       reading before the install**: the copy live may be the build under test, as in a press on a live
       build that no run finished at or that a failure blocks (*A copy installed by hand*; the press after
@@ -2735,8 +2763,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       the install*, and a slow page then fails as it did before this. A rollback's `run` is main's head's
       (*How it reaches `run`*), so a rollback to a commit older than this runs `--before` in the old tree,
       whose `smoke.py` refuses the flag: the `;` goes on to the install, and that tree's own smoke reads no
-      file. A browser load that never fires is judged against the same route's HTTP reading, so it is
-      told only where that got no answer within the bound.
+      file. A browser load that never fires is judged against the same route's browser reading (*A slow load
+      is not yet a broken one*, above).
     - **An `ao` read that does not answer** — past `AO_BOUND`, or exit 3, the host agent not answering
       (§4.7) — is retried once after `RETRY_PAUSE`, as a page is. Past the bound on its retry too, it is
       judged as a page is, against the same read's reading before the install: told only where that got
@@ -2808,7 +2836,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
-      judges, and the log says *browser half skipped: run scripts/smoke.py --setup*.
+      judges, the log says *browser half skipped: run scripts/smoke.py --setup*, and the reading before the
+      install has no browser half either.
   **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04, the page's memory numbers 2026-12-08 by TD-2892; the setting and its page by TD-2591). A host runs at most **N** full test suites at a time.
   A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
   repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
