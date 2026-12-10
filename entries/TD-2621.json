@@ -2,21 +2,21 @@
  "id": "TD-2621",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2621",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2621",
  "pr": 5215,
- "entered_at": "2026-12-10T06:11:06Z",
+ "entered_at": "2026-12-10T06:15:42Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 2,
   "first-read:ship": 3,
-  "second-read:ship": 2,
+  "second-read:ship": 3,
   "fact-check:changes-wanted": 1,
   "fact-check:refused": 1
  },
- "moves": 14,
- "offers": 1,
+ "moves": 15,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -29,7 +29,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "b7239b2b5e663ddbd89a5e9c0b0b0a3f5f2b8259",
+   "head": "e36a9260b02cf10244dd51120913ec5849a9669b",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -1046,6 +1046,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T06:11:06Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at e36a9260b02cf10244dd51120913ec5849a9669b: ship. Done when is covered: the report (tools_report), the Tools page's part per host, the eight acts from the home, the check before a node launch, no pin from a profile's model with the written pins kept, and five builds each Part of TD-2621 and held on decision (paul). Read the whole diff by refs. F160 is answered: 4.5a now has rows Tools page: a node's part (head and Check again; the seven other writes) and Team page, Built-in seats page: cannot run, each designed, not built with its build, and the display row, New session's form, Team page: logins, When it runs and Built-in seats page: logins carry the node reading; they agree with 4.2b and 4.9d. F161's wraps are fixed. Checked against the code at head: every function, constant and file the design and builds name exists; teamstore.Hold keeps only words, refusals and until, so refused_at is new as TD-2769 says; an empty pin value clears it in logins.setting_value, so Clear pin's login_set works. No stale 'not read here' text is left outside the rows' own 'today' notes; the primer says nothing this reverses; precheck is green at this head. Two minor findings, neither blocking. 1: the synopsis heading is not the entry's title (docs/synopses/README.md, The shape): it ends 'cannot run unseen' where the entry ends 'cannot run and the person cannot see why'; the full title makes the line 121 columns, so shorten the entry's title or say why they differ. 2: board item 2026-12-09-1192e35c stops at round 6: it tells Paul every reader of the last pass said ship and that only F157 to F159 are fixed and unread, but round 7's blocking F160 (the 4.5a rows) came after it and is not named.",
+   "by": "ao-shiftlead-second-read-td-2621",
+   "to": "fact-check",
+   "head": "e36a9260b02cf10244dd51120913ec5849a9669b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2621",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:12:35Z",
+    "ended": "2026-12-10T06:15:42Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1323944,
+      "cache_write": 123348,
+      "input": 30,
+      "output": 10904,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3434
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 74,
+      "output": 28202,
+      "cache_read": 4170775,
+      "cache_write": 262808,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.7097
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T06:15:42Z"
   }
  ],
  "intent": null,
