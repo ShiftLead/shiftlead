@@ -25,6 +25,19 @@ GRINDER = ["free-pick", "owner:grinder"]
 EVENT = "**Event (flake-again):** the test fails again in a precheck\ncheck: pr-merged o/r#5\n"
 
 
+@pytest.fixture(autouse=True)
+def _past_utc_midnight(monkeypatch):
+    """Every test here runs with the ledger's clock a day past the module's `NOW`, as a suite collected before
+    00:00 UTC reaches it after (TD-2752): what a test reads is its own clock's day, never the run's."""
+
+    class _Ahead(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(tz) + timedelta(days=1)
+
+    monkeypatch.setattr(ledger, "datetime", _Ahead)
+
+
 def _entry(n: int, blocked: str = "", kind: str = "build", event: bool = False, owner: str = "grinder") -> str:
     head = f"## TD-{n:03d}: entry {n}\n\n**Priority:** Medium\n**Owner:** {owner}\n**Kind:** {kind}\n**Status:** Open\n"
     head += f"**Blocked by:** {blocked}\n" if blocked else ""
@@ -32,7 +45,8 @@ def _entry(n: int, blocked: str = "", kind: str = "build", event: bool = False, 
 
 
 def _read(*parts: str, now: datetime = NOW, archive: str = "", live=None) -> dict[str, dict]:
-    got = settle.mark_waits(ledger.entries("# Ledger\n\n" + "\n".join(parts), archive or None, live=live), now)
+    read = ledger.entries("# Ledger\n\n" + "\n".join(parts), archive or None, live=live, today=now.date())
+    got = settle.mark_waits(read, now)
     return {e["id"]: e for e in got}
 
 
@@ -90,7 +104,8 @@ def test_a_waiting_live_check_naming_a_live_build_is_counted_under_its_lanes_wai
 def test_a_recheck_build_with_a_future_until_is_in_no_lane_and_enters_free_pick_on_its_day():
     then = datetime.combine(TODAY + timedelta(days=1), datetime.min.time(), UTC) + timedelta(hours=1)
     assert not ledger.lane_matches(GRINDER, _read(_entry(1, f"until {TOMORROW}"))["TD-001"])
-    on_the_day = settle.mark_waits(ledger.entries("# Ledger\n\n" + _entry(1, f"until {TOMORROW}")), then)[0]
+    read = ledger.entries("# Ledger\n\n" + _entry(1, f"until {TOMORROW}"), today=then.date())
+    on_the_day = settle.mark_waits(read, then)[0]
     assert "waiting" not in on_the_day and ledger.lane_matches(GRINDER, on_the_day)
 
 
