@@ -372,26 +372,18 @@ async def test_each_merge_refusal(agent, tmp_path, monkeypatch):
         with pytest.raises(RpcError, match="held by w"):
             await merge()
         agent.sessions[other].progress.clear()
-        # a lane's own PR is held by it; once it has gone, its PR waits on no merge of the person's
+        # not waiting on the person's merge: an unattended author, and no filing order
         agent.sessions[a].unattended = True
-        with pytest.raises(RpcError, match="held by author"):
-            await merge()
-        was = agent.sessions[a].state
-        agent.sessions[a].state = "exited"
         with pytest.raises(RpcError, match="not waiting on your merge"):
             await merge()
-        # a filing PR nobody holds waits on the person; a lane holding it is refused, by the order or its branch
+        # a filing PR nobody holds waits on the person; one a lane holds is refused, the author's own hold never
         agent._repos = _reading(root, [_row(5)], pr_orders={"filing": [5], "held": {"5": ["w"]}})
         with pytest.raises(RpcError, match="held by w"):
             await merge()
-        agent._repos = _reading(root, [_row(5)], pr_orders={"filing": [5]})
-        agent.sessions[other].git = {"branch": "docs-notes"}
-        agent.sessions[a].git = {"branch": "another"}
-        with pytest.raises(RpcError, match="held by"):
-            await merge()
-        agent.sessions[other].git = {}
-        agent.sessions[a].unattended, agent.sessions[a].state = False, was
-        agent.sessions[a].git = {"branch": "docs-notes"}
+        agent._repos = _reading(root, [_row(5)], pr_orders={"filing": [5], "held": {"5": ["author"]}})
+        with pytest.raises(RpcError, match="not waiting on your merge"):
+            await merge()  # its author's own hold refuses nothing, but a held filing PR is the lane's, not yours
+        agent.sessions[a].unattended = False
         # not on GitHub; no checkout here
         agent._repos = _reading(root, [_row(5)], remote="git@gitlab.com:o/shiftlead.git")
         with pytest.raises(RpcError, match="not a GitHub repo"):

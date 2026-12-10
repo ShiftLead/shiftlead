@@ -187,12 +187,12 @@ class DirectorMixin:
         if author is not None and director_work.director_seat(author):
             return director_merge.OWN_PR
         po = r.get("pr_orders") or {}
-        # the person's own session is the PR's author, never its holder; a lane that wrote it, or holds it as a
-        # filing PR's order, holds it (§4.9b *held by <session>*)
-        mine = author if author is not None and not author.unattended else None
-        who = director_merge.holders(n, got["branch"], got["files"], records, mine)
-        order = (po.get("held") or {}).get(str(n)) or []  # `red_holders`' names (TD-652, TD-1811)
-        who += [str(x) for x in ([order] if isinstance(order, str) else order) if str(x) not in who]
+        # a live session other than its author holding it, as a work order, by its entry or as the reading's holder
+        # of a filing PR (`red_holders`' names, TD-1811); the author's own claim never refuses (§4.9b)
+        who = director_merge.holders(n, got["branch"], got["files"], records, author)
+        mine = {str(author.name or ""), str(author.id)} if author is not None else set()
+        order = (po.get("held") or {}).get(str(n)) or []
+        who += [str(x) for x in ([order] if isinstance(order, str) else order) if str(x) not in (*who, *mine)]
         if who:
             return director_merge.HELD_BY.format(who=", ".join(who))
         if not director_merge.waits_merge(n, got["branch"], records, po):
