@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5754",
+ "holder": null,
  "branch": "lift/TD-3049/live",
  "pr": 5754,
- "entered_at": "2026-12-10T06:55:28Z",
+ "entered_at": "2026-12-10T06:57:38Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "cc0627763780e6b4c1c6e948a09d7b82500ab3cc",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "cc0627763780e6b4c1c6e948a09d7b82500ab3cc",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "cc0627763780e6b4c1c6e948a09d7b82500ab3cc",
    "at": "2026-12-10T06:55:28Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at cc0627763780e6b4c1c6e948a09d7b82500ab3cc: one ledger file, TD-3049's event (live) gate dropped and its lift logged. Re-ran the check: docs/ledger/TD-3049.md at the evidence commit 48ea745 holds the Event (live) section, 48ea745 is on main and includes #5604's merge (aa4d84399), a promote log for 48ea745 exists, and event_checks.py answers passed at today's promote/live (95303a5). No design, control, UI or held path is touched; the diff against main is the two lines alone.",
+   "by": "ao-shiftlead-protected-read-job-pr-5754",
+   "to": "merge",
+   "head": "cc0627763780e6b4c1c6e948a09d7b82500ab3cc",
+   "at": "2026-12-10T06:57:38Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "cc0627763780e6b4c1c6e948a09d7b82500ab3cc",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
