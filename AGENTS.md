@@ -91,8 +91,9 @@ nor a person's press asks what branch or changes this checkout holds. `auto` can
 precheck on main only where this checkout is on main's head with no tracked file changed, so while main's head has no
 `cadence/precheck` status yet, a branch or a changed tracked file here (a memory edit among them) holds the policy
 (design §6 *The precheck on main*).
-Once `check` reads the commit, the home runs `.shiftlead.yml`'s `smoke:` (`scripts/smoke.py`: every page but a Focus,
-and `ao`'s reads), and a failed smoke puts back what was live (design §6 *The smoke*); its browser half wants
+Once `check` reads the commit, the home runs `.shiftlead.yml`'s `smoke:` (`scripts/smoke.py`: five pages — Sessions,
+Inbox, Queue, the shiftlead Repo page and Settings, as design §6 *This repo's smoke* lists them — and `ao`'s reads),
+and a failed smoke puts back what was live (design §6 *The smoke*); its browser half wants
 `~/.local/share/shiftlead-venv/bin/python scripts/smoke.py --setup`, run once by hand.
 
 **The pair by hand** is for a first install, before the host agent runs, and for when the home cannot promote
