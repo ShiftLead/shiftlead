@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2689",
+ "holder": null,
  "branch": "build-td-2689",
  "pr": 5734,
  "entered_at": "2026-12-10T02:57:37Z",
@@ -15,7 +15,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "6841348bd86f1fca89e76b834665685564bc47d3",
+   "head": "918d3123d8fba9f9bd2b46111eb3c6d80356d71c",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -405,6 +405,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T02:57:37Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5734 at 918d3123d: ready. This head is the head read at 6841348bd rebased onto newer main (range-diff: same commits, context only); text only (design, docstrings, one comment, six test docstrings), no behaviour change, precheck green at this head. Checked again on the rebased tree: each changed place names the reader that is meant; docs/history/TD-2689.md has a line under every design section the diff touches; \u00a74.5a's two rows keep their first cells; the Inbox screenshot matches its UI check line. A multi-line sweep of docs/design, src, tests and docs/briefs at this head finds no unqualified 'the host agent / the home reads no org.yml or definition', so main's newer commits brought none back. Two findings, neither blocking, both as before: (1) src/sessionorc/defs.py's module docstring (line 5) still says 'The home's host agent is the one committer; it reads none of the files for meaning' where \u00a74.9's twin sentence now names the committer (sessionorc.defs); scoped by 'the one committer', it can follow. (2) docs/synopses/TD-1573.md:34 ('the home reads no team definition') and docs/synopses/TD-2103.md:15 ('The host agent does not read the team definitions') keep the old wording; synopses are outside the entry's Done when (design and code text), a follow-up at most.",
+   "by": "ao-shiftlead-protected-read-td-2689",
+   "to": "merge",
+   "head": "918d3123d8fba9f9bd2b46111eb3c6d80356d71c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2689",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T02:58:28Z",
+    "ended": "2026-12-10T03:09:38Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1128584,
+      "cache_write": 114528,
+      "input": 26,
+      "output": 4720,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8089
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 56,
+      "output": 20790,
+      "cache_read": 2461888,
+      "cache_write": 175631,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.1682
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T03:09:38Z"
   }
  ],
  "intent": null,
@@ -452,5 +505,9 @@
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "918d3123d8fba9f9bd2b46111eb3c6d80356d71c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
