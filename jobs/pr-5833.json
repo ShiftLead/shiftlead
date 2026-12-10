@@ -5,19 +5,26 @@
  "object": "5833",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5833",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3126/live",
  "pr": 5833,
- "entered_at": "2026-12-10T12:21:34Z",
+ "entered_at": "2026-12-10T12:24:04Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "77e00d38ebddeeff750746449e3a8eb2a1c29f0f",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "77e00d38ebddeeff750746449e3a8eb2a1c29f0f",
    "at": "2026-12-10T12:21:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read 77e00d38: one-line lift of Blocked by in TD-3126 plus the Log line. Re-ran the check: remote tag promote/live is 02bb353, which holds #5822 and the entry's Event (live) line.",
+   "by": "ao-shiftlead-review-job-pr-5833",
+   "to": "protected-read",
+   "head": "77e00d38ebddeeff750746449e3a8eb2a1c29f0f",
+   "at": "2026-12-10T12:24:04Z"
   }
  ],
  "closed_at": null
