@@ -3826,6 +3826,25 @@ def cmd_prefs(args: argparse.Namespace) -> int:
     return emit(args, got, prose)
 
 
+def cmd_director(args: argparse.Namespace) -> int:
+    """`ao director brief` (design §4.7, §4.9b *Brief me*, TD-1938): the Director card's **Brief me** — the person's own
+    interactive session about what the director watches, in its own directory, with `brief_me.md` filled with the
+    director's brief and preferences, and this terminal attached to it (its Focus; `--json` prints the record and the
+    attach argv). A person's own: the host agent refuses it to a session, and while `director.work` is off."""
+    from shiftlead import director_brief
+
+    try:
+        org, _notes = orgmod.with_repos(orgmod.load(), hosts.local_host().repos())
+        got = director_brief.spec(org)
+    except (ValueError, teams.TeamError) as e:
+        return fail(args, str(e), 1)
+    s = call_sync("director_brief", **got)
+    if not args.json:
+        was = "already open" if s.get("existing") else "started"
+        print(f"Brief me {was}: {s.get('name')} ({s['id']}) in {s.get('dir')}")
+    return _attach(args, str(s["id"]), s)
+
+
 def cmd_control(args: argparse.Namespace) -> int:
     """`ao control <controller> add|remove <session>…` (design §4.8, TD-036): edit membership from
     the controller's side, which is how a person thinks about it — *this lead controls these
@@ -5872,6 +5891,8 @@ def cmd_inbox(args: argparse.Namespace) -> int:
         for e in got["entries"]:
             about = f" about {e['about']}" if e.get("about") else ""
             reply = f" re {e['reply_to']}" if e.get("reply_to") else ""
+            # a director send under `direct` names the person's answer it carries (§4.9b, TD-1938)
+            about += f" · for {e['direct_for']}" if e.get("direct_for") else ""
             head = f"[{e['from_role']}] {e['from']} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}"
             head += f"{_folds(e)}{about}"
             print(f"\n{head} · {_inbox_status(e)}")
@@ -7536,6 +7557,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sha", help="roll back to this commit of main: its hex, seven or more (design §6 A rollback)")
     p.add_argument("--back", action="store_true", help="roll back to what was live before the last promote")
     p.set_defaults(fn=cmd_promote)
+
+    p = add("director", help="the director's verbs for the person: brief (§4.9b Brief me)")
+    p.add_argument("verb", choices=("brief",), help="brief: your own session about what the director watches")
+    p.set_defaults(fn=cmd_director)
 
     p = add("prefs", help="the director's preference layers, in the order it reads them, and its level (§4.9b)")
     p.set_defaults(fn=cmd_prefs)

@@ -1084,7 +1084,8 @@ def director_card(
     """The **Director** card (§4.5a *Settings page*, §4.9b *A level the person sets*, *Preferences, in layers*;
     TD-662), drawn only where `org.yml` defines `director:` (`defined`): the org's **level** (each of the three with
     its one-line meaning), each registered repo's pick (*as the org* or a level), **groom every** (`7d` when empty), the
-    **work** toggle and **watch every** (`1h` when empty; §4.9b *The director works for the person*, TD-1934),
+    **work** toggle and **watch every** (`1h` when empty; §4.9b *The director works for the person*, TD-1934), the
+    **delegate** tick *direct* and **Brief me** while work is on (§4.9b *Acting by delegation*, *Brief me*, TD-1938),
     and under them, display only, the layers in the order the director reads them (`prefs.listing`), each with its
     file. Each repo is named as the repo readings name it (`names`, `{name: root}`, `queue.repo_roots`'), else by its
     directory's last component — the name its override is kept under and the director's reads look it up by (TD-1509).
@@ -1107,6 +1108,9 @@ def director_card(
         "work": d.get("work") == "on",
         "watch": "" if d.get("watch") in (None, settings_mod.WATCH_EVERY) else str(d["watch"]),
         "watch_default": settings_mod.WATCH_EVERY,
+        # delegate (§4.9b *Acting by delegation*): the *direct* tick (TD-1938), the rest kept as the file has it
+        "direct": "direct" in list(d.get("delegate") or []),
+        "delegate_kept": [x for x in list(d.get("delegate") or []) if x != "direct"],
         "repos": [{"name": n, "level": str(over.get(n) or "")} for n in named],
         "layers": [layer.as_dict() for layer in prefs.listing(checkouts)],
     }

@@ -33,6 +33,25 @@ UNASKED = ("not_clear", "withdrawn", "expired", "asker_gone")
 # a director `ask`'s last answer, the one that does nothing, known by its label (§4.9b *a decision*)
 NOT_NOW = "Not now"
 
+# a `direct` send's `--for` is the person's answer at most this old (§4.9b *Acting by delegation*, TD-1938); the
+# director's answered asks and the person's answers to them are kept as long, so the check can read them
+FOR_DAYS = 14
+DIRECT_KINDS = ("steer", "note", "ask")
+DIRECT_OFF = (
+    "direct is not delegated (design §4.9b *Acting by delegation*): the Director card's delegate ticks, with work on"
+)
+
+# Brief me (§4.9b *Brief me*, TD-1938): the person's own session about the director's work, in a directory of its own
+# — never the seat's, which §9 invariant 2 keeps to one session
+BRIEF_DIR = "~/.local/share/shiftlead/director-brief"
+BRIEF_NAME = "director-brief"
+
+
+def brief_dir() -> Path:
+    """Brief me's directory (`BRIEF_DIR`, expanded)."""
+    return Path(BRIEF_DIR).expanduser()
+
+
 WORK_OFF = "director.work is off (design §4.9b *On by the person's choice*): the Director card's work toggle"
 
 _ENTRY = re.compile(r"^(?P<repo>[A-Za-z0-9._/-]+)#(?P<id>TD-\d+)$")
@@ -294,3 +313,50 @@ def live(ref: Ref, named: Mapping[str, Mapping[str, Any]], here: Iterable[str]) 
     if row is None:
         return "unknown", ""
     return ("open", "") if row["state"] == "open" else ("closed", str(row["state"]))
+
+
+# -- `direct`: the person's answer a director send to a seat carries (§4.9b *Acting by delegation*, TD-1938) ----------
+
+
+def first_about(e: Any) -> str | None:
+    """An entry's first `--about`: its `abouts`' first, else its `about`."""
+    got = list(getattr(e, "abouts", None) or []) or [getattr(e, "about", None)]
+    return str(got[0]) if got[0] else None
+
+
+def direct_for_problem(
+    for_: str, answer: Any, ask: Any, mine: Iterable[str], about: str | None, now: datetime, *, person: str
+) -> str | None:
+    """Why `for_` approves no `direct` send, or None when it approves this one (§4.9b *Acting by delegation*): `answer`
+    the entry of that id found in the director's inboxes (None where none is), `ask` the question it answers (None
+    where none is found), `mine` the director seat's record ids, `about` the send's first `--about`. The answer is the
+    person's reply to one of the director's asks, not its last, doing-nothing answer, at most `FOR_DAYS` old, unused,
+    and the ask's first `--about` is the send's. A typed reply is an answer; which option the send names is not
+    compared, by design."""
+    if answer is None:
+        return (
+            f"no answer {for_}: --for names the person's answer to one of your asks, its id as `ao inbox` prints it "
+            "(design §4.9b *Acting by delegation*)"
+        )
+    if answer.from_ != person or answer.kind != "reply":
+        return f"{for_} is no answer of the person's: a dismissal or a note approves nothing (design §4.9b)"
+    if ask is None or ask.kind != "ask" or ask.from_ not in set(mine):
+        return f"{for_} answers no ask of yours: an answer to another's question approves nothing (design §4.9b)"
+    if answer.used_by:
+        return f"already used: {answer.used_by} (design §4.9b *Acting by delegation*: one send each)"
+    answers = list(ask.answers or [])
+    if answer.answer is not None and answers and answer.answer == len(answers) - 1 and not_now_last(answers):
+        return f"{for_} is the answer that does nothing ({NOT_NOW}): it approves nothing (design §4.9b)"
+    try:
+        old = now - datetime.fromisoformat(str(answer.at).replace("Z", "+00:00")) > timedelta(days=FOR_DAYS)
+    except ValueError:
+        old = True
+    if old:
+        return f"{for_} is more than {FOR_DAYS} days old: ask again (design §4.9b *Acting by delegation*)"
+    want = first_about(ask)
+    if not about or about != want:
+        return (
+            f"{for_} approves work on {want or 'nothing named'}, not {about or 'a send with no --about'}: "
+            "name the same first --about (design §4.9b *Acting by delegation*)"
+        )
+    return None

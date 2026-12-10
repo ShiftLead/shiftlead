@@ -517,6 +517,55 @@ class MailMixin:
         r = self._graph().get(sender) if sender not in (PERSON, SYSTEM) else None
         return r if r is not None and director_work.director_seat(r) else None
 
+    def _director_mine(self, records: Mapping[str, Session], sender: str) -> set[str]:
+        """The director seat's records along its `superseded_by` chain, by id and address: whose inboxes hold the
+        person's answers and whose outboxes the asks they answer (§4.9b *Acting by delegation*)."""
+        mine = {k for k in records if sender in mail.chain(records, k, self._successor)}
+        return mine | {self._address(records[k]) for k in mine}
+
+    def _direct_for(
+        self, sender: str, for_: str, kind: str, named: list[str], about: Any, records: Mapping[str, Session]
+    ) -> MailEntry:
+        """A `--for` with no `--outcome` (§4.9b *Acting by delegation* `direct`, §4.7, TD-1938): the director seat's
+        alone, while `direct` is delegated and `director.work` is on, on a `steer`, `note` or `ask` to sessions, never
+        the person. `for_` is the person's answer to one of the director's asks — not its last, doing-nothing answer,
+        at most `FOR_DAYS` old, unused — whose ask's first `--about` is this send's; the answer entry is returned,
+        and each refusal names its fact (`director_work.direct_for_problem`)."""
+        me = self._is_director_seat(sender)
+        if me is None:
+            raise RpcError(
+                "--for names the question an outcome settles: give it one, --outcome done|blocked|dropped "
+                "(design §4.10 *Outcomes*); a --for with no outcome is the director's under direct (§4.9b)"
+            )
+        if not (settings_mod.director_directs(settings_mod.load()) and has_work(me.capabilities)):
+            raise RpcError(director_work.DIRECT_OFF)
+        if kind not in director_work.DIRECT_KINDS:
+            raise RpcError(f"a --for send is a {', '.join(director_work.DIRECT_KINDS)}, not a {kind} (design §4.9b)")
+        if PERSON in named or not named:
+            raise RpcError("a --for send goes to the seats whose work it is, never the person (design §4.9b)")
+        mine = self._director_mine(records, sender)
+        answer = next((e for k in mine if k in records for e in records[k].inbox if e.id == for_), None)
+        ask = None
+        if answer is not None and answer.reply_to:
+            ask = next((e for e in self.person_inbox if e.id == answer.reply_to), None) or next(
+                (e for k in mine if k in records for e in records[k].outbox if e.id == answer.reply_to), None
+            )
+        first = director_work.abouts(about)[:1]
+        problem = director_work.direct_for_problem(
+            for_, answer, ask, mine, first[0] if first else None, datetime.now(UTC), person=PERSON
+        )
+        if problem is not None:
+            raise RpcError(problem)
+        assert answer is not None
+        return answer
+
+    def _direct_mark(self, e: MailEntry) -> bool:
+        """`[director]` on `e` (§4.10, TD-1938): sent under `direct` by the director seat, read live — `direct` still
+        delegated and `director.work` on, the sender still the director seat; else it reads `[other]`."""
+        if not e.direct_for or self._is_director_seat(str(e.from_)) is None:
+            return False
+        return settings_mod.director_directs(settings_mod.load())
+
     def _director_works(self, r: Session) -> bool:
         """`director.work` is on and the seat holds its `work` grant (§4.8, §4.9b *On by the person's choice*)."""
         return settings_mod.director_works(settings_mod.load()) and has_work(r.capabilities)
@@ -2032,11 +2081,9 @@ class MailMixin:
         state = str(outcome or "").strip()
         if state and not for_:
             raise RpcError("an outcome names the question it settles: --for <ask id> (design §4.10 *Outcomes*)")
+        direct: MailEntry | None = None  # the person's answer a director's `direct` send carries (§4.9b, TD-1938)
         if for_ and not state:
-            raise RpcError(
-                "--for names the question an outcome settles: give it one, --outcome done|blocked|dropped "
-                "(design §4.10 *Outcomes*)"
-            )
+            direct = self._direct_for(sender, str(for_), kind, named, about, records)
         if state:
             if state not in mail.OUTCOME_STATES:
                 raise RpcError(
@@ -2128,6 +2175,7 @@ class MailMixin:
                 replied=replied,
                 successor=self._successor,
                 agentless=me is not None and not adapters.has_agent(me.adapter),
+                direct=direct is not None,
             )
             if reason is not None:
                 raise RpcError(reason)
@@ -2237,6 +2285,8 @@ class MailMixin:
             entry.abouts = list(director.get("abouts") or [])
             entry.shows = director.get("shows")
             entry.joins = director.get("joins")
+        if direct is not None:
+            entry.direct_for = direct.id  # printed in the mail's header (§4.9b *Acting by delegation*, TD-1938)
         entry.team = (me.team or None) if me is not None else None  # the envelope carries its sender's team (§4.10)
         entry.repo = stamped_repo  # and its sender's repo, beside it (§4.10, TD-1467)
         entry.fp = fp  # the send's content, on every copy (§4.10, TD-2541)
@@ -2381,6 +2431,8 @@ class MailMixin:
             # a pressed answer is kept on the question too, which is where the person's Inbox reads
             # what was answered (§4.5a *Waiting on them*); a typed reply leaves it None (TD-296 #14)
             self._mark(replied.id, closed_by=mid, closed_at=at, closed_reason="replied", answer=picked)
+        if direct is not None:
+            self._mark(direct.id, used_by=mid)  # each answer approves one send (§4.9b *already used*, TD-1938)
         if taken is not None:
             # the question goes to the person, so the session it was put to is no longer asked it:
             # its seat stops counting it, and a late answer from it closes nothing (§4.9b)
@@ -3415,7 +3467,9 @@ class MailMixin:
             "entries": [
                 {
                     **mail.read_answers(e.to_dict()),  # labels and consequences (§4.10, TD-913)
-                    "from_role": mail.from_role(self._graph(), who, e.from_, controllers=self._ctl),
+                    "from_role": mail.from_role(
+                        self._graph(), who, e.from_, controllers=self._ctl, direct=self._direct_mark(e)
+                    ),
                 }
                 for e in entries
             ],
