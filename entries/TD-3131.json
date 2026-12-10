@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3131",
+ "holder": null,
  "branch": "build-td-3131",
  "pr": 5846,
  "entered_at": "2026-12-10T13:56:30Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "c54e5f82e9708470938118696d551c354ed1aa54",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c54e5f82e9708470938118696d551c354ed1aa54",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T13:56:30Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c54e5f82e9708470938118696d551c354ed1aa54 (precheck green there). Ready. The protected part (src/sessionorc: agent_director.rpc_board_decide, board.delegated_decide, workorders' delegates/granted, modes, settings, director_work.seat_name) does what \u00a74.9b *decide*, \u00a74.4 *A delegated answer*, \u00a74.4a and \u00a74.7 say: the refusals come in \u00a74.7's order, the item is found on origin's head, the write is plan_edit with by=<person>, delegate=<seat> and the tree's ledger, ledgerboard's rule comes back verbatim, the commit subject and the write-back PR are the press's, and the act record carries the PR link the digest reads. granted matches delegation_covers (a faulty Delegates: line grants nothing). No sessionorc import of shiftlead; \u00a74.5a's row is built and matches the template; both screenshots match their UI-check lines; the primer names no delegation list that this leaves behind. Two findings, neither blocking: (1) docs/history/TD-3131.md has no line under \u00a74.4, \u00a74.4a or \u00a74.8, though the PR takes the *designed, not built* mark off a passage in each; (2) the entry's Tests ask for the PR passing check_cadence's board row as well as gates: the gated case is tested through lift_pr_verdict's carve-out, the ungated delegated answer's board-row pass is not.",
+   "by": "ao-shiftlead-protected-read-td-3131",
+   "to": "merge",
+   "head": "c54e5f82e9708470938118696d551c354ed1aa54",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3131",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T13:57:22Z",
+    "ended": "2026-12-10T14:00:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2151316,
+      "cache_write": 122688,
+      "input": 40,
+      "output": 14012,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6926
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T14:00:26Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3131": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c54e5f82e9708470938118696d551c354ed1aa54",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
