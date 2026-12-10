@@ -157,6 +157,28 @@ async def test_an_act_whose_client_went_before_the_bound_is_still_logged_with_wh
     assert pending[0].startswith("rpc kill from None") and "parked_on_purpose" in pending[0]
 
 
+async def test_an_act_logged_while_its_client_was_there_is_not_logged_again_once_it_goes(tmp_path, monkeypatch, caplog):
+    """A client that stays past the bound, then goes while its act is still parked (TD-2791): the pending line was
+    written while it waited, so `_let_call_go` writes no second one (`logged`)."""
+    monkeypatch.setattr("sessionorc.agent_common.DISPATCH_SLOW", 0.2)
+    caplog.set_level(logging.INFO, logger="shiftlead.agent")
+    async with agent_with_a_parking_call(tmp_path, monkeypatch) as (a, gate, seen):
+        _, w = await asyncio.open_unix_connection(str(paths.socket_path()))
+        w.write(b'{"id": 4, "method": "kill"}\n')
+        await w.drain()
+        assert await wait_for(lambda: "pending" in caplog.text, timeout=5.0, step=0.05)
+        w.close()
+        await w.wait_closed()
+        assert await wait_for(lambda: "its client went" in caplog.text, timeout=5.0, step=0.05)
+        assert await wait_for(lambda: not a._conns, timeout=5.0, step=0.05)
+        await asyncio.sleep(0.3)  # past the bound again, with the act still parked
+        assert seen["kill"] == "started"
+        gate.set()
+        assert await wait_for(lambda: "ended after" in caplog.text, timeout=5.0, step=0.05)
+    pending = [r.getMessage() for r in caplog.records if "pending" in r.getMessage()]
+    assert len(pending) == 1, pending
+
+
 async def test_an_act_whose_client_went_and_that_ends_quickly_logs_no_pending_line(tmp_path, monkeypatch, caplog):
     monkeypatch.setattr("sessionorc.agent_common.DISPATCH_SLOW", 0.5)
     caplog.set_level(logging.INFO, logger="shiftlead.agent")
