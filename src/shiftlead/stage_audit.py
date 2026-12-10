@@ -38,6 +38,7 @@ MEASURING = ("queued", "running")  # a run being measured (§4.9c *Coverage*, TD
 FILING_MERGE = "filing_merge"  # a filing pull request the home is to merge by the gate: `{since}` (TD-3038)
 FILING_GATE = "filing_gate"  # how that gate ended: `{outcome: merged | refused | unread, reason, at}`
 FILING_UNREAD_FOR = timedelta(hours=1)  # a gate that reads nothing this long leaves the filing to the unheld seat
+GIVEN_BACK = "given_back"  # a closed handed pull request moved `read_from` back past the read end's base (TD-3122)
 DAY_BEFORE = 24 * 3600  # a first run reads from the first-parent commit this many seconds before its base
 
 AuditActName = Literal["start", "offer-again", "rest", "measure", "measure-again", "measure-stale", "start-session"]
@@ -281,8 +282,16 @@ def started(
 
 def read_from_of(run: Mapping[str, Any] | None) -> str | None:
     """The commit the next run reads from, as the record keeps it: None where it has none (a first run, or a record
-    kept before TD-3037), which the start then works out (`read_from_in`, or the 24-hour rule)."""
-    return str(run.get("read_from")) if run and run.get("read_from") else None
+    kept before TD-3037), which the start then works out (`read_from_in`, or the 24-hour rule). A record whose run
+    ended `findings-filed` or `nothing-found` reads from that run's base even where its `read_from` is another: an end
+    written by a copy older than TD-3037's build (a rollback past it) leaves the start's (TD-3122). Only a closed
+    pull request's range given back (`GIVEN_BACK`, `handed_back`) keeps an older one."""
+    if not run:
+        return None
+    ended = run.get("ended")
+    if isinstance(ended, Mapping) and ended.get("outcome") in READ and run.get("base") and not run.get(GIVEN_BACK):
+        return str(run["base"])
+    return str(run.get("read_from")) if run.get("read_from") else None
 
 
 def read_from_in(versions: Iterable[Mapping[str, Any]]) -> str | None:
@@ -314,6 +323,7 @@ def handed_back(
         return None
     keep: list[Any] = []
     read_from = read_from_of(run)
+    given: Any = run.get(GIVEN_BACK)
     for item in items:
         pr = _pr_of(item)
         state = states.get(pr) if pr is not None else None
@@ -325,14 +335,14 @@ def handed_back(
         back = str(item.get("read_from") or "")
         if back and back != read_from:
             if read_from is None:
-                read_from = back
+                read_from, given = back, pr
             else:
                 is_older = older(back, read_from)
                 if is_older is None:  # unread: the item waits for a pass that reads it
                     keep.append(item)
                     continue
                 if is_older:
-                    read_from = back
+                    read_from, given = back, pr
     if keep == items:
         return None
     out = {**run, "handed": keep}
@@ -340,6 +350,8 @@ def handed_back(
         del out["handed"]
     if read_from:
         out["read_from"] = read_from
+    if given:
+        out[GIVEN_BACK] = given
     return out
 
 
