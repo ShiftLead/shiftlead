@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5755",
+ "holder": null,
  "branch": "lift/TD-3064/live",
  "pr": 5755,
- "entered_at": "2026-12-10T07:03:50Z",
+ "entered_at": "2026-12-10T07:05:26Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "70eef7f57c6bea33a9677a624add2c465e1e1da0",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "70eef7f57c6bea33a9677a624add2c465e1e1da0",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "70eef7f57c6bea33a9677a624add2c465e1e1da0",
    "at": "2026-12-10T07:03:50Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 70eef7f57c6bea33a9677a624add2c465e1e1da0. One file, docs/ledger/TD-3064.md: the Blocked by: event (live) line removed and a 'gate lifted' Log line added, in the shape design \u00a74.4 gives a sweep's lift (branch lift/TD-3064/live, evidence shiftlead@<sha>). Re-ran the check from the evidence: 48ea745 is on main, a promote log exists for it, the entry at that commit contains '**Event (live):**', and it includes c548ee3a7 (#5630), the build the live check waits on; the promote/live tag now (95303a5b) descends from it and still carries both. Main's copy of the entry is unchanged since the PR's base, the PR is mergeable, cadence/precheck is green. No findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-5755",
+   "to": "merge",
+   "head": "70eef7f57c6bea33a9677a624add2c465e1e1da0",
+   "at": "2026-12-10T07:05:26Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "70eef7f57c6bea33a9677a624add2c465e1e1da0",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
