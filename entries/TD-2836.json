@@ -2,22 +2,29 @@
  "id": "TD-2836",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2836",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2836",
  "pr": 5905,
- "entered_at": "2026-12-10T19:09:27Z",
+ "entered_at": "2026-12-10T19:10:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b20af6afa666a524d7004f130f88b64a84b411ed",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T19:09:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Head b20af6a fixes \u00a74.4, \u00a74.8, \u00a74.9b correctly (design, history and test all in the PR), but TD-2836's Done when is 'no design passage' outside TD-2660/TD-2651, and the Fix says to grep docs/design rather than trust the listed places. At the head these still give scripts/check_cadence.py or scripts/ledger.py unqualified as this repo's files: 5-configuration.md:382 (The gate is no key: python3 scripts/check_cadence.py --pr {pr} --json), :402 (scripts/ledger.py --check), :404-405 (the {gate}/{merge} slots), 6-policies.md:3173 (rule 4 gate: scripts/check_cadence.py --pr <n>, 'the default branch's copy of the script'). The PR defers \u00a75 to a new TD-3143 and 'reads \u00a76 for the same fault' but does not fix it; yet it archives TD-2836 as Resolved with the Done when unmet. Either fix those passages here (name the resolver's commands for a pinned repo, scripts/ form only for a repo with synced copies) and extend the test to \u00a75 and \u00a76, or keep TD-2836 open / narrow its Done when to \u00a74.4, \u00a74.8, \u00a74.9b and say so in the entry. Minor, not counted: 5-configuration.md:499 and the unserved-gate error texts (4.9d:212, 4.5a:264, 5:341) concern repos without a pin and look fine.",
+   "by": "ao-shiftlead-review-td-2836",
+   "to": "build",
+   "head": "b20af6afa666a524d7004f130f88b64a84b411ed",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2836",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T19:09:52Z",
+    "ended": "2026-12-10T19:10:24Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T19:10:24Z"
   }
  ],
  "intent": null,
