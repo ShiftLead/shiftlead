@@ -13,23 +13,13 @@
  },
  "moves": 2,
  "offers": 2,
- "waits": "person",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Back to Build": "build",
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "a594daf13c5a",
-  "ask": "Two sessions in a row were lost on this entry, what next?",
-  "context": "The sessions holding it in the stage build ended or went silent twice.",
-  "answers": {
-   "Back to Build \u2014 a session starts this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-08T12:41:17Z",
-  "after_merge": false
- },
+ "asked": null,
  "answer": null,
  "verdicts": {
   "review": {
@@ -223,7 +213,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-10T03:56:30Z",
  "spent_before": {
   "ao-shiftlead-build-td-2774": {
    "claude-opus-5-5": {
