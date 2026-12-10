@@ -66,6 +66,8 @@ dev = [
     "pytest-timeout>=2.3",
     # the suite across the machine's cores: one core took 12 minutes a precheck (TD-1068)
     "pytest-xdist>=3.6",
+    # the tests audit's coverage tool (.shiftlead/flows/design-wise-shiftlead, TD-3041): Cobertura XML from `--cov=src`
+    "pytest-cov>=5",
     # one exact ruff, so every checkout formats alike and `pdm run fmt` on main changes nothing; bumped by PR (TD-1487)
     "ruff==0.16.6",
     "httpx>=0.27",

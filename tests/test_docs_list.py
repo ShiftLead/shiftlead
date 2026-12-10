@@ -39,6 +39,7 @@ EXCUSED = {
     "tests/test_link.py": "its conftest constant is FAST_TICK, a tick; each docs path it names is a scratch repo's",
     "tests/test_pinned_cures.py": _SCRATCH.format("tests/fixtures/shims/"),
     "tests/test_queue_covers_once.py": _SCRATCH.format("src/shiftlead/ui/static/"),
+    "tests/test_repo_flow.py": _SCRATCH.format(".shiftlead/flows/ and pyproject.toml"),
     "tests/test_seams.py": _SCRATCH.format("tests/, for an import"),
     "tests/test_seat_run.py": _SCRATCH.format("scripts/seat_run.py"),
     "tests/test_stage_end.py": _SCRATCH.format("pyproject.toml"),
