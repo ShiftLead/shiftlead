@@ -464,3 +464,43 @@ def test_td_2836_design_names_cadence_scripts_as_agent_cadences_not_this_repos(n
     assert not named, f"§{num} names {named} as a file of this repository"
     synced = re.findall(r"synced[^.]{0,40}`ledger\.py`|`(?:scripts/)?ledger\.py`[^.]{0,40}synced", text)
     assert not synced, f"§{num} calls ledger.py synced: {synced}"
+
+
+@pytest.mark.parametrize("num", ["5", "6"])
+def test_td_2836_served_repo_passages_name_scripts_paths_only_for_synced_copies(num):
+    # §5 and §6 speak of every served repo: a `scripts/` path of the gate or the ledger script is given only
+    # beside the synced copies it belongs to, or in an unserved repo's error text, never as every repo's form.
+    text = " ".join(section(num).split())
+    for m in re.finditer(r"(?<!files/)scripts/(?:check_cadence|ledger)\.py", text):
+        near = text[max(0, m.start() - 300) : m.end() + 100]
+        assert re.search(r"synced copies|unserved|no gate|reads its path in the checkout", near), (
+            f"§{num} gives {m.group()} unqualified: …{text[max(0, m.start() - 120) : m.end() + 40]}…"
+        )
+
+
+def test_td_2836_layout_slots_passage_names_the_forms_repoconfig_fills(tmp_path):
+    # §5 *The layout slots* and the `ledger:` key say what `repoconfig.layout` fills in a pinned repo and in one
+    # with synced copies: the resolver's commands there, `python3 scripts/…` only here.
+    from shiftlead import repoconfig
+
+    (tmp_path / "docs").mkdir()
+    synced = repoconfig.layout(repoconfig.load_text(None, tmp_path))
+    (tmp_path / "docs" / "cadence.toml").write_text(f'[agent-cadence]\nsource = "/src"\nref = "{"a" * 40}"\n')
+    cfg = repoconfig.load_text(None, tmp_path)
+    cfg.venv = "/v"
+    pinned = repoconfig.layout(cfg)
+    said = " ".join(section("5").split())
+    for slot, words in (
+        ("{gate}", "agent-cadence run check_cadence.py"),
+        ("{merge}", "agent-cadence run forge.py"),
+        ("{ledger_check}", "agent-cadence run ledger.py --check"),
+    ):
+        assert f"/v/bin/{words}" in pinned[slot] and f"*{words}" in said, slot
+    for slot, words in (
+        ("{gate}", "python3 scripts/check_cadence.py"),
+        ("{merge}", "python3 scripts/forge.py"),
+        ("{ledger_check}", "python3 scripts/ledger.py --check"),
+    ):
+        at = [m.start() for m in re.finditer(re.escape(f"`{words}"), said)]
+        assert words in synced[slot] and at, slot
+        assert all("synced copies" in said[max(0, i - 80) : i] for i in at), slot

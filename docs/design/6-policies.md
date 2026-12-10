@@ -1432,9 +1432,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      status -v` prints the record's last check per PR; a member on a node is checked as any (the
      script runs at the home) and told by the clause alone, as rule 5 tells it. **Not this
      rule's**: a PR from a session with no `progress` entry naming it (a person's anchor — the
-     cadence is theirs to run). **The gate is agent-cadence's `check_cadence.py`** (§5 *The seams*; [ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), *Decision* 2; TD-1011): `scripts/check_cadence.py --pr <n> --json`, run by the shell in
-     the checkout (under dev-cadence TD-129, the resolver's command, §5 *How the readers find
-     agent-cadence*), its rows kept as above, and a run that does not end in the script's time is no
+     cadence is theirs to run). **The gate is agent-cadence's `check_cadence.py`** (§5 *The seams*; [ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), *Decision* 2; TD-1011): `check_cadence.py --pr <n> --json`, run in
+     the checkout (`cadence.check`) — in a repo that pins agent-cadence (dev-cadence TD-129) the pinned tree's,
+     through the resolver (`agent-cadence run check_cadence.py`, §5 *How the readers find agent-cadence*), and
+     only in a repo that keeps synced copies its own `scripts/check_cadence.py` — its rows kept as above, and a run that does not end in the script's time is no
      reading. There is no `gate:` key and no repo without a gate: a repo that lacks the script is
      unserved (§5), so the home runs no gate there and its review stage never merges; the Repo page
      and `ao doctor` say *unserved: no gate*, and nothing is written on the record.
@@ -3170,8 +3171,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      step 4's are. Once reviewed, the bump goes on to step 4. A bump is the only mechanical PR since the
      lock's road left, so the home posts no SHIP comment of its own on any PR: `sync-check` signs only the
      gate's BLOCK (step 4).
-  4. **The gate** is rule 10's: `scripts/check_cadence.py --pr <n>`. It is run in the
-     registry checkout, as rule 10 runs it: the default branch's copy of the script. In a repo whose tree is older than
+  4. **The gate** is rule 10's: agent-cadence's `check_cadence.py --pr <n>`. It is run in the
+     registry checkout, as rule 10 runs it: in a pinned repo the tree the registry checkout's pin names, through
+     the resolver (`agent-cadence run check_cadence.py`), and in a repo that keeps synced copies the default
+     branch's copy of the script, `scripts/check_cadence.py`. In a repo whose tree is older than
      `OLDEST` the script is older than the shapes this build reads, so its exit code alone judges and
      its rows are kept only when they parse. **Where the repo sets `precheck`** (agent-cadence §4.12)
      and the head carries no `cadence/precheck` status, step 4 first starts `precheck.py
