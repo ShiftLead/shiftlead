@@ -5,18 +5,19 @@
  "object": "5749",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
+ "stage": "build",
  "holder": null,
  "branch": "lift/TD-2532/look-live",
  "pr": 5749,
- "entered_at": "2026-12-10T00:47:08Z",
+ "entered_at": "2026-12-10T00:48:14Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:refused": 1
  },
- "moves": 2,
+ "moves": 3,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
@@ -57,12 +58,17 @@
    "to": "merge",
    "head": "6e792e684744ee92700981d9c462a20d2c573a14",
    "at": "2026-12-10T00:47:08Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "refused",
+   "reason": "the pull request conflicts with main",
+   "by": "home",
+   "to": "build",
+   "head": "6e792e684744ee92700981d9c462a20d2c573a14",
+   "at": "2026-12-10T00:48:14Z"
   }
  ],
  "closed_at": null,
- "merging": {
-  "head": "6e792e684744ee92700981d9c462a20d2c573a14",
-  "stage": "protected-read",
-  "outcome": "ship"
- }
+ "merging": null
 }
