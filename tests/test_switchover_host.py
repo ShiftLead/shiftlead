@@ -180,3 +180,14 @@ def test_a_failure_outside_a_step_names_both_ways_on(node, monkeypatch, capsys):
     assert cli.main(["switch-over", "move", "--host"]) == 1
     err = capsys.readouterr().err
     assert "disk full" in err and "run it again" in err and "ao switch-over undo --host" in err
+
+
+def test_move_host_json_prints_one_reply(node, capsys):
+    """TD-2706, §4.7: `move --host --json` prints one JSON reply on stdout naming the host, the steps done and the
+    backup."""
+    h, calls = node
+    assert cli.main(["switch-over", "move", "--host", "--json"]) == 0, capsys.readouterr().err
+    got = json.loads(capsys.readouterr().out)
+    assert got["host"] == "n1" and got["switched"] and got["backup"]
+    assert got["done"] == list(sm.HOST_STEPS)
+    assert calls == [("stop", {}), ("start", {})]
