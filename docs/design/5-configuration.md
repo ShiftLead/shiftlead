@@ -149,11 +149,13 @@ reach:                                        # §4.5b *The setting*: the person
   flow switch under way (§4.9d *When it runs*), and, for a team on a node, `node_cannot_run: {model, logins, flow,
   at}`, the node's word that no login of the list offers a model, drawn by the page and read by no launch, removed by
   a launch the node takes on that model, left unread while the list, the flow or the flow's ask for that model
-  differs from what it names, and read again once they are put back (§4.9d *A team on a node*, TD-2582);
+  differs from what it names, and read again once they are put back, and left unread by a later report of the
+  node's in which a login of the list offers the model (§4.9d *A team on a node*, TD-2582, TD-2621);
   beside the teams, under `builtins`, each set's `node_cannot_run: {<seat>: {<node>: {model, logins, at}}}`, a node's
   word that no login of the set's list offers that seat's model, drawn by the page and read by no launch, removed by
   a launch the node takes on that model, left unread while the list or the seat's model differs from what it names,
-  and read again once they are put back (§4.9d *Where a seat's session launches*, TD-2275, TD-2582). All but the running settings are written by the team page's own calls
+  and read again once they are put back, and left unread by a later report of the node's in which a login of the
+  list offers the model (§4.9d *Where a seat's session launches*, TD-2275, TD-2582, TD-2621). All but the running settings are written by the team page's own calls
   (`team_new`, `team_delete`, `team_switch`, `team_set`), never by `set_settings`.
   **Nodes** (§4.4a *Settings, replicated*): the home sends the whole file to every node whose link
   is up after each write, and to a node on its `hello`; the node writes its replica and its gate
