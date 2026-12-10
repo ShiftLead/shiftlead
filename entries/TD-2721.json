@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2721",
+ "holder": null,
  "branch": "build-td-2721",
  "pr": 5843,
  "entered_at": "2026-12-10T14:03:51Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "2bb9cc8a0dbbdd9c9fb330a43c02b0e246ea3e74",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2bb9cc8a0dbbdd9c9fb330a43c02b0e246ea3e74",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -194,6 +199,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T14:03:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 2bb9cc8a: the protected change (sessionorc/agent_hook.py) reads the event's wait as given, 0 included, 600 only where none is named; profiles.load refuses a non-whole or negative wait naming the profile; a hand-edited login's reads as 600. Each Done-when clause has a test that fails without the change; \u00a74.2a and docs/history/TD-2721.md match the code; precheck green on the head. No findings.",
+   "by": "ao-shiftlead-protected-read-td-2721",
+   "to": "merge",
+   "head": "2bb9cc8a0dbbdd9c9fb330a43c02b0e246ea3e74",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2721",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T14:04:27Z",
+    "ended": "2026-12-10T14:05:20Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 377225,
+      "cache_write": 64320,
+      "input": 12,
+      "output": 3549,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5583
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T14:05:20Z"
   }
  ],
  "intent": null,
@@ -228,5 +274,10 @@
   "ao-shiftlead-protected-read-td-2721": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2bb9cc8a0dbbdd9c9fb330a43c02b0e246ea3e74",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
