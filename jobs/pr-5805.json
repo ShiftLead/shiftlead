@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5805",
+ "holder": null,
  "branch": "lift/TD-2884/live-td3102",
  "pr": 5805,
- "entered_at": "2026-12-10T09:37:45Z",
+ "entered_at": "2026-12-10T09:40:10Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "b9a40d6935ca9643ad06be8dcaf54d7f25cfc069",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b9a40d6935ca9643ad06be8dcaf54d7f25cfc069",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "b9a40d6935ca9643ad06be8dcaf54d7f25cfc069",
    "at": "2026-12-10T09:37:45Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b9a40d6935ca. One file, docs/ledger/TD-2884.md: Blocked by loses event (live-td3102) and keeps TD-3121, plus the lift's Log line. Re-ran the check from its evidence: origin's tag promote/live is be4b9eac5 (no branch of that name shadows it; the home's promote tree is at the same commit), TD-2884.md at that commit holds the Event (live-td3102) section, and that commit includes cd537e6 (#5785, TD-3102's loop account) and 4ed7724f8 (#5798, which added the section), so the build the gate waits on is live. The Event section stays, the Log line has the writer's form, precheck is green on this head.",
+   "by": "ao-shiftlead-protected-read-job-pr-5805",
+   "to": "merge",
+   "head": "b9a40d6935ca9643ad06be8dcaf54d7f25cfc069",
+   "at": "2026-12-10T09:40:10Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "b9a40d6935ca9643ad06be8dcaf54d7f25cfc069",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
