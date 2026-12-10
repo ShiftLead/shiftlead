@@ -172,6 +172,18 @@ def test_spend_says_why_when_it_cannot_read(tmp_path, monkeypatch):
     assert got["turns"] == [] and got["cursors"] == {"x": 3} and got["reason"].startswith("no transcripts under ")
 
 
+def test_the_design_gives_spend_the_one_shape_the_adapters_return():
+    """§4.3 *Spend per turn* and its Protocol block both give `spend` the dict the adapters return,
+    `{turns, cursors, reason}`, never a `(turns, cursors)` tuple (TD-2825)."""
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "docs/design/4.3-adapter-contract.md").read_text()
+    assert "(turns, cursors)" not in text
+    assert "`spend(profile, cursors) -> {turns, cursors, reason}`" in text
+    assert "{turns, cursors, reason}, each turn's four token kinds" in text
+    assert set(ClaudeCodeAdapter().spend("nope", {})) == {"turns", "cursors", "reason"}
+
+
 class _HomeWriter:
     """An adapter that writes into its tool home and reports no spend (Grok Build's shape, design §4.3)."""
 
