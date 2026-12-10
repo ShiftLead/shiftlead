@@ -1,6 +1,10 @@
 ## 9. Invariants
 
-1. Only the host agent creates, kills, or sends keys to an `ao-*` tmux session.
+1. Only the host agent creates, kills, or sends keys to an `ao-*` tmux session. The one other process that
+   runs anything against one is the terminal's (the UI's pty bridge, and `ao focus`'s attach), and only what
+   §4.6 *What the terminal runs against a session* lists: the `tmux attach` that carries the person's own keys,
+   copy mode and its moves for scrollback and a jump, reads of the window and the pane, and `resize-window`
+   for **Fit to window**. It creates and kills nothing, and sets no option.
 2. A directory has at most one agent session (`kind: interactive`, adapter other than `shell`;
    main checkout, worktree, or plain directory). Shells and command sessions are exempt. No seat runs in a main checkout (§4.9b *No anchor seat*): the one agent there is the person's own session, the anchor session.
 3. Every session has a run log. One shiftlead starts has it from its first byte; one the tick
