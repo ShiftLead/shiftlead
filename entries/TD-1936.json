@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1936",
+ "holder": null,
  "branch": "build-td-1936",
  "pr": 5804,
  "entered_at": "2026-12-10T11:55:14Z",
@@ -14,7 +14,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "8d8b10b78d8fbf6f50a21704d0d90232e1ec0576",
+   "head": "53409c4a7e6dea8b3294c18a868581fe04bfbea5",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -562,6 +562,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T11:55:14Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 53409c4a7e6dea8b3294c18a868581fe04bfbea5 (protected read, round 4). Ready: 3 findings, none blocking. Round 3's blocker is dealt with: _merge_refusal checks director_merge.wrote(me, \u2026) on the director's own record before the repo's records, the fixture's seat has no repo, and TD-3130 files the repo-less record case. The refusals, the wake through _seat_due, the ready fields, pr_show/pr_merge (the caller is the channel's, pr_show decides nothing on it), the act record, the digest, the settings, \u00a74.5a's three rows, \u00a74.4a's rows, the history file and the primer read sound against \u00a74.9b, \u00a74.4, \u00a74.7 and \u00a75 at this head; no mark naming TD-1936 is left; the three screenshots match their UI check lines. 1 (not blocking) src/sessionorc/director_merge.py wrote()/authors(): a PR's \"author\" is the newest record of the repo whose progress names the PR (pr:<n> or pr) or whose checkout is on its branch, so a non-author decides waits_merge either way: an interactive session that claims pr:<n> on, or checks out the branch of, an unattended builder's PR makes it read as waiting on the person's merge once that builder is no longer live to hold it; a newer unattended record naming an interactive session's PR stops it waiting. Both stay inside the paths, the evidence and the gate; no test covers a second record naming the PR. Worth a line on TD-3130. 2 (not blocking) agent_director._merge_refusal and agent_tick._merge_bound read held: and the [precheck-paths] globs from the home checkout's working tree (sync.held_globs(root), director_merge.docs_globs(root)), whatever branch it is on and however far behind origin, while the merge runs in the tree moved to origin/<base>: a held: glob added on main and not yet pulled, or a branch in the checkout that widens the globs, bounds the merge by the wrong list. The merge tree at origin/<base> is the place to read them at the merge. 3 (not blocking) tests/test_director_merge.py fakes director_merge.tree whole (_Forge), so the one piece of real git here (worktree add at the first merge, checkout --force to the base after, in the person's checkout's registry) and gate_and_merge's composed-sha check run under no test; the Done when's \"made at the first merge, moved to the PR's base each time\" is unproven by the suite.",
+   "by": "ao-shiftlead-protected-read-td-1936",
+   "to": "merge",
+   "head": "53409c4a7e6dea8b3294c18a868581fe04bfbea5",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1936",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T11:56:51Z",
+    "ended": "2026-12-10T12:01:48Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2888030,
+      "cache_write": 161345,
+      "input": 44,
+      "output": 20170,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.9578
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 138,
+      "output": 44502,
+      "cache_read": 7603877,
+      "cache_write": 362916,
+      "turns": 69,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.3858
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T12:01:48Z"
   }
  ],
  "intent": null,
@@ -608,5 +661,10 @@
   }
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "53409c4a7e6dea8b3294c18a868581fe04bfbea5",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
