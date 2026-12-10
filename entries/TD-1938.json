@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1938",
+ "holder": null,
  "branch": "build-td-1938",
  "pr": 5803,
  "entered_at": "2026-12-10T10:24:46Z",
@@ -15,7 +15,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "7b2b9e06ee3d1c52d202f7dd90ebdedbdcc45bdf",
+   "head": "5fa4ee91deaa6a3c339a3b4b098a71f2c1bc46ec",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -417,6 +417,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T10:24:46Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5803 at head 5fa4ee91deaa6a3c339a3b4b098a71f2c1bc46ec: ready, 3 findings, none blocking. This head is 7b2b9e06e (read and shipped before) merged with main at 1147de240, which brought TD-1937 (#5801). The merge has four hand-resolved conflicts, each read against both sides: design 4.7 (the mail synopsis and the working-verbs paragraph), 4.9b (the lead of The director works for the person), 5 (the director keys) and briefs/director.md. Each keeps both builds: TD-1937's File this? text and ao td add --approved stand whole, TD-1938's marks are off, only TD-1936 is left designed, not built, and no line still says there is no director command or that --for rides only on --outcome. Every line TD-1937 added to those files is in the result except the three status sentences the resolution rewrote. The code files both sides touched (agent_mail, agent_inbox, director_work, models, cli) merged mechanically; the PR's src and tests diff against main is the same 35 files as before, and cadence/precheck is green at this head. The --for check, the director edge after own and before the question seat, no edge to an interactive record, the live [director]/[other] read, the 14-day retention, the person-only RPC, the briefs naming [director] and the 4.5a row are as read at 7b2b9e06e. Not blocking, carried from that read and still true here: 1. A typed reply (no pressed answer) to a director ask approves a --for send whatever it says (director_work.direct_for_problem; its unit test asserts it), and design 4.9b Acting by delegation does not say so: say it in the design, or refuse a typed reply. 2. The wake header (agent_wake._header) carries the [director] mark and the for field and no test reads it. 3. docs/history/TD-1938.md has sections for 4.9b, 4.10 and 5 but none for 4.7, whose text this PR changes.",
+   "by": "ao-shiftlead-protected-read-td-1938",
+   "to": "merge",
+   "head": "5fa4ee91deaa6a3c339a3b4b098a71f2c1bc46ec",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1938",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T10:25:15Z",
+    "ended": "2026-12-10T10:26:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 379619,
+      "cache_write": 57319,
+      "input": 12,
+      "output": 3572,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.42
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 104,
+      "output": 35867,
+      "cache_read": 5924281,
+      "cache_write": 273936,
+      "turns": 52,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.7542
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T10:26:47Z"
   }
  ],
  "intent": null,
@@ -464,5 +517,9 @@
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "5fa4ee91deaa6a3c339a3b4b098a71f2c1bc46ec",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
