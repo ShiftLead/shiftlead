@@ -324,6 +324,45 @@ async def test_brief_me_starts_the_persons_own_session_in_its_own_directory(agen
             await person.call("kill", id=sid)
 
 
+async def test_brief_me_runs_on_the_seats_logins_else_its_profile_else_the_launch_given(agent, tmp_path, monkeypatch):
+    """§4.9b *Brief me*: the director seat's logins and model where it has them, else its tool and profile; with no
+    seat record, the launch the caller read from org.yml's director; with neither, refused (sessionorc names no
+    tool)."""
+    await park_ticks(agent)
+    monkeypatch.setattr(director_work, "BRIEF_DIR", str(tmp_path / "director-brief"))
+    _settings(work=True)
+    made: list[dict] = []
+
+    async def fake_create(**kw):
+        made.append(kw)
+        return {"id": f"b{len(made)}"}
+
+    real_create = agent.rpc_create
+    monkeypatch.setattr(agent, "rpc_create", fake_create)
+    given = {"adapter": "tool-b", "profile": "p-given", "argv": ["x"]}
+    with pytest.raises(RpcError, match="no director seat record and no launch"):
+        await agent.rpc_director_brief(prompt="talk", caller=None)
+    await agent.rpc_director_brief(prompt="talk", launch=given, caller=None)
+    assert {k: made[-1].get(k) for k in ("adapter", "profile", "argv")} == {
+        "adapter": "tool-b", "profile": "p-given", "argv": None
+    }, "with no seat record, the launch given, and only its launch fields"  # fmt: skip
+    async with LocalClient() as person:
+        monkeypatch.setattr(agent, "rpc_create", real_create)
+        d = await _director(person, tmp_path)
+        monkeypatch.setattr(agent, "rpc_create", fake_create)
+        seat = agent.sessions[d]
+        seat.profile = "p-seat"
+        await agent.rpc_director_brief(prompt="talk", launch=given, caller=None)
+        assert (made[-1]["adapter"], made[-1]["profile"], made[-1].get("login_list")) == ("agentshell", "p-seat", None)
+        seat.login_list, seat.seat_model = ["tool-a:work", "tool-a:home"], "model-x"
+        await agent.rpc_director_brief(prompt="talk", launch=given, caller=None)
+        assert (made[-1]["adapter"], made[-1]["login_list"], made[-1]["seat_model"], made[-1].get("profile")) == (
+            "agentshell", ["tool-a:work", "tool-a:home"], "model-x", None
+        ), "the seat's logins and model, handed to create with no login of its own"  # fmt: skip
+        assert "login" not in made[-1]
+        await person.call("kill", id=d)
+
+
 def test_brief_me_md_is_filled_with_the_directors_brief_and_preferences(tmp_path, monkeypatch):
     from shiftlead import director_brief, teams
     from shiftlead import org as orgmod
@@ -341,3 +380,4 @@ def test_brief_me_md_is_filled_with_the_directors_brief_and_preferences(tmp_path
     assert all(w in text for w in ("THE ORG", "PACKAGE PREFS", "MY PREFS")) and "{director_brief}" not in text
     assert "ao msg director" in text
     assert list(got["prompt_from"]["slots"])[0] == director_brief.DIRECTOR_SLOT
+    assert got["launch"] == {}, "the stubbed create names no tool"

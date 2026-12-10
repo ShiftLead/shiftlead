@@ -57,6 +57,8 @@ from sessionorc.models import (
 
 BUILTINS_SECTION = "§4.9d *The built-in seats and their page*"
 SWITCH_SECTION = "§4.9d *The flow pick and a switch*"
+# what a Brief me with no director seat record yet may be launched on: org.yml's director, read by the caller (§4.9b)
+BRIEF_LAUNCH_KEYS = ("adapter", "profile", "login_list", "seat_model")
 NODE_FLOWS_WAIT = 20.0  # how long the pick waits for a node to say which repo flows its checkout holds
 
 
@@ -1749,14 +1751,20 @@ class SettingsMixin:
         return {**kept, **parsed}
 
     async def rpc_director_brief(
-        self, prompt: str = "", prompt_from: dict[str, Any] | None = None, caller: Any = None
+        self,
+        prompt: str = "",
+        prompt_from: dict[str, Any] | None = None,
+        launch: dict[str, Any] | None = None,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """**Brief me** (`ao director brief`, the Director card's button; design §4.9b *Brief me*, §4.7, TD-1938): the
         person's own interactive session, `director-brief`, in `director_work.brief_dir()` (never the seat's
         directory), with `prompt` — `brief_me.md` filled with the director's brief and preferences, which the caller
         composes, `prompt_from` kept for its replay. A person's own, refused to a session as `set_settings` is, and
         refused while `director.work` is off (the button is drawn only while it is on). Its launch is the director
-        seat's: its logins and model where it has them (§4.9e), else its tool and profile. Started by the person's
+        seat's: its logins and model where it has them (§4.9e), else its tool and profile; where no seat record is there
+        yet, `launch` — the same fields as `org.yml`'s director names them, which the caller reads — and with neither
+        it is refused, since this code names no tool (§4.3). Started by the person's
         press, so its record is `by_person` and its note to the seat passes §4.10's own edge. A live Brief me already
         in the directory is answered as it is, `existing: true`, since one directory holds one session (§9 invariant
         2). Returns the record, as `create` does."""
@@ -1779,11 +1787,18 @@ class SettingsMixin:
             return {**here.view(), "existing": True}
         seats = [r for r in graph.values() if director_work.director_seat(r) and not r.superseded_by]
         seat = max(seats, key=lambda r: r.created, default=None)
-        launch: dict[str, Any] = {}
         if seat is not None and seat.login_list and seat.seat_model:
             launch = {"adapter": seat.adapter, "login_list": list(seat.login_list), "seat_model": seat.seat_model}
         elif seat is not None:
             launch = {"adapter": seat.adapter, "profile": seat.profile}
+        else:
+            launch = {k: v for k, v in (launch or {}).items() if k in BRIEF_LAUNCH_KEYS and v}
+            if not isinstance(launch.get("adapter"), str):
+                raise RpcError(
+                    "director_brief: no director seat record and no launch to start Brief me on — give its tool, "
+                    "and its profile or its logins and model, as org.yml's director names them "
+                    "(design §4.9b *Brief me*)"
+                )
         where.mkdir(parents=True, exist_ok=True)
         got: dict[str, Any] = await self.rpc_create(  # type: ignore[attr-defined]
             name=director_work.BRIEF_NAME,
@@ -1793,7 +1808,7 @@ class SettingsMixin:
             prompt=prompt,
             prompt_from=prompt_from if isinstance(prompt_from, dict) else None,
             caller=caller,
-            **(launch or {"adapter": "claude-code"}),  # a director with no record yet: the default tool
+            **launch,
         )
         return got
 
