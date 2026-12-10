@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3083",
+ "holder": null,
  "branch": "build-td-3083",
  "pr": 5835,
  "entered_at": "2026-12-10T12:32:12Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "fbdcaa83254f9280a25fc0bb00fdbdcffebb0ba7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "fbdcaa83254f9280a25fc0bb00fdbdcffebb0ba7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T12:32:12Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at fbdcaa832. Ready. The paragraph says conservative, the absolute preferences path and no primer, and matches the lines director.md names; the prompts seat is rewritten on {org} alone under the tech lead's conditions; _launch_slots adds {org} only where the launch record carries it, so other seats' compare is unchanged; tests pin each, and the three design markers are dropped. One finding, not blocking: the PR drops three 'designed, not built' markers in \u00a74.9b and \u00a74.9d but adds no docs/history/TD-3083.md with the dated built line under those sections, which AGENTS.md asks for and 11 of the last 12 such builds wrote.",
+   "by": "ao-shiftlead-protected-read-td-3083",
+   "to": "merge",
+   "head": "fbdcaa83254f9280a25fc0bb00fdbdcffebb0ba7",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3083",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T12:33:47Z",
+    "ended": "2026-12-10T12:35:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 308709,
+      "cache_write": 70285,
+      "input": 10,
+      "output": 3102,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6381
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T12:35:26Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-3083": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "fbdcaa83254f9280a25fc0bb00fdbdcffebb0ba7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
