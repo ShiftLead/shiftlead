@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2639",
+ "holder": null,
  "branch": "build-td-2639",
  "pr": 5781,
  "entered_at": "2026-12-10T07:50:39Z",
@@ -15,7 +15,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "b614b7caf7d893c47611c201e7e1bd4641addf42",
+   "head": "3367354991ab6797890e5626150a729fb45e5986",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -417,6 +417,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T07:50:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 3367354991ab6797890e5626150a729fb45e5986: ready. The blocking finding of the read at b614b7c is fixed, design first: \u00a74.10 rule 3 keeps a director's watch until it closes and says what becomes of a director's fyi on its seventh day, person_fyi_kept keeps shows == watch with no closed_reason, and the test now sets no read_at, so only the shows clause keeps its entries and it fails without the clause. The two carried findings are fixed with tests: PersonArchive._lines skips a line with no archived_at (KeyError), and append starts its own line after a torn tail. The rest holds as read before: the age, the cap, the archive, inbox_old, the CLI and the page do what TD-2639's Done when and \u00a74.10 rules 1 and 3 say; the design marks, the four \u00a74.5a rows and docs/history/TD-2639.md are in the PR; both screenshots match their UI check lines; tests/test_person_archive.py and test_person_only.py pass on this head (32) and cadence/precheck is green on it. One finding, not blocking: rpc_inbox_old checks days >= 1 and no upper bound, so ao inbox --old --days 1000000 raises OverflowError inside PersonArchive.read (now - timedelta(days)) at the home, an unhandled error where a refusal naming --days is meant (checked by calling read with 10**6). Bound days, or catch OverflowError and raise the RpcError.",
+   "by": "ao-shiftlead-protected-read-td-2639",
+   "to": "merge",
+   "head": "3367354991ab6797890e5626150a729fb45e5986",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2639",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T07:51:31Z",
+    "ended": "2026-12-10T07:53:30Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 763544,
+      "cache_write": 91901,
+      "input": 18,
+      "output": 8087,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4334
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 64,
+      "output": 25934,
+      "cache_read": 2979916,
+      "cache_write": 205207,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.1465
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T07:53:30Z"
   }
  ],
  "intent": null,
@@ -464,5 +517,9 @@
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "3367354991ab6797890e5626150a729fb45e5986",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
