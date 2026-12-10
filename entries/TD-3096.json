@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3096",
+ "holder": null,
  "branch": "design-td-3096",
  "pr": 5763,
  "entered_at": "2026-12-10T06:52:13Z",
@@ -15,7 +15,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "968db4d232c9411162abade4c6c5ae3e79dd0586",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "968db4d232c9411162abade4c6c5ae3e79dd0586",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -294,6 +299,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T06:52:13Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-fact-check-td-3096",
+   "to": "merge",
+   "head": "968db4d232c9411162abade4c6c5ae3e79dd0586",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3096",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:53:12Z",
+    "ended": "2026-12-10T06:53:35Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T06:53:35Z"
   }
  ],
  "intent": null,
@@ -341,5 +375,10 @@
   "ao-shiftlead-fact-check-td-3096": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "968db4d232c9411162abade4c6c5ae3e79dd0586",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
