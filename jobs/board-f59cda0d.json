@@ -4,17 +4,18 @@
  "object": "f59cda0d",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-board-f59cda0",
+ "stage": "build",
+ "holder": null,
  "branch": "job-board-f59cda0d-archive",
  "pr": 5770,
- "entered_at": "2026-12-10T03:34:34Z",
+ "entered_at": "2026-12-10T03:52:57Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -22,6 +23,11 @@
    "head": "428f1a1aac05fbe827924a6f4c3724aaffae4b16",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -42,6 +48,15 @@
    "to": "protected-read",
    "head": "428f1a1aac05fbe827924a6f4c3724aaffae4b16",
    "at": "2026-12-10T03:34:34Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41. The diff itself is right; the pull request's title and body are not. BLOCKING (1): the title and body say TD-3101 is filed, and the head files nothing. The title is \"TD-2592: archive; TD-3101 filed; close board:f59cda0d, 8b4205bb\" and the body's second bullet says \"TD-3101 filed (design-first \u2026) The entry asks the design to say what a reply on a decide line does\". The head's last commit (d5e748d9c) withdrew that entry: the diff against main is three renames (docs/ledger/archive/TD-2592.md and the two board items), no docs/ledger/TD-3101.md exists at the head, and the builder's own FIXED comment says a reply not deciding a decide line is as designed (src/sessionorc/board.py reply_decides). Merged as it stands, the squash commit on main would be titled \"TD-3101 filed\" for an entry that does not exist, and the body tells Paul a design question is queued when none is. The body's first line also says only \"archives TD-2592\", so it reads as if the PR does two things. Fix, with no new commit: PATCH the title to drop \"TD-3101 filed\" and the body to drop that bullet, or to say in one line that TD-3101 was drafted and withdrawn and why (gh api -X PATCH repos/ShiftLead/shiftlead/pulls/5770 --input -). Checked and found right: TD-2592's five builds (TD-2541, TD-2594, TD-2595, TD-2596, TD-2597) are all under docs/ledger/archive/ at the head, TD-2605 is still an open entry, and no open entry names TD-2592 in Part of or Blocked by. The archive is helper-shaped (Status and Resolved lines, the Log line); its 2026-12-10 date is ledger.py's UTC day, and the board's 2026-12-09 is board_edit's local day, so the two dates are not a mismatch. Both board items moved to archive/2026-12/ with a Closed line; f59cda0d keeps Paul's Decided line and 8b4205bb his \"archive it\" Log line. The diff touches no file under src/, no design file and no held path, so no design, 4.5a, UI-check or primer rule applies. The head carried no cadence/precheck status when I read it.",
+   "by": "ao-shiftlead-protected-read-job-board-f59cda0",
+   "to": "build",
+   "head": "d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41",
+   "at": "2026-12-10T03:52:57Z"
   }
  ],
  "closed_at": null
