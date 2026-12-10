@@ -2,18 +2,19 @@
  "id": "TD-2639",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2639",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2639",
  "pr": 5781,
- "entered_at": "2026-12-10T07:28:32Z",
+ "entered_at": "2026-12-10T07:31:35Z",
  "counts": {
   "build:work-pushed": 2,
   "review:ship": 2,
-  "protected-read:refused": 1
+  "protected-read:refused": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "b67617f75782c9c842a824b8285731104d67b2e8",
+   "head": "b614b7caf7d893c47611c201e7e1bd4641addf42",
    "stage": "protected-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -261,6 +262,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T07:28:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Protected read at b614b7caf7d893c47611c201e7e1bd4641addf42 (the rebase onto TD-1934): one thing must change before this merges. The rest holds: the age, the cap, the archive, inbox_old, the CLI and the page do what TD-2639's Done when and \u00a74.10 rules 1 and 3 say; the design marks, the four \u00a74.5a rows and docs/history/TD-2639.md are in the PR; both screenshots match their UI check lines; cadence/precheck is green on this head. 1. BLOCKING \u2014 the age archives a director's open wait. agent_mail.person_fyi_kept keeps a director note only when shows == \"recommend\". A `--shows watch` note (TD-1934, on main since #5164) is a note with no close, read or reply time, so person_fyi_kept answers False for it (checked on the head's code) and _age_person_inbox moves it to the archive 7 days after its `at`, while the refs it waits on are still open. \u00a74.9b *What closes them* says a wait closes when every ref it names has closed, or by the director's done note. Once archived: the card's Read loses the wait; the director's `--shows done --reply-to <id>` is refused (agent_mail.py:589 looks for the wait in the person inbox); the *One open copy* check no longer finds it, so the same wait can be filed again; and _keep's `e.id in held` no longer holds the director's outbox copy, so `ao inbox --sent` loses it too. The first sweep after the promote does this to every wait older than a week at once. Before this PR no note aged, so this is new with it, and the rebase kept `recommend` only. \u00a74.10 rule 3's kept list does not name the wait either, so the fix is the design first, in this PR: rule 3 keeps a director's wait until it closes, then one clause in person_fyi_kept (shows == \"watch\" and not closed_reason) and a test. Say in the same place what becomes of a director `fyi` at its seventh day, which _director_notes closes (deleted) and the age archives, whichever runs first. 2. Not blocking, fix with 1 \u2014 the rebase's test passes without its change. test_an_open_recommend_never_ages_into_the_archive builds m-rec with read_at set, so kept_since already keeps it and the `recommend` clause is never reached (checked: kept_since is not None for that entry). A person's read sets no read_at, so the real case is the one without it: drop read_at from m-rec. 3. Not blocking, carried from the read at b67617f, unchanged \u2014 store.PersonArchive._lines catches ValueError, TypeError and AttributeError, but a line that parses, has an id and has no archived_at raises KeyError from _archived; it escapes read() and the constructor, so one such line in this or last month's file stops HostAgent starting. Add KeyError and a test line. 4. Not blocking, carried, unchanged \u2014 PersonArchive.append never checks the file ends in a newline: after a torn write the next append's first entry is glued to the torn tail, is skipped by every read, and has left the person inbox. Write a leading newline when the last byte is not one.",
+   "by": "ao-shiftlead-protected-read-td-2639",
+   "to": "build",
+   "head": "b614b7caf7d893c47611c201e7e1bd4641addf42",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2639",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T07:28:55Z",
+    "ended": "2026-12-10T07:31:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 820988,
+      "cache_write": 87269,
+      "input": 20,
+      "output": 7179,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3098
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 32,
+      "output": 13307,
+      "cache_read": 1438939,
+      "cache_write": 105867,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1427
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T07:31:35Z"
   }
  ],
  "intent": null,
