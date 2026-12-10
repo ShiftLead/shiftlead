@@ -51,11 +51,12 @@ TECHLEAD = "techlead"  # the seat key, `builtinstore`'s, and the role the seat r
 TECHLEAD_SEAT = {"trigger": "asks", "tags": True}
 SWEEPER = teams.SWEEPER  # the sweeper's seat key and role
 PROMPTS = "prompts"  # the prompts seat's key, `builtinstore`'s; it runs in the director seat's role
-# The seats whose ended record is written again when the repo's rules or primer it was launched with change (§4.9d *A
-# change of either reaches the seat's record*, TD-2530), and the launch's slots compared: the prompts seat and the
-# director take neither
-REWRITTEN = (TECHLEAD, SWEEPER)
+# The seats whose ended record is written again when a slot of the launch it was launched with changes (§4.9d *A change
+# of either reaches the seat's record*, TD-2530, TD-3083), each with the slots compared: the tech lead's and the
+# sweeper's the repo's rules and primer, the prompts seat's its repo paragraph; the director takes none
+ORG_PLACEHOLDER = "{org}"
 COMPARED = (repoconfig.REPO_PLACEHOLDER, repoconfig.CONTEXT_PLACEHOLDER)
+REWRITTEN: dict[str, tuple[str, ...]] = {TECHLEAD: COMPARED, SWEEPER: COMPARED, PROMPTS: (ORG_PLACEHOLDER,)}
 
 
 def techlead_name(team: str) -> str:
@@ -109,7 +110,13 @@ def prompts_paragraph(repo: str, checkout: str) -> str:
         f"You are **{repo}'s prompts seat** (`{prompts_name(repo)}`), not the org's director: the org has no director, "
         f"so you answer the permission prompts of {repo}'s unattended sessions alone — its teams' and its built-in "
         f"seats' — whose checkout is `{checkout}`. Where this brief says the org or any unattended session, read "
-        f"{repo}'s: the home refuses your `ao allow` or `ao deny` on a session of another repo."
+        f"{repo}'s: the home refuses your `ao allow` or `ao deny` on a session of another repo.\n\n"
+        "You answer at **conservative**, always: only what a preference or a written decision plainly covers. The "
+        "level is the director's setting and none is filled for you, so where this brief sends you to the line under "
+        "*filled for* or to the *levels:* line for a level, read *conservative*. "
+        f"{repo}'s preferences, the third layer, are `{Path(checkout) / '.shiftlead' / 'preferences.md'}`, in place "
+        "of the path this brief says the *filled for* line carries. No primer path comes either: for a prompt you read "
+        "the asking session's brief and claim, as *Each prompt* says."
     )
 
 
@@ -121,7 +128,7 @@ def prompts_launch(org: orgmod.Org, team: orgmod.TeamDef, *, host: str, here: st
     where = f"team {team.name}: {name}"
     checkout, _read = teams._checkout(org, team, team.repo, host, here, None, where)
     base = Path(orgmod.__file__).parent / "briefs" / "director.md"
-    prompt_from = {"base": str(base), "slots": {"{org}": {"text": prompts_paragraph(team.repo, str(checkout))}}}
+    prompt_from = {"base": str(base), "slots": {ORG_PLACEHOLDER: {"text": prompts_paragraph(team.repo, str(checkout))}}}
     try:
         prompt = brief_mod.fill(prompt_from, merged=False)[0]
     except brief_mod.Unreadable as e:
@@ -477,8 +484,9 @@ def _write_or_move(
     by it with its mail moved (`seat_moved`). The host is read again only while the record is ended and not suspended,
     since a seat's live session finishes where it runs; otherwise nothing is done. Where a record already stands on
     `host` beside an ended one elsewhere — a move whose `seat_moved` failed — only `seat_moved` is asked again.
-    Where the one current record stands on `host`, a tech lead's or a sweeper's is written again in place when the
-    launch it would get now differs from its own (`_rewrite`). Returns the id written, "" where nothing was."""
+    Where the one current record stands on `host`, a tech lead's, a sweeper's or a prompts seat's is written again in
+    place when the launch it would get now differs from its own (`_rewrite`). Returns the id written, "" where nothing
+    was."""
     if not currents:
         return _write(call, launch, key, of)
 
@@ -505,17 +513,19 @@ def _write_or_move(
     return got
 
 
-def _slots(prompt_from: Any) -> dict[str, Any] | None:
-    """The compared slots of a launch's `prompt_from`, as recorded (a file's path, or a text); None with none."""
+def _slots(prompt_from: Any, key: str) -> dict[str, Any] | None:
+    """The slots of a launch's `prompt_from` compared for the seat `key` (`REWRITTEN`), as recorded (a file's path, or
+    a text); None with none."""
     slots = prompt_from.get("slots") if isinstance(prompt_from, Mapping) else None
-    return {k: slots.get(k) for k in COMPARED} if isinstance(slots, Mapping) else None
+    return {k: slots.get(k) for k in REWRITTEN[key]} if isinstance(slots, Mapping) else None
 
 
 def _rewrite(
     call: Callable[..., Any], s: Session, address: str, launch: Callable[[], teams.Launch], key: str, of: str
 ) -> str:
-    """Write an ended seat record again in place where the `{repo}` or `{context}` slot of the launch it would get now
-    differs from its launch record's (§4.9d *A change of either reaches the seat's record*, TD-2530): its mail kept, and
+    """Write an ended seat record again in place where a slot `REWRITTEN` compares for `key` — a tech lead's or a
+    sweeper's `{repo}` or `{context}`, a prompts seat's `{org}` — of the launch it would get now differs from its launch
+    record's (§4.9d *A change of either reaches the seat's record*, TD-2530, TD-3083): its mail kept, and
     its `seat_filled` with it (the host agent's held `create` with `keep_mail` carries it onto the new record). A live,
     suspended or past-its-ceiling record is left (a person's to bring back, §4.8a, §6 rule 3), as is one whose launch
     record cannot be read (`get`'s `launch_slots` None), and a launch that cannot be composed changes nothing this pass.
@@ -536,15 +546,15 @@ def _rewrite(
     except Exception as e:  # noqa: BLE001 — a launch that cannot be composed changes nothing this pass
         log.warning("%s: its %s launch could not be composed, so %s is left: %s", of, key, address, e)
         return ""
-    now = _slots(x.prompt_from)
-    if now is None or all(had.get(k) == now[k] for k in COMPARED):
+    now = _slots(x.prompt_from, key)
+    if now is None or all(had.get(k) == now[k] for k in REWRITTEN[key]):
         return ""
     try:
         made = call("create", **create_params(x, keep_mail=True, builtin=key))
     except Exception:  # noqa: BLE001 — one not written is a log line and the next pass's to try again
         log.exception("%s: its %s record %s could not be written again", of, key, address)
         return ""
-    log.info("%s: its %s record %s written again: the rules or primer it launched with changed", of, key, address)
+    log.info("%s: its %s record %s written again: a slot it launched with changed", of, key, address)
     _say_missing(x, of, key)
     return str(made["id"]) if isinstance(made, Mapping) and made.get("id") else ""
 
