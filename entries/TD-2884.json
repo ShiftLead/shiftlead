@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-2884",
  "branch": "td-2884-live-profile",
  "pr": 5820,
  "entered_at": "2026-12-10T10:43:11Z",
@@ -11,7 +11,7 @@
   "build:work-pushed": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -117,7 +117,8 @@
      "\u2248$": 0.5457
     }
    }
-  }
+  },
+  "ao-shiftlead-review-td-2884": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null
