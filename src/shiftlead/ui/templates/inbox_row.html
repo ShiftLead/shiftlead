@@ -806,14 +806,10 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {% macro director_act(e, section) -%}
 {{ head(e) }}
 {%- if e.shows == 'digest' %}
-<div class="body md director-digest">
-  <p>{{ (e.text or '').split('\n')[0] }}</p>
-  <ul class="digest-acts">
-  {%- for a in e.digest_acts or () %}
-    <li>{% if a.href %}<a href="{{ a.href }}">{{ a.ref or 'the PR' }}</a>{% else %}{{ a.ref }}{% endif %}: {{ a.text }}</li>
-  {%- endfor %}
-  </ul>
-</div>
+<div class="director-digest"><div class="subj">{{ (e.text or '').split('\n')[0] }}</div>
+{%- if e.digest_acts %}<ul class="digest-acts">
+{%- for a in e.digest_acts %}<li>{% if a.href %}<a href="{{ a.href }}">{{ a.ref or 'the PR' }}</a>{% else %}{{ a.ref }}{% endif %}: {{ a.text }}</li>{% endfor -%}
+</ul>{% endif %}</div>
 {%- else %}
 {{ body(e) }}
 {%- endif %}
