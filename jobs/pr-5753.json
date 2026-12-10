@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5753",
+ "holder": null,
  "branch": "lift/TD-3046/live",
  "pr": 5753,
- "entered_at": "2026-12-10T06:40:14Z",
+ "entered_at": "2026-12-10T06:41:47Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "cd3228dfb0a57a58c5badf34a264c5de00dd24c1",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "cd3228dfb0a57a58c5badf34a264c5de00dd24c1",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "cd3228dfb0a57a58c5badf34a264c5de00dd24c1",
    "at": "2026-12-10T06:40:14Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at cd3228dfb0a57a58c5badf34a264c5de00dd24c1. One file, docs/ledger/TD-3046.md: the Blocked by line dropped and one gate-lifted Log line, in the helper's form. Check re-run against promote/live as it stands (95303a5b, on main): the entry's file there holds the Event (live) section, and #5581 (01eefd758) is an ancestor of it, so the build is live. Main's entry still carries the gate; the PR merges clean; precheck green. No finding.",
+   "by": "ao-shiftlead-protected-read-job-pr-5753",
+   "to": "merge",
+   "head": "cd3228dfb0a57a58c5badf34a264c5de00dd24c1",
+   "at": "2026-12-10T06:41:47Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "cd3228dfb0a57a58c5badf34a264c5de00dd24c1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
