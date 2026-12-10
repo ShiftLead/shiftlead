@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2709",
+ "holder": null,
  "branch": "build-td-2709",
  "pr": 5828,
  "entered_at": "2026-12-10T11:42:06Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "5a957977eb19fedd249a4710ccdd8f2ab9b20a2c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5a957977eb19fedd249a4710ccdd8f2ab9b20a2c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T11:42:06Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5a957977, sessionorc paths included: suspend's why is now the newest alarm (latest last, else at) in words through identity.alarm_words/newest_alarm; identity.py imports only stdlib, no shiftlead import; \u00a74.8a and docs/history/TD-2709.md carry the change; the suspend test fails without it; precheck green at this head. Non-blocking: (1) when the newest entry is the (others) one, why reads 'and n more distinct claims', which names no claim (the mark already did this, and \u00a74.8a says 'as the card's mark names it'); (2) the body says the Inbox row now names the newest alarm, but the row lists every alarm via alarm_view: what changed is the trail entry's text from _alarm_words; (3) the two screenshots show the identity chip and the SUSPENDED row, not the hover wording the UI check quotes (a title attribute); the wording matches alarm_note and suspended_note in the code.",
+   "by": "ao-shiftlead-protected-read-td-2709",
+   "to": "merge",
+   "head": "5a957977eb19fedd249a4710ccdd8f2ab9b20a2c",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2709",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T11:46:33Z",
+    "ended": "2026-12-10T11:47:34Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 374028,
+      "cache_write": 66122,
+      "input": 12,
+      "output": 3391,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5856
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T11:47:34Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-2709": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5a957977eb19fedd249a4710ccdd8f2ab9b20a2c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
