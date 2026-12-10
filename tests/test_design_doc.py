@@ -453,3 +453,14 @@ def test_td_2810_glossary_early_names_what_restart_reading_reads_not_early():
     assert "*A pushed commit is new work*" in entry and "*not early: pushed <sha> this run*" in entry
     assert "*three runs running*" in entry and "reported `done` stays early" in entry
     assert "*A run past its context bound is not early*" in entry and "*not early: context over its bound*" in entry
+
+
+@pytest.mark.parametrize("num", ["4.4", "4.8", "4.9b"])
+def test_td_2836_design_names_cadence_scripts_as_agent_cadences_not_this_repos(num):
+    # This repo pins agent-cadence: `check_cadence.py` and `ledger.py` run as `agent-cadence run …`, and no
+    # `scripts/` copy of either is synced here (§4.7 is TD-2660's; the id script's passages are TD-2651's).
+    text = section(num)
+    named = re.findall(r"(?<!files/)scripts/(?:check_cadence|ledger)\.py", text)
+    assert not named, f"§{num} names {named} as a file of this repository"
+    synced = re.findall(r"synced[^.]{0,40}`ledger\.py`|`(?:scripts/)?ledger\.py`[^.]{0,40}synced", text)
+    assert not synced, f"§{num} calls ledger.py synced: {synced}"
