@@ -1,0 +1,84 @@
+# Shiftlead's own flow for ao-grind (TD-3041; design §4.9c *Where flows and roles live*, *The built-in flows*):
+# `design-wise`'s stages as they stood at the build, with its two audits narrowed to the paths each reads, the docs
+# audit fixing the docs wording itself (`fixes:`) and the tests audit measuring coverage first (`coverage:`).
+format: 3
+name: design-wise-shiftlead
+stages:
+  - name: Design
+    does: design
+    model: opus
+    takes: design-first
+    work-pushed: first-read
+    no-design-needed: build
+  - name: First read
+    does: review
+    model: sonnet
+    ship: second-read
+    changes-wanted: {to: design, limit: 3}
+  - name: Second read
+    does: review
+    model: fable
+    ship: fact-check
+    changes-wanted: {to: design, limit: 3}
+  - name: Fact-check
+    does: review
+    model: sonnet
+    ship: {to: merge, refused: {to: design, limit: 3}}
+    changes-wanted: {to: design, limit: 3}
+  - name: Build
+    does: build
+    model: opus
+    takes: other
+    work-pushed: review
+  - name: Review
+    does: review
+    model: sonnet
+    ship: protected-read
+    changes-wanted: {to: build, limit: 3}
+  - name: Protected read
+    does: review
+    model: fable
+    only-when: protected-files
+    ship: {to: merge, refused: {to: build, limit: 3}}
+    changes-wanted: {to: build, limit: 3}
+audits:
+  # Counts the merges that change the code or the design (§4.9c *An audit counts the merges that touch its paths*), and
+  # fixes the design's, the glossary's and the README's wording in one pull request a run, which Fact-check reads
+  # (*An audit may fix the docs itself*): Fact-check runs every time, where Protected read would pass it unread.
+  - name: Docs audit
+    model: sonnet
+    every: 20 merged-pull-requests
+    touching: [src/**, docs/design/**]
+    batch: {by: cause, max: 5}
+    fixes: {paths: [docs/design/**, docs/glossary.md, README.md], to: fact-check}
+    brief: docs
+  # Counts the merges that change the code or its tests, and measures coverage before its session starts
+  # (*Coverage finds the changed lines no test runs*). The tool's command is the precheck's suite (docs/cadence.toml)
+  # under pytest-cov: `--cov=src` lists every module under src/, a module no test imports at nought. The JavaScript,
+  # HTML and CSS under src/ have no tool here; `unlisted: ignore` leaves them unmeasured and the record counts them.
+  # Under coverage the suite runs about four times slower, so its per-test timeout is 600 s, not 120; a test that fails
+  # fails the precheck, not the measure, so the command fails only where no report is written (the sync's failure among
+  # them). `whole` is main's figure at the build (2026-12-09: 90.2%), rounded down to 5.
+  - name: Tests audit
+    model: sonnet
+    every: 20 merged-pull-requests
+    touching: [src/**, tests/**]
+    batch: {by: cause, max: 5}
+    coverage:
+      tools:
+        - name: python
+          paths: ["src/**/*.py"]
+          format: cobertura
+          run: >-
+            T=$(mktemp -d) && trap 'rm -rf "$T"' EXIT &&
+            pdm use -q "$(PATH=/usr/local/bin:/usr/bin:/bin command -v python3)" &&
+            TMPDIR="$T" pdm sync -q -G ui -G dev &&
+            { COVERAGE_FILE="$T/.coverage" TMPDIR="$T" TERM=xterm-256color
+            pdm run pytest -q -n 8 -p no:cacheprovider --basetemp="$T/p" -o timeout=600 -o faulthandler_timeout=590
+            --cov=src --cov-report= --cov-report=xml:"$SHIFTLEAD_COVERAGE_REPORT";
+            test -s "$SHIFTLEAD_COVERAGE_REPORT"; }
+      ignore: ["tests/**", "docs/**", "**/*.md"]
+      unlisted: ignore
+      goal: {changed: 80, whole: 90}
+      waive-max: 20
+    brief: tests
