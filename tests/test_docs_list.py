@@ -31,7 +31,6 @@ EXCUSED = {
     "tests/test_cadence_pin.py": _SCRATCH.format("pyproject.toml, and a shim's own directory"),
     "tests/test_design_prep.py": _SCRATCH.format("scripts/design_prep.py"),
     "tests/test_design_replay.py": _SCRATCH.format("scripts/design_replay.py"),
-    "tests/test_docs_list.py": "reads docs/cadence.toml, which no docs glob matches, and holds docs paths as samples",
     "tests/test_gate_pair.py": _SCRATCH.format("scripts/"),
     "tests/test_judge.py": "reads docs/judgment/, and docs at each case's pinned commit, never the checkout's",
     "tests/test_ledger_lift_press.py": _SCRATCH.format("scripts/"),
@@ -148,6 +147,15 @@ def test_the_synopses_are_a_docs_glob_and_their_test_is_listed():
     the synopses runs on it."""
     assert any(fnmatch.fnmatchcase("docs/synopses/TD-1.md", g) for g in _globs())
     assert "tests/test_synopses.py" in _listed()
+
+
+def test_the_help_text_note_runs_the_list_that_holds_test_help():
+    """TD-2762: the memory note on §4.5a's help list sends a session to `pdm run test-docs`, which runs
+    `tests/test_help.py`; the grep it named before matched no file that reads the design through `design_doc`."""
+    note = (ROOT / "docs/claude-memory/design-help-text-is-bound-to-help-py.md").read_text(encoding="utf-8")
+    assert "`pdm run test-docs`" in note
+    assert "grep -l -E" not in note
+    assert "tests/test_help.py" in _listed()
 
 
 def test_the_helpers_are_conftests():
