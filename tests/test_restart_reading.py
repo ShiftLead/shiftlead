@@ -147,3 +147,20 @@ async def test_the_declaration_writes_the_reading_and_the_reply_names_it(agent, 
             got = await w.call("progress", id=sid, status="restart", why="the brief changed")
             assert set(got["restart_wanted"]) == {"at", "why"} and "decided" not in got
         await person.call("kill", id=sid)
+
+
+def test_the_briefs_that_state_the_early_rule_name_both_of_its_exceptions():
+    """TD-2708: a brief that states the thirty-minute early rule names the two readings `_restart_reading` holds
+    not early with nothing new reported `done` — a commit pushed this run, and a context reading over its bound."""
+    from importlib import resources
+    from pathlib import Path
+
+    pkg = Path(str(resources.files("shiftlead") / "briefs"))
+    repo = Path(__file__).resolve().parents[1] / "docs" / "briefs"
+    files = [*sorted(pkg.rglob("*.md")), *sorted(repo.glob("*.md"))]
+    stating = [p for p in files if "first thirty minutes" in p.read_text()]
+    assert {p.name for p in stating} >= {"grinder.md", "hunter.md"}
+    for path in stating:
+        text = " ".join(path.read_text().split())
+        assert "pushed a commit to its branch" in text, path
+        assert "context reading is over its bound" in text, path
