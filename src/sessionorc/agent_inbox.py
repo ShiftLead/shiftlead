@@ -46,7 +46,7 @@ from sessionorc.agent_common import (
     log,
 )
 from sessionorc.agent_mail import _builds as agent_mail_builds
-from sessionorc.agent_mail import seat_able
+from sessionorc.agent_mail import kept_since, person_fyi_kept, seat_able
 from sessionorc.models import (
     ATTENTION_KINDS,
     PERSON,
@@ -2100,6 +2100,8 @@ class InboxMixin:
         if self._question_ended:  # rule 8's mark, written by a lapse (§6, TD-274)
             self._question_ended = False
             await self._push_changes()
+        # the person inbox sheds its own FYIs whether or not retention is set (§4.10 rule 3, TD-2639)
+        self._age_person_inbox(now)
         if mail.MAIL_RETENTION is None:
             return
         # the trail is kept like read mail: each entry for the retention window from when it ended
@@ -2121,6 +2123,57 @@ class InboxMixin:
                 r.inbox, r.outbox = inbox, outbox
                 _prune_tallies(r)
                 self._save(r)
+
+    async def rpc_inbox_old(self, days: int = 30, caller: Any = None) -> dict[str, Any]:
+        """`ao inbox --old [--days N]` (design §4.7, §4.10 *The person inbox sheds its own*, TD-2639): the person
+        inbox's archive, the entries archived in the last `days`, newest first, each id once, each with its
+        `archived_at` and `why`. A read that marks nothing, and **a person's only**, refused to every session as
+        the person inbox is, with no own end's exception; served at the home, a node forwarding it."""
+        agent_common.person_only(
+            caller, "read the person inbox's archive", "§4.10 *The person inbox sheds its own*", self._graph()
+        )
+        try:
+            days = int(days)
+        except (TypeError, ValueError):
+            raise RpcError(f"--days takes a whole number of days, not {days!r}") from None
+        if days < 1:
+            raise RpcError("--days takes a whole number of days, 1 or more")
+        graph = self._graph()
+        entries = []
+        for d in self.person_archive.read(days, datetime.now(UTC)):
+            e = MailEntry.from_dict(d)
+            entries.append(
+                {
+                    **mail.read_answers(e.to_dict()),
+                    "from_role": mail.from_role(graph, PERSON, e.from_, controllers=self._ctl),
+                    "archived_at": d.get("archived_at"),
+                    "why": d.get("why"),
+                }
+            )
+        return {"days": days, "entries": entries}
+
+    def _age_person_inbox(self, now: datetime) -> None:
+        """**An FYI ages into the archive** (design §4.10 *The person inbox sheds its own*, rule 3, TD-2639): each
+        person-inbox entry `person_fyi_kept` does not keep leaves `PERSON_FYI_AGE` after its `at` for the archive
+        (`why: age`), the archive written before the person inbox is saved. An append that fails is logged and the
+        entries stay for the next sweep. The archive's month files past `PERSON_ARCHIVE_DAYS` are removed here too,
+        once a pass."""
+        try:
+            self.person_archive.prune(now)
+        except OSError:
+            log.exception("pruning the person inbox's archive failed")
+        due = now - mail.PERSON_FYI_AGE
+        aged = [e for e in self.person_inbox if e.at and not person_fyi_kept(e) and _parse(e.at) <= due]
+        if not aged:
+            return
+        try:
+            self.person_archive.append(aged, "age", now)
+        except OSError:
+            log.exception("archiving %d aged FYIs of the person inbox failed: they stay for the next sweep", len(aged))
+            return
+        gone = {id(e) for e in aged}
+        self.person_inbox[:] = [e for e in self.person_inbox if id(e) not in gone]
+        self.person_store.save(self.person_inbox)
 
     def _lapse_or_expire(self, e: MailEntry, stamp: str) -> None:
         """A bound that ran out (design §4.10): a `steer` **lapses** — `closed_reason: lapsed`,
@@ -2188,10 +2241,7 @@ class InboxMixin:
             return True
         if not inbox and e.shows and not e.closed_reason and e.id in held:
             return True  # the director's open note, still in the person inbox: what `inbox --sent` reads (§4.9b)
-        since = e.expired_at or e.closed_at or (e.read_at if inbox else e.at)
-        replied = (e.outcome or {}).get("replied")
-        if isinstance(replied, dict) and replied.get("at"):
-            since = replied["at"]  # a replied one runs FYI's window from the reply (TD-1694)
+        since = kept_since(e, inbox=inbox)  # a replied one runs FYI's window from the reply (TD-1694)
         if since is None and inbox and dead_since:
             # from the later of the death and the arrival: a note written to a closed record — a
             # lapse, an orphan's answer (TD-271) — waits its window for the name's next create

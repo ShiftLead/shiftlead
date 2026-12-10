@@ -793,7 +793,17 @@ def repo_boards(org: orgmod.Org, host: str, switched: Mapping[str, str] | None =
 
 # design §4.5a Sessions top bar **Inbox** (TD-611): what `/api/person/inbox?counts=1` answers — the top
 # bar's numbers, the team headers' *answered for you* marks and the build chip, and nothing rendered
-INBOX_COUNTS = ("needs", "fyi_n", "overdue_n", "snoozed_n", "queue_n", "answered_marks", "build_chip", "agent_down")
+INBOX_COUNTS = (
+    "needs",
+    "fyi_n",
+    "archived_week",
+    "overdue_n",
+    "snoozed_n",
+    "queue_n",
+    "answered_marks",
+    "build_chip",
+    "agent_down",
+)
 # The counts with the host agent down: not zero — nothing is *known* to be waiting, which is not
 # *nothing is* — and the team headers and the rollup keep what they showed (TD-069, TD-178).
 COUNTS_DOWN: dict[str, Any] = {k: None for k in INBOX_COUNTS} | {"snoozed_n": 0, "agent_down": True}
@@ -836,6 +846,8 @@ def counts_of(sections: Mapping[str, Any], build: Any) -> dict[str, Any]:
         # first is *what needs you*. The page opens the section by itself when this is higher than
         # the browser last saw, which is what stops a folded FYI hiding mail nobody counted.
         "fyi_n": sections["fyi_n"],
+        # FYI's archive line (§4.5a *Inbox: FYI, the archive line*, TD-2639): the home's count, drawn while above 0
+        "archived_week": sections.get("archived_week", 0),
         "overdue_n": sections["overdue_n"],  # the Org rollup's *m overdue* (TD-178)
         "snoozed_n": len(sections["snoozed"]),
         # the counted rows the Queue draws on their cards (§4.5 screen 6 *Where a row is drawn*, TD-771): the
@@ -2201,6 +2213,7 @@ class Readings:
             snoozed=hz["snoozed"],
             fleet=fleet,
             cards=await self.queue_cards(),
+            archived_week=got.get("archived_week") or 0,
         )
         self.needs_cache["rows"] = sections["needs"]  # the Org's *asked you* lines, as the full read keeps it (TD-354)
         return counts_of(sections, build)
@@ -6759,6 +6772,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             cards=cards,
             roots={} if agent_down else await h.repo_roots(),
             entries_open=lf.get("entries"),
+            archived_week=got.get("archived_week") or 0,
         )
         picks = rail_picks(request.query_params)
         # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there
@@ -7009,6 +7023,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 cards=cards,
                 roots=roots,
                 entries_open=opened,
+                archived_week=got.get("archived_week") or 0,
             )
             got["board_note"] = board_note
             got["sections"] = {k: [e["id"] for e in sections[k]] for k in INBOX_SECTIONS}

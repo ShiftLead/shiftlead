@@ -210,6 +210,35 @@ def seat_able(r: Session, now: datetime, unfillable: dict[str, str] | None = Non
 pool_rank = mail.pool_rank  # §4.9b *A seat as an ordered pool* (TD-1476): read by the card too
 
 
+def kept_since(e: MailEntry, *, inbox: bool) -> str | None:
+    """When an entry's retention window runs from (design §4.10 *lifecycle*, stage 3): its expiry or close, else
+    — in an inbox — its read, in an outbox its sending; a replied one from the reply (TD-1694). None: nothing
+    ended it, so retention has no time to count from. `_keep` and the person inbox's age read it alike."""
+    since = e.expired_at or e.closed_at or (e.read_at if inbox else e.at)
+    replied = (e.outcome or {}).get("replied")
+    if isinstance(replied, dict) and replied.get("at"):
+        since = replied["at"]
+    return since
+
+
+def person_fyi_kept(e: MailEntry) -> bool:
+    """A person-inbox entry the age and the cap pass over (design §4.10 *The person inbox sheds its own*, rule 3,
+    TD-2639): an open question; one still owed an outcome (`owes_for`); a `blocked` outcome nobody answered; and one
+    that retention counts from a time of its own (`kept_since`) — a closed question keeps its 12 hours and is
+    deleted, never archived. A note the page draws under an open question is kept too: a director's `recommend`
+    (`shows`, TD-1934) until its question closes and closes it; a director's `watch` until it closes (§4.9b *What
+    closes them*), since its Read, its `done`, the one-open-copy check and the outbox copy look for it here; the act
+    record awaiting **Seen** and its digest once TD-1936 builds their marks. A director's `fyi` is not kept."""
+    o = e.outcome or {}
+    return (
+        e.open
+        or e.owes_for(session_inbox=False)
+        or (o.get("state") == "blocked" and not o.get("replied"))
+        or kept_since(e, inbox=True) is not None
+        or (e.shows in ("recommend", "watch") and not e.closed_reason)
+    )
+
+
 def _roll(t: Tally, now: datetime) -> Tally:
     """A pair tally's window rolled forward in place: entries older than `PAIR_WINDOW` fall out, `count` the rest."""
     cutoff = now - mail.PAIR_WINDOW
@@ -2944,8 +2973,7 @@ class MailMixin:
         entry.subject = mail.subject_of(text)  # a `system` note's derived as any text's (§4.10, TD-561)
         entry.uncharged = wake == "uncharged"
         if to == PERSON:
-            self.person_inbox.append(entry)
-            self.person_store.save(self.person_inbox)
+            self._file_person_system(entry)
             return
         records = self._graph()
         sid, seen = to, {to}
@@ -2964,6 +2992,28 @@ class MailMixin:
         else:
             self._save(r, sync=True)
             self._poke_waits()
+
+    def _file_person_system(self, entry: MailEntry) -> None:
+        """File a `system` FYI in the person inbox and save it — `_system_note`'s notes and the home's two *answered
+        for you* notes alike — moving the oldest `system` FYIs by `at` to the archive (`why: cap`) in the same save
+        while the person inbox holds more than `PERSON_SYSTEM_FYI_CAP` of them (design §4.10 *The person inbox sheds
+        its own*, rule 1, TD-2639). The entries `person_fyi_kept` keeps are passed over, and so is the new one. The
+        archive is written before the person inbox is saved; an append that fails is logged and the note is filed
+        without the move."""
+        self.person_inbox.append(entry)
+        system = [e for e in self.person_inbox if e.from_ == SYSTEM and not e.open]
+        excess = len(system) - mail.PERSON_SYSTEM_FYI_CAP
+        if excess > 0:
+            movable = [e for e in system if e is not entry and not person_fyi_kept(e)]
+            moved = sorted(movable, key=lambda e: _parse(e.at))[:excess]
+            try:
+                self.person_archive.append(moved, "cap", datetime.now(UTC))
+            except OSError:
+                log.exception("archiving the person inbox's oldest system notes failed: the note is filed without")
+            else:
+                gone = {id(e) for e in moved}
+                self.person_inbox[:] = [e for e in self.person_inbox if id(e) not in gone]
+        self.person_store.save(self.person_inbox)
 
     async def rpc_pass_up(
         self,
@@ -3301,6 +3351,9 @@ class MailMixin:
                     # them here rather than making the page ask twice.
                     "trail": [dict(e) for e in self.trail],
                     "attention_snoozed": dict(self.attention_snoozed),
+                    # the FYI heading's *· n moved to the archive this week* (§4.10 *The person inbox sheds its
+                    # own*, §4.5a *Inbox: FYI, the archive line*, TD-2639): by age or the cap, in the last 7 days
+                    "archived_week": self.person_archive.week(datetime.now(UTC)),
                 }
             s = self._find(self._addr(id))  # another host's too: the mailbox is the home's (step 5)
             mark = False

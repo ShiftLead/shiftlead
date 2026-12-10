@@ -3071,6 +3071,7 @@ def inbox_sections(
     snoozed: Collection[dict[str, Any]] = (),
     roots: Mapping[str, str] | None = None,
     entries_open: Mapping[str, Mapping[str, Any]] | None = None,
+    archived_week: int = 0,
 ) -> dict[str, Any]:
     """Design §4.5 screen 6: the person inbox split into the page's three sections, plus what is
     snoozed — and, from TD-069 step 2, the **session states** (`states`, from `state_rows`) joined
@@ -3282,7 +3283,15 @@ def inbox_sections(
     counted = [e for e in out["needs"] if not (e.get("early") and e.get("row") == "board")]
     queue_n = sum(1 for e in counted if e["home"] == "queue")
     overdue = sum(1 for e in counted if e.get("row") == "board" and e.get("due") and str(e["due"]) < today)
-    return {**out, "count": len(counted), "fyi_n": len(out["fyi"]), "overdue_n": overdue, "queue_n": queue_n}
+    return {
+        **out,
+        "count": len(counted),
+        "fyi_n": len(out["fyi"]),
+        "overdue_n": overdue,
+        "queue_n": queue_n,
+        # FYI's heading line, *· n moved to the archive this week* (§4.5a *Inbox: FYI, the archive line*, TD-2639)
+        "archived_week": max(0, int(archived_week or 0)),
+    }
 
 
 # -- the rail (design §4.5 screen 6 *The rail* and *Find*, §4.5a **Inbox page: the rail**; TD-129,

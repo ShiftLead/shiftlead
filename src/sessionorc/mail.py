@@ -52,13 +52,20 @@ PERSON_INBOX_DEPTH: int | None = 200  # open questions the person inbox holds be
 PERSON_SENDER_DEPTH: int | None = 100
 # **FYIs** — every other entry still in the person inbox: notes, replies, the answered-FYI, a closed
 # question — refuse any other send to the person. A person's read marks nothing, so a note counts
-# until a Dismiss takes it (a closed question ages out with retention); until 2026-10-04 they
-# counted against the questions' figures, and a seat's 100 notes stopped its verdicts and
+# until a Dismiss takes it or it ages into the archive (a closed question ages out with retention);
+# until 2026-10-04 they counted against the questions' figures, and a seat's 100 notes stopped its verdicts and
 # escalations reaching the person (Paul). A `system` FYI — the home's own note — is outside both FYI figures,
 # so no note of the home's can cause a session's note to be refused (design §4.10 *The person inbox sheds its
 # own*, TD-2593; built by TD-2638); the Inbox's FYI number still counts it.
 PERSON_FYI_DEPTH: int | None = 1000  # Paul's figure
 PERSON_FYI_SENDER_DEPTH: int | None = 500  # so one looping sender leaves the others room
+# The person inbox sheds its own (design §4.10 *The person inbox sheds its own* and *The numbers*, TD-2593, built by
+# TD-2639): an FYI nothing else keeps moves to the archive this long after it landed; the `system` FYIs are capped,
+# the oldest moving to the archive past the cap; and the archive keeps a month's file until that month ended this
+# long ago. Set from the 2026-12-01 count (901 FYIs, 549 of them `system`): provisional, the person's to set.
+PERSON_FYI_AGE = timedelta(days=7)
+PERSON_SYSTEM_FYI_CAP = 300
+PERSON_ARCHIVE_DAYS = 90
 ASK_BOUND = timedelta(hours=24)  # an `ask`'s default bound, wall-clock on the home's clock
 # how long a question seat may stay unable before a question is routed around it (§4.9b *A seat that
 # cannot answer is routed around*, TD-1443): `TECHLEAD_WAIT`'s figure, which the briefs and the design name
@@ -227,6 +234,7 @@ PERSON_ONLY = frozenset(
         "inbox_resume",
         "inbox_go_with_it",
         "inbox_not_clear",
+        "inbox_old",
         "thread",
         "identity_ack",
         "identity_log",

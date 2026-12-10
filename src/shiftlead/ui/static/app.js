@@ -4890,17 +4890,17 @@
     const rr = $("#railrepos");
     if (rr && typeof got.html.rail_repos === "string" && !rr.contains(document.activeElement)) rr.innerHTML = got.html.rail_repos;
     markAnsweredSeen();
-    // §4.10: **FYI opens itself when its count is higher than this browser last saw it**, and is
-    // otherwise as the person left it. That comparison is the browser's own — nothing on an entry
-    // and nothing at the home changes, so reading still changes no row. A folded, uncounted FYI
-    // is how five notes sat unseen for three days, which is the failure this closes.
-    const fyi = $("#sec-fyi"), n = got.fyi_n || 0;
+    // §4.10 *FYI is counted, quietly*: **FYI opens itself when it holds an entry newer than the newest this
+    // browser last saw**, and is otherwise as the person left it — by time, never by its count, which holds still
+    // while entries arrive and others age into the archive (TD-2639). That comparison is the browser's own —
+    // nothing on an entry and nothing at the home changes, so reading still changes no row. A folded, uncounted
+    // FYI is how five notes sat unseen for three days, which is the failure this closes.
+    const fyi = $("#sec-fyi");
     if (fyi && got.fyi_n !== null && got.fyi_n !== undefined) {
-      if (n > store.get("inboxfyiseen", 0)) { fyi.open = true; store.set("inboxfyi", true); }
-      store.set("inboxfyiseen", n);
       // …and the entries that are why: an FYI entry newer than this browser last saw is marked
       // **new** — a mark and never a control, and the browser's own memory, as the fold is:
       // nothing on the entry and nothing at the home changes, so reading still changes no row.
+      // A browser that has seen none yet opens nothing, as it marks nothing.
       const seen = store.get("inboxfyiseenat", ""), rowsFyi = $$("#rows-fyi .mailrow");
       let newest = seen;
       rowsFyi.forEach((r) => {
@@ -4908,7 +4908,16 @@
         r.classList.toggle("isnew", !!seen && !!at && at > seen);
         if (at > newest) newest = at;
       });
+      if (!!seen && newest > seen) { fyi.open = true; store.set("inboxfyi", true); }
       if (newest) store.set("inboxfyiseenat", newest);
+    }
+    // FYI's archive line (§4.5a *Inbox: FYI, the archive line*, TD-2639): drawn while the home's count of the
+    // entries that left for the archive this week is above 0, on the heading, so it is seen folded
+    const arch = $("#archived-fyi");
+    if (arch && got.archived_week !== null && got.archived_week !== undefined) {
+      const an = got.archived_week || 0;
+      arch.hidden = !an;
+      $("#archived-fyi-n").textContent = String(an);
     }
     showLocalTimes();
     const sn = got.snoozed_n || 0;

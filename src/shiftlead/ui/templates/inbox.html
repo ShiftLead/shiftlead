@@ -21,7 +21,7 @@
   'waiting': 'Questions you have answered whose asker still owes you the outcome — what came of your answer (§4.10) — and board items you decided or replied to, until a session closes them; one nobody has acted on in three days comes back to Needs you. Never counted: it waits on a session, not on you. Dismiss says you do not need to hear back — the debt ends and the asker is told. When an asker exits without reporting, or reports that it is blocked, that row is under Needs you instead, because only you or its manager can move it.',
   'answered': 'Questions a teammate answered for you from the record — the design, the ledger, a brief, a decision of yours — each with the question, who asked, the answer, who answered and where it is written down. Never counted: nothing waits on you. It is here so a confident wrong answer cannot steer a team unseen. Overrule sends your word to the one who asked, on the question’s own thread, with a copy to the one who answered; it outranks theirs, and the asker owes you what came of it. Dismiss removes the row, and Dismiss all removes the ones on screen once you have read them, their Overrule with them — never one that arrived after the page was drawn. Newest first.',
   'later': 'Not counted. What waits on you and is not pressing: the board’s items not yet due, as your setting draws them, and the ledger’s entries that are yours or wait on your decision — each with its answers and a Reply — and a team whose lanes hold work that you stopped yourself, or that has never run.',
-  'fyi': 'Notes, what the home reported about your own messages, late replies, outcomes under the questions they close, the trail of rows that resolved without you, and what lapsed or was declined — kept for 12 hours and then pruned. Its own number is never added to the one beside it: that one is what needs you. This section opens itself when it holds something this browser has not seen. Newest first. Dismiss removes an entry, and Dismiss all removes the ones on screen — never mail that arrived after the page was drawn.',
+  'fyi': 'Notes, what the home reported about your own messages, late replies, outcomes under the questions they close, the trail of rows that resolved without you, and what lapsed or was declined. A note or a reply leaves by Dismiss, or 7 days after it landed into the archive, which ao inbox --old reads; a closed entry and the trail are kept for 12 hours and then pruned. Its own number is never added to the one beside it: that one is what needs you. This section opens itself when it holds something this browser has not seen. Newest first. Dismiss removes an entry, and Dismiss all removes the ones on screen — never mail that arrived after the page was drawn.',
 } %}
 {% import "inbox_rail.html" as rl %}
 {%- set picks = picks or rail_picks({}) %}
@@ -127,7 +127,10 @@
      and no second fold control anywhere. The **i** inside the summary is a button, so the script
      stops its press from reaching the disclosure. #}
   <details class="isec" id="sec-fyi">
-    <summary class="row gap wrap sechead"><span class="h2">FYI</span><span class="meta" id="n-fyi">{{ headn('fyi') }}</span>{{ imark('fyi', 'FYI') }}
+    <summary class="row gap wrap sechead"><span class="h2">FYI</span><span class="meta" id="n-fyi">{{ headn('fyi') }}</span>
+      {#- §4.5a *Inbox: FYI, the archive line* (TD-2639): display only, on the heading so it is seen folded, drawn
+          while the home's count of the entries that left for the archive in the last 7 days is above 0 -#}
+      <span class="meta" id="archived-fyi"{% if not sections.archived_week %} hidden{% endif %}>· <span id="archived-fyi-n">{{ sections.archived_week or 0 }}</span> moved to the archive this week · <span class="mono">ao inbox --old</span></span>{{ imark('fyi', 'FYI') }}
       {#- §4.10: **Dismiss all** dismisses the entries **this browser has on screen**, by id, never
           *everything FYI holds now* — mail that arrived after the page was drawn is exactly what
           must not go unseen. One confirm, written by the page with the number it is about. -#}
