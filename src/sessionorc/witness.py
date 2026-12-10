@@ -33,7 +33,10 @@ OWN_REPO = "shiftlead/shiftlead"
 # is written from the flags (§4.4 *The kinds*, *The host file*; TD-045 rule 11).
 KINDS: dict[str, dict[str, Any]] = {
     "precheck-fail": {
-        "text": "<repo>#<n> or <repo>@main, the head's first 12 hex, status <id>, then the failing tests it holds",
+        "text": (
+            "<repo>#<n> or <repo>@main, the head's first 12 hex, status <id>, then the failing tests it holds,"
+            " and a lone … where its description was cut among them"
+        ),
         "public": True,
     },
     "press": {"text": "<word> <target>", "public": True},
@@ -53,7 +56,13 @@ PRESS_WORDS: dict[str, bool] = {
 
 ID_RE = re.compile(r"[A-Za-z0-9_.@/-]+")
 RED_STATES = ("failure", "error")  # a commit status's words for red, as `promote.py` reads them
-_FAILED_LINE = re.compile(r"^FAILED ([^\s(]\S*)", re.M)  # pytest's `FAILED <node id> - …`, not `FAILED (errors=1)`
+# pytest's short test summary, `FAILED <node id> - …` or `ERROR <node id>`, as agent-cadence's `failed_names`
+# reads one line (its ANSI codes and surrounding whitespace stripped first)
+_PYTEST_LINE = re.compile(r"(?:FAILED|ERROR) (\S+?(?:\[[^\]]*\])?)(?: - .*)?")
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+# a red status's description as agent-cadence's `precheck.py` writes it (TD-227): `exit <rc> in <s>s[ on <host>]: `
+_DESC_HEAD = re.compile(r"exit -?\d+ in \d+s(?: on \S+)?: ")
+CUT = "…"  # GitHub's mark where it cut a description at 140 characters; a record's sign that the status named more
 _STATUS_TOKEN = re.compile(r"(?:^|\s)status (\S+)(?=\s|$)")  # a `precheck-fail` record's status id
 _MONTH_RE = re.compile(r"(\d{4})-(\d{2})\.jsonl")
 
@@ -254,17 +263,79 @@ def append_precheck_fail(
     return append("precheck-fail", repo, text, when, root)
 
 
+def whole_id(item: str) -> bool:
+    """Whether `item` is a whole pytest node id (§4.4 *The kinds*, `precheck-fail`): no whitespace in it, its
+    `[` and `]` balanced (as many of each, no `]` before its `[`), and `::` in it or ending `.py`. A prefix of
+    a name fails it wherever it was cut inside a bracket, and is never written: a gate's text is matched as a
+    substring of the record's."""
+    if not item or any(c.isspace() for c in item):
+        return False
+    depth = 0
+    for c in item:
+        if c == "[":
+            depth += 1
+        elif c == "]":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0 and ("::" in item or item.endswith(".py"))
+
+
 def failing_tests(log_path: Any) -> list[str]:
-    """Every pytest node id a precheck run's log names on a `FAILED <id>` line, in order, once each."""
+    """Every pytest node id a precheck run's log names on a `FAILED <id>` or `ERROR <id>` line, in order, once
+    each, each a whole id (`whole_id`); a log that cannot be read names none."""
     try:
         text = Path(str(log_path)).read_text(encoding="utf-8", errors="replace")
     except (OSError, ValueError):
         return []
     out: list[str] = []
-    for m in _FAILED_LINE.finditer(text):
-        if m[1] not in out:
+    for line in text.splitlines():
+        m = _PYTEST_LINE.fullmatch(_ANSI_RE.sub("", line).strip())
+        if m and whole_id(m[1]) and m[1] not in out:
             out.append(m[1])
     return out
+
+
+def _split_items(text: str) -> list[str]:
+    """`text` split at each `, ` outside a `[…]`."""
+    out, depth, start, i = [], 0, 0, 0
+    while i < len(text):
+        c = text[i]
+        if c == "[":
+            depth += 1
+        elif c == "]":
+            depth = max(depth - 1, 0)
+        elif c == "," and depth == 0 and text.startswith(", ", i):
+            out.append(text[start:i])
+            start = i + 2
+            i += 1
+        i += 1
+    out.append(text[start:])
+    return out
+
+
+def description_tests(description: Any) -> list[str]:
+    """The failing tests a red precheck status's description names (§4.4 *The kinds*, `precheck-fail`), each
+    a whole id, in order, then a lone `…` where the forge cut the description among them after one was kept.
+    agent-cadence's `precheck.py` writes `exit <rc> in <s>s[ on <host>]: <name>, <name>; <command>`, and GitHub
+    keeps 140 characters of it. A description of another shape, a fork's among them, or none, names none."""
+    if not isinstance(description, str) or not (m := _DESC_HEAD.match(description)):
+        return []
+    rest = description[m.end() :]
+    names, sep, _ = rest.partition("; ")
+    cut = not sep
+    if cut and not rest.endswith(CUT):
+        return []  # no `; ` and not cut: the command is all of it
+    items = _split_items(names)
+    more = False
+    if cut:
+        if items[-1].endswith(";" + CUT):  # the cut fell just past the `; `, the forge's trim took its space
+            items[-1] = items[-1][: -len(";" + CUT)]
+        else:
+            items.pop()  # cut among the names: the last is a prefix, or may be
+            more = True
+    kept = [i for i in items if whole_id(i)]
+    return [*kept, CUT] if kept and more else kept
 
 
 def precheck_fails(
@@ -273,25 +344,27 @@ def precheck_fails(
     """`(at, text, status id)` for each red status (`failure` or `error`) of a head's `cadence/precheck`
     list, oldest first, `at` the status's `created_at`. `label` is `<repo>#<n>` or `<repo>@main`. `own` is
     the home's own run on main (`precheck.json`, `{sha, at, log, exit}`): where it exited red, the first red
-    status on its sha created at or after the run began is its, and names the tests its log failed; any other
-    status names none."""
+    status on its sha created at or after the run began is its, and names the tests its log failed; where the
+    log names none (unreadable, or no whole id in it), and on every other status, the status's description
+    names them (`description_tests`)."""
     reds = []
     for s in statuses:
         if not isinstance(s, dict) or str(s.get("state") or "").lower() not in RED_STATES:
             continue
         at = _parse(s.get("created_at"))
         if at is not None and s.get("id") is not None:
-            reds.append((at, str(s["id"])))
-    reds.sort()
+            reds.append((at, str(s["id"]), s.get("description")))
+    reds.sort(key=lambda r: r[:2])
     mine = None
     o = own or {}
     failed = isinstance(o.get("exit"), int) and o["exit"] != 0  # a green or unseen run names no test
     began = _parse(o.get("at")) if o.get("sha") == sha and failed else None
     if began is not None:
-        mine = next((sid for at, sid in reds if at >= began), None)
+        mine = next((sid for at, sid, _ in reds if at >= began), None)
     out = []
-    for at, sid in reds:
+    for at, sid, desc in reds:
         tests = failing_tests(own.get("log")) if own and sid == mine else []
+        tests = tests or description_tests(desc)
         out.append((at, " ".join([label, sha[:12], f"status {sid}", *tests]), sid))
     return out
 

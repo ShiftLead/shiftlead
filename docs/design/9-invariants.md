@@ -3,7 +3,12 @@
 1. Only the host agent creates, kills, or sends keys to an `ao-*` tmux session.
 2. A directory has at most one agent session (`kind: interactive`, adapter other than `shell`;
    main checkout, worktree, or plain directory). Shells and command sessions are exempt. No seat runs in a main checkout (§4.9b *No anchor seat*): the one agent there is the person's own session, the anchor session.
-3. Every session has a run log from its first byte. The one exception is a Tools page's tools shell
+3. Every session has a run log. One shiftlead starts has it from its first byte; one the tick
+   adopts has it from its adoption, opened with the scrollback tmux still holds, unless its pane
+   still pipes to a log shiftlead opened for it, which it keeps (§4.1 *An adopted session has a run
+   log from its adoption*). Until
+   the tick has given an adopted session its log, and while that tick's capture or pipe fails, it
+   has none, and a failed attempt leaves no file; the tick tries again a minute later. The one exception is a Tools page's tools shell
    (§4.2b), which has none: a sign-in prints an account's email, links and codes.
 4. A state shown as `hook` came from a hook; `scraped` is visible in the UI.
 5. Interactive sessions (`kind: interactive`, `unattended: false`) are never paused, killed, or
@@ -101,7 +106,8 @@
     it arrived on, never a field it carries — between hosts the link and its key (§4.4a), and
     on one host the connecting process's pane (§4.8a): *no caller* is a person only from outside
     every pane, and only on a host that carries one. Inside one OS account that is
-    tamper-evidence, and the design says so; the wall is a node that carries no person. While a
+    tamper-evidence, and the design says so; the wall is a node that carries no person, none of whose
+    records is the person's, whatever shape the node reports (TD-2839, TD-3015). While a
     node's link is down its sessions neither send mail, act on another session nor create one —
     refused, visibly — its stopping policies keep running, and a person at that host may still
     act through it.

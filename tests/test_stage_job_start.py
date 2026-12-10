@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
 import yaml
 from test_stage_start import assert_told_which_wins, with_person
 
+from sessionorc import teamstore
 from shiftlead import flow3, stage_job, stage_job_start, stage_start, teams
 
 pytestmark = pytest.mark.unit
@@ -84,6 +86,7 @@ def test_a_job_takes_its_host_grants_project_bound_ledger_venv_and_listing_from_
     far = stage_job_start.launch(org, team, builtin("build-review"), BOARD, "sonnet", host="node", here="h").launch
     assert far.host == "node", "a job on another host names it; on this one, none"
     assert venvs == [None, "/venv/node"], "the brief is composed for the node's own venv"
+    assert made(world, BOARD).create_params([])["stage"] == "job"  # a job's own session's kind (TD-2562)
 
 
 def test_the_outcomes_are_work_pushed_and_other_with_each_seats_own_check(world):
@@ -154,6 +157,7 @@ def reviewed(world, record, doc=None, **kw):
 def test_a_review_stages_session_on_a_job_is_that_stages_on_its_model_holding_the_work_order(world):
     record = {**PR, "stage": "review", "branch": "td-x", "pr": 42}
     got = reviewed(world, record, came="pushed for review")
+    assert got.create_params([])["stage"] == "review"  # launched as its review stage's session (TD-2562)
     x = got.launch
     assert (x.role, x.lane, x.name, x.team, got.model) == ("reviewer", ["pr:42"], "review-job-pr-42", "t", "sonnet")
     assert "**pr:42**" in x.prompt and "stage **Review**" in x.prompt and "pull request #42" in x.prompt
@@ -279,7 +283,7 @@ def test_a_job_with_its_set_named_picks_its_seat_from_that_sets_reading(world):
 def test_after_the_cut_over_a_job_starts_on_its_sets_login_with_the_seats_model_and_the_list(world, monkeypatch):
     made_, calls = _start_job(world, monkeypatch, _set_shown(login="gemini:g"), made(world, BOARD, on_set="cheap"))
     assert made_ == {"id": "new"}
-    assert ("builtins_show", {"set": "cheap"}) in calls and "team_show" not in [m for m, _ in calls]
+    assert ("builtins_show", {"set": "cheap", "fresh": True}) in calls and "team_show" not in [m for m, _ in calls]
     create = calls[-1][1]
     assert (create["login"], create["adapter"], create["profile"]) == ("gemini:g", "gemini", "")
     assert create["seat_model"] == "sonnet" and create["login_list"] == SET_ORDER
@@ -305,8 +309,8 @@ def test_a_job_on_a_node_sends_its_sets_list_as_names_and_the_seats_model_and_no
     """§4.9d *Where a seat's session launches*, §4.9e *A team on a node*: the home does not read a node's logins, so the
     node's own pick takes the login from the set's list."""
     made_, calls = _start_job(world, monkeypatch, _set_shown(state="none", login=None), _job_on_node(world))
-    assert made_ == {"id": "new"} and ("builtins_show", {"set": "c"}) in calls
-    create = calls[-1][1]
+    assert made_ == {"id": "new"} and ("builtins_show", {"set": "c"}) in calls, "no fresh: a node picks"
+    create = next(kw for m, kw in calls if m == "create")
     assert create["host"] == "n" and (create["seat_model"], create["login_list"], create["profile"]) == (
         "sonnet",
         SET_ORDER,
@@ -315,13 +319,13 @@ def test_a_job_on_a_node_sends_its_sets_list_as_names_and_the_seats_model_and_no
     assert "login" not in create, "the home's own reading of its logins is not the node's"
 
 
-def test_a_job_on_a_node_the_home_marked_or_with_no_list_starts_nothing(world, monkeypatch):
+def test_a_job_on_a_node_with_no_list_starts_nothing_and_the_sets_mark_holds_none_back(world, monkeypatch):
+    """TD-2582: the set's mark for the seat on the node is the page's alone; an empty list, or a reading naming no
+    row for the seat, starts nothing."""
     marked = _set_shown()
     marked["seats"][0]["node_cannot_run"] = {"n": "c cannot run the board answers: no login in its list offers sonnet"}
-    elsewhere = _set_shown()
-    elsewhere["seats"][0]["node_cannot_run"] = {"m": "on another node"}
     unnamed = _set_shown(seat="sweeper")  # TD-2277: the set's reading names no row for the job's seat
-    for shown, starts in ((marked, False), ({**_set_shown(), "order": []}, False), (unnamed, False), (elsewhere, True)):
+    for shown, starts in ((marked, True), ({**_set_shown(), "order": []}, False), (unnamed, False)):
         made_, calls = _start_job(world, monkeypatch, shown, _job_on_node(world))
         assert (made_ == {"id": "new"}) is starts and ("create" in [m for m, _ in calls]) is starts
 
@@ -339,11 +343,12 @@ def test_a_job_before_the_cut_over_on_a_node_launches_as_before(world, monkeypat
     ],
     ids=["waits", "none-offers"],
 )
-def test_a_nodes_refusal_of_a_job_starts_nothing_and_none_offering_marks_the_sets_seat(
+def test_a_nodes_refusal_of_a_job_starts_nothing_and_none_offering_holds_the_seats_model_and_marks_it(
     world, monkeypatch, words, marked
 ):
-    """*No login usable* is a wait; *no login offers <model>* marks the set *cannot run* the seat on that node, with the
-    list it was read against (§4.9e *A team on a node*: a built-in seat launched on a node is the same)."""
+    """*No login usable* is a wait; *no login offers <model>* holds the seat's model back on that node (TD-2582) and
+    marks the set *cannot run* the seat there, with the list it was read against (§4.9e *A team on a node*: a built-in
+    seat launched on a node is the same). Either way no session is started, for the node's reason."""
     org, team, _ = world
     monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
     calls: list[tuple[str, dict]] = []
@@ -354,10 +359,45 @@ def test_a_nodes_refusal_of_a_job_starts_nothing_and_none_offering_marks_the_set
             raise stage_start.AgentError(words)
         return {"name_check": {"verdict": "free"}, "builtins_show": _set_shown()}.get(method, {})
 
-    assert stage_start.start(call, org, team, _job_on_node(world)) is None
+    with pytest.raises(stage_start.NotStarted) as why:
+        stage_start.start(call, org, team, _job_on_node(world))
     got = [kw for m, kw in calls if m == "builtins_node_cannot"]
     want = [{"set": "c", "seat": "board-answers", "host": "n", "model": "sonnet", "logins": SET_ORDER}]
     assert got == (want if marked else []) and not [m for m, _ in calls if m == "team_node_cannot"]
+    held = teamstore.NODE_HOLDS.held(teamstore.seat_owner("c", "board-answers"), "n", "sonnet")
+    if marked:
+        assert (
+            str(why.value)
+            == "built-in set c's board-answers cannot run sonnet on n: no login in its list offers sonnet"
+        )
+        assert held == str(why.value)
+    else:
+        assert "no login usable" in str(why.value) and held is None
+
+
+def test_a_job_whose_seats_model_is_held_on_a_node_makes_no_call_until_a_launch_there_ends_it(world, monkeypatch):
+    """TD-2582: while the hold stands the job is refused with the node's words and nothing is asked past the started
+    mark; a launch the node takes ends it, and the set's mark naming that model is removed."""
+    org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    owner = teamstore.seat_owner("c", "board-answers")
+    teamstore.NODE_HOLDS.refuse(owner, "n", "sonnet", "the node's words")
+
+    def only_the_mark(method, **_kw):
+        assert method == "host", f"{method} asked while held"
+        return {}
+
+    with pytest.raises(stage_start.NotStarted, match="the node's words"):
+        stage_start.start(only_the_mark, org, team, _job_on_node(world))
+    teamstore.NODE_HOLDS.clear(owner, "n", "sonnet")
+    teamstore.NODE_HOLDS.refuse(owner, "n", "sonnet", "words", now=datetime(2020, 1, 1, tzinfo=UTC))
+    made_, calls = _start_job(world, monkeypatch, _set_shown(), _job_on_node(world))
+    assert made_ == {"id": "new"}, "its back-off lapsed: the node is asked again"
+    assert calls[-1] == (
+        "builtins_node_cannot",
+        {"set": "c", "seat": "board-answers", "host": "n", "model": "sonnet", "clear": True},
+    )
+    assert teamstore.NODE_HOLDS.held(owner, "n", "sonnet") is None
 
 
 def test_a_seat_the_sets_reading_does_not_name_starts_nothing(world, monkeypatch):
@@ -370,3 +410,28 @@ def test_a_job_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world,
     """§4.9c *The person's own rules under a flow* (TD-2220)."""
     person = with_person(monkeypatch, world[2])
     assert_told_which_wins(made(world, record).launch.prompt, person)
+
+
+FIX = {
+    **stage_job.new_job("unheld-pull-requests", 77, "t", "2026-12-09T10:00:00Z", kind="fix"),
+    "audit": "audit:t/docs-audit",
+    "paths": ["docs/**"],
+    "branch": "audit-fix/t/docs-audit/20261209T100000Z",
+    "pr": 77,
+}
+
+
+def test_a_review_session_on_a_fix_job_is_told_the_fixs_words_after_its_stages_brief(world):
+    p = reviewed(world, {**FIX, "stage": "review"}).launch.prompt
+    words = (stage_job_start.REVIEW_BRIEFS / "fix.md").read_text(encoding="utf-8").strip()
+    assert words in p and "a finding the code must answer" in p
+    brief = stage_start._body((flow3.STANDARD_DIR / "review.md").read_text(encoding="utf-8"))
+    assert p.index(brief) < p.index(words)
+    plain = reviewed(world, {**PR, "stage": "review", "pr": 42}).launch.prompt
+    assert "an audit's wording fix" not in plain
+
+
+def test_a_fix_jobs_rework_is_told_the_fix_kinds_brief_and_its_paths(world):
+    p = made(world, {**FIX, "stage": "build"}).launch.prompt
+    assert "**An audit's fix pull request**" in p and "a **fix** one" in p and "`docs/**`" in p
+    assert stage_job_start.brief_of("unheld-pull-requests", "fix").count("An audit's fix pull request") == 1

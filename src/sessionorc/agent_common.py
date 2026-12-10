@@ -43,6 +43,7 @@ from sessionorc.models import (
     report_line,
     winding,
 )
+from sessionorc.start_hooks import START_HOOKS_LAUNCH_TIMEOUT
 
 log = logging.getLogger("shiftlead.agent")
 
@@ -98,6 +99,20 @@ WORK_STARTS_DAY = 3
 WORK_DAY = timedelta(hours=24)
 WORK_EARLY = timedelta(minutes=30)
 CREATE_GRACE = timedelta(seconds=10)  # a pane snapshot older than a session cannot judge it
+# A session the machine ended (design §4.2, TD-2818): a dead pane with neither status nor signal is not judged for
+# `DEAD_SETTLE` from when the agent first saw it dead, since tmux can show a pane dead before it has either; the
+# kernel's log is read once a tick, bounded by `OOM_READ_S`, and a `Killed process` line matches a pane whose dead
+# time is no more than `OOM_MATCH` seconds after the line's and no more than 2 s before it
+DEAD_SETTLE = timedelta(seconds=10)
+OOM_READ_S = 5.0
+OOM_MATCH = 10
+# An adopted session's run log (design §4.1 *An adopted session has a run log from its adoption*, TD-2855): a create
+# stamps its run log's name (`agent.py`, the create's attempt loop) before the repo's start hooks run, bounded whole at
+# `START_HOOKS_LAUNCH_TIMEOUT`, and before `_start` makes the pane, so a log of a piping pane's id stamped up to
+# seventy seconds before its `session_created` is still the create's. `LOG_RETRY` is the least time between a
+# record's failed attempt and its next.
+LOG_STAMP_LEAD = timedelta(seconds=START_HOOKS_LAUNCH_TIMEOUT) + CREATE_GRACE
+LOG_RETRY = timedelta(seconds=60)
 SEND_STALL_SECONDS = 5.0  # `send(wait=True)`: no sign of the prompt being taken within this → prompt-stalled
 PASTE_SHOW_SECONDS = 1.0  # `send`: how long the pasted text gets to appear in the composer before Enter (TD-027)
 SUBMIT_SECONDS = 1.5  # `send`: how long the composer gets to empty after Enter, per try (TD-027)
@@ -109,6 +124,9 @@ FIRST_PROMPT_HOOK_WAIT = 120.0  # seconds after `created`
 FIRST_PROMPT_BOUND = 300.0  # seconds after `created`
 FIRST_PROMPT_NO_HOOK = "no hook since launch"
 DOORBELL_TRIES = 2  # a doorbell that fails to submit is tried once more, then recorded (design §4.10)
+# a bell whose two tries failed is weighed again, one try at a time, this long after the home's own last try, while
+# the record stays idle with that mail unread (design §4.10 *What survives a restart and a dropped link*, TD-2592)
+DOORBELL_RETRY = 300.0  # seconds
 TITLE_CAP = 80  # characters of the tool's own title kept (design §4.5a **title**, TD-074): a name, not a line
 SETTLED = ("idle", "needs-you", "exited", "closed", "limited", "stalled?")  # where a `send(wait=True)` ends
 # `ACTING_RPCS` lives in `sessionorc.mail` beside the gates, and is re-exported here for the
@@ -204,6 +222,11 @@ ROUND_LINE_CAP = 500
 SEND_WRITE = 30.0  # seconds a subscriber may take to accept one event before its stream is ended (§4.4, TD-2575)
 PUSH_WRITE = 60.0  # and one whole push: its every changed record and what went (§4.4, TD-2575)
 REPORT_WRITE = 5.0  # seconds a node's report may take to write before the link is given up
+# A call in flight (§4.4 *A call whose client has gone*, TD-2490): its connection is looked at every
+# `DISPATCH_POLL` seconds for a client that has gone, and a call still pending at `DISPATCH_SLOW` is logged with
+# what it awaits
+DISPATCH_POLL = 2.0
+DISPATCH_SLOW = 60.0
 # An act routed to a node (§4.4a, step 4a) is answered within this, on top of any wait the act
 # itself carries (`send --wait --timeout N`): a `create` runs a worktree add and a tmux start.
 ACT_TIMEOUT = 120.0
@@ -325,14 +348,26 @@ def _oldest_first(found: dict[str, MailEntry], chains: list[list[str]]) -> list[
 
 # What the home pushes a node about each of its records (§4.4a "The home pushes each node its
 # records' policy fields as they change", step 4b.2): the home-owned fields, less the mailbox — the
-# inbox, outbox, threads, wakes and `mail_decided` stay the home's, and no message body ever reaches
+# inbox, outbox, threads, wakes, `mail_decided` and `last_read_at` stay the home's, and no message body ever reaches
 # a node — less `sends`, which every pane's own node writes first (a send runs there) and the merge
 # unions, and less `superseded_by`, which each end writes for itself: the node when a resume there
 # supersedes a record, the home when the successor's report says so (`supersedes`, node-owned;
 # `_take_supersession`, TD-057). Less the mode's stamp too, display only and stamped on the home's copy
 # alone (§4.5 *A taken-over member*, TD-1439): no policy at the node reads it.
 INTENT_FIELDS = HOME_OWNED - frozenset(
-    {"inbox", "outbox", "threads", "wakes", "mail_decided", "sends", "superseded_by", "mode_at", "mode_by", "mode_via"}
+    {
+        "inbox",
+        "outbox",
+        "threads",
+        "wakes",
+        "mail_decided",
+        "last_read_at",
+        "sends",
+        "superseded_by",
+        "mode_at",
+        "mode_by",
+        "mode_via",
+    }
 )
 
 
@@ -394,6 +429,12 @@ def restart_waits_of(rec: Any) -> dict[str, Any] | None:
     return restart_waits(rec.restart_wanted, rec.restart_ceiling, rec.restart_blocked, rec.superseded_by, rec.state)
 
 
+def ended_unheld(s: Session) -> bool:
+    """Whether a close with `if_ended` may close `s` (§4.9c act 5, TD-2679): it reads `exited`, unattended,
+    unsuspended and not `moving`."""
+    return s.state == "exited" and bool(s.unattended) and not s.suspended and not s.moving
+
+
 def closer_of(caller: Any, closer: Any, at: str) -> dict[str, Any]:
     """A close's `closer: {by, why, at}` (§4.5 row 5 (b), TD-265): `closer` as handed in — the
     tick's word, or the home's over the link — only from a call with no session caller; otherwise
@@ -425,8 +466,10 @@ def run_ended(s: Session, caller: Any, restart: Any, at: str) -> dict[str, Any] 
 FILES_MAX = 16
 FILE_CAP = 256 * 1024
 # The home's nightly tarball of its store (§4.4a "When the home is lost", step 4b.3): what goes in,
-# relative to SHIFTLEAD_HOME — the org's records and the files that say what the org is — and how
-# many days are kept. Nothing else: never a node's `env`, a token, a run log or a socket.
+# relative to SHIFTLEAD_HOME — the org's records, the files that say what the org is, the home's `host`
+# record, and what the person wrote at the home but a node's `env` and a registry `hosts.yml` names
+# (TD-2865) — and how many days are kept. Nothing else: never a node's `env`, a token, a run log or a
+# socket, nor the switch-over's `journal.json` or `before/` (§4.4a *What the backup does not carry*).
 BACKUP_KEEP = 7
 BACKUP_MEMBERS = (
     "sessions",
@@ -439,6 +482,16 @@ BACKUP_MEMBERS = (
     "settings.yml",
     "witnessed",  # the witness log (§4.4 *The home keeps a log of what it witnesses*, TD-1386)
     "host-log.toml",  # its host file, the person's once written (§4.4 *The host file*, TD-1390)
+    "flows",  # the org's flows (§4.4a *When the home is lost*, §4.9c *Where flows and roles live*, TD-2865)
+    "roles",  # the org's roles (§4.4a *When the home is lost*, §4.9c *Where flows and roles live*, TD-2865)
+    "briefs",  # the org's briefs (§4.4a *When the home is lost*, §4.9c *Where a brief lives*, TD-2865)
+    # the home's own roster, the literal file whatever `hosts.yml`'s `repos_registry:` names (§4.4a, §5, TD-2865)
+    "repos.txt",
+    "switch-over/answers.yml",  # the person's answers (§4.4a *When the home is lost*, §4.9e, TD-2865)
+    # the home's whole `host` record as `HostStore` keeps it (§4.4a *When the home is lost*, §6 *Balance*, §4.9d
+    # *Started is a mark the home keeps*, TD-2865): the team marks, whose loss would start a wound-down team at
+    # its schedule's next reset, the last tick, the alert spells, `ended_runs` and the rest
+    "host.json",
 )
 REPORT_EVERY = 5.0  # seconds between a node's reports of one record whose state did not move (§4.4a)
 # The usage endpoint is the fallback, asked on demand (design §4.4 *Usage*, TD-233 slice 3): an
@@ -496,13 +549,18 @@ def person_only(
     `mail.PERSON_SESSION`'s RPCs alone — a person's session (`mail.person_session`) passes too, and the
     refusal names it (§4.8 *A person's session passes one of them*, TD-1117). With `own_end_ok` — set by
     `thread` alone — an own end (`mail.own_end`) passes whatever its `controllers`, since a session the
-    person starts from a Queue card has the team's live manager as its controller (§4.8, TD-1066)."""
+    person starts from a Queue card has the team's live manager as its controller (§4.8, TD-1066). Every one
+    reads `records` as the one graph: a record on a host that carries no person passes none of them, and
+    one of the person's shape is told why (`mail.personless_words`, §4.4a, TD-3015)."""
     if mail.as_person(caller, records):
         return
-    if session_ok and isinstance(caller, str) and mail.person_session(records.get(caller)):
+    if session_ok and isinstance(caller, str) and mail.person_session(records.get(caller), records=records):
         return
-    if own_end_ok and isinstance(caller, str) and (record := records.get(caller)) and mail.own_end(record):
+    if own_end_ok and isinstance(caller, str) and (record := records.get(caller)) and mail.own_end(record, records):
         return
+    if why := mail.personless_words(caller, records):
+        # §4.4a *A node that carries no person* (TD-3015): the person's shape on such a host is a session's
+        raise RpcError(f"{caller} cannot {act}: {why}")
     but = "the person's own shell" + (" and a session the person started by hand" if session_ok else "")
     but += " and an own end of the person's" if own_end_ok else ""
     raise RpcError(f"{caller} cannot {act}: a person's own act, refused to every session but {but} (design {section})")
@@ -791,15 +849,20 @@ LAUNCH_KEYS = (
     "lane", "role", "ledger", "team", "project", "run_until", "wrapup_prompt", "pause_prompt", "resume_prompt",
     "seat", "builtin", "review", "context_bound", "prompt_from", "start_context", "start_parts", "run_only",
     "scale",
-    "login", "seat_model", "login_list",
+    "login", "seat_model", "login_list", "stage", "permission_prompts",
 )  # fmt: skip
 
 
 def launch_params(given: dict[str, Any]) -> dict[str, Any]:
     """The create's own arguments a launch record keeps (design §6): what a replay hands to `create`
     again, taken from the call as it arrived — never the conversation (`resume`), the caller, or
-    the mail hand-over, which are the start's own and not the session's."""
-    return {k: given[k] for k in LAUNCH_KEYS if k in given and given[k] is not None}
+    the mail hand-over, which are the start's own and not the session's. `stage`, the launch's kind, is kept only
+    where one was given (TD-2562), so a session that is no stage's has none in its launch record."""
+    return {
+        k: given[k]
+        for k in LAUNCH_KEYS
+        if k in given and given[k] is not None and (k != "stage" or (given[k] and given[k] is not True))
+    }
 
 
 def _alarm_since(s: Session) -> str:
@@ -951,6 +1014,22 @@ def _scale(scale: Any) -> dict[str, Any] | None:
     if not isinstance(scale, dict) or set(scale) != {"line"} or not isinstance(line, str) or not line.strip():
         raise RpcError(f"scale is {{line: <the line's or seat's name>}} (§4.9 Scaling with the work), not {scale!r}")
     return {"line": line.strip()}
+
+
+def permission_word(word: Any, switched: bool) -> str | None:
+    """`create(permission_prompts=…)` checked (§4.9e *A stage's `prompts` rides the record and its launch record*,
+    TD-2973): None where none is given; `ask` or `all` on a host switched over to logins; refused otherwise, any other
+    word, and any word on a host still reading `profiles.yml`, where the profile's own `permission_prompts` stands."""
+    if word is None:
+        return None
+    if word not in ("ask", "all"):
+        raise RpcError(f"permission_prompts is ask or all, not {word!r} (design §4.9e)")
+    if not switched:
+        raise RpcError(
+            "permission_prompts rides a launch on a switched host: this host still reads profiles.yml, where the "
+            "profile's own permission_prompts stands (design §4.9e, §4.2a)"
+        )
+    return str(word)
 
 
 def _on_login(

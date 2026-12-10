@@ -62,7 +62,7 @@ HELP: tuple[Help, ...] = (
     Help(
         "fold",
         "the fold",
-        "*n sessions* on a team's card, and a click on its header",
+        "*n live · m ended* on a team's card, and a click on its header",
         (
             "Shows or hides a team's cards and its summary; a stopped team's are folded away by default, and its "
             "summary draws only the facets that hold something. "
@@ -93,7 +93,8 @@ HELP: tuple[Help, ...] = (
             "on Settings → goes to the flow it follows. Open it when the team should be shaped differently — "
             "another member, another flow — rather than run differently. It changes nothing by itself, and a "
             "team a repo defines is changed by a pull request to that repo, so its Members… opens with Add "
-            "member and Remove disabled, the reason beside them, and only its − / + live."
+            "member and Remove disabled, the reason beside them, and only its − / + live. Since the switch-over a "
+            "team is shaped on its team page instead, and Members… refuses a change."
         ),
     ),
     Help(
@@ -117,8 +118,9 @@ HELP: tuple[Help, ...] = (
             "Drops this session's record: the card, its report line and its mail. Press it when a finished "
             "session's card is clutter — its work merged, or pushed and accounted for. It stops nothing, "
             "since a live session offers no Forget; the worktree and the run log stay on disk, and the "
-            "conversation stays in the tool's own files, where the Resumable list finds it. On a team the "
-            "seat stays: the definition names it, and Start fills it again."
+            "conversation stays in the tool's own files: the tool's own resume in that directory finds it, and "
+            "the New session form's Resume id (under More) starts it again here. No page here lists past "
+            "conversations yet. On a team the seat stays: the definition names it, and Start fills it again."
         ),
     ),
     Help(
@@ -138,10 +140,11 @@ HELP: tuple[Help, ...] = (
         "team card",
         (
             "Starts a session of your own in this team, and changes no definition: the New session form "
-            "opens with the team picked and Role at Interactive, so the session gets the team's host, repo, "
-            "manager and techlead. Press it to work beside the team — on its repo, under its manager, its held "
-            "PRs read by its techlead. Nothing is written to org.yml and no member is added: for a permanent "
-            "member, Members…."
+            "opens with the team picked and Role at Interactive, so the session gets the team's host and repo, "
+            "and on a team a file defines its manager and techlead too. Press it to work beside the team, on its "
+            "repo. Nothing is written to org.yml or settings.yml and no member is added: for a permanent member "
+            "of a team a file defines, Members… before the switch-over; since then a team has no members, and its "
+            "stages start their own sessions as work appears."
         ),
     ),
     Help(
@@ -179,7 +182,7 @@ HELP: tuple[Help, ...] = (
     Help(
         "resume",
         "Resume",
-        "the exited banner, a Resumable row",
+        "the exited banner",
         (
             "Starts the conversation again under this name, on this record: the same mail, a new process at "
             "the tool's composer. Press it when you want to continue a finished session's conversation. To "
@@ -443,11 +446,11 @@ HELP: tuple[Help, ...] = (
     Help(
         "switch-profile",
         "Switch profile…",
-        "a `limited` card",
+        "a `limited` card, its Inbox row",
         (
             "Re-launches this session under another profile with its conversation carried over. Press it when "
-            "the account it runs on is capped and another is not. It is a new process on the same record; "
-            "Wait leaves the session where it is until the account resets."
+            "the account it runs on is capped and another is not. It is a new process on the same record, started "
+            "attended; Wait leaves the session where it is until the account resets."
         ),
     ),
     Help(
@@ -572,12 +575,30 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "room-wait-snooze",
+        "Snooze ▾",
+        "Inbox row: waiting for room",
+        (
+            "Sets this row aside until the time you pick: +1 day, +1 week or a date. It closes no session and starts "
+            "none, and the row is not told on Telegram or push while it is snoozed."
+        ),
+    ),
+    Help(
         "left-behind-snooze",
         "Snooze ▾",
         "Inbox row: processes left behind",
         (
             "Sets this row aside until the time you pick: +1 day, +1 week or a date. It stops no process, and the "
             "row is not told on Telegram or push while it is snoozed."
+        ),
+    ),
+    Help(
+        "killed-dismiss",
+        "Dismiss",
+        "Inbox row: sessions killed",
+        (
+            "Takes this row away. It changes no session: a session still ended stays so, and Resume on its card brings "
+            "it back."
         ),
     ),
     Help(
@@ -668,11 +689,11 @@ HELP: tuple[Help, ...] = (
         "answers",
         "Inbox board row",
         (
-            "Records the answer you press as your decision on this board item: it is written on the item's line "
-            "as Decided, with today's date, in one commit landed on the repo's origin by a pull request the "
+            "Records the answer you press as your decision on this board item: it is written in the item's "
+            "Decided field, with today's date, in one commit landed on the repo's origin by a pull request the "
             "host agent opens and merges itself. Press the one you mean when "
             "the item asks you to choose and its answers are offered. It does not close the item and wakes "
-            "nobody: the line stays on the board as its session's work order and the row moves to Waiting on "
+            "nobody: the item stays on the board as its session's work order and the row moves to Waiting on "
             "them, coming back if no session acts on it in three days; your checkout catches up when it next "
             "pulls, and an answer in your own words is a Reply."
         ),
@@ -708,7 +729,7 @@ HELP: tuple[Help, ...] = (
             " members by role as hours by class, and its queues, one per stage of its flow. Press it when a "
             "team's spend or its waiting makes you ask whether a different shape — more of one role, fewer of "
             "another — would do better. It only suggests: nothing on it changes the team, and a change of members"
-            " is yours, through Members… on the team card."
+            " is yours, through the team page (Members… on the team card before the switch-over)."
         ),
     ),
     Help(
@@ -1192,7 +1213,9 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "ci-snooze",
             "disk-low-snooze",
             "memory-low-snooze",
+            "room-wait-snooze",
             "left-behind-snooze",
+            "killed-dismiss",
             "stuck-open",
             "board-answers",
             "board-go-with-it",

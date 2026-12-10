@@ -70,8 +70,9 @@ REFS_KEPT = 2000
 
 @functools.lru_cache(maxsize=4096)
 def _refs(text: str) -> tuple[str, ...]:
-    """`refs`' reading: the Queue reads the same board lines and mail on every tick, so each text is searched once
-    while it is among the last few thousand (TD-2507)."""
+    """`refs`' reading: each Queue reading (at most every ten seconds with nothing moved, and at each press, TD-2589)
+    reads the same board lines and mail again, so each text is searched once while it is among the last few thousand
+    (TD-2507)."""
     seen: list[str] = []
     for m in TD_REF.finditer(text):
         repo, n = m.group(1) or "", m.group(2)
@@ -1399,6 +1400,19 @@ class _Repos:
 
 
 _CLAIM_REF_RE = re.compile(r"(?:(?P<repo>[^#\s]+)#)?(?P<id>TD-\d+)", re.IGNORECASE)
+
+
+def claims_key(records: Iterable[Any]) -> frozenset[tuple[str, str, Any, Any]]:
+    """The claims of the graph as the Queue's reading counts them (§4.4 *One owner*, TD-2589): each live record's
+    (not `exited` or `closed`, not superseded) id with each `claimed` row's ref and pull request. A tick that finds
+    it changed since the last reading derives the reading at once rather than at its ten seconds."""
+    return frozenset(
+        (str(r.id), str(p.ref or ""), p.pr, p.review_pr)
+        for r in records
+        if getattr(r, "state", "") not in ("exited", "closed") and not getattr(r, "superseded_by", None)
+        for p in getattr(r, "progress", ()) or ()
+        if p.status == "claimed"
+    )
 
 
 def held_claims(records: Iterable[Any], repos: Mapping[str, Mapping[str, Any]], now: datetime) -> dict[str, str]:

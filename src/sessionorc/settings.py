@@ -31,7 +31,9 @@ from __future__ import annotations
 import math
 import os
 import re
-from collections.abc import Iterable
+import threading
+import weakref
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -50,9 +52,10 @@ def settings_file() -> Path:
 
 def load(path: Path | None = None) -> dict[str, Any]:
     """The whole file, `{}` when it is missing or unreadable: a broken file gates nothing, which is
-    the side a person would pick — a gate that pauses on a typo stops a team for no reason."""
+    the side a person would pick — a gate that pauses on a typo stops a team for no reason. Each key is read as
+    written, so a hand-typed `on:` is the key `on`, never YAML 1.1's boolean (§5, TD-2739)."""
     try:
-        doc = yamltext.load_file(path or settings_file())
+        doc = yamltext.load_file(path or settings_file(), keys_as_written=True)
     except (OSError, yaml.YAMLError):
         return {}
     return doc if isinstance(doc, dict) else {}
@@ -64,7 +67,7 @@ def read(path: Path | None = None) -> dict[str, Any] | None:
     What the home sends its nodes (§4.4a *Settings, replicated*, TD-147): a broken file is not
     settings, and a node keeps the replica it has rather than take nothing over it."""
     try:
-        doc = yamltext.load_file(path or settings_file())
+        doc = yamltext.load_file(path or settings_file(), keys_as_written=True)
     except (OSError, yaml.YAMLError):
         return None
     if doc is None:
@@ -72,10 +75,28 @@ def read(path: Path | None = None) -> dict[str, Any] | None:
     return doc if isinstance(doc, dict) else None
 
 
+# what is told after each save in this process (design §4.4 *A push builds the records that changed*, TD-2588): the
+# host agent's whole-push flag, held weakly so a host agent that has gone is never kept alive by it
+_save_hooks: list[weakref.WeakMethod[Callable[[], None]]] = []
+_save_hooks_lock = threading.Lock()
+
+
+def add_save_hook(hook: Callable[[], None]) -> None:
+    """`hook`, a bound method, is called after every `save` in this process, from whatever thread saved."""
+    with _save_hooks_lock:
+        _save_hooks.append(weakref.WeakMethod(hook))
+
+
 def save(doc: dict[str, Any], path: Path | None = None) -> None:
     p = path or settings_file()
     p.parent.mkdir(parents=True, exist_ok=True)
     _atomic_write(p, yaml.safe_dump(doc, sort_keys=True, default_flow_style=False))
+    with _save_hooks_lock:
+        _save_hooks[:] = [ref for ref in _save_hooks if ref() is not None]
+        hooks = [ref() for ref in _save_hooks]
+    for hook in hooks:
+        if hook is not None:
+            hook()
 
 
 def ui_yml() -> Path:
@@ -318,6 +339,29 @@ def usage(doc: dict[str, Any]) -> dict[str, Any]:
 
 # -- spend (§5 `spend.weights`, §4.4 *Spend per seat*, TD-830) ---------------------------------------
 
+# -- unattended_keep: how long an unattended record that ended badly is kept (§5, §4.4 *An ended unattended record goes
+# by how it ended*, TD-3025) ------------------------------------------------------------------------------------------
+UNATTENDED_KEEP = (5, 1440)  # minutes, from five to a day
+UNATTENDED_KEEP_DEFAULT = 30
+
+
+def parse_unattended_keep(value: Any) -> int:
+    """`unattended_keep:` as `set_settings` takes it: a whole number of minutes from 5 to 1440."""
+    lo, hi = UNATTENDED_KEEP
+    if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+        raise ValueError(f"unattended_keep is a whole number from {lo} to {hi} minutes, not {value!r}")
+    return value
+
+
+def unattended_keep(doc: dict[str, Any]) -> int:
+    """The minutes an unattended record that ended badly is kept after its end (§5 `unattended_keep`): the file's
+    value, else `UNATTENDED_KEEP_DEFAULT`, which a value the file cannot hold reads too."""
+    try:
+        return parse_unattended_keep(doc.get("unattended_keep", UNATTENDED_KEEP_DEFAULT))
+    except ValueError:
+        return UNATTENDED_KEEP_DEFAULT
+
+
 SPEND_KEYS = ("weights",)
 WEIGHT_KINDS = ("input", "output", "cache_read", "cache_write")
 
@@ -369,32 +413,35 @@ def weights(doc: dict[str, Any]) -> dict[str, Any]:
 
 # -- scale (§5 `scale`, §4.9 *The bounds*, td-max TD-1545) -------------------------------------------
 
-SCALE_KEYS = ("live", "migrated")
+SCALE_KEYS = ("live", "suites", "migrated")
 SESSION_GB = 0.5  # §4.9 *The bounds*: what one live session is taken to need
 
 
 def parse_scale(value: Any, drop: bool = False) -> dict[str, Any]:
-    """`scale: {live: {<host>: <n ≥ 1>}, migrated: <date>}` (§5): `live`, a host's cap on every live session
-    there; `migrated`, the home's stamp of the one-time `max: off` write. Raises on anything else — or, with
-    `drop` (the reader's side), leaves the key out."""
+    """`scale: {live: {<host>: <n ≥ 1>}, suites: {<host>: <n ≥ 1>}, migrated: <date>}` (§5): `live`, a host's cap
+    on every live session there; `suites`, the most full test suites at a time on it (§6 *Suites at once*, TD-2591);
+    `migrated`, the home's stamp of the one-time `max: off` write. Raises on anything else — or, with `drop` (the
+    reader's side), leaves the key out."""
     if drop and not isinstance(value, dict):
         return {}
     got = _fields(value, SCALE_KEYS, "scale", drop)
     out: dict[str, Any] = {}
-    if "live" in got:
-        raw = got["live"]
+    for key, what in (("live", "live sessions"), ("suites", "test suites at once")):
+        if key not in got:
+            continue
+        raw = got[key]
         if not isinstance(raw, dict):
             if not drop:
-                raise ValueError(f"scale.live is a mapping of host names to numbers of sessions, not {raw!r}")
-        else:
-            live: dict[str, int] = {}
-            for host, n in raw.items():
-                if not str(host or "").strip() or isinstance(n, bool) or not isinstance(n, int) or n < 1:
-                    if drop:
-                        continue
-                    raise ValueError(f"scale.live.{host} is a whole number of live sessions, 1 or more, not {n!r}")
-                live[str(host)] = n
-            out["live"] = live
+                raise ValueError(f"scale.{key} is a mapping of host names to numbers of {what}, not {raw!r}")
+            continue
+        per: dict[str, int] = {}
+        for host, n in raw.items():
+            if not str(host or "").strip() or isinstance(n, bool) or not isinstance(n, int) or n < 1:
+                if drop:
+                    continue
+                raise ValueError(f"scale.{key}.{host} is a whole number of {what}, 1 or more, not {n!r}")
+            per[str(host)] = n
+        out[key] = per
     if "migrated" in got:
         try:
             m = got["migrated"]
@@ -616,6 +663,12 @@ def live_cap(doc: dict[str, Any], host: str, default: int | None = None) -> int 
     """The most live sessions of every kind `host` runs (§5 `scale.live`): the setting's, else `default` — the
     host's own machine cap, read by its host agent at its start."""
     return scale(doc).get("live", {}).get(host, default)
+
+
+def suites_set(doc: dict[str, Any], host: str) -> int | None:
+    """The most full test suites at a time `host` runs as `scale.suites` sets it (§6 *Suites at once*, TD-2591);
+    None where it names none, and the host's own default holds."""
+    return scale(doc).get("suites", {}).get(host)
 
 
 # -- teams, repos, person (§5, TD-146)-------------------------------------------------------------

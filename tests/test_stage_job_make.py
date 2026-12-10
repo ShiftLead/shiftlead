@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import dataclasses
 import subprocess
+from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -10,6 +13,7 @@ import pytest
 from shiftlead import stage_job, stage_job_make
 from shiftlead.stage_acts import Holder
 from shiftlead.stage_job import JobAct, JobReading
+from shiftlead.stage_start import NotStarted
 from shiftlead.stagerecord import StageStore
 
 pytestmark = pytest.mark.unit
@@ -45,7 +49,7 @@ class World:
         self.end_fails = False
 
     def reach(self) -> stage_job_make.JobReach:
-        def start(record, came):
+        def start(record, came, freed=False):
             self.started.append((dict(record), came))
             return self.holder
 
@@ -95,9 +99,57 @@ def test_a_pull_requests_job_claims_its_pr_order(store):
     assert w.claims == [("s-1", "pr:42")] and store.job("pr-42")["object"] == "42"
 
 
+def _push_from_another_clone(root: Path, to: Path) -> None:
+    """A writer outside the home moves `shiftlead/state`: a file pushed to it by plain git from a second clone."""
+    origin = subprocess.run(
+        ["git", "-C", str(root), "remote", "get-url", "origin"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    subprocess.run(["git", "clone", "-q", "-b", "shiftlead/state", origin, str(to)], check=True)
+    git(to, "config", "user.email", "t@example.com")
+    git(to, "config", "user.name", "t")
+    (to / "theirs.txt").write_text("theirs\n")
+    git(to, "add", "theirs.txt")
+    git(to, "commit", "-q", "-m", "theirs")
+    git(to, "push", "-q", "origin", "HEAD:shiftlead/state")
+
+
+def test_an_offer_whose_write_finds_the_branch_moved_names_its_session_to_end_as_moved(store, tmp_path):
+    """§4.9c (TD-2586): another clone pushes while the claim is made, so the offer's leased write is refused. The
+    session is named to end, the act is moved (no refusal), and nothing of it is written."""
+    w = World()
+    reach = w.reach()
+    claim = reach.claim
+
+    def racing(holder, ref):
+        _push_from_another_clone(store.root, tmp_path / "other")
+        return claim(holder, ref)
+
+    got = stage_job_make.make(
+        store, KEY, JobAct("offer", "new"), GO, replace(reach, claim=racing),
+        seat="board-answers", obj="1a2b3c4d", team="t", opened_at="2026-11-24",
+    )  # fmt: skip
+    assert got.moved and not got.made and got.end == "s-1"
+    assert store.job(KEY) is None
+
+
 def test_no_session_started_writes_nothing(store):
     got = make(store, JobAct("offer", "new"), GO, World(holder=None))
     assert not got.made and store.job(KEY) is None
+
+
+def test_a_start_held_back_by_a_node_names_the_nodes_reason(store):
+    """TD-2582: a job's start the node's refusal holds back is refused with the node's words, which the note of a
+    refusal that stands then names."""
+    w = World()
+    base = w.reach()
+
+    def held(_record, _came, freed=False):
+        raise NotStarted("built-in set c's board-answers cannot run sonnet on n: no login in its list offers sonnet")
+
+    reach = dataclasses.replace(base, start=held)
+    got = make(store, JobAct("offer", "new"), GO, type("W", (), {"reach": lambda _self: reach})())
+    words = "built-in set c's board-answers cannot run sonnet on n: no login in its list offers sonnet"
+    assert not got.made and store.job(KEY) is None and got.why == f"no session was started: {words}"
 
 
 def test_a_refused_claim_writes_nothing_and_names_the_session_to_end(store):
@@ -140,6 +192,22 @@ def test_a_lost_job_is_offered_again_once_and_the_lost_session_named_to_end(stor
     assert got.made and got.end is None and w.ended == ["s-0"]
     assert (store.job(KEY)["holder"], store.job(KEY)["offers"]) == ("s-2", 2)
     assert w.started[0][0]["holder"] is None
+
+
+def test_a_stuck_job_is_offered_again_free_once_then_counted(store):
+    """TD-2910: a job session whose start never took ends, and a fresh one holds the job with no offer spent; the
+    `never-took` row the offer writes makes the next such start count."""
+    put(store, holder="s-0", offers=2)
+    stuck = Holder(never_took=True, at_composer=True, age=timedelta(minutes=10))
+    s = JobReading(may_start=True, holder=stuck)
+    act = stage_job.choose(store.job(KEY), s)
+    assert act == JobAct("offer-again", "never-took", counted=False)
+    w = World(holder="s-3")
+    got = make(store, act, s, w)
+    assert got.made and w.ended == ["s-0"]
+    r = store.job(KEY)
+    assert (r["holder"], r["offers"], r["history"][-1]["reason"]) == ("s-3", 2, "never-took")
+    assert stage_job.choose(r, s) == JobAct("offer-again", "to-person")
 
 
 def test_a_second_loss_goes_to_the_person_by_the_homes_line(store):
@@ -240,7 +308,7 @@ def test_offer_again_with_no_session_started_keeps_the_count_for_the_next_pass(s
 def test_a_start_that_raises_is_that_jobs_failure(store):
     w = World()
 
-    def boom(_r, _c):
+    def boom(_r, _c, freed=False):
         raise RuntimeError("tmux")
 
     reach = w.reach()
@@ -289,3 +357,102 @@ def test_a_review_offer_on_a_record_still_at_its_review_stage_starts_that_sessio
     w = World()
     got = make(store, JobAct("offer", "review"), JobReading(may_start=True, at_job_stage=False, job_stage="build"), w)
     assert got.made and store.job(KEY)["holder"] == "s-1" and store.job(KEY)["stage"] == "review"
+
+
+# -- the repo's lock is not held while a job's session is created (§4.9c act 5, TD-2587) -----------------------------
+
+
+class Creating(World):
+    """A world whose create runs `during()` from another thread, as another call would, and whose second look says
+    `moved`."""
+
+    def __init__(self, during, moved=None, **kw):
+        super().__init__(**kw)
+        self.during, self.moved, self.done, self.looked = during, moved, [], []
+
+    def reach(self) -> stage_job_make.JobReach:
+        import threading
+
+        base = super().reach()
+
+        def start(record, came, freed=False):
+            t = threading.Thread(target=lambda: self.done.append(self.during()), daemon=True)
+            t.start()
+            t.join(20)
+            assert not t.is_alive(), "the call made during the create waited on the repo's lock"
+            return base.start(record, came)
+
+        def look(record):
+            self.looked.append(record["id"])
+            return self.moved
+
+        return replace(base, start=start, look=look)
+
+
+def _end_another_job(store):
+    with store.locked():
+        store.put_job({**stage_job.new_job("board-answers", "9e9e9e9e", "t", "2026-11-24"), "holder": None}, "ended")
+    return "ended"
+
+
+def test_a_job_end_of_another_is_answered_while_a_jobs_session_is_created(store):
+    w = Creating(lambda: _end_another_job(store))
+    got = make(store, JobAct("offer", "new"), GO, w)
+    assert w.done == ["ended"] and got.made and w.looked == [KEY]
+    assert store.job(KEY)["holder"] == "s-1"
+
+
+def test_a_job_record_that_moved_during_the_create_ends_the_new_session_and_writes_nothing(store):
+    w = Creating(lambda: put(store, holder="other", offers=1))
+    got = make(store, JobAct("offer", "new"), GO, w)
+    assert not got.made and got.moved and got.end == "s-1" and "its record moved" in got.why
+    assert store.job(KEY)["holder"] == "other"
+
+
+@pytest.mark.parametrize(
+    "why",
+    ["team t's flow pick moved", "team t's copy of its flow moved", "team t's flow x moved", "team t is not started"],
+)
+def test_a_jobs_flow_or_stop_that_moved_during_the_create_ends_the_new_session(store, why):
+    w = Creating(lambda: None, moved=why)
+    got = make(store, JobAct("offer", "new"), GO, w)
+    assert not got.made and got.moved and got.end == "s-1" and why in got.why
+    assert store.job(KEY) is None
+
+
+def test_a_jobs_offer_again_ends_the_old_holder_before_the_lock_is_let_go(store):
+    put(store, holder="s-0", offers=1)
+    s = JobReading(may_start=True, holder=Holder(lease_lapsed=True))
+    act = stage_job.choose(store.job(KEY), s)
+    held_at_end: list[bool] = []
+    w = Creating(lambda: None, holder="s-2")
+    reach = w.reach()
+
+    def end(holder):
+        import threading
+
+        t = threading.Thread(target=lambda: held_at_end.append(not store._shared.lock.acquire(timeout=0.2)))
+        t.start()
+        t.join(5)
+        w.ended.append(holder)
+
+    got = stage_job_make.make(
+        store, KEY, act, s, replace(reach, end=end), seat="board-answers", obj="1a2b3c4d", team="t", opened_at="x"
+    )
+    assert got.made and w.ended == ["s-0"] and held_at_end == [True]
+    assert store.job(KEY)["holder"] == "s-2"
+
+
+def test_a_job_end_by_the_old_holder_during_an_offer_agains_create_ends_the_new_session(store):
+    put(store, holder="s-0", offers=1)
+    s = JobReading(may_start=True, holder=Holder(lease_lapsed=True))
+    act = stage_job.choose(store.job(KEY), s)
+    w = Creating(lambda: put(store, holder=None, offers=1, waits="person"), holder="s-2")
+    got = make(store, act, s, w)
+    assert not got.made and got.moved and got.end == "s-2"
+    assert store.job(KEY)["waits"] == "person"
+
+
+def test_a_jobs_claim_refused_after_the_create_ends_the_new_session(store):
+    got = make(store, JobAct("offer", "new"), GO, Creating(lambda: None, refused="claimed by another"))
+    assert not got.made and got.end == "s-1" and store.job(KEY) is None

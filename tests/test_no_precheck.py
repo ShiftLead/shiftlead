@@ -4,6 +4,7 @@ no precheck says so*, §4.9e *Blockers*)."""
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from sessionorc import cadence
-from shiftlead import switchover, team_show
+from shiftlead import cli, switchover, team_show
 
 FLOW = {"stages": [{"name": "Build", "model": "opus"}], "audits": []}
 WORDS = "gd sets no precheck, so its pull requests cannot finish"
@@ -106,6 +107,9 @@ class _Store:
     def entries(self):
         return {}
 
+    def reading(self):
+        return contextlib.nullcontext()
+
 
 @pytest.mark.parametrize(("toml", "said"), [(None, True), ("precheck = 'pdm run test'\n", False)])
 def test_the_team_page_says_a_repo_sets_no_precheck_with_the_cure(tmp_path, monkeypatch, toml, said):
@@ -117,3 +121,12 @@ def test_the_team_page_says_a_repo_sets_no_precheck_with_the_cure(tmp_path, monk
     got = team_show.call(team="t", doc=_doc(), rows={}, head=head, here="home", roots=[root])
     assert got["no_precheck"] == (f"{WORDS}: {CURE}" if said else None)
     assert got["cannot_run"] != got["no_precheck"]  # not *cannot run*: the home still starts its sessions
+
+
+def test_ao_team_show_prints_that_a_repo_sets_no_precheck_with_the_cure(capsys):
+    """`ao team show` says it beside *cannot run*, as the page does on the flow band (§4.9d, TD-2569)."""
+    head = {"word": "stopped", "sessions": 0}
+    cli._team_show_prose({"team": "t", "head": head, "no_precheck": f"{WORDS}: {CURE}"})
+    assert f"{WORDS}: {CURE}" in capsys.readouterr().out.splitlines()
+    cli._team_show_prose({"team": "t", "head": head, "no_precheck": None})
+    assert WORDS not in capsys.readouterr().out

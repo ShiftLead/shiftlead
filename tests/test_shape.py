@@ -289,13 +289,12 @@ def test_past_bound_unstaffed_idle_waiting_and_limited():
 def test_a_role_merges_its_records_and_lists_its_seats_and_a_week_reads_back_to_monday():
     doc = shape_mod.blank()
     _day(doc, records={**_row("g1", "grinder", "build", working=60), **_row("g2", "grinder", "build", starved=60)})
-    monday = NOW - timedelta(days=2)
-    doc["days"][monday.astimezone().date().isoformat()] = {
+    today = NOW.astimezone().date()  # the local day: past 12:00 UTC it can be Thursday (TD-2492)
+    monday = today - timedelta(days=today.weekday())
+    doc["days"][monday.isoformat()] = {
         "grind": {"minutes": 60, "limited": 0, "records": _row("g1", "grinder", "build", working=60), "queues": {}}
     }
-    doc["days"][(NOW - timedelta(days=3)).astimezone().date().isoformat()] = doc["days"][
-        monday.astimezone().date().isoformat()
-    ]  # last Sunday: outside the week
+    doc["days"][(monday - timedelta(days=1)).isoformat()] = doc["days"][monday.isoformat()]  # last Sunday: outside
     day = shape_mod.reading(doc, "grind", "day", NOW)
     week = shape_mod.reading(doc, "grind", "week", NOW)
     assert [r["role"] for r in day["roles"]] == ["grinder"] and day["live_hours"] == 2.0

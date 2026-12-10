@@ -19,6 +19,7 @@ from typing import Any
 import yaml
 
 from sessionorc import briefs, paths
+from sessionorc import settings as settings_mod
 from shiftlead import flow3, flowdefs, repoconfig
 from shiftlead import org as orgmod
 from shiftlead.stagerecord import StageStore, StateError
@@ -198,14 +199,17 @@ def save(
     return {"name": name, "version": briefs.version_of(text), "moved": moved, "renames": moves}
 
 
-def delete(name: str, version: str | None, running: Iterable[str] = ()) -> dict[str, Any]:
-    """Remove a flow of the person's that no team runs (§4.5a), its directory whole."""
+def delete(name: str, version: str | None, running: Iterable[str] = (), held: Iterable[str] = ()) -> dict[str, Any]:
+    """Remove a flow of the person's that no team runs and no open record was written under (§4.5a), its directory
+    whole. `held` is those records' entry ids."""
     path = _path(name)
     was = _read(path)
     if was is None or version is None or briefs.version_of(was) != version:
         raise FlowError(briefs.STALE)
     if teams := sorted(running):
         raise FlowError(f"{name} is run by {', '.join(teams)}")
+    if ids := sorted(set(held)):
+        raise FlowError(f"{name} still holds {', '.join(ids)}: their records were written under it")
     shutil.rmtree(path.parent)
     return {"name": name, "deleted": True}
 
@@ -225,7 +229,28 @@ def running(name: str, roots: Iterable[str | Path]) -> list[str]:
     if unread:
         raise FlowError(f"cannot tell which teams run {name}: {'; '.join(unread)}")
     org = orgmod.with_home_settings(org)
-    return sorted(t.name for t in org.teams.values() if name in {*t.flows, t.flow})
+    teams = {t.name for t in org.teams.values() if name in {*t.flows, t.flow}}
+    return sorted(teams | set(picked(name)))
+
+
+def picked(name: str) -> list[str]:
+    """The teams whose `settings.yml` entry picks `name` (`teams.<team>.flow`), a switched team that only the setting
+    holds among them (§4.9d *A switched team is its setting*), which `with_home_settings` passes over. A settings file
+    that is there but cannot be read refuses rather than answering none."""
+    doc = settings_mod.read()
+    if doc is None:
+        if settings_mod.settings_file().exists():
+            raise FlowError(f"cannot tell which teams run {name}: {settings_mod.settings_file()} cannot be read")
+        return []
+    teams = doc.get("teams")
+    if not isinstance(teams, Mapping):
+        return []
+    return sorted(str(t) for t, entry in teams.items() if isinstance(entry, Mapping) and entry.get("flow") == name)
+
+
+def held(name: str, roots: Iterable[str | Path]) -> list[str]:
+    """The entries whose open record in a repo at `roots` was written under `name`."""
+    return sorted({str(record.get("id") or "?") for _root, record in open_records(roots, name)})
 
 
 class _Dumper(yaml.SafeDumper):
@@ -328,7 +353,7 @@ def call(
     try:
         with _SAVING:
             if delete:
-                return _delete(name, version, running(name, where))
+                return _delete(name, version, running(name, where), held(name, where))
             return save(name, text, version, renames, where)
     except (ValueError, StateError, yaml.YAMLError, OSError) as e:  # FlowError and a bad org file are ValueErrors
         return {"refused": str(e)}

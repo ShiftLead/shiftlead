@@ -483,21 +483,23 @@ async def test_resume_carries_mail_forward_and_the_old_id_forwards(agent, hookst
             await person.call("kill", id=sid)
 
 
-async def test_a_same_nonce_retry_returns_the_original_verdict(agent, tmp_path):
-    """Design §4.4a "Delivery and time": a retry carrying the same client nonce never lands twice
-    and is not an identical repeat — it returns the first send's verdict, refusal included."""
+async def test_a_repeated_send_folds_onto_the_first_and_a_nonce_is_ignored(agent, tmp_path):
+    """Design §4.10 *What survives a restart and a dropped link* (TD-2541): a session's send repeated lands once,
+    answered as the first with `repeat`, whatever `nonce` it carries (accepted and ignored); a refused send is not
+    remembered, so its retry is refused again by its own check."""
     async with LocalClient() as person:
         mk = _mk(person, tmp_path)
         lead, worker, x = [await mk(n, unattended=True) for n in ("lead", "w", "x")]
         await person.call("set_controllers", id=worker, add=[lead])
         async with LocalClient(caller=lead) as ld:
             first = await ld.call("msg", to=worker, text="once", nonce="n1")
-            again = await ld.call("msg", to=worker, text="once", nonce="n1")
-            assert again == first and (await person.call("get", id=worker))["unread"] == 1
+            again = await ld.call("msg", to=worker, text="once", nonce="n2")
+            assert again["repeat"] is True and again["entry"] == first["entry"]
+            assert again["delivered"] == first["delivered"] and (await person.call("get", id=worker))["unread"] == 1
             with pytest.raises(AgentError, match=r"design §4\.10"):
-                await ld.call("msg", to=x, text="no", nonce="n2")
+                await ld.call("msg", to=x, text="no", nonce="n3")
             with pytest.raises(AgentError, match=r"design §4\.10"):
-                await ld.call("msg", to=x, text="no", nonce="n2")
+                await ld.call("msg", to=x, text="no", nonce="n3")
         for sid in (lead, worker, x):
             await person.call("kill", id=sid)
 
@@ -1014,8 +1016,8 @@ async def test_a_members_change_with_mail_alongside_is_a_free_wake(agent, tmp_pa
 
 async def test_a_persons_act_refills_the_budget_and_nothing_a_session_does(agent, tmp_path, monkeypatch):
     """Design §4.10 "Time and a person restore it; nothing a session does does": a person's
-    message refills in full; a controller's message, a session's own traffic and a person looking
-    (`seen`, reading the Inbox panel) refill nothing."""
+    message refills in full; a controller's message, its `send` to the pane, a session's own traffic
+    and a person looking (`seen`, reading the Inbox panel) refill nothing (§9 invariant 13)."""
     monkeypatch.setattr(mail, "WAKE_BUDGET", 1)
     async with LocalClient() as person:
         lead, worker = await _team(person, tmp_path)
@@ -1026,6 +1028,10 @@ async def test_a_persons_act_refills_the_budget_and_nothing_a_session_does(agent
         assert (await person.call("get", id=worker))["mail"]["wake_budget_spent"] is True
         async with LocalClient(caller=lead) as ld:
             await ld.call("msg", to=worker, text="and again")  # a controller's mail refills nothing
+        await person.call("set_grants", id=lead, add=["control"])
+        async with LocalClient(caller=lead) as ld:
+            await ld.call("send", id=worker, text="echo and a prompt")  # nor its send to the pane (TD-2797)
+        await wait_state(person, worker, "idle")
         await person.call("seen", id=worker)
         await person.call("inbox", id=worker)
         assert (await person.call("get", id=worker))["mail"]["wake_budget_spent"] is True
@@ -1157,10 +1163,23 @@ async def test_a_steer_is_an_ask_for_every_other_rule(agent, tmp_path, monkeypat
     toward the exchange tallies as an `ask` does, its first `reply` closes it uncounted, it is
     never pruned while open, and a reply after it closed is delivered as a `note`. The one rule
     that differs: **its bound runs whatever becomes of the addressee** — an addressee that exits
-    leaves it no `pending`, and it lapses on time."""
+    leaves it no `pending`, and it lapses on time.
+
+    The test owns the sweep (TD-2183): it holds `MAIL_RETENTION` at zero while it proves the open
+    steer is never pruned, and the fixture's own tick (every 0.3 s) sweeps mail too, so a tick that
+    landed in that window pruned the steer once replied, or `s2` once lapsed, before its read. The
+    ticks are parked from the first send; each read below says what the copy held if it misses."""
     async with LocalClient() as person:
         mk = _mk(person, tmp_path)
         lead, w1, w2 = [await mk(n, unattended=True) for n in ("lead", "w1", "w2")]
+        await park_ticks(agent)
+
+        def one(entries: list[dict], mid: str, where: str) -> dict:
+            got = [e for e in entries if e["id"] == mid]
+            held = [(e["id"], e.get("kind"), e.get("closed_reason")) for e in entries]
+            assert len(got) == 1, f"{mid} not once in {where}; it held {held}"
+            return got[0]
+
         for sid in (w1, w2):
             await person.call("set_controllers", id=sid, add=[lead])
         async with LocalClient(caller=lead) as ld, LocalClient(caller=w1) as c1:
@@ -1177,7 +1196,7 @@ async def test_a_steer_is_an_ask_for_every_other_rule(agent, tmp_path, monkeypat
             first = await c1.call("msg", text="no, merge", kind="reply", reply_to=steer["id"])
             assert first["closed"] == steer["id"]
             assert (await person.call("get", id=lead))["threads"][steer["id"]]["count"] == 1
-            held = [e for e in (await person.call("inbox", id=w1))["entries"] if e["id"] == steer["id"]][0]
+            held = one((await person.call("inbox", id=w1))["entries"], steer["id"], "w1's inbox")
             assert held["closed_reason"] == "replied" and held["closed_by"] == first["entry"]["id"]
             # a reply after it closed is a `note`: it counts
             await c1.call("msg", text="…or hold", kind="reply", reply_to=steer["id"])
@@ -1192,9 +1211,7 @@ async def test_a_steer_is_an_ask_for_every_other_rule(agent, tmp_path, monkeypat
         await agent._sweep_mail(datetime.now(UTC))
         marks = (await person.call("get", id=lead))["mail"]
         assert marks["addressee_exited"] == [ask2["id"]] and marks["expired"] == []
-        out = [
-            e for e in json.loads((paths.sessions_dir() / f"{lead}.json").read_text())["outbox"] if e["id"] == s2["id"]
-        ][0]  # noqa: E501
+        out = one(json.loads((paths.sessions_dir() / f"{lead}.json").read_text())["outbox"], s2["id"], "lead's outbox")
         assert out["closed_reason"] == "lapsed" and out["pending"] == []
         for sid in (lead, w1):
             await person.call("kill", id=sid)
@@ -1412,18 +1429,20 @@ async def test_an_orphaned_steer_lapses_to_its_default_into_the_closed_askers_ma
     """Design §4.10 *An orphaned `steer` lapses to its default* (TD-271, TD-274 slice 3): at the
     bound the entry closes `lapsed` as a live asker's would, and the note naming the default is
     written into the closed asker's mailbox, uncharged — where a team wound down longer ago than
-    the retention window still keeps it, since it runs from the note's own arrival."""
+    the retention window still keeps it, since it runs from the note's own arrival. The bound is one no close
+    outlasts, and the sweep lapses it by the clock it is handed: a 0.2 s bound lapsed before the close on a loaded
+    machine, as a live asker's, with no `orphaned` stamp (TD-2505)."""
     async with LocalClient() as person:
         w = await _mk(person, tmp_path)("w", unattended=True)
         async with LocalClient(caller=w) as s:
-            steer = (await s.call("msg", to="person", text="or?", kind="steer", default="x", about="TD-5", bound=0.2))[
+            steer = (await s.call("msg", to="person", text="or?", kind="steer", default="x", about="TD-5", bound=600))[
                 "entry"
             ]["id"]
         await person.call("close", id=w)
-        await asyncio.sleep(0.3)
         agent.sessions[w].since = "2026-01-01T00:00:00Z"  # closed long before the bound
-        await agent._sweep_mail(datetime.now(UTC))
-        await agent._sweep_mail(datetime.now(UTC))
+        past_bound = datetime.now(UTC) + timedelta(seconds=601)
+        await agent._sweep_mail(past_bound)
+        await agent._sweep_mail(past_bound)
         e = [e for e in (await person.call("inbox"))["entries"] if e["id"] == steer][0]
         assert (e["closed_reason"], e["orphaned"]["how"]) == ("lapsed", "closed")
         notes = (await person.call("inbox", id=w))["entries"]

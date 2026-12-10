@@ -231,6 +231,75 @@ async def test_a_report_pushes_the_records_only_where_the_cap_rule_moved_one(age
         await c.call("kill", id=s.id)
 
 
+async def test_a_report_pushes_once_where_it_gives_a_hooks_limited_its_reset(agent, hookstub, tmp_path, monkeypatch):
+    """TD-2636: a record a hook marked `limited` with no reset is pushed once when a report gives it the cap's reset,
+    and not again when the next report gives the same."""
+    from sessionorc.models import Pending
+
+    monkeypatch.setattr(hookstub, "accounts", {"pa": "paul"})
+    hookstub.usage_value = None
+    async with LocalClient() as c:
+        sa = await c.call("create", name="ra", dir=str(tmp_path), adapter="hookstub", profile="pa")
+        s = agent.sessions[sa["id"]]
+        monkeypatch.setattr(agent, "_refresh_usage_inner", _nothing)
+        s.limited_hook_at = iso(datetime.now(UTC))
+        s.set_state("limited", confidence="hook", pending=Pending(kind="limit", text="usage limit"))
+        assert s.limited_reset is None
+        pushes: list[str | None] = []
+
+        async def push():
+            pushes.append(s.limited_reset)
+
+        async def report(pct: float) -> int:
+            pushes.clear()
+            with monkeypatch.context() as m:
+                m.setattr(agent, "_push_changes", push)
+                await agent._usage_merge_report(s, [w("5h", pct, R2)], True)
+            return len(pushes)
+
+        assert await report(100.0) == 1 and s.state == "limited" and pushes == [R2]
+        assert await report(100.0) == 0  # its reset given already: nothing moved
+        await c.call("kill", id=s.id)
+
+
+async def test_the_homes_reading_at_a_node_pushes_the_records_only_where_the_cap_rule_moved_one(
+    agent, hookstub, tmp_path, monkeypatch
+):
+    """TD-2636: at a node, the home's reading of an account that caps a record pushes the records once; one that
+    moves no record pushes none."""
+    monkeypatch.setattr(hookstub, "accounts", {"pn": "paul"})
+    monkeypatch.setattr(agent, "mode", "node")
+    hookstub.usage_value = None
+    async with LocalClient() as c:
+        (tmp_path / "n").mkdir()
+        sn = await c.call("create", name="nw", dir=str(tmp_path / "n"), adapter="hookstub", profile="pn")
+        s = agent.sessions[sn["id"]]
+        pushes: list[str] = []
+
+        async def push():
+            pushes.append(s.state)
+
+        async def reading(pct: float, minutes: int) -> int:
+            at = iso(datetime.now(UTC) + timedelta(seconds=minutes))
+            got = {
+                "windows": [{**w("5h", pct), "at": at, "source": "reported"}],
+                "fetched": at,
+                "source": "reported",
+                "by": "grinder-ao-1",
+            }
+            pushes.clear()
+            with monkeypatch.context() as m:
+                m.setattr(agent, "_push_changes", push)
+                await agent._from_home("usage_reading", {"account": "hookstub:paul", "reading": got})
+            return len(pushes)
+
+        assert await reading(40.0, 1) == 0 and pcts(agent._usage["pn"]) == {"5h": 40.0}
+        assert await reading(55.0, 2) == 0 and pcts(agent._usage["pn"]) == {"5h": 55.0}  # the reading moved alone
+        assert await reading(100.0, 3) == 1 and pushes == ["limited"]
+        assert await reading(100.0, 4) == 0  # capped already: nothing moved
+        await c.call("kill", id=sn["id"])
+
+
 async def _nothing() -> None:
     return None
 

@@ -12,7 +12,7 @@ last sent. `rev` is the keeper's own: it moves when the numbers do, which is wha
 **Looking** (§4.10 *Told on Telegram*): a page's stream says whether its document is visible
 (`{visible: …}`, the one thing a page sends on it), and every recount reads the person inbox with
 `watching` while any stream is visible. The minute's recount keeps that read inside
-`NOTIFY_WATCHED`, so a page that polls nothing still counts as looking.
+`notify.WATCHED`, so a page that polls nothing still counts as looking.
 
 The keeper runs only while a stream is connected: the first stream starts it, the last one's going
 stops it, and a polling page with no stream gets a fresh count on each read."""

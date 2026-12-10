@@ -18,6 +18,9 @@ from typing import Any, Literal
 from shiftlead.stage_work import EntryWork
 
 SILENT_AFTER = timedelta(hours=2)
+NEVER_TOOK_AFTER = timedelta(minutes=10)  # a live holder at its composer that never took a turn is stuck (TD-2642)
+NEVER_TOOK = "never-took"
+KILLED = "killed"  # a holder the machine ended, offered again free once a stage (TD-2641, built by TD-2819)
 CLOSED_KEPT = timedelta(days=30)
 SECOND_LOSS = 2
 
@@ -27,7 +30,11 @@ ActName = Literal["reconcile", "answer", "pass", "offer-again", "offer"]
 @dataclass(frozen=True)
 class Holder:
     """What the home read of a record's holder. `held`: stopped, paused or being moved to another login, and still
-    there, so its entry waits with it. `stopped`: its session was ended by a Stop or a hold, which spends no offer."""
+    there, so its entry waits with it. `stopped`: its session was ended by a Stop or a hold, which spends no offer.
+    `never_took`: its session has taken no turn since it was created, as a record a hook reaches reads it (§4.9c act
+    4, TD-2642); `at_composer` and `age` (since it was created) say whether a live one is stuck there. `killed`: its
+    session was ended by the machine (`sessionorc.killed.machine_ended`), which spends no offer once a stage (§4.9c act
+    4 *A kill counts no offer, once a stage*, TD-2819)."""
 
     ended: bool = False
     lease_lapsed: bool = False
@@ -37,6 +44,10 @@ class Holder:
     idle_for: timedelta = timedelta(0)
     waiting: bool = False  # an open ask or wait of its own
     permission: bool = False
+    never_took: bool = False
+    at_composer: bool = False  # the session reads `idle`
+    age: timedelta = timedelta(0)
+    killed: bool = False
 
     @property
     def lost(self) -> bool:
@@ -56,6 +67,22 @@ class Holder:
             and not self.waiting
             and not self.permission
             and self.idle_for >= SILENT_AFTER
+        )
+
+    @property
+    def stuck(self) -> bool:
+        """A live holder that never took a turn and has sat at its composer `NEVER_TOOK_AFTER` since its create: its
+        brief typed and never submitted, or never typed (§4.9c act 4, TD-2642)."""
+        return (
+            self.never_took
+            and self.at_composer
+            and not self.person
+            and not self.held
+            and not self.stopped
+            and not self.ended
+            and not self.waiting
+            and not self.permission
+            and self.age >= NEVER_TOOK_AFTER
         )
 
 
@@ -79,6 +106,10 @@ class Reading:
     gate: bool = False  # the entry carries the home's `decision` gate
     lifted: str | None = None  # the label of the person's answer that lifted it
     lifted_for: str | None = None  # the nonce of the question that answer lifted, from the entry's Log
+    mark: str | None = None  # the nonce of the entry Log's last `asked by the stage record:` note
+    lifts: int = 0  # the entry Log's lifts of the gate, labelled or not
+    go: bool = False  # the last of those lifts is a design's Go (`gatesweep.is_go`)
+    landing_rests: bool = False  # the record's last refused landing was tried under an hour ago (the home's memory)
     nothing_to_read: bool = False  # an `only-when` stage with nothing to read
     holder: Holder | None = None
     may_start: bool = False  # the team is started, inside its schedule and not held by the usage gate
@@ -100,8 +131,17 @@ class Act:
 _SETTLED = "settled"  # reconcile found the record as it should be, and no later act may take it
 
 
+def _gates_wait(record: Mapping[str, Any]) -> bool:
+    """Whether the record's question is a standing decision it adopted, or the one set again in its place, whose wait
+    is the gate's alone (§4.9c *A decision already standing is adopted, never asked over*, TD-3029)."""
+    asked = record.get("asked") or {}
+    return bool(asked.get("adopted") or asked.get("kept"))
+
+
 def _merged(record: Mapping[str, Any], s: Reading) -> str | None:
     waits = record.get("waits")
+    if waits == "person" and _gates_wait(record):  # only the gate's answer moves it
+        return None
     if s.design:
         if s.open_parts:
             return _SETTLED if waits == "parts" else "wait-for-parts"
@@ -111,8 +151,12 @@ def _merged(record: Mapping[str, Any], s: Reading) -> str | None:
 
 
 def _lifted(record: Mapping[str, Any], s: Reading) -> str | None:
-    """The lifted label, unless it answered an earlier question than the one the record now asks."""
+    """The lifted label, unless it answered an earlier question than the one the record now asks. On a record that
+    adopted a standing decision, only a lift past the count the adoption read is its answer (TD-3029)."""
     asked = record.get("asked")
+    adopted = (asked or {}).get("adopted")
+    if adopted:
+        return s.lifted if s.lifts > int(adopted.get("lifts") or 0) else None
     return None if asked and s.lifted_for != asked.get("nonce") else s.lifted
 
 
@@ -155,10 +199,16 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
         return "close"
     if checked(record, s):  # a live check's merge closes its record with the entry open, ahead of any intent
         return "check-merged"
-    if record.get("intent"):
+    if intent := record.get("intent"):
+        if s.gate and s.mark != intent.get("nonce"):  # a decision the home did not write: adopted, never asked over
+            return "adopt-gate"
+        if intent.get("refused") and s.landing_rests:  # a refused landing is tried again no sooner than an hour
+            return _SETTLED
         return "land-intent"
     settled = False
-    if s.pr_state == "merged":
+    # a design released to its parts by the person's Go on a gate it adopted names no merged pull request (TD-3029)
+    parts_wait = waits == "parts" and s.design and not record.get("pr")
+    if s.pr_state == "merged" or parts_wait:
         case = _merged(record, s)
         if case == _SETTLED:
             settled = True  # no later act takes it, but a later case of reconcile still may
@@ -179,6 +229,8 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
             return "mark-waiting"
     elif not s.gate and _lifted(record, s) is None:
         return "gate-again"
+    if not record.get("pr") and s.work.state in ("take", "wait") and not _gates_wait(record):  # its holder opened one
+        return "found-pr"
     return _SETTLED if settled else None
 
 
@@ -190,14 +242,45 @@ def _first_offer(s: Reading) -> Act | None:
     return Act("offer", work=s.work) if s.may_start and s.within_size else None
 
 
+def free_spent(record: Mapping[str, Any], cases: tuple[str, ...]) -> bool:
+    """Whether the record's current stage has had its uncounted loss of one of `cases` already: a `lost` row of that
+    case at or after its `entered_at`, which every move and every answer sets (§4.9c act 4)."""
+    since = str(record.get("entered_at") or "")
+    return any(
+        isinstance(h, Mapping)
+        and h.get("outcome") == "lost"
+        and h.get("reason") in cases
+        and str(h.get("at") or "") >= since
+        for h in record.get("history") or []
+    )
+
+
+def never_took_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the record's current stage has had its uncounted start that never took already: a `never-took` loss
+    row at or after its `entered_at` (§4.9c act 4, TD-2642)."""
+    return free_spent(record, (NEVER_TOOK,))
+
+
+def killed_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the record's current stage has had its uncounted kill already: a `killed` loss row at or after its
+    `entered_at` (§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819)."""
+    return free_spent(record, (KILLED,))
+
+
 def _offer_again(record: Mapping[str, Any], holder: Holder, s: Reading) -> Act | None:
     if not s.may_start:
         return None
     if holder.ended_by_stop:
         return Act("offer-again", "stopped", counted=False)
+    if holder.killed and holder.lost and not killed_spent(record):  # the machine ended it: no offer, once a stage
+        return Act("offer-again", KILLED, counted=False)
+    if holder.never_took and not never_took_spent(record):  # a start that never took spends no offer, once a stage
+        return Act("offer-again", NEVER_TOOK, counted=False)
     if int(record.get("offers") or 0) >= SECOND_LOSS:
         return Act("offer-again", "to-person")
-    return Act("offer-again", "lost" if holder.lost else "silent")
+    if holder.lost or holder.silent:
+        return Act("offer-again", "lost" if holder.lost else "silent")
+    return Act("offer-again", NEVER_TOOK)  # stuck a second time in the stage: counted as any loss
 
 
 def choose(record: Mapping[str, Any] | None, s: Reading) -> Act | None:
@@ -217,7 +300,7 @@ def choose(record: Mapping[str, Any] | None, s: Reading) -> Act | None:
         if s.nothing_to_read:
             return Act("pass")
         return Act("offer") if s.may_start and s.within_size else None
-    if holder is not None and (holder.lost or holder.silent or holder.ended_by_stop):
+    if holder is not None and (holder.lost or holder.silent or holder.ended_by_stop or holder.stuck):
         return _offer_again(record, holder, s)
     return None
 

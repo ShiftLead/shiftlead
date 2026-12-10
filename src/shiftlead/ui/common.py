@@ -938,6 +938,42 @@ def node_banner(info: dict[str, Any] | None) -> str:
     )
 
 
+def _down_since(iso: Any, now: datetime | None = None) -> str:
+    """A host's `host_link.since` in local time as its banner row says it (design §4.2, TD-2972): `HH:MM`
+    today and `MM-DD HH:MM` on another day; "" for none, or one this cannot read."""
+    at = _instant(iso)
+    if at is None:
+        return ""
+    at, today = at.astimezone(), (now or datetime.now(UTC)).astimezone().date()
+    return at.strftime("%H:%M") if at.date() == today else at.strftime("%m-%d %H:%M")
+
+
+def host_down_rows(vs: Collection[Mapping[str, Any]], now: datetime | None = None) -> list[dict[str, Any]]:
+    """The home's Sessions page's banner rows (design §4.2 *`unreachable` is a host's*, TD-2972): one per host
+    whose views read `unreachable` over a `host_link` (`cards.view`'s `down_host`), by host name — `rest` the
+    words after the host's name: the volatile note, *unreachable since <time>* (no *since* at none), the link's
+    why, and how many of its records were live, the count left out at none. `app.js`'s `AO.hostDownRows`
+    draws the same from the cards."""
+    hosts_: dict[str, dict[str, Any]] = {}
+    for v in vs:
+        down = v.get("down_host")
+        if not down:
+            continue
+        h = hosts_.setdefault(str(v.get("host") or ""), {"since": down["since"], "why": down["why"], "n": 0})
+        h["volatile"] = h.get("volatile") or down["volatile"]
+        h["n"] += 1 if down["live"] else 0
+    rows = []
+    for host in sorted(hosts_):
+        h = hosts_[host]
+        when = _down_since(h["since"], now)
+        rest = (" (a volatile host: asleep?)" if h["volatile"] else "") + " unreachable"
+        rest += f" since {when}" if when else ""
+        rest += f" — {h['why']}" if h["why"] else ""
+        rest += f" · {h['n']} session{'' if h['n'] == 1 else 's'}" if h["n"] else ""
+        rows.append({"host": host, "rest": rest, "n": h["n"]})
+    return rows
+
+
 def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
     """The top bar's **build** chip on every page (design §4.5a, TD-539): `build.chip` over the
     running host agent's `built_from` from `host`, always drawn. How far main is ahead, the live
@@ -1191,13 +1227,17 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     (the Controllers tick, TD-269), its member lines by name and role, and why a member cannot be
     started from the form now — "" when the team is running (§4.9 *A member started from the form*,
     TD-1167; `/api/team_line` fills the form from one line). A definition that cannot be read leaves
-    the picker at *none*, as the strip notes it."""
+    the picker at *none*, as the strip notes it. After the cut-over every switched team is listed too (§4.9d *The
+    pages' display readings know a switched team*, TD-2584), on its setting's repo and host (`uiconf.switched_host`,
+    which may name a node; a defined team's setting over its file's): one only `settings.yml` holds has no roles,
+    member lines or manager here, so its Role is `plain` alone."""
     org, _notes = org_here()
     here = host_name()
+    said = uiconf.switched_teams()
     out = []
     for t in org.teams.values():
-        host = t.host or here
-        dirs = [str(path)] if (path := org.checkout(t.repo, host)) else []
+        host = (uiconf.switched_host(t.name) if t.name in said else "") or t.host or here
+        dirs = [str(path)] if (path := org.checkout(said.get(t.name) or t.repo, host)) else []
         mid = teams.manager_id(org, t, host, here)
         out.append(
             {
@@ -1210,6 +1250,13 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "not_running": teamrun.not_running(t, sessions),
             }
         )
+    for name, repo in said.items():
+        if name not in org.teams:
+            host = uiconf.switched_host(name) or here
+            dirs = [str(path)] if (path := org.checkout(repo, host)) else []
+            out.append(
+                {"name": name, "host": host, "dirs": dirs, "roles": [], "manager": "", "lines": [], "not_running": ""}
+            )
     return out
 
 
@@ -1302,12 +1349,26 @@ def _aged(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def teams_view(sessions: list[dict[str, Any]], waiting: teamrun.Waiting | None = None) -> dict[str, Any]:
     """The **Teams** strip's contents (design §4.5a): every definition with its source, repo, project,
     member count and live count — `teamrun.rows`, the very rows `ao team list` prints. `waiting` is
-    the `host` reading's (TD-274), without which no member reads as waiting on the person."""
+    the `host` reading's (TD-274), without which no member reads as waiting on the person.
+
+    `none` says whether the strip draws its *none defined* line: before the cut-over where no definition is
+    read; after it (`cut_over`, §4.9e) where `settings.yml` holds no switched team (`uiconf.switched_teams`),
+    the line then naming the team page as the place a team is made (TD-2604). `switched` is their names."""
     org, notes = org_here()
     rows = _aged(teamrun.rows(org, sessions, waiting))
     # on a node the one note is where the org is, not a definition that failed to read
     elsewhere = notes[0] if hosts.is_node() and notes else ""
-    return {"teams": rows, "source": str(org.path or ""), "notes": [] if elsewhere else notes, "elsewhere": elsewhere}
+    off = teamstore.first_shape_off()
+    switched = sorted(uiconf.switched_teams()) if off else []
+    return {
+        "teams": rows,
+        "source": str(org.path or ""),
+        "notes": [] if elsewhere else notes,
+        "elsewhere": elsewhere,
+        "cut_over": off,
+        "switched": switched,
+        "none": not switched if off else not rows,
+    }
 
 
 def vscode_url(directory: str) -> str:

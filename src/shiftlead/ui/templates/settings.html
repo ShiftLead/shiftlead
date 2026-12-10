@@ -34,33 +34,50 @@
 <div class="row gap wrap"><span class="note setsaid">{{ said }}</span><span class="grow"></span>{% if set_at %}<span class="note" title="{{ seth }}">set at {{ set_at }}</span>{% endif %}
 {%- if caller is defined %}{{ caller() }}{% endif %}
 <span class="note" title="{{ files.settings or 'settings.yml' }}">saved to <span class="mono">settings.yml</span></span>
-<button class="btn sm ghost setcancel" type="button" hidden>Cancel</button><button class="btn sm primary setsave" type="submit" disabled>Save</button></div>
+<span class="note setdirty" role="status" hidden></span><button class="btn sm ghost setcancel" type="button" hidden>Cancel</button><button class="btn sm primary setsave" type="submit" disabled>Save</button></div>
 {%- endmacro %}
 {% macro rows(list) -%}
 <dl class="setvals">{% for r in list %}<dt>{{ r.key }}</dt><dd class="mono">{{ r.value }}{% if r.default %} <span class="badge defmark" title="the file does not set this: its default">default</span>{% endif %}</dd>{% endfor %}</dl>
 {%- endmacro %}
 {% set seth = "set at " ~ set_at ~ " — a write forwards to the home, and is refused while the link is down (§4.4a)" %}
+{#- design §4.5 screen 16 **Settings** and *What moves* (TD-2894, built by TD-2903): two bands, *Set here* and *Read
+    from files*, each section under a section head; the sections drawn are the state's — Usage only before the host is
+    switched or while an account is seen only on a node, Teams only before the cut-over, Profiles only before the
+    switch — and the section index lists them, in the rail and, on a phone, as chips under the head -#}
+{% set show_usage = not usage_moved or usage_cards %}
+{% set set_here = [("usage", "Usage")] if show_usage else [] %}
+{% set set_here = set_here + [("prices", "Prices")] + ([] if cut_over else [("teams", "Teams")]) + [("repos", "Repos")] %}
+{% set set_here = set_here + ([("sweep", "Sweep")] if sweep.read else []) + ([("director", "Director")] if director.read else []) + [("you", "You")] %}
+{% set from_files = [("hosts", "Hosts")] + ([] if usage_moved else [("profiles", "Profiles")]) + [("org", "Org"), ("settingsfile", "Settings file")] %}
+{% set setsections = [set_here, from_files] %}
 {% set rail_on = "Settings" %}<div class="setarea">{% include "settings_rail.html" %}
 <div class="page inboxpage setpage" id="setpage" data-set-at="{{ set_at }}">
-  <div class="row gap wrap"><span class="h1">Settings</span>{% if set_at %}<span class="badge setat" title="{{ seth }}">set at {{ set_at }}</span>{% endif %}</div>
+  {% from "settings_head.html" import page_head %}{{ page_head("Settings", "What you set for this install, and what it reads from files.") }}
+  <nav class="setchips" aria-label="Sections of this page">{% for group in setsections %}{% for id, name in group %}<a href="#sec-{{ id }}" data-sec="sec-{{ id }}">{{ name }}</a>{% endfor %}{% endfor %}</nav>
+  {% if set_at %}<div class="row gap"><span class="badge setat" title="{{ seth }}">set at {{ set_at }}</span></div>{% endif %}
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — the settings cannot be read or written until it is back <span class="grow"></span><a class="btn sm ghost" href="/settings">Retry</a></div>
   {% for n in notes %}<div class="note warn">{{ n }}</div>{% endfor %}
   {% for m in migrate %}<div class="note warn" id="migratenote">migrate: {{ m }}</div>{% endfor %}
   {% if editor_note %}<div class="note warn">{{ editor_note }}</div>{% endif %}
 
+  <div class="setband"><h2 class="setbandname">Set here</h2><span class="note">saved to <span class="mono" title="{{ files.settings or 'settings.yml' }}">settings.yml</span> by a card's Save, or at once by a switch</span></div>
+
   {# **Usage** (§4.5a *Settings page: Usage*) #}
   {% set info_usage = "The reserves the usage gate pauses a profile's unattended sessions at: what you keep back of each window for your own work, per profile, per window as the tool names it. Grouped by account, since the reading is the account's. Each field takes what ao gate takes — 30, 10/day, empty to clear — and the line beside it is what the chip will show. A change applies on the next tick. Written to settings.yml through set_settings; never by hand while the agent runs." %}
+  {% if show_usage %}
   <section class="isec" id="sec-usage">
-    <div class="row gap sechead"><span class="h2">Usage</span>{{ imark("usage", "Usage", info_usage) }}<span class="grow"></span><a class="note" href="/tools" title="the Tools page: the coding tools on this host, their versions, and what is not ready to run here">tools on this host →</a></div>
+    <div class="row gap sechead"><h2 class="h2">Usage</h2>{{ imark("usage", "Usage", info_usage) }}<span class="grow"></span><a class="note" href="/tools" title="the Tools page: the coding tools on this host, their versions, and what is not ready to run here">tools on this host →</a></div>
     {{ panel("usage", info_usage) }}
     {#- **trust a reading for** (§4.5a *Settings page: Usage*, §6 *A reading the gate can no longer
         trust*; TD-233): `usage.max_age`, one setting for every account -#}
+    {% if not usage_moved %}
     <form class="card pad setcard" data-section="max_age" id="setmaxage">
       <label class="setrow"><span class="setlabel">trust a reading for</span>
         <input class="input setin" name="max_age" value="{{ max_age }}" placeholder="1h" autocomplete="off" spellcheck="false">
         <span class="note">{% if max_age == "off" %}never project: an old reading is read as it is{% else %}past it, the gate projects each account's reading while unattended sessions work{% endif %}</span></label>
       {{ saverow("an age, 90m or 2h · off never projects · empty for the hour · applies on the next tick") }}
     </form>
+    {% endif %}
     {#- a card per account (§4.5a *Settings page: Usage*, §6 *A reserve is the account's*; TD-1610): its badge
         the profiles on it, its Save `set_settings {account, reserves}` -#}
     {% if usage_moved %}<div class="note">This host's accounts keep their reserves beside their gauges on the <a href="/tools">Tools page</a>; an account seen only on a node keeps its card here.</div>{% endif %}
@@ -99,11 +116,16 @@
     {% else %}
       <div class="note">No profiles.</div>
     {% endfor %}
+  </section>
+  {% endif %}
+
+  {# **Prices** (§4.5 screen 16: the weights card under its own head) #}
+  <section class="isec" id="sec-prices">
+    <div class="row gap sechead"><h2 class="h2">Prices</h2><span class="note">$ per million tokens, by model prefix</span><span class="grow"></span><a class="note" href="/spend" title="the Spend page: which teams and seats spent the quota, weighed at these prices">by seat →</a></div>
     {#- **weights** (§4.5a *Settings page: Usage*, §5 `spend.weights`; TD-818, built by TD-832): the prices the
         seat pass weighs a turn with no cost of its own at, a row per model prefix (longest wins), **+ model**
         and a row's **×**, written whole through set_settings — the rows that differ from the design's own -#}
     <form class="card pad setcard" data-section="spend" id="setweights">
-      <div class="row gap wrap"><span class="h2">weights</span><span class="note">$ per million tokens, by model prefix</span><span class="grow"></span><a class="note" href="/spend" title="the Spend page: which teams and seats spent the quota, weighed at these prices">by seat →</a></div>
       <div class="setweights">
         <div class="setweight sethead note"><span>model</span><span>input</span><span>output</span><span>cache read</span><span>cache write</span><span></span></div>
         <div class="setwrows">{% for w in weights.rows %}
@@ -130,9 +152,10 @@
   </section>
 
   {# **Teams** (§4.5a *Settings page: Teams*) #}
-  {% set info_teams = "What you move for a team without redefining it: its schedule, its stop time — every live member and seat stops there, and the ones a start creates — its reserve priority, an extra reserve on top of the profile's for this team's sessions, so two teams on one profile pause at different lines, what happens when it has wound down and its lanes gain entries, and its balance: the lines over which its members take no new claim. The stop time takes 06:00, +8h or an ISO time, in this host's clock. Written to settings.yml's teams: through set_settings; the team itself is org.yml's, by hand." %}
+  {% set info_teams = "Which flow each team follows: a pick of the team's flows, written to settings.yml's teams: on Save and nothing more — the running team moves on its card's Apply. What you move for a running team — when it starts and stops, what happens when work appears, its reserve priority and what holds new work — is on its team page. The team itself is org.yml's, by hand." %}
+  {%- if not cut_over %}{#- past the cut-over the org defines no team: no Teams section (§4.5 screen 16 *What moves*) #}
   <section class="isec" id="sec-teams">
-    <div class="row gap sechead"><span class="h2">Teams</span>{{ imark("teams", "Teams", info_teams) }}</div>
+    <div class="row gap sechead"><h2 class="h2">Teams</h2>{{ imark("teams", "Teams", info_teams) }}</div>
     {{ panel("teams", info_teams) }}
     {% for t in teams %}
     <form class="card pad setcard" id="team-{{ t.name }}" data-section="teams" data-team="{{ t.name }}">
@@ -140,8 +163,7 @@
       <div class="note">Its running settings are on <a href="/teams/{{ t.name | urlencode }}">its team page</a>.</div>
       {# **flow** (§4.5a, §4.9c, TD-309 slice 4b): `teams.<team>.flow`, a pick of the team's `flows:`, each it
          cannot follow disabled with the reason — written only when it moved, and nothing more (TD-356):
-         Apply moves the team. The one pick since the team card's moved here (TD-418), whose flow chip
-         links to this card by its `id` #}
+         Apply moves the team. The one pick since the team card's moved here (TD-418) #}
       {% if t.flows %}<label class="setrow"><span class="setlabel">flow</span>
         <select class="input setin" name="flow" data-was="{{ t.flow }}">{% for p in t.flows %}<option value="{{ p.name }}"{% if p.current %} selected{% endif %}{% if p.cannot %} disabled title="{{ p.cannot }}"{% endif %}>{{ p.name }}{% if p.cannot %} — cannot be followed{% endif %}</option>{% endfor %}</select>
         <span class="note">{{ t.flow_strip or "—" }} · written on Save and nothing more: the running team moves on its card's Apply</span></label>{% endif %}
@@ -151,57 +173,96 @@
       <div class="note">The org defines no teams.</div>
     {% endfor %}
   </section>
+  {%- endif %}
 
   {# **Repos** (§4.5a *Settings page: Repos*) #}
-  {% set info_repos = "A card per registered checkout: its .shiftlead.yml values, read-only, and for a repo whose .shiftlead.yml at main's head carries promote:, the one setting you flip — auto. That block is read at main's head, as the home reads it, so a branch checked out here hides no switch; its promote.run and promote.check lines are main's head's, the other values this checkout's. Off: the Inbox row offers the press when main is ahead of live. On: the home promotes ten minutes after main stops moving. On every card, pull: on, the home fast-forwards the checkout to origin when git allows and no session in it is mid-turn, and the last pass's reading sits beside it; off leaves the checkout to you. And sync: on, the home merges an agent-cadence sync PR it finds mechanical (its files are agent-cadence's, the gate passes), and the last verdict sits beside it; off, every sync PR is the team's. The switches write settings.yml's repos: through set_settings; the file itself changes by PR." %}
+  {% set info_repos = "A row per registered checkout: its .shiftlead.yml values, read-only and folded under it, and for a repo whose .shiftlead.yml at main's head carries promote:, the one setting you flip — auto. That block is read at main's head, as the home reads it, so a branch checked out here hides no switch; its promote.run and promote.check lines are main's head's, the other values this checkout's. Off: the Inbox row offers the press when main is ahead of live. On: the home promotes ten minutes after main stops moving. On every row, pull: on, the home fast-forwards the checkout to origin when git allows and no session in it is mid-turn, and the last pass's reading sits beside it; off leaves the checkout to you. And sync: on, the home merges an agent-cadence sync PR it finds mechanical (its files are agent-cadence's, the gate passes), and the last verdict sits beside it; off, every sync PR is the team's. And swept: off, no sweeper seat reads its board. The switches write settings.yml's repos: through set_settings; the file itself changes by PR." %}
   <section class="isec" id="sec-repos">
-    <div class="row gap sechead"><span class="h2">Repos</span>{{ imark("repos", "Repos", info_repos) }}</div>
+    <div class="row gap sechead"><h2 class="h2">Repos</h2>{{ imark("repos", "Repos", info_repos) }}<span class="note">{{ repos | length }} checkout{{ "" if repos | length == 1 else "s" }}</span></div>
     {{ panel("repos", info_repos) }}
     {#- **settle** (§4.5a *Settings page: settle*, §4.4 *A new entry settles before it is pickable*; TD-710):
         the install's `settle:`, one field above the cards, each card's `.shiftlead.yml` `settle:` winning key by key -#}
+    <div class="setpair">
     <form class="card pad setcard" data-section="settle" id="setsettle">
       <label class="setrow"><span class="setlabel" title="how long a new ledger entry of each Kind waits, holdable, before a lane may take it; a repo's .shiftlead.yml settle: below wins key by key (design §4.4)">settle</span>
         <input class="input setin" name="settle" value="{{ settle }}" placeholder="{{ settle_default }}" autocomplete="off" spellcheck="false">
         <span class="note">{% if settle %}a new entry of a Kind listed waits that long before a lane takes it{% else %}the built-in: {{ settle_default }}{% endif %}; a Kind not listed goes at once</span></label>
       {{ saverow("Kind and duration pairs, design-first 5m · empty for the built-in · a repo's settle: wins key by key") }}
     </form>
-    {% for r in repos %}
-    <div class="card pad setcard" data-section="repos" data-repo="{{ r.name }}">
-      <div class="row gap wrap"><span class="h2 mono">{{ r.name }}</span><span class="note mono">repo · {{ r.path }}</span></div>
-      {% if r.error %}<div class="note warn">{{ r.error }}</div>{% endif %}
-      <label class="setrow"><span class="setlabel">promote auto</span>
-        {% if r.promote %}<input type="checkbox" class="setauto"{% if r.auto %} checked{% endif %}>
-        <span class="note">{{ "on: the home promotes 10 min after main moves" if r.auto else "off: the Inbox row offers the press" }}</span>
-        {% else %}<span class="note">no switch — {{ "main's head's promote: block cannot be used — " ~ r.promote_error if r.promote_error else ".shiftlead.yml at main's head carries no promote: block, so this repo promotes by hand" }}</span>{% endif %}</label>
-      {% if not r.error %}
-      <label class="setrow"><span class="setlabel">pull</span>
-        <input type="checkbox" class="setpull"{% if r.pull %} checked{% endif %}>
-        {#- the reading shares the note's column: a fourth child of the three-column row wrapped under the label (TD-296 #17) #}
-        <span class="setpullcol"><span class="note">{{ "on: the home fast-forwards this checkout when git allows and no session in it is mid-turn" if r.pull else "off: the checkout is left to you" }}</span>
-        {% if r.pull_reading %}<span class="note mono setpullread">{{ r.pull_reading }}</span>{% endif %}</span></label>
-      <label class="setrow"><span class="setlabel">sync</span>
-        <input type="checkbox" class="setsync"{% if r.sync %} checked{% endif %}>
-        <span class="setpullcol"><span class="note">{{ "on: the home merges a mechanical agent-cadence sync PR" if r.sync else "off: every sync PR is the team's" }}</span>
-        <span class="note mono setsyncread"{% if not r.sync_reading %} hidden{% endif %}>{{ r.sync_reading }}</span></span></label>
-      {{ rows(r.rows) }}
-      {% endif %}
-      {{ filefoot(r.file, reads.repo[0], reads.repo[1]) }}
+    {#- **keep ended sessions** (§4.5a *Settings page: keep ended sessions*, §4.4 *An ended unattended record goes by how
+        it ended*, §5 `unattended_keep`; TD-3026): minutes, 5 to 1440, empty for the built-in 30, beside **settle** -#}
+    {% set info_keep = "How long an unattended session that ended badly is kept after its end, and until nothing names it: its card, Resume and its transcript stay readable that long. A clean end is forgotten at once. Your own sessions keep a day after their close." %}
+    <form class="card pad setcard" data-section="keep" id="setkeep">
+      <label class="setrow"><span class="setlabel">keep ended sessions {{ imark("keep", "keep ended sessions", info_keep) }}</span>
+        <span><input class="input setin setnum" name="unattended_keep" inputmode="numeric" value="{{ keep }}" placeholder="{{ keep_default }}" autocomplete="off" spellcheck="false"> minutes</span>
+        <span class="note">{% if keep %}an unattended session that ended badly is kept {{ keep }} minutes{% else %}the built-in: {{ keep_default }} minutes{% endif %}; a clean end goes at once</span></label>
+      {{ panel("keep", info_keep) }}
+      {{ saverow("minutes, from " ~ keep_bounds[0] ~ " to " ~ keep_bounds[1] ~ " · empty for the built-in " ~ keep_default) }}
+    </form>
+    </div>
+    {#- **Repos is one table** (§4.5 screen 16 *Settings*): a row per checkout with *Promote auto*, *Pull*, *Sync* and
+        *Swept* columns, each column's hint said once in its head, a cell's own words under its switch, and the checkout's
+        `.shiftlead.yml` values folded under its row, the fold headed by the file's i mark and **Open file**. Each switch
+        saves on its own press (§4.5a *Settings page: Repos*, *Sweep*) -#}
+    {% if repos %}
+    <div class="card setrepos{% if sweep.read %} swept{% endif %}" role="table" aria-label="Repos">
+      <div class="setrepohead" role="row"><span role="columnheader">Checkout</span>
+        <span role="columnheader">Promote auto<span class="note">the home promotes 10 min after main moves; off, the Inbox offers the press</span></span>
+        <span role="columnheader">Pull<span class="note">fast-forwards the checkout when git allows and no session in it is mid-turn</span></span>
+        <span role="columnheader">Sync<span class="note">merges a mechanical agent-cadence sync PR</span></span>
+        {%- if sweep.read %}<span role="columnheader">Swept<span class="note">a sweeper seat reads its board when the stamp is old</span></span>{% endif %}</div>
+      {% for r in repos %}
+      {%- set sw = sweep.lines | selectattr("name", "equalto", r.name) | first if sweep.read else none %}
+      <div class="setrepo" role="row" data-section="repos" data-repo="{{ r.name }}">
+        <div class="setreponame" role="rowheader"><span class="mono strong">{{ r.name }}</span><span class="note mono">{{ r.path }}</span></div>
+        <div class="setcell" role="cell"><span class="setcol">Promote auto</span>
+          {%- if r.promote %}<input type="checkbox" class="setauto"{% if r.auto %} checked{% endif %} aria-label="promote {{ r.name }} auto">
+          <span class="note setword">{{ "on" if r.auto else "off: by hand" }}</span>
+          {%- else %}<span class="note setword">by hand — {{ "main's head's promote: block cannot be used — " ~ r.promote_error if r.promote_error else ".shiftlead.yml at main's head carries no promote: block" }}</span>{% endif %}</div>
+        {%- if r.error %}
+        <div class="setcell setrepoerr" role="cell"><span class="note warn">{{ r.error }}</span></div>
+        {%- else %}
+        <div class="setcell" role="cell"><span class="setcol">Pull</span><input type="checkbox" class="setpull" aria-label="pull {{ r.name }}"{% if r.pull %} checked{% endif %}>
+          <span class="note mono setword setpullread">{{ r.pull_reading if r.pull else "off: the checkout is left to you" }}</span></div>
+        <div class="setcell" role="cell"><span class="setcol">Sync</span><input type="checkbox" class="setsync" aria-label="sync {{ r.name }}"{% if r.sync %} checked{% endif %}>
+          <span class="note mono setword setsyncread"{% if not r.sync_reading %} hidden{% endif %}>{{ r.sync_reading }}</span></div>
+        {%- endif %}
+        {%- if sweep.read %}
+        <div class="setcell setsweepline" role="cell" data-repo="{{ r.name }}"><span class="setcol">Swept</span>{% if sw %}<input type="checkbox" class="setsweep" aria-label="sweep {{ r.name }}"{% if sw.on %} checked{% endif %}>
+          <span class="note mono setword setsweepwhat">{{ sw.what }}</span>{% endif %}</div>
+        {%- endif %}
+        {%- set set_keys = r.rows | rejectattr("default") | map(attribute="key") | list %}
+        {%- set n_default = r.rows | selectattr("default") | list | length %}
+        <details class="setfold"{% if r.error %} open{% endif %}>
+          <summary><span class="mono">.shiftlead.yml</span><span class="note"> · {% if r.error %}does not parse{% elif set_keys %}sets {{ set_keys | join(", ") }}{% else %}sets nothing here{% endif %}{% if n_default %} · {{ n_default }} at their default{% endif %}</span></summary>
+          {%- set info_file = "This checkout's .shiftlead.yml, read-only here: the keys the clients read, each at its default where the file leaves it out; promote.run and promote.check are main's head's. It changes by PR." %}
+          <div class="row gap setfoldhead">{{ imark("file-" ~ r.name, r.name ~ "'s .shiftlead.yml", info_file) }}{{ filefoot(r.file, reads.repo[0], reads.repo[1]) }}</div>
+          {{ panel("file-" ~ r.name, info_file) }}
+          {% if not r.error %}{{ rows(r.rows) }}{% endif %}
+        </details>
+      </div>
+      {% endfor %}
     </div>
     {% else %}
       <div class="note">No checkouts in this host's registry.</div>
-    {% endfor %}
-    {#- **Sweep** (§4.5a *Settings page: Sweep*, §4.9b *The switch*, §5 `sweep:`; TD-1091): the switch's three
-        fields through `set_settings`, then a line per registered checkout with its own **swept** switch,
-        which writes `repos.<repo>.sweep` on its own press, and what sweeps it -#}
-    {% if sweep.read %}
+    {% endif %}
+  </section>
+
+  {#- **Sweep** and **Director**, each a section of its own (§4.5 screen 16 *Settings*) #}
+  {% if sweep.read %}
+  <section class="isec" id="sec-sweep">
+    <div class="row gap sechead"><h2 class="h2">Sweep</h2></div>
+    {#- **Sweep** (§4.5a *Settings page: Sweep*, §4.9b *The switch*, §5 `sweep:`; TD-1091): the switch's fields through
+        `set_settings`; each checkout's own **swept** switch is the Repos table's column (§4.5 screen 16) -#}
     <form class="card pad setcard" data-section="sweep" id="setsweep">
-      <div class="row gap wrap"><span class="h2">sweep</span><span class="note">a sweeper seat on every team, one filled per repo, when its board's <span class="mono">Swept:</span> stamp is old</span></div>
+      <div class="note">a sweeper seat on every team, one filled per repo, when its board's <span class="mono">Swept:</span> stamp is old · each repo's own <b>swept</b> switch is a column of Repos</div>
       <label class="setrow"><span class="setlabel">on</span>
         <input type="checkbox" name="sweep_on"{% if sweep.on %} checked{% endif %}>
         <span class="note">a team gets its seat at its next start</span></label>
       <label class="setrow"><span class="setlabel">every</span>
         <input class="input setin" name="sweep_every" value="{{ sweep.every }}" placeholder="{{ sweep.every_default }}" autocomplete="off" spellcheck="false">
         <span class="note">swept again once the stamp is this old · {{ sweep.every_default }} when empty · read at the next tick</span></label>
+      {%- if not usage_moved %}{#- a switched host has no profiles.yml and no sweep.profile (§4.9e) #}
       <label class="setrow"><span class="setlabel">profile</span>
         <select class="input setin" name="sweep_profile">
           <option value=""{% if not sweep.profile %} selected{% endif %}>the role's</option>
@@ -209,20 +270,20 @@
           {% if sweep.profile and sweep.profile not in sweep.profiles %}<option value="{{ sweep.profile }}" selected>{{ sweep.profile }} (not in profiles.yml)</option>{% endif %}
         </select>
         <span class="note">profile holds from each team's next start</span></label>
-      {% for l in sweep.lines %}
-      <div class="setrow setsweepline" data-repo="{{ l.name }}"><span class="setlabel mono">{{ l.name }}</span>
-        <input type="checkbox" class="setsweep" aria-label="sweep {{ l.name }}"{% if l.on %} checked{% endif %}>
-        <span class="note mono setsweepwhat">{{ l.what }}</span></div>
-      {% endfor %}
-      {{ saverow("the switch writes settings.yml's sweep: · each repo's switch saves on its own press") }}
+      {%- endif %}
+      {{ saverow("the switch writes settings.yml's sweep: · each repo's swept switch, in Repos, saves on its own press") }}
     </form>
-    {% endif %}
-    {#- **Director** (§4.5a *Settings page*, §4.9b *A level the person sets*, *Preferences, in layers*; TD-662): drawn
-        where org.yml defines director:. The level and groom every write settings.yml's director:, each repo's pick its
-        repos.<repo>.director.level; under them, display only, the layers in the order the director reads them -#}
-    {% if director.read %}
+  </section>
+  {% endif %}
+
+  {#- **Director** (§4.5a *Settings page*, §4.9b *A level the person sets*, *Preferences, in layers*; TD-662): drawn
+      where org.yml defines director:. The level and groom every write settings.yml's director:, each repo's pick its
+      repos.<repo>.director.level; under them, display only, the layers in the order the director reads them -#}
+  {% if director.read %}
+  <section class="isec" id="sec-director">
+    <div class="row gap sechead"><h2 class="h2">Director</h2></div>
     <form class="card pad setcard" data-section="director" id="setdirector">
-      <div class="row gap wrap"><span class="h2">director</span><span class="note">answers what techleads pass up, from your preferences, at the level you set</span></div>
+      <div class="note">answers what techleads pass up, from your preferences, at the level you set</div>
       <label class="setrow"><span class="setlabel">level</span>
         <select class="input setin" name="director_level">
           {% for l in director.levels %}<option value="{{ l.name }}"{% if l.name == director.level %} selected{% endif %}>{{ l.name }} — {{ l.means }}</option>{% endfor %}
@@ -254,13 +315,13 @@
       {% endfor %}
       {{ saverow("level, groom every, work and watch every write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
     </form>
-    {% endif %}
   </section>
+  {% endif %}
 
   {# **You** (§4.5a *Settings page: You*): two halves by write path #}
   {% set info_you = "Yours everywhere: the editor button (open_in), what a file link sends (file_link) and the terminal's size and face, in settings.yml's person: through set_settings — every browser reads them. Telegram: whether the home tells you on Telegram what stops a session or a team while no page is open, in settings.yml's notify:. This browser: what this browser remembers — the theme and the folds — each set by its own control, and Reset this browser, which clears them all here and nothing anywhere else." %}
   <section class="isec" id="sec-you">
-    <div class="row gap sechead"><span class="h2">You</span>{{ imark("you", "You", info_you) }}</div>
+    <div class="row gap sechead"><h2 class="h2">You</h2>{{ imark("you", "You", info_you) }}</div>
     {{ panel("you", info_you) }}
     <form class="card pad setcard" data-section="you" id="setyou">
       <div class="row gap wrap"><span class="h2">yours everywhere</span></div>
@@ -388,49 +449,67 @@
     </div>
   </section>
 
-  {# **Hosts**, **Profiles**, **Org** — read-only (§4.5a *read-only values and the i mark*) #}
-  {% set info_hosts = "This host as hosts.yml sets it. name, home: and identity are read once, when the host agent starts — restart the host agent to apply a change to them; the rest are read on use. A value the file leaves out shows its default. Edited by hand." %}
+  {# **Read from files**: **Hosts**, **Profiles**, **Org**, the settings file — read-only (§4.5a *read-only values and
+     the i mark*); a file's values sit flat, a default marked *default* beside it (§4.5 screen 16 *Settings*) #}
+  <div class="setband"><h2 class="setbandname">Read from files</h2><span class="note">edited by hand, each with its <b>Open file</b></span></div>
+  {% set info_hosts = "This host as hosts.yml sets it. name, home: and identity are read once, when the host agent starts — restart the host agent to apply a change to them; the rest are read on use. A value the file leaves out shows its default. Edited by hand. On the home's card, suites at once: the most full test suites the host runs at a time, saved to settings.yml and read by every suite's holder at once; empty is the host's own number, from the sessions' unit's memory and cores." %}
   <section class="isec" id="sec-hosts">
-    <div class="row gap sechead"><span class="h2">Hosts</span>{{ imark("hosts", "Hosts", info_hosts) }}</div>
+    <div class="row gap sechead"><h2 class="h2">Hosts</h2>{{ imark("hosts", "Hosts", info_hosts) }}<span class="note mono">hosts.yml</span></div>
     {{ panel("hosts", info_hosts) }}
-    <div class="card pad setcard">
+    <div class="sethosts">
+    <div class="setflat setcard">
       <div class="row gap wrap"><span class="h2 mono">{{ host_card.name }}</span><span class="note">{{ "home" if not set_at else "node of " ~ set_at }}</span></div>
       {{ rows(host_card.rows) }}
+      {#- **suites at once** (§4.5a, §6 *Suites at once*, TD-2591): the home's own host alone; empty is the host's own
+          number, drawn beside it with what it came from; what runs and waits is display only -#}
+      {% if suites %}
+      <form class="card pad setcard setsuites" data-section="suites" data-host="{{ suites.host }}" id="setsuites">
+        <label class="setrow"><span class="setlabel" title="the most full test suites this host runs at a time: a precheck or a pytest run of four workers or more takes a slot first, and waits while none is free (design §6 Suites at once)">suites at once</span>
+          <input class="input setin" name="suites" value="{{ suites.set }}" placeholder="{{ suites.default_n }}" inputmode="numeric" autocomplete="off" spellcheck="false">
+          <span class="note">{% if suites.set %}set · the host's own is {{ suites.default }}{% else %}the host's own: {{ suites.default }}{% endif %}</span></label>
+        <div class="note setsuitesnow">{% if suites.running %}running {{ suites.running | length }}: {{ suites.running | join("; ") }}{% else %}none running{% endif %} · {% if suites.waiting %}waiting {{ suites.waiting | length }}: {{ suites.waiting | join("; ") }}{% else %}none waiting{% endif %}</div>
+        {% if not suites.writes %}<div class="note">a scratch home: a Save keeps the number in settings.yml, but the limit every suite's holder reads is the live home's (or a CADENCE_SUITE_DIR of this home's own)</div>{% endif %}
+        {{ saverow("a whole number, 1 or more · empty for the host's own · every suite's holder reads it at once; a run past a lowered number goes on") }}
+      </form>
+      {% endif %}
       {{ filefoot(files.hosts, reads.hosts[0], reads.hosts[1]) }}
+    </div>
     </div>
   </section>
 
   {% set info_profiles = "Each profile as profiles.yml declares it: the tool, the account whose quota it draws on, the model, its config directory and how it is billed. Read on every use; edited by hand." %}
+  {%- if not usage_moved %}{#- §4.9e's window removes profiles.yml on a switched host (§4.5 screen 16 *What moves*) #}
   <section class="isec" id="sec-profiles">
-    <div class="row gap sechead"><span class="h2">Profiles</span>{{ imark("profiles", "Profiles", info_profiles) }}</div>
+    <div class="row gap sechead"><h2 class="h2">Profiles</h2>{{ imark("profiles", "Profiles", info_profiles) }}<span class="note mono">profiles.yml</span></div>
     {{ panel("profiles", info_profiles) }}
     {% for p in profile_cards %}
-    <div class="card pad setcard">
+    <div class="setflat setcard">
       <div class="row gap wrap"><span class="h2 mono">{{ p.name }}</span>{% if p.default %}<span class="note">the default profile</span>{% endif %}</div>
       {{ rows(p.rows) }}
     </div>
     {% endfor %}
-    <div class="card pad setcard">{{ filefoot(files.profiles, reads.profiles[0], reads.profiles[1]) }}</div>
+    <div class="setflat setcard">{{ filefoot(files.profiles, reads.profiles[0], reads.profiles[1]) }}</div>
   </section>
+  {%- endif %}
 
-  {% set info_org = "The teams the org defines: their projects, manager, techlead seat, members and host. Read by the clients on every use, never by the host agent; edited by hand, or with the team card's Members dialog. A definition is never written from this page." %}
+  {% set info_org = "The teams the org defines: their projects, manager, techlead seat, members and host. Read by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls; edited by hand, or with the team card's Members dialog. A definition is never written from this page." %}
   <section class="isec" id="sec-org">
-    <div class="row gap sechead"><span class="h2">Org</span>{{ imark("org", "Org", info_org) }}</div>
+    <div class="row gap sechead"><h2 class="h2">Org</h2>{{ imark("org", "Org", info_org) }}<span class="note mono">org.yml</span></div>
     {{ panel("org", info_org) }}
     {% for o in org_cards %}
-    <div class="card pad setcard">
+    <div class="setflat setcard">
       <div class="row gap wrap"><span class="h2 mono">{{ o.name }}</span><span class="note">team</span></div>
       {{ rows(o.rows) }}
     </div>
     {% endfor %}
-    <div class="card pad setcard">{{ filefoot(files.org, reads.org[0], reads.org[1]) }}</div>
+    <div class="setflat setcard">{{ filefoot(files.org, reads.org[0], reads.org[1]) }}</div>
   </section>
 
   {% set info_settings = "The home's settings.yml itself: everything above that you can change lives here, and it is written only through set_settings — this page, ao gate, ao team until, ao team reserve. Shown here for Open file; nobody edits it by hand while the agent runs." %}
   <section class="isec" id="sec-settingsfile">
-    <div class="row gap sechead"><span class="h2">settings.yml</span>{{ imark("settingsfile", "settings.yml", info_settings) }}</div>
+    <div class="row gap sechead"><h2 class="h2">Settings file</h2>{{ imark("settingsfile", "settings.yml", info_settings) }}<span class="note mono">settings.yml</span></div>
     {{ panel("settingsfile", info_settings) }}
-    <div class="card pad setcard">{{ filefoot(files.settings, reads.settings[0], reads.settings[1]) if files.settings else '' }}{% if not files.settings %}<span class="note">not read: the host agent did not answer</span>{% endif %}
+    <div class="setflat setcard">{{ filefoot(files.settings, reads.settings[0], reads.settings[1]) if files.settings else '' }}{% if not files.settings %}<span class="note">not read: the host agent did not answer</span>{% endif %}
       {#- §4.9b, TD-641: a `permissions:` rule the host cannot read is named here and acts on nothing #}
       {% for m in permissions_malformed %}<div class="note warn permbad">{{ m }} — ignored: no prompt is answered by it</div>{% endfor %}</div>
   </section>

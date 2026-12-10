@@ -239,7 +239,8 @@ async def test_an_agentless_record_reaps_nothing(agent, repo):
 
 
 def test_the_tick_restarts_close_with_reap_false():
-    """The lost-brief, wanted, brief and cache restarts keep the worktree (§6 rules 1, 2 and 7)."""
+    """The lost-brief, wanted, brief, flow and cache restarts and the login move keep the worktree (§4.1
+    *Which closes reap*: §6 rules 1, 2 and 7, §4.9e)."""
     src = (Path(__file__).resolve().parent.parent / "src" / "sessionorc" / "agent_tick.py").read_text()
     for why in ('"lost-brief"', '"wanted"'):
         i = src.index(f'closer = {{"by": "tick", "why": {why}}}')
@@ -247,6 +248,29 @@ def test_the_tick_restarts_close_with_reap_false():
         assert near.count("reap=False") == 1 and near.count('"reap": False') == 1
     assert 'closer={"by": "tick", "why": why}, reap=False' in src
     assert 'closer={"by": "tick", "why": "cache"}, reap=False' in src
+    assert 'why = "brief" if s.brief_changed else "flow" if s.relaunch else "cache"' in src
+    # the login move, on the home's own host and through the link to a node
+    assert src.count('closer={"by": "tick", "why": "login-move"}, reap=False') == 1
+    assert src.count('{"id": rid, "closer": {"by": "tick", "why": "login-move"}, "reap": False}') == 1
+
+
+def test_the_host_closes_the_list_names_are_commands_that_reap():
+    """Each `ao host … --wind-down` §4.1 *Which closes reap* names parses, and its closes reap (TD-2547)."""
+    import inspect
+    import re
+
+    from shiftlead import cli
+
+    root = Path(__file__).resolve().parent.parent
+    design = (root / "docs" / "design" / "4.1-session-substrate.md").read_text()
+    i = design.index("**Which closes reap.**")
+    named = re.findall(r"`ao host (\w+) --wind-down`", design[i : design.index("**Kept, and said.**", i)])
+    assert sorted(named) == ["forget", "rebuild"]
+    for action in named:
+        args = cli.build_parser().parse_args(["host", action, "n", "--wind-down"])
+        assert args.wind_down
+    src = inspect.getsource(cli._clear_node)
+    assert 'call_sync("close", id=s["id"])' in src and "reap" not in src
 
 
 async def test_a_node_close_carries_reap_over_the_link_a_missing_one_reaping(agent, repo):
@@ -301,11 +325,32 @@ async def test_a_routed_close_takes_the_homes_why_whatever_session_closed(agent,
 # -- `ao close` on a closed record (§4.1 *the record*): the reap again, or the branches weighed again ----------
 
 
-async def test_a_retry_reaps_a_kept_record_and_its_close_stamps_stand(agent, repo):
+async def test_a_retry_reaps_a_kept_record_and_its_close_stamps_stand(agent, repo, monkeypatch):
+    """A status read the tick began before the first close ends after it, and writes nothing on the closed record,
+    so the restart's close answers what the first did (TD-2518: under load such a read once wrote `git` and
+    `files` between the two closes). The tick loop is parked and that read is forced, held in its git call."""
+    import threading
+
+    from sessionorc import agent_tick
+
+    await park_ticks(agent)
+    reading, go, real = threading.Event(), threading.Event(), agent_tick.git_info
+
+    def held(d):
+        reading.set()
+        go.wait(10)
+        return real(d)
+
     async with LocalClient() as c:
         s = await c.call("create", name="w", dir=str(repo), worktree="w", **AGENT)
         (Path(s["dir"]) / "scratch").write_text("x")
+        monkeypatch.setattr(agent_tick, "git_info", held)
+        read = asyncio.create_task(agent._refresh_git(datetime.now(UTC) + timedelta(days=1)))  # due, whatever ran
+        assert await asyncio.to_thread(reading.wait, 10), "the status read began before the close"
         first = await c.call("close", id=s["id"])
+        go.set()
+        await read
+        monkeypatch.setattr(agent_tick, "git_info", real)
         assert first["worktree_kept"] == "1 uncommitted"
         (Path(s["dir"]) / "scratch").unlink()
         assert (await c.call("close", id=s["id"], reap=False)) == first  # a restart's: nothing touched
@@ -358,12 +403,12 @@ async def test_a_retry_after_the_directory_was_removed_by_hand(agent, repo):
 async def test_a_retry_racing_a_create_of_the_name_answers_busy(agent, repo, monkeypatch):
     import shutil
 
-    monkeypatch.setattr("sessionorc.agent.REAP_WITHIN", 0.5)
     async with LocalClient() as c:
         s = await c.call("create", name="w", dir=str(repo), worktree="w", **AGENT)
         git(repo, "remote", "set-head", "origin", "-d")
         assert (await c.call("close", id=s["id"]))["branch_kept"] == {"w": "no origin/HEAD"}
         shutil.rmtree(s["dir"], ignore_errors=True)
+        monkeypatch.setattr("sessionorc.agent.REAP_WITHIN", 0.5)  # the second close's wait alone (TD-2572)
         held = [lk for k, lk in agent._dir_locks.items() if k.startswith("worktree:") and k.endswith(":w")]
         assert len(held) == 1
         await held[0].acquire()

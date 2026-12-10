@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import conftest
 import pytest
+from conftest import assert_unlisted_in_real_seat
 
 from sessionorc import diskbook, scratch
 
@@ -225,7 +226,7 @@ def _config(basetemp) -> SimpleNamespace:
 
 
 @pytest.mark.unit
-def test_the_mark_and_list_are_written_only_for_a_given_basetemp_under_the_seat(tmp_path, monkeypatch):
+def test_the_mark_and_list_are_written_only_for_a_given_basetemp_under_the_seat(tmp_path, bare, monkeypatch):
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     s = (tmp_path / "seat").resolve()
     base = s / "x" / "run"
@@ -235,11 +236,114 @@ def test_the_mark_and_list_are_written_only_for_a_given_basetemp_under_the_seat(
     conftest._mark_run(config, base)
     assert (base / conftest.TEST_RUN_MARK).read_text() == str(os.getpid())
     assert config._run_list_file.read_text() == str(base)
-    for given, where in ((None, s / "y"), ("o", tmp_path / "outside")):
+    for given, where in ((None, s / "y"), ("o", bare / "outside")):
         where.mkdir()
         other = _config(given)
         conftest._mark_run(other, where)
         assert (where / conftest.TEST_RUN_MARK).exists() and not hasattr(other, "_run_list_file")
+    assert_unlisted_in_real_seat(base, s / "y", bare / "outside")
+
+
+def _fake_seat(bare: Path, home: Path, token: str = "aaaaaaaa") -> Path:
+    """A seat by its path alone (TD-3018): `<bare>/shiftlead-<uid>/<token>/` holding its `owner.json`."""
+    s = scratch.ensure_parent(bare) / token
+    s.mkdir(mode=0o700)
+    scratch.write_owner(s, "ao-x", home)
+    return s
+
+
+def _no_seat_env(monkeypatch) -> None:
+    for name in ("PYTEST_CURRENT_TEST", "SHIFTLEAD_SCRATCH", "SHIFTLEAD_SESSION"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _lists(s: Path) -> list[str]:
+    d = s / conftest.RUN_LIST
+    return [f.read_text() for f in d.iterdir()] if d.is_dir() else []
+
+
+def _ended(config, base: Path, pid: int) -> None:
+    """The run that wrote `base`'s mark and list file has ended: both name `pid`, which no longer runs."""
+    (base / conftest.TEST_RUN_MARK).write_text(str(pid))
+    f = config._run_list_file
+    f.rename(f.with_name(f"{pid}-{f.name.split('-', 1)[1]}"))
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("by", ["hourly", "pressure"])
+def test_a_basetemp_below_a_seat_is_listed_with_no_scratch_in_the_environment_and_each_pass_takes_it(
+    bare, tmp_path, monkeypatch, dead_pid, by
+):
+    _no_seat_env(monkeypatch)
+    s = _fake_seat(bare, tmp_path)
+    base = s / "bt" / "x"
+    base.mkdir(parents=True)
+    (base / "data").write_text("x")
+    config = _config(str(base))
+    conftest._mark_run(config, base)
+    assert (base / conftest.TEST_RUN_MARK).read_text() == str(os.getpid())
+    assert _lists(s) == [str(base)]
+    assert_unlisted_in_real_seat(base)
+    _ended(config, base, dead_pid)
+    assert scratch._candidates(s, dry=True) == [base]
+    now = time.time()
+    if by == "hourly":
+        scratch.release(bare, tmp_path, [], now + scratch.TEST_KEEP_S - 60)
+        assert base.exists()
+        scratch.release(bare, tmp_path, [], now + scratch.TEST_KEEP_S + 60)
+    else:
+        args = (bare, tmp_path, {}, lambda _p: False, [], lambda: 0.1)
+        scratch.reclaim(*args, now + scratch.RUN_QUIET_S - 60, threading.Lock())
+        assert base.exists()
+        scratch.reclaim(*args, now + scratch.RUN_QUIET_S + 60, threading.Lock())
+    assert not base.exists() and s.is_dir()
+
+
+def _symlinked_owner(s: Path) -> None:
+    real = s.parent.parent / "owner-elsewhere.json"
+    (s / "owner.json").rename(real)
+    (s / "owner.json").symlink_to(real)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("case", ["no-seat", "owner-symlink", "other-uid", "the-seat-itself"])
+def test_a_basetemp_in_no_seat_writes_its_mark_and_no_list_file(bare, tmp_path, monkeypatch, case):
+    _no_seat_env(monkeypatch)
+    s = None
+    if case == "no-seat":
+        base = bare / "work" / "bt" / "x"
+    elif case == "other-uid":
+        s = bare / f"shiftlead-{os.getuid() + 1}" / "aaaaaaaa"
+        s.mkdir(parents=True)
+        scratch.write_owner(s, "ao-x", tmp_path)
+        base = s / "bt" / "x"
+    else:
+        s = _fake_seat(bare, tmp_path)
+        if case == "owner-symlink":
+            _symlinked_owner(s)
+        base = s if case == "the-seat-itself" else s / "bt" / "x"
+    base.mkdir(parents=True, exist_ok=True)
+    config = _config(str(base))
+    conftest._mark_run(config, base)
+    assert (base / conftest.TEST_RUN_MARK).read_text() == str(os.getpid())
+    assert not hasattr(config, "_run_list_file")
+    assert not (bare / conftest.RUN_LIST).exists() and (s is None or not (s / conftest.RUN_LIST).exists())
+    assert_unlisted_in_real_seat(base)
+
+
+@pytest.mark.unit
+def test_a_scratch_that_does_not_hold_the_basetemp_gives_way_to_the_seat_of_its_path(bare, tmp_path, monkeypatch):
+    _no_seat_env(monkeypatch)
+    elsewhere = bare / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(elsewhere))
+    s = _fake_seat(bare, tmp_path)
+    base = s / "bt" / "x"
+    base.mkdir(parents=True)
+    config = _config(str(base))
+    conftest._mark_run(config, base)
+    assert _lists(s) == [str(base)] and not (elsewhere / conftest.RUN_LIST).exists()
+    assert_unlisted_in_real_seat(base)
 
 
 @pytest.mark.unit
@@ -250,6 +354,7 @@ def test_a_suite_run_inside_a_test_writes_nothing(tmp_path, monkeypatch):
     base.mkdir()
     conftest._mark_run(_config(str(base)), base)
     assert list(base.iterdir()) == [] and not (tmp_path / conftest.RUN_LIST).exists()
+    assert_unlisted_in_real_seat(base)
 
 
 @pytest.mark.unit
@@ -264,6 +369,7 @@ def test_a_failed_write_never_fails_the_run(tmp_path, monkeypatch):
     conftest._mark_run(config, base)  # the list cannot be written
     assert not hasattr(config, "_run_list_file")
     conftest._mark_run(_config(str(base)), s / "no-such-directory")  # nor the mark
+    assert_unlisted_in_real_seat(base, s / "no-such-directory")
 
 
 def test_a_list_file_whose_write_fails_is_not_left_behind(tmp_path, monkeypatch):
@@ -281,6 +387,7 @@ def test_a_list_file_whose_write_fails_is_not_left_behind(tmp_path, monkeypatch)
     config = _config(str(base))
     conftest._mark_run(config, base)
     assert not hasattr(config, "_run_list_file") and not list((s / conftest.RUN_LIST).iterdir())
+    assert_unlisted_in_real_seat(base)
 
 
 def test_a_scratch_path_that_cannot_be_resolved_never_fails_the_run(tmp_path, monkeypatch):
@@ -295,19 +402,30 @@ def test_a_scratch_path_that_cannot_be_resolved_never_fails_the_run(tmp_path, mo
     monkeypatch.setattr(conftest.Path, "resolve", loop)
     config = _config(str(base))
     conftest._mark_run(config, base)
+    monkeypatch.undo()
     assert not hasattr(config, "_run_list_file")
+    assert_unlisted_in_real_seat(base)
 
 
+@pytest.mark.parametrize("found_by", ["scratch", "path"])
 @pytest.mark.parametrize("body, stays", [("pass", False), ("assert False", True)])
-def test_a_real_suite_leaves_a_list_file_only_when_it_fails(tmp_path, body: str, stays: bool):
-    s = tmp_path.resolve() / "seat"
-    base = s / "deep" / "run"
+def test_a_real_suite_leaves_a_list_file_only_when_it_fails(tmp_path, bare, body: str, stays: bool, found_by: str):
+    """`found_by` path: `SHIFTLEAD_SCRATCH` dropped too, the seat found from the `--basetemp`'s own path (TD-3018)."""
+    if found_by == "scratch":
+        s = tmp_path.resolve() / "seat"
+        base = s / "deep" / "run"
+    else:
+        s = _fake_seat(bare, tmp_path)
+        base = s / "bt" / "run"
     base.parent.mkdir(parents=True)
     work = tmp_path / "work"
     work.mkdir()
     (work / "test_one.py").write_text(f"def test_one():\n    {body}\n")
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "PYTHONPATH"))}
-    env.update(SHIFTLEAD_SCRATCH=str(s), PYTHONPATH=f"{HERE}{os.pathsep}{HERE.parent / 'src'}")
+    drop = ("PYTEST_", "PYTHONPATH") + (() if found_by == "scratch" else ("SHIFTLEAD_SCRATCH",))
+    env = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
+    env["PYTHONPATH"] = f"{HERE}{os.pathsep}{HERE.parent / 'src'}"
+    if found_by == "scratch":
+        env["SHIFTLEAD_SCRATCH"] = str(s)
     got = subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "conftest", "-p", "no:cacheprovider", "-q", f"--basetemp={base}", "."],
         cwd=work,
@@ -318,4 +436,5 @@ def test_a_real_suite_leaves_a_list_file_only_when_it_fails(tmp_path, body: str,
     )
     assert got.returncode == (1 if stays else 0), got.stdout + got.stderr
     assert base.exists() is stays
-    assert len(list((s / conftest.RUN_LIST).iterdir())) == (1 if stays else 0)
+    assert _lists(s) == ([str(base)] if stays else [])
+    assert_unlisted_in_real_seat(base)

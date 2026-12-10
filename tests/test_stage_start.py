@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -138,6 +139,49 @@ def test_a_build_entrys_session_is_told_nothing_of_a_live_check(world):
     assert CHECK not in text and "check-waits" not in text
 
 
+DESIGN_PR = "**A design's pull request is recorded on its entry and carries its synopsis**"
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_design_stage_with_no_designer_supplement_is_told_to_record_its_pr_and_write_its_synopsis(world, own):
+    # TD-2811: the world's only supplement is the grinder's, so the design stage is told the steps by the package
+    _, _, root = world
+    doc, kw = builtin("design-wise"), {}
+    if own:
+        flow = root / ".shiftlead" / "flows" / "mine"
+        (flow / "briefs").mkdir(parents=True)
+        (flow / "briefs" / "own.md").write_text("---\nkind: design\n---\nDESIGN THE THING\n")
+        stage_start.stage_of(doc, "design")["brief"] = "own"
+        kw = {"place": "repo", "flow_dir": flow}
+    text = made(world, doc, "design", stage_start.Work("TD-7"), **kw).launch.prompt
+    assert "THE REPO RULES" not in text
+    assert DESIGN_PR in text and text.index(DESIGN_PR) < text.index("## Your brief")
+    assert "*TD-7 design: …*" in text
+    assert 'ledger.py edit TD-7 --section "Design PR" --from <file>' in text
+    assert "`docs/synopses/TD-7.md`" in text and "`# TD-7: <the entry's title>`" in text
+    for section in ("What it does", "The key choices, and why", "What it rules out", "What you will see"):
+        assert f"*{section}*" in text
+    for rule in (  # the shape and rule docs/synopses/README.md states, for a repo that has no README
+        "in the present tense",
+        "the title with its backticks dropped",
+        "at most 40 non-blank lines wrapped at 120 columns",
+        "no finding id, function, file, path, line reference or backtick",
+        "a ledger id only where it names other work the person knows by it",
+    ):
+        assert rule in text, rule
+    assert ("DESIGN THE THING" in text) is own
+
+
+@pytest.mark.parametrize(("flow", "key"), [("build-review", "build"), ("build-review", "review")])
+def test_only_a_design_stage_is_told_the_design_prs_steps(world, flow, key):
+    assert DESIGN_PR not in made(world, builtin(flow), key).launch.prompt
+
+
+def test_a_live_check_at_a_design_stage_is_told_the_checks_rules_not_the_designs(world):
+    text = made(world, builtin("design-wise"), "design", stage_start.Work("TD-7", live_check=True)).launch.prompt
+    assert CHECK in text and DESIGN_PR not in text
+
+
 def test_a_review_stage_holding_a_live_check_is_offered_no_check_waits(world):
     text = made(world, builtin("build-review"), "review", stage_start.Work("TD-7", live_check=True)).launch.prompt
     assert CHECK not in text and "check-waits" not in text
@@ -205,6 +249,7 @@ def test_the_name_is_checked_on_the_node_the_session_lands_on(world, monkeypatch
     org, team, _ = world
     monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
     got = stage_start.launch(org, team, builtin("build"), "build", stage_start.Work("TD-7"), host="node", here="h")
+    assert got.kind == "build" and got.create_params([])["stage"] == "build"  # the launch's kind (TD-2562)
     seen = []
 
     def call(method, **kw):
@@ -330,7 +375,7 @@ def _start(world, monkeypatch, shown, got=None):
 def test_a_stage_starts_on_the_first_usable_login_of_the_teams_list_with_the_model_and_the_list(world, monkeypatch):
     made_, calls = _start(world, monkeypatch, _shown(_rows()))
     assert made_ == {"id": "new"}
-    assert calls[2] == ("team_show", {"team": "t", "entries": False})
+    assert calls[2] == ("team_show", {"team": "t", "entries": False, "fresh": True}), "a pick reads the logins afresh"
     create = calls[3][1]
     assert (create["login"], create["adapter"], create["profile"]) == ("claude-code:main", "claude-code", "")
     assert create["seat_model"] == "opus" and create["login_list"] == ORDER
@@ -380,19 +425,21 @@ def _on_node(world):
 def test_a_team_on_a_node_sends_its_list_as_names_and_the_model_and_no_login(world, monkeypatch):
     """§4.9e *A team on a node*: the home does not read a node's logins, so the node's own pick takes the login."""
     made_, calls = _start(world, monkeypatch, _shown(_rows()), _on_node(world))
-    create = calls[-1][1]
-    assert made_ == {"id": "new"} and calls[-1][0] == "create" and create["host"] == "n"
+    create = calls[-2][1]
+    assert made_ == {"id": "new"} and calls[-2][0] == "create" and create["host"] == "n"
     assert (create["seat_model"], create["login_list"], create["profile"]) == ("opus", ORDER, "")
     assert "login" not in create
+    assert calls[-1] == ("team_node_cannot", {"team": "t", "model": "opus", "clear": True})
 
 
-def test_a_team_on_a_node_the_home_marked_cannot_run_or_with_no_list_starts_nothing(world, monkeypatch):
-    for shown in (
-        {**_shown(_rows()), "cannot_run": "t cannot run f: no login in its list offers opus on n"},
-        {**_shown(_rows()), "logins": []},
+def test_a_team_on_a_node_the_home_marked_cannot_run_starts_and_one_with_no_list_starts_nothing(world, monkeypatch):
+    """TD-2582: the team's *cannot run* mark is the page's alone and holds no launch back."""
+    for shown, starts in (
+        ({**_shown(_rows()), "cannot_run": "t cannot run f: no login in its list offers opus on n"}, True),
+        ({**_shown(_rows()), "logins": []}, False),
     ):
         made_, calls = _start(world, monkeypatch, shown, _on_node(world))
-        assert made_ is None and "create" not in [m for m, _ in calls]
+        assert (made_ is not None) is starts and ("create" in [m for m, _ in calls]) is starts
 
 
 @pytest.mark.parametrize(
@@ -403,11 +450,12 @@ def test_a_team_on_a_node_the_home_marked_cannot_run_or_with_no_list_starts_noth
     ],
     ids=["waits", "none-offers"],
 )
-def test_a_nodes_refusal_for_its_list_starts_nothing_and_none_offering_marks_the_team(
+def test_a_nodes_refusal_for_its_list_starts_nothing_and_none_offering_holds_the_model_and_marks_the_team(
     world, monkeypatch, words, marked
 ):
-    """*No login usable* is a wait, the next pass asking again; *no login offers <model>* marks the team *cannot run* at
-    the home, naming the model, with the list and the flow it was read against."""
+    """*No login usable* is a wait, the next pass asking again; *no login offers <model>* holds that model back for the
+    team on that node (TD-2582) and marks the team *cannot run* at the home, naming the model, with the list and the
+    flow it was read against. Either way no session is started, and the refusal names the node's reason."""
     org, team, _ = world
     monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
     shown = {**_shown(_rows()), "flow": {**_shown(_rows())["flow"], "name": "f"}}
@@ -419,9 +467,88 @@ def test_a_nodes_refusal_for_its_list_starts_nothing_and_none_offering_marks_the
             raise AgentError(words)
         return {"name_check": {"verdict": "free"}, "team_show": shown}.get(method, {})
 
-    assert stage_start.start(call, org, team, _on_node(world)) is None
+    with pytest.raises(stage_start.NotStarted) as why:
+        stage_start.start(call, org, team, _on_node(world))
     marks = [kw for m, kw in calls if m == "team_node_cannot"]
     assert marks == ([{"team": "t", "model": "opus", "logins": ORDER, "flow": "f"}] if marked else [])
+    held = teamstore.NODE_HOLDS.held(teamstore.team_owner("t"), "n", "opus")
+    if marked:
+        assert str(why.value) == "t cannot run opus on n: no login in its list offers opus" == held
+    else:
+        assert str(why.value).startswith("n holds the launch waiting: ") and "limited" in str(why.value)
+        assert held is None, "a wait holds nothing back"
+
+
+def _refusing(model_refused: str):
+    """A `call` whose node refuses `model_refused` as *no login offers* and takes any other model."""
+    calls: list[tuple[str, dict]] = []
+
+    def call(method, **kw):
+        calls.append((method, kw))
+        if method == "create" and kw.get("seat_model") == model_refused:
+            raise AgentError(f"n: no login offers {model_refused} on n (design §4.9e)")
+        return {"name_check": {"verdict": "free"}, "team_show": _shown(_rows())}.get(method, {"id": "new"})
+
+    return call, calls
+
+
+def test_a_refusal_for_one_model_holds_back_that_model_alone_with_no_call_while_it_stands(world, monkeypatch):
+    """TD-2582: the node's *no login offers opus* holds opus back for the team on that node; the next opus launch is
+    refused with the same words and makes no call at all, while a sonnet launch of the same team goes to the node."""
+    org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    call, calls = _refusing("opus")
+    opus = _on_node(world)
+    with pytest.raises(stage_start.NotStarted) as first:
+        stage_start.start(call, org, team, opus)
+    calls.clear()
+    with pytest.raises(stage_start.NotStarted) as again:
+        stage_start.start(call, org, team, opus)
+    assert str(again.value) == str(first.value) and [m for m, _ in calls] == ["host"], (
+        "held: the same reason, nothing asked past the started mark"
+    )
+    sonnet = replace(opus, model="sonnet")
+    assert stage_start.start(call, org, team, sonnet) == {"id": "new"}, "another model is not held"
+    assert any(m == "create" and kw["seat_model"] == "sonnet" for m, kw in calls)
+    other = replace(opus, launch=replace(opus.launch, host="m"))
+    calls.clear()
+    with pytest.raises(stage_start.NotStarted):  # another node is asked: it refuses opus too, on its own
+        stage_start.start(call, org, team, other)
+    assert "create" in [m for m, _ in calls], "a hold on one node holds back no other node"
+
+
+def test_a_held_model_is_asked_again_after_its_back_off_and_a_launch_the_node_takes_ends_it(world, monkeypatch):
+    """TD-2582: once the back-off lapses the node is asked again; a refusal then holds twice as long, and a launch
+    the node takes ends the hold and removes the page's mark naming that model."""
+    org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    owner, then = teamstore.team_owner("t"), datetime.now(UTC) - timedelta(minutes=11)
+    first = teamstore.NODE_HOLDS.refuse(owner, "n", "opus", "words", now=then)
+    assert first.until - then == teamstore.HOLD_FIRST and teamstore.NODE_HOLDS.held(owner, "n", "opus") is None
+    call, calls = _refusing("opus")
+    with pytest.raises(stage_start.NotStarted):
+        stage_start.start(call, org, team, _on_node(world))
+    assert "create" in [m for m, _ in calls], "lapsed: the node is asked again"
+    second = teamstore.NODE_HOLDS._held[(owner, "n", "opus")]
+    assert second.refusals == 2 and second.until - datetime.now(UTC) > timedelta(minutes=19)
+    call, calls = _refusing("fable")  # the node's cause is cleared: it now takes opus
+    teamstore.NODE_HOLDS.refuse(owner, "n", "opus", "words", now=datetime.now(UTC) - timedelta(hours=3))
+    assert stage_start.start(call, org, team, _on_node(world)) == {"id": "new"}
+    assert (
+        teamstore.NODE_HOLDS.held(owner, "n", "opus") is None and (owner, "n", "opus") not in teamstore.NODE_HOLDS._held
+    )
+    assert calls[-1] == ("team_node_cannot", {"team": "t", "model": "opus", "clear": True})
+
+
+def test_the_back_off_doubles_up_to_its_ceiling():
+    holds, now = teamstore.NodeHolds(), datetime(2026, 12, 1, tzinfo=UTC)
+    spans = [holds.refuse("team:t", "n", "opus", "w", now=now).until - now for _ in range(6)]
+    assert spans == [timedelta(minutes=m) for m in (10, 20, 40, 80, 120, 120)]
+    assert holds.held("team:t", "n", "opus", now=now + timedelta(minutes=119)) == "w"
+    assert holds.held("team:t", "n", "opus", now=now + timedelta(minutes=120)) is None
+    assert holds.held("team:t", "n", "sonnet", now=now) is None and holds.held("team:u", "n", "opus", now=now) is None
+    assert holds.clear("team:t", "n", "opus") and not holds.clear("team:t", "n", "opus")
+    assert holds.refuse("team:t", "n", "opus", "w", now=now).refusals == 1, "a launch taken starts the back-off afresh"
 
 
 def test_any_other_refusal_of_a_nodes_create_is_raised(world, monkeypatch):
@@ -443,6 +570,7 @@ def test_an_audits_run_starts_on_the_login_the_reading_picks_for_the_audits_mode
     doc = {**builtin("build"), "audits": [{"name": "Docs audit", "does": "docs", "model": "sonnet", "every": "1d"}]}
     got = stage_audit_start.launch(org, team, doc, "Docs audit", host="h", here="h")
     assert got.pick == ("audits", flow3.key_of("Docs audit"))
+    assert got.create_params([])["stage"] == "audit"  # an audit's run's kind (TD-2562)
     rows = _rows(**{"claude-code_main": {"models": ["opus"]}})
     _, calls = _start(world, monkeypatch, _shown(rows, audits=[("Docs audit", "sonnet")]), got)
     assert (calls[-1][1]["login"], calls[-1][1]["seat_model"]) == ("claude-code:spare", "sonnet")
@@ -454,6 +582,7 @@ def test_a_stage_whose_name_is_not_its_key_finds_its_pick_by_key(world, monkeypa
     doc = builtin("design-wise")
     got = stage_start.launch(org, team, doc, "first-read", stage_start.Work("TD-7"), host="h", here="h")
     assert got.pick == ("stages", "first-read")
+    assert got.kind == next(s["does"] for s in doc["stages"] if s["name"] == "First read")  # its `does` (TD-2562)
     rows = _rows(**{"claude-code_main": {"state": "limited"}})
     model = next(s["model"] for s in doc["stages"] if s["name"] == "First read")
     shown = {**_shown(rows), "flow": {"stages": [{"key": "first-read", "now": teamstore.pick(ORDER, model, rows)}]}}
@@ -500,3 +629,46 @@ def test_a_stage_is_told_once_which_of_the_persons_and_the_repos_rules_wins(worl
     composes from."""
     person = with_person(monkeypatch, world[2])
     assert_told_which_wins(made(world, builtin(flow), key).launch.prompt, person)
+
+
+def test_a_create_that_does_not_answer_ends_the_session_its_name_claims(world, monkeypatch):
+    """§4.9c act 5 (TD-2587): a create that raises once the session may have come up ends it, and its error stands."""
+    from sessionorc import naming
+    from sessionorc.client import AgentUnavailable
+
+    org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    got = made(world, builtin("build"), "build")
+    closed = []
+
+    def call(method, **kw):
+        if method == "create":
+            raise AgentUnavailable("the home did not answer create within 480s")
+        if method == "close":
+            closed.append(kw)
+            return {}
+        return {"verdict": "free"} if method == "name_check" else {}
+
+    with pytest.raises(AgentUnavailable):
+        stage_start.start(call, org, team, got)
+    x = got.launch
+    assert closed == [
+        {"id": naming.base_id(x.dir, str(x.dir), x.name), "closer": {"by": "tick", "why": stage_start.UNANSWERED}}
+    ]
+
+
+def test_a_create_refused_ends_nothing(world, monkeypatch):
+    org, team, _ = world
+    monkeypatch.setattr(stage_start, "team_started", lambda *_a: True)
+    got = made(world, builtin("build"), "build")
+    methods = []
+
+    def call(method, **kw):
+        methods.append(method)
+        if method == "create":
+            raise AgentError("bad params")
+        return {"verdict": "free"} if method == "name_check" else {}
+
+    with pytest.raises(AgentError, match="bad params"):
+        stage_start.start(call, org, team, got)
+    assert "close" not in methods

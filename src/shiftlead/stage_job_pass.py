@@ -26,7 +26,7 @@ from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_start import job_stage, lane_of
 from shiftlead.stage_make import Made
 from shiftlead.stage_read import holder_on
-from shiftlead.stagerecord import StageStore, StateError
+from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
 
@@ -81,7 +81,7 @@ def _session(f: JobFacts, holder: str) -> tuple[bool, Session | None]:
     return True, f.sessions.get(holder)
 
 
-def _busy(record: Mapping[str, Any], f: JobFacts) -> bool:
+def busy(record: Mapping[str, Any], f: JobFacts) -> bool:
     """Whether `record`'s holder is a job session still running, or one whose node was not read, which may be. A record
     past the job's stage, in its team's flow, is held by that stage's session, which is no job session of the seat."""
     holder = str(record.get("holder") or "")
@@ -191,9 +191,14 @@ def step(
             store, key, act, s, reach, seat=seat, obj=_object_of(key), team=team,
             opened_at=stage_job.since_of(asked_at), kind=pr.kind if pr else "", reason=pr.reason if pr else "",
         )  # fmt: skip
+    except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
+        log.info("the job act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, key)
+        return JobStep(key, act=act)
     except Exception as e:  # noqa: BLE001 — one job's failure must not stop the pass over the others
         log.exception("the job act %s %s on %s failed", act.name, act.case, key)
         return JobStep(key, act=act, made=Made(False, f"the act failed: {e}"))
+    if made.moved:  # an offer's write moved: its started session is ended below, and the act chosen again
+        log.info("the job act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, key)
     if not made.end:
         return JobStep(key, act=act, made=made)
     try:
@@ -206,9 +211,10 @@ def step(
 
 def _started_one(got: JobStep) -> bool:
     """Whether the step started a job session: an offer, or an offer again but the second loss's, to the person. A
-    review stage's session on a job is no job session of the seat."""
+    review stage's session on a job is no job session of the seat. One held for room counts as started, so the seat's
+    other jobs wait behind it (§4.9 *Room on a host*, TD-2512)."""
     act = got.act
-    if act is None or act.review or not (got.made and got.made.made):
+    if act is None or act.review or not (got.made and (got.made.made or got.made.room is not None)):
         return False
     return act.name == "offer" or (act.name == "offer-again" and act.case != "to-person")
 
@@ -233,12 +239,12 @@ def seat_pass(
     syncs = [k for k, o in objects.items() if isinstance(o, stage_job.PrObject) and o.kind == "sync"]
     queued = stage_job.order(opened.values(), objects, job_stage(f.docs.get(first) or {}) if first else None, syncs)
     rest = sorted((k for k in opened if k not in queued), key=lambda k: (str(opened[k].get("entered_at") or ""), k))
-    busy = any(_busy(r, f) for r in opened.values())
+    running = any(busy(r, f) for r in opened.values())
     steps = []
     for key in [*rest, *queued]:
         record = opened.get(key) or records.get(key)
-        mine = record is not None and key in opened and _busy(record, f)
-        got = step(store, seat, key, record, f, reach, asked_at=objects.get(key, ""), seat_busy=busy and not mine)
-        busy = busy or _started_one(got)
+        mine = record is not None and key in opened and busy(record, f)
+        got = step(store, seat, key, record, f, reach, asked_at=objects.get(key, ""), seat_busy=running and not mine)
+        running = running or _started_one(got)
         steps.append(got)
     return tuple(steps)

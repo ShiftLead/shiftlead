@@ -148,6 +148,52 @@ def test_each_branch_that_has_not_landed_is_kept_with_its_why(repo, forge):
     assert not got.deleted and exists(repo, "pushed") and pushed
 
 
+def test_a_branch_used_again_after_its_merge_is_kept_while_the_merged_prs_head_is_not_its_tip(repo, forge):
+    first = branch(repo, "again", "a1")
+    merge = land_squash(repo, "again")
+    git(repo, "fetch", "-q", "origin")
+    git(repo, "checkout", "-q", "again")
+    later = commit(repo, "a2")
+    git(repo, "checkout", "-q", "main")
+    forge["again"] = [pr(10, first, merge)]
+    got = run(repo)
+    assert kept(got) == {"again": "not landed: 2 commits"}
+    assert not got.deleted and exists(repo, "again") and git(repo, "rev-parse", "again") == later
+
+
+def test_a_merged_prs_head_whose_merge_commit_is_not_on_the_default_is_kept(repo, forge):
+    """Step 6's second proof wants the PR's merge commit on `origin/<default>` (TD-2949): a stale clone, or a default
+    rewritten, leaves a merge commit off it, held here or not held at all, and the branch stays."""
+    off = branch(repo, "off-default", "o")
+    git(repo, "checkout", "-q", "--no-track", "-b", "elsewhere", "origin/main")
+    stray = commit(repo, "s", "a merge commit the default never took")
+    git(repo, "checkout", "-q", "main")
+    forge["off-default"] = [pr(11, off, stray)]
+    unheld = branch(repo, "unheld", "n")
+    forge["unheld"] = [pr(12, unheld, "f" * 40)]
+    got = run(repo)
+    assert kept(got)["off-default"] == "not landed: 1 commit"
+    assert kept(got)["unheld"] == gitinfo.NOT_WEIGHED
+    assert exists(repo, "off-default") and exists(repo, "unheld")
+    assert not {b for _r, b, _c, _p in got.deleted} & {"off-default", "unheld"}
+
+
+def test_a_landed_branch_whose_upstream_is_gone_or_the_default_is_deleted(repo, forge):
+    """Step 4: an upstream marked `[gone]` keeps nothing, and neither does `origin/<default>` (TD-2494)."""
+    head = branch(repo, "gone", "g")
+    git(repo, "push", "-q", "-u", "origin", "gone")
+    forge["gone"] = [pr(10, head, land_squash(repo, "gone"))]
+    git(repo, "push", "-q", "origin", "--delete", "gone")
+    git(repo, "fetch", "-q", "--prune", "origin")
+    assert git(repo, "for-each-ref", "--format=%(upstream:track)", "refs/heads/gone") == "[gone]"
+    on = git(repo, "rev-parse", "origin/main")
+    git(repo, "branch", "--track", "on-default", "origin/main")
+    assert git(repo, "for-each-ref", "--format=%(upstream)", "refs/heads/on-default") == "refs/remotes/origin/main"
+    got = run(repo)
+    assert {(b, c, p) for _r, b, c, p in got.deleted} == {("gone", head, "PR #10"), ("on-default", on, "on main")}
+    assert not kept(got) and not exists(repo, "gone") and not exists(repo, "on-default")
+
+
 def test_a_squash_merged_head_with_a_commit_only_in_its_reflog_is_kept(repo, forge):
     git(repo, "checkout", "-q", "--no-track", "-b", "amended", "origin/main")
     commit(repo, "a")

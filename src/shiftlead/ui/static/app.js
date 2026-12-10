@@ -238,6 +238,17 @@
     if (!v || !drawn || String(v.mode_at || "") >= String(drawn.mode_at || "")) return v;
     return { ...v, ...Object.fromEntries(AO.MODE_KEYS.map((k) => [k, drawn[k]])) };
   };
+  // The mode switch's answer on a Focus page (TD-2444, TD-2567): an answer about this page's session is drawn as a
+  // delta would be, unless the page already drew a newer mode, and a mode other than the terminal's re-attaches it at
+  // once rather than when the events stream catches up. `page` is the Focus page's own: the view it drew (`drawn`),
+  // its draw (`draw`), the terminal's mode (`mode`) and its re-attach in the new mode (`flip`).
+  AO.modeAnswerer = (id, page) => (sid, mv) => {
+    const lastV = page.drawn();
+    if (sid !== id || !lastV) return;
+    const v = AO.modeKept({ ...lastV, ...mv }, lastV);
+    page.draw(v);
+    if (!!v.unattended !== page.mode()) page.flip(!!v.unattended);
+  };
 
   // The Focus composer's **Attach** (§4.5a, TD-002): a pasted image carries the browser's own name
   // for it, `image.png`, every time, so it is named for the moment instead — `paste-20261007-171204.png`.
@@ -874,6 +885,22 @@
     AO.barDecide = decide;
   };
 
+  // §4.5 screen 16 *The rail* (TD-2899): on a phone the settings rail is a row that scrolls sideways, faded at an edge
+  // with more beyond it; the current page is scrolled into view once
+  AO.railFade = function (rail) {
+    if (!rail) return;
+    const mark = () => {
+      const more = rail.scrollWidth - rail.clientWidth;
+      rail.classList.toggle("fade-l", more > 1 && rail.scrollLeft > 1);
+      rail.classList.toggle("fade-r", more > 1 && rail.scrollLeft < more - 1);
+    };
+    rail.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener?.("resize", mark);
+    const on = rail.querySelector("a.on");
+    if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft = Math.max(0, on.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + on.offsetWidth / 2);
+    mark();
+  };
+
   // A *more ▾* or *Snooze* menu is drawn fixed to the viewport, placed from its summary's rect
   // (TD-121): drawn inside the card, the card's `overflow: hidden` clipped it to a sliver of border.
   // Right-aligned under the summary; above it where the space below is short; kept on screen.
@@ -1154,6 +1181,54 @@
       return [`no entry was handed on: ${e.message}`, false];
     }
   };
+  // §4.5a **card: Switch profile…** (§4.3 *The limit dialog*, TD-2841): the dialog of the profiles a `limited` record can
+  // move to, read from the route when it opens — a radio per choice, each with its account, Resume's confirm sentences on
+  // a member (`hold`), and the press's refusal where the record has moved on. Resolves the picked key, or null for
+  // Cancel, Esc or nothing to pick. Built here, once per press: it is opened from the card, the Inbox and the Queue.
+  AO.switchProfile = async function (id, name, hold) {
+    let got = { choices: [], why: "", blocked: "" };
+    const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/switch_profile`);
+    if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
+    got = await r.json();
+    if (got.blocked) throw new Error(got.blocked);
+    const dlg = document.createElement("dialog");
+    dlg.className = "card pad maildlg switchprofile";  // the page's dialog look, as Message…'s
+    dlg.setAttribute("aria-labelledby", "spttl");
+    const form = document.createElement("form");
+    form.method = "dialog";
+    const h = document.createElement("h3"); h.id = "spttl"; h.textContent = `Switch ${name} to another profile`;
+    const say = document.createElement("p"); say.className = "meta";
+    say.textContent = "Its process is killed (the worktree kept) and its conversation resumed under the profile you pick: "
+      + `the same name and record, its mail with it, attended.${hold ? ` ${hold}` : ""}`;
+    form.append(h, say);
+    const list = document.createElement("div"); list.className = "spchoices"; list.setAttribute("role", "radiogroup");
+    (got.choices || []).forEach((c, i) => {
+      const lab = document.createElement("label"); lab.className = "row gap";
+      const inp = document.createElement("input"); inp.type = "radio"; inp.name = "spick"; inp.value = c.key; inp.checked = i === 0;
+      const span = document.createElement("span"); span.textContent = c.label;
+      lab.append(inp, span); list.append(lab);
+    });
+    if (!(got.choices || []).length) {
+      const none = document.createElement("p"); none.className = "st"; none.textContent = got.why || "no other profile to move it to";
+      list.append(none);
+    }
+    const foot = document.createElement("div"); foot.className = "row gap spfoot";
+    const go = document.createElement("button"); go.className = "btn sm primary"; go.value = "go"; go.textContent = "Switch";
+    go.disabled = !(got.choices || []).length;
+    const cancel = document.createElement("button"); cancel.className = "btn sm ghost"; cancel.value = "cancel"; cancel.textContent = "Cancel";
+    foot.append(go, cancel);
+    form.append(list, foot);
+    dlg.append(form);
+    document.body.append(dlg);
+    return new Promise((resolve) => {
+      dlg.addEventListener("close", () => {
+        const picked = form.querySelector("input[name=spick]:checked");
+        resolve(dlg.returnValue === "go" && picked ? picked.value : null);
+        dlg.remove();
+      }, { once: true });
+      dlg.returnValue = ""; dlg.showModal(); (list.querySelector("input:checked") || cancel).focus();
+    });
+  };
   AO.compose = function (o) {
     const dlg = $("#mailbox");
     if (!mailAttach && $("#mailattach")) {
@@ -1263,10 +1338,11 @@
     board_done: "checking off…", board_snooze: "snoozing…", board_decide: "deciding…", board_hand: "handing…", board_reply: "sending…",
     board_notright: "deciding…", board_add: "writing…", ledger: "deciding…", ledger_reply: "deciding…", ledger_start: "starting…", snooze: "snoozing…", attention_snooze: "snoozing…",
     dismiss: "dismissing…", identity_ack: "dismissing…", clear_work: "dismissing…",
-    clear_mark: "dismissing…", unmail: "deleting…", allow: "sending…", deny: "sending…",
+    clear_mark: "dismissing…", killed_dismiss: "dismissing…", unmail: "deleting…", allow: "sending…", deny: "sending…",
     reply: "sending…", answer: "sending…", gowithit: "sending…", notclear: "sending back…", "not-clear": "sending back…", hand_look: "sending…", identity_log: "logging…",
     suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", work_start: "starting…", restart: "restarting…",
     resume: "resuming…", "reopen-push": "resuming…", "resume-form": "resuming…", pause: "pausing…",
+    "switch-profile": "switching…",  // a `limited` record's Switch profile… (§4.5a, TD-2841)
     mode: "switching…",  // the held row's Hand back (§4.5a *Inbox row: held · mail waiting*, TD-1440)
     // a press with no row (§4.5 screen 6 rule 2, TD-1997): Start now, Kill, Close, Forget, Wrap up, Message
     start: "starting…", kill: "killing…", close: "closing…", remove: "removing…", wrapup: "sending…", message: "sending…",
@@ -1274,13 +1350,14 @@
   const PRESS_NOT = {
     board_done: "checked off", board_snooze: "snoozed", snooze: "snoozed", attention_snooze: "snoozed",
     dismiss: "dismissed", identity_ack: "dismissed", clear_work: "dismissed",
-    clear_mark: "dismissed", unmail: "deleted", allow: "allowed", deny: "denied",
+    clear_mark: "dismissed", killed_dismiss: "dismissed", unmail: "deleted", allow: "allowed", deny: "denied",
     gowithit: "sent", notclear: "sent back", identity_log: "logged", restart: "restarted", resume: "resumed", "reopen-push": "resumed",
+    "switch-profile": "switched",
   };
   // the presses that take their row away: it leaves as the request leaves (rule 3); a state or board
   // row leaves on any answer but Suspend and a decide, as it did on the answer before
   const PRESS_LEAVES = ["board_done", "board_snooze", "snooze", "attention_snooze", "dismiss", "identity_ack",
-    "clear_work", "clear_mark", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
+    "clear_work", "clear_mark", "killed_dismiss", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
     "reopen-push"];
   AO.pressKey = (action, boardAct) => (action === "board" ? `board_${boardAct || ""}` : action);
   AO.pressVerb = (key) => PRESS_VERBS[key] || key;
@@ -2014,6 +2091,8 @@
       // §4.5a **Inbox row: cadence check failed** / **merged without its read** (TD-258): **Dismiss**
       // is `clear_mark` on the member's record — the PR for the first, every standing crossing for the second
       if (action === "clear_mark") body = { sid: b.dataset.sid, kind: b.dataset.kind, pr: b.dataset.pr ? Number(b.dataset.pr) : null };
+      // §4.5a **Inbox row: sessions killed** (TD-2820): **Dismiss** is `killed_dismiss` with the incident's key alone
+      if (action === "killed_dismiss") body = { key: b.dataset.key };
       // a team that runs on (§6 rule 8 *A member that finished while its team runs on*, TD-466): **Start**
       // is `work_start` with the team, which replays the named members alone; a bound's refusal is the row's words
       if (action === "work_start" && b.dataset.running) body = { team: b.dataset.team };
@@ -2262,6 +2341,19 @@
         if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
         return;
       }
+      // §4.5a **card: Switch profile…** (TD-2841): the dialog first, then the kill and the resume under the pick; a start
+      // the agent refused after the kill lands on Resume with changes…'s form, as a Resume that cannot be silent does
+      if (action === "switch-profile") {
+        const pick = await AO.switchProfile(id, b.dataset.name || id, b.dataset.hold || "");
+        if (!pick) return;
+        pressed();
+        const r = await act(id, "switch_profile", { profile: pick });
+        if (r.form) { say(`killed, not started under ${pick}: ${r.why}`); moving = true; location.href = r.form; return; }
+        say(`switched to ${r.profile} — same name, same record, its conversation carried over`, true);
+        moving = true;
+        location.href = `/focus/${r.id}${AO.poppedId ? "?window=1" : ""}`;
+        return;
+      }
       if (action === "resume-form") {
         pressed();
         const r = await act(id, "resume", { form: true });
@@ -2355,7 +2447,8 @@
       if (action === "wrapup") say("wrap-up sent — it finishes, pushes and reports; you close it when Ready to close passes", true);
       // an orphaned question's answer (§4.10, TD-216): no reply entry — the home wrote it on the board
       // and mailed the holders, and `note` is its sentence, the row's standing as a result
-      const orphanNote = ["reply", "answer", "gowithit"].includes(action) && res.board ? res.note : "";
+      // (a build stage's look answered Works writes no board: `works` says so, TD-2562)
+      const orphanNote = ["reply", "answer", "gowithit"].includes(action) && (res.board || res.works) ? res.note : "";
       if (orphanNote) say(orphanNote, true);
       else if (action === "message" || action === "reply") say(`mailed to ${(res.delivered || []).join(", ")} — lands in the inbox, nothing typed`, true);
       if (action === "answer" && !orphanNote) say(`answered ${(res.delivered || []).join(", ")} — the reply is the answer you pressed`, true);
@@ -2386,6 +2479,7 @@
       if (action === "ci_rerun") say(`re-run asked of ${res.asked} run${res.asked === 1 ? "" : "s"} in ${res.owner || b.dataset.owner}${res.refused ? ` — GitHub refused ${res.refused}${res.why ? `: ${res.why}` : ""}` : ""}; the row stays while they run`, !res.refused);
       if (action === "ci_rerun" && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
       if (action === "clear_work") say(res.cleared ? `dismissed — ${(res.ids || []).join(", ") || "those entries"} will not ask again; a later entry does` : "nothing was waiting any more", true);
+      if (action === "killed_dismiss") say("dismissed — no session changed; an ended one keeps its Resume on its card", true);
       if (action === "clear_mark") say(!(res.cleared || []).length ? "nothing was standing any more" : res.kind === "held" ? "dismissed — the crossings stay on the record; the next one is a note again" : "dismissed — the read stays on the record; a later failing read is a row again", true);
       if (action === "suspend") say(`${b.dataset.name || "it"} is suspended — only you lift it, by resuming it or forgetting it`, true);
       if (action === "board" && body.action === "decide") say(`decided: ${body.answer} — landed on the board on origin; the item stays, as its session's work order`, true);
@@ -3207,6 +3301,7 @@
     downShown = down;
     const dot = $("#hostdot"); if (dot) dot.classList.toggle("down", down);
     const b = $("#agentdown"); if (b) b.classList.toggle("hidden", !down);
+    const hd = $("#hostdown"); if (hd) hd.hidden = down;  // the views are the last kept: the down banner says why (TD-2972)
   }
   function setDown(down) {
     if (down) { if (!downTimer && !downShown) downTimer = setTimeout(() => { downTimer = null; drawDown(true); }, AO.DOWN_GRACE); return; }
@@ -3214,6 +3309,44 @@
     drawDown(false);  // a banner the server rendered at load included
   }
   AO.setDown = setDown;
+  // design §4.2 *`unreachable` is a host's* (TD-2972): one banner row per unreachable node, from the cards'
+  // `data-down-*` (`cards.view`'s `down_host`), the same rows `common.host_down_rows` draws at load — host
+  // name order, the volatile note, *since* in local time (`HH:MM` today, `MM-DD HH:MM` on another day, left
+  // out with the word at none), the link's why, and the live records counted, the filter box aside.
+  AO.downSince = function (iso, now) {
+    const at = iso ? new Date(iso) : null; if (!at || isNaN(at)) return "";
+    now = now || new Date();
+    const p = (n) => String(n).padStart(2, "0"), hm = `${p(at.getHours())}:${p(at.getMinutes())}`;
+    const today = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
+    return today ? hm : `${p(at.getMonth() + 1)}-${p(at.getDate())} ${hm}`;
+  };
+  AO.hostDownRows = function (cards, now) {
+    const hosts = {};
+    cards.forEach((c) => {
+      if (!c.downHost) return;
+      const h = hosts[c.downHost] || (hosts[c.downHost] = { since: c.downSince || "", why: c.downWhy || "", n: 0, volatile: false });
+      h.volatile = h.volatile || !!c.downVolatile;
+      if (c.downLive) h.n += 1;
+    });
+    return Object.keys(hosts).sort().map((host) => {
+      const h = hosts[host], when = AO.downSince(h.since, now);
+      let rest = (h.volatile ? " (a volatile host: asleep?)" : "") + " unreachable";
+      if (when) rest += ` since ${when}`;
+      if (h.why) rest += ` — ${h.why}`;
+      if (h.n) rest += ` · ${h.n} session${h.n === 1 ? "" : "s"}`;
+      return { host, rest, n: h.n };
+    });
+  };
+  AO.hostDownHtml = function (rows) {
+    const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    return rows.map((r) => `<div class="warn" data-host="${e(r.host)}">⚠ <b>${e(r.host)}</b>${e(r.rest)}</div>`).join("");
+  };
+  function drawHostDown() {
+    const box = $("#hostdown"); if (!box) return;
+    const html = AO.hostDownHtml(AO.hostDownRows($$("#groups .sc:not(.plus)").map((c) => c.dataset)));
+    if (box.innerHTML !== html) box.innerHTML = html;
+    box.hidden = downShown;
+  }
 
   // ---- Org (design §4.5 screen 1) ----
   // The page is one or more `.tgroup` sections, each an optional header plus its own `.grid`: one
@@ -3244,6 +3377,7 @@
     if ($("#badges")) $("#badges").innerHTML = [["needs-you", "needs", "needs you"], ["limited", "limited", "limited"], ["stalled?", "stalled", "stalled"]]
       .filter(([k]) => counts[k]).map(([k, cls, l]) => `<span class="pill s-${cls}"><span class="dot"></span>${counts[k]} ${l}</span>`).join("");
     syncTeams();
+    drawHostDown();
   }
   // The Org's filter box (§4.5a **filter…**, TD-418, built by TD-428): words, each one a test, and a
   // card is shown when it passes them all. `team:<name>` is the form the card's team badge writes: an
@@ -3656,7 +3790,10 @@
       const body = [$(".tsum", sec), $(".grid", sec)].filter(Boolean);
       body.forEach((el) => { if (!el.id) el.id = `tgrid-${team}`; });
       if (b) {
-        b.textContent = `${folded ? "▸" : "▾"} ${b.dataset.n} session${b.dataset.n === "1" ? "" : "s"}`;
+        // live and ended apart, as the server drew it (§4.5a *team card: fold*, TD-3042; cards.fold_label)
+        const live = +b.dataset.live || 0, ended = +b.dataset.ended || 0;
+        const words = [live ? `${live} live` : "", ended ? `${ended} ended` : ""].filter(Boolean).join(" · ");
+        b.textContent = `${folded ? "▸" : "▾"} ${words || "0 live"}`;
         b.setAttribute("aria-expanded", folded ? "false" : "true");
         b.setAttribute("aria-controls", body.map((el) => el.id).join(" "));
       }
@@ -4676,6 +4813,8 @@
       else if (!shown && !inboxDownWait && !inboxDownLong) inboxDownWait = setTimeout(() => { inboxDownWait = null; inboxDownLong = true; refreshInbox(); }, AO.DOWN_GRACE);
       if (!isDown || shown || inboxDownLong) {
         down.classList.toggle("hidden", !isDown);
+        // the top bar's host dot turns with the banner, as the stream's `drawDown` turns it (TD-2979)
+        const dot = $("#hostdot"); if (dot) dot.classList.toggle("down", isDown);
         if (isDown && got.why) $("#agentdownwhy").textContent = got.why;
       }
     }
@@ -5370,7 +5509,9 @@
     const earlier = async (b) => {
       b.disabled = true;
       try {
-        const res = await fetch(`/transcript/${encodeURIComponent(id)}?part=1&before=${encodeURIComponent(b.dataset.before)}`);
+        // an ended run's page carries its `run` beside `before`, so the fragment reads the same file (§4.5 screen 9, TD-2680)
+        const run = box.dataset.run ? `&run=${encodeURIComponent(box.dataset.run)}` : "";
+        const res = await fetch(`/transcript/${encodeURIComponent(id)}?part=1&before=${encodeURIComponent(b.dataset.before)}${run}`);
         const html = await res.text();
         if (!res.ok) { b.insertAdjacentHTML("afterend", html); return false; }
         const wrap = b.closest(".tearlier");
@@ -6346,6 +6487,27 @@
       if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
       return r.json();
     };
+    // *trust a reading for* in the head on a switched host (§4.5a *Tools page: trust a reading for*, TD-2903): the
+    // Settings card's own write on Enter or on leaving the field, then the page draws afresh; its words under the head
+    // while it has focus, and a refusal there, in red, until the field changes
+    const maxAge = $("#toolsmaxage", page), maxSaid = $("#toolsmaxsaid", page);
+    if (maxAge && maxSaid) {
+      let refused = false;
+      const words = () => {
+        if (!refused) { maxSaid.textContent = maxSaid.dataset.hint; maxSaid.classList.toggle("refused", false); }
+        maxSaid.hidden = !refused && document.activeElement !== maxAge;
+      };
+      const send = async () => {
+        const v = maxAge.value.trim(); if (v === (maxAge.dataset.was || "")) return;
+        maxAge.dataset.was = v;
+        try { await post("/api/settings/max_age", { max_age: v }); location.reload(); }
+        catch (e) { refused = true; maxSaid.textContent = e.message; maxSaid.classList.add("refused"); maxSaid.hidden = false; }
+      };
+      maxAge.addEventListener("focus", words);
+      maxAge.addEventListener("blur", () => { send(); words(); });
+      maxAge.addEventListener("input", () => { refused = false; words(); });
+      maxAge.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); send(); } });
+    }
     const check = $("#toolscheck", page);
     if (check) check.addEventListener("click", async () => {
       check.disabled = true; check.textContent = "Checking…";
@@ -6445,10 +6607,12 @@
       });
     });
     // + Add login, Use an existing folder (its folder field), and Add on a found row (§4.2b *How a login is found and made*)
-    $$(".tooladdlogin", page).forEach((w) => {
-      const f = $("form", w);
-      $(".tooladd", w).addEventListener("click", () => { f.hidden = !f.hidden; if (!f.hidden) $("input", f).focus(); });
-      $("[data-cancel]", f).addEventListener("click", () => { f.reset(); f.hidden = true; });
+    // the button sits at the tool's heading and its form opens under it, an inset panel (§4.5 screen 16 *Tools*, TD-2900)
+    $$("form.tooladdform", page).forEach((f) => {
+      const w = f.closest("section"), add = w && $(".tooladd", w);
+      const shown = (on) => { f.hidden = !on; if (add) add.setAttribute("aria-expanded", on ? "true" : "false"); };
+      if (add) add.addEventListener("click", () => { shown(f.hidden); if (!f.hidden) $("input", f).focus(); });
+      $("[data-cancel]", f).addEventListener("click", () => { f.reset(); shown(false); });
       f.addEventListener("submit", (ev) => {
         ev.preventDefault();
         const v = (n) => $(`[name="${n}"]`, f).value.trim();
@@ -6464,6 +6628,7 @@
       $('[name="path"]', f).value = b.dataset.path;
       $('[name="billing"]', f).value = b.dataset.billing || "";
       f.hidden = false;
+      const add = $(".tooladd", b.closest("section") || page); if (add) add.setAttribute("aria-expanded", "true");
       $('[name="name"]', f).focus();
     }));
   };
@@ -7770,7 +7935,19 @@
       applyRepo(false);
       dir.dispatchEvent(new Event("change"));  // the occupancy, the roles, the chips, the name, the team line
     }
-    if (hostSel) hostSel.addEventListener("change", () => { gate(); applyLogin(); loadRepos(); });
+    // the picked host's room (§4.5a New session **Room**, TD-2887): a note under Start that disables nothing
+    const roomNote = $("#roomnote");
+    let roomSeq = 0;
+    async function loadRoom() {
+      if (!roomNote) return;
+      const my = ++roomSeq, h = hostSel ? hostSel.value : "";
+      let o = { note: "" };
+      try { o = await (await fetch(`/api/room?host=${encodeURIComponent(h)}`)).json(); } catch (e) { o = { note: "" }; }
+      if (my !== roomSeq) return;
+      roomNote.textContent = o.note || "";
+    }
+    loadRoom();
+    if (hostSel) hostSel.addEventListener("change", () => { gate(); applyLogin(); loadRepos(); loadRoom(); });
     // The Directory list's suggestions: the registered repos and recent directories, which a Team pick
     // narrows to its checkouts and *none* restores
     const datalist = $("#recent");
@@ -9805,6 +9982,9 @@
     // which a popped-out terminal's height reads; the tab's `fill()` measures it, the phone's column gives it room
     const whoEl = $("#whonote");
     if (whoEl && wrap) new ResizeObserver(() => wrap.style.setProperty("--whoh", `${whoEl.offsetHeight + 10}px`)).observe(whoEl);
+    // the reload-loop banner (§4.5a *every page: reload-loop banner*, TD-2534) is `--reloadh` the same way, 0 while hidden
+    const reloadEl = $("#reloadloop");
+    if (reloadEl && wrap) new ResizeObserver(() => wrap.style.setProperty("--reloadh", `${reloadEl.offsetHeight ? reloadEl.offsetHeight + 10 : 0}px`)).observe(reloadEl);
     // a draft (§4.5a **Open a session**, TD-219; **the bar**, TD-500): kept in this browser as the person
     // writes it and dropped once it is sent. The Add entry form's is opened on load, filled, focused and
     // not sent; one the person folded waits on the bar, named there
@@ -10092,6 +10272,8 @@
           $$('[data-help-key="new-here"]', ex).forEach((b) => { b.title = hp.dataset.titleNewHere || ""; });
           $$('[data-act="remove"]', ex).forEach((b) => { b.title = (hp.dataset.titleForget || "") + (v.closed_keep ? `\n${v.closed_keep}` : ""); });
         }
+        // the i panel's paragraph on how long the record stays, the view's own words (§4.4 *What the card says*, TD-3026)
+        const kl = $("#fkeepline"); if (kl && v.keep_line) kl.textContent = v.keep_line;
         // a team's member: the i panel's Resume-vs-Restart paragraph (design §4.9a *One member back, today*)
         const mb = $("#fmemberback"); if (mb) mb.classList.toggle("hidden", !v.team);
         const mk = $("#exitedmark");
@@ -10396,14 +10578,12 @@
     const looked = AO.unseenLook(document, () => act(id, "seen", {}).catch(() => {}));
     looked(s);
     // the mode switch's answer (TD-2444): drawn as a delta would be, unless the page already drew a newer mode
-    AO.modeAnswered = (sid, mv) => {
-      if (sid !== id || !lastV) return;
-      const v = AO.modeKept({ ...lastV, ...mv }, lastV);
-      render(v);
-      AO.remarkPresses(document);
-      phone.render(v);
-      if (!!v.unattended !== mode) { mode = !!v.unattended; reattach(); drawMark(); }
-    };
+    AO.modeAnswered = AO.modeAnswerer(id, {
+      drawn: () => lastV,
+      draw: (v) => { render(v); AO.remarkPresses(document); phone.render(v); },
+      mode: () => mode,
+      flip: (m) => { mode = m; reattach(); drawMark(); },
+    });
     connectEvents((ev) => {
       // another record moved or went (the light stream): the strip's ▲ n and the switcher (TD-1299)
       if (ev.event === "session" && ev.id !== id && ev.state) phone.state(ev.id, ev.state);
@@ -10636,6 +10816,7 @@
   window.addEventListener?.("resize", fitUsage);  // `?.`: the node probe of test_ui_inbox has no real window
   fitUsage();
   AO.holdBar();
+  AO.railFade($(".setrail"));
   // design §4.5a the ***i*** mark (TD-157, built by TD-167): the team card's, the Focus header's and
   // the exited banner's. One delegated press for all of them — a header or a banner is redrawn by
   // the stream, which would drop a listener bound to the button — and which are open is this
@@ -10706,8 +10887,39 @@
     if (mode === "days") return `${n(days, 7)}d`;
     return mode === "due" || mode === "all" ? mode : "next:10";
   };
+  // §4.5 screen 16 *The section index* (TD-2903): the rail's links under Settings and the phone's chips, the section in
+  // view marked as the current page is, with `aria-current="true"` — the last whose head has passed under the held bar
+  AO.sectionIndex = function () {
+    const links = $$(".railsecs a[data-sec], .setchips a[data-sec]");
+    const secs = [...new Set(links.map((a) => a.dataset.sec))].map((id) => document.getElementById(id)).filter(Boolean);
+    if (!secs.length || typeof getComputedStyle !== "function") return;  // no layout to read (a test's stub page)
+    let shown = "";
+    const mark = () => {
+      const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--barh")) || 0;
+      let cur = secs[0];
+      // a section is in view once its head is in the top quarter under the bar
+      const line = bar + Math.max(48, (window.innerHeight - bar) / 4);
+      for (const sec of secs) if (sec.getBoundingClientRect().top <= line) cur = sec;
+      // at the page's foot the last sections cannot reach the top: the last one is in view
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = secs.at(-1);
+      if (cur.id === shown) return;
+      shown = cur.id;
+      links.forEach((a) => {
+        const on = a.dataset.sec === cur.id;
+        a.classList.toggle("on", on);
+        if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+      });
+      const chip = $(`.setchips a[data-sec="${cur.id}"]`);
+      const row = chip && chip.parentElement;
+      if (row && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, chip.offsetLeft - row.clientWidth / 2 + chip.offsetWidth / 2);
+    };
+    window.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener?.("resize", mark);
+    mark();
+  };
   AO.settings = function () {
     const page = $("#setpage"); if (!page) return;
+    AO.sectionIndex();
     // the team page's **Start** / **Wind down** (§4.5a *Team page: the head*, TD-2059): the card's own presses. This
     // page has no event stream, so a press re-reads the head a few times while the team's sessions start or wind down
     const teamHead = $("#teamhead", page);
@@ -10798,6 +11010,7 @@
       usage: (f) => ["usage", { account: f.dataset.account, reserves: Object.fromEntries([...$$(".setstale", f).map((r) => [r.dataset.label, ""]), ...$$(".setin", f).map((i) => [i.name, i.value.trim()])]) }],
       max_age: (f) => ["max_age", { max_age: f.elements.max_age.value.trim() }],  // **trust a reading for** (TD-233)
       settle: (f) => ["settle", { settle: f.elements.settle.value.trim() }],  // **settle** (§4.5a, TD-710)
+      keep: (f) => ["keep", { unattended_keep: f.elements.unattended_keep.value.trim() }],  // **keep ended sessions** (TD-3026)
       teams: (f) => {
         // the running settings are on the team page (§4.9d, TD-2059): the Settings card sends its flow pick alone
         const body = { team: f.dataset.team };
@@ -10838,8 +11051,11 @@
       // **Push** (§4.5a **You**, §4.10; TD-1305): the three `notify.push` fields whole, an empty secrets cleared
       push: (f) => ["push", { on: f.elements.push_on.checked, telegram: f.elements.push_tg.value, secrets: f.elements.push_secrets.value.trim() }],
       // **Sweep** (§4.5a, §4.9b *The switch*, TD-1091): the three fields whole, an empty one cleared by the route
-      sweep: (f) => ["sweep", { on: f.elements.sweep_on.checked, every: f.elements.sweep_every.value.trim(), profile: f.elements.sweep_profile.value }],
+      // a switched host draws no **profile** (§4.9e drops `sweep.profile`, §4.5 screen 16 *What moves*)
+      sweep: (f) => ["sweep", { on: f.elements.sweep_on.checked, every: f.elements.sweep_every.value.trim(), profile: f.elements.sweep_profile ? f.elements.sweep_profile.value : "" }],
       // **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): the org's level, groom every, and each repo's pick
+      // **suites at once** (§4.5a **Hosts**, §6 *Suites at once*, TD-2591): the one field, empty for the host's own
+      suites: (f) => ["suites", { host: f.dataset.host, suites: f.elements.suites.value.trim() }],
       director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), work: f.elements.director_work.checked ? "on" : "off", watch: f.elements.director_watch.value.trim(), repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
     };
     // **Save** and **Cancel** (§4.5a *Settings page*, TD-286): Save is pressable, and Cancel shown, only
@@ -10848,6 +11064,17 @@
     const state = (f) => JSON.stringify([...f.elements].filter((el) => el.name).map((el) => (el.type === "checkbox" || el.type === "radio" ? el.checked : el.value)));
     const settle = (f) => {
       const dirty = state(f) !== f.dataset.drawn, save = $(".setsave", f), cancel = $(".setcancel", f);
+      // a card holding a change gets the amber edge and *n changes not saved* (§4.5 screen 16 *Settings*)
+      f.classList.toggle("setunsaved", dirty);
+      const said = $(".setdirty", f);
+      if (said) {
+        const was = JSON.parse(f.dataset.drawn || "[]"), now = JSON.parse(state(f));
+        let n = Math.abs(now.length - was.length);
+        now.forEach((v, i) => { if (i < was.length && v !== was[i]) n += 1; });
+        n = Math.max(n, dirty ? 1 : 0);
+        said.textContent = n === 1 ? "1 change not saved" : `${n} changes not saved`;
+        said.hidden = !dirty;
+      }
       // a card holding a reserve on a window no longer reported (TD-1680) can be saved as drawn, to clear it
       if (save) save.disabled = !dirty && !$(".setstale", f);
       if (cancel) cancel.hidden = !dirty;
@@ -10950,35 +11177,36 @@
       const f = clear.closest("form.setcard");
       try { await post("teams", { team: f.dataset.team, until: null }); location.reload(); } catch (err) { say(f, err.message, true); }
     });
+    // the Repos table's switches (§4.5 screen 16 *Repos is one table*): each saves on its own press, the cell's words
+    // under its switch saying what the press changed
     $$(".setauto", page).forEach((box) => box.addEventListener("change", async () => {
-      const card = box.closest(".setcard");
+      const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, auto: box.checked });
-        box.parentElement.querySelector(".note").textContent = box.checked ? "on: the home promotes 10 min after main moves" : "off: the Inbox row offers the press";
+        box.parentElement.querySelector(".setword").textContent = box.checked ? "on" : "off: by hand";
         AO.toast(`${card.dataset.repo}: promote ${box.checked ? "auto" : "by hand"} · applies on the next tick`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
     }));
     // **pull** (§4.5a *Settings page: Repos*, §6 *Pull*, TD-263): on every card, block or not
     $$(".setpull", page).forEach((box) => box.addEventListener("change", async () => {
-      const card = box.closest(".setcard");
+      const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, pull: box.checked });
-        box.parentElement.querySelector(".note").textContent = box.checked ? "on: the home fast-forwards this checkout when git allows and no session in it is mid-turn" : "off: the checkout is left to you";
+        box.parentElement.querySelector(".setword").textContent = box.checked ? "on · read on the next pass" : "off: the checkout is left to you";
         AO.toast(`${card.dataset.repo}: pull ${box.checked ? "on" : "off"} · applies on the next pass`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
     }));
     // **sync** (§4.5a *Settings page: Repos*, §6 *Sync*, TD-685): on every card; the verdict is the next pass's
     $$(".setsync", page).forEach((box) => box.addEventListener("change", async () => {
-      const card = box.closest(".setcard");
+      const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, sync: box.checked });
-        box.parentElement.querySelector(".note").textContent = box.checked ? "on: the home merges a mechanical agent-cadence sync PR" : "off: every sync PR is the team's";
-        const read = box.parentElement.querySelector(".setsyncread");  // drawn on every card, hidden when empty
+        const read = box.parentElement.querySelector(".setsyncread");  // drawn on every row, hidden when empty
         if (read) { read.textContent = box.checked ? "" : "off"; read.hidden = box.checked; }
         AO.toast(`${card.dataset.repo}: sync ${box.checked ? "on" : "off"} · applies on the next pass`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
     }));
-    // the **Sweep** card's per-repo **swept** switch (§4.5a, TD-1091): saved on its own press, as **pull** is;
+    // each repo's **swept** switch, the Repos table's column (§4.5a, TD-1091): saved on its own press, as **pull** is;
     // what sweeps the repo is the next page's reading, so the line says only what the press changed
     $$(".setsweep", page).forEach((box) => box.addEventListener("change", async () => {
       const line = box.closest(".setsweepline");

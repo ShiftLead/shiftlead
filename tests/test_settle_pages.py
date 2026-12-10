@@ -139,6 +139,36 @@ def test_the_settle_field_writes_through_set_settings(subprocess_agent):
         assert call_sync("settings")["settle"] == {}
 
 
+def test_the_keep_ended_sessions_field_writes_unattended_keep_through_set_settings(subprocess_agent):
+    """§4.5a *Settings page: keep ended sessions* (TD-2868, built by TD-3026): one minutes field beside **settle**,
+    empty for the built-in 30, refused out of bounds in the RPC's words, the value in `settings.yml`."""
+    from fastapi.testclient import TestClient
+
+    from sessionorc import settings as settings_mod
+    from sessionorc.client import call_sync
+    from shiftlead.ui.app import create_app
+
+    with TestClient(create_app()) as c:
+        page = c.get("/settings").text
+        both = page.split('class="setpair"')[1]
+        assert both.index('id="setsettle"') < both.index('id="setkeep"')  # beside settle, in one row
+        pair = both.split('id="setkeep"')[1].split("</form>")[0]  # the keep card alone
+        # no min or max on the field: the browser would refuse in its own words, the card shows the RPC's
+        assert 'name="unattended_keep" inputmode="numeric" value=""' in pair and "max=" not in pair
+        assert "the built-in: 30 minutes" in pair and 'data-info="set-keep"' in pair
+        assert "A clean end is forgotten at once. Your own sessions keep a day after their close." in pair
+        assert c.post("/api/settings/keep", json={"unattended_keep": "90"}).json()["ok"]
+        assert call_sync("settings")["unattended_keep"] == 90 and settings_mod.load()["unattended_keep"] == 90
+        assert 'value="90"' in c.get("/settings").text.split('id="setkeep"')[1].split("</form>")[0]
+        for wrong in ("4", "1441", "1.5", "soon"):
+            bad = c.post("/api/settings/keep", json={"unattended_keep": wrong})
+            assert bad.status_code == 400 and "from 5 to 1440 minutes" in bad.json()["detail"], wrong
+        assert settings_mod.load()["unattended_keep"] == 90  # a refusal writes nothing
+        assert c.post("/api/settings/keep", json={"unattended_keep": ""}).json()["ok"]  # empty: the built-in
+        assert call_sync("settings")["unattended_keep"] == 30
+        assert 'value=""' in c.get("/settings").text.split('id="setkeep"')[1].split("</form>")[0]
+
+
 @pytest.mark.unit
 def test_shiftleads_own_file_settles_a_design_first_entry_ten_minutes_and_a_bad_settle_is_refused(tmp_path):
     from pathlib import Path
@@ -151,3 +181,15 @@ def test_shiftleads_own_file_settles_a_design_first_entry_ten_minutes_and_a_bad_
     (tmp_path / ".shiftlead.yml").write_text("settle: {design-first: soon}\n")
     with pytest.raises(ValueError, match="`settle`: a settle duration is like 5m"):
         repoconfig.load(tmp_path)
+
+
+async def test_the_settings_answer_names_each_switched_teams_host(agent):
+    """TD-2584 (§4.9d): beside `switched_teams` the answer gives each switched team's `host` as its setting holds it,
+    "" where it names none, so a page's press refuses a team on another host; a team that is not switched has none."""
+    await park_ticks(agent)
+    settings_mod.settings_file().write_text(
+        "cut_over: 2026-11-28\nteams:\n  sam-grind: {repo: samscrape, host: laptop}\n  gd: {repo: g}\n"
+        "  plain: {until: '2026-12-01T00:00:00Z'}\n"
+    )
+    got = await agent.rpc_settings()
+    assert got["switched_hosts"] == {"sam-grind": "laptop", "gd": ""}

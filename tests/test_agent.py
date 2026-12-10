@@ -1414,40 +1414,73 @@ async def test_doing_is_one_line_the_session_says_about_itself(agent, tmp_path):
 async def test_a_session_past_its_stop_time_is_wrapped_up_then_killed(agent, tmp_path):
     """TD-026 gap 1, design §6: a session started by hand with `--unattended` had no stopper at all.
     At its `run_until` the agent asks it to wrap up — once, in the client's words — and kills it the
-    moment it settles."""
+    moment it settles.
+
+    A shell is `idle` whatever its pane shows, so the tick that kills it keeps the tail it captured that
+    moment, and a kill leaves no pane to read again. On a loaded machine that capture came before the shell
+    drew (TD-2024): `[]` before its prompt, `['bash-5.2$']` before its echo of the words. So the test owns
+    its ticks (the fixture's loop was a tick that could kill too), and waits on the pane itself, for the
+    prompt before the first tick and for the words before the second."""
     async with LocalClient() as person:
+        await park_ticks(agent)
         s = await person.call(
             "create", name="w", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc", "--noprofile"],
             unattended=True, run_until="2026-09-13T06:00:00Z", wrapup_prompt="wrap up and exit",
         )  # fmt: skip
         sid = s["id"]
         assert s["run_until"] == "2026-09-13T06:00:00Z" and s["wrapup_sent_at"] is None
+        pane: list[str] = []
+
+        async def shows(pred) -> bool:
+            pane[:] = await asyncio.to_thread(agent.tmux.capture_tail, sid, 40)
+            return pred(pane)
+
+        assert await wait_for(lambda: shows(lambda rows: any(r.strip() for r in rows))), f"no prompt: {pane}"
         await agent.tick()  # the time is long past, so the first tick asks
         s = await person.call("get", id=sid)
         assert s["wrapup_sent_at"] and s["state"] != "exited", "the ask comes before the kill"
         first_ask = s["wrapup_sent_at"]
+        words = await wait_for(lambda: shows(lambda rows: any("wrap up and exit" in r for r in rows)), timeout=10.0)
+        assert words, f"the wrap-up never reached the pane: {pane}"
         # the shell took the prompt and is back at its own, which is as settled as a shell gets, so
         # the next tick stops it — and it is not asked a second time
         await agent.tick()
         s = await person.call("get", id=sid)
-        assert s["state"] == "exited" and s["wrapup_sent_at"] == first_ask
+        seen = f"state={s['state']} wrapup_sent_at={s['wrapup_sent_at']} tail={s['tail']} pane before={pane}"
+        assert s["state"] == "exited" and s["wrapup_sent_at"] == first_ask, seen
         # the words were the client's, not this package's: they are on the pane the tick captured
-        assert any("wrap up and exit" in line for line in s["tail"]), s["tail"]
+        assert any("wrap up and exit" in line for line in s["tail"]), seen
         await person.call("remove", id=sid)
 
 
-async def test_a_session_stopped_on_a_dialog_is_not_typed_at(agent, tmp_path):
-    """A worker sitting on a permission prompt at its stop time cannot wrap up, and typing at it
-    would answer the dialog rather than reach the composer — which is why `send` refuses too (§4.2).
-    Nobody is coming to answer it, so it is stopped instead of asked."""
+@pytest.mark.parametrize(
+    ("kind", "text"), [("permission", "Bash · rm -rf"), ("question", "Which branch should I use?")]
+)
+async def test_a_session_stopped_on_a_dialog_is_not_typed_at(agent, tmp_path, kind, text):
+    """A worker sitting on a permission prompt or a question at its stop time cannot wrap up, and typing at
+    it would answer the dialog rather than reach the composer — which is why `send` refuses too (§4.2).
+    Nobody is coming to answer it, so it is stopped instead of asked (design §6 *Stop time*).
+
+    The session runs an agent (`agentshell`): a record with none is killed by the earlier branch with
+    nothing typed, which would pass this test with the dialog branch gone (TD-2786). The tick loop is
+    parked so the state under test is the one set here, and every `_submit` is counted."""
     async with LocalClient() as person:
+        await park_ticks(agent)
         sid = (await person.call(
-            "create", name="w3", dir=str(tmp_path), adapter="shell", argv=["bash", "--norc", "--noprofile"],
+            "create", name="w3", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc", "--noprofile"],
             unattended=True, run_until="2026-09-13T06:00:00Z", wrapup_prompt="wrap up",
         ))["id"]  # fmt: skip
         rec = agent.sessions[sid]
-        rec.set_state("needs-you", confidence="hook", pending=Pending(kind="permission", text="Bash · rm -rf"))
+        submit, typed = agent._submit, []
+
+        async def counted_submit(sid_, *a, **k):
+            typed.append(sid_)
+            return await submit(sid_, *a, **k)
+
+        agent._submit = counted_submit
+        rec.set_state("needs-you", confidence="hook", pending=Pending(kind=kind, text=text))
         await agent._enforce_stop_times(datetime.now(UTC))
+        assert typed == [], f"nothing is typed at a session on a pending {kind}"
         assert rec.state == "exited" and rec.wrapup_sent_at is None, "stopped without being asked"
         await person.call("remove", id=sid)
 
@@ -1455,16 +1488,38 @@ async def test_a_session_stopped_on_a_dialog_is_not_typed_at(agent, tmp_path):
 async def test_a_session_that_never_settles_is_stopped_when_the_grace_runs_out(agent, tmp_path):
     """The half that matters when nobody is watching: a worker still working when its time is up is
     given `WRAPUP_GRACE` and then stopped anyway. Driven through `_enforce_stop_times` directly, so
-    the state under test is the one being asserted and not whatever the pane happens to say."""
+    the state under test is the one being asserted and not whatever the pane happens to say.
+
+    The pane is an idle shell, so a read of it says `idle`, and `idle` is settled: the tick loop's scrape
+    during the wrap-up's send, on a loaded machine, once stopped the session at the first step. The tick
+    loop is parked (TD-2505), and the agent's reads of the pane pass this record by, so a read forced
+    during the send changes nothing (TD-2506)."""
     async with LocalClient() as person:
+        await park_ticks(agent)
         sid = (await person.call(
             "create", name="w2", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc", "--noprofile"],
             unattended=True, run_until="2026-09-13T06:00:00Z", wrapup_prompt="wrap up",
         ))["id"]  # fmt: skip
         rec = agent.sessions[sid]
+        observe, submit, read = agent._observe, agent._submit, []
+
+        def observe_others(s, *a, **k):
+            if s is not rec:
+                observe(s, *a, **k)
+
+        async def submit_and_read(*a, **k):
+            got = await submit(*a, **k)
+            panes = await asyncio.to_thread(agent.tmux.main_panes, naming.PREFIX)
+            tails = await asyncio.to_thread(lambda: {p: agent.tmux.capture_tail(p, 40) for p in panes})
+            agent._reconcile(panes, tails, datetime.now(UTC))  # the read a tick makes, forced in the await
+            read.append(sid in panes)
+            return got
+
+        agent._observe, agent._submit = observe_others, submit_and_read
         now = datetime.now(UTC)
         rec.set_state("working", confidence="scraped")
         await agent._enforce_stop_times(now)
+        assert read == [True], "the pane was read during the wrap-up's send"
         assert rec.wrapup_sent_at and rec.state == "working", "asked, not stopped"
         rec.set_state("working", confidence="scraped")
         await agent._enforce_stop_times(now + WRAPUP_GRACE / 2)
@@ -2219,8 +2274,9 @@ async def test_a_view_past_the_line_limit_is_dropped_from_the_stream_not_the_str
         big = await c.call("create", name="wide", dir=str(tmp_path), adapter="shell")
         await c.call("progress", id=big["id"], ref="TD-1", status="claimed", why="x" * 4_000)
         small = await c.call("create", name="thin", dir=str(tmp_path), adapter="shell")
-        # between the two: the thin card is ~3 KB since the view carries the reap's fields (TD-979), the wide ~7 KB
-        monkeypatch.setattr(link, "FRAME_LIMIT", 4_096)
+        # between the two: the thin card is ~4 KB since the view carries the reap's fields (TD-979) and `git_end`
+        # (TD-3025), the wide ~7 KB
+        monkeypatch.setattr(link, "FRAME_LIMIT", 5_120)
         await sub.call("subscribe")
         seen = set()
         while small["id"] not in seen:

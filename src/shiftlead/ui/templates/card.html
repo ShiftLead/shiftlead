@@ -7,7 +7,7 @@
    (§4.5a Sessions **keys**: the ring, TD-124) — apart from the amber *needs you* ring #}
 <div class="card sc s-{{ s.state_class }}{% if s.state == 'unreachable' %} off{% endif %}{% if s.compact %} compact{% endif %}{% if s.taken_over %} tko{% endif %}" id="card-{{ s.id }}" tabindex="0"
      data-id="{{ s.id }}" data-rank="{{ s.rank }}" data-state="{{ s.state }}" data-name="{{ s.name }}"
-     data-kind="{{ s.kind }}" data-deadline="{{ s.deadline }}" data-team="{{ s.team or '' }}" data-pill="{{ s.pill_word }}"{% if s.unseen %} data-unseen="1"{% endif %}{% if not s.unattended %} data-mine="1"{% endif %}>
+     data-kind="{{ s.kind }}" data-deadline="{{ s.deadline }}" data-team="{{ s.team or '' }}" data-pill="{{ s.pill_word }}"{% if s.unseen %} data-unseen="1"{% endif %}{% if not s.unattended %} data-mine="1"{% endif %}{% if s.down_host %} data-down-host="{{ s.host }}" data-down-since="{{ s.down_host.since }}" data-down-why="{{ s.down_host.why }}"{% if s.down_host.live %} data-down-live="1"{% endif %}{% if s.down_host.volatile %} data-down-volatile="1"{% endif %}{% endif %}>
   {# §4.5 *A taken-over member is marked* (TD-1568): the hover's parts, joined in the page and kept on its clock #}
   {% set taken_attrs %} title="{{ s.taken_hover }}" data-taken-at="{{ s.taken_at }}" data-taken-lead="{{ s.taken_lead }}" data-taken-tail="{{ s.taken_tail }}"{% endset %}
   <div class="sbar"></div>
@@ -134,6 +134,10 @@
       {# Deny's optional reason (§4.5a, TD-117): one line the session reads with the refusal #}
       <input class="denywhy" type="text" maxlength="200" data-id="{{ s.id }}" placeholder="why? (optional)" aria-label="reason for Deny, optional: the session reads it">
       {% if s.taken_over and needs %}{{ hand_back }}{% endif %}
+    {% elif next_act == 'switch' %}
+      {# §4.5a **Switch profile…** / **Wait** (§4.3 *The limit dialog*, TD-2841): a `limited` record's two — the
+         dialog of profiles, then the kill and the resume under the pick; Wait the limited row's snooze until the reset #}
+      {% from "limited_acts.html" import limited_acts %}{{ limited_acts(s.id, s.name, s.switch_hold, s.wait_until, 'next') }}
     {% elif next_act == 'forget' %}
       <button class="btn sm next" data-act="remove" data-verb="forgetting…" data-id="{{ s.id }}" title="{{ help_title('forget') }}">Forget</button>
     {% elif next_act == 'message' %}

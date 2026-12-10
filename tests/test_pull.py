@@ -134,10 +134,11 @@ def test_a_dirty_file_elsewhere_stops_nothing(repo):
 def test_auto_stash_in_the_persons_config_is_never_used(repo):
     root, other = repo
     _git(root, "config", "merge.autoStash", "true")
-    _behind(other, "b")
-    (root / "b").write_text("mine")  # untracked, and the merge would write it
+    _commit(other, "a", "theirs")  # the incoming commit changes a tracked file...
+    _git(other, "push", "-q", "origin", "main")
+    (root / "a").write_text("mine")  # ...the person has changed too: an autostash would take it (TD-2802)
     r, _ = promote.pull(root, True, None, NOW)
-    assert r["outcome"] == "refused" and (root / "b").read_text() == "mine"
+    assert r["outcome"] == "refused" and (root / "a").read_text() == "mine"
     assert not _git(root, "stash", "list")
 
 

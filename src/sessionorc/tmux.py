@@ -23,9 +23,10 @@ HISTORY_LIMIT = 50000
 GRID_DEFAULT = (120, 40)
 _FMT = (
     "#{session_name}\t#{session_created}\t#{pane_current_command}\t#{pane_pid}\t#{pane_dead}\t#{pane_dead_status}"
-    "\t#{window_index}\t#{pane_index}\t#{pane_tty}\t#{pane_title}"
+    "\t#{window_index}\t#{pane_index}\t#{pane_tty}\t#{pane_id}\t#{pane_pipe}\t#{window_activity}"
+    "\t#{pane_dead_signal}\t#{pane_dead_time}\t#{pane_title}"
 )
-_FIELDS = 10  # fields in `_FMT`; the title is last, so a tab inside it cannot shift the ones before
+_FIELDS = 15  # fields in `_FMT`; the title is last, so a tab inside it cannot shift the ones before
 ARG_LIMIT = 120_000  # bytes in one argument: under the kernel's 128 KB (MAX_ARG_STRLEN), with room to spare
 LONG_COMMAND = 8192  # bytes of argv past which `new_session` launches through a script (tmux's limit is ~16 KB)
 MIN_VERSION = (3, 2)  # `new-session -e` and `paste-buffer -p`
@@ -62,6 +63,11 @@ class DuplicateSession(TmuxError):
     pass
 
 
+class ServerRefused(TmuxError):
+    """No server is started outside the installed home's tmux unit, and none outside it is used (design §4.1,
+    TD-2514): the message says which, and what starts the unit."""
+
+
 @dataclass
 class PaneInfo:
     session: str
@@ -79,6 +85,17 @@ class PaneInfo:
     # The pane's pty (`#{pane_tty}`): the controlling terminal of what runs in it, the third signal of
     # design §4.8a's classification. Read with the pane list, like the title.
     tty: str = ""
+    # The pane's tmux id (`#{pane_id}`, `%n`), never given to another pane while the server lives; whether it pipes
+    # (`#{pane_pipe}`, kept as it was when a pane died); and its window's last output (`#{window_activity}`, epoch
+    # seconds): what an adopted session's run log is made from (design §4.1, TD-2855).
+    pane_id: str = ""
+    piped: bool = False
+    activity: int = 0
+    # The signal that ended a dead pane's process (`#{pane_dead_signal}`) and when it died (`#{pane_dead_time}`,
+    # epoch seconds): None unless the pane is dead and tmux printed digits, as tmux 3.2 prints neither (design
+    # §4.2 *A session the machine ended*, TD-2818).
+    dead_signal: int | None = None
+    dead_time: int | None = None
 
 
 class Tmux:
@@ -107,16 +124,17 @@ class Tmux:
         m = re.search(r"(\d+)\.(\d+)", out)
         return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
-    def ensure_server(self) -> None:
-        """Start the server if needed and keep it alive with no sessions (design §4.1, §4.6)."""
+    def ensure_server(self, *, start: bool = True) -> None:
+        """Start the server if needed and keep it alive with no sessions (design §4.1, §4.6). With `start` off the
+        server must already run — the installed home's, under its unit (TD-2514) — and only its options are set:
+        `set-option` against no server fails and makes none."""
         v = self.version()
         if v < MIN_VERSION:
             raise TmuxError(f"tmux {v[0]}.{v[1]} is too old; need {MIN_VERSION[0]}.{MIN_VERSION[1]}+")
         # One client invocation: a freshly started server with no sessions would exit before a
         # second command could turn exit-empty off. `;` chains commands inside tmux.
         self.run(
-            "start-server",
-            ";",
+            *(("start-server", ";") if start else ()),
             "set-option",
             "-s",
             "exit-empty",
@@ -144,8 +162,13 @@ class Tmux:
         env: dict[str, str],
         logfile: Path | None = None,
         grid: tuple[int, int] = GRID_DEFAULT,
+        *,
+        no_start: bool = False,
     ) -> None:
-        """Create a detached session. `remain-on-exit` and the run-log `pipe-pane` are chained into
+        """Create a detached session. With `no_start` the call runs under `tmux -N` and starts no server where none
+        answers (the installed home's unit's alone, design §4.1, TD-2514): `ServerRefused` then.
+
+        `remain-on-exit` and the run-log `pipe-pane` are chained into
         the same tmux invocation: a command that exits at once still leaves a dead pane (exit status
         readable) and the log has its first byte (design §9 invariant 3) — a second invocation
         would find the pane already gone.
@@ -184,7 +207,7 @@ class Tmux:
             logfile.parent.mkdir(parents=True, exist_ok=True)
             args += [";", "pipe-pane", "-t", f"={name}:", f"cat >> '{logfile}'"]
         try:
-            cp = self.run(*args, check=False)
+            cp = self.run(*(("-N",) if no_start else ()), *args, check=False)
         except subprocess.TimeoutExpired as e:
             # a chain that timed out may have made its session: one `-P` printed before the timeout is this call's
             # and is killed, and with no id printed nothing is, since a session of that name may be another's (TD-2153)
@@ -195,6 +218,8 @@ class Tmux:
             err = cp.stderr.strip() or cp.stdout.strip()
             if "duplicate session" in err:
                 raise DuplicateSession(err)
+            if no_start and ("no server running" in err or "error connecting" in err):
+                raise ServerRefused(f"tmux new-session {name}: {err}")  # nothing made: no server, and none started
             self._kill_made(cp.stdout)
             raise TmuxError(f"tmux new-session {name}: {err}")
 
@@ -239,31 +264,23 @@ class Tmux:
 
     def list_panes(self, prefix: str = "ao-") -> list[PaneInfo]:
         cp = self.run("list-panes", "-a", "-F", _FMT, check=False)
-        out: list[PaneInfo] = []
         if cp.returncode != 0:
-            return out  # no server
-        for line in cp.stdout.splitlines():
-            # The title is the last field and may itself hold a tab, so the split is bounded: the
-            # fields before it keep their places and whatever is left is the title.
-            parts = line.split("\t", _FIELDS - 1)
-            if len(parts) != _FIELDS or not parts[0].startswith(prefix):
-                continue
-            name, created, cmd, pid, dead, dead_status, win, pane, tty, title = parts
-            out.append(
-                PaneInfo(
-                    session=name,
-                    created=int(created or 0),
-                    current_command=cmd,
-                    pane_pid=int(pid or 0),
-                    dead=dead == "1",
-                    dead_status=int(dead_status) if dead == "1" and dead_status.lstrip("-").isdigit() else None,
-                    window=int(win or 0),
-                    pane=int(pane or 0),
-                    title=title,
-                    tty=tty,
-                )
-            )
-        return out
+            return []  # no server
+        return _parse_panes(cp.stdout, prefix)
+
+    def every_pane(self) -> list[PaneInfo] | None:
+        """Every pane of every session, of any name, in any window or split (design §4.1 *What a session started
+        ends with its pane*, TD-2932), or None where tmux cannot say. A server with no session left is `[]`: tmux
+        3.5a's `list-panes -a` exits 1 there (*no current target*), so on a non-zero exit `list-sessions` is asked,
+        and only its exit 0 with no line printed reads as empty; no server, a session listed, or a second failure is
+        None, never an empty list (`list_panes`' `[]` on any failure would end a live pane's tree)."""
+        cp = self.run("list-panes", "-a", "-F", _FMT, check=False)
+        if cp.returncode == 0:
+            return _parse_panes(cp.stdout, "")
+        ls = self.run("list-sessions", "-F", "#{session_name}", check=False)
+        if ls.returncode == 0 and not ls.stdout.strip():
+            return []
+        return None
 
     def status_off(self, prefix: str = "ao-") -> list[str]:
         """Turn tmux's status bar off on every session named `prefix…` that has it on, and return their
@@ -345,6 +362,27 @@ class Tmux:
         logfile.parent.mkdir(parents=True, exist_ok=True)
         self.run("pipe-pane", "-t", f"={name}:", f"cat >> '{logfile}'")
 
+    # By the pane's tmux id (`%n`), never the session's name or the pane's indices: an id is never another pane's
+    # while the server lives, so a session removed and made again, or indices that shift, while an adoption's log
+    # attempt runs leave it failing, never reaching another pane (design §4.1, TD-2855).
+
+    def capture_scrollback(self, pane_id: str) -> bytes:
+        """What tmux still holds of a pane, its attributes kept (`capture-pane -p -e -S -`), as bytes."""
+        cp = subprocess.run(
+            self._argv("capture-pane", "-p", "-e", "-S", "-", "-t", pane_id), capture_output=True, timeout=15
+        )
+        if cp.returncode != 0:
+            raise TmuxError(f"tmux capture-pane -t {pane_id}: {cp.stderr.decode(errors='replace').strip()}")
+        return cp.stdout
+
+    def pipe_pane_id(self, pane_id: str, logfile: Path) -> None:
+        """Pipe a pane to `logfile`; tmux closes a pipe it had first, and refuses a dead pane."""
+        self.run("pipe-pane", "-t", pane_id, f"cat >> '{logfile}'")
+
+    def unpipe_pane_id(self, pane_id: str) -> None:
+        """Close a pane's pipe (`pipe-pane` with no command); tmux refuses a dead pane."""
+        self.run("pipe-pane", "-t", pane_id)
+
     def capture_tail(self, name: str, lines: int = 8, raw: bool = False, *, tools: bool = False) -> list[str]:
         """The pane's last `lines` rows. `raw` keeps the SGR attributes (`-e`), for readers that
         must tell painted text from dim placeholder text (an adapter's `composer`, TD-027).
@@ -404,3 +442,34 @@ class Tmux:
         self.leave_copy_mode(name)
         self.paste(name, text)
         self.send_enter(name)
+
+
+def _parse_panes(text: str, prefix: str) -> list[PaneInfo]:
+    out: list[PaneInfo] = []
+    for line in text.splitlines():
+        # The title is the last field and may itself hold a tab, so the split is bounded: the
+        # fields before it keep their places and whatever is left is the title.
+        parts = line.split("\t", _FIELDS - 1)
+        if len(parts) != _FIELDS or not parts[0].startswith(prefix):
+            continue
+        name, created, cmd, pid, dead, dead_status, win, pane, tty, pane_id, piped, activity, sig, died, title = parts
+        out.append(
+            PaneInfo(
+                session=name,
+                created=int(created or 0),
+                current_command=cmd,
+                pane_pid=int(pid or 0),
+                dead=dead == "1",
+                dead_status=int(dead_status) if dead == "1" and dead_status.lstrip("-").isdigit() else None,
+                window=int(win or 0),
+                pane=int(pane or 0),
+                title=title,
+                tty=tty,
+                pane_id=pane_id,
+                piped=piped == "1",
+                activity=int(activity or 0),
+                dead_signal=int(sig) if dead == "1" and sig.isdigit() else None,
+                dead_time=int(died) if dead == "1" and died.isdigit() else None,
+            )
+        )
+    return out

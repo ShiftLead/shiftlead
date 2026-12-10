@@ -347,7 +347,7 @@ def test_a_stopped_teams_card_reads_wound_down_where_it_would_have_read_stopped(
     head = html[html.index('<section class="tgroup" data-team="ao-grind"') :]
     assert 'data-live="0"' in head[:200]  # what the fold and the quieter card key on
     head, grid = head.split('<div class="grid">', 1)
-    assert 'data-fold="ao-grind" data-n="2"' in head and "2 sessions" in head
+    assert 'data-fold="ao-grind" data-n="2" data-live="0" data-ended="2"' in head and "▸ 2 ended</button>" in head
     assert 'data-team-act="start"' in head and 'data-team-act="stop' not in head
     assert "declared it was out of work" in head  # the hover says why the word is different
     assert "orc-ao" in grid  # the dead cards are the team's
@@ -373,7 +373,8 @@ def test_a_concluded_team_is_drawn_like_a_stopped_one_with_start_alone(world, cl
     assert 'data-live="2"' in sec[:200]  # what the fold's default keys on: still live, so open
     head = sec[: sec.index('<div class="grid">')]
     assert "concluded" in head and "ago · restart wanted" in head and ">stopped<" not in head
-    assert 'data-fold="ao-grind" data-n="2" aria-expanded="true"' in head and "▾ 2 sessions" in head
+    assert 'data-fold="ao-grind" data-n="2" data-live="2" data-ended="0" aria-expanded="true"' in head
+    assert "▾ 2 live</button>" in head
     assert "teammail" not in head  # nothing unread
     assert 'data-team-act="start"' in head and 'data-team-act="stop' not in head
     assert "It first closes grind-1, orc-ao" in head  # the confirm names what the Start closes
@@ -430,7 +431,8 @@ def test_a_live_teams_card_carries_stop_and_stop_now_and_its_fold(world, client)
     assert ">Wind down</button>" in head and ">Stop</button>" not in head  # the label says how it differs from Stop now
     assert 'data-team-act="stopnow" data-team="ao-grind" title' in head
     assert 'data-team-act="start"' not in head
-    assert 'data-fold="ao-grind" data-n="1" aria-expanded="true"' in head and "▾ 1 session<" in head
+    assert 'data-fold="ao-grind" data-n="1" data-live="1" data-ended="0" aria-expanded="true"' in head
+    assert "▾ 1 live<" in head
     # A badge with no definition has nothing `ao team start|stop` could read: no control at all.
     adhoc = html[html.index('<section class="tgroup" data-team="adhoc"') :]
     adhoc = adhoc[: adhoc.index('<div class="grid">')]
@@ -745,6 +747,7 @@ def test_the_terminal_of_another_hosts_session_is_refused_by_name(world, client)
     with client.websocket_connect("/term/ao-w@laptop") as ws:
         got = ws.receive_bytes()
     assert b"runs on laptop: no terminal reaches it from here" in got
+    assert got.endswith(b"over the link, which nothing tracks yet).\r\n") and b"TD-057" not in got
 
 
 def test_a_container_nodes_session_is_reached_by_docker_exec_and_vs_code_attaches_to_it(world, client, monkeypatch):
@@ -1056,7 +1059,7 @@ def test_a_teams_header_reads_its_flow_and_strip_and_why_it_cannot_follow_it(wor
     tmp_path, fleet = world
     _flow_org(tmp_path, ["build-review"])
     head = _head(client.get("/").text)
-    # the **flow chip** (TD-418): the strip its tooltip, its press the team's Settings card
+    # the **flow chip** (TD-418): the strip its tooltip, its press the team's page
     assert (
         '<a class="badge flowchip" href="/teams/ao-grind" '
         'title="build → review → you, through ao-shiftlead-tl-ao' in head
@@ -1144,7 +1147,7 @@ def test_the_header_is_one_row_and_the_definition_is_on_its_i_panel(world, clien
     """§4.5a *team groups*, ***i*** mark, *team card: Flow pick* (TD-418, built by TD-428 slice 3): the
     header is one row — the flow chip, ✉ n folded or not, the session count once (on the fold), the
     counts by state for the fold alone — and no **Flow** pick, which moved to Settings (each team's
-    card there is `#team-<team>`, the chip's target); Members…, Open file, *Flow on Settings →* and
+    card there is `#team-<team>`); Members…, Open file, *Flow on Settings →* and
     *not concluded:* are on the panel's **Definition** line, on a live and a stopped team alike."""
     tmp_path, fleet = world
     _flow_org(tmp_path, ["build-review", "build", "td"])
@@ -1162,7 +1165,8 @@ def test_the_header_is_one_row_and_the_definition_is_on_its_i_panel(world, clien
         row, panel = row_and_panel()
         assert ">flow: build-review</a>" in row and "data-flow-pick" not in row and "<select" not in row
         assert "✉ 3" in row and "foldmail" not in row  # every header, folded or not
-        assert "· 1 session" not in row and row.count(" 1 session</button>") == 1  # the fold's count alone
+        word = "live" if live else "ended"  # the fold's count alone, live and ended apart (TD-3042)
+        assert "· 1 live" not in row and "· 1 ended" not in row and row.count(f" 1 {word}</button>") == 1
         assert "foldonly" in row and "unfoldonly" not in row  # the counts by state: the fold's
         assert "data-members" not in row and ">Members…<" not in row
         assert "Open file" not in row and "not concluded:" not in row
@@ -1447,6 +1451,39 @@ def test_the_switched_team_page_draws_from_team_show_and_a_press_is_team_set(wor
     assert sent == {"team": "solo", "at_once": {"gone": None}, "version": "v1"}
 
 
+def test_a_second_switched_team_undeclared_in_its_ledger_draws_start_disabled(world, client, monkeypatch):
+    """§4.9d *New team* (TD-2670): a repo's second switched team its ledger's `Fields:` line does not declare is marked
+    undeclared, and its Start is drawn disabled beside the mark (the home refuses the press too); declared, not."""
+    _tmp_path, fleet = world
+    plain = fleet.handle
+    declared = ["solo"]
+
+    def handle(method, params):
+        if method == "settings":
+            teams = {"solo": "shiftlead", "duo": "shiftlead"}
+            return {"teams": {}, "labels": {}, "switched_teams": teams, "cut_over": "2026-11-29"}
+        if method == "team_show":
+            return _switched_show(team=params["team"], head={"word": "stopped", "by": "person"})
+        if method == "tools":
+            return _switched_tools()
+        if method == "repos":
+            return {"/x/shiftlead": {"name": "shiftlead", "ledger": {"declared_teams": list(declared)}}}
+        if method in ("flows", "team_switch_preview"):
+            return {"flows": []}
+        return plain(method, params)
+
+    monkeypatch.setattr(fleet, "handle", handle)
+    page = client.get("/teams/duo").text
+    head = page.split('id="teamhead"')[1].split("</div>")[0]
+    assert 'data-team-act="start"' not in head and "disabled" in head and ">Start</button>" in head
+    assert "so its Start is refused" in page
+    assert "<code>Team = solo | duo</code>" in page, "the switched teams alone, as Start's refusal counts them"
+    declared.append("duo")
+    page = client.get("/teams/duo").text
+    head = page.split('id="teamhead"')[1].split("</div>")[0]
+    assert 'data-team-act="start" data-team="duo"' in head and 'id="teamundeclared"' not in page
+
+
 def test_beside_the_path_draws_each_audits_next_clock(world, client, monkeypatch):
     """§4.9d *The page*: the flow's audits each with its clock and when it next comes round (TD-2053)."""
     _tmp_path, fleet = world
@@ -1467,8 +1504,10 @@ def test_beside_the_path_draws_each_audits_next_clock(world, client, monkeypatch
 
     monkeypatch.setattr(fleet, "handle", handle)
     page = client.get("/teams/solo").text
-    assert 'every 10 merged-pull-requests · <span class="auditnext">4 to go</span> ·' in page
-    assert "every 6 hours · " in page and page.count('class="auditnext"') == 1  # none read: no next clock drawn
+    # a row each in the route map's card (§4.5 screen 16): name | clock and next | model on login
+    assert '<span class="note">every 10 merged-pull-requests · <span class="auditnext">4 to go</span></span>' in page
+    assert '<span class="note">every 6 hours</span>' in page
+    assert page.count('class="auditnext"') == 1  # none read: no next clock drawn
 
 
 def test_the_flow_pick_disables_a_flow_the_team_cannot_run_and_keeps_one_no_longer_offered():

@@ -11,7 +11,12 @@ A job's record enters its team's flow at `work-pushed`, as a record of the stage
 then on, while it stands at one of its flow's review stages, that stage reads its pull request with a fresh session of
 its own (§4.9d *Its pull request is reviewed and merged by the team's flow*): `choose` offers it (case `review`), and
 offers it again once where its holder was lost or went silent (cases `review-lost`, `review-silent`, `review-stopped`),
-the second loss going to the person as a job session's does. A review stage's session is no job session of the seat,
+the second loss going to the person as a job session's does. A holder whose start never took (`Holder.never_took`)
+is offered again once a stage spending no offer (case `never-took`, or `review-never-took`), lost, silent or stuck,
+as an entry's is (§4.9c act 4, TD-2910): `offered` writes a `lost` row of that case on the record's `history`, and
+`never_took_spent` reads it from the record's `entered_at`. A holder the machine ended (`Holder.killed`) is offered
+again the same way, once a stage, its case `killed` or `review-killed` (§4.9c act 4 *A kill counts no offer, once a
+stage*, TD-2819), read by `killed_spent`. A review stage's session is no job session of the seat,
 so the seat's one job session at a time never holds it back. `JobReading.at_job_stage` says which stage the record is
 at; a record at a stage that is neither the job's nor a review stage reads as its stage gone.
 """
@@ -25,13 +30,14 @@ from typing import Any, Literal, NamedTuple
 
 from sessionorc import workorders
 from shiftlead import stage_work
-from shiftlead.stage_acts import SECOND_LOSS, Holder
+from shiftlead.stage_acts import KILLED, NEVER_TOOK, SECOND_LOSS, Holder, free_spent
 from shiftlead.stagerecord import JOB_KEY
 
 SEATS = ("board-answers", "unheld-pull-requests")
 
 JobActName = Literal["reconcile", "offer", "offer-again"]
-PR_KINDS = ("red", "filing", "sync", "lift", "sweep", "record")  # the orders a pull request's job is (§4.9c)
+PR_KINDS = ("red", "filing", "sync", "lift", "sweep", "record", "fix")  # the orders a pull request's job is (§4.9c)
+FIX = "fix"  # an audit's fix pull request's job, written at the run's end, never by the trigger (TD-3039)
 
 
 class PrObject(NamedTuple):
@@ -148,6 +154,19 @@ def _reconcile(record: Mapping[str, Any], s: JobReading) -> str | None:
     return None
 
 
+def never_took_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the job's current stage has had its uncounted start that never took already: a `lost` row of case
+    `never-took` or `review-never-took` at or after the record's `entered_at` (§4.9c act 4, TD-2910)."""
+    return free_spent(record, (NEVER_TOOK, f"review-{NEVER_TOOK}"))
+
+
+def killed_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the job's current stage has had its uncounted kill already: a `lost` row of case `killed` or
+    `review-killed` at or after the record's `entered_at` (§4.9c act 4 *A kill counts no offer, once a stage*,
+    TD-2819)."""
+    return free_spent(record, (KILLED, f"review-{KILLED}"))
+
+
 def _offer_again(record: Mapping[str, Any], holder: Holder, s: JobReading) -> JobAct | None:
     if not s.may_start:
         return None
@@ -156,11 +175,17 @@ def _offer_again(record: Mapping[str, Any], holder: Holder, s: JobReading) -> Jo
     busy = s.seat_busy and not review
     if holder.ended_by_stop:
         return JobAct("offer-again", f"{pre}stopped", counted=False) if not busy else None
+    if holder.killed and holder.lost and not killed_spent(record):  # the machine ended it: no offer, once a stage
+        return JobAct("offer-again", f"{pre}{KILLED}", counted=False) if not busy else None
+    if holder.never_took and not never_took_spent(record):  # a start that never took spends no offer, once a stage
+        return JobAct("offer-again", f"{pre}{NEVER_TOOK}", counted=False) if not busy else None
     if int(record.get("offers") or 0) >= SECOND_LOSS:
         return JobAct("offer-again", "to-person")
     if busy:
         return None  # another job session of the seat is live: this one waits, its lost holder named until then
-    return JobAct("offer-again", f"{pre}lost" if holder.lost else f"{pre}silent")
+    if holder.lost or holder.silent:
+        return JobAct("offer-again", f"{pre}lost" if holder.lost else f"{pre}silent")
+    return JobAct("offer-again", f"{pre}{NEVER_TOOK}")  # stuck a second time in the stage: counted as any loss
 
 
 def choose(record: Mapping[str, Any] | None, s: JobReading) -> JobAct | None:
@@ -175,7 +200,7 @@ def choose(record: Mapping[str, Any] | None, s: JobReading) -> JobAct | None:
         return None  # on the person, or on the home's merge
     if record.get("holder"):
         h = s.holder
-        if h is not None and (h.lost or h.silent or h.ended_by_stop):
+        if h is not None and (h.lost or h.silent or h.ended_by_stop or h.stuck):
             return _offer_again(record, h, s)
         return None
     if not s.at_job_stage:  # at a review stage, a cleared wait among them: that stage's fresh session reads it
@@ -219,7 +244,9 @@ def board_objects(orders: Iterable[Mapping[str, Any]], entries: Mapping[str, Map
     orders (`teamrun.work_orders`, each a decided board line), the key of each that asks for a job, mapped to the day
     it was decided. A line that is the covering item of an entry — its Context names that one entry and its
     `decision (…)` gate — whose open stage record (`entries`, by id) waits on the person, or is about to (its question
-    recorded and not yet landed), is the home's to apply and asks for no job."""
+    recorded and not yet landed), is the home's to apply and asks for no job; but one whose record waits on a decision
+    it adopted is this job's, since the home applies only that gate's lifts (§4.9c *A decision already standing is
+    adopted, never asked over*, TD-3029)."""
     out: dict[str, str] = {}
     for o in orders:
         oid = str(o.get("id") or "")
@@ -230,7 +257,8 @@ def board_objects(orders: Iterable[Mapping[str, Any]], entries: Mapping[str, Map
             continue
         tid = workorders.design_of(dict(o))
         r = entries.get(tid) if tid else None
-        if r is not None and _open(r) and (r.get("waits") == "person" or r.get("intent")):
+        adopted = bool(((r or {}).get("asked") or {}).get("adopted"))
+        if r is not None and _open(r) and (r.get("intent") or (r.get("waits") == "person" and not adopted)):
             continue
         out[key] = str((o.get("decided") or {}).get("date") or "")
     return out
@@ -264,6 +292,7 @@ def pr_objects(
     jobs: Mapping[str, Mapping[str, Any]],
     *,
     work: Collection[int] = (),
+    fixing: Collection[int] = (),
 ) -> dict[str, PrObject]:
     """The trigger of the seat for pull requests nobody holds (design §4.9c *Two of the five are not seats today*): of
     a repo reading's pull request orders (`teamrun.pr_orders`, each unheld and past its bound), the key of each red,
@@ -272,9 +301,15 @@ def pr_objects(
     a sync row with no `fork` read as a fork's), so a stranger's pull request never reaches a session; another
     login's sync and a sync draft are the seat's, and a lift or sweep order is never a fork's or a draft's. A pull
     request an open stage record names (`entries`), or a board answer's open job (`jobs`), is that record's; one in
-    `work` is a pickable entry's (`entries_work`). Each key maps to a `PrObject`, its kind, and a sync's reason."""
+    `work` is a pickable entry's (`entries_work`). A pull request from the fix branch of an audit run that holds its
+    lease (`fixing`), and one an audit's fix job holds (`kind: fix`), are skipped too (§4.9c *An audit may fix the docs
+    itself*, TD-3039). Each key maps to a `PrObject`, its kind, and a sync's reason."""
     named = {str(r.get("pr")) for r in entries.values() if _open(r) and r.get("pr") is not None}
-    named |= {str(r.get("pr")) for r in jobs.values() if _open(r) and r.get("seat") == "board-answers" and r.get("pr")}
+    named |= {
+        str(r.get("pr"))
+        for r in jobs.values()
+        if _open(r) and (r.get("seat") == "board-answers" or r.get("kind") == FIX) and r.get("pr")
+    }
     out: dict[str, PrObject] = {}
     for o in orders:
         num = o.get("pr")
@@ -282,7 +317,7 @@ def pr_objects(
             continue
         if fork_sync(o):
             continue  # a stranger's pull request never reaches a session: the person's Inbox row draws it
-        if str(num) in named or num in work:
+        if str(num) in named or num in work or num in fixing:
             continue
         key = f"pr-{num}"
         if not JOB_KEY.fullmatch(key):
@@ -307,10 +342,17 @@ def _now() -> str:
 
 
 def offered(record: Mapping[str, Any], holder: str, act: JobAct) -> dict[str, Any]:
-    """The record an offer writes: `holder` named, and a counted offer spent."""
+    """The record an offer writes: `holder` named, and a counted offer spent. An offer again whose case is a start that
+    never took, or a kill, writes its `lost` row on the history, from which `never_took_spent` and `killed_spent` read
+    it (TD-2910, TD-2819)."""
     offers = int(record.get("offers") or 0)
     spent = offers + 1 if act.counted else max(offers, 1)
-    return {**record, "holder": holder, "offers": spent}
+    out = {**record, "holder": holder, "offers": spent}
+    if act.name == "offer-again" and act.case.endswith((NEVER_TOOK, KILLED)):
+        stage = record.get("stage")
+        row = {"from": stage, "to": stage, "outcome": "lost", "by": "home", "reason": act.case, "at": _now()}
+        out["history"] = [*(record.get("history") or []), row]
+    return out
 
 
 def to_person(record: Mapping[str, Any], line: str) -> dict[str, Any]:

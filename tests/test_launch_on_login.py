@@ -392,7 +392,7 @@ async def _real_rows(agent, monkeypatch, gate: dict) -> None:
             {"name": "spare", "state": "signed_in", "account": "acct-2"},
         ],
     }
-    monkeypatch.setattr(agent, "rpc_tools", AsyncMock(return_value={"tools": [card]}))
+    monkeypatch.setattr(agent, "_tools_fresh", AsyncMock(return_value={"tools": [card]}))
     monkeypatch.setattr(agent, "rpc_gate", AsyncMock(return_value={"accounts": gate}))
     agent._usage, agent._usage_acct = {}, {}
 

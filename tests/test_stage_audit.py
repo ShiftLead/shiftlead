@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from shiftlead.stage_acts import SILENT_AFTER, Holder
+from shiftlead.stage_acts import NEVER_TOOK_AFTER, SILENT_AFTER, Holder
 from shiftlead.stage_audit import (
     AuditAct,
     AuditReading,
@@ -221,3 +221,84 @@ def test_finished_clears_the_holder_and_keeps_the_clock() -> None:
 )
 def test_next_round_says_when_the_audit_next_comes_round(record, every, merged, want) -> None:
     assert next_round(record, clock(every), merged, NOW) == want
+
+
+# -- a start that never took (§4.9c act 4, TD-2910) -------------------------------------------------------------------
+
+STUCK = Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER)
+FREE = AuditAct("offer-again", "never-took", counted=False)
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        STUCK,
+        Holder(ended=True, never_took=True),
+        Holder(lease_lapsed=True, never_took=True),
+        Holder(idle_for=SILENT_AFTER, never_took=True),
+    ],
+)
+def test_a_run_whose_start_never_took_is_offered_again_spending_no_offer(holder: Holder) -> None:
+    for offers in (1, 2):  # even at the second offer, where a lost run rests
+        r = run(offers=offers)
+        act = choose(r, Clock(6, "hours"), AuditReading(holder=holder, **GO), NOW)
+        assert act == FREE
+        again_ = again(r, "audit-docs-2", act)
+        assert again_["offers"] == offers and again_["never_took"] is True
+
+
+def test_a_second_start_that_never_took_in_the_run_counts_as_any_loss() -> None:
+    marked = again(run(), "audit-docs-2", FREE)
+    every = Clock(6, "hours")
+    assert choose(marked, every, AuditReading(holder=STUCK, **GO), NOW) == AuditAct("offer-again", "never-took")
+    lost = AuditReading(holder=Holder(ended=True, never_took=True), **GO)
+    assert choose(marked, every, lost, NOW) == AuditAct("offer-again", "lost")
+    assert choose({**marked, "offers": 2}, every, AuditReading(holder=STUCK, **GO), NOW) == AuditAct(
+        "rest", "never-took"
+    )
+
+
+def test_a_fresh_run_starts_without_the_mark() -> None:
+    assert "never_took" not in started("audit-docs", "abc123", NOW)
+    marked = again(run(), "audit-docs-2", FREE)
+    assert "never_took" not in again(run(), "audit-docs-2", AuditAct("offer-again", "lost"))
+    assert again(marked, "audit-docs-3", AuditAct("offer-again", "lost"))["never_took"] is True  # the run keeps it
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER - timedelta(seconds=1)),
+        Holder(never_took=True, age=NEVER_TOOK_AFTER),  # not at its composer: working
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, waiting=True),
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, permission=True),
+        Holder(at_composer=True, age=NEVER_TOOK_AFTER),  # it took a turn
+    ],
+)
+def test_a_run_not_stuck_keeps_its_session(holder: Holder) -> None:
+    assert choose(run(), Clock(6, "hours"), AuditReading(holder=holder, **GO), NOW) is None
+    assert choose(run(), Clock(6, "hours"), AuditReading(holder=STUCK), NOW) is None  # only while the team may start
+
+
+# -- a kill counts no offer, once a run (§4.9c act 4, TD-2819) --------------------------------------------------------
+
+KILLED = Holder(ended=True, killed=True)
+FREE_KILL = AuditAct("offer-again", "killed", counted=False)
+
+
+def test_a_run_whose_holder_the_machine_ended_is_offered_again_spending_no_offer() -> None:
+    for offers in (1, 2):  # even at the second offer, where a lost run rests
+        r = run(offers=offers)
+        act = choose(r, Clock(6, "hours"), AuditReading(holder=KILLED, **GO), NOW)
+        assert act == FREE_KILL
+        again_ = again(r, "audit-docs-2", act)
+        assert again_["offers"] == offers and again_["killed"] is True and "never_took" not in again_
+
+
+def test_a_second_kill_in_the_run_counts_and_a_fresh_run_starts_without_the_mark() -> None:
+    marked = again(run(), "audit-docs-2", FREE_KILL)
+    every = Clock(6, "hours")
+    assert choose(marked, every, AuditReading(holder=KILLED, **GO), NOW) == AuditAct("offer-again", "lost")
+    assert choose({**marked, "offers": 2}, every, AuditReading(holder=KILLED, **GO), NOW) == AuditAct("rest", "lost")
+    assert "killed" not in started("audit-docs", "abc123", NOW)
+    assert "killed" not in again(run(), "audit-docs-2", AuditAct("offer-again", "lost"))

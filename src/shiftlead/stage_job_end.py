@@ -20,6 +20,13 @@ review row reads; its rows carry no `run` and no `findings` (§4.9c *What a run 
 review stage sends that outcome, by the same rule: back to the job's stage (a fresh job session, told the review's
 reason), to another review stage or to `merge`, counted as any move; anything else goes to the person.
 
+**An audit's fix pull request** (`kind: fix`, §4.9c *An audit may fix the docs itself*, TD-3039) is a job but for two
+moves, which replace the stages' own destinations (`fix_target`): a `changes-wanted` at any review stage goes to the
+job's own stage, where the seat's job session reworks it, and its `work-pushed` there goes back to the review stage its
+audit's `fixes:` names (`fix_to`); each counted against that outcome's limit at the stage it leaves. The rework's
+`work-pushed` is refused for a file the record's `paths` do not take, unless it is an entry's file the pull request
+adds to the ledger under an id the home handed the job's session since the job began (`fix_files`).
+
 `stage_end.call` routes a job's reference here. A job sent to `merge` is merged by the home (`stage_job_merge`).
 The tick offers a review stage's session on a job (`stage_job.choose`, `stage_job_start.review_launch`).
 """
@@ -27,21 +34,23 @@ The tick offers a review stage's session on a job (`stage_job.choose`, `stage_jo
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sessionorc import workorders
-from shiftlead import flow3, stage_job
+from shiftlead import audit_globs, flow3, stage_audit, stage_job
 from shiftlead.stage_end import (
     CLOSED_UNMERGED,
     NEEDS_NO_REASON,
+    NOT_RECORDED,
     PR_JOB_ALONE,
     PullRequest,
     Refused,
     _check_read,
     _review_body,
     destination,
+    unheld,
 )
 from shiftlead.stage_job_start import job_stage, lane_of
 from shiftlead.stagerecord import StageStore, _now
@@ -116,6 +125,72 @@ def _check_pushed(record: Mapping[str, Any], facts: Any, board: str) -> PullRequ
     return pr
 
 
+def fix_to(doc: Mapping[str, Any], record: Mapping[str, Any]) -> str | None:
+    """The review stage a fix job's `work-pushed` goes back to: its audit's `fixes:` `to` in the team's flow, by key;
+    None where the audit or its `fixes:` is gone from the flow."""
+    lease = str(record.get("audit") or "")
+    team, _, key = lease.removeprefix(stage_audit.LEASE_PREFIX).partition("/")
+    for a in doc.get("audits") or []:
+        if isinstance(a, Mapping) and flow3.key_of(a.get("name")) == key and team:
+            fixes = stage_audit.fixes_of(a)
+            return flow3.key_of(fixes["to"]) if fixes else None
+    return None
+
+
+def fix_target(record: Mapping[str, Any], doc: Mapping[str, Any], here: str, at: str, outcome: str) -> str | None:
+    """Where a fix job's move goes in place of the stage's own destination (§4.9c): `changes-wanted` at a review stage
+    to the job's own stage `here`, `work-pushed` at `here` to `fix_to`; None for any other job and move (the stage's own
+    destination stands), and for a `work-pushed` whose audit no longer gives `fixes:`."""
+    if record.get("kind") != stage_job.FIX:
+        return None
+    if at != here and outcome == "changes-wanted":
+        return here
+    if at == here and outcome == "work-pushed":
+        return fix_to(doc, record)
+    return None
+
+
+ENTRY_FILE = r"(TD-[1-9]\d*)\.md"
+
+
+def job_began(record: Mapping[str, Any]) -> Any:
+    """When a fix job began: its kept `opened_at`; for a record written before it was kept, its first move's time (the
+    first review's, before any rework), else its `entered_at`."""
+    first = (record.get("history") or [{}])[0]
+    return record.get("opened_at") or first.get("at") or record.get("entered_at")
+
+
+def fix_files(
+    record: Mapping[str, Any],
+    pr: PullRequest,
+    facts: Any,
+    caller: str,
+    given: Callable[[], Iterable[Mapping[str, Any]]] | None,
+    ledger_dir: str,
+) -> None:
+    """A fix job's rework's `work-pushed`, beyond a job's facts (§4.9c): every file the pull request changes is one the
+    record's `paths` take, or an entry's file it adds to the ledger directory (not there at its base) whose id the home
+    handed the job's session (`ao td reserve`) since the job began (`job_began`), so an entry an earlier rework filed
+    in the pull request still counts at a later one. Raises `Refused` naming the first other."""
+    from shiftlead.stage_audit_end import filed_in_run  # it imports this module's neighbours, not this one
+
+    paths = [str(g) for g in record.get("paths") or []]
+    entry = re.compile(re.escape(ledger_dir.strip("/")) + "/" + ENTRY_FILE)
+    mine: set[str] | None = None
+    for f in pr.files:
+        if paths and audit_globs.matches(f, paths):
+            continue
+        if m := entry.fullmatch(f):
+            if mine is None:
+                mine = filed_in_run(given() if given is not None else (), caller, job_began(record))
+            if m.group(1) in mine and facts.text_at(f, pr.base) is None:
+                continue
+        raise Refused(
+            f"pull request #{pr.number} changes `{f}`, which no glob of the audit's `fixes:` paths takes and which is "
+            "no new entry's file under an id `ao td reserve` gave you: take it out, and end again"
+        )
+
+
 def _where(doc: Mapping[str, Any], here: str, to: str) -> str:
     """Where a job's move lands: `merge`, a review stage or the job's own stage; anything else is the person's."""
     if to == "merge" or to == here:
@@ -167,13 +242,18 @@ def end_job(
     *,
     board: str = BOARD_DIR,
     review_counts: tuple[int, int] | None = None,
+    leased: bool = False,
+    given: Callable[[], Iterable[Mapping[str, Any]]] | None = None,
+    ledger_dir: str = "docs/ledger",
 ) -> dict[str, Any]:
     """Check a job session's `outcome` and write its move: `{entry, outcome, went, repeat}`, `entry` the job's
     reference, or `Refused` with nothing written. `line(record, reason)` writes the home's plain board line for a job
     sent to the person and returns its id; `board` is the board's directory (`board_dir`). The line is written before
     the record, so a record that then fails to be written leaves a line the retry writes again.
     `review_counts` is a review stage's `(n, m)` (`stage_end.counts`): `n` is posted on its comment, and no row of a
-    job's record carries it."""
+    job's record carries it. `leased`: the caller holds the job's live lease, so an end on a record absent, or open with
+    no holder and waiting on nothing, is refused with *run it again* (§4.9c act 5, `stage_end.end`). `given()` is the
+    home's handed-out ids of the repo and `ledger_dir` its ledger's directory, for a fix job's rework (`fix_files`)."""
     key = key_of_ref(ref)
     if outcome == CLOSED_UNMERGED and not ref.startswith(workorders.PR_PREFIX):
         raise Refused(PR_JOB_ALONE)
@@ -181,7 +261,7 @@ def end_job(
     with store.locked():
         found = store.job(key)
         if found is None:
-            raise Refused(f"{ref} has no job record")
+            raise Refused(NOT_RECORDED if leased else f"{ref} has no job record")
         record = dict(found)
         last = (record.get("history") or [None])[-1]
         if record.get("holder") != caller or record.get("closed_at"):
@@ -189,6 +269,8 @@ def end_job(
                 return {"entry": ref, "outcome": outcome, "went": last.get("to"), "repeat": True}
             if outcome == CLOSED_UNMERGED and record.get("closed_at") and record.get("closed_holder") == caller:
                 return {"entry": ref, "outcome": outcome, "went": CLOSED, "repeat": True, "said": "the job is closed"}
+            if leased and unheld(record):
+                raise Refused(NOT_RECORDED)
             raise Refused("the job is closed" if record.get("closed_at") else "this job is not yours")
         here = job_stage(doc)
         stage = _stage(doc, here)
@@ -212,6 +294,8 @@ def end_job(
         went, why = "person", said
         if outcome == "work-pushed":
             pr = _check_pushed(record, facts, board)
+            if record.get("kind") == stage_job.FIX:
+                fix_files(record, pr, facts, caller, given, ledger_dir)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
         elif outcome in ("ship", "changes-wanted"):
             pr, head = _check_read(record, facts, ship=outcome == "ship")
@@ -221,9 +305,10 @@ def end_job(
             record.setdefault("verdicts", {})[at] = {"head": head, "stage": at, "outcome": outcome}
         if outcome != flow3.OTHER:
             where = destination(stage, outcome)
-            went = _where(doc, here, str(where["to"]))
-            if went == "person" and where["to"] != "person":
-                why = f"the flow sends {outcome} from {at} to {where['to']}, a stage a job never goes to"
+            target = fix_target(record, doc, here, at, outcome) or str(where["to"])  # a fix job's two moves (TD-3039)
+            went = _where(doc, here, target)
+            if went == "person" and target != "person":
+                why = f"the flow sends {outcome} from {at} to {target}, a stage a job never goes to"
             elif went == "person":
                 why = f"the flow sends {outcome} from {at} to the person"
             elif went != "merge":  # a move to merge is no stage's, so never counted, as an entry's is not

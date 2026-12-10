@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.parse
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -25,7 +26,7 @@ import yaml
 from sessionorc import agent_ids as ids_mod
 from sessionorc import board as board_mod
 from sessionorc import client as clientmod
-from sessionorc import hosts, ledgerboard, logins, naming, paths, promote, reports, teamstore, workorders
+from sessionorc import hosts, ledgerboard, logins, naming, paths, promote, reports, roomwait, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
 from sessionorc import notify as notify_mod
@@ -47,6 +48,7 @@ from sessionorc.models import (
     Session,
     context_over,
     context_reading,
+    now_iso,
     permission_entry,
     pr_marks,
     report_line,
@@ -499,7 +501,8 @@ def _attach(args: argparse.Namespace, sid: str, result: Any | None = None) -> in
             return fail(
                 args,
                 f"{sid} runs on {result['host']}: no terminal reaches it from here (a container node's reach "
-                f"comes with its link; a machine node's waits for the terminal over the link, TD-057 *Later*)",
+                "comes with its link; a machine node's waits for the terminal over the link, which nothing "
+                "tracks yet)",
                 1,
             )
         from sessionorc import containers  # as `cmd_host` does: docker's module, loaded only when a node is in play
@@ -855,6 +858,9 @@ def cmd_new(args: argparse.Namespace) -> int:
         print(f"{s['id']} starts with no controller: nobody may act on it (ao control <controller> add {s['name']})")
     if reader and not args.json:
         print(reader)
+    if (over := roomwait.room_words(s.get("room"))) and not args.json:
+        # §4.7, §4.9 *Every other start is never held* (TD-2887): the person's own start goes on, and is told
+        print(f"warning: {over}", file=sys.stderr)
     if s.get("previous_run") and not args.json:
         # the same note the New session form shows before Start (design §4.1, TD-030)
         print(f"replaces the earlier {s['name']} — run log kept: {s['previous_run']}")
@@ -1016,6 +1022,7 @@ def cmd_roles(args: argparse.Namespace) -> int:
                 f"profile: {r.profile or 'default'}",
                 f"controllers: {', '.join(r.controllers or cfg.controllers) or 'nobody'}",
                 f"brief: {r.brief or '-'}",
+                *([f"primer: {r.primer}"] if r.primer else []),  # the tech lead's (design §4.9d, TD-2530)
                 f"label: {r.display}",  # what the page shows for it (design §4.8 *The names*)
             ]
             if r.review:  # who reads its PRs (design §4.9b *The reader*)
@@ -1081,12 +1088,20 @@ def cmd_flow_check(args: argparse.Namespace) -> int:
 
 
 def cmd_stage_end(args: argparse.Namespace) -> int:
-    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]]` (design §4.7, §4.9c, TD-2050,
-    TD-2159): a call to the home, which checks the outcome's fact and a review's counts. A refusal or an unreachable
-    home is exit 1, and the session carries on or tries again."""
+    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]
+    [--fix-pr <n>]` (design §4.7, §4.9c, TD-2050, TD-2159, TD-3038, TD-3039, TD-3040): a call to the home, which checks
+    the outcome's fact, a review's counts, an audit's filing and fix pull requests and its waivers (the file read here
+    and sent whole). A refusal or an unreachable home is exit 1, and the session carries on or tries again."""
     sid = _own_session(args)
     if sid is None:
         return 2
+    waive = None
+    if getattr(args, "waive", None) is not None:
+        try:
+            waive = pathlib.Path(args.waive).read_text(encoding="utf-8")
+        except OSError as e:
+            print(f"error: the waivers' file {args.waive} cannot be read: {e.strerror or e}", file=sys.stderr)
+            return 1
     got = call_sync(
         "stage_end",
         id=sid,
@@ -1094,6 +1109,9 @@ def cmd_stage_end(args: argparse.Namespace) -> int:
         reason=args.reason or "",
         findings=args.findings,
         blocking=args.blocking,
+        **({"filing": args.filing} if getattr(args, "filing", None) is not None else {}),
+        **({"waive": waive} if waive is not None else {}),
+        **({"fix_pr": args.fix_pr} if getattr(args, "fix_pr", None) is not None else {}),
     )
     again = f" ({got.get('said') or 'already taken'})" if got.get("repeat") else ""
     return emit(args, got, lambda: print(f"{got['entry']}: {got['outcome']} → {got['went']}{again}"))
@@ -1159,6 +1177,20 @@ def _cannot_run() -> dict[str, str]:
     return out
 
 
+def _org_switched(org: orgmod.Org) -> list[dict[str, Any]]:
+    """`ao org`'s switched teams (design §4.7, §4.9e): each team `settings.yml` holds a `repo` for that no definition
+    gives the org, with its repo and its host, `settings.yml` its source. After the cut-over these are the org's
+    teams, since no repo's `teams:` block is read; read from the file, so the list needs no host agent."""
+    doc = settings_mod.read() or {}
+    held = doc.get("teams") if isinstance(doc.get("teams"), dict) else {}
+    source = str(settings_mod.settings_file())
+    return [
+        {"name": n, "repo": str(held[n]["repo"]).strip(), "host": (held[n].get("host") or None), "source": source}
+        for n in sorted(str(n) for n in held)
+        if n not in org.teams and teamstore.switched(doc, n)
+    ]
+
+
 def cmd_org(args: argparse.Namespace) -> int:
     """`ao org` and `ao org check` (design §4.7, TD-229 slice 6): the org as the clients aggregate
     it — each team with its source file, its repo, the host it lands on and why, a shadowed or
@@ -1205,7 +1237,7 @@ def cmd_org(args: argparse.Namespace) -> int:
                 print(f"warning: {line}")
             n, w = len(got["lacks"]), len(got["warnings"])
             warned = f", {w} warning{'' if w == 1 else 's'}" if w else ""
-            t = len(org.teams)
+            t = len(org.teams) + len(_org_switched(org))
             print(f"{n} lacking{warned}" if n else f"ok: {t} team{'' if t == 1 else 's'}{warned}")
 
         emit(args, got, verdict)
@@ -1220,16 +1252,24 @@ def cmd_org(args: argparse.Namespace) -> int:
         ),
         "notes": notes,
         "cannot_run": _cannot_run(),
+        "switched": _org_switched(org),
     }
 
     def prose() -> None:
-        rows = got["teams"]
-        if not rows:
-            print(f"no team defined in {org.path or 'org.yml'} or any registered checkout's {repoconfig.FILE}")
-        w = max((len(n) for n in [*(r["name"] for r in rows), *got["shadowed"], *got["refused"]]), default=0)
+        rows, switched = got["teams"], got["switched"]
+        if not rows and not switched:
+            if teamstore.first_shape_off():
+                print("no team yet: a team is made on the team page (+ New team)")
+            else:
+                print(f"no team defined in {org.path or 'org.yml'} or any registered checkout's {repoconfig.FILE}")
+        names = [*(r["name"] for r in [*rows, *switched]), *got["shadowed"], *got["refused"]]
+        w = max((len(n) for n in names), default=0)
         for r in rows:
             lands = f"on {r['host']} ({r['why']})" if r["host"] else "lands nowhere"
             print(f"{r['name']:<{w}}  repo: {r['repo']}  project: {r['project']}  {lands}  [{r['source']}]")
+        for r in switched:
+            lands = f"on {r['host']}" if r["host"] else "on the home"
+            print(f"{r['name']:<{w}}  repo: {r['repo']}  {lands}  [{r['source']}]")
         for name, files in got["shadowed"].items():
             for f in files:
                 print(f"{name:<{w}}  shadowed by {org.path.name if org.path else 'org.yml'}  [{f}]")
@@ -1266,11 +1306,112 @@ def cmd_org(args: argparse.Namespace) -> int:
     return emit(args, got, prose)
 
 
-def _first_shape_gone(args: argparse.Namespace) -> int | None:
-    """The exit of a first-shape team verb after the cut-over (§4.9e *What decides which shape runs*), else None."""
+def _first_shape_gone(args: argparse.Namespace, words: str = teamstore.GONE) -> int | None:
+    """The exit of a first-shape team verb after the cut-over (§4.9e *What decides which shape runs*), else None:
+    `words` its refusal, `teamstore.GONE_SET` for `size` and `max`, which name `ao team set`."""
     if teamstore.first_shape_off():
-        return fail(args, teamstore.GONE, 1)
+        return fail(args, words, 1)
     return None
+
+
+TEAM_SET_STALE = "the team changed while this read it: run it again"
+
+
+def _team_set_number(value: str, what: str) -> int | None:
+    """A `<n>|none` of `ao team set`: a whole number, or None for `none`; anything else is a usage error. The home
+    refuses a number below 1, in its own words."""
+    if value.strip().lower() == "none":
+        return None
+    if not re.fullmatch(r"-?\d+", value.strip()):
+        raise ValueError(f"{what} takes a whole number or none, not {value!r}")
+    return int(value)
+
+
+def _team_set_stages(got: dict[str, Any], given: list[tuple[str, int | None]]) -> dict[str, int | None]:
+    """Each `--at-once <stage>` read as its key (§4.7 *`ao team set`*): on a switched team, checked against the flow's
+    stages as `team_show` read them, two that read as one key refused; on any other, sent as its key unchecked for the
+    home to refuse. Raises `TeamError` with
+    the refusal."""
+    out: dict[str, int | None] = {}
+    said: dict[str, str] = {}
+    flow = got.get("flow") or {}
+    if given and got.get("switched") and not flow.get("read"):
+        raise teamstore.TeamError(f"{got.get('team')}'s flow {flow.get('name')!r} is not read, so no stage is known")
+    keys = [str(s.get("key")) for s in flow.get("stages") or ()]
+    gone = set(flow.get("no_such_stage") or {})
+    for stage, n in given:
+        key = flow3.key_of(stage)
+        if got.get("switched") and key not in keys and not (n is None and key in gone):
+            raise teamstore.TeamError(f"{stage!r} is no stage of {flow.get('name')}: its stages are {', '.join(keys)}")
+        if got.get("switched") and key in said:
+            raise teamstore.TeamError(f"--at-once {said[key]} and --at-once {stage} name one stage, {key}")
+        said[key] = stage
+        out[key] = n
+    return out
+
+
+def cmd_team_set(args: argparse.Namespace) -> int:
+    """`ao team set <team>` (design §4.7 *`ao team set`*, §4.9d *Controls and verbs*, TD-3001): the team page's own
+    `team_set` from a shell, every option in one call at the version `team_show` read. The command checks only the
+    stage names; the home decides the rest, a session's call, the cut-over and the values among it."""
+    stages: list[tuple[str, int | None]] = []
+    most: int | None = None
+    try:
+        for item in args.at_once or ():
+            stage, eq, n = item.partition("=")
+            if not eq or not stage.strip():
+                raise ValueError(f"--at-once takes <stage>=<n> or <stage>=none, not {item!r}")
+            stages.append((stage.strip(), _team_set_number(n, f"--at-once {stage.strip()}")))
+        if args.most is not None:
+            most = _team_set_number(args.most, "--most")
+    except ValueError as e:
+        return fail(args, str(e), 2)
+    if not stages and args.most is None and args.logins is None and args.label is None:
+        return fail(args, "ao team set takes --at-once, --most, --logins or --label: ao team show prints them", 2)
+    got = call_sync("team_show", team=args.name, entries=False)
+    try:
+        at_once = _team_set_stages(got, stages)
+    except teamstore.TeamError as e:
+        return fail(args, str(e), 1)
+    params: dict[str, Any] = {"team": args.name, "version": got.get("version")}
+    if at_once:
+        params["at_once"] = at_once
+    if args.most is not None:
+        params.update({"most": most} if most is not None else {"clear": "most"})
+    if args.logins is not None:
+        # only a blank value is the empty list (§4.7); each part goes as it is, the home's to refuse
+        params["logins"] = args.logins.split(",") if args.logins.strip() else []
+    if args.label is not None:
+        params["label"] = args.label
+    try:
+        done = call_sync("team_set", **params)
+    except AgentUnavailable:
+        raise
+    except AgentError as e:
+        return fail(args, TEAM_SET_STALE if str(e) == teamstore.STALE else str(e), 1)
+    return emit(args, done, lambda: _team_set_prose(args.name, done.get("set") or {}))
+
+
+def _team_set_value(key: str, value: Any) -> str:
+    if value is None or value == []:
+        return "none"
+    if key.startswith("at_once."):
+        return f"at most {value} at once"
+    if key == "logins":
+        return ", ".join(str(lk) for lk in value)
+    if key == "label":
+        return f'"{value}"'
+    return str(value)
+
+
+def _team_set_prose(team: str, done: dict[str, Any]) -> None:
+    """A line a key set, with what it was (§4.7): *ao-grind build: at most 3 at once (was 2)*."""
+    if not done:
+        print("nothing to change")
+    for key, row in done.items():
+        was = row.get("was")
+        before = str(was) if key.startswith("at_once.") and was is not None else _team_set_value(key, was)
+        print(f"{team} {key.removeprefix('at_once.')}: {_team_set_value(key, row.get('now'))} (was {before})")
 
 
 def _team_mark(args: argparse.Namespace, started: bool) -> int:
@@ -1660,8 +1801,13 @@ def cmd_team_list(args: argparse.Namespace) -> int:
     marks: dict[str, dict[str, Any]] = {}
     with contextlib.suppress(AgentError, AgentUnavailable):
         marks = teamrun.balance_marks(call_sync("repos"), home)
+    # …on a live team, and on a started switched team with or without a live session, whose mark holds new entries
+    # from it (§4.9d *Holds new work*, TD-2540)
+    held_doc = settings_mod.read() or {}
     for r in rows:
-        r["balance"] = marks.get(r["name"]) if r["live"] else None
+        started = teamstore.started(home.get("team_marks"), r["name"])
+        on = r["live"] or (teamstore.switched(held_doc, r["name"]) and started)
+        r["balance"] = marks.get(r["name"]) if on else None
     # the team's flows (§4.9c *What is shown*, TD-309 slice 6): each listed flow, the current one, its
     # strip and why the team cannot follow it, and `entries.feature` as the current flow fills it
     for r in rows:
@@ -1873,12 +2019,30 @@ def transcript_text(t: dict[str, Any]) -> list[str]:
     return out
 
 
+def ended_head(t: dict[str, Any], sid: str) -> str | None:
+    """An ended run's head line (design §4.7 *An ended run is still read*, TD-2680): its span, conversation,
+    directory, profile and the page's address for that run, or None for a record's own run."""
+    run = t.get("ended_run")
+    if not isinstance(run, dict):
+        return None
+    page = f"/transcript/{sid}?run={urllib.parse.quote(str(run.get('from') or ''), safe='')}"
+    return (
+        f"ended run of {run.get('from') or '?'} to {run.get('to') or '?'}"
+        f" · conversation {run.get('conversation') or '?'} · {run.get('dir') or '?'}"
+        f" · {run.get('profile') or 'default'} · {page}"
+    )
+
+
 def cmd_transcript(args: argparse.Namespace) -> int:
-    t = call_sync("transcript", id=args.id, turns=args.turns, before=args.before, raw=args.raw)
+    kw: dict[str, Any] = {"ended": args.ended} if args.ended is not None else {}
+    t = call_sync("transcript", id=args.id, turns=args.turns, before=args.before, raw=args.raw, **kw)
+    head = ended_head(t, args.id)
     if args.raw and not args.json:
+        if head:
+            print(head)
         print(t.get("raw") or "")
         return 0
-    return emit(args, t, lambda: print("\n".join(transcript_text(t))))
+    return emit(args, t, lambda: print("\n".join(([head] if head else []) + transcript_text(t))))
 
 
 def cmd_feedback_digest(args: argparse.Namespace) -> int:
@@ -2254,9 +2418,9 @@ def cmd_repo_add(args: argparse.Namespace) -> int:
 NO_AGENT_CADENCE = "no agent-cadence checkout in the roster: clone ShiftLead/agent-cadence and add it first"
 
 
-def _repo_line(r: dict[str, Any]) -> str:
+def _repo_line(r: dict[str, Any], off: bool = False) -> str:
     """One repo's numbers on a line (design §4.7 `ao repo`): its PRs and its ledger, each *could not
-    look* when its last read failed, with the reading's age."""
+    look* when its last read failed, with the reading's age. `off`, the cut-over's marker, leaves *no lane* out."""
     prs, led = r.get("prs") or {}, r.get("ledger") or {}
     if prs.get("open") is None:
         pr_part = f"PRs: could not look ({prs.get('error') or 'not read yet'})"
@@ -2317,8 +2481,10 @@ def _repo_line(r: dict[str, Any]) -> str:
             f"{len(led['entries'])} open entries{decided}: "
             f"{k.get('pickable', 0) - withheld + len(orders)} pickable{picks},"
             f" {k.get('design', 0)} design{designs}, {k.get('for-you', 0)} for you,"
-            f" {k.get('live-check', 0)} live check{checks}, {k.get('no-lane', 0)} no lane,"
-            f" {k.get('blocked', 0)} blocked,"
+            f" {k.get('live-check', 0)} live check{checks},"
+            # after the cut-over nothing is marked, and the line names the seven kinds alone (§4.7, §4.9e, TD-2604)
+            + ("" if off else f" {k.get('no-lane', 0)} no lane,")
+            + f" {k.get('blocked', 0)} blocked,"
             f" {k.get('evaluation', 0)} evaluation, {k.get('other', 0)} other"
         )
         if led.get("error"):
@@ -2667,8 +2833,9 @@ def cmd_repo(args: argparse.Namespace) -> int:
     def prose() -> None:
         if not picked:
             print("no registered repos: the host's repos registry lists none (design §4.4)")
+        off = teamstore.first_shape_off()
         for r in picked:
-            print(_repo_line(r))
+            print(_repo_line(r, off))
             if args.all:
                 continue
             # what the ledger closed this week, the Repo page's Recently completed (§4.7, TD-604)
@@ -2933,7 +3100,9 @@ def _schedule_words(t: dict[str, Any]) -> str:
         when = datetime.fromisoformat(str(starts["at"]).replace("Z", "+00:00")).astimezone()
     except ValueError:
         return f"{head} — {starts['at']}"
-    held = " (held for a node's link)" if starts.get("held") else ""
+    # the wait's why (§6 *Schedule*, TD-2514), in the team card's words (`uiconf.held_words`; ui is an extra)
+    why = "the tmux server's unit" if starts.get("held") == "tmux" else "a node's link"
+    held = f" (held for {why})" if starts.get("held") else ""
     return f"{head} — {when:%a %H:%M}{held}"
 
 
@@ -3056,7 +3225,7 @@ def cmd_team_size(args: argparse.Namespace) -> int:
     Members dialog's **− / +**), refused for a line the definition does not name, below 0, below what
     a listed flow needs, and where a step up's next name is another line's. Prints *grinder-ao: 3 (file
     says 2)* and what it started or wound down."""
-    if (gone := _first_shape_gone(args)) is not None:
+    if (gone := _first_shape_gone(args, teamstore.GONE_SET)) is not None:
         return gone
     try:
         org = _org_here()
@@ -3074,7 +3243,7 @@ def cmd_team_max(args: argparse.Namespace) -> int:
     """`ao team max <team> <name> <n>` and `ao team max <team> off|on` (design §4.7, §4.9 *Scaling with the work*,
     TD-1545): the line's or seat's ceiling written to `teams.<team>.max.<name>`, or the team's `max: off`, or the
     whole key removed, through `set_settings` (`teamrun.set_max`) — a person's own, refused to a session."""
-    if (gone := _first_shape_gone(args)) is not None:
+    if (gone := _first_shape_gone(args, teamstore.GONE_SET)) is not None:
         return gone
     if os.environ.get("SHIFTLEAD_SESSION"):
         return fail(args, "ao team max writes a person's setting: refused to a session (design §4.7)", 1)
@@ -3481,9 +3650,11 @@ WHERE = (
      "local.name, home: and local.identity at the host agent's start; the rest on use"),
     ("profiles.yml", "profiles: tool, account, model, config directory, billing", "on every use"),
     ("org.yml", "project headings, teams, the org-wide roles overlay",
-     "by the clients on every use; never the host agent"),
+     "by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls"),
     ("<repo>/.shiftlead.yml", "a repo's roles, controllers, ledger, teams, promote",
-     "by the clients on every use; promote: alone by the home's host agent, at main's head, every five minutes"),
+     "by the clients on every use, and by the host agent's stage pass, Flows and team calls; "
+     "promote:, ledger:, board:, worktree_setup:, settle: and held: by the home's host agent itself, "
+     "promote: at main's head every five minutes"),
     ("systemd units", "the UI's bind and port, PATH, the home", "at `ao service install`"),
 )  # fmt: skip
 
@@ -3990,7 +4161,7 @@ def cmd_identity(args: argparse.Namespace) -> int:
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
-    """`ao doctor [<check>…]` (design §4.7 **`ao doctor`**, TD-465 slice 2, TD-648): the nine checks, in
+    """`ao doctor [<check>…]` (design §4.7 **`ao doctor`**, TD-465 slice 2, TD-648): the ten checks, in
     order, a line each in `ao org check`'s verdict words, every lack naming its cure; then the count,
     exit 1 on a lack. The host-side readings are the never-gated `doctor` RPC's; the build line and
     the org are the client's own reads, as `ao promote status` and `ao org check` are. It writes
@@ -4042,8 +4213,10 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             rows += doctor.nodes(
                 reading["nodes"], node, ao_on_path=on_path, name=hosts.local_host().name if node else ""
             )
+        elif check == "suites":
+            rows += doctor.suites(reading.get("suites"))  # §6 *Suites at once*, TD-2591
         elif check == "route":
-            rows += connect.route_line(_reach(), node=node)
+            rows += connect.route_line(_reach(), *service.unit_ports(), node=node)  # TD-2925
         elif check == "repos":
             rows += doctor.repos(_doctor_repos(node))
         else:
@@ -4165,6 +4338,17 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
             if isinstance(one, dict) and one.get("low"):
                 words = notify_mod.memory_low_text({**one, "host": host, "half": half})
                 out.append(f"  ⚠ {words} (since {one.get('since')})")
+        # §4.9 *What waits is said*, TD-2887: the host's room, and while the home holds sessions back there, the
+        # wait's age, its why and its refs, grouped under their repos' names
+        if isinstance(e.get("room"), dict):
+            out.append(f"  {roomwait.room_line(e['room'])}")
+        wait = e.get("room_wait") if isinstance(e.get("room_wait"), dict) else None
+        if wait:
+            n = roomwait.count(wait)
+            out.append(
+                f"  ⚠ {n} session{'s' if n != 1 else ''} wait for room, {roomwait.age_text(wait.get('since'))} — "
+                f"{roomwait.why_text(wait.get('room'))}: {roomwait.refs_text(wait)}"
+            )
         # §4.6 *Told what finished sessions left running*, TD-2137: each tree with its pid, so a pid is checked
         # against its start time before anyone acts on it; nothing here stops a process
         left = e.get("left_behind") if isinstance(e.get("left_behind"), dict) else {}
@@ -5040,8 +5224,9 @@ def _offered(reply_to: str) -> list[str] | None:
     """The suggested answers on one entry of **the caller's own inbox** (design §4.10 *Suggested
     answers*, TD-070), or None when it holds no such entry. `--pick <n>` reads them here rather
     than taking the text from the command line: the number is all a session should have to carry,
-    and what it sends is then the answer itself, which is what the home re-checks."""
-    for e in call_sync("inbox")["entries"]:
+    and what it sends is then the answer itself, which is what the home re-checks. A read that shows nothing
+    marks nothing (§4.10, TD-2595): it asks with `hold` and never acks."""
+    for e in call_sync("inbox", hold=True)["entries"]:
         if e.get("id") == reply_to:
             got = e.get("answers")
             return [a for a in got if isinstance(a, str)] if isinstance(got, list) else []
@@ -5174,6 +5359,8 @@ def cmd_msg(args: argparse.Namespace) -> int:
         # design §4.10 *A subject on every entry* (TD-561): the entry's headline; none on mail the
         # person reads is derived by the home and said in `warnings`
         "subject": args.subject,
+        # design §4.10 *What survives a restart and a dropped link* (TD-2541): a deliberate repeat, never folded
+        "again": True if args.again else None,
     }
     if args.shot:
         # design §4.10 *A look's shots are the pushed commit's* (TD-1303): the sender's HEAD and its origin
@@ -5207,6 +5394,11 @@ def cmd_msg(args: argparse.Namespace) -> int:
             f"{e['id']} {e['kind']} → {', '.join(got['delivered'])}"
             + (f"  (bound {e['bound']})" if e.get("bound") else "")
         )
+        if got.get("repeat"):  # design §4.10 *What survives a restart and a dropped link* (TD-2541)
+            print(
+                f"folded: the same send landed as {e['id']} at {e.get('at')}, so nothing was sent again "
+                "(ao msg --again sends it once more)"
+            )
         if e.get("default"):
             print(f"unless told otherwise: {e['default']}")
         for i, a in enumerate(e.get("answers") or [], 1):  # what the reader may pick (design §4.10)
@@ -5408,6 +5600,10 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
         print(warn, file=sys.stderr)
 
     def prose() -> None:
+        if got.get("repeat"):  # design §4.10 *A move outside a send saves the side the mail lands on first* (TD-2688)
+            where = got.get("id") or "person"
+            print(f"{got['msg']} already passed up → {where}: nothing was sent again")
+            return
         print(f"{got['msg']} passed up → {got.get('id') or 'person'}, recommending: {got['recommend']['text']}")
         for i, a in enumerate(got.get("answers") or [], 1):
             print(f"  {i}. {a}")
@@ -5440,6 +5636,7 @@ _WITHDRAW_ALONE = (
     ("--question", "question"),
     ("--thread", "thread"),
     ("--source", "source"),
+    ("--again", "again"),
 )
 
 
@@ -5484,7 +5681,9 @@ def _own_model() -> str | None:
 
 def cmd_inbox(args: argparse.Namespace) -> int:
     """`ao inbox [--unread]` (design §4.10): this session's own mailbox — reading it is what marks
-    an entry read, and the host agent does that, never this command. With no `SHIFTLEAD_SESSION`
+    an entry read. A session's read asks with `hold`, prints, flushes, and only then acks the ids it
+    printed that came back unread (*What survives a restart and a dropped link*, TD-2595), so a reply lost
+    on the way, a closed pipe or a killed CLI leaves them unread to show again. With no `SHIFTLEAD_SESSION`
     (a person at a terminal) it reads the org's person inbox, and a person's read sets nothing.
     Output opens with the fixed header, and every entry names its sender's role for the reader."""
     if args.thread:
@@ -5503,7 +5702,15 @@ def cmd_inbox(args: argparse.Namespace) -> int:
                 print(f"{q['id']}  {q['kind']}  from {q['from']}  about {about}  {subject}")
 
         return emit(args, pq, lines)
-    got = call_sync("inbox", unread=args.unread)
+    session = bool(os.environ.get("SHIFTLEAD_SESSION"))
+    got = call_sync("inbox", unread=args.unread, **({"hold": True} if session else {}))
+    # a held read acks what it printed unread; a home that ignored `hold` stamped at the answer (§4.10, TD-2595)
+    held = session and "hold" not in clientmod.last_ignored and got["id"] != "person"
+    fresh = [str(e["id"]) for e in got["entries"] if not e.get("read_at")] if held else []
+    if fresh:  # printed as read, at the time it was printed: the text's *read* and `--json` as before
+        at = now_iso()
+        for e in got["entries"]:
+            e["read_at"] = e.get("read_at") or at
     # design §4.5a *Inbox row: orphaned question* (TD-216 slice 2): a person's read prints, beside an
     # orphaned entry, where an answer goes — the standing, from the leases the fleet carries
     standing: dict[str, dict[str, Any]] = {}
@@ -5579,9 +5786,25 @@ def cmd_inbox(args: argparse.Namespace) -> int:
                 print(f'  answered {e["answer"] + 1}: "{_picked_text(e)}"')
 
     rc = emit(args, got, prose)
+    if fresh:
+        _ack(fresh)
     if args.unread and not got["entries"] and got["id"] != "person":
         end_the_turn_line(args)
     return rc
+
+
+# Design §4.10 *What survives a restart and a dropped link* (TD-2595): an ack that did not land loses nothing
+ACK_FAILED = "[shiftlead] these entries were not marked read: they will show again on your next ao inbox"
+
+
+def _ack(ids: list[str]) -> None:
+    """Mark `ids` read once they are printed: stdout flushed first, so a closed pipe raises here and sends no
+    ack. An ack that fails says so in one line on stderr, and the command still exits 0: the entries show again."""
+    sys.stdout.flush()
+    try:
+        call_sync("inbox_ack", ids=ids)
+    except AgentError as e:
+        print(f"{ACK_FAILED} ({e})", file=sys.stderr)
 
 
 # `ao inbox --counts` under a pane with no UI answering (design §4.7, TD-634): never a read of its own inbox
@@ -6310,6 +6533,8 @@ def cmd_host(args: argparse.Namespace) -> int:
 
     try:
         ended: list[dict[str, Any]] | None = None
+        if args.action in ("up", "rebuild") and (unsaid := containers.person_unsaid(args.name)):
+            return fail(args, unsaid, 2)  # before a rebuild ends anything on the node
         if args.action in ("rebuild", "forget"):
             ended, refused = _clear_node(args)
             if refused is not None:
@@ -6798,6 +7023,21 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         help="of those, the ones you would not ship with: at least 1 with changes-wanted, 0 with ship",
     )
+    q.add_argument(
+        "--filing",
+        type=int,
+        help="an audit's filing pull request under batch:, with findings-filed and the entries it adds",
+    )
+    q.add_argument(
+        "--waive",
+        metavar="FILE",
+        help="an audit's waivers under coverage:, one a line `<path>:<n>[-<m>] — <reason>`, with findings-filed",
+    )
+    q.add_argument(
+        "--fix-pr",
+        type=int,
+        help="an audit's fix pull request, from the run's fix branch, with findings-filed (where the audit has fixes:)",
+    )
     q.set_defaults(fn=cmd_stage_end)
     q = ssub.add_parser("show", help="print an entry's stage record")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
@@ -6907,6 +7147,19 @@ def build_parser() -> argparse.ArgumentParser:
     q = add_team("show", help="what the team page shows: head, flow, audits, built-in set, logins, running settings")
     q.add_argument("name")
     q.set_defaults(fn=cmd_team_show)
+
+    q = add_team("set", help="a switched team's sessions at once, limit, logins and label: the team page's writes")
+    q.add_argument("name")
+    q.add_argument(
+        "--at-once",
+        action="append",
+        metavar="STAGE=N",
+        help="a stop's sessions at once, by its key or name; <stage>=none removes its number (repeatable)",
+    )
+    q.add_argument("--most", metavar="N", help="the team's limit on sessions at once; none for no limit")
+    q.add_argument("--logins", metavar="TOOL:NAME,...", help="the whole login list in its order; '' for an empty one")
+    q.add_argument("--label", help="the team's label; '' for none")
+    q.set_defaults(fn=cmd_team_set)
 
     q = add_team("list", help="every definition, its source file and whether it is live")
     q.set_defaults(fn=cmd_team_list)
@@ -7038,6 +7291,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-n", "--turns", type=int, default=20, help="prompts to read back (default 20)")
     p.add_argument("--before", type=int, metavar="OFFSET", help="the turns before this byte offset (from --json)")
     p.add_argument("--raw", action="store_true", help="the file's own last N lines instead")
+    p.add_argument(
+        "--ended", type=int, metavar="N", help="the id's N-th newest ended run (1 the newest), kept ninety days"
+    )
     p.set_defaults(fn=cmd_transcript)
 
     p = add("feedback", help="seats' transcripts over a window, condensed for a review of friction (§4.7 Feedback)")
@@ -7490,6 +7746,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="WHERE",
         help="a reply answered from the record: where it is written down (one line); the person is told (§4.9b)",
     )
+    # design §4.10 *What survives a restart and a dropped link* (TD-2541): a send matching your own within ten
+    # minutes is folded onto it as a repeat; this sends it again on purpose
+    p.add_argument(
+        "--again",
+        action="store_true",
+        help="send it even though the same send landed in the last ten minutes (else folded onto that one)",
+    )
     p.set_defaults(fn=cmd_msg)
     # design §4.7 (TD-1576): every `msg` option's default, for `ao reply`'s send through `cmd_msg`
     msg_defaults = {a.dest: a.default for a in p._actions if a.default is not argparse.SUPPRESS and a.dest != "help"}
@@ -7704,7 +7967,16 @@ def _unavailable(args: argparse.Namespace, e: AgentUnavailable) -> int:
             hint = "the host agent is down — this did not land: end your turn and run it again when you are rung"
             return fail(args, str(e), 3, hint=hint, missed=True)
         return fail(args, str(e), 3, hint="the host agent is down — nothing was done: end your turn and run it again")
-    return fail(args, str(e), 3, hint="start it with: shiftlead-agent serve")
+    return fail(args, str(e), 3, hint=f"start it with: {_agent_start_line()}")
+
+
+def _agent_start_line() -> str:
+    """How a person starts a host agent that is down (design §4.8a *With no host agent to ask*, TD-2514): on an
+    installed home its user unit, never a second agent by hand beside it; elsewhere — no unit, or a unit that
+    serves another home than this one's (a scratch or dev home on an installed machine) — `shiftlead-agent serve`."""
+    if service.unit_home("shiftlead-agent") == paths.home().resolve():
+        return "systemctl --user start shiftlead-agent"
+    return "shiftlead-agent serve"
 
 
 # The verbs a session files with (design §6 rule 13 *A send that did not land*, §4.7): a miss of one of these

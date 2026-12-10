@@ -148,6 +148,13 @@ class Refused(Exception):
     """The edit was not made, and why, in words a person reads on the Inbox."""
 
 
+class QuestionRefused(Refused):
+    """A move to the person refused because the question itself cannot be put on the entry as it stands on origin
+    (design §4.9c *A refused landing is said once*, TD-3029): another person's standing decision, a gate sweep that
+    would file other than one item, or the ledger's or the board's own writer refusing the text. A retry on the same
+    text meets it again; every other refusal of `ask_on_entry` is a plain `Refused`."""
+
+
 def reply_tail(reply: str, by: str, today: str) -> str:
     """The words **Reply** appends to an item (design §4.4, TD-142), as a v2 line wrote them: ` — <by>, <date>:
     <reply>`; ledgerboard v3.0 writes them as a Log line of the item's file (TD-1881), so this is now the check
@@ -315,7 +322,12 @@ def _git(
         if c_locale:
             env = {**(os.environ if env is None else env), "LC_ALL": "C"}
         return subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, check=False, env=env
+            [*gitinfo.GIT, "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env=env,
         )
     except subprocess.TimeoutExpired:
         raise Refused(f"git {args[0]} did not finish in {timeout:g} s in {root}") from None
@@ -370,11 +382,11 @@ def answerer(root: Path, board: ledgerboard.Board) -> str | None:
     return name if ledgerboard.is_person(name) else "person"
 
 
-def _plan(fn: Any, *args: Any, **kw: Any) -> lb_board.Plan:
+def _plan(fn: Any, *args: Any, refused: type[Refused] = Refused, **kw: Any) -> lb_board.Plan:
     try:
         return fn(*args, **kw)
     except ledgerboard.Refused as e:
-        raise Refused(str(e)) from None
+        raise refused(str(e)) from None
 
 
 def _apply(plan: lb_board.Plan) -> None:
@@ -1438,7 +1450,8 @@ def ask_on_entry(
     Returns the landing's `{commit, message, pr}` with `id` and `key`, the item's; `{"already": True}`
     where the entry's Log already holds this question's `nonce`, answered or not (a crash after the merge, so
     reconcile's second landing writes nothing); `{"gone": True}` for an entry archived or missing. Any other
-    decision on the entry refuses."""
+    decision on the entry, a sweep that would file other than one item, and the writer refusing the text raise
+    `QuestionRefused`; every other refusal is a plain `Refused` (§4.9c *A refused landing is said once*)."""
     root = Path(root)
     with _EDIT:
         clock = _Clock()
@@ -1466,7 +1479,10 @@ def _ask_on_entry(
         _reset(t, want)
         if isinstance(e, Refused):
             raise
-        raise Refused(f"the question could not be written, and the ledger is as it was: {e}") from None
+        why = f"the question could not be written, and the ledger is as it was: {e}"
+        if isinstance(e, ledgerboard.Refused):  # the writer refusing the text: a retry meets it again
+            raise QuestionRefused(why) from None
+        raise Refused(why) from None
 
 
 def _ask_in_tree(
@@ -1509,11 +1525,19 @@ def _ask_in_tree(
     )  # any person's: an entry is asked of one person at a time
     if standing is not None:
         _reset(t, want)
-        raise Refused(f"{tid} already waits on {standing}: it is asked once at a time")
+        raise QuestionRefused(f"{tid} already waits on {standing}: it is asked once at a time")
     day = datetime.now(UTC).date().isoformat()
     blocked = f"{raw}, {gate}" if raw.strip() else gate
     plan = _plan(
-        lb_ledger.plan_edit, led, "set", tid, fields={"Blocked by": blocked}, ask=ask, context=context, today=day
+        lb_ledger.plan_edit,
+        led,
+        "set",
+        tid,
+        fields={"Blocked by": blocked},
+        ask=ask,
+        context=context,
+        today=day,
+        refused=QuestionRefused,
     )
     out = plan.changes.get(path, text)
     declared = tuple(ledgerboard.declared(led.texts()[0])[0])
@@ -1525,7 +1549,9 @@ def _ask_in_tree(
     swept = ledgerboard.sweep([out], [(url, root.name, b)], {}, day, today or date.today(), reask_days=0, repo=repo)
     items = [it for got in swept["to_file"].values() for it in got if it["kind"] == "decide"]
     if len(items) != 1:
-        raise Refused(f"the gate sweep would file {len(items)} items for {tid}'s {gate}, not one: nothing was written")
+        raise QuestionRefused(
+            f"the gate sweep would file {len(items)} items for {tid}'s {gate}, not one: nothing was written"
+        )
     it = items[0]
     lb_ledger.write({path: out})  # the writer's own all-or-nothing write
     add = _plan(
@@ -1541,6 +1567,7 @@ def _ask_in_tree(
         lifts=it["lifts"],
         today=today or date.today().isoformat(),
         tool=TOOL,
+        refused=QuestionRefused,
     )
     _apply(add)
     new = str(add.info["id"])

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
+import json
 import logging
 import re
 import secrets
@@ -125,6 +127,31 @@ def _fillable(r: Session) -> bool:
     if r.state != "closed":
         return True
     return bool(r.supervised and r.unattended) and not r.suspended and not r.sit_out and not work_mod.sat_out(r)
+
+
+def _key(records: Any, rec: Session) -> str:
+    """A record's address in the graph (`id`, or `id@host` for another host's)."""
+    return next((k for k, v in records.items() if v is rec), rec.id)
+
+
+def _moved_to(records: Any, seat: list[Session], e: MailEntry, left: Session, dest: Session) -> list[str]:
+    """A seat move's mark of `to` (§4.10 *A move outside a send saves the side the mail lands on first*, its mover,
+    TD-2687): `dest` in place of `left` where `to` names `left`; where it does not (a kill cut a mark short), `dest`
+    added and every record of the seat that no longer holds the entry in its inbox dropped. Every other name kept,
+    none twice — so a copy a send put on two records of one seat stays named on both."""
+    gone = {_key(records, left), left.id}
+    here = _key(records, dest)
+    if gone & set(e.to):
+        out = [here if x in gone else x for x in e.to]
+    else:
+        drop = {
+            n
+            for h in seat
+            if h is not dest and not any(x.id == e.id for x in h.inbox)
+            for n in (_key(records, h), h.id)
+        }
+        out = [*(x for x in e.to if x not in drop), here]
+    return list(dict.fromkeys(out))
 
 
 def _hhmmz(at: datetime) -> str:
@@ -298,6 +325,15 @@ def _builds(raw: Any) -> list[str] | None:
     return [str(x).strip().upper() for x in raw]
 
 
+def send_fp(params: Mapping[str, Any]) -> str:
+    """A send's content (design §4.10 *What survives a restart and a dropped link*, TD-2541): the `msg` call's
+    parameters as sent, `again`, `nonce` and the caller left out by the caller, a parameter left unset dropped too,
+    hashed as canonical JSON with sorted keys. Any argument that changes what the send means makes another `fp`."""
+    sent = {k: v for k, v in params.items() if v is not None}
+    raw = json.dumps(sent, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()[:32]
+
+
 class MailMixin:
     # -- mail (design §4.10, TD-052 step 1) ------------------------------------------------------
 
@@ -332,6 +368,7 @@ class MailMixin:
         lift_first: Any = None,
         builds: Any = None,
         shows: str | None = None,
+        again: Any = None,
     ) -> dict[str, Any]:
         """`ao msg <to>… "…" [--kind] [--about] [--reply-to]` (design §4.10): put an attributed
         entry in each addressee's inbox. Nothing is typed anywhere. Gated by §4.10's graph, never
@@ -342,8 +379,11 @@ class MailMixin:
         the `ask`'s, in seconds, else `mail.ASK_BOUND` — and an `ask` to the person carries none at
         all (§4.10 *What a person is asked*, 2026-09-19): `default` is a `steer`'s, required on it.
         `answers` are the sender's likely answers on a question, and `answer` the zero-based index
-        of the one a reply picked (§4.10 *Suggested answers*, 2026-09-20, TD-070). A retry carrying
-        the same `nonce` returns the first send's verdict. `source` is where a reply's answer is
+        of the one a reply picked (§4.10 *Suggested answers*, 2026-09-20, TD-070). A session's send repeated
+        lands once (§4.10 *What survives a restart and a dropped link*, TD-2541): its parameters as sent hash to `fp`
+        (`send_fp`), and one matching an open entry of its own outbox landed within `SEND_KEY_SECONDS` answers as that
+        send did, with `repeat`, writing nothing (`_repeat`) — looked for before any check and again after the last
+        await; `again` skips the match, and `nonce` is accepted and ignored. `source` is where a reply's answer is
         written down (§4.9b): such a reply is filed to the person as *answered for you*. The reply
         names what landed, what was copied, and what was forwarded to a resumed successor.
         `team` or `repo` in place of `to` addresses that team's or repo's question seat, resolved here
@@ -364,89 +404,78 @@ class MailMixin:
             # §4.4 *The outcome's lift and reply* (TD-1879): the home's own input, which `ledger_lift_reply` alone
             # passes — named here so the dispatcher's skew rule never drops it into a plain reply
             raise RpcError("lift_first is the outcome's lift and reply's own: press Lift the hold (ledger_lift_reply)")
+        fp = send_fp({k: v for k, v in locals().items() if k not in ("self", "caller", "nonce", "again")})
         sender = PERSON if mail.is_person(caller) else str(caller)
+        fold = sender != PERSON and not again  # a person's send is never folded (§4.10)
+        if fold and (first := self._repeat(sender, fp)) is not None:
+            return first
         kind = kind or ("ask" if team or repo else "note")
-        key = (sender, str(nonce)) if nonce else None
-        if key and key in self._nonces:
-            result, error = self._nonces[key]
-            if error is not None:
-                raise error
-            return dict(result or {})
+        # TD-658: a PR handed to its reader is green first — read before anything is written
+        if team or repo:
+            if to:
+                raise RpcError("a team or a repo is the whole address: name no addressee beside it (design §4.10)")
+            if team and repo:
+                raise RpcError("--team or --repo, not both: each is the whole address (design §4.10)")
+            if lift:
+                raise RpcError(LIFT_TO_PERSON)
+            to = [self._address(await self._question_seat(team=team, repo=repo))]
+        self._no_pr_to_a_fact_check_seat(kind, pr, to)
+        about, extra = await self._director_checks(
+            sender, self._reply_addressee(sender, to, reply_to), kind, about, shows, reply_to, answers, outcome
+        )
+        if str(extra.get("joins") or "").startswith("m-") or extra.get("ends"):
+            reply_to = None  # a recommend's join or a done note's wait, never a reply in the sender's inbox (§4.9b)
+        said = await self._checks_at_ask(sender, kind, pr)
+        to, routed = self._route_around(sender, to, kind, pr, reply_to, thread)
+        if routed and pr is not None:
+            answers = None  # a reader's routed ask carries no suggested answers (§4.9b)
         try:
-            # TD-658: a PR handed to its reader is green first — read before anything is written
-            if team or repo:
-                if to:
-                    raise RpcError("a team or a repo is the whole address: name no addressee beside it (design §4.10)")
-                if team and repo:
-                    raise RpcError("--team or --repo, not both: each is the whole address (design §4.10)")
-                if lift:
-                    raise RpcError(LIFT_TO_PERSON)
-                to = [self._address(await self._question_seat(team=team, repo=repo))]
-            self._no_pr_to_a_fact_check_seat(kind, pr, to)
-            about, extra = await self._director_checks(
-                sender, self._reply_addressee(sender, to, reply_to), kind, about, shows, reply_to, answers, outcome
+            result = await self._msg(
+                sender,
+                text,
+                to,
+                kind,
+                about,
+                reply_to,
+                bound,
+                cites,
+                default,
+                answers,
+                answer,
+                outcome,
+                for_,
+                thread,
+                source,
+                pr,
+                shots,
+                verdict,
+                subject,
+                shots_at,
+                shots_ref,
+                routed,
+                form=form,
+                lift=lift,
+                builds=builds,
+                director=extra or None,
+                fp=fp,
+                fold=fold,
             )
-            if str(extra.get("joins") or "").startswith("m-") or extra.get("ends"):
-                reply_to = None  # a recommend's join or a done note's wait, never a reply in the sender's inbox (§4.9b)
-            said = await self._checks_at_ask(sender, kind, pr)
-            to, routed = self._route_around(sender, to, kind, pr, reply_to, thread)
-            if routed and pr is not None:
-                answers = None  # a reader's routed ask carries no suggested answers (§4.9b)
-            if key and key in self._nonces:
-                # a retry of this nonce landed while the read was out: the first send's verdict stands
-                result, error = self._nonces[key]
-                if error is not None:
-                    raise error
-                return dict(result or {})
-            try:
-                result = await self._msg(
-                    sender,
-                    text,
-                    to,
-                    kind,
-                    about,
-                    reply_to,
-                    bound,
-                    cites,
-                    default,
-                    answers,
-                    answer,
-                    outcome,
-                    for_,
-                    thread,
-                    source,
-                    pr,
-                    shots,
-                    verdict,
-                    subject,
-                    shots_at,
-                    shots_ref,
-                    routed,
-                    form=form,
-                    lift=lift,
-                    builds=builds,
-                    director=extra or None,
-                )
-            except RpcError as e:
-                if extra and str(e).startswith(mail.PERSON_FULL_LEAD):
-                    self._watch_refused(sender)
-                raise
-            if extra.get("ends") and result.get("entry", {}).get("id"):
-                # a done note ends its wait on the thread (§4.9b *a wait*): the wait and the note close, drawn nowhere
-                at = now_iso()
-                for mid in (str(extra["ends"]), str(result["entry"]["id"])):
-                    self._close_director_note(mid, "done", at)
         except RpcError as e:
-            if key:
-                self._remember_nonce(key, (None, e))
+            if extra and str(e).startswith(mail.PERSON_FULL_LEAD):
+                self._watch_refused(sender)
             raise
+        if result.get("repeat"):
+            return result
+        if extra.get("ends") and result.get("entry", {}).get("id"):
+            # a done note ends its wait on the thread (§4.9b *a wait*): the wait and the note close, drawn nowhere
+            at = now_iso()
+            for mid in (str(extra["ends"]), str(result["entry"]["id"])):
+                self._close_director_note(mid, "done", at)
         if routed:
             result["routed"] = dict(routed)
         if said:  # one line from the home, not a refusal: the CLI prints `advice`
             result["checks_said"] = said
             result["advice"] = f"{result['advice']}\n{said}" if result.get("advice") else said
-        if key:
-            self._remember_nonce(key, (result, None))
         return result
 
     def _is_director_seat(self, sender: str) -> Session | None:
@@ -633,6 +662,55 @@ class MailMixin:
         unknown = [p.ref for p, (state, _w) in zip(parsed, got, strict=True) if state == "unknown"]
         if unknown:
             raise RpcError(f"unknown about: {', '.join(unknown)} (design §4.9b)")
+
+    def _repeat(self, sender: str, fp: str | None) -> dict[str, Any] | None:
+        """A session's send repeated lands once (design §4.10 *What survives a restart and a dropped link*, TD-2541):
+        the newest entry of the sender's own outbox carrying `fp`, landed within `SEND_KEY_SECONDS` of its `at` (a
+        moved copy's runs from the move) and not closed — no `closed_reason`, nor the older `closed_by` or
+        `expired_at`; `MailEntry.open` would miss every note and reply. Answered as that send was — `entry`,
+        `delivered` (its addressees as resolved), `copies`, and `read_when` read again now — with `repeat: true`;
+        nothing is written. None where nothing matches: the send goes on, every check run again."""
+        records = self._graph()
+        me = records.get(sender)
+        if me is None or not fp:
+            return None
+        now = datetime.now(UTC)
+        first = None
+        for e in reversed(me.outbox):
+            if e.fp != fp or e.closed_reason or e.closed_by or e.expired_at:
+                continue
+            try:
+                age = (now - _parse(e.at)).total_seconds()
+            except (TypeError, ValueError):
+                continue
+            if age <= mail.SEND_KEY_SECONDS:
+                first = e
+                break
+        if first is None:
+            return None
+        span = None
+        with contextlib.suppress(TypeError, ValueError):
+            span = _parse(first.bound) - _parse(first.at) if first.bound else None
+        read_when = {
+            sid: mail.read_when(
+                records[sid],
+                first.kind,
+                now,
+                person=False,
+                bound=span,
+                unreachable=self._away(records[sid]),
+                **self._read_when_kwargs(records[sid], now, records),
+            )
+            for sid in first.to
+            if sid != PERSON and sid in records
+        }
+        return {
+            "entry": first.to_dict(),
+            "delivered": list(first.to),
+            "copies": list(first.copies),
+            "read_when": read_when,
+            "repeat": True,
+        }
 
     def _no_pr_to_a_fact_check_seat(self, kind: str, pr: Any, to: Any) -> None:
         """An `ask` carrying `pr` to a fact-check seat is refused at send, whoever sends it, the person
@@ -908,6 +986,8 @@ class MailMixin:
                     continue  # filled on its cause, as today
                 if r is not own and (r.state not in seat_send.DEAD or (r.state == "exited" and self._crashed(r, now))):
                     continue  # live, or rule 1's to restart: it reads its own mail
+                if self._seat_leftovers(records, [own, *extras], r):
+                    changed = True
                 # an `entry` envelope is a techlead seat's, routed by its own rules (§4.9b), never moved here
                 for e in [x for x in r.inbox if x.kind == "ask" and x.open and not x.read_at and not x.entry]:
                     if self._seat_move_one(records, own, r, e):
@@ -934,18 +1014,56 @@ class MailMixin:
         if to is None:
             return False
         if to is not r:
+            # the side the mail lands on is saved first, and the side it leaves changed only once that save has
+            # returned (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2687): a kill
+            # between leaves a repeat, which the leftover rule (`_seat_leftovers`) clears, never a loss
+            if not any(x.id == e.id for x in to.inbox):
+                to.inbox.append(e)
+                try:
+                    self._save(to, sync=True)
+                except Exception:
+                    to.inbox = [x for x in to.inbox if x is not e]
+                    raise
             r.inbox = [x for x in r.inbox if x is not e]
-            to.inbox.append(e)
-            self._save(r)
-            self._save(to)
-            seat_ids = {own.id, *(x.id for x in seat_send.extras_in_place(own, records.values()))}
-            self._mark(e.id, to=[*(x for x in e.to if x not in seat_ids), choice.to])  # other addressees kept
+            self._save(r, sync=True)
+            seat = [own, *seat_send.extras_in_place(own, records.values())]
+            self._mark(e.id, to=_moved_to(records, seat, e, r, to))
             log.info("%s: unread ask %s moved to %s (§4.9 Mail to a scaled seat)", r.id, e.id, choice.to)
         if choice.fill is not None:
             extra = choice.fill
             self._move_filled[extra.id] = time.monotonic()
             self._send_filling[extra.id] = asyncio.create_task(self._send_fill(extra, own.name, own.id))
         return True
+
+    def _seat_leftovers(self, records: dict[str, Session], seat: list[Session], r: Session) -> bool:
+        """The mover's leftover rule (§4.10 *A move outside a send saves the side the mail lands on first*, its
+        mover, TD-2687), on a record `r` of the seat the mover reads, before it chooses: an unread entry of any kind in
+        `r`'s inbox whose id another record H of the seat holds in its **inbox**, while neither the entry's `to` nor
+        its `copies` names H, is the second copy a kill between a move's saves left — dropped from `r`, `r` saved,
+        and `to` marked with H by the move's rule (`_moved_to`). Nothing is appended and nothing filled. Outboxes never
+        count, and a copy a send put on two records of the seat names both. Read one entry at a time against the
+        records as they then stand. Returns whether anything changed."""
+        changed = False
+        for e in list(r.inbox):
+            if e.read_at or not any(x is e for x in r.inbox):
+                continue
+            named = {*e.to, *e.copies}
+            holder = next(
+                (
+                    h
+                    for h in seat
+                    if h is not r and not ({_key(records, h), h.id} & named) and any(x.id == e.id for x in h.inbox)
+                ),
+                None,
+            )
+            if holder is None:
+                continue
+            r.inbox = [x for x in r.inbox if x is not e]
+            self._save(r, sync=True)
+            self._mark(e.id, to=_moved_to(records, seat, e, r, holder))
+            log.info("%s: leftover %s dropped, %s holds it (§4.10 a move's leftover)", r.id, e.id, holder.id)
+            changed = True
+        return changed
 
     async def _reroute_waiting(self, now: datetime) -> None:
         """Once a tick, at the home (§4.9b *A question already waiting*, TD-1480): an open `ask` already waiting on
@@ -1036,6 +1154,7 @@ class MailMixin:
                     moved.subject = mail.subject_of(e.text)  # mail the person reads has one (§4.10, TD-561)
                 moved.bound = None if target == PERSON else e.bound
                 moved.routed = {"seat": seat.id, "name": seat.name, "why": why, "at": stamp}
+                moved.fp = e.fp  # a retry of the send folds onto the moved copy while it stands (§4.10, TD-2541)
                 refusal = self._landing_refusal(records, sender, target, moved)
                 if refusal is not None:
                     name = "the person" if target == PERSON else (records[target].name or target)
@@ -1043,21 +1162,23 @@ class MailMixin:
                     if e.waits != line:
                         self._mark(e.id, waits=line)
                     continue
-                self._mark(e.id, waits=None)
-                self._close_entry(e.id, "rerouted", stamp)
+                # one move at a time, in the send's order (§4.10, TD-2541): the target's save, then the original's
+                # close, the sender's outbox copy last — a kill between leaves the question in both places, never
+                # neither
                 if target == PERSON:
                     self.person_inbox.append(self._copy(moved))
+                    self.person_store.save(self.person_inbox)
                     person_changed = True
                 else:
                     records[target].inbox.append(self._copy(moved))
+                    self._save(records[target], sync=True)
                     touched[target] = records[target]
+                self._mark(e.id, waits=None)
+                self._close_entry(e.id, "rerouted", stamp)
                 if me is not None:
                     me.outbox.append(self._copy(moved))
+                    self._save(me, sync=True)
                     touched[sender] = me
-        for r in touched.values():
-            self._save(r)
-        if person_changed:
-            self.person_store.save(self.person_inbox)
         if touched or person_changed:
             await self._push_changes()
 
@@ -1116,18 +1237,22 @@ class MailMixin:
         moved.repo, moved.bound, moved.answers = e.repo, e.bound, list(e.answers)
         moved.entry = dict(e.entry or {})
         moved.routed = {"seat": seat.id, "name": seat.name, "why": "it files no entry", "at": stamp}
+        moved.fp = e.fp  # carried, so a retry folds onto the moved copy (§4.10, TD-2541)
         refusal = self._landing_refusal(records, sender, target, moved)
         if refusal is not None:
             line = f"waits on {lead.name or target}: {refusal}"
             if e.waits != line:
                 self._mark(e.id, waits=line)
             return True
+        # the target's save, the original's close, the sender's outbox copy last (§4.10, TD-2541)
+        records[target].inbox.append(self._copy(moved))
+        self._save(records[target], sync=True)
+        touched[target] = records[target]
         self._mark(e.id, waits=None)
         self._close_entry(e.id, "rerouted", stamp)
-        records[target].inbox.append(self._copy(moved))
-        touched[target] = records[target]
         if me is not None:
             me.outbox.append(self._copy(moved))
+            self._save(me, sync=True)
             touched[sender] = me
         return True
 
@@ -1171,10 +1296,13 @@ class MailMixin:
             moved.repo = e.repo  # a landing, not a send: the repo moves with it (TD-1467)
             moved.entry = {**(e.entry or {}), "team": str(t.get("team") or "").strip(), "picked": False}
             moved.routed = {"seat": seat.id, "name": seat.name, "why": why, "at": stamp}
+            moved.fp = e.fp  # the person's, whose sends never fold, carried all the same (§4.10, TD-2541)
+            # the target's save before the original's close (§4.10, TD-2541): a kill between leaves it in both places
+            r.inbox.append(self._copy(moved))
+            self._save(r, sync=True)
+            touched[target] = r
             self._mark(e.id, waits=None)
             self._close_entry(e.id, "rerouted", stamp)
-            r.inbox.append(self._copy(moved))
-            touched[target] = r
             return True
         if e.waits:
             self._mark(e.id, waits=None)  # waiting on its seat: the row's *waits:* line says why (§4.5a)
@@ -1547,11 +1675,6 @@ class MailMixin:
         ]
         return out
 
-    def _remember_nonce(self, key: tuple[str, str], verdict: Any) -> None:
-        self._nonces[key] = verdict
-        while len(self._nonces) > mail.NONCES_KEEP:
-            self._nonces.popitem(last=False)
-
     async def _msg(
         self,
         sender: str,
@@ -1583,6 +1706,8 @@ class MailMixin:
         lift_first: dict[str, Any] | None = None,
         builds: Any = None,
         director: dict[str, Any] | None = None,
+        fp: str | None = None,
+        fold: bool = False,
         _dry: bool = False,
         _lifting: dict[str, str] | None = None,
     ) -> dict[str, Any]:
@@ -1598,7 +1723,9 @@ class MailMixin:
         outcome's lift and reply alone (`ledger_lift_reply`, §4.4 *The outcome's lift and reply*, TD-1879), never a
         `msg` RPC's: the person's plain reply to a `blocked` outcome's question, the entry's gate lifted first on
         TD-1833's hold, lift and re-check (`_lift_first_reply`), which fills it with `landed` or `gone`; its text is
-        chosen after the lift and lifts nothing."""
+        chosen after the lift and lifts nothing. `fp` is the send's content, stored on every copy, and `fold` looks
+        for a repeat of it once more after the last `await` (§4.10 *What survives a restart and a dropped link*,
+        TD-2541): the sender's outbox copy is written last, after every other save and mark of the send."""
         call = {k: v for k, v in locals().items() if k not in ("self", "_dry", "_lifting")}  # the lift's re-calls
         carried = dict(entry) if entry else None
         records = self._graph()
@@ -1634,6 +1761,8 @@ class MailMixin:
         # save a lifting reply's, whose lift is an `await` between two runs of these checks, the second landing it
         # (`_lifting_reply`, TD-1833)
         stamped_repo = await self._record_repo(me)
+        if fold and (first := self._repeat(sender, fp)) is not None:
+            return first  # an identical send landed while this one was out: the last `await` before the landing
         named = [self._addr(x) for x in ([to] if isinstance(to, str) else list(to or [])) if str(x).strip()]
         named = list(dict.fromkeys(named))
         if PERSON in named and sender == PERSON:
@@ -2077,6 +2206,7 @@ class MailMixin:
             entry.joins = director.get("joins")
         entry.team = (me.team or None) if me is not None else None  # the envelope carries its sender's team (§4.10)
         entry.repo = stamped_repo  # and its sender's repo, beside it (§4.10, TD-1467)
+        entry.fp = fp  # the send's content, on every copy (§4.10, TD-2541)
         if taken is not None and kind == "ask":
             # a question passed up on its thread takes the `pr` of the ask it closes where it gives none, and that
             # ask's `repo` where its own stamp is empty: a merge settles it, and the person's reply is the PR's read
@@ -2151,11 +2281,15 @@ class MailMixin:
             else:
                 landed.append(sid)
         entry.copies, entry.copies_failed = landed, failed
+        # The order of the writes is the design's (§4.10 *What survives a restart and a dropped link*, TD-2541): the
+        # addressees' and the copies' records, then the person inbox, then every mark and close the send makes, and
+        # the sender's outbox copy last — so a kill anywhere before it lands the retry again rather than folding it
+        # over mail that never landed, and a question at the person is refused on retry by its open copy.
         touched: list[Session] = []
+        to_person = False
         for sid in (*named, *landed):
             if sid == PERSON:
-                self.person_inbox.append(self._copy(entry))
-                self.person_store.save(self.person_inbox)
+                to_person = True
                 if me is not None and kind in ("ask", "steer"):
                     # counted as it lands, since a read entry of mail is kept twelve hours (§4.9c *What a run
                     # records, for comparing flows*, TD-2158): a stage row's `run.asks`
@@ -2164,14 +2298,11 @@ class MailMixin:
             r = records[sid]
             r.inbox.append(self._copy(entry))
             touched.append(r)
-        if me is not None:
-            me.outbox.append(self._copy(entry))
-            touched.append(me)
         for extra, seat_name, seat_id in to_fill:
             # marked before the first `await`, so a racing send takes it as filled and fills no second (TD-1547)
             self._send_filling[extra.id] = asyncio.create_task(self._send_fill(extra, seat_name, seat_id))
         if counts:
-            for r in touched:
+            for r in (*touched, *([me] if me is not None else [])):
                 r.threads.setdefault(root, Tally()).count += 1
             if replied is None and me is not None:  # replying to nothing: counted under the pair too
                 for sid in named:
@@ -2186,6 +2317,11 @@ class MailMixin:
             for e in records[named[0]].inbox if named[0] in records else []:
                 if e.id == mid:
                     e.handed = True
+        for r in touched:
+            self._save(r, sync=True)
+        if to_person:
+            self.person_inbox.append(self._copy(entry))
+            self.person_store.save(self.person_inbox)
         fyi_id = None
         if fyi and replied is not None:
             fyi_id = "m-" + secrets.token_hex(6)
@@ -2257,14 +2393,15 @@ class MailMixin:
             for r in records.values():
                 if root in r.threads:
                     r.threads[root] = Tally()
-                    if r not in touched:
-                        touched.append(r)
+                    self._save(r, sync=True)
         if sender == PERSON:
             for sid in named:  # a person's message, reply or not, refills each addressee's budget
                 if sid != PERSON:
-                    self._refill(records[sid])
-        for r in touched:
-            self._save(r)
+                    self._refill(records[sid], sync=True)
+        if me is not None:
+            # the sender's outbox copy, the send's last write (§4.10, TD-2541)
+            me.outbox.append(self._copy(entry))
+            self._save(me, sync=True)
         await self._push_changes()
         now = datetime.now(UTC)
         away = {sid for sid in (*named, *landed) if sid != PERSON and self._away(records[sid])}
@@ -2433,10 +2570,19 @@ class MailMixin:
         back = [e for e in extra.inbox if not e.read_at]
         if not back:
             return
+        # the seat's own record, which the mail lands on, is saved before the extra it leaves (§4.10 *A move outside
+        # a send saves the side the mail lands on first*, TD-2687); the mover's leftover rule clears a kill's repeat
+        held = {x.id for x in own.inbox}
+        landing = [e for e in back if e.id not in held]
+        if landing:
+            own.inbox.extend(landing)
+            try:
+                self._save(own, sync=True)
+            except Exception:
+                own.inbox = [x for x in own.inbox if not any(x is e for e in landing)]
+                raise
         extra.inbox = [e for e in extra.inbox if e.read_at]
-        own.inbox.extend(back)
-        self._save(extra)
-        self._save(own)
+        self._save(extra, sync=True)
         for e in back:
             self._mark(e.id, to=[own_id])
         log.info("%s: the send's fill failed: %d unread back on %s", extra.id, len(back), own_id)
@@ -2491,7 +2637,7 @@ class MailMixin:
             "held": self._held_words(r, records),
             "rings": getattr(adapter, "composer", None) is not None,
             # a lapsed cache is restarted, not rung (§4.10, TD-467): the home's own records alone
-            "cache": r.host == self.host and agent_common.cache_restarts(r, now),
+            "cache": not self._first_shape_off and r.host == self.host and agent_common.cache_restarts(r, now),
             # a modal limit has no reset to name (§4.3, TD-944): a node's record's tail is the node's
             "modal_limit": r.host == self.host and agent_common.limit_is_modal(r, adapter),
         }
@@ -2544,6 +2690,7 @@ class MailMixin:
             tail=tail,
             agent=adapters.has_agent(r.adapter),
             names={k: v.name for k, v in records.items() if v.name},
+            records=records,
         )
 
     @staticmethod
@@ -2693,9 +2840,11 @@ class MailMixin:
                 f"the channel that reaches an absent person (design §4.10)"
             )
 
-    def _mark(self, msg_id: str, **fields: Any) -> None:
+    def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:
         """Write the same fact on every copy of one message, so both cards show it: the home is
-        the one writer (design §4.4a). `pending=<id>` appends to the list; anything else is set."""
+        the one writer (design §4.4a). `pending=<id>` appends to the list; anything else is set.
+        `person=False` marks the copies in session records alone, leaving the person inbox unwritten and
+        unsaved (Not clear's undo, whose person copy is about to go: §4.10, TD-2688)."""
         for r in self._graph().values():
             copies = r.holds(msg_id)
             if not copies:
@@ -2707,8 +2856,8 @@ class MailMixin:
                             e.pending.append(v)
                     else:
                         setattr(e, k, v)
-            self._save(r)
-        mine = [e for e in self.person_inbox if e.id == msg_id]
+            self._save(r, sync=True)
+        mine = [e for e in self.person_inbox if e.id == msg_id] if person else []
         for e in mine:
             for k, v in fields.items():
                 if k == "pending":
@@ -2808,9 +2957,9 @@ class MailMixin:
         entry.to = [sid]
         r.inbox.append(entry)
         if wake == "person":
-            self._refill(r)  # saves the record and pokes the waits
+            self._refill(r, sync=True)  # saves the record and pokes the waits
         else:
-            self._save(r)
+            self._save(r, sync=True)
             self._poke_waits()
 
     async def rpc_pass_up(
@@ -2863,6 +3012,11 @@ class MailMixin:
             raise RpcError(f"{id} is already closed ({e.closed_reason}): there is nothing to pass up (design §4.9b)")
         if e.from_ == PERSON:
             raise RpcError(f"{id} is the person's own question: answer it (design §4.9b)")
+        if landed := self._landed_pass(id, {me.id, mine}):  # a retry after a kill between the two saves (§4.10)
+            where, one = landed
+            self._mark_pass(id, one)
+            await self._push_changes()
+            return {"id": where, "msg": id, "passed_up": one["at"], "recommend": dict(one["recommend"]), "repeat": True}
         line = _clean(str(recommend or "").split("\n", 1)[0]).strip()[: mail.DEFAULT_CAP]
         if not line:
             raise RpcError('a question goes up with your recommendation: --recommend "<one line>" (design §4.9b)')
@@ -2899,12 +3053,13 @@ class MailMixin:
         self._check_person_depth(e.from_, question=True)  # it is the asker's question in the person inbox
         at = now_iso()
         rec = {"by": me.id, "text": line, "question": asked}
-        self._mark_pass(id, {"by": me.id, "at": at, "to": PERSON, "recommend": rec})  # every copy says it went up
-        up = self._copy(next(x for x in me.inbox if x.id == id))
-        up.read_at = None
-        up.answers = picks
+        one = {"by": me.id, "at": at, "to": PERSON, "recommend": rec}
+        # the copy that lands is saved first, carrying the pass; only then are the other copies marked (§4.10
+        # *A move outside a send saves the side the mail lands on first*)
+        up = self._passed_copy(e, one, picks)
+        self.person_store.save([*self.person_inbox, up])
         self.person_inbox.append(up)
-        self.person_store.save(self.person_inbox)
+        self._mark_pass(id, one)  # every copy says it went up
         await self._push_changes()
         got: dict[str, Any] = {"id": PERSON, "msg": id, "passed_up": at, "recommend": rec, "answers": picks}
         if warnings:
@@ -2920,22 +3075,53 @@ class MailMixin:
                 return key
         return None
 
+    @staticmethod
+    def _apply_pass(e: MailEntry, one: dict[str, Any]) -> bool:
+        """One pass written on one copy (§4.9b, TD-661): `passes` gains it, `passed_up` and `recommend` are the
+        latest's, and a pass to a seat adds the seat to `to`. A copy already holding a pass by the same passer is
+        left as it is (§4.10, TD-2688: each seat passes a question once, so it is this pass, landed or marked
+        before a kill). Each copy gets its own lists. Says whether it changed the copy."""
+        if any(str(p.get("by") or "") == one["by"] for p in e.passes):
+            return False
+        e.passes = [*[dict(p) for p in e.passes], dict(one)]
+        e.passed_up, e.recommend = one["at"], dict(one["recommend"])
+        if one["to"] != PERSON and one["to"] not in e.to:
+            e.to = [*e.to, one["to"]]
+        return True
+
+    def _passed_copy(self, e: MailEntry, one: dict[str, Any], picks: list[str]) -> MailEntry:
+        """The copy a pass lands (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2688):
+        built from the passer's own copy `e`, never `e` itself, with the pass applied in memory, unread, carrying
+        the passer's answers."""
+        up = self._copy(e)
+        up.passes = [dict(p) for p in e.passes]
+        self._apply_pass(up, one)
+        up.read_at = None
+        up.answers = picks
+        return up
+
+    def _landed_pass(self, msg: str, by: set[str]) -> tuple[str, dict[str, Any]] | None:
+        """**The pass landed** (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2688): an
+        open copy of `msg` in the person inbox, or in a seat's inbox, whose `passes` holds a pass by the caller (`by`,
+        its id or its address) whose `to` is where that copy sits. Returns where it sits and that pass, or None."""
+        holders = [(PERSON, self.person_inbox), *((key, r.inbox) for key, r in self._graph().items())]
+        for where, inbox in holders:
+            for e in inbox:
+                if e.id != msg or not e.open:
+                    continue
+                for p in e.passes:
+                    if str(p.get("by") or "") in by and str(p.get("to") or PERSON) == where:
+                        return where, dict(p)
+        return None
+
     def _mark_pass(self, msg: str, one: dict[str, Any]) -> None:
-        """A pass written on every copy of `msg` (§4.9b, TD-661): `passes` gains it, `passed_up` and `recommend`
-        are the latest's, and a pass to a seat adds the seat to the entry's `to`, so the person's reply is copied
-        to every passer and the seat's copy is addressed to it. Each copy gets its own lists."""
-        copies = [e for r in self._graph().values() for e in r.holds(msg)] + [
-            e for e in self.person_inbox if e.id == msg
-        ]
-        for e in copies:
-            e.passes = [*[dict(p) for p in e.passes], dict(one)]
-            e.passed_up, e.recommend = one["at"], dict(one["recommend"])
-            if one["to"] != PERSON and one["to"] not in e.to:
-                e.to = [*e.to, one["to"]]
+        """A pass written on every copy of `msg` (§4.9b, TD-661), by `_apply_pass`, so the person's reply is copied
+        to every passer and the seat's copy is addressed to it. A copy that already carries this passer's pass —
+        the copy that landed — is skipped, and only a record or person inbox it changed is saved."""
         for r in self._graph().values():
-            if r.holds(msg):
-                self._save(r)
-        if any(e.id == msg for e in self.person_inbox):
+            if [e for e in r.holds(msg) if self._apply_pass(e, one)]:
+                self._save(r, sync=True)
+        if [e for e in self.person_inbox if e.id == msg and self._apply_pass(e, one)]:
             self.person_store.save(self.person_inbox)
 
     async def _pass_to_director(
@@ -2947,14 +3133,20 @@ class MailMixin:
         director answers it with `--source`, or passes it on to the person, its pass the last."""
         at = now_iso()
         rec = {"by": by, "text": line}
-        self._mark_pass(e.id, {"by": by, "at": at, "to": director, "recommend": rec})
+        one = {"by": by, "at": at, "to": director, "recommend": rec}
         d = self._graph()[director]
-        if not any(x.id == e.id for x in d.inbox):  # an addressee already holds its copy, now passed to it
-            mine = self._copy(next(x for r in self._graph().values() for x in r.holds(e.id)))
-            mine.read_at = None
-            mine.answers = picks
-            d.inbox.append(mine)
-        self._save(d)
+        # the director's copy lands first, carrying the pass, built from the passer's own copy; only then are the
+        # other copies marked (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2688). A
+        # director already holding the question as an addressee lands nothing: its copy is marked with the rest.
+        if not any(x.id == e.id for x in d.inbox):
+            landing = self._passed_copy(e, one, picks)
+            d.inbox.append(landing)
+            try:
+                self._save(d, sync=True)
+            except BaseException:
+                d.inbox.remove(landing)
+                raise
+        self._mark_pass(e.id, one)
         self._poke_waits()
         await self._push_changes()
         return {"id": director, "msg": e.id, "passed_up": at, "recommend": rec, "answers": picks}
@@ -3006,12 +3198,18 @@ class MailMixin:
         sent: bool = False,
         watching: bool = False,
         person_questions: bool = False,
+        hold: bool = False,
     ) -> dict[str, Any]:
         """`ao inbox [--unread]` (design §4.10): a session reads its own inbox and nobody else's;
         that read — and nothing else — sets `read_at` (lifecycle stage 2: delivered into a turn).
+        `hold` (§4.10 *What survives a restart and a dropped link*, TD-2595): a session's read answers the
+        entries and stamps nothing, clears no bell and saves nothing — `inbox_ack` does, once the CLI has
+        printed them — and its `unread` is the count as it will stand once the shown entries are acked. A
+        read without `hold` (an older client, or another) stamps at the answer, as before.
         A person (no caller) reads any session's inbox, as the Inbox panel does, and sets nothing:
         a person is not the session. A person naming no session reads the org's person inbox, and
-        that read sets nothing either. Each entry says whether its sender is one of the reader's
+        that read sets nothing either. The person's own shell naming `person` reads it too (TD-2536); naming no
+        id it reads its own, as any session does. Each entry says whether its sender is one of the reader's
         controllers, a person, or neither — the rule stated where the mail is read.
 
         `sent` (design §4.9b, TD-075 step 4) reads the **outbox** instead — a session's own, and a
@@ -3021,13 +3219,16 @@ class MailMixin:
         `watching` (§4.10 *Told on Telegram*, *Looking*; TD-319): the person's read from a page whose
         document is visible, which the home keeps the time of — a row whose hold ends soon after is
         not told. A session's read never says so."""
-        if watching and mail.is_person(caller):
+        # the person's own shell names `person` and reads the person inbox as the person does, marking
+        # nothing (§4.8 *The person's own shell is the person*, TD-2536): a UI run in it reads `id=person`
+        person_box = id == PERSON and mail.as_person(caller, self._graph())
+        if watching and (mail.is_person(caller) or person_box):
             self._notify_watching(datetime.now(UTC))
         if person_questions:
             return self._person_questions(caller)
         if sent:
             return self._sent(id, caller)
-        if mail.is_person(caller):
+        if mail.is_person(caller) or person_box:
             if not id or id == PERSON:
                 held = [e for e in self.person_inbox if not (unread and e.read_at)]
                 # a handed entry still owed → its addressee, whose own open question on the thread
@@ -3036,6 +3237,18 @@ class MailMixin:
                 # a seat's own question: the person's answer to it fills the seat too (§4.9b, TD-1051)
                 seats = {s.id for s in self.sessions.values() if s.seat}
                 inboxes: dict[str, dict[str, list[tuple[str, str]]] | None] = {}  # askers' replies, once a read
+                # a node's asker's board is the home's checkout of its repo, named at each read and never stored, so
+                # a checkout registered later is named at the next (§4.10, TD-2562): "" where the home holds none
+                boards: dict[str, str] = {}
+                # a build stage's look whose entry is a live check keeps the open line's road, so its standing is
+                # that road's (§4.10 *A live check's look keeps the road above*, TD-2562): read here, never stored
+                live: set[str] = set()
+                for e in held:
+                    if isinstance(e.orphaned, dict) and e.open and self._node_asker(e.orphaned):
+                        name, root = await self._orphan_board(e.orphaned, e.repo)
+                        boards[e.id] = name if root else ""
+                    if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
+                        live.add(e.id)
                 return {
                     "id": PERSON,
                     "entries": [
@@ -3054,6 +3267,17 @@ class MailMixin:
                                 if e.kind in ("ask", "steer")
                                 and e.closed_reason in ("replied", "go_with_it")
                                 and not e.outcome
+                                else {}
+                            ),
+                            **(
+                                {
+                                    "orphaned": {
+                                        **(e.orphaned or {}),
+                                        **({"board": boards[e.id]} if e.id in boards else {}),
+                                        **({"live_check": True} if e.id in live else {}),
+                                    }
+                                }
+                                if e.id in boards or e.id in live
                                 else {}
                             ),
                         }
@@ -3084,12 +3308,14 @@ class MailMixin:
             s = self._find(me)
             mark = True
         entries = [e for e in s.inbox if not (unread and e.read_at)]
-        if mark and any(not e.read_at for e in entries):
+        shown = sum(1 for e in entries if not e.read_at)
+        if mark and not hold and shown:
             at = now_iso()
             for e in entries:
                 e.read_at = e.read_at or at
+            s.last_read_at = at  # the newest read, which the doorbell's run is read against (§4.10, TD-2592)
             self._bell_cleared(s)  # a read answers the bell (§4.10, TD-347)
-            self._save(s)
+            self._save(s, sync=True)
             await self._push_changes()
         who = self._address(s)
         return {
@@ -3103,7 +3329,8 @@ class MailMixin:
             ],
             "threads": {k: t.to_dict() for k, t in s.threads.items()},
             "sends": [e.to_dict() for e in s.sends[-3:]],
-            "unread": s.unread(),
+            # a held read's count is as it stands once the shown entries are acked (§4.10, TD-2595)
+            "unread": s.unread() - (shown if mark and hold else 0),
         }
 
     def _person_questions(self, caller: Any) -> dict[str, Any]:
@@ -3134,6 +3361,31 @@ class MailMixin:
                 if e.kind in ("ask", "steer") and e.open and e.from_ != PERSON
             ],
         }
+
+    async def rpc_inbox_ack(self, ids: list[str] | None = None, caller: Any = None) -> dict[str, Any]:
+        """`inbox_ack {ids}` (design §4.10 *What survives a restart and a dropped link*, TD-2595): the CLI's
+        word that it printed a held read's entries. A session's own: the person's, or a call with no caller, is
+        refused. It stamps `read_at`, at the ack's time, on the caller's own unread entries among `ids` and passes
+        over every other id — read already, deleted or moved since the read, not the caller's — so it never
+        fails on mail that went. Where it stamps any it writes `last_read_at`, clears the bell, saves (synced)
+        and pushes; where it stamps none it leaves `last_read_at` where it was. The reply's `mail` line, added
+        after the method ran, is the count after the ack."""
+        if mail.is_person(caller):
+            raise RpcError("an inbox ack is a session's own: a person's read marks nothing (design §4.10)")
+        s = self._find(self._addr(caller))
+        want = {str(i) for i in ids or []}
+        at = now_iso()
+        acked = []
+        for e in s.inbox:
+            if e.id in want and not e.read_at:
+                e.read_at = at
+                acked.append(e.id)
+        if acked:
+            s.last_read_at = at  # the newest read, which the doorbell's run is read against (§4.10, TD-2592)
+            self._bell_cleared(s)  # a read answers the bell (§4.10, TD-347)
+            self._save(s, sync=True)
+            await self._push_changes()
+        return {"id": self._address(s), "acked": acked, "unread": s.unread()}
 
     def _person_replied_at(
         self, e: MailEntry, inboxes: dict[str, dict[str, list[tuple[str, str]]] | None]

@@ -7,7 +7,15 @@ from typing import Any
 
 import pytest
 
-from shiftlead.stage_acts import SILENT_AFTER, Holder, Reading, choose, closed_expired
+from shiftlead.stage_acts import (
+    NEVER_TOOK_AFTER,
+    SILENT_AFTER,
+    Holder,
+    Reading,
+    _offer_again,
+    choose,
+    closed_expired,
+)
 from shiftlead.stage_work import EntryWork
 from shiftlead.stagerecord import OTHER, answer_move, new_record
 
@@ -204,3 +212,203 @@ def test_a_closed_record_is_removed_after_thirty_days() -> None:
     assert not closed_expired(record, datetime(2026, 11, 22, 23, 59, tzinfo=UTC))
     assert closed_expired(record, datetime(2026, 11, 23, tzinfo=UTC))
     assert not closed_expired(rec(), datetime(2026, 11, 23, tzinfo=UTC))
+
+
+# -- a start that never took (§4.9c act 4, TD-2642) -------------------------------------------------------------------
+
+STUCK = Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER)
+
+
+def took_no_turn(at: str = "2026-12-04T10:00:00Z") -> dict[str, Any]:
+    return {"from": "build", "to": "build", "outcome": "lost", "by": "home", "reason": "never-took", "at": at}
+
+
+def counted(act: Any) -> tuple[str, str, bool] | None:
+    return (act.name, act.case, act.counted) if act else None
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        STUCK,
+        Holder(ended=True, never_took=True),
+        Holder(lease_lapsed=True, never_took=True),
+        Holder(idle_for=SILENT_AFTER, never_took=True),
+    ],
+)
+def test_a_start_that_never_took_is_offered_again_spending_no_offer_even_at_the_second(holder: Holder) -> None:
+    for offers in (1, 2):
+        act = choose(held(offers=offers), Reading(holder=holder, **GO))
+        assert counted(act) == ("offer-again", "never-took", False)
+
+
+def test_a_second_start_that_never_took_in_the_stage_counts_as_any_loss() -> None:
+    once = held(entered_at="2026-12-04T09:00:00Z", history=[took_no_turn()])
+    assert counted(choose(once, Reading(holder=STUCK, **GO))) == ("offer-again", "never-took", True)
+    assert counted(choose(once, Reading(holder=Holder(ended=True, never_took=True), **GO))) == (
+        "offer-again",
+        "lost",
+        True,
+    )
+    assert named(choose({**once, "offers": 2}, Reading(holder=STUCK, **GO))) == ("offer-again", "to-person")
+
+
+def test_a_start_that_never_took_in_an_earlier_stage_leaves_this_stage_its_own() -> None:
+    record = held(entered_at="2026-12-04T11:00:00Z", history=[took_no_turn("2026-12-04T10:00:00Z")])
+    assert counted(choose(record, Reading(holder=STUCK, **GO))) == ("offer-again", "never-took", False)
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER - timedelta(seconds=1)),
+        Holder(never_took=True, age=NEVER_TOOK_AFTER),  # not at its composer: working
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, waiting=True),
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, permission=True),
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, held=True),
+        Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER, person=True),
+        Holder(at_composer=True, age=NEVER_TOOK_AFTER),  # it took a turn
+    ],
+)
+def test_a_start_not_stuck_keeps_its_entry(holder: Holder) -> None:
+    assert choose(held(), Reading(holder=holder, **GO)) is None
+
+
+def test_a_stuck_start_waits_for_the_team() -> None:
+    assert choose(held(), Reading(holder=STUCK, within_size=True)) is None
+
+
+@pytest.mark.parametrize("state", ["take", "wait"])
+def test_a_record_naming_no_pull_request_takes_the_one_found(state):
+    """TD-2643: reconcile writes a holder's open pull request on the record before any offer again."""
+    work = EntryWork(state, {"number": 5, "branch": "build-td-7"})
+    lost = Holder(ended=True)
+    assert named(choose(held(), Reading(work=work, holder=lost, **GO))) == ("reconcile", "found-pr")
+
+
+@pytest.mark.parametrize("state", ["none", "unread"])
+def test_no_find_or_an_unread_one_writes_nothing(state):
+    work = EntryWork(state, {"number": 5, "branch": "build-td-7"} if state == "unread" else None)
+    assert choose(held(), Reading(work=work)) is None
+
+
+def test_a_record_naming_its_pull_request_takes_no_other():
+    work = EntryWork("take", {"number": 5, "branch": "build-td-7"})
+    assert choose(held(pr=4, branch="b"), Reading(pr_state="open", work=work)) is None
+
+
+# -- a decision already standing is adopted, never asked over (§4.9c, TD-3029) --
+
+INTENT = {"person": "paul", "nonce": "n1", "ask": "?", "answers": {}}
+
+
+def adopted(lifts: int = 0, **over: Any) -> dict[str, Any]:
+    asked = {"nonce": "n1", "adopted": {"gate": "decision (paul)", "lifts": lifts}}
+    return rec(waits="person", asked=asked, answers={OTHER: None}, **over)
+
+
+@pytest.mark.parametrize(
+    ("reading", "want"),
+    [
+        (Reading(gate=True), ("reconcile", "adopt-gate")),
+        (Reading(gate=True, mark="n0"), ("reconcile", "adopt-gate")),
+        (Reading(gate=True, mark="n1"), ("reconcile", "land-intent")),  # its own mark: a crash after the landing
+        (Reading(), ("reconcile", "land-intent")),
+    ],
+)
+def test_an_intent_meeting_a_decision_it_did_not_write_adopts_it(reading, want):
+    assert named(choose(rec(intent=INTENT), reading)) == want
+
+
+def test_a_refused_landing_rests_its_hour_and_is_tried_after_it():
+    refused = rec(intent={**INTENT, "refused": {"why": "no", "at": "2026-12-08T00:00:00Z"}})
+    assert choose(refused, Reading(landing_rests=True)) is None
+    assert named(choose(refused, Reading())) == ("reconcile", "land-intent")
+    assert named(choose(rec(intent=INTENT), Reading(landing_rests=True))) == ("reconcile", "land-intent")
+    assert named(choose(refused, Reading(gate=True, landing_rests=True))) == ("reconcile", "adopt-gate")
+
+
+def test_an_adopted_record_reads_only_a_lift_past_the_count_as_its_answer():
+    assert choose(adopted(1), Reading(gate=True, lifts=1)) is None  # the gate stands: it waits
+    assert named(choose(adopted(1), Reading(lifted="Go", lifts=1))) == ("reconcile", "gate-again")
+    assert named(choose(adopted(1), Reading(lifted="B", lifts=3))) == ("answer", "")
+    assert named(choose(adopted(1), Reading(lifted=None, lifts=2))) == ("reconcile", "gate-again")
+
+
+@pytest.mark.parametrize("asked", ["adopted", "kept"])
+@pytest.mark.parametrize(
+    "reading",
+    [
+        Reading(pr_state="merged", design=True, open_parts=2, gate=True),
+        Reading(pr_state="merged", design=True, had_parts=True, gate=True),
+        Reading(pr_state="merged", gate=True),
+        Reading(gate=True, work=EntryWork("take", {"number": 9, "branch": "b"})),
+    ],
+)
+def test_a_wait_on_the_gate_is_moved_by_no_merge_and_no_found_pull_request(asked, reading):
+    over = {"adopted": {"gate": "decision (paul)", "lifts": 0}} if asked == "adopted" else {"kept": True}
+    record = rec(waits="person", pr=4, asked={"nonce": "n1", **over})
+    assert choose(record, reading) is None
+
+
+def test_a_design_released_to_its_parts_by_a_go_names_no_pull_request_and_archives_with_its_last():
+    parts = rec(waits="parts")
+    assert choose(parts, Reading(design=True, open_parts=1, had_parts=True)) is None
+    assert named(choose(parts, Reading(design=True, had_parts=True))) == ("reconcile", "archive-design")
+    assert choose(parts, Reading(design=True, had_parts=True, archive_open=True)) is None
+
+
+# -- a kill counts no offer, once a stage (§4.9c act 4, TD-2819) ------------------------------------------------------
+
+KILLED = Holder(ended=True, killed=True)
+
+
+def killed_row(at: str = "2026-12-04T10:00:00Z") -> dict[str, Any]:
+    return {"from": "build", "to": "build", "outcome": "lost", "by": "home", "reason": "killed", "at": at}
+
+
+def test_a_first_kill_in_the_stage_keeps_offers_even_at_the_second() -> None:
+    for offers in (1, 2):
+        act = choose(held(offers=offers, entered_at="2026-12-04T09:00:00Z"), Reading(holder=KILLED, **GO))
+        assert counted(act) == ("offer-again", "killed", False)
+
+
+def test_a_first_kill_in_a_record_in_its_first_stage_is_free() -> None:
+    assert counted(choose(held(), Reading(holder=KILLED, **GO))) == ("offer-again", "killed", False)
+
+
+def test_a_second_kill_in_the_stage_counts_as_any_loss() -> None:
+    once = held(entered_at="2026-12-04T09:00:00Z", history=[killed_row()])
+    assert counted(choose(once, Reading(holder=KILLED, **GO))) == ("offer-again", "lost", True)
+    assert named(choose({**once, "offers": 2}, Reading(holder=KILLED, **GO))) == ("offer-again", "to-person")
+
+
+def test_a_kill_after_a_move_or_an_answer_into_the_stage_is_free_again() -> None:
+    """`entered_at` is set at every move and every answer, so an earlier stay's kill row no longer counts."""
+    record = held(offers=2, entered_at="2026-12-04T11:00:00Z", history=[killed_row("2026-12-04T10:00:00Z")])
+    assert counted(choose(record, Reading(holder=KILLED, **GO))) == ("offer-again", "killed", False)
+
+
+def test_a_kill_free_case_waits_for_the_team_and_a_stop_comes_first() -> None:
+    assert choose(held(), Reading(holder=KILLED)) is None
+    stopped = Holder(ended=True, killed=True, stopped=True)  # holder_on never reads both; a Stop wins
+    assert counted(choose(held(), Reading(holder=stopped, **GO))) == ("offer-again", "stopped", False)
+
+
+def test_a_killed_holder_that_is_held_is_no_free_offer() -> None:
+    """A suspended or moving record (`held`) is not `lost`: it waits with its entry, never offered again free (TD-3069).
+    `choose` never reaches the guard for one (its gate returns None first), so `_offer_again` is called directly."""
+    killed_held = Holder(ended=True, killed=True, held=True)
+    assert choose(held(), Reading(holder=killed_held, **GO)) is None
+    act = _offer_again(held(), killed_held, Reading(holder=killed_held, **GO))
+    assert counted(act) != ("offer-again", "killed", False)
+    assert counted(act) == ("offer-again", "never-took", True)
+
+
+def test_a_kill_spends_no_never_took_and_a_never_took_spends_no_kill() -> None:
+    both = Holder(ended=True, killed=True, never_took=True)
+    assert counted(choose(held(), Reading(holder=both, **GO))) == ("offer-again", "killed", False)
+    killed_once = held(entered_at="2026-12-04T09:00:00Z", history=[killed_row()])
+    assert counted(choose(killed_once, Reading(holder=both, **GO))) == ("offer-again", "never-took", False)
+    took_once = held(entered_at="2026-12-04T09:00:00Z", history=[took_no_turn()])
+    assert counted(choose(took_once, Reading(holder=KILLED, **GO))) == ("offer-again", "killed", False)

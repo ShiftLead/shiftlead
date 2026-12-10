@@ -38,7 +38,9 @@ ao status
 `no sessions` (or a list) means the agent is up. **Exit 3 means the command could not reach one**,
 and the line says which of two things happened: *the host agent restarted under this command — run
 it again* (it is up; run it again and nothing else), or *host agent not reachable*, which is the
-one a person answers with `shiftlead-agent serve`, or `ao service install` for the units. A session
+one a person answers with the line's own hint: `systemctl --user start shiftlead-agent` on a home with the
+units installed (never a second agent by hand beside the unit's), `shiftlead-agent serve` on one without, or
+`ao service install` for the units. A session
 that gets exit 3 stops there and says so: **it never starts one** (`ao --skill`).
 
 ## 0b. Is the repo ready?
@@ -87,17 +89,17 @@ never its prose (design §6 rule 6), so the ledger's entries carry them first:
 ## 0c. What the repo's own file takes
 
 A repo's `.shiftlead.yml` is read on either home, by one loader. `.shiftlead.yml` takes these keys and refuses any other: `ledger`, `roles`, `controllers`,
-`teams` and `promote` (read by the home's promote, design §6), `gate` (the merge gate's command,
-`{pr}` filled; unset, agent-cadence's `check_cadence.py` where the checkout holds it, design §5 *The seams*),
-`worktree_setup` (a command run in each new worktree; unset, agent-cadence's `hydrate_worktree.sh` where
+`teams` and `promote` (read by the home's promote, design §6), `worktree_setup` (a command run in each new worktree; unset, agent-cadence's `hydrate_worktree.sh` where
 the checkout holds it, or the pinned tree's in a pinned repo, design §5 *The seams*), `board` (the person's board, from the repo's root; unset,
 agent-cadence's `user_attention.md` where the checkout holds it, design §5 *The seams*), `settle` (how long a new
 ledger entry of each Kind waits before a lane may take it, `{design-first: 10m}`, design §4.4), `held` (the paths a flow's review stage waits for, design §4.9c),
 `commands` (a mapping, `test: …` and `lint: …` filling the briefs' `{test}` and `{lint}`, design §5 *The seams*), and
 `unattended` and `ready_when`, which nothing reads yet — **never `projects`**, which is the org's (design §5).
+**Never `gate`**: the merge gate is agent-cadence's `check_cadence.py`, no key, and a repo's own extra check is
+agent-cadence's precheck; a `gate:` left in the file is read by nothing, and `ao org check` names it (design §5 *The seams*).
 
 On a switched home its `teams` block is not read (*Which shape this home runs*); every other key is,
-`roles` for a stage's supplement (A6), `held` by a flow's review stage, and `gate`, `worktree_setup`,
+`roles` for a stage's supplement (A6), `held` by a flow's review stage, and `worktree_setup`,
 `board`, `ledger`, `settle` and `commands` as their seams say. Change it by the repo's own pull request.
 
 ## 0d. A team on a node
@@ -110,7 +112,7 @@ For a container node, in `~/.shiftlead/hosts.yml`:
 
 ```yaml
 nodes:
-  contractmatch: {container: {devcontainer: ~/contractmatch}}
+  contractmatch: {container: {devcontainer: ~/contractmatch}, person: false}   # person: is required
 ```
 
 then bring it up and check it:
@@ -213,13 +215,10 @@ The team is made **stopped, with an empty login list**, and its page says it can
 is added. **A repo's second team needs one pull request** to that repo's own ledger, declaring both
 teams on its `Fields:` line (`docs/ledger/README.md` in the repo the teams work; design §4.4 *The move
 from one team to two*); the form shows the line to write. Until it is merged the page marks the team
-*undeclared in `<repo>`'s ledger*. **That mark is a warning, not a refusal**: the page draws **Start**
-beside it, and neither **Start** nor `ao team start` checks the ledger, so a team started before the
-`Fields:` line lands runs undeclared (design §4.9d *New team* asks for the refusal; TD-2670 builds it).
-**The page's own words say otherwise today, and are wrong**: the team page's note reads *Undeclared in
-`<repo>`'s ledger, so its Start is refused*, and the **+ New team** form's *the team is marked undeclared
-and its Start is refused*; neither is true until TD-2670 lands.
-Merge the ledger's pull request before pressing **Start**. A repo's first team needs no pull request.
+*undeclared in `<repo>`'s ledger* and **its Start is refused**: the page draws **Start** disabled, and
+**Start** or `ao team start` answers *undeclared in `<repo>`'s ledger, so its Start is refused*, naming the
+line to write (design §4.9d *New team*). Merge the ledger's pull request before pressing **Start**. A repo's
+first team needs no pull request.
 
 ## A4. Give it its logins, in order
 
@@ -229,11 +228,14 @@ of the list that offers its stage's model, and a session whose login stops being
 the list (design §4.9d *The logins, in order*). A login marked *spends money* is metered. A change
 applies at each next launch and moves no running session. **For a team on a node** the home does not
 read the node's logins: **Add a login** takes a typed `<tool>:<name>`, and nothing is checked here; the
-node gets each one by `ao host up` and its sign-in inside it (step 0d).
+node gets each one by `ao host up` and its sign-in inside it (step 0d). The person may also give the list
+from their own shell, `ao team set <team> --logins <tool>:<name>,…`, the whole list in its order (design §4.7
+*`ao team set`*).
 
 ## A5. Say how much, and when (optional)
 
-On the same page: **sessions at once** for each stage (− and +), and a whole-team limit (**Set one**);
+On the same page: **sessions at once** for each stage (− and +), and a whole-team limit (**Set one**), or
+from the person's own shell `ao team set <team> --at-once <stage>=<n>` and `--most <n>|none`;
 and **When it runs** — **Starts** (a checkbox, **start at a reset**, unticked by default: unticked, the
 team starts when you press **Start**; ticked, it starts at a reset of the **login** picked beside it, on
 the **window** picked beside that; `ao schedule`), **Stops** (*never*, the default, or at a time), **Reserve
@@ -484,7 +486,8 @@ flow reads. The siblings have no gate there but the review the brief asks for.
 
 ## B4. Say what the roles are
 
-A role is a preset: a brief, a lane, grants, a profile, an icon. Seven are built in —
+A role is a preset: a brief, a lane, grants, a profile, an icon. Some of the built-in ones (`ao roles`, below, lists
+every role the repo resolves) are —
 
 | role | brief | grants |
 |---|---|---|
@@ -597,10 +600,13 @@ of any size cannot be read per fill. So the seat reads a primer first — this r
   and its fact-check reads the primer against the change.
 - **Who:** a session of **that** repo with its design in front of it, or the person — never a
   session reaching across from another repo, which knows neither its decisions nor its never-list.
-- **Held to its pointers by a test** where the repo can — shiftlead's is `tests/test_primer.py`,
-  four checks, each a few lines in any language: every design section the primer names is a
+- **Held to its pointers by a test** where the repo can — shiftlead's `tests/test_primer.py` holds
+  four pointer checks, each a few lines in any language: every design section the primer names is a
   heading in the design; every invariant it names is in the design's invariant list; every path
   it names exists in the repo; every ledger id it names is an entry in the ledger or its archive.
+  Its other tests hold this repo's primer to its own wording on rules that moved (where a team and
+  the protected files are defined, what starts and ends a stage's session); another repo's primer
+  copies the four, and adds such a test only for a rule of its own.
 
 ## B5. Start it, and read it
 
@@ -662,9 +668,10 @@ they are about behaving inside a session; these are about setting one up.
    home `ao team show <team>` reads one of them, `ao builtins show` the built-in seats and `ao --json
    tools` (its `tools[].logins`, A1) the logins; before it, `ao roles` the roles. A team that already
    exists is changed, not made again under a second name.
-3. **On a switched home every write is the person's.** **+ New team**, the login list, the numbers,
-   Start and Wind down are the page's controls, and `ao login …` and `ao team start|stop` are refused
-   to a session. What is yours: the repo's readiness (step 0b, a ledger entry's header lines by its
+3. **On a switched home every write is the person's.** **+ New team**, Start and Wind down are the
+   page's controls; the login list and the numbers are the page's controls or the person's own `ao team
+   set`; and `ao login …`, `ao team start|stop` and `ao team set` are refused to a session, as the page's
+   writes are. What is yours: the repo's readiness (step 0b, a ledger entry's header lines by its
    own pull request), the ledger's `Fields:` line for a repo's second team (A3), and the repo's
    supplement in its `.shiftlead.yml` (A6) — each by the repo's pull request, each merged before the
    Start, since nothing refuses a Start before then (A3), and each pulled into the team's registered

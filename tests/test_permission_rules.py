@@ -57,6 +57,35 @@ def test_bash_rules_prefix_exact_and_compound(tmp_path):
         assert not m("Bash(rm -rf:*)", "Bash", {"command": dodge}), dodge
 
 
+# each separator and nested form, with an argument between the allowed prefix and it, so that a rule
+# whose split lost it would allow the whole line (TD-2844)
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pdm run test -q && rm -rf x",
+        "pdm run test -q; rm -rf x",
+        "pdm run test -q | sh",
+        "pdm run test -q || rm -rf x",
+        "pdm run test -q & rm -rf x",
+        "pdm run test -q\nrm -rf x",
+        "pdm run test -q $(rm -rf x)",
+        "pdm run test -q `rm -rf x`",
+        "pdm run test -q <(rm -rf x)",
+        "pdm run test -q >(rm -rf x)",
+    ],
+)
+def test_an_allow_never_covers_a_second_command(command):
+    assert not rules_mod.matches("Bash(pdm run test:*)", "Bash", {"command": command})
+
+
+def test_an_exact_allow_covers_each_part_of_a_chain():
+    # `&&` is the one separator whose loss the cases above cannot see: the single `&` still splits it,
+    # leaving `git status &`, which an exact rule does not cover
+    for command in ("git status && git status", "git status || git status", "git status; git status"):
+        assert rules_mod.matches("Bash(git status)", "Bash", {"command": command}), command
+    assert rules_mod.matches("Bash(pdm run test:*)", "Bash", {"command": "pdm run test -q &>/dev/null"})
+
+
 def test_path_web_and_mcp_rules(tmp_path):
     m = rules_mod.matches
     assert m("Edit(src/**)", "Edit", {"file_path": str(tmp_path / "src" / "a" / "b.py")}, cwd=tmp_path)
@@ -75,6 +104,23 @@ def test_path_web_and_mcp_rules(tmp_path):
     assert not m("mcp__docs", "mcp__other__read", {})
     assert not m("Task(anything)", "Task", {"prompt": "anything"})  # a specifier it does not read: no match
     assert not m("AskUserQuestion", "AskUserQuestion", {})  # a question is never a rule's
+
+
+def test_a_path_rule_resolves_links_before_it_matches(tmp_path):
+    """Design §4.9b (TD-641): a link inside an allowed folder that leads outside it is matched where it
+    leads, so `Edit(src/**)` never covers an edit through it (TD-2845)."""
+    m = rules_mod.matches
+    (tmp_path / "src").mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.py").write_text("")
+    (tmp_path / "src" / "file_link.py").symlink_to(outside / "secret.py")
+    (tmp_path / "src" / "dir_link").symlink_to(outside, target_is_directory=True)
+    for raw in ("src/file_link.py", "src/dir_link/secret.py", str(tmp_path / "src" / "dir_link" / "secret.py")):
+        assert not m("Edit(src/**)", "Edit", {"file_path": raw}, cwd=tmp_path), raw
+    (tmp_path / "src" / "real.py").write_text("")
+    (tmp_path / "src" / "inside_link.py").symlink_to(tmp_path / "src" / "real.py")
+    assert m("Edit(src/**)", "Edit", {"file_path": "src/inside_link.py"}, cwd=tmp_path)
 
 
 def test_a_malformed_rule_is_named():
@@ -107,6 +153,14 @@ def test_always_the_person(tmp_path, monkeypatch):
     assert atp("cat $HOME/.claude/settings.json") and atp("cat ${HOME}/.claude/x")
     assert atp(str(tmp_path / "home" / "x"))
     assert atp("systemctl --user restart shiftlead-agent") and atp("cat x.service")
+    # each service-manager word alone, with no path and no unit suffix to catch it instead (TD-2629)
+    for line in (
+        "systemctl --user restart shiftlead-agent",
+        "journalctl --user -n 5",
+        "loginctl terminate-user me",
+        "systemd-run --user sleep 5",
+    ):
+        assert atp(line) == "it names a systemd unit", line
     assert atp("cat /etc/hosts")
     assert atp("cat ../../../../elsewhere/x")
     # the review's holes: a climb mid-command, a bare home, a glued flag, a scheme, a variable
@@ -121,12 +175,36 @@ def test_always_the_person(tmp_path, monkeypatch):
     assert atp("bash -c 'cat ~/.claude/x'") and atp("eval 'cat /etc/x'")
     assert atp("cat ./.claude/hooks/x")
     assert atp("echo 'a b' > out.txt") is None
+    # a `cd` whose later words name no path of their own (TD-2672): the `cd` alone must refuse
+    assert atp("cd /etc && cat passwd") and atp("cd /etc; ls")
+    for line in ("cd - && cat x", "cd $OLDPWD && cat x", "cd `pwd` && cat x", "cd '' && cat x"):
+        assert (atp(line) or "").endswith("which cannot be followed"), line
+    assert atp("cd && cat id_rsa") == "it changes directory to home"
+    assert atp("cd; cat id_rsa") == "it changes directory to home"
     # another member's worktree, the git directory, a permission setting
     (repo / ".claude" / "worktrees" / "other").mkdir()
     assert atp(f"cat {repo}/.claude/worktrees/other/x")
     assert atp(f"cat {repo}/.git/hooks/pre-push") and atp("cat .claude/settings.json")
     # a path that cannot be read is the person's, never a crash
     assert atp("cat /tmp/a\x00b")
+
+
+def test_the_home_and_a_systemd_folder_inside_the_checkout_are_the_persons(tmp_path, monkeypatch):
+    """The held-folder and `systemd` checks decide only for a path inside the worktree or checkout, where
+    the *outside* check would let it pass (TD-2673): a scratch home under the checkout, a repo's unit files."""
+    repo = tmp_path / "repo"
+    wt = repo / ".claude" / "worktrees" / "w"
+    wt.mkdir(parents=True)
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(repo / "scratch-home"))
+
+    def atp(*strings: str) -> str | None:
+        return permits.always_the_person(list(strings), str(wt), str(repo))
+
+    for line in (f"cat {repo}/scratch-home/settings.yml", "cat ../../../scratch-home/x"):
+        assert atp(line) == f"it names {line.split()[1]}, the home's own", line
+    for line in (f"cat {wt}/deploy/systemd/x.conf", f"cat {repo}/deploy/systemd/x.conf", "cat deploy/systemd/x.conf"):
+        assert atp(line) == f"it names {line.split()[1]}, a systemd unit", line
+    assert atp(f"cat {wt}/deploy/x.conf") is None  # the same folder with no `systemd` in it is the member's
 
 
 def test_the_adapter_names_what_a_prompt_touches():

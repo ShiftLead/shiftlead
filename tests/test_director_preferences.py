@@ -261,7 +261,8 @@ def test_an_ended_director_a_person_holds_is_never_written_again(tmp_path, monke
 
 
 @pytest.mark.unit
-def test_the_pass_graph_with_an_ended_director_on_stale_preferences_asks_the_home(tmp_path, monkeypatch):
+@pytest.mark.parametrize("ended", ["exited", "closed"])  # TD-2699: both ended states are looked for in the snapshot
+def test_the_pass_graph_with_an_ended_director_on_stale_preferences_asks_the_home(tmp_path, monkeypatch, ended):
     from test_director_on_login import ORDER, _org
 
     from sessionorc import teamstore
@@ -271,8 +272,8 @@ def test_the_pass_graph_with_an_ended_director_on_stale_preferences_asks_the_hom
     monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
     org = _org(tmp_path, monkeypatch, {"model": "opus", "logins": ORDER})
     base = {"id": "ao-director", "name": "director", "kind": "interactive", "adapter": "hookstub", "dir": "/d"}
-    old = Session(**base, state="closed", seat={"trigger": "prompt"}, seat_model="opus", login_list=ORDER)
-    home = _Home(_director())
+    old = Session(**base, state=ended, seat={"trigger": "prompt"}, seat_model="opus", login_list=ORDER)
+    home = _Home(_director(ended))
     got = stage_seats.write_director(home, org, {old.id: old})
     assert got == ["director: written again with the person's preferences as they read now"]
     # a live one reads no preferences at all: nothing is asked of the home, and no listing is run
@@ -526,6 +527,51 @@ async def test_the_director_s_answer_to_a_prompt_carries_the_member_s_repo_level
             await c.call("kill", id=sid)
 
 
+@pytest.mark.integration
+async def test_a_repo_s_prompts_seat_answers_carry_no_level(
+    agent,
+    rulestub,  # noqa: F811 — the fixture, imported above
+    tmp_path,
+):
+    """TD-2695: a repo's prompts seat is on the `prompt` trigger too, but the level is the director's (§4.9b *A level
+    the person sets*): its sourced answer to an ask and its `permit` answer to a prompt both leave the row's level
+    out, so dropping either writer's `builtin` condition fails here."""
+    await park_ticks(agent)
+    for name in ("w", "p"):
+        (tmp_path / name).mkdir()
+    async with LocalClient() as c:
+        await c.call("set_settings", director={"level": "conservative"})
+        w = (
+            await c.call(
+                "create", name="w", dir=str(tmp_path / "w"), adapter="rulestub", unattended=True, team="ao-grind"
+            )
+        )["id"]
+        p = (
+            await c.call(
+                "create", name="prompts-r", dir=str(tmp_path / "p"), adapter="rulestub", unattended=True,
+                capabilities=["permit"], seat={"trigger": "prompt"}, prompt="brief", team="ao-grind",
+            )
+        )["id"]  # fmt: skip
+        agent.sessions[p].builtin = "prompts"
+        agent.sessions[p].repo = agent.sessions[w].repo = str(tmp_path / "alpha")  # its permit reaches its repo's
+        async with LocalClient(caller=w) as wc, LocalClient(caller=p) as pc:
+            # a sourced answer to an ask put to it (agent_mail's answered FYI); a sourced answer by a session on no
+            # prompt trigger carries none either, so the level's absence here is the seat's `builtin` alone
+            q = (await wc.call("msg", to=p, text="squash or merge?", kind="ask"))["entry"]
+            await pc.call("msg", reply_to=q["id"], kind="reply", text="squash", source="cadence §4")
+            sourced = [e.answered for e in agent.person_inbox if e.answered and e.answered.get("answerer") == p]
+            assert len(sourced) == 1 and "level" not in sourced[0], sourced
+            # a prompt it decides by `permit` (agent_hook's _answered_by_director)
+            task = asyncio.create_task(_hook(w, "Bash", "pdm run test", "t1"))
+            await wait_state(c, w, "needs-you")
+            await pc.call("decide", id=w, tool_use_id="t1", behavior="allow", reason="its own test run")
+            await task
+        decided = [e.answered for e in agent.person_inbox if e.answered and e.answered.get("question") != q["text"]]
+        assert len(decided) == 1 and decided[0]["answerer"] == p and "level" not in decided[0], decided
+        for sid in (w, p):
+            await c.call("kill", id=sid)
+
+
 # -- the listing, `ao prefs`, and Open file ---------------------------------------------------------------------------
 
 
@@ -555,6 +601,48 @@ def test_with_no_layer_yours_names_why(tmp_path, monkeypatch):
     monkeypatch.setattr(layers, "preferences", lambda roots: None)
     got = prefs.listing([])[1]
     assert (got.who, got.path, got.exists, got.note) == ("yours", None, False, layers.NO_LAYER)
+
+
+def _layers_three(tmp_path: Path, monkeypatch, followed_text: str | None) -> tuple:
+    """Two own layers then a followed one, as agent-cadence lists them, with `preferences.md` written in none of
+    the own ones; the followed one is a committed clone holding `followed_text` at its pin (None: not written)."""
+    from shiftlead import layers
+
+    first, second = tmp_path / "own-a", tmp_path / "own-b"
+    first.mkdir()
+    second.mkdir()
+    froot = _layer(tmp_path, followed_text).parent.parent
+    ref = "HEAD" if followed_text is not None else "deadbeef"
+    got = [
+        layers.Layer(root=first, kind="own", ref=None, commit=None),
+        layers.Layer(root=second, kind="own", ref=None, commit=None),
+        layers.Layer(root=froot, kind="followed", ref=ref, commit=None),
+    ]
+    monkeypatch.setattr(layers, "listing", lambda *a, **kw: list(got))
+    return first, second, froot
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("followed_text", [None, "- a followed layer's\n"], ids=["none-written", "followed-written"])
+def test_own_with_none_written_names_the_last_own_layer_never_a_followed_one(tmp_path, monkeypatch, followed_text):
+    """TD-2697, §4.9b *Preferences, in layers*: unwritten, the person's file is named where the last own layer would
+    hold it — so the card can offer to create it — and a followed layer's file, written or not, is never theirs."""
+    first, second, froot = _layers_three(tmp_path, monkeypatch, followed_text)
+    want = second / "shiftlead" / "preferences.md"
+    assert prefs.own([]) == (want, "")
+    assert prefs.own_spec([]) == {"own": str(want)}
+    assert prefs.listing([])[1].path == want
+    assert prefs.source_file("preferences (person) § Spending", []) == str(want)
+    followed = str(froot / "shiftlead" / "preferences.md")
+    assert followed not in {str(prefs.own([])[0]), prefs.own_spec([])["own"]}
+
+
+@pytest.mark.unit
+def test_own_with_the_first_own_layer_written_names_that_file(tmp_path, monkeypatch):
+    first, second, _froot = _layers_three(tmp_path, monkeypatch, "- a followed layer's\n")
+    (first / "shiftlead").mkdir()
+    (first / "shiftlead" / "preferences.md").write_text("- mine\n")
+    assert prefs.own([]) == (first / "shiftlead" / "preferences.md", "")
 
 
 @pytest.mark.unit
@@ -676,6 +764,7 @@ def test_the_director_card_is_drawn_and_its_save_writes_both_keys(client, subpro
 
 @pytest.mark.unit
 def test_the_answered_row_names_the_level_and_opens_a_preferences_file():
+    import shiftlead.ui.app  # noqa: F401 — registers the template globals the row calls (row_subject among them)
     from shiftlead.ui.common import templates
 
     tpl = templates.env.from_string('{% from "inbox_row.html" import answered %}{{ answered(e, "answered") }}')

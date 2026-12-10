@@ -21,27 +21,40 @@ PARSED_AGE = 2.0
 _parsed: dict[str, tuple[tuple[int, ...], Any]] = {}
 
 
-def load(text: str) -> Any:
-    """`yaml.safe_load(text)`; a RecursionError is a `yaml.YAMLError`."""
+class _KeysAsWritten(yaml.SafeLoader):
+    """`yaml.SafeLoader`, but a mapping key YAML 1.1 would read as a boolean (`on`, `off`, `yes`, `no`, `true`, …) is
+    the string as written: a hand-typed `on:` is the key `on` (TD-2739). Values are read as before."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
+        for key_node, _ in node.value:
+            if isinstance(key_node, yaml.ScalarNode) and key_node.tag == "tag:yaml.org,2002:bool":
+                key_node.tag = "tag:yaml.org,2002:str"
+        return super().construct_mapping(node, deep)
+
+
+def load(text: str, keys_as_written: bool = False) -> Any:
+    """`yaml.safe_load(text)`; a RecursionError is a `yaml.YAMLError`. With `keys_as_written`, a key that would read as
+    a boolean is its text (`_KeysAsWritten`)."""
     try:
-        return yaml.safe_load(text)
+        return yaml.load(text, Loader=_KeysAsWritten) if keys_as_written else yaml.safe_load(text)  # noqa: S506
     except RecursionError:
         raise yaml.YAMLError("nested too deeply to read") from None
 
 
-def load_file(path: Path) -> Any:
+def load_file(path: Path, keys_as_written: bool = False) -> Any:
     """The file's YAML, parsed again only once the file has changed: a copy of its own for each caller, since callers
     write into what they are given. The home's own files are read for every account of every built-in seat on every
     tick, and one parse takes milliseconds (TD-2507). The key is taken from the open file, so it is the key of the
     bytes read. A file that cannot be read or parsed raises as reading and `load` do, and nothing is kept of it."""
+    name = f"{path}\0keys" if keys_as_written else str(path)
     with path.open(encoding="utf-8") as f:
         st = os.fstat(f.fileno())
         key = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
-        held = _parsed.get(str(path))
+        held = _parsed.get(name)
         if held is not None and held[0] == key:
             return copy.deepcopy(held[1])
-        doc = load(f.read())
+        doc = load(f.read(), keys_as_written)
     if time.time_ns() - max(st.st_mtime_ns, st.st_ctime_ns) > PARSED_AGE * 1e9:
         with contextlib.suppress(RecursionError):  # nested too deeply to copy: parsed each time, as before
-            _parsed[str(path)] = (key, copy.deepcopy(doc))
+            _parsed[name] = (key, copy.deepcopy(doc))
     return doc

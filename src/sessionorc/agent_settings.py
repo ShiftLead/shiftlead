@@ -32,10 +32,12 @@ from sessionorc import (
     teamstore,
 )
 from sessionorc import cadence as cadence_mod
+from sessionorc import logins as logins_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
 from sessionorc import spend as spend_mod
+from sessionorc import suites as suites_mod
 from sessionorc import usage as usage_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import (
@@ -58,6 +60,59 @@ NODE_FLOWS_WAIT = 20.0  # how long the pick waits for a node to say which repo f
 
 
 class SettingsMixin:
+    # -- suites at once (§6 *Suites at once*, TD-2591) ---------------------------------------------------------------
+
+    def _suites_wanted(self, doc: dict[str, Any] | None = None) -> tuple[int, int | None]:
+        """The number every suite's holder on this host reads, and the setting it came from (None: the host's own,
+        read at the agent's start). The home's setting is for its own host; a node runs its own default."""
+        mine = None
+        if self.mode == "home":
+            mine = settings_mod.suites_set(settings_mod.load() if doc is None else doc, self.host)
+        return (mine or self._suites_default["n"]), mine
+
+    def _suites_keep(self, doc: dict[str, Any] | None = None) -> None:
+        """Write the number to the slots' `limit` file where it moved since the last write or the file is gone, as
+        nothing else writes it: at the agent's first tick, on a Save, a hand edit read on a tick, and a tick that
+        finds the file gone. A directory that cannot be written is one log line per number, and the holders read
+        their own default. One writer at a time: a tick that read the old setting never writes over a Save's. A scratch
+        home writes nothing unless `CADENCE_SUITE_DIR` names a directory (`suites.writes_limit`): the machine's real
+        slots are the live home's."""
+        if not suites_mod.writes_limit():
+            return
+        with self._suites_lock:
+            self._suites_write(self._suites_wanted(doc)[0])  # read inside the lock, so the newest setting wins
+
+    def _suites_write(self, n: int) -> None:
+        if n == self._suites_written and suites_mod.read_limit() == n:
+            return
+        try:
+            path = suites_mod.write_limit(n)
+        except OSError as e:
+            if self._suites_failed != n:
+                self._suites_failed = n
+                log.warning("suites at once: cannot write %s to %s: %s", n, suites_mod.slot_dir(), e)
+            return
+        if self._suites_written != n:
+            log.info("suites at once: %s, written to %s", n, path)
+        self._suites_written, self._suites_failed = n, None
+
+    def _suites_reading(self) -> dict[str, Any]:
+        """The Settings page's and `ao doctor`'s reading: `{host, home, n, set, default, dir, written, writes, holders,
+        waiters}`, `writes` False on a scratch home that keeps no `limit` (`suites.writes_limit`)."""
+        n, mine = self._suites_wanted()
+        return {
+            "host": self.host,
+            "home": self.mode == "home",
+            "n": n,
+            "set": mine,
+            "default": self._suites_default,
+            "dir": str(suites_mod.slot_dir()),
+            "written": suites_mod.read_limit(),
+            "writes": suites_mod.writes_limit(),
+            "holders": suites_mod.holders(),
+            "waiters": suites_mod.waiters(),
+        }
+
     async def rpc_usage_report(self, windows: Any = None, fresh: bool = False, caller: Any = None) -> dict[str, Any]:
         """What a session of the tool was told about its account's limits (§4.4 *Usage, reported
         first and asked for last*, TD-233 slice 2), from its adapter's hook command: `windows`
@@ -296,6 +351,13 @@ class SettingsMixin:
                 for n, t in (doc.get("teams") if isinstance(doc.get("teams"), dict) else {}).items()
                 if teamstore.switched(doc, str(n))
             },
+            # each switched team's host as its setting holds it, "" where it names none (§4.9d, TD-2584): a press on
+            # the pages refuses to cross the link to a team on another host
+            "switched_hosts": {
+                str(n): str(t.get("host") or "")
+                for n, t in (doc.get("teams") if isinstance(doc.get("teams"), dict) else {}).items()
+                if teamstore.switched(doc, str(n))
+            },
             "cut_over": teamstore.cut_over(doc),  # what **+ New team** and Delete are gated on (§4.9d)
             "repos": settings_mod.repos(doc),
             "usage": {"max_age": settings_mod.usage(doc).get("max_age", settings_mod.MAX_AGE_DEFAULT)},
@@ -308,7 +370,10 @@ class SettingsMixin:
             "sweep": settings_mod.sweep(doc),
             "director": settings_mod.director(doc),
             "reach": settings_mod.reach(doc),
+            "unattended_keep": settings_mod.unattended_keep(doc),  # minutes (§5, TD-3025)
             "permissions": self._permissions_read(doc),
+            # **suites at once** (§6 *Suites at once*, TD-2591): the number, its default and what holds and waits
+            "suites": await asyncio.to_thread(self._suites_reading),
             "migrate": [],
         }
         if isinstance(profiles, list) and all(isinstance(p, str) for p in profiles):
@@ -399,7 +464,8 @@ class SettingsMixin:
         """When a team's schedule next fires (§4.7 `ao schedule`, §4.5a *starts* note, TD-133): the
         upcoming reset the tick last read for this rule (`schedule_next` on the home's host record), else
         the reset in the profile's reading while it is ahead — `{at}`, with `held` while a passed reset
-        waits for a node's link; `{at: None}` when nothing is known to wait for."""
+        waits, its why: `link` for a node's link, `tmux` for the tmux server's unit (§4.1, TD-2514); `{at: None}`
+        when nothing is known to wait for."""
         if not isinstance(rule, dict) or not rule.get("window"):
             return {"at": None}
         login = None
@@ -427,7 +493,9 @@ class SettingsMixin:
         which = {"login": login, "window": rule["window"]} if login else {k: rule.get(k) for k in ("profile", "window")}
         same = isinstance(nxt, dict) and all(nxt.get(k) == v for k, v in which.items())
         if same and (at := utc(nxt.get("at"))) is not None:
-            return {"at": said(at), **({"held": True} if nxt.get("held") else {})}
+            # `held` the wait's why, `link` or `tmux` (§6 *Schedule*, TD-2514); an older record's `true` was a link
+            held = nxt.get("held")
+            return {"at": said(at), **({"held": "tmux" if held == "tmux" else "link"} if held else {})}
         if login:
             at = self._login_resets(login, rule["window"])
             return {"at": said(at.replace(microsecond=0))} if at is not None and at > now else {"at": None}
@@ -515,6 +583,8 @@ class SettingsMixin:
         reach: Any = None,
         caller: Any = None,
         director: dict[str, Any] | None = None,
+        scale: dict[str, Any] | None = None,
+        unattended_keep: Any = None,
     ) -> dict[str, Any]:
         """Write the home's `settings.yml` (design §5, §4.7 `ao gate` / `ao team until` / `ao team
         reserve`, the Settings page; TD-100, TD-146): any subset of its keys, each validated before
@@ -555,15 +625,38 @@ class SettingsMixin:
           *The director works for the person*, TD-1934), a field set to None cleared; `repos.<repo>.director:
           {level}` overrides the level for one repo. `work` turned off is acted on at the next tick (§4.9b *On by
           the person's choice*): the running watch fill closed and the open `watch` notes closed.
+        - `scale`: `{suites: {<host>: n | None}}` (§5 `scale.suites`, §6 *Suites at once*, TD-2591), a whole number,
+          1 or more, or None for the host's own default; the number is written for every suite's holder at once.
+          `scale.live` is written by hand and `scale.migrated` by the home, so neither is taken here.
+
+        - `unattended_keep`: minutes an unattended record that ended badly is kept after its end (§5, §4.4 *An ended
+          unattended record goes by how it ended*, TD-3025), a whole number from 5 to 1440; a value out of bounds is
+          refused.
 
         `reach` is refused, naming `ao connect`: `set_reach` is the one RPC that writes it (§4.7, TD-648)."""
         agent_common.person_only(caller, "change the settings", "§5 settings.yml", self._graph())
         if reach is not None:
             raise RpcError("set_settings does not write reach: — `ao connect` does, through set_reach (design §4.7)")
-        if all(v is None for v in (reserves, teams, repos, person, usage, notify, settle, spend, sweep, director)):
+        if all(
+            v is None
+            for v in (
+                reserves,
+                teams,
+                repos,
+                person,
+                usage,
+                notify,
+                settle,
+                spend,
+                sweep,
+                director,
+                scale,
+                unattended_keep,
+            )
+        ):
             raise RpcError(
-                "set_settings needs reserves, teams, repos, person, usage, notify, settle, spend, sweep or director "
-                "(design §5 settings.yml)"
+                "set_settings needs reserves, teams, repos, person, usage, notify, settle, spend, sweep, director, "
+                "scale or unattended_keep (design §5 settings.yml)"
             )
         doc = settings_mod.load()
         if (
@@ -658,10 +751,22 @@ class SettingsMixin:
             doc["director"] = self._director_change(doc.get("director"), director)
         if director is not None or repos is not None:
             out["director"] = settings_mod.director(doc)
-        for key in ("teams", "repos", "person", "usage", "notify", "settle", "spend", "sweep", "director"):
+        if scale is not None:
+            doc["scale"] = self._scale_change(doc.get("scale"), scale)
+            out["scale"] = settings_mod.scale(doc)
+        if unattended_keep is not None:
+            try:
+                doc["unattended_keep"] = settings_mod.parse_unattended_keep(unattended_keep)
+            except ValueError as e:
+                raise RpcError(str(e)) from None
+            out["unattended_keep"] = doc["unattended_keep"]
+        for key in ("teams", "repos", "person", "usage", "notify", "settle", "spend", "sweep", "director", "scale"):
             if key in doc and not doc[key]:
                 doc.pop(key)
         settings_mod.save(doc)
+        if scale is not None:  # every suite's holder reads the new number at once (§6 *Suites at once*)
+            await asyncio.to_thread(self._suites_keep, doc)
+            out["suites"] = await asyncio.to_thread(self._suites_reading)
         if settings_mod.push(doc)["secrets"] != push_secrets:
             self._push_secrets_moved()  # a Save that moves either `secrets` reads the key afresh (§4.10, TD-1304)
         if teams is not None:
@@ -685,6 +790,8 @@ class SettingsMixin:
                 "spend",
                 "sweep",
                 "director",
+                "scale",
+                "unattended_keep",
             )
             if k in doc
         ]
@@ -698,8 +805,10 @@ class SettingsMixin:
         return out
 
     async def _team_store_saved(self, before: dict[str, Any], doc: dict[str, Any]) -> None:
-        """A team-store write's tail, as `set_settings`': the file, the nodes' replica, and a detached commit."""
+        """A team-store write's tail, as `set_settings`': the file, the nodes' replica, and a detached commit. A team's
+        or a set's changed list ends the holds a node's refusal left on it (TD-2582)."""
         settings_mod.save(doc)
+        teamstore.drop_changed_holds(before, doc)
         await self._push_settings()
         task = asyncio.create_task(self._commit_defs(defs.settings_message(before, doc), ("settings.yml",)))
         self._bg.add(task)
@@ -716,25 +825,44 @@ class SettingsMixin:
         version: str | None = None,
         caller: Any = None,
     ) -> dict[str, Any]:
-        """The team page's write of a label, the login list, a stage's number or the team limit (§4.9d *Controls and
-        verbs*, TD-2060), one per call: a person's own act, version-checked, refused before the cut-over. The client
-        sends no parameter that is None, so Remove on the team limit is named, `clear="most"`; an empty label clears
-        the label."""
+        """The write of a label, the login list, stage numbers and the team limit (§4.9d *Controls and verbs*, TD-2060,
+        TD-3001), from the team page (one key a press) or `ao team set` (several): a person's own act, refused before
+        the cut-over, for a team that is not switched and over a newer version, then on any value, every key or none.
+        For a team on the home, a login the call adds to the list must be one this home's `tools` read holds. Only then
+        is each key equal to what the team holds left out; with none left nothing is saved or committed, and `set` is
+        empty. The client sends no parameter that is None, so Remove on the team limit is named, `clear="most"`, which
+        may stand beside the other keys but not beside `most`; an empty label clears the label."""
         agent_common.person_only(caller, "change a team", "§4.9d *Controls and verbs*", self._graph())
+        name = str(team or "")
         given = {"label": label, "logins": logins, "at_once": at_once, "most": most}
         change = {k: v for k, v in given.items() if v is not None}
-        if clear is not None:
-            if clear != "most" or change:
-                raise RpcError("team_set clears most alone, and sets nothing else in that call")
-            change = {"most": None}
+
+        def planned(doc: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return teamstore.plan(doc, name, change, version, clear=clear)
+            except teamstore.TeamError as e:
+                raise RpcError(str(e)) from None
+
         doc = settings_mod.load()
+        new = planned(doc)
+        here = hosts.local_host().name
+        on_home = str(doc["teams"][name].get("host") or here) == here
+        if on_home and (adds := teamstore.added(doc, name, new)):
+            read = await self.rpc_tools()
+            held = {
+                logins_mod.key(str(card.get("adapter")), str(lg.get("name")))
+                for card in read.get("tools") or ()
+                for lg in card.get("logins") or ()
+            }
+            if missing := [lk for lk in adds if lk not in held]:
+                raise RpcError(f"{', '.join(missing)}: no such login on this home (ao tools lists them)")
+            doc = settings_mod.load()  # read after the wait, so nothing awaits between this load and the save
+            new = planned(doc)
         before = copy.deepcopy(doc)
-        try:
-            words = teamstore.apply(doc, str(team or ""), change, version)
-        except teamstore.TeamError as e:
-            raise RpcError(str(e)) from None
-        await self._team_store_saved(before, doc)
-        return {"team": team, "change": words, "version": teamstore.version(doc, str(team))}
+        words, done = teamstore.write(doc, name, new)
+        if done:
+            await self._team_store_saved(before, doc)
+        return {"team": team, "change": words, "version": teamstore.version(doc, name), "set": done}
 
     async def rpc_team_new(
         self,
@@ -776,7 +904,9 @@ class SettingsMixin:
     async def rpc_team_mark(self, team: str = "", started: Any = None, caller: Any = None) -> dict[str, Any]:
         """**Start** and **Wind down** of a switched team (§4.9d *Started is a mark the home keeps*, *Start and Wind
         down*; §4.7 `ao team start|stop`, TD-2065): a person's own act, refused before the cut-over and for a team
-        that is not switched. `started` true sets the mark and deletes `stopped`; false clears it and writes
+        that is not switched; a Start is refused too for a repo's second team its ledger's `Fields:` line does not
+        declare, naming the line (§4.9d *New team*, TD-2670; a ledger not read passes). `started` true sets the mark
+        and deletes `stopped`; false clears it and writes
         `stopped: {at, by: person}`. Neither starts nor ends a session: the stage pass reads the mark. A Start on a
         started team, or a Wind down on one that is not, writes nothing and says so."""
         agent_common.person_only(caller, "start or wind down a team", "§4.9d *Start and Wind down*", self._graph())
@@ -788,6 +918,13 @@ class SettingsMixin:
             raise RpcError(teamstore.BEFORE)
         if not teamstore.switched(doc, name):
             raise RpcError(f"no switched team {name!r}")
+        if started:  # a repo's second team waits on its ledger's `Fields:` line (§4.9d *New team*, TD-2670)
+            repo = str(doc["teams"][name]["repo"]).strip()
+            by_repo = teamstore.switched_by_repo(doc)
+            if len(by_repo.get(repo) or ()) >= 2:
+                readings = await self.rpc_repos()
+                if line := teamstore.undeclared(name, repo, by_repo, readings):
+                    raise RpcError(teamstore.undeclared_refusal(name, repo, line))
         teams = self._host_rec.setdefault("teams", {})
         before = copy.deepcopy(teams.get(name))
         mark = teamstore.mark_started if started else teamstore.mark_stopped
@@ -913,12 +1050,17 @@ class SettingsMixin:
                 teams[name] = before
             raise
 
-    async def _stage_quiet(self) -> None:
-        """Wait out a stage pass already running (TD-2051's), which read the team before its switch was marked."""
-        task = getattr(self, "_stage_task", None)
-        if task is not None and not task.done():
-            with contextlib.suppress(Exception):
-                await asyncio.shield(task)
+    async def _stage_quiet(self, repo: str) -> None:
+        """Wait out a stage pass already running (TD-2051's), which read the team before its switch was marked, then
+        the pass of the team's repo `repo` it began, which runs apart from it (TD-2600); no other repo's is awaited."""
+        for read in (
+            lambda: getattr(self, "_stage_task", None),
+            lambda: self.__dict__.get("_stage_repos", {}).get(repo),
+        ):
+            task = read()  # the repo's is read once the pass has ended, since the pass is what begins it
+            if task is not None and not task.done():
+                with contextlib.suppress(Exception):
+                    await asyncio.shield(task)
 
     async def _on_node(self, body: Any, name: str, doc: dict[str, Any], here: str, roots: Any) -> Any:
         """For a team on a node, which of its repo's flows the node's checkout holds, `{name: held}`, asked of the
@@ -1008,7 +1150,7 @@ class SettingsMixin:
         except OSError as e:
             raise RpcError(f"{name} was not switched: the home's record could not be written ({e})") from None
         try:
-            await self._stage_quiet()
+            await self._stage_quiet(str(doc["teams"][name].get("repo") or "").strip())
             words = await self._switch_finish(name, want, doc, rows, check=True)
         except BaseException:
             try:
@@ -1146,12 +1288,20 @@ class SettingsMixin:
         got = await self._builtins_write(lambda doc: builtinstore.pick(doc, name, str(set or ""), version))
         return {"repo": name, "set": set, **got}
 
-    async def rpc_builtins_show(self, set: str = "", caller: Any = None) -> dict[str, Any]:  # noqa: A002
+    async def rpc_builtins_show(
+        self,
+        set: str = "",  # noqa: A002
+        fresh: bool = False,
+        caller: Any = None,
+    ) -> dict[str, Any]:
         """`ao builtins show [<set>]` and the page's read (§4.9d): the home's reading of the home's logins, no team's
         reserve added; the body is `shiftlead.team_show`. It carries the home's `tools` read, which the page's login
-        and model lists are built from, so a page opened at a node lists the home's."""
+        and model lists are built from, so a page opened at a node lists the home's. `fresh`, the home's launch on
+        this host (`stage_start.on_login`): the logins read as a pick reads them (`_tools_fresh`, §4.2b *A launch's
+        pick reads the logins*, TD-2734); without it the kept read."""
         doc = settings_mod.load()
-        read, gate = await self.rpc_tools(), await self.rpc_gate()
+        read = await (self._tools_fresh() if fresh else self.rpc_tools())
+        gate = await self.rpc_gate()
         now = datetime.now(UTC)
         rows = teamstore.login_rows(read, self._projected(gate["accounts"], doc, now), 0, now)
         try:
@@ -1230,10 +1380,10 @@ class SettingsMixin:
         """The login a create given a list and a model but no login runs on (§4.9e *A team on a node*, TD-2068): the
         first usable login of `order` on this host that offers `model`, by the same pick the home makes, `team`'s
         reserve added where this host's settings hold one. Refused, before anything is made, as *no login usable*
-        (only unusable logins offer it: the caller waits) or as *no login offers <model>* (the caller cannot run it);
-        the caller reads which from the words."""
+        (only unusable logins offer it, or a usable one's model table was not read: the caller waits, TD-2582) or as
+        *no login offers <model>* (the caller cannot run it); the caller reads which from the words."""
         doc = settings_mod.load()
-        read, gate = await self.rpc_tools(), await self.rpc_gate()
+        read, gate = await self._tools_fresh(), await self.rpc_gate()  # a pick's read (§4.2b, TD-2734)
         now = datetime.now(UTC)
         extra = settings_mod.team_extra(doc, team) if team else 0
         rows = teamstore.login_rows(read, self._projected(gate["accounts"], doc, now), extra, now)
@@ -1242,15 +1392,23 @@ class SettingsMixin:
             return str(got["login"])
         if got["state"] == "waits":
             raise RpcError(f"{teamstore.NO_LOGIN_USABLE} on {self.host} for {model}: {got['why']} (design §4.9e)")
+        if unread := teamstore.models_unread(order, rows):
+            why = "; ".join(f"{lk}: its models are not read" for lk in unread)
+            raise RpcError(f"{teamstore.NO_LOGIN_USABLE} on {self.host} for {model}: {why} (design §4.9e)")
         raise RpcError(f"{teamstore.NO_LOGIN_OFFERS} {model} on {self.host} (design §4.9e)")
 
-    async def rpc_team_show(self, team: str = "", entries: bool = True, caller: Any = None) -> dict[str, Any]:
+    async def rpc_team_show(
+        self, team: str = "", entries: bool = True, fresh: bool = False, caller: Any = None
+    ) -> dict[str, Any]:
         """`ao team show <team>` (design §4.9d *Controls and verbs*, TD-2060): what the team page shows, read only. The
         logins are this host's `tools` read with the team's reserve added; the body is `shiftlead.team_show`.
-        `entries=False` leaves out the stage records, for `ao org`, which wants only *cannot run*."""
+        `entries=False` leaves out the stage records, for `ao org`, which wants only *cannot run*. `fresh`, the home's
+        launch on this host (`stage_start.on_login`): the logins read as a pick reads them (`_tools_fresh`, §4.2b *A
+        launch's pick reads the logins*, TD-2734); without it the kept read."""
         name = str(team or "")
         doc = settings_mod.load()
-        read, gate = await self.rpc_tools(), await self.rpc_gate()
+        read = await (self._tools_fresh() if fresh else self.rpc_tools())
+        gate = await self.rpc_gate()
         now = datetime.now(UTC)
         rows = teamstore.login_rows(
             read, self._projected(gate["accounts"], doc, now), settings_mod.team_extra(doc, name), now
@@ -1268,13 +1426,20 @@ class SettingsMixin:
         )
 
     async def rpc_team_node_cannot(
-        self, team: str = "", model: str = "", logins: Any = None, flow: str = "", caller: Any = None
+        self,
+        team: str = "",
+        model: str = "",
+        logins: Any = None,
+        flow: str = "",
+        clear: bool = False,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """A node reported that no login of a team's list offers `model` (§4.9d *A team on a node*, §4.9e, TD-2068):
         the home marks the team *cannot run*, naming the model, on its host record beside its started mark, with the
         list and the flow it was read against; `team_show` reads it while both are unchanged (`node_cannot_run`). The
         home's stage pass's own call: refused at a node, from a session, before the cut-over and for a team not
-        switched."""
+        switched. With `clear`, the node took a launch on `model`: a mark naming that model is removed, and the page
+        and no launch reads it (TD-2582); one naming another model is left."""
         rule = "(design §4.9d A team on a node)"
         if self.mode != "home":
             raise RpcError(f"{self.host} is a node of {self.home}: team_node_cannot is the home's {rule}")
@@ -1286,10 +1451,23 @@ class SettingsMixin:
             raise RpcError(f"no switched team {name!r} {rule}")
         if not isinstance(model, str) or not model.strip():
             raise RpcError(f"team_node_cannot names the model no login offers {rule}")
+        teams = self._host_rec.setdefault("teams", {})
+        if clear:
+            held = (teams.get(name) or {}).get("node_cannot_run")
+            if not isinstance(held, dict) or held.get("model") != model:
+                return {"team": name, "cleared": False}
+            before = copy.deepcopy(teams.get(name))
+            del teams[name]["node_cannot_run"]
+            try:
+                self.host_store.save(self._host_rec)
+            except OSError:
+                teams[name] = before
+                raise
+            log.info("team %s: its node took a launch on %s, so its cannot-run mark is removed", name, model)
+            return {"team": name, "cleared": True}
         if not isinstance(logins, list) or not all(isinstance(x, str) for x in logins):
             raise RpcError(f"team_node_cannot takes the list it was read against, as login keys {rule}")
         mark = {"model": model, "logins": list(logins), "flow": str(flow or ""), "at": now_iso()}
-        teams = self._host_rec.setdefault("teams", {})
         before = copy.deepcopy(teams.get(name))
         teams.setdefault(name, {})["node_cannot_run"] = mark
         try:
@@ -1310,13 +1488,15 @@ class SettingsMixin:
         host: str = "",
         model: str = "",
         logins: Any = None,
+        clear: bool = False,
         caller: Any = None,
     ) -> dict[str, Any]:
         """A node reported that no login of a built-in set's list offers a seat's `model` (§4.9d *Where a seat's
         session launches*, §4.9e *A team on a node*, TD-2068): the home marks the set *cannot run* that seat on that
         node, on its host record's `builtins` entry, with the list it was read against; `builtins_show` reads it while
         the list and the seat's model are unchanged. The home's stage pass's own call: refused at a node, from a
-        session, before the cut-over, and for a set or a seat of no such name."""
+        session, before the cut-over, and for a set or a seat of no such name. With `clear`, the node took a launch of
+        the seat on `model`: that node's mark for the seat is removed where it names that model (TD-2582)."""
         rule = "(design §4.9d Where a seat's session launches)"
         if self.mode != "home":
             raise RpcError(f"{self.host} is a node of {self.home}: builtins_node_cannot is the home's {rule}")
@@ -1334,10 +1514,24 @@ class SettingsMixin:
             raise RpcError(f"builtins_node_cannot names the node whose logins offer none {rule}")
         if not isinstance(model, str) or not model.strip():
             raise RpcError(f"builtins_node_cannot names the model no login offers {rule}")
+        sets_rec = self._host_rec.setdefault("builtins", {})
+        if clear:
+            seat_marks = ((sets_rec.get(name) or {}).get("node_cannot_run") or {}).get(key)
+            held = seat_marks.get(where) if isinstance(seat_marks, dict) else None
+            if not isinstance(held, dict) or held.get("model") != model:
+                return {"set": name, "seat": key, "host": where, "cleared": False}
+            before = copy.deepcopy(sets_rec.get(name))
+            del seat_marks[where]
+            try:
+                self.host_store.save(self._host_rec)
+            except OSError:
+                sets_rec[name] = before
+                raise
+            log.info("built-in set %s: %s took a launch of %s on %s, so its mark is removed", name, where, key, model)
+            return {"set": name, "seat": key, "host": where, "cleared": True}
         if not isinstance(logins, list) or not all(isinstance(x, str) for x in logins):
             raise RpcError(f"builtins_node_cannot takes the list it was read against, as login keys {rule}")
         mark = {"model": model, "logins": list(logins), "at": now_iso()}
-        sets_rec = self._host_rec.setdefault("builtins", {})
         before = copy.deepcopy(sets_rec.get(name))
         sets_rec.setdefault(name, {}).setdefault("node_cannot_run", {}).setdefault(key, {})[where] = mark
         try:
@@ -1411,6 +1605,36 @@ class SettingsMixin:
             if v is None:
                 kept.pop(k, None)
         return {**kept, **parsed}
+
+    @staticmethod
+    def _scale_change(current: Any, change: Any) -> dict[str, Any]:
+        """`scale` with `change` laid over it: `{suites: {<host>: n | None}}`, a None clearing that host's number."""
+        if not isinstance(change, dict) or not change:
+            raise RpcError("set_settings: scale is {suites: {<host>: n | null}} (design §5 settings.yml)")
+        if unknown := sorted(set(map(str, change)) - {"suites"}):
+            raise RpcError(
+                f"scale: {', '.join(unknown)} is not written here — scale.live by hand, scale.migrated by the home; "
+                "set_settings writes scale.suites (design §5)"
+            )
+        raw = change["suites"]
+        if not isinstance(raw, dict) or not raw:
+            raise RpcError("scale.suites is {<host>: n | null} (design §5 settings.yml)")
+        kept = dict(current) if isinstance(current, dict) else {}
+        per = dict(kept["suites"]) if isinstance(kept.get("suites"), dict) else {}
+        for host, n in raw.items():
+            if n is None:
+                per.pop(str(host), None)
+                continue
+            try:
+                settings_mod.parse_scale({"suites": {host: n}})
+            except ValueError as e:
+                raise RpcError(str(e)) from None
+            per[str(host)] = n
+        if per:
+            kept["suites"] = per
+        else:
+            kept.pop("suites", None)
+        return kept
 
     @staticmethod
     def _director_change(current: Any, director: Any) -> dict[str, Any]:

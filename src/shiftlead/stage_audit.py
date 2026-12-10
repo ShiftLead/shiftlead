@@ -14,28 +14,59 @@ is (act 4).
 
 A run lost or silent is offered again once, as an entry's holder is (act 4); lost again, the audit **rests**: the run
 ends as `lost`, its clock runs afresh from the second loss (so a `merged-pull-requests` count already past its number
-does not start it at once), and the caller tells the person once.
+does not start it at once), and the caller tells the person once. A run whose session's start never took
+(`Holder.never_took`), lost, silent or stuck, is offered again once spending no offer (case `never-took`), as an
+entry's holder is (act 4, TD-2910): `again` marks the run `never_took: true`, so the next such start of the run counts;
+a fresh run (`started`) carries no mark. A run whose holder the machine ended (`Holder.killed`) is offered again
+the same way, once a run, its case `killed`: `again` marks it `killed: true`, and the next kill of the run counts
+(§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from shiftlead.flow3 import EVERY
-from shiftlead.stage_acts import SECOND_LOSS, Holder
+from shiftlead.stage_acts import KILLED, NEVER_TOOK, SECOND_LOSS, Holder
 
 OUTCOMES = ("findings-filed", "nothing-found", "other")
+READ = ("findings-filed", "nothing-found")  # the ends whose run read its range: `read_from` moves to the run's base
+MEASURING = ("queued", "running")  # a run being measured (§4.9c *Coverage*, TD-3040): its record holds the audit
+FILING_MERGE = "filing_merge"  # a filing pull request the home is to merge by the gate: `{since}` (TD-3038)
+FILING_GATE = "filing_gate"  # how that gate ended: `{outcome: merged | refused | unread, reason, at}`
+FILING_UNREAD_FOR = timedelta(hours=1)  # a gate that reads nothing this long leaves the filing to the unheld seat
+DAY_BEFORE = 24 * 3600  # a first run reads from the first-parent commit this many seconds before its base
 
-AuditActName = Literal["start", "offer-again", "rest"]
+AuditActName = Literal["start", "offer-again", "rest", "measure", "measure-again", "measure-stale", "start-session"]
+QUEUED_FOR = timedelta(minutes=60)  # a measure queued this long is begun again (§6 *Suites at once*'s bound)
+STALE_PAST = timedelta(minutes=10)  # a running measure past its tools' timeouts and this, from its slot's take
+PERSON_KEYS = ("person_line", "person_reason", "repeats")  # the one open board line across repeats (TD-3040)
 LEASE_PREFIX = "audit:"
+FIX_PREFIX = "audit-fix/"  # a run's fix branch (§4.9c *An audit may fix the docs itself*, TD-3039)
 
 
 def lease_ref(team: str, name: str) -> str:
     """The reference an audit run's holder claims, its lease: `audit:<team>/<audit>`."""
     return f"{LEASE_PREFIX}{team}/{name}"
+
+
+def fix_branch(team: str, name: str, started_at: Any) -> str | None:
+    """The run's fix branch, `audit-fix/<team>/<audit>/<start>`, its start the run record's `started_at` written
+    `YYYYMMDDTHHMMSSZ` (§4.9c *An audit may fix the docs itself*, TD-3039): every run writes a start of its own, so no
+    two runs share one. None where the start cannot be read."""
+    at = _at(started_at)
+    return None if at is None else f"{FIX_PREFIX}{team}/{name}/{at.strftime('%Y%m%dT%H%M%SZ')}"
+
+
+def fixes_of(audit: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """An audit's `fixes: {paths, to}` where it has a usable one (a list of globs and a stage), else None."""
+    raw = (audit or {}).get("fixes")
+    if not isinstance(raw, Mapping) or not isinstance(raw.get("paths"), list) or not raw["paths"] or not raw.get("to"):
+        return None
+    return {"paths": [str(g) for g in raw["paths"]], "to": str(raw["to"])}
 
 
 @dataclass(frozen=True)
@@ -64,6 +95,9 @@ class AuditReading:
     merged_since: int | None = None
     may_start: bool = False  # the team is started, inside its schedule and not held by the usage gate
     within_size: bool = True  # the team has room under its limit for one more session (§4.9d *Sessions at once*)
+    measures: bool = False  # the audit has `coverage:`: the home measures before its session starts (TD-3040)
+    agent_start: str = ""  # the host agent's own start, which a measure's `measure_by` names
+    measure_bound: float = 0.0  # a running measure's tools' timeouts, in seconds
 
 
 @dataclass(frozen=True)
@@ -117,6 +151,8 @@ def next_round(run: Mapping[str, Any] | None, every: Clock | None, merged_since:
         return "due now"  # due at once: its first run sets the base
     if run.get("holder"):
         return "running now"
+    if measuring(run):
+        return "measuring now"
     if every.unit == "merged-pull-requests":
         if merged_since is None:
             return ""
@@ -141,30 +177,192 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
     if every is None:
         return None  # a clock the flow check would refuse starts nothing
     if run is None:
+        if s.measures:  # the home measures first, and the session starts once it is done (TD-3040)
+            return AuditAct("measure", "first") if s.may_start else None
         return AuditAct("start", "first") if s.may_start and s.within_size else None  # due at once: sets the base
     if run.get("holder"):
         h = s.holder  # None: the holder was not read, so the run waits for a pass that reads it
-        if h is None or not s.may_start or not (h.lost or h.silent or h.ended_by_stop):
+        if h is None or not s.may_start or not (h.lost or h.silent or h.ended_by_stop or h.stuck):
             return None
         if h.ended_by_stop:
             return AuditAct("offer-again", "stopped", counted=False)
+        if h.killed and h.lost and not run.get("killed"):  # the machine ended it: no offer, once a run
+            return AuditAct("offer-again", KILLED, counted=False)
+        if h.never_took and not run.get("never_took"):  # a start that never took spends no offer, once a run
+            return AuditAct("offer-again", NEVER_TOOK, counted=False)
+        case = "lost" if h.lost else "silent" if h.silent else NEVER_TOOK  # the last: stuck a second time in the run
         if int(run.get("offers") or 0) >= SECOND_LOSS:
-            return AuditAct("rest", "lost" if h.lost else "silent")
-        return AuditAct("offer-again", "lost" if h.lost else "silent")
-    if not holds_lease(run, s) and s.may_start and s.within_size and due(run, every, s, now):
-        return AuditAct("start")
+            return AuditAct("rest", case)
+        return AuditAct("offer-again", case)
+    if measuring(run):
+        return measure_act(run, s, now)
+    if run.get("measure") == "done" and not run.get("ended"):  # measured: its session starts (TD-3040)
+        return AuditAct("start-session") if s.may_start and s.within_size else None
+    if not holds_lease(run, s) and s.may_start and due(run, every, s, now):
+        if s.measures:
+            return AuditAct("measure")
+        return AuditAct("start") if s.within_size else None
     return None
 
 
-def started(holder: str, base: str, now: datetime) -> dict[str, Any]:
-    """The run record a start writes: a fresh run, its clock and count from now and `base`."""
-    return {"started_at": _stamp(now), "holder": holder, "base": base, "offers": 1, "ended": None}
+def measure_act(run: Mapping[str, Any], s: AuditReading, now: datetime) -> AuditAct | None:
+    """The act on a run being measured (§4.9c *A measure that waits is no failure*, TD-3040): one `queued` past 60
+    minutes, or `queued` or `running` under an earlier start of the host agent, is begun again (`measure-again`); one
+    `running` past its tools' timeouts and ten minutes from `slot_at` is stale (`measure-stale`), ending `other`."""
+    if s.agent_start and run.get("measure_by") != s.agent_start:
+        return AuditAct("measure-again", "restart")
+    if run.get("measure") == "queued":
+        start = _at(run.get("started_at"))
+        return AuditAct("measure-again", "queued") if start is None or now - start >= QUEUED_FOR else None
+    took = _at(run.get("slot_at"))
+    if took is not None and now - took >= timedelta(seconds=s.measure_bound) + STALE_PAST:
+        return AuditAct("measure-stale")
+    return None
 
 
-def again(run: Mapping[str, Any], holder: str, act: AuditAct) -> dict[str, Any]:
-    """The same run offered to `holder`: its start and base stand, and a counted loss spends an offer."""
+def queued(
+    base: str, now: datetime, by: str, *, read_from: str | None = None, prior: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """The run record a start under `coverage:` writes (§4.9c *The home measures before the session starts*,
+    TD-3040): its base, `measure: queued`, `measure_by` the host agent's start, and no holder; what a start carries of
+    the last record (`started`) it carries too."""
+    out = started("", base, now, read_from=read_from, prior=prior)
+    out.update({"holder": None, "offers": 0, "measure": "queued", "measure_by": by})
+    return out
+
+
+def measure_running(run: Mapping[str, Any], now: datetime) -> dict[str, Any]:
+    """The record once its measure holds a suite slot: `measure: running` and `slot_at`, the slot's take."""
+    return {**run, "measure": "running", "slot_at": _stamp(now)}
+
+
+def measure_done(run: Mapping[str, Any], coverage: Mapping[str, Any]) -> dict[str, Any]:
+    """The record once its measure is done: `measure: done` and its figures, which the next pass's session is told."""
+    return {**run, "measure": "done", "coverage": dict(coverage)}
+
+
+def same_measure(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> bool:
+    """Whether two records are the same measure: its start, base and `measure_by` (a re-queue writes another)."""
+    keys = ("started_at", "base", "measure_by")
+    return bool(a) and bool(b) and all(a.get(k) == b.get(k) for k in keys)  # type: ignore[union-attr]
+
+
+def person_fields(
+    run: Mapping[str, Any], reason: str, line_open: bool | None
+) -> tuple[Literal["write", "repeat", "replace"], dict[str, Any]]:
+    """How an `other` of `reason` treats the record's open board line (§4.9c *A repeat adds no line*, TD-3040):
+    `repeat` where the line is open (or unread) and its reason is the same, counting itself in `repeats`; `replace`
+    where an open line's reason differs, which is closed and one written with its own reason, `repeats` at 0; `write`
+    where there is none open. The fields are the record's once the line is written (`person_line` the caller's)."""
+    line = run.get("person_line")
+    if line and line_open is not False and run.get("person_reason") == reason:
+        return "repeat", {"repeats": int(run.get("repeats") or 0) + 1}
+    fields = {"person_reason": reason, "repeats": 0}
+    return ("replace" if line and line_open is not False else "write"), fields
+
+
+def started(
+    holder: str, base: str, now: datetime, *, read_from: str | None = None, prior: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """The run record a start writes: a fresh run, its clock and count from now and `base`, reading from `read_from`
+    (§4.9c *The run reads from `read_from` to its base*, TD-3037). The last run's `handed` pull requests are carried, as
+    they still hold their ranges."""
+    out: dict[str, Any] = {"started_at": _stamp(now), "holder": holder, "base": base, "offers": 1, "ended": None}
+    if read_from:
+        out["read_from"] = read_from
+    if prior and prior.get("handed"):
+        out["handed"] = list(prior["handed"])
+    if prior and prior.get(FILING_MERGE):  # a filing the gate still holds is the gate's until it ends (TD-3038)
+        out.update({k: prior[k] for k in ("filing", "filing_head", FILING_MERGE) if k in prior})
+    if prior and prior.get("person_line"):  # one board line across repeats of one reason (TD-3040)
+        out.update({k: prior[k] for k in PERSON_KEYS if k in prior})
+    return out
+
+
+def read_from_of(run: Mapping[str, Any] | None) -> str | None:
+    """The commit the next run reads from, as the record keeps it: None where it has none (a first run, or a record
+    kept before TD-3037), which the start then works out (`read_from_in`, or the 24-hour rule)."""
+    return str(run.get("read_from")) if run and run.get("read_from") else None
+
+
+def read_from_in(versions: Iterable[Mapping[str, Any]]) -> str | None:
+    """A record kept before `read_from` was: the base of the newest of its `versions` (newest first, as the state
+    branch's history gives them) whose run ended `findings-filed` or `nothing-found`, or None, for the 24-hour rule."""
+    for v in versions:
+        ended = v.get("ended") if isinstance(v, Mapping) else None
+        if isinstance(ended, Mapping) and ended.get("outcome") in READ and v.get("base"):
+            return str(v["base"])
+    return None
+
+
+def measuring(run: Mapping[str, Any] | None) -> bool:
+    """Whether the run is being measured before its session starts (§4.9c *Coverage*, TD-3040)."""
+    return bool(run) and run.get("measure") in MEASURING  # type: ignore[union-attr]
+
+
+def handed_back(
+    run: Mapping[str, Any], states: Mapping[int, str | None], older: Callable[[str, str], bool | None]
+) -> dict[str, Any] | None:
+    """The record once its `handed` pull requests are read on the forge (§4.9c *A handed-on pull request closed
+    unmerged gives its range back*, TD-3037), or None where nothing changes. `states` is each item's pull request's
+    state (`MERGED`, `CLOSED`, `OPEN`; None: not read); `older(a, b)` whether commit `a` is an ancestor of `b`
+    (None: not read). A merged one is dropped; a closed one is dropped and moves `read_from` back to its own where
+    that is older than the record's; an open or unread one stays. A record whose run holds its lease or is being
+    measured is not the caller's to change, and nobody is told."""
+    items = run.get("handed")
+    if not isinstance(items, list) or not items:
+        return None
+    keep: list[Any] = []
+    read_from = read_from_of(run)
+    for item in items:
+        pr = _pr_of(item)
+        state = states.get(pr) if pr is not None else None
+        if state == "MERGED":
+            continue
+        if state != "CLOSED":
+            keep.append(item)
+            continue
+        back = str(item.get("read_from") or "")
+        if back and back != read_from:
+            if read_from is None:
+                read_from = back
+            else:
+                is_older = older(back, read_from)
+                if is_older is None:  # unread: the item waits for a pass that reads it
+                    keep.append(item)
+                    continue
+                if is_older:
+                    read_from = back
+    if keep == items:
+        return None
+    out = {**run, "handed": keep}
+    if not keep:
+        del out["handed"]
+    if read_from:
+        out["read_from"] = read_from
+    return out
+
+
+def _pr_of(item: Any) -> int | None:
+    try:
+        return int(item.get("pr")) if isinstance(item, Mapping) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def again(run: Mapping[str, Any], holder: str, act: AuditAct, *, read_from: str | None = None) -> dict[str, Any]:
+    """The same run offered to `holder`: its start and base stand, and a counted loss spends an offer. A start that
+    never took, offered again free, marks the run `never_took: true`, which spends that run's free offer (TD-2910);
+    a kill, `killed: true` (TD-2819). A run started before `read_from` was is given `read_from`, which it was told."""
     offers = int(run.get("offers") or 0)
-    return {**run, "holder": holder, "offers": offers + 1 if act.counted else max(offers, 1)}
+    out = {**run, "holder": holder, "offers": offers + 1 if act.counted else max(offers, 1)}
+    if read_from and not run.get("read_from"):
+        out["read_from"] = read_from
+    if act.case == NEVER_TOOK and not act.counted:
+        out["never_took"] = True
+    if act.case == KILLED and not act.counted:
+        out["killed"] = True
+    return out
 
 
 def rested(run: Mapping[str, Any], act: AuditAct, base: str, now: datetime) -> dict[str, Any]:
@@ -179,27 +377,86 @@ def rested(run: Mapping[str, Any], act: AuditAct, base: str, now: datetime) -> d
     }
 
 
-def end_refusal(outcome: str, reason: str, filed: Sequence[str]) -> str | None:
+def end_refusal(outcome: str, reason: str, filed: Sequence[str], fix_pr: int | None = None) -> str | None:
     """Why `ao stage end` refuses an audit's outcome, or None (§4.9c's outcome table): `findings-filed` names at least
-    one entry filed in this run, and `nothing-found` and `other` give a reason."""
+    one entry filed in this run or gives a fix pull request (`--fix-pr`, taken with it alone), and `nothing-found` and
+    `other` give a reason."""
     if outcome not in OUTCOMES:
         return f"`{outcome}` is no outcome of an audit; it ends with {', '.join(OUTCOMES)}"
-    if outcome == "findings-filed" and not [t for t in filed if str(t).strip()]:
-        return "`findings-filed` names at least one entry filed in this run"
+    if fix_pr is not None and outcome != "findings-filed":
+        return f"`--fix-pr` is taken with `findings-filed` alone, not with `{outcome}`"
+    if outcome == "findings-filed" and fix_pr is None and not [t for t in filed if str(t).strip()]:
+        return "`findings-filed` names at least one entry filed in this run, or its fix pull request with `--fix-pr`"
     if outcome != "findings-filed" and not reason.strip():
         return f"`{outcome}` needs a reason"
     return None
 
 
 def finished(
-    run: Mapping[str, Any], outcome: str, reason: str, now: datetime, *, by: str = "", line: str | None = None
+    run: Mapping[str, Any],
+    outcome: str,
+    reason: str,
+    now: datetime,
+    *,
+    by: str = "",
+    line: str | None = None,
+    filing: int | None = None,
+    filing_head: str | None = None,
+    person: Mapping[str, Any] | None = None,
+    waived: Sequence[str] | None = None,
+    fix_pr: int | None = None,
 ) -> dict[str, Any]:
     """The run ended by its session's outcome: no holder; its start and base stand, so the next clock runs from them.
     `by` is the session that ended it (a repeat of its call is answered from it), `line` the home's board line an
-    `other` wrote."""
+    `other` wrote. A `findings-filed` under `batch:` keeps its `filing` pull request and the head the end read,
+    `filing_head`, marks it for the merge gate (`filing_merge`, *Findings that share a cause share an entry*,
+    TD-3038) and hands it on with the run's `read_from` (TD-3037). `person` is an `other`'s board-line fields
+    (`person_fields`, with `person_line`), `waived` the waivers an end under `coverage:` gave (TD-3040). A fix pull
+    request it handed on (`fix_pr`) is kept, and added to `handed` with the run's own `read_from`, which a close
+    unmerged gives back (TD-3039)."""
     ended: dict[str, Any] = {"outcome": outcome, "reason": reason, "at": _stamp(now)}
     if by:
         ended["by"] = by
     if line:
         ended["line"] = line
-    return {**run, "holder": None, "ended": ended}
+    out = {**run, "holder": None, "ended": ended}
+    if person:  # an `other`'s board line across repeats (TD-3040): `person_line`, `person_reason`, `repeats`
+        out.update(person)
+    if waived:  # the waivers the end accepted (*Coverage*, TD-3040)
+        out["waived"] = list(waived)
+    if filing is not None and filing_head:
+        out.update({"filing": filing, "filing_head": filing_head, FILING_MERGE: {"since": _stamp(now)}})
+        out.pop(FILING_GATE, None)
+        item: dict[str, Any] = {"pr": filing}
+        if run.get("read_from"):
+            item["read_from"] = run["read_from"]
+        out["handed"] = [*(i for i in run.get("handed") or [] if _pr_of(i) != filing), item]
+    out.pop("fix_pr", None)  # a later run's record names only its own
+    if fix_pr is not None:
+        out["fix_pr"] = fix_pr
+        out["handed"] = [*(out.get("handed") or []), {"pr": fix_pr, "read_from": run.get("read_from")}]
+    if outcome in READ and run.get("base"):  # the run read its range: the next reads from its base (TD-3037)
+        out["read_from"] = run["base"]
+    return out
+
+
+def filing_merging(run: Mapping[str, Any] | None) -> int | None:
+    """The filing pull request the home is to merge by the gate, while it is (§4.9c *Findings that share a cause share
+    an entry*: the trigger for pull requests nobody holds skips it until the gate ends), or None."""
+    if not run or not run.get(FILING_MERGE):
+        return None
+    return _pr_of({"pr": run.get("filing")})
+
+
+def filing_ended(run: Mapping[str, Any], outcome: str, reason: str, now: datetime) -> dict[str, Any]:
+    """The record once the gate on its filing pull request ended: `merged`, `refused` (for any cause) or `unread` (no
+    reading for an hour), each but `merged` leaving the pull request to the seat for pull requests nobody holds."""
+    out = {k: v for k, v in run.items() if k != FILING_MERGE}
+    out[FILING_GATE] = {"outcome": outcome, "reason": reason, "at": _stamp(now)}
+    return out
+
+
+def filing_unread_long(run: Mapping[str, Any], now: datetime) -> bool:
+    """Whether the gate on the run's filing has read nothing past `FILING_UNREAD_FOR` since the end marked it."""
+    since = _at((run.get(FILING_MERGE) or {}).get("since"))
+    return since is None or now - since >= FILING_UNREAD_FOR

@@ -16,6 +16,7 @@ local:
   runs_keep_mb: 2000       # past this, ended runs' logs and attachment folders go oldest first (§4.6); 0 no bound
   scratch_root: /tmp       # each run's scratch directory goes under <this>/shiftlead-<uid>/ (§4.6); at most 48 bytes
   seat_root: /aot          # unattended runs' scratch goes here instead (§4.6 Temporary space); unset: scratch_root
+  copies_root: /var/tmp    # each run's twin on disk, its scratch's copies/ a link there (§4.6, TD-2626); '': off
   scratch_keep_hours: 24   # an ended record's scratch is removed this long after it ended (§4.6 The disk sweep)
   worktree_keep_days: 7    # a landed, clean, idle worktree untouched this long is removed, and a landed local
                            # branch unmoved this long is deleted (§4.6 The disk sweep)
@@ -30,8 +31,8 @@ link between them (step 3a) reads two more top-level keys:
 # on the home: who may dial in. A list of names, or a mapping when a node has flags.
 nodes:
   laptop: {volatile: true}
-  contractmatch: {container: {devcontainer: ~/contractmatch}}   # a container node the home runs
-                                                               # (§4.4a, `sessionorc.containers`)
+  contractmatch: {container: {devcontainer: ~/contractmatch}, person: false}   # a container node the home runs
+                                                               # (§4.4a, `sessionorc.containers`); person: required
 # on a node: how to dial — one `link:` key, of one of these shapes. Default: `ssh -T <home>`
 # with the home's name as the ssh alias.
 link: {ssh: kmaster}                        # or {command: [...]}, run as given (tests; any other transport)
@@ -46,14 +47,19 @@ other field takes its default. A malformed file is the same as no file: never a 
 from __future__ import annotations
 
 import functools
+import logging
 import os
 import socket
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 from sessionorc import paths, yamltext
+
+log = logging.getLogger(__name__)
 
 AGENT_CADENCE_ROSTER = "~/.config/agent-cadence/repos.txt"
 DEFAULT_RUNS_KEEP_DAYS = 30
@@ -63,6 +69,7 @@ DEFAULT_SCRATCH_KEEP_HOURS = 24
 DEFAULT_WORKTREE_KEEP_DAYS = 7
 DEFAULT_CACHE_KEEP_DAYS = 14
 DEFAULT_SCRATCH_ROOT = "/tmp"  # §4.6 *A session's scratch*: where each run's scratch directory is made
+DEFAULT_COPIES_ROOT = "/var/tmp"  # §4.6 *A seat's copies lie on disk* (TD-2626): each run's twin, on disk
 
 
 def default_repos_registry() -> Path:
@@ -98,6 +105,8 @@ class Host:
     scratch_root: str = field(default_factory=lambda: DEFAULT_SCRATCH_ROOT)
     # §4.6 *Temporary space is a pool of its own* (TD-2082): '' = unset, every run under `scratch_root`
     seat_root: str = ""
+    # §4.6 *A seat's copies lie on disk* (TD-2626): '' = off, a seat's `copies/` a directory in its scratch
+    copies_root: str = field(default_factory=lambda: DEFAULT_COPIES_ROOT)
     # design §4.8a: `off | observe | enforce`, read by `sessionorc.identity.mode_of` ('' = the default)
     identity: str = ""
     # design §4.4a *A node that carries no person*: false on an agents-only node
@@ -187,6 +196,31 @@ def nodes() -> dict[str, dict]:
     return {}
 
 
+NO_PERSON = "no person is at {host}: this node carries agents only (design §4.4a)"
+
+
+def person_flag(value: Any, where: str) -> bool:
+    """A `person:` key's value (design §4.4a *A node that carries no person*): absent or `true` carries the person,
+    `false` does not, and anything else — a quoted `'false'`, a word, a number — carries none, with a warning: a value
+    that is no YAML boolean never hands a node the person (review of #5262)."""
+    if value is None or value is True:
+        return True
+    if value is not False:
+        log.warning("%s: person: %r is no true or false — read as false, no person (design §4.4a)", where, value)
+    return False
+
+
+def node_person(name: str) -> bool:
+    """Whether the home takes a caller-less request from `name`'s link as the person (design §4.4a *A node that
+    carries no person*, TD-2537): false where the home's own `nodes:` entry says `person: false` — the flag is the
+    home's, so a node cannot grant itself a person — and false where the home's file names no entry for `name` at
+    all: a file that does not parse or cannot be read, or an entry removed while its link is up, never makes a
+    `person: false` node the person (review of #5262). A container entry that says neither is refused by `ao host
+    up`; read here, as every other entry with no `person:` key, it is true."""
+    flags = nodes().get(name)
+    return flags is not None and person_flag(flags.get("person"), f"nodes: {name}")
+
+
 # What keeps an unattended dialer from hanging on a prompt, and notices a dead peer within a minute.
 SSH_OPTIONS = ("-T", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3")
 
@@ -254,6 +288,15 @@ def _seat_root(v: object) -> str:
     return _root(v) if isinstance(v, str) and v.strip() else ""
 
 
+def _copies_root(data: Mapping[str, Any]) -> str:
+    """`copies_root` (§4.6, TD-2626): left out, the default (read now, so a test may patch it); given, as `_root` reads
+    a path, but empty, `null` or not a string is off ('')."""
+    if "copies_root" not in data:
+        return DEFAULT_COPIES_ROOT
+    v = data["copies_root"]
+    return _root(v) if isinstance(v, str) and v.strip() else ""
+
+
 def local_host() -> Host:
     """The host this process runs on, from the file's `local` entry; with no file, the machine's
     short hostname stands in for both name fields."""
@@ -272,9 +315,10 @@ def local_host() -> Host:
         runs_keep_mb=_days(data.get("runs_keep_mb"), DEFAULT_RUNS_KEEP_MB),
         scratch_root=_root(data.get("scratch_root")),
         seat_root=_seat_root(data.get("seat_root")),
+        copies_root=_copies_root(data),
         scratch_keep_hours=_days(data.get("scratch_keep_hours"), DEFAULT_SCRATCH_KEEP_HOURS),
         worktree_keep_days=_days(data.get("worktree_keep_days"), DEFAULT_WORKTREE_KEEP_DAYS),
         cache_keep_days=_days(data.get("cache_keep_days"), DEFAULT_CACHE_KEEP_DAYS),
         identity=str(data.get("identity") or ""),
-        person=data.get("person") is not False,
+        person=person_flag(data.get("person"), "local"),
     )

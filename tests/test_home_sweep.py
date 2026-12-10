@@ -277,7 +277,7 @@ def test_a_repo_registered_since_the_weigh_keeps_its_board_tree(tmp_path):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("kind", ["no .git", "a directory", "another path", "not a worktree"])
+@pytest.mark.parametrize("kind", ["no .git", "a directory", "another path", "not a worktree", "a missing path"])
 def test_a_tree_whose_git_is_not_a_board_tree_s_is_kept(tmp_path, kind):
     home, repo, tree = board_tree(tmp_path)
     dot = tree / ".git"
@@ -288,8 +288,10 @@ def test_a_tree_whose_git_is_not_a_board_tree_s_is_kept(tmp_path, kind):
         dot.mkdir()
     elif kind == "another path":
         (repo / ".git" / "worktrees" / "tree" / "gitdir").write_text(str(tmp_path / "elsewhere" / ".git") + "\n")
-    else:
+    elif kind == "not a worktree":
         dot.write_text(f"gitdir: {repo / '.git'}\n")
+    else:  # a path that is not there and no `worktrees/<x>`: not a board tree, never one whose repo is gone
+        dot.write_text(f"gitdir: {tmp_path / 'missing' / 'admin'}\n")
     aged(tree)
     t = boards(home, ["other"])
     assert tree.exists() and (str(tree), homesweep.NOT_BOARD) in t.kept
@@ -350,6 +352,33 @@ def test_a_link_at_a_board_s_tree_is_never_followed(tmp_path):
 
 
 @pytest.mark.unit
+def test_a_board_s_directory_that_is_a_link_is_never_followed(tmp_path):
+    real, _repo, tree = board_tree(tmp_path)
+    home = tmp_path / "linked"
+    (home / "boards").mkdir(parents=True)
+    (home / "boards" / "gone").symlink_to(real / "boards" / "gone")
+    t = boards(home, ["other"])
+    assert tree.exists() and not t.listed and not t.gone_paths
+
+
+@pytest.mark.unit
+def test_a_board_tree_written_after_the_weigh_is_kept(tmp_path):
+    home, _repo, tree = board_tree(tmp_path)
+    reads = 0
+
+    def repos():
+        nonlocal reads
+        reads += 1
+        if reads == 2:  # the second read is the one under the lock, after the weigh
+            (tree / "new").write_text("x")
+        return [("/r/other", {})]
+
+    t = diskbook.Tally()
+    homesweep.sweep(home, 14, time.time(), list, t, repos=repos)
+    assert reads == 2 and tree.exists() and (tree / "new").exists() and not t.gone_paths
+
+
+@pytest.mark.unit
 def test_a_relative_gitdir_under_a_symlinked_home_is_read_from_the_physical_tree(tmp_path):
     home, repo, tree = board_tree(tmp_path)
     admin = repo / ".git" / "worktrees" / "tree"
@@ -360,3 +389,31 @@ def test_a_relative_gitdir_under_a_symlinked_home_is_read_from_the_physical_tree
     link.symlink_to(home)
     boards(link, ["other"])
     assert not tree.exists() and not admin.exists()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("blind", [True, False], ids=["an adapter blind", "every store named"])
+async def test_the_host_agent_keeps_board_trees_while_an_adapter_cannot_name_its_stores(
+    agent, tmp_path, monkeypatch, blind
+):
+    """TD-2564, design §9 invariant 16, §4.6 *home files*: where an adapter raised from `transcript_roots`, the host
+    agent hands the home-files rule no stores, so an aged board tree of an unregistered repo stays (its other home
+    files still go); with every store named the same tree goes."""
+    from sessionorc import adapters
+    from shiftlead.adapters.claude_code import ClaudeCodeAdapter
+
+    await park_ticks(agent)
+    home, _repo, tree = board_tree(tmp_path)
+    assert home == paths.home()
+    f = put(home, "statusline/nobody.json")
+    monkeypatch.setattr(agent, "_repos", {"/r/other": {"root": "/r/other"}})
+    if blind:
+
+        def cannot(self):
+            raise OSError("no profile file")
+
+        monkeypatch.setattr(ClaudeCodeAdapter, "transcript_roots", cannot)
+    assert bool(adapters.transcript_roots()[1]) is blind
+    agent._prune_runs(datetime.now(UTC), set())
+    assert tree.exists() is blind
+    assert not f.exists()

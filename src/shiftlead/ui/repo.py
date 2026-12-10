@@ -23,7 +23,16 @@ from shiftlead import doctor, repoconfig, review, teamrun, teams
 from shiftlead import org as orgmod
 
 from . import uiconf
-from .cards import DEAD, NO_TEAM, card_order, group_place, prs_waiting, state_counts, unseen_count
+from .cards import (
+    DEAD,
+    NO_TEAM,
+    card_order,
+    group_place,
+    live_ended,
+    prs_waiting,
+    state_counts,
+    unseen_count,
+)
 from .common import _age, host_name, live_divider, promote_reading
 from .inbox import work_note, work_started
 from .org import (
@@ -448,7 +457,10 @@ def ledger_lists(
         for e in teamrun.work_orders(r)
     ]
     out = []
+    off = teamstore.first_shape_off()  # nothing is marked after the cut-over, and no *no lane* list is drawn (TD-2604)
     for key, label in LEDGER_LISTS:
+        if off and key == ledger.NO_LANE_KIND:
+            continue
         rows = sorted(
             (
                 {
@@ -538,6 +550,16 @@ def debt_cards(queue: Mapping[str, Any] | None, name: str, lists: list[dict[str,
         out.append({"id": q, "top": top, "rows": [], "ids": [q], "group": "", "place": None, "status": "", "new": True})
     upnext = [str(c["id"]) for c in cards if c.get("group") == "up_next"]
     return {"cards": out, "upnext": upnext}
+
+
+def stale_defs(org: orgmod.Org, r: Mapping[str, Any], host: str, off: bool) -> list[str]:
+    """The names of the repo's definitions `team_notes` compares its ledger's declaration with (§4.4 *A stale
+    team*): before the cut-over the teams whose `repo:` is the reading's checkout (`entry_teams`); after it
+    (`off`, §4.9e, TD-2604) the teams `settings.yml` holds whose `repo` is the reading's name, started or not, by
+    name and never by checkout path (`uiconf.switched_teams`)."""
+    if off:
+        return sorted(t for t, repo in uiconf.switched_teams().items() if repo == str(r.get("name") or ""))
+    return [t["team"] for t in teams.entry_teams(org, str(Path(str(r.get("root") or "")).resolve()), host)]
 
 
 def team_notes(r: Mapping[str, Any], defs: Collection[str], fleet: list[dict[str, Any]]) -> dict[str, Any]:
@@ -868,6 +890,8 @@ def team_groups(
                 "place": group_place(members),
                 # drawn only while folded (TD-418): unfolded, the member cards say it
                 "counts": state_counts(members),
+                # the fold's live and ended apart (§4.5a *team card: fold*, TD-3042): an empty seat is in neither
+                **dict(zip(("fold_live", "fold_ended"), live_ended(members), strict=True)),
                 "unseen_n": unseen_count(members),  # *n unseen* after them, in the accent blue (TD-1228)
                 # …and, on any team, folded or not, how many wait for a person's Close — a mark
                 # (TD-156 (b): a concluded team's idle cards were folded away and read as already closed)
@@ -879,6 +903,9 @@ def team_groups(
                 else [],
                 # a definition exists, so the group's card carries Start, or Stop / Stop now (§4.5a)
                 "defined": team in defs,
+                # the + card ends the grid of every team the New session form's Team pick lists: one a file defines,
+                # or a switched team, `settings.yml`'s alone or not (§4.5a *team card: + card*, TD-3012)
+                "plus": team in defs or team in switched,
                 # a switched team's started mark, which its Start or Wind down is drawn by (§4.9d); None on any other
                 "run": run,
                 "source": row.get("source"),
@@ -914,8 +941,10 @@ def team_groups(
                 "lanes_hold": (row.get("lanes_hold") or 0) if not live and not row.get("records") else 0,
                 "lanes_line": row.get("lanes_line") or "",
                 "work_started": work_started(crew) if live and team != NO_TEAM else None,
-                # §4.5a team card **over its line** note (§6 *Balance*, TD-239): the home's mark, display only
-                "balance_note": teamrun.balance_note(marks[team]) if live and team in marks else "",
+                # §4.5a team card **over its line** note (§6 *Balance*, TD-239): the home's mark, display only;
+                # a started switched team's with no live session too, which the mark holds new entries from (TD-2540)
+                "balance_note": teamrun.balance_note(marks[team]) if (live or run) and team in marks else "",
+                "balance_switched": run is not None,
                 # §4.5a team card **stops** note (§6 *Team stop time*, TD-337): the team's own setting,
                 # on a live team alone — a team with nothing live has the *starts* note's slot
                 "stops_note": stop_note({"run_until": until}) if live and (until := uiconf.team_until(team)) else "",

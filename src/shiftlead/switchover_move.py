@@ -683,7 +683,7 @@ def team_settings(plan: TeamPlan, held: Mapping[str, Any] | None, schedule_login
     `host` as today's definition lands it, the answers' `flow`, `logins`, `at_once`, `most` and `label`, and of `held`
     (its settings today) the running ones as they stand. A schedule's `profile:` becomes the answers' `login:`, or
     goes where they give none (its reader then starts the schedule on the list's first login, as for any switched
-    team)."""
+    team). A `balance`'s `review` line goes, and the balance with it where it was its only line."""
     if not plan.flow:
         raise MoveError(f"team {plan.name} has no flow in the answers: run ao switch-over check")
     held = held if isinstance(held, Mapping) else {}
@@ -697,6 +697,15 @@ def team_settings(plan: TeamPlan, held: Mapping[str, Any] | None, schedule_login
     for key in RUNNING:
         if held.get(key) is not None:
             out[key] = held[key]
+    bal = out.get("balance")
+    if isinstance(bal, Mapping):
+        # the reader's-queue line has no seat to read after the cut-over and is dropped by it (§4.9d *Holds new
+        # work*, TD-2540); a balance left with no line is no balance
+        bal = {k: v for k, v in bal.items() if k != "review"}
+        if bal:
+            out["balance"] = bal
+        else:
+            out.pop("balance")
     rule = out.get("schedule")
     if isinstance(rule, Mapping):
         rule = {k: v for k, v in rule.items() if k != "profile"}

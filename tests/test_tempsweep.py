@@ -433,3 +433,52 @@ def test_the_registry_s_start_is_read_in_seconds_and_none_where_absent(tmp_path,
 def test_another_uid_s_entry_is_no_candidate():
     st = SimpleNamespace(st_uid=os.getuid() + 1, st_mode=stat.S_IFDIR | 0o700)
     assert tempsweep._candidate(SimpleNamespace(stat=lambda follow_symlinks: st)) is None
+
+
+def test_the_agent_hands_the_sweep_its_live_records_and_its_own_ids(roots, tmp_path, monkeypatch):
+    """TD-2948: `_sweep_tool_temp` on an agent, through the real `sweep`, `_reap_idle` and `_tool_ids`, with only
+    `/tmp`, the adapters' roots and their registry pointed at fixtures. Each of the three readers keeps what is its own:
+    *idle* the entry a live record works inside, the names the entry named for a live record's directory, and the ids
+    an old start that is ShiftLead's own; an exited record and another host's keep nothing."""
+    tmp, root = roots
+    w = tmp_path / "w"
+    rec = {
+        "live": SimpleNamespace(id="live", host="here", state="idle", dir=str(w / "live"), adapter_id="ours"),
+        "shell": SimpleNamespace(id="shell", host="here", state="working", dir=str(w / "shell"), adapter_id=None),
+        "gone": SimpleNamespace(id="gone", host="here", state="exited", dir=str(w / "gone"), adapter_id=None),
+        "inside-gone": SimpleNamespace(
+            id="inside-gone", host="here", state="closed", dir=str(root / "worked-gone" / "sub"), adapter_id=None
+        ),
+        "far": SimpleNamespace(id="far", host="there", state="idle", dir=str(w / "far"), adapter_id=None),
+    }
+    worked = entry(root, "worked")  # the live record's directory is inside it: held by *idle*
+    rec["live"].dir = str(worked / "sub")
+    entries = {
+        "worked": worked,
+        "worked-gone": entry(root, "worked-gone"),
+        "shell": entry(root, munge(w / "shell")),  # named for a live shell's directory: held by the names
+        "gone": entry(root, munge(w / "gone")),
+        "far": entry(root, munge(w / "far")),
+        "loose": entry(root, "-w-nothing"),  # four days quiet: goes unless the managed start extends the age
+    }
+    managed = ExternalSession(TOOL, "/elsewhere/managed", "ours", "ours", "idle", NOW - 10 * DAY)
+    monkeypatch.setattr(cachesweep, "default_home", lambda: True)
+    monkeypatch.setattr(adapters, "transcript_roots", lambda: ([], []))
+    monkeypatch.setattr(adapters, "temp_tools", lambda: [(TOOL, root)])
+    monkeypatch.setattr(adapters, "temp_namers", lambda: [munge])
+    monkeypatch.setattr(adapters, "external_sessions", lambda: {"items": [managed], "blind": []})
+    real = tempsweep.sweep
+
+    def at_the_fixture(top, *a, **kw):
+        assert top == Path("/tmp")
+        real(tmp, *a, **{**kw, "now": NOW})
+
+    monkeypatch.setattr(tempsweep, "sweep", at_the_fixture)
+    agent = SimpleNamespace(sessions=rec, host="here", mode="node", remote={}, links={})
+    agent._tool_ids = HostAgent._tool_ids.__get__(agent)
+    agent._reap_idle = HostAgent._reap_idle.__get__(agent)
+    tally = diskbook.Tally()
+    HostAgent._sweep_tool_temp(agent, tally)
+    kept = {name for name, d in entries.items() if d.exists()}
+    assert kept == {"worked", "shell"}, kept
+    assert not tally.unlisted

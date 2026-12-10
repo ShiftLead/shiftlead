@@ -208,3 +208,21 @@ async def test_a_scheduled_anchor_records_start_is_cancelled(agent, tmp_path, mo
     await agent._retire_anchors()
     assert cancelled == [sid]
     assert sid not in agent.sessions
+
+
+@pytest.mark.integration
+async def test_an_interactive_anchor_record_idle_and_clean_is_never_closed_by_the_tick(agent, tmp_path):
+    """Design §9 invariant 5 (TD-2940): `_retire_anchors` does not filter on `unattended` itself, so
+    `_finished_close`'s own `not s.unattended` is what keeps a session the person has taken over open —
+    idle, clean and an anchor's, it is left as it stands and its record kept."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        sid = (await person.call("create", **_shell(tmp_path, "i-anchor", role="anchor")))["id"]
+        await person.call("set_mode", id=sid, unattended=False)
+        rec = agent.sessions[sid]
+        assert not rec.unattended
+        rec.state, rec.confidence, rec.git = "idle", "hook", {"dirty": 0, "unpushed": 0}
+        await agent._retire_anchors()
+        assert sid in agent.sessions and agent.sessions[sid].state == "idle", "the person's session is never closed"
+        assert agent.sessions[sid].closer is None
+        await person.call("kill", id=sid)

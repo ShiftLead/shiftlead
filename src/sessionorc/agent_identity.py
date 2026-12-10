@@ -238,7 +238,9 @@ class IdentityMixin:
         if ch is None:
             ch = await self._id_channel(peer, peer_uid, read)
             self.identity_tally[f"{ch.kind}:{ch.signal}" if ch.signal else ch.kind] += 1
-            if conn is not None:
+            if conn is not None and conn in self._conns:
+                # kept only while the connection is: one freed while this classification ran (its client gone,
+                # TD-2490) is never popped again
                 self._id_conns[conn] = ch
         if rpc == "whoami":
             return {"id": req.get("id"), "result": self._id_whoami(ch)}
@@ -507,6 +509,8 @@ class IdentityMixin:
         it, whether its requests are the person's — *outside* every pane, or under the person's own shell
         (`mail.person_shell`, read from the record now) — and the host's mode, which says what follows."""
         person = ch.kind == "outside" or (ch.kind == "session" and mail.person_shell(self.sessions.get(ch.session)))
+        # §4.4a *A node that carries no person*: no connection here is the person's, whatever its channel
+        person = person and getattr(self, "carries_person", True)
         return {
             "channel": ch.kind,
             "session": ch.session,

@@ -112,6 +112,7 @@ def test_a_landed_clean_old_worktree_goes_and_its_branch_stays_while_the_rest_ar
     assert "landed" in git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()  # no branch deleted
 
 
+@pytest.mark.usefixtures("git_colour")
 def test_a_branch_landed_before_main_edited_its_files_reads_since_and_one_main_reverted_is_kept(repo, tmp_path):
     since = wt_of(repo, "since")
     commit(since, "s", text="one", msg="s")
@@ -367,6 +368,18 @@ def landed_old(repo: Path, name: str) -> Path:
     return w
 
 
+@pytest.mark.parametrize("name", ["HEAD", "index"])
+def test_a_young_head_or_index_alone_keeps_a_landed_clean_worktree_with_old_files(repo, name):
+    """A worktree committed in, reset or switched without a tracked file changing is written: its `HEAD`'s or its
+    index's time alone, the rest past the keep, keeps it (design §4.6 *The disk sweep*, *worktrees*; TD-2633)."""
+    w = landed_old(repo, f"fresh-{name.lower()}")
+    young = git(w, "rev-parse", "--path-format=absolute", "--git-path", name)
+    now = time.time()
+    os.utime(young, (now, now))
+    got = run(repo)
+    assert got.removed == [] and dict(got.kept) == {str(w): "written within 7 days"} and w.exists()
+
+
 def test_idle_is_asked_again_under_the_locks_just_before_the_removal(repo):
     """A session that starts in the worktree between its weigh and its removal keeps it: the second ask, under the
     create's locks, answers with the reason, and the locks are given back."""
@@ -547,3 +560,39 @@ async def test_the_record_guard_reads_any_state_a_node_and_whole_path_components
     assert agent._record_home(wt) == "record: ao-n@node1"
     monkeypatch.setitem(agent.links, "node1", {"up": False})
     assert agent._record_home(wt) == "node1 unreachable"
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("blind", [True, False], ids=["an adapter blind", "every store named"])
+async def test_the_host_agent_removes_no_worktree_while_an_adapter_cannot_name_its_stores(
+    agent, repo, monkeypatch, blind
+):
+    """TD-2564, design §9 invariant 16, §4.6 *worktrees*: where an adapter raised from `transcript_roots`, a store
+    could lie inside any worktree, so the host agent's sweep removes none and the tally says it listed nothing; with
+    every store named the same landed worktree goes."""
+    import asyncio
+    from datetime import UTC, datetime
+
+    from conftest import park_ticks
+
+    from sessionorc import adapters, diskbook
+    from shiftlead.adapters.claude_code import ClaudeCodeAdapter
+
+    await park_ticks(agent)
+    wt = wt_of(repo, "gone")
+    commit(wt, "gone.txt", msg="gone")
+    squash_merge(repo, wt, "gone")
+    age(wt)
+    agent._worktree_scope, agent._sweep_roots = True, [str(repo)]
+    agent._sweep_loop = asyncio.get_running_loop()
+    if blind:
+
+        def cannot(self):
+            raise OSError("no profile file")
+
+        monkeypatch.setattr(ClaudeCodeAdapter, "transcript_roots", cannot)
+    assert bool(adapters.transcript_roots()[1]) is blind
+    tally = diskbook.Tally()
+    await asyncio.to_thread(agent._sweep_worktrees, datetime.now(UTC), tally)
+    assert wt.exists() is blind
+    assert tally.unlisted is blind

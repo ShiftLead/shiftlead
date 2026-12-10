@@ -169,11 +169,18 @@ async def _marked(rec) -> bool:
 
 
 def _unmarked(agent, rec) -> str:
-    """What the tick saw, so a miss at the bound names its cause (TD-1218: seen once under the full suite)."""
+    """What the tick saw, so a miss at the bound names its cause (TD-1218). A `brief typed at` time means the brief
+    went in, so it was never due to be marked: the tick read an empty composer before the test's words reached it."""
     return (
         f"never marked at the bound: in flight {rec.id in agent._prompting}, state {rec.state}, hook_seen_at "
-        f"{rec.hook_seen_at}, tries {rec.first_prompt_tries}, created {rec.created}, sent {rec.first_prompt_sent_at}"
+        f"{rec.hook_seen_at}, tries {rec.first_prompt_tries}, created {rec.created}, brief typed at "
+        f"{rec.first_prompt_sent_at}"
     )
+
+
+async def _reads(agent, sid: str, words: str) -> bool:
+    """The composer child has painted `words` at its prompt, so the tick's composer reader sees them."""
+    return any(t.rstrip() == f">> {words}" for t in await agent.rpc_tail(sid, 3))
 
 
 async def test_a_launch_with_no_brief_types_and_marks_nothing(agent, briefstubs, tmp_path):
@@ -223,11 +230,15 @@ async def test_a_scraped_idle_waits_for_the_hook_wait(agent, briefstubs, tmp_pat
 async def test_a_composer_that_never_reads_empty_is_marked_at_the_bound(agent, briefstubs, tmp_path, monkeypatch):
     """Someone's words in the composer: the scraped send waits, uncounted, and at `FIRST_PROMPT_BOUND`
     the record reads *brief not sent · no hook since launch* — on the card, and cleared by a prompt."""
-    monkeypatch.setattr(agent_common, "FIRST_PROMPT_HOOK_WAIT", 0.2)
-    monkeypatch.setattr(agent_common, "FIRST_PROMPT_BOUND", 2.0)
     async with LocalClient() as c:
         w = await _start(agent, c, tmp_path, "w", "brief0", prompt=BRIEF)
         agent.tmux.send_literal(w, "half a thought")
+        assert await wait_for(lambda: _reads(agent, w, "half a thought"), timeout=5), "the words never painted"
+        # the bounds shrink only once the words are on screen (TD-1218): both run from `created`, so shrunk before
+        # `_start`, a launch slow to paint under a loaded suite let a tick read the empty composer and type the brief
+        # before the words went in, and a brief that went in is never marked
+        monkeypatch.setattr(agent_common, "FIRST_PROMPT_HOOK_WAIT", 0.2)
+        monkeypatch.setattr(agent_common, "FIRST_PROMPT_BOUND", 2.0)
         rec = agent.sessions[w]
         rec.set_state("idle", confidence="scraped")
         assert await wait_for(lambda: _marked(rec), timeout=10), _unmarked(agent, rec)
@@ -324,6 +335,8 @@ async def test_no_hook_since_launch_survives_an_agent_restart(agent, briefstubs,
     async with LocalClient() as c:
         old, fed, empty, words = [await _start(agent, c, tmp_path, n, "brief0", prompt=BRIEF) for n in "aefw"]
         agent.tmux.send_literal(words, "half a thought")
+        # the child paints the words in its own time: on screen before the bounds shrink below (TD-1218)
+        assert await wait_for(lambda: _reads(agent, words, "half a thought"), timeout=5), "the words never painted"
         for sid in (old, fed, empty, words):
             agent.sessions[sid].set_state("working", confidence="hook")
         agent.sessions[old].first_prompt, agent.sessions[old].first_prompt_sent_at = None, "2026-10-15T08:00:00Z"

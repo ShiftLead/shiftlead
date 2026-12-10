@@ -1838,3 +1838,12 @@ def test_what_each_host_registry_answered_is_kept_beside_the_others(home):
     assert sm.asked_repos(home) == {"a": ["/a"], "b": ["/b"]}
     sm.keep_asked("a", ["/a2"], home)
     assert sm.asked_repos(home) == {"a": ["/a2"], "b": ["/b"]}, "a host asked again has its newer answer kept"
+
+
+def test_the_move_drops_the_balances_review_line(tmp_path):
+    """§4.9d *What the cut-over's move must produce*, *Holds new work* (TD-2540): `balance` is kept but for its
+    `review` line, which has no seat to read after the cut-over; a balance whose only line it was goes."""
+    plan = TeamPlan(name="grind", repo="shiftlead", host="kmaster", flow="build", logins=["claude:main"])
+    got = sm.team_settings(plan, {"balance": {"prs": 10, "oldest": "2d", "review": True}, "reserve": 5}, None)
+    assert got["balance"] == {"prs": 10, "oldest": "2d"} and got["reserve"] == 5
+    assert "balance" not in sm.team_settings(plan, {"balance": {"review": True}}, None)

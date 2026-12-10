@@ -63,14 +63,23 @@ def _procs(base: Path) -> str:
 def test_a_pane_gets_a_cgroup_of_its_own_and_stale_ones_go(tmp_path):
     server = tmp_path / SYSTEM.strip("/")
     server.mkdir(parents=True)
-    (server / "pane-ao-gone").mkdir()  # an empty one the pane list no longer names: removed
+    (server / "pane-ao-gone").mkdir()  # an empty old-form one the pane list no longer names: removed
+    (server / "pane-ao-went.77").mkdir()  # and one of the new form (TD-2932)
     (server / "pane-ao-live").mkdir()  # one a live session holds: kept
+    (server / "pane-ao-live.88").mkdir()
     (server / "pane-ao-busy").mkdir()
     (server / "pane-ao-busy" / "x").write_text("")  # not empty (a live process would refuse the rmdir): kept
-    got = identity.pane_cgroup(tmp_path, SYSTEM, "ao-new", 4242, live={"ao-live", "ao-new"})
-    assert got == f"{SYSTEM}/pane-ao-new"
-    assert _procs(server / "pane-ao-new") == "4242\n"
-    assert sorted(p.name for p in server.iterdir()) == ["pane-ao-busy", "pane-ao-live", "pane-ao-new"]
+    swept: list[str] = []
+    got = identity.pane_cgroup(tmp_path, SYSTEM, "ao-new", 4242, live={"ao-live", "ao-new"}, swept=swept)
+    assert got == f"{SYSTEM}/pane-ao-new.4242"  # one cgroup per pane, not per name (§4.1, TD-2932)
+    assert _procs(server / "pane-ao-new.4242") == "4242\n"
+    assert sorted(p.name for p in server.iterdir()) == [
+        "pane-ao-busy",
+        "pane-ao-live",
+        "pane-ao-live.88",
+        "pane-ao-new.4242",
+    ]
+    assert sorted(swept) == ["pane-ao-gone", "pane-ao-went.77"]
 
 
 def test_a_pane_cgroup_that_cannot_be_written_leaves_nothing(tmp_path, monkeypatch):
@@ -116,7 +125,7 @@ async def test_the_create_path_makes_the_pane_cgroup_only_under_the_unit(agent, 
         try:
             pane = agent.tmux.pane_pid(sid)
             assert pane and pane > 1
-            assert _procs(unit / f"pane-{sid}") == f"{pane}\n"
+            assert _procs(unit / f"pane-{sid}.{pane}") == f"{pane}\n"
         finally:
             await c.call("kill", id=sid)
 

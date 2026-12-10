@@ -117,6 +117,21 @@ def test_a_forgotten_seats_worktree_present_or_removed_is_not_charged_to_the_anc
     assert _row(ledger, "anchor")["models"]["claude-sonnet-4-6"]["turns"] == 1
 
 
+def test_a_turn_tied_only_by_its_transcript_is_that_records_over_a_folder_match(tmp_path):
+    # §4.4 *Whose turn it is*: the conversation, then the transcript, before any match by folder (TD-2678)
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    by_transcript = _rec("a", name="a", dir=str(tmp_path / "elsewhere"), conv="other", transcript="/x/t9.jsonl")
+    by_dir = _rec("b", name="b", dir=str(repo))
+    turn = _t("u1", 0, source="/x/t9.jsonl", conv="c9", cwd=str(repo))
+    assert seats.owner_of(turn, [by_dir, by_transcript], str(repo)) == "a"
+    assert seats.owner_of(turn, [by_transcript], None) == "a"  # no folder to read: still its transcript's
+    ledger: dict = {}
+    _take(ledger, [turn], [by_dir, by_transcript])
+    assert set(ledger["days"]["2026-10-17"]) == {"a"}
+    assert ledger["hosts"]["h"]["cursors"]["/x/t9.jsonl"]["owner"] == "a"
+
+
 def test_an_adopted_session_and_a_subagent_are_their_records_the_subagent_marked():
     adopted = _rec("adopt", name="paul-claude", conv="c9", team="", role="")  # the tick adopted it: a record
     ledger: dict = {}
@@ -255,6 +270,24 @@ def test_each_seat_reads_its_own_finished_entries_and_its_tokens_by_kind():
     assert seats.reading(quiet, "day", NOW, weights=W)["seats"][0]["finished"] == {
         "entries": 0, "sum": 0.0, "median": 0.0, "refs": []
     }  # fmt: skip
+
+
+def test_two_repos_entries_of_one_number_each_read_their_own_repos_spend():
+    # §4.4 *The readings*: a finished entry is every row charged to its reference in its own repo (TD-2678)
+    def row(repo, figure):
+        return _day(figure, repo=repo, name=f"w-{repo}") | {"refs": {"TD-5": {"figure": figure, "turns": 1}}}
+
+    ledger = _ledger(d2026_10_17={"a": row("r", 4.0), "b": row("q", 9.0)})
+    ledger["refs"] = {
+        "r TD-5": {"first_claimed": "2026-10-17T01:00:00Z", "done_at": "2026-10-17T09:00:00Z"},
+        "q TD-5": {"first_claimed": "2026-10-17T01:00:00Z", "done_at": "2026-10-17T10:00:00Z"},
+    }
+    got = seats.reading(ledger, "day", NOW, weights=W)
+    assert [(e["repo"], e["ref"], e["figure"], e["turns"]) for e in got["entries"]] == [
+        ("r", "TD-5", 4.0, 1), ("q", "TD-5", 9.0, 1),
+    ]  # fmt: skip
+    by_seat = {s["seat"]: s["finished"] for s in got["seats"]}
+    assert (by_seat["w-r"]["sum"], by_seat["w-q"]["sum"]) == (4.0, 9.0)
 
 
 def test_an_entry_claimed_before_the_ledger_began_reads_partial():

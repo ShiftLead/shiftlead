@@ -222,6 +222,17 @@ def live_keys(data: Mapping[str, Any]) -> set[str]:
     return {account_of(n, e) for n, e in data["logins"].items()}
 
 
+def emptied(data: Mapping[str, Any], lk: str, left: str) -> dict[str, Any] | None:
+    """Where the login `lk`, which was under `left`, has joined another account and `left` has no login left: the
+    reserve move it owes (§4.2b *A login changes account*), as `settings.move_reserve`'s arguments — `src` the account
+    left, `dst` the one joined, `metered` the joined account's billing (None where its logins disagree). Else None."""
+    dst = account_of(lk, data["logins"][lk])
+    if dst == left or left in live_keys(data):
+        return None
+    under = {str(e.get("billing") or "subscription") for n, e in data["logins"].items() if account_of(n, e) == dst}
+    return {"src": left, "dst": dst, "metered": None if len(under) > 1 else under == {"metered"}}
+
+
 def retired(data: Mapping[str, Any], reserve_keys: Iterable[str] = ()) -> set[str]:
     """Retired keys (§4.2b *Matching across a restart*): named by no live login's `account` or derived key, and
     named by a forgotten login or holding a reserve in `settings.yml`. A bare name composing to one is refused

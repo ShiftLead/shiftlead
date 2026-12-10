@@ -67,8 +67,8 @@ def test_every_name_in_the_list_is_an_rpc_that_refuses_a_session_before_reading_
     # tools_install (TD-1972); tools_check (TD-1973); the seven login and account verbs (TD-1974);
     # brief_save (TD-2055); flow_save (TD-2054); team_set (TD-2060);
     # team_new, team_delete (TD-2063); builtins_new, _delete, _set, repo_builtins (TD-2066); team_switch (TD-2062);
-    # team_mark (TD-2065)
-    assert len(mail.PERSON_ONLY) == 60
+    # team_mark (TD-2065); killed_dismiss (TD-2820)
+    assert len(mail.PERSON_ONLY) == 61
     assert set(rpcs) >= mail.PERSON_ONLY, sorted(mail.PERSON_ONLY - set(rpcs))
     bare = HostAgent.__new__(HostAgent)
     bare.sessions = {}  # the one thing the check reads: a caller this host does not hold is a session
@@ -232,11 +232,14 @@ def test_the_right_is_the_records_state_at_the_call():
         person_only("ao-sh", "change the settings", "§5", records)
 
 
-def test_a_nodes_shell_is_read_from_the_homes_copy_of_its_record():
+def test_a_nodes_shell_is_read_from_the_homes_copy_of_its_record(tmp_path, monkeypatch):
     """§4.4a: a node forwards a home edit (`promote`, the settings) with its caller as `id@node`; the
-    home reads the record from the one graph, so a person's shell on a node passes there too."""
+    home reads the record from the one graph, so a person's shell on a node that carries a person passes
+    there too (one that carries none: `test_node_no_person_records`)."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    (tmp_path / "hosts.yml").write_text("nodes:\n  laptop: {}\n")
     home = HostAgent.__new__(HostAgent)
-    home.sessions, home.remote = {}, {"laptop": {"ao-sh": _shell("ao-sh")}}
+    home.sessions, home.remote = {}, {"laptop": {"ao-sh": _shell("ao-sh", host="laptop")}}
     assert person_only("ao-sh@laptop", "run promote", "§6 *Promote*", home._graph()) is None
     home.remote["laptop"]["ao-sh"].controllers = ["ao-lead"]
     with pytest.raises(RpcError, match="^ao-sh@laptop cannot run promote"):

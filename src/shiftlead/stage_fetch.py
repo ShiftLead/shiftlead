@@ -23,9 +23,9 @@ from typing import Any, NamedTuple
 
 import yaml
 
-from sessionorc import agent_common, held, ledger, ledgerboard, naming, reports
+from sessionorc import agent_common, held, ledger, ledgerboard, mail, naming, reports, workorders
 from sessionorc.models import Session
-from shiftlead import flow3, repoconfig
+from shiftlead import flow3, repoconfig, stage_audit
 from shiftlead.stage_read import (
     EntryFacts,
     EntryLedger,
@@ -157,6 +157,81 @@ def rows_of(
     return rows_for(([r for r in recent if r.get("state") != "open"], opened, recent), wanted, read_one)
 
 
+def merging_prs(records: Iterable[Any]) -> list[int]:
+    """The pull requests of the open records, an entry's or a job's, that wait on the home's merge, in order."""
+    return sorted(
+        {
+            r["pr"]
+            for r in records
+            if isinstance(r, Mapping)
+            and not r.get("closed_at")
+            and r.get("waits") == "merging"
+            and isinstance(r.get("pr"), int)
+            and not isinstance(r["pr"], bool)
+        }
+    )
+
+
+def with_merging(
+    prs: Mapping[str, Any] | None,
+    records: Iterable[Any],
+    read_one: Callable[[int], Mapping[str, Any] | None],
+    fetch: Callable[[], bool],
+    shut: Mapping[int, Mapping[str, Any]] | None = None,
+) -> tuple[Mapping[str, Any] | None, dict[int, dict[str, Any]]]:
+    """The repo's pull request reading with each `merging` record's pull request read again by its number (TD-2579),
+    and the rows so read merged or closed that the pass keeps (`shut`, by number, the last pass's given back).
+    The reading can be minutes old, so a pull request the home merged on an earlier pass would still read open and
+    its gate run again, failing on its `worktree` row. A row read merged or closed goes ahead of the reading's, so
+    Reconcile sees it before the gate is asked, and the default branch is fetched (`fetch`) so the ledger is read with
+    that merge in it, never as an entry its merge left open. It is kept, and goes ahead of the reading on every pass,
+    while the reading still shows that pull request open: once Reconcile has closed the record no read by number is
+    made, and the stale open row would offer its object again. A row read open gives the reading's open rows of it the
+    head read then (TD-2772): the reading can predate a push the stage's end saw, and its older head would refuse the
+    merge. One that could not be read leaves the reading's row with no head, so its merge has no reading this pass
+    rather than a gate on a pull request that may have merged. None: the fetch failed, so the pass has no reading of
+    the repo's pull requests (the rows it read are not kept, so the next pass reads and fetches again)."""
+    kept = {int(n): dict(r) for n, r in (shut or {}).items()}
+    if not isinstance(prs, Mapping) or "error" in prs:
+        return prs, kept
+    opened, recent = list(prs.get("open") or []), list(prs.get("recent") or [])
+    shown = {r.get("number") for r in (*opened, *recent) if isinstance(r, Mapping) and r.get("state") == "open"}
+    kept = {n: r for n, r in kept.items() if n in shown}  # the reading has caught up with the rest
+    fresh: dict[int, dict[str, Any]] = {}
+    unread: set[int] = set()
+    heads: dict[int, str] = {}  # a pull request read open by its number: the head it has now
+    for number in merging_prs(records):
+        if number in kept:
+            continue
+        row = read_one(number)
+        if row is None or row.get("number") != number:
+            unread.add(number)
+        elif row.get("state") in ("merged", "closed"):
+            fresh[number] = dict(row)
+        elif row.get("state") == "open":
+            heads[number] = str(row.get("head") or "")
+    if fresh and not fetch():
+        return None, kept
+    ahead = {**kept, **fresh}
+    kept.update((n, r) for n, r in fresh.items() if n in shown)
+    blind = unread & shown
+    moved = {n: h for n, h in heads.items() if n in shown}
+    if not ahead and not blind and not moved:
+        return prs, kept
+
+    def row_of(r: Any) -> Any:
+        if isinstance(r, Mapping) and r.get("state") == "open":
+            if r.get("number") in blind:
+                return {**r, "head": None}
+            if r.get("number") in moved and r.get("head") != moved[r["number"]]:
+                return {**r, "head": moved[r["number"]] or None}
+        return r
+
+    opened = [row_of(r) for r in opened if not (isinstance(r, Mapping) and r.get("number") in ahead)]
+    recent = [row_of(r) for r in recent if not (isinstance(r, Mapping) and r.get("number") in ahead)]
+    return {**prs, "open": opened, "recent": [*(dict(r) for r in ahead.values()), *recent]}, kept
+
+
 def teams_on(read: LedgerRead) -> tuple[str, ...]:
     """`RepoFacts.teams`: the teams the repo's ledger declares on its `Fields:` line, which is what an entry's `Team:`
     line is read against (design §4.9d). A repo with one team declares none, so no entry of it can read as moved."""
@@ -259,6 +334,16 @@ def held_read(
     return held_on([dict(r) for r in rows], records)
 
 
+def looks_alone(s: Session) -> bool:
+    """Whether every question of its own a session has open is a look of a **build** stage's session (design §4.9c act
+    5, *a build stage's look aside*, TD-2562): such a session does not wait for its look's answer, so its look holds no
+    rest; it is closed at its rest with the look open, and the look is orphaned and read by a job (§4.10 *A build
+    stage's look is read by a job*). Read from its own outbox: any other open question, and a look of a session of any
+    other kind, still holds the rest (TD-2574)."""
+    opens = [e for e in s.outbox if e.open]
+    return s.stage == "build" and bool(opens) and all(e.shots for e in opens)
+
+
 class Stranded(NamedTuple):
     """`seen`: the sessions that read as stranded this pass, kept for the next pass's `before`. `end`: those that also
     did on the pass before, which are the ones to end. `finished`: the sessions that read as finished this pass
@@ -271,6 +356,13 @@ class Stranded(NamedTuple):
     end: tuple[str, ...] = ()
     finished: Mapping[str, str] = MappingProxyType({})
     over: tuple[str, ...] = ()
+    # the ended sessions of the team no open record names (§4.9c act 5, TD-2679), each True where it reads finished,
+    # kept for the next pass's `ended_before`; `close`: those also in it, which are the ones to close
+    ended: Mapping[str, bool] = MappingProxyType({})
+    close: tuple[str, ...] = ()
+    # every holder the pass read (§4.4 *What the stage passes tell it*, TD-3025): the open records' holders and the
+    # other holders, after `naming.qualify`, and the bare ids a twice-lost record's ended run names
+    named: frozenset[str] = frozenset()
 
 
 # a `scraped` idle of a finished session is believed this long after it began: no hook comes to confirm one that is over
@@ -294,6 +386,9 @@ def stranded(
     before: Collection[str] = (),
     rested: Mapping[str, str] | None = None,
     now: datetime | None = None,
+    holders: Collection[str] = (),
+    lost: Collection[str] = (),
+    ended_before: Collection[str] = (),
 ) -> Stranded:
     """The live sessions of `team`'s stages that no open record names and that have not reported their stage over: left
     by a crash between a start and its record, or by an end that failed (design §4.9c act 5). Each holds its stage's
@@ -306,21 +401,36 @@ def stranded(
     reported its part over, a stage's, a job's or an audit's: it is **finished**, and is closed once it has rested, from
     one pass to the next, at one idle stretch, since its tool may stay at its prompt after its last command, as Claude
     Code does (TD-2489). It rests while it reads `idle` (a `scraped` one once it is `SCRAPED_REST` old), runs no
-    subagent and no background shell of its own and has no question of its own open (TD-2574). `rested` is the last
-    pass's `finished`; `now` is the time a live shell or subagent is read at, the clock where none is given."""
+    subagent and no background shell of its own and has no question of its own open (TD-2574), a build stage's look
+    aside (`looks_alone`, TD-2562). `rested` is the last pass's `finished`; `now` is the time a live shell or
+    subagent is read at, the clock where none is given.
+
+    An **ended** session of the team that no open record names is closed too (TD-2679): `exited`, unattended, no seat,
+    not superseded, suspended or `moving`, that the pass started (`started_by_pass`, read from its name and lane alone)
+    or that reads finished. `holders` are the other open records' holders (each open job record's, each audit run's),
+    and `lost` the bare ids a stage record waiting on the person after a second loss names (`lost_ids`), whose ended
+    sessions on any host wait with that question. `ended_before` is the last pass's `ended`: only a session in both
+    is to be closed. An ended one is never in `seen`, so it holds no entry back from an offer."""
     now = now or datetime.now(UTC)
     keys = {flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping)}
-    holders = {
+    named = {
         naming.qualify(str(r["holder"]), local=local)
         for r in records.values()
         if r.get("holder") and not r.get("closed_at")
-    }
+    } | {naming.qualify(str(h), local=local) for h in holders if h}
+    lost_ids = {str(i) for i in lost if i}
     out: list[str] = []
     done: dict[str, str] = {}
+    ended: dict[str, bool] = {}
     for address, s in read.sessions.items():
         at = naming.qualify(address, local=local)
         node = at.partition("@")[2]
-        if at in holders or (node and node not in read.read_nodes):
+        if at in named or (node and node not in read.read_nodes):
+            continue
+        if s.state == "exited" and at.partition("@")[0] not in lost_ids:
+            how = _ended_how(s, team, doc, read.sessions)
+            if how is not None:
+                ended[address] = how
             continue
         if (
             s.team != team
@@ -336,7 +446,7 @@ def stranded(
             if (
                 s.state == "idle"
                 and (s.confidence != "scraped" or (now - (agent_common.idle_from(s) or now)) > SCRAPED_REST)
-                and address not in read.open_asks
+                and not (address in read.open_asks and not looks_alone(s))
                 and not agent_common.on_its_own(s, now)
             ):
                 done[address] = idle_stamp(s)
@@ -354,7 +464,89 @@ def stranded(
         tuple(a for a in out if a in before),
         done,
         tuple(a for a, at in done.items() if was.get(a) == at),
+        ended,
+        tuple(a for a in ended if a in ended_before),
+        frozenset(named | lost_ids),
     )
+
+
+def _finished_ref(s: Session) -> bool:
+    """Whether `s` has reported its part over: one lane ref with a progress row and none of them `claimed`."""
+    ref = str(s.lane[0]) if len(s.lane) == 1 else ""
+    rows = [p for p in s.progress if ref and p.ref == ref]
+    return bool(rows) and not any(p.status == "claimed" for p in rows)
+
+
+def _ended_how(s: Session, team: str, doc: Mapping[str, Any], graph: Mapping[str, Session]) -> bool | None:
+    """Whether the ended session `s` is one of `team`'s for the pass to close once nothing names it (§4.9c act 5,
+    TD-2679): True where it reads finished, False where only its name and lane say the pass started it, None where it
+    is neither or not the pass's to close."""
+    if (
+        s.state != "exited"
+        or s.team != team
+        or s.seat is not None
+        or not s.unattended
+        or s.superseded_by
+        or s.suspended
+        or s.moving
+    ):
+        return None
+    if _finished_ref(s):
+        return True
+    if mail.by_person(s, graph) or not started_by_pass(s.name, list(s.lane), team, doc):
+        return None
+    return False
+
+
+def _key_form(key: str) -> bool:
+    """Whether `key` is in the form `flow3.key_of` writes: not empty, lower case, no space."""
+    return bool(key) and key == flow3.key_of(key) and not any(c.isspace() for c in key)
+
+
+def started_by_pass(name: str, lane: list[Any], team: str, doc: Mapping[str, Any]) -> bool:
+    """Whether a session's `name` and `lane` are those the stage pass gives a session it starts (§4.9c act 5,
+    TD-2679), each a pattern, never a look-up in the flow's present stages, so a stage since renamed still matches: a
+    stage's `<key>-td-<n>` whose one lane ref is that entry, `n` in the stranded test's spellings; a job's `job-<key>`
+    or its review's `<stage key>-job-<key>` whose one lane ref is that work order (`board:<id>`, `pr:<n>`); an audit's
+    `audit-<team>-<audit>` for an audit `doc` names, whose one lane ref is `audit:<team>/<audit>`."""
+    if len(lane) != 1 or not name:
+        return False
+    ref = str(lane[0])
+    if TD_ID.fullmatch(ref):
+        for t in (ref.lower(), f"td-{int(ref[3:])}"):
+            if name.endswith(f"-{t}") and _key_form(name[: -len(t) - 1]):
+                return True
+        return False
+    if ref.startswith(workorders.PREFIX) or ref.startswith(workorders.PR_PREFIX):
+        prefix, _, obj = ref.partition(":")
+        key = f"{prefix}-{obj}"
+        if name == f"job-{key}":
+            return True
+        stage = name[: -len(f"-job-{key}")] if name.endswith(f"-job-{key}") else ""
+        return _key_form(stage)
+    if ref.startswith(stage_audit.LEASE_PREFIX):
+        for a in doc.get("audits") or []:
+            if not isinstance(a, Mapping):
+                continue
+            audit = flow3.key_of(a.get("name"))
+            if ref == stage_audit.lease_ref(team, audit) and name == f"audit-{flow3.key_of(team)}-{audit}":
+                return True
+    return False
+
+
+def lost_ids(records: Mapping[str, Mapping[str, Any]]) -> set[str]:
+    """The bare session ids that open stage records waiting on the person after a second loss name in their last
+    `lost` row's `run` (§4.9c act 5, TD-2679): the ended sessions of each wait with that question."""
+    out: set[str] = set()
+    for r in records.values():
+        if r.get("closed_at") or r.get("holder") or not (r.get("intent") or r.get("waits") == "person"):
+            continue
+        rows = [h for h in r.get("history") or [] if isinstance(h, Mapping) and h.get("outcome") == "lost"]
+        if rows and rows[-1].get("reason") == "to-person" and isinstance(rows[-1].get("run"), Mapping):
+            sid = rows[-1]["run"].get("session")
+            if sid:
+                out.add(str(sid).split("@", 1)[0])
+    return out
 
 
 @dataclass(frozen=True)

@@ -54,7 +54,7 @@ def doc(starved=300, too_little=False):
         "review": _queue("techlead", "review", 3, past_bound=30, oldest_h=1),
     }
     day = {"minutes": 600, "limited": 60, "records": recs, "queues": {} if too_little else queues}
-    return {"days": {NOW.date().isoformat(): {"ao-grind": day}}, "first_seen": {}}
+    return {"days": {NOW.astimezone().date().isoformat(): {"ao-grind": day}}, "first_seen": {}}
 
 
 def reading(team="ao-grind", window="day", **kw):
@@ -213,7 +213,7 @@ def test_a_paused_share_is_counted_with_limited_on_the_bar_its_words_and_ao_team
     """TD-877: hours the usage gate paused join *limited* in the one hatched segment, its words and the CLI's
     `limited n%`; dropped from either sum, a role's paused hours would show nowhere."""
     d = doc()
-    d["days"][NOW.date().isoformat()]["ao-grind"]["records"]["g2"]["minutes"]["paused"] = 60
+    d["days"][NOW.astimezone().date().isoformat()]["ao-grind"]["records"]["g2"]["minutes"]["paused"] = 60
     got = shape_mod.reading(d, "ao-grind", "day", NOW, {}) | {"unit": "≈$"}
     grinder = shape_view([got], spend_picks({"view": "shape", "team": "ao-grind"}), ["ao-grind"], MIN)["teams"][0][
         "roles"

@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import select
 import socket
 import struct
 import subprocess
@@ -123,14 +124,89 @@ def test_report_due_on_a_change_or_a_minute_and_fresh_on_new_work():
     assert hook_mod.report_due(resumed, {**last, "sent": 0.0}, now=1070.0)["fresh"] is True
 
 
+def test_a_host_agent_that_does_not_answer_gets_one_report_a_refresh_backing_off(tmp_path, monkeypatch):
+    """TD-2509: a report that timed out was remembered as nothing, so every redraw sent it again and a
+    slow host agent got more reports for being slow. It is marked tried before it goes: a redraw while
+    it waits sends nothing, and one that timed out holds the next back a refresh, doubling to four."""
+    from shiftlead.adapters.claude_code import STATUSLINE_REFRESH
+
+    monkeypatch.setattr(hook_mod, "last_report_file", lambda s: tmp_path / f"{s}.json")
+    monkeypatch.setattr(hook_mod, "tried_file", lambda s: tmp_path / f"{s}.tried.json")
+    sent: list[float] = []
+    clock = {"now": 0.0}
+
+    def no_answer(params, timeout, **k):
+        sent.append(clock["now"])
+        # a redraw while this one waits: the mark holds it back, whatever its numbers
+        hook_mod.report_usage("ao-x-w1", payload(five=70.0, work=9000), clock["now"] + 5, timeout)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(hook_mod, "call_agent", no_answer)
+    for i in range(0, 1200, 5):  # twenty minutes of redraws, every five seconds, each with a new number
+        clock["now"] = 1000.0 + i
+        with contextlib.suppress(TimeoutError):
+            hook_mod.report_usage("ao-x-w1", payload(five=float(i % 100), work=1200 + i), clock["now"])
+    gaps = [b - a for a, b in zip(sent, sent[1:], strict=False)]
+    assert gaps and all(g >= STATUSLINE_REFRESH for g in gaps)  # never more than one a refresh
+    assert gaps[:3] == [60, 120, 240] and set(gaps[3:]) == {4 * STATUSLINE_REFRESH}  # backing off, to four
+    assert not (tmp_path / "ao-x-w1.json").exists()  # nothing was taken, so nothing is remembered as sent
+
+    # answered at last: the mark goes, and the next report is owed by the ordinary rule again
+    monkeypatch.setattr(hook_mod, "call_agent", lambda params, timeout, **k: sent.append(clock["now"]))
+    clock["now"] = sent[-1] + 4 * STATUSLINE_REFRESH
+    n = len(sent)
+    hook_mod.report_usage("ao-x-w1", payload(), clock["now"])
+    assert sent[-1] == clock["now"] and not (tmp_path / "ao-x-w1.tried.json").exists()
+    assert json.loads((tmp_path / "ao-x-w1.json").read_text())["sent"] == clock["now"]
+    hook_mod.report_usage("ao-x-w1", payload(five=12.0), clock["now"] + 1)  # a changed number goes at once
+    assert len(sent) == n + 2
+
+
+def test_a_report_never_reached_or_refused_leaves_no_mark(tmp_path, monkeypatch):
+    """TD-2509: only a report that timed out backs off; one the host agent refused, or one with no host
+    agent to reach, leaves nothing, so the next redraw tries again (design §4.4 *A report*)."""
+    monkeypatch.setattr(hook_mod, "last_report_file", lambda s: tmp_path / f"{s}.json")
+    monkeypatch.setattr(hook_mod, "tried_file", lambda s: tmp_path / f"{s}.tried.json")
+    tries = []
+    for err in (ConnectionRefusedError(), FileNotFoundError(), hook_mod.Refused("unreadable")):
+
+        def fail(params, timeout, err=err, **k):
+            tries.append(err)
+            raise err
+
+        monkeypatch.setattr(hook_mod, "call_agent", fail)
+        with pytest.raises(type(err)):
+            hook_mod.report_usage("ao-x-w1", payload(), 1000.0 + len(tries))
+        assert not (tmp_path / "ao-x-w1.tried.json").exists()
+    assert len(tries) == 3
+
+
+def test_a_real_socket_that_never_answers_times_out_and_holds_the_next(home):
+    """TD-2509, over a socket: a host agent that takes the connection and never replies."""
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.bind(str(home / "agent.sock"))
+    sock.listen(8)
+    try:
+        with pytest.raises(TimeoutError):
+            hook_mod.report_usage("ao-x-w1", payload(), 1000.0, timeout=0.2)
+        assert json.loads(hook_mod.tried_file("ao-x-w1").read_text()) == {"at": 1000.0, "tries": 1}
+        hook_mod.report_usage("ao-x-w1", payload(five=80.0), 1030.0, timeout=0.2)  # held: returns at once
+    finally:
+        sock.close()
+
+
 class FakeAgent:
     """A socket that answers every request with `{taken: true}` and keeps what it was sent; `lag`, a
     host agent whose loop is behind: it reads the request that long after the connection, and keeps
-    whether the caller's pid was still there to be read (`alive`)."""
+    whether the caller's pid was still there to be read (`alive`); `hold`, an event it waits on (up to
+    `HOLD_MAX`) before it reads the request, so a test orders what it sees before the reply (TD-2497)."""
 
-    def __init__(self, path: Path, lag: float = 0.0, on_accept=None):
+    HOLD_MAX = 30.0
+
+    def __init__(self, path: Path, lag: float = 0.0, on_accept=None, hold: threading.Event | None = None):
         self.got: list[dict] = []
         self.lag = lag
+        self.hold = hold
         self.on_accept = on_accept  # run as a connection is taken, before the lag (a tool's cancel, TD-1741)
         self.alive: list[bool] = []
         self.groups: list[int] = []
@@ -148,11 +224,13 @@ class FakeAgent:
             with conn:
                 if self.on_accept is not None:
                     self.on_accept()
-                if self.lag:
+                if self.lag or self.hold is not None:
                     pid = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
                     # the caller's process group, field 5 of its stat, after the `(comm)` that may hold spaces
                     with contextlib.suppress(OSError, IndexError, ValueError):
                         self.groups.append(int(Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[2]))
+                    if self.hold is not None:
+                        self.hold.wait(self.HOLD_MAX)
                     time.sleep(self.lag)
                     self.alive.append(Path(f"/proc/{pid}").exists())
                 buf = b""
@@ -211,6 +289,7 @@ def test_no_limits_and_no_agent_break_nothing(home, tmp_path, monkeypatch, capsy
     # no host agent listening: the report is lost, the line still prints, and nothing is remembered
     assert run_statusline(monkeypatch, capsys, {**payload(), **ws}, now=1000.0) == "mine\n"
     assert not hook_mod.last_report_file("ao-x-w1").exists()
+    assert not hook_mod.tried_file("ao-x-w1").exists()  # nor marked tried: the next redraw tries again
     agent = FakeAgent(home / "agent.sock")
     assert run_statusline(monkeypatch, capsys, {**payload(five=None, week=None), **ws}, now=1001.0) == "mine\n"
     assert agent.got == []  # a payload with no `rate_limits` reports nothing
@@ -313,8 +392,11 @@ def test_the_reporter_leaves_the_status_lines_group_and_holds_none_of_its_pipes(
     """TD-1682: the tool cancels a still-running status line by its process group, and waits on the
     pipes it handed it (design §4.4 *A report*). The reporter child leaves the group (`setpgid`), so a
     redraw's cancel does not kill it while the home lags, and closes every inherited pipe above the
-    three it re-points (`closerange`), so the tool is not held until the home answers."""
-    agent = FakeAgent(home / "agent.sock", lag=3.0)
+    three it re-points (`closerange`), so the tool is not held until the home answers. The home holds
+    its reply until the pipe's end is read: the order is the assert, not a duration, so a slow start
+    on a loaded machine is no failure (TD-2497)."""
+    release = threading.Event()
+    agent = FakeAgent(home / "agent.sock", hold=release)
     plain = tmp_path / "plain"
     plain.mkdir()
     p = {**payload(), "workspace": {"project_dir": str(plain)}}
@@ -324,7 +406,6 @@ def test_the_reporter_leaves_the_status_lines_group_and_holds_none_of_its_pipes(
         "sys.argv[1:] = ['--statusline']; hook.main()"
     )
     extra_r, extra_w = os.pipe()  # a pipe above fd 2, as a tool might hand its status line
-    t0 = time.monotonic()
     try:
         line = subprocess.Popen(
             [sys.executable, "-c", code],
@@ -335,18 +416,25 @@ def test_the_reporter_leaves_the_status_lines_group_and_holds_none_of_its_pipes(
             process_group=0,  # the status line leads its own group, as the tool starts it
         )
         os.close(extra_w)
-        line.communicate(json.dumps(p).encode(), timeout=10)
+        line.communicate(json.dumps(p).encode(), timeout=FakeAgent.HOLD_MAX)
         with os.fdopen(extra_r, "rb") as r:
             extra_r = -1
+            # a reporter that kept the write end holds it until it gives up on the home, which holds its
+            # reply until `release`; bounded past that give-up, so this is no hang
+            readable, _, _ = select.select([r], [], [], FakeAgent.HOLD_MAX)
+            assert readable, "the pipe was still held while the home held its reply"
             assert r.read() == b""  # EOF: nobody holds the write end any more
-        assert time.monotonic() - t0 < 2.6  # ... and that came before the home's lag ended
     finally:
+        release.set()
         if extra_r >= 0:
             os.close(extra_r)
     end = time.monotonic() + 8
     while time.monotonic() < end and not hook_mod.last_report_file("ao-x-w1").exists():
         time.sleep(0.05)
     assert [r["method"] for r in agent.got] == ["usage_report"]
+    # the reporter took the reply the home sent only after the EOF: the pipe's end came while the reporter
+    # still waited on the home, not when it gave up (`REPORT_WAIT`) and exited with the pipe
+    assert hook_mod.last_report_file("ao-x-w1").exists(), "the reporter had given up before the home answered"
     assert agent.groups and agent.groups[0] != line.pid  # the reporter was in a group of its own, not the line's
 
 

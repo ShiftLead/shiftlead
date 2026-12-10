@@ -383,6 +383,50 @@ async def test_a_container_node_dials_the_homes_socket_with_no_ssh_and_survives_
     assert seen["up"] is False and seen["why"].startswith("refused: link protocol 0 here is 1")
 
 
+async def test_a_link_that_has_not_said_hello_is_refused_every_other_frame(agent):
+    """TD-2792 (§4.4a *Who may connect*): the name, listing and protocol checks run inside `hello`, so they bind
+    only because `_serve_link` refuses every other frame before it. A fresh link that skips `hello`, and a link
+    whose `hello` was refused, both get *say hello first* for `snapshot` and `forward`: no record is taken, and
+    no forwarded call runs as the person at that node."""
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")
+    path, served = str(scratch_dir("nh") / "l.sock"), []  # short: AF_UNIX (TD-1100)
+
+    async def serve(r, w):
+        task = asyncio.ensure_future(agent._serve_link({"host": "laptop"}, r, w))
+        served.append(task)
+
+    server = await asyncio.start_unix_server(serve, path=path, limit=link.FRAME_LIMIT)
+
+    async def refused_before_hello(peer: link.Mux) -> None:
+        with pytest.raises(link.LinkError, match="say hello first"):
+            await peer.request("snapshot", timeout=10, records=[record()])
+        with pytest.raises(link.LinkError, match="say hello first"):
+            await peer.request("forward", timeout=10, rpc="inbox", params={}, caller=None, token="")
+        assert not agent.remote.get("laptop")
+        assert "laptop" not in agent._link_muxes and not agent._forwarded_calls
+
+    try:
+        for refused_hello in (None, {"protocol": 0, "host": "laptop"}, {"protocol": link.PROTOCOL, "host": "desk"}):
+            r, w = await asyncio.open_unix_connection(path, limit=link.FRAME_LIMIT)
+            peer = link.Mux(r, w, nothing)
+            run = asyncio.ensure_future(peer.run())
+            try:
+                if refused_hello is not None:
+                    with pytest.raises(link.LinkError, match="protocol 0|calls itself desk"):
+                        await peer.request("hello", timeout=10, **refused_hello)
+                await refused_before_hello(peer)  # the refused hello's close comes after its reply, not before these
+            finally:
+                peer.close()
+                run.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await run
+    finally:
+        server.close()
+        for task in served:
+            task.cancel()
+        await asyncio.gather(*served, return_exceptions=True)
+
+
 async def test_a_node_takes_no_links_and_a_home_not_its_own_name(tmp_path, monkeypatch):
     async with node_agent(tmp_path, monkeypatch, ["false"]) as node:
         assert "not a home" in node._link_refusal("desk", {"protocol": link.PROTOCOL})
@@ -540,6 +584,7 @@ async def test_a_report_that_cannot_be_written_gives_the_link_up_instead_of_stal
     agent.sessions["ao-x-a"] = Session(
         id="ao-x-a", name="a", kind="agent", adapter="claude-code", dir="/tmp/x", host=agent.host
     )
+    agent._mark_record(agent.host, "ao-x-a")  # what its save does (TD-2603)
     await asyncio.wait_for(agent._report_home(), timeout=3)  # returns: the tick is not held for `LINK_SILENCE`
     assert "could not be written within 0.2 s" in agent._home_mux.closed_why
     agent.sessions.pop("ao-x-a")
@@ -557,11 +602,13 @@ async def test_a_report_the_node_refuses_to_write_is_not_marked_as_told(agent):
     agent.sessions["ao-x-a"] = Session(
         id="ao-x-a", name="a", kind="agent", adapter="claude-code", dir="/tmp/x", host=agent.host
     )
+    agent._mark_record(agent.host, "ao-x-a")  # what its save does (TD-2603)
     await agent._report_home()
     assert "could not be written" in agent._home_mux.closed_why  # started over, as a failed snapshot is
     assert "ao-x-a" not in agent._reported
     # the next link carries it, which is the whole point of not having marked it
     agent._home_mux = FakeMux()
+    agent._mark_links_whole()  # what the next link's snapshot does (TD-2603)
     await agent._report_home()
     assert [r["id"] for r in agent._home_mux.sent[0][1]["records"]] == ["ao-x-a"]
     agent.sessions.pop("ao-x-a")
@@ -1062,10 +1109,46 @@ async def test_a_forwarded_wait_blocks_at_the_home_as_the_nodes_session_and_its_
         await task
     assert not agent._waits and not agent._forwarded_calls
     # a person's forwarded call is a person here, and a node session's is `id@node`
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")  # no entry is no person (§4.4a)
     resp = await agent._forwarded("laptop", {"rpc": "inbox", "params": {}, "caller": None, "token": ""})
     assert resp["result"]["id"] == "person"
     resp = await agent._forwarded("laptop", {"rpc": "inbox", "params": {}, "caller": "ao-x-w", "token": ""})
     assert resp["result"]["id"] == "ao-x-w@laptop"
+
+
+async def test_the_home_serves_a_node_only_the_calls_a_node_forwards(agent, monkeypatch):
+    """TD-2581 (§4.4a *A node forwards; the home answers*): what a node serves itself — a read, `seen`, `hook` — or
+    never sends is refused at the home over its link, whoever the caller and whatever the record, before any dispatch:
+    a `get` of the home's own record from a node's session is no door into it. A listed call still runs."""
+    from sessionorc.models import Session
+
+    agent._take_records("laptop", [record(kind="interactive", unattended=True)], whole=True)
+    (paths.home() / "hosts.yml").write_text("nodes:\n  laptop: {}\n")
+    home_rec = Session(id="ao-h", name="h", kind="interactive", adapter="shell", dir="/tmp", host=agent.host)
+    agent.sessions["ao-h"] = home_rec
+    ran: list[str] = []
+    real = agent._dispatch
+
+    async def dispatch(req, **kw):
+        ran.append(req["method"])
+        return await real(req, **kw)
+
+    monkeypatch.setattr(agent, "_dispatch", dispatch)
+    for rpc, params in (
+        ("get", {"id": f"ao-h@{agent.host}"}),
+        ("list", {}),
+        ("tail", {"id": f"ao-h@{agent.host}"}),
+        ("seen", {"id": f"ao-h@{agent.host}"}),
+        ("hook", {"id": f"ao-h@{agent.host}", "event": "Stop"}),
+        ("no_such_method", {}),
+    ):
+        for caller in (None, "ao-x-w"):
+            resp = await agent._forwarded("laptop", {"rpc": rpc, "params": params, "caller": caller, "token": ""})
+            assert f"{rpc} is not served to a call from laptop" in resp.get("error", ""), (rpc, caller, resp)
+    assert ran == [] and home_rec.seen_at is None
+    resp = await agent._forwarded("laptop", {"rpc": "queue", "params": {}, "caller": "ao-x-w", "token": ""})
+    assert "error" not in resp, resp
+    assert ran == ["queue"]
 
 
 async def test_a_node_session_says_its_own_word_at_the_home_and_nobody_else_says_it(agent):
@@ -1073,6 +1156,7 @@ async def test_a_node_session_says_its_own_word_at_the_home_and_nobody_else_says
     its record's id is bare, so `doing` and `progress none` are its own; another session, the same id
     at another host, and the person are still refused."""
     agent._take_records("laptop", [record(kind="interactive", unattended=True)], whole=True)
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")  # no entry is no person (§4.4a)
 
     async def fwd(rpc, caller, host="laptop", **params):
         return await agent._forwarded(host, {"rpc": rpc, "params": {"id": "ao-x-w", **params}, "caller": caller})
@@ -1218,8 +1302,13 @@ async def test_mail_crosses_the_link_both_ways_and_a_wait_from_the_node_wakes_on
                 lid.set()
                 await until(home, address, lambda v: v is not None and v["state"] != "unreachable")
                 assert await wait_for(node.home_reachable, timeout=15.0, step=0.05)
-                mine = await as_w.call("inbox", unread=True)
+                # a held read stamps nothing; its `inbox_ack`, forwarded like the read, stamps (§4.10, TD-2595)
+                mine = await as_w.call("inbox", unread=True, hold=True)
                 assert [e["text"] for e in mine["entries"]] == ["while you were away"]
+                assert (await person.call("get", id=address))["unread"] == 1
+                acked = await as_w.call("inbox_ack", ids=[e["id"] for e in mine["entries"]])
+                assert acked["acked"] == [mine["entries"][0]["id"]] and acked["unread"] == 0
+                assert (await person.call("get", id=address))["unread"] == 0
             await person.call("kill", id=lead["id"])
 
 
@@ -1306,6 +1395,7 @@ async def test_the_home_pushes_each_record_its_intent_and_its_unread_count_and_n
     await agent._push_changes()
     assert mux.sent == []  # nothing before the link's snapshot
     agent._intent_sent["laptop"] = {}  # what `snapshot` does
+    agent._mark_links_whole("laptop")  # and its first intent builds them all (TD-2603)
     await agent._push_changes()
     ((method, params),) = mux.sent
     (item,) = params["records"]
@@ -1319,6 +1409,7 @@ async def test_the_home_pushes_each_record_its_intent_and_its_unread_count_and_n
     await agent._push_changes()
     assert len(mux.sent) == 1  # unchanged: nothing more
     held.run_until, held.inbox = "2026-09-18T12:00:00Z", []
+    agent._save(held)  # the save marks it for the intent (TD-2603)
     await agent._push_changes()
     assert mux.sent[1][1]["records"][0]["run_until"] == "2026-09-18T12:00:00Z"
     assert mux.sent[1][1]["records"][0]["unread"] == 0
@@ -2063,6 +2154,34 @@ def test_the_nightly_tarball_holds_the_store_and_the_orgs_files_and_nothing_else
     assert not list((home / "backups").glob(".*.part"))
 
 
+def test_the_nightly_tarball_holds_what_the_person_wrote_at_the_home(tmp_path, monkeypatch):
+    """§4.4a *When the home is lost* (TD-2865): the org's flows, roles and briefs, the roster, the switch-over's
+    answers and the home's `host` record go in, each under its home-relative path; a symlink under `briefs/`, a
+    node's `env` and the rest of `switch-over/` stay out."""
+    import tarfile
+
+    from sessionorc.agent import backup_store
+
+    home = tmp_path / "h"
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    for rel, text in {
+        "flows/hunt/flow.yml": "stages: []", "flows/hunt/hunt.md": "hunt", "roles/hunter/role.yml": "kind: member",
+        "briefs/grind.md": "---\nkind: build\n---\ngrind", "repos.txt": "/src/a\n",
+        "switch-over/answers.yml": "teams: {}", "host.json": '{"teams": {"ao": {"started": {}}}}',
+        "nodes/cm/env": "GH_TOKEN=secret", "switch-over/journal.json": "{}", "switch-over/before/org.yml": "a: 1",
+        "outside.md": "not the home's brief",
+    }.items():  # fmt: skip
+        (home / rel).parent.mkdir(parents=True, exist_ok=True)
+        (home / rel).write_text(text)
+    (home / "briefs" / "linked.md").symlink_to(home / "outside.md")
+    with tarfile.open(backup_store("2026-12-05")) as tar:
+        names = set(tar.getnames())
+    assert names == {
+        "flows/hunt/flow.yml", "flows/hunt/hunt.md", "roles/hunter/role.yml", "briefs/grind.md", "repos.txt",
+        "switch-over/answers.yml", "host.json",
+    }  # fmt: skip
+
+
 async def test_the_homes_tick_takes_the_tarball_and_a_nodes_does_not(agent):
     from datetime import datetime
 
@@ -2669,3 +2788,148 @@ async def test_a_looks_shot_read_carries_its_branch_to_the_node_and_cleans_and_r
             monkeypatch.setattr(shots, "reading", lambda *a, **k: {"exists": False})
             got = await person.call("host_shot", host="laptop", repo="proj", name="a.png")
             assert (got["at"], got["from"], got["exists"]) == (None, "", False), "no `default` for a miss"
+
+
+# -- a node's record is a gone asker on the home (§4.10, TD-2562) ---------------------------------------------------
+
+
+def _q(mid: str, asker: str, about: str | None = "TD-1", **kw):
+    """An open question in the home's person inbox from `asker` (an address)."""
+    from sessionorc.models import MailEntry
+
+    return MailEntry(id=mid, from_=asker, to=["person"], at="2026-12-05T00:00:00Z", kind="ask", text="?", about=about,
+                     **kw)  # fmt: skip
+
+
+def _held(agent, mid: str):
+    return next(e for e in agent.person_inbox if e.id == mid)
+
+
+async def test_a_node_record_closed_by_its_report_orphans_its_questions_on_the_home(agent):
+    """TD-2562: a report after which the home's copy of a node's record reads `closed` orphans that record's open
+    questions about a reference (`how: closed`, its node's `host`), a build stage's look stamped `build: true`, and
+    closes one with no reference `asker_gone`; a home session's questions under the same bare id are its own and
+    stay open; an owed outcome of the node's record stays owed; the forget a day later keeps the first stamp."""
+    agent._take_records("laptop", [record(stage="build", lane=["TD-001"], team="t")], whole=True)
+    answered = _q("m-4", "ao-x-w@laptop", closed_at="2026-12-05T00:01:00Z", closed_reason="replied")
+    agent.person_inbox[:] = [
+        _q("m-1", "ao-x-w@laptop", shots=["docs/mockups/reviews/row.png"]),
+        _q("m-2", "ao-x-w@laptop", about=None),
+        _q("m-3", "ao-x-w"),  # a home session of the same bare id
+        _q("m-5", "ao-x-w", about=None),
+        answered,
+    ]
+    assert answered.owes
+    agent._take_records("laptop", [record(state="closed", stage="build", lane=["TD-001"])], whole=False)
+    o = _held(agent, "m-1").orphaned
+    assert (o["how"], o["host"], o["ref"], o["build"], o["team"]) == ("closed", "laptop", "TD-001", True, "t")
+    assert _held(agent, "m-2").closed_reason == "asker_gone"
+    for mid in ("m-3", "m-5"):
+        assert _held(agent, mid).open and not _held(agent, mid).orphaned
+    assert _held(agent, "m-4").owes and _held(agent, "m-4").outcome is None
+    first = dict(o)
+    agent._take_records("laptop", [record("ao-x-other")], whole=True)  # the snapshot omits it: forgotten
+    assert _held(agent, "m-1").orphaned == first
+    assert _held(agent, "m-3").open and not _held(agent, "m-3").orphaned
+    assert _held(agent, "m-4").owes and _held(agent, "m-4").outcome is None, "the forget keeps the debt too (TD-2990)"
+
+
+@pytest.mark.parametrize("how", ["omitted", "gone", "adopted-closed"])
+async def test_a_node_record_forgotten_or_adopted_closed_orphans_its_questions(agent, how):
+    """TD-2562: a snapshot that omits a node's record and the node's `gone` orphan its questions `how: forgotten`; a
+    record the home first sees already closed orphans them `how: closed`. None is a build stage's: no `build`. An
+    answered question the record still owes an outcome on stays owed through each (TD-2990): the home cannot tell
+    whether a successor carries it."""
+    if how != "adopted-closed":
+        agent._take_records("laptop", [record()], whole=True)
+    answered = _q("m-4", "ao-x-w@laptop", closed_at="2026-12-05T00:01:00Z", closed_reason="replied")
+    agent.person_inbox[:] = [_q("m-1", "ao-x-w@laptop"), _q("m-3", "ao-x-w"), answered]
+    assert answered.owes
+    if how == "omitted":
+        agent._take_records("laptop", [], whole=True)
+    elif how == "gone":
+        agent._forget_remote("laptop", "ao-x-w")
+    else:
+        agent._take_records("laptop", [record(state="closed")], whole=False)
+    o = _held(agent, "m-1").orphaned
+    assert o["how"] == ("closed" if how == "adopted-closed" else "forgotten") and o["host"] == "laptop"
+    assert "build" not in o
+    assert _held(agent, "m-3").open and not _held(agent, "m-3").orphaned
+    assert _held(agent, "m-4").owes and _held(agent, "m-4").outcome is None
+
+
+async def test_a_superseded_node_record_keeps_its_questions_and_a_closed_successor_orphans_them(agent):
+    """TD-2562: a node record a resume continued in the same report is no gone asker — its question moves to the
+    successor with its mail, open and unorphaned, while that successor is live; a successor that arrives already
+    closed orphans the questions moved to it under its own name."""
+    old = record("ao-x-w", state="exited")
+    agent._take_records("laptop", [old], whole=True)
+    agent.person_inbox[:] = [_q("m-1", "ao-x-w@laptop")]
+    new = record("ao-x-w2", name="w2", supersedes=[{"id": "ao-x-w", "mail": True, "at": "2026-12-05T00:00:00Z"}])
+    agent._take_records("laptop", [{**old, "state": "closed"}, new], whole=False)
+    e = _held(agent, "m-1")
+    assert e.open and not e.orphaned and e.from_ == "ao-x-w2@laptop"
+
+    agent._take_records("laptop", [record("ao-y-w", name="y", state="exited")], whole=False)
+    agent.person_inbox.append(_q("m-2", "ao-y-w@laptop"))
+    gone = record("ao-y-w2", name="y2", state="closed",
+                  supersedes=[{"id": "ao-y-w", "mail": True, "at": "2026-12-05T00:00:00Z"}])  # fmt: skip
+    agent._take_records("laptop", [gone], whole=False)
+    e = _held(agent, "m-2")
+    assert e.from_ == "ao-y-w2@laptop" and e.orphaned["name"] == "y2" and e.orphaned["host"] == "laptop"
+
+
+async def test_a_host_a_node_wrote_in_its_caller_is_dropped_and_the_caller_is_that_nodes_session(agent):
+    """TD-2794 (§4.4a: a caller's identity comes from the channel it arrived on): a node's call whose `caller`
+    carries `@<home>`, or another node's host, is judged as the node's own session, never as a home session of the
+    same id — so it neither reads the home session's mail nor says the home session's word."""
+    from sessionorc.models import Session
+
+    agent._take_records("laptop", [record(kind="interactive", unattended=True)], whole=True)
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")
+    home_rec = Session(id="ao-x-w", name="w", kind="interactive", adapter="shell", dir="/tmp", host=agent.host)
+    agent.sessions["ao-x-w"] = home_rec
+    for caller in (f"ao-x-w@{agent.host}", "ao-x-w@cm", "ao-x-w@laptop", "ao-x-w"):
+        resp = await agent._forwarded("laptop", {"rpc": "inbox", "params": {}, "caller": caller, "token": ""})
+        assert resp.get("result", {}).get("id") == "ao-x-w@laptop", (caller, resp)
+    home_id = f"ao-x-w@{agent.host}"
+    resp = await agent._forwarded(
+        "laptop", {"rpc": "doing", "params": {"id": home_id, "text": "not mine"}, "caller": home_id}
+    )
+    assert "only ao-x-w may say what it is doing" in resp.get("error", ""), resp
+    assert not home_rec.doing
+    # the node's own record, named by the node's session with the home's host written in, is still its own
+    resp = await agent._forwarded(
+        "laptop", {"rpc": "doing", "params": {"id": "ao-x-w", "text": "mine"}, "caller": home_id}
+    )
+    assert "error" not in resp, resp
+    assert agent.remote["laptop"]["ao-x-w"].doing["text"] == "mine" and not home_rec.doing
+
+
+async def test_a_nodes_refusal_for_room_reaches_the_home_with_its_room_and_host_room_reads_the_node(agent):
+    """TD-2886 (§4.9 *Room on a host*): a node's act refused with `room` in the error frame's data is raised at the home
+    as an `RpcError` holding that `room`, its words prefixed with the node's name; one with no data reads as before.
+    `host_room` for a node asks its `room` link method."""
+    from sessionorc.agent_common import RpcError
+
+    room = {"host": "laptop", "why": "full", "live": 5, "cap": 5, "share_free": 0.5}
+
+    class Refuses(FakeMux):
+        async def request(self, method, timeout=None, **params):
+            self.sent.append((method, params))
+            if method == "room":
+                return {"host": "laptop", "room": False, "why": "full", "live": 5, "cap": 5, "share_free": 0.5}
+            raise link.LinkError("no-room: laptop is full", {"room": room} if params["params"].get("full") else None)
+
+    agent._take_records("laptop", [record(state="idle")], whole=True)
+    agent._link_muxes["laptop"] = mux = Refuses()
+    agent.links["laptop"] = {"up": True, "since": "t", "why": "linked"}
+    with pytest.raises(RpcError) as e:
+        await agent._route_act("close", {"id": "ao-x-w", "full": True}, None, "laptop")
+    assert str(e.value) == "laptop: no-room: laptop is full" and e.value.data == {"room": room}
+    with pytest.raises(RpcError) as e:
+        await agent._route_act("close", {"id": "ao-x-w"}, None, "laptop")
+    assert e.value.data == {}
+    async with LocalClient() as person:
+        got = await person.call("host_room", host="laptop")
+    assert got["room"] is False and got["host"] == "laptop" and mux.sent[-1] == ("room", {})

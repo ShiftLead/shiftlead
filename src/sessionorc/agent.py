@@ -29,7 +29,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections import OrderedDict, defaultdict
+from collections import defaultdict
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -43,6 +43,7 @@ from sessionorc import (
     containers,
     defs,
     diskbook,
+    endedbook,
     gil,
     hosts,
     identity,
@@ -54,6 +55,7 @@ from sessionorc import (
     ownscope,
     paths,
     reports,
+    roomwait,
     stall,
     start_hooks,
     witness,
@@ -63,6 +65,7 @@ from sessionorc import balance as balance_mod
 from sessionorc import briefs as briefs_mod
 from sessionorc import cadence as cadence_mod
 from sessionorc import digest as digest_mod
+from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import memory as memory_mod
 from sessionorc import scratch as scratch_mod
@@ -71,6 +74,7 @@ from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
 from sessionorc import spend as spend_mod
 from sessionorc import stuck as stuck_mod
+from sessionorc import suites as suites_mod
 from sessionorc import tools as tools_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_attention import AttentionMixin
@@ -94,10 +98,14 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     CONTEXT_AGAIN,  # noqa: F401
     CONTEXT_EVERY,  # noqa: F401
     CREATE_GRACE,  # noqa: F401
+    DEAD_SETTLE,  # noqa: F401
     DERIVE_EVERY,  # noqa: F401
     DIGEST_READS,  # noqa: F401
     DIGEST_TIMEOUT,
     DISK_ACTS,  # noqa: F401
+    DISPATCH_POLL,  # noqa: F401
+    DISPATCH_SLOW,  # noqa: F401
+    DOORBELL_RETRY,  # noqa: F401
     DOORBELL_TRIES,  # noqa: F401
     ENTRY_PRIORITIES,  # noqa: F401
     ENTRY_TYPES,  # noqa: F401
@@ -124,6 +132,8 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     LAUNCH_KEYS,  # noqa: F401
     LEASE_TTL,  # noqa: F401
     LINKS_EVERY,  # noqa: F401
+    LOG_RETRY,  # noqa: F401
+    LOG_STAMP_LEAD,  # noqa: F401
     MODE_VIAS,
     MODEL_EVERY,  # noqa: F401
     MODEL_FILE,  # noqa: F401
@@ -131,6 +141,8 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     NODE_ACTS,  # noqa: F401
     NODE_READS,  # noqa: F401
     NOTICE_LAG,  # noqa: F401
+    OOM_MATCH,  # noqa: F401
+    OOM_READ_S,  # noqa: F401
     OPEN_TOOL_CEILING,  # noqa: F401
     ORPHAN_AFTER,  # noqa: F401
     OWED_NAMED,  # noqa: F401
@@ -239,6 +251,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     claim_draft,  # noqa: F401
     closer_of,
     draft_folder,  # noqa: F401
+    ended_unheld,
     fill_ceiling,  # noqa: F401
     fill_lapses,  # noqa: F401
     idle_from,  # noqa: F401
@@ -247,6 +260,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     log,  # noqa: F401
     model_env,  # noqa: F401
     on_its_own,  # noqa: F401
+    permission_word,
     person_only,  # noqa: F401
     pushed_ceiling_words,  # noqa: F401
     read_checkout,  # noqa: F401
@@ -261,6 +275,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     write_model_file,  # noqa: F401
 )
 from sessionorc.agent_doctor import DoctorMixin
+from sessionorc.agent_forget import ForgetMixin
 from sessionorc.agent_hook import HookMixin
 from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
@@ -269,6 +284,7 @@ from sessionorc.agent_link import LinkMixin
 from sessionorc.agent_logins import LoginsMixin
 from sessionorc.agent_mail import MailMixin
 from sessionorc.agent_notify import NotifyMixin
+from sessionorc.agent_panes import PaneEndMixin, pane_ends
 from sessionorc.agent_promote import PromoteMixin
 from sessionorc.agent_rank import RankMixin
 from sessionorc.agent_remote import RemoteMixin
@@ -325,7 +341,7 @@ from sessionorc.store import (
     SessionStore,
     UsageStore,
 )
-from sessionorc.tmux import ARG_LIMIT, DuplicateSession, Tmux, TmuxError
+from sessionorc.tmux import ARG_LIMIT, DuplicateSession, ServerRefused, Tmux, TmuxError
 
 
 def _window_bound(value: Any, name: str) -> datetime | None:
@@ -361,11 +377,34 @@ def _stamp_start(s: Session) -> None:
     s.mode_at, s.mode_by, s.mode_via = s.created, None, "start"
 
 
+# The slots of a built-in seat's launch the home's stage pass compares with the launch it would write now (design §4.9d
+# *A change of either reaches the seat's record*, TD-2530): the repo's rules and the tech lead's primer
+LAUNCH_SLOTS_COMPARED = ("{repo}", "{context}")
+
+
+def _carry_filled(old: Session, new: Session) -> None:
+    """A seat's `seat_filled` onto the record that takes its mail with `keep_mail` (design §4.9d, §6 rule 3, TD-2530),
+    as the lost-brief replay carries it: a new record without it would fill again for causes already filled for (a
+    tech lead's tag entries, a sweeper's `by: swept`). A record that is no seat's carries none."""
+    if old.seat:
+        new.seat_filled = [dict(e) for e in old.seat_filled]
+
+
 def _inherits_made(new: Session, old: Any) -> bool:
     """Whether `new`, superseding `old`, inherits its `worktree_made`: `old` had it and the start reused its
     worktree at the same `dir` — a restart, Resume, scheduled start, team Start, refill or New session under a
     closed holder's name (design §4.1 *A close reaps the worktree it made*, TD-979)."""
     return isinstance(old, Session) and bool(old.worktree_made) and old.dir == new.dir
+
+
+def _later(mine: str | None, theirs: str | None) -> str | None:
+    """The later of two stamps, either absent (a carry's `wake_refilled_at`, design §4.10, TD-2686)."""
+    if not mine or not theirs:
+        return mine or theirs
+    try:
+        return theirs if _parse(theirs) > _parse(mine) else mine
+    except (TypeError, ValueError):
+        return mine
 
 
 def _migrate_made(s: Session, host: str) -> bool:
@@ -601,6 +640,9 @@ async def _in_daemon_thread(fn: Callable[..., Any], *args: Any) -> Any:
 TOOLS_POLL_SECONDS = 5.0
 # how long a tools shell's poll waits after a full read that failed (§4.2b): it runs every tool's `--version`
 TOOLS_FULL_RETRY_SECONDS = 60.0
+# how old the kept read of the logins may be when a launch picks from it (§4.2b *A launch's pick reads the logins*,
+# TD-2734): an older one is read again by one poll pass first
+LOGINS_FRESH = 60.0
 
 
 def _keep_file(path: Path) -> bool:
@@ -611,6 +653,9 @@ def _keep_file(path: Path) -> bool:
     except OSError:
         return False
     return path.is_file()
+
+
+_ROOM_KEYS = ("host", "why", "live", "cap", "share_free")  # a refusal's `room` (§4.9 *Room on a host*, TD-2512)
 
 
 class HostAgent(
@@ -637,6 +682,8 @@ class HostAgent(
     LinkMixin,
     LoginsMixin,
     StageMixin,
+    PaneEndMixin,
+    ForgetMixin,
 ):
     def __init__(
         self,
@@ -658,6 +705,9 @@ class HostAgent(
         # connections by class and deciding signal since start — what `ao identity` prints, and what
         # turning a host from `observe` to `enforce` is decided on.
         self.identity_mode = identity.mode_of(identity_mode or hosts.local_host().identity)
+        # `local: {person: false}` (§4.4a *A node that carries no person*, TD-2537): this socket refuses a caller-less
+        # request, reads aside, as a first line; the home's check over the link is the one that counts
+        self.carries_person = hosts.local_host().person
         self.proc: identity.ProcReader = proc or identity.LinuxProc()
         self._id_panes: list[identity.Pane] = []
         # A record's pane that left the list, and when (monotonic): a hook of its ending process may
@@ -714,11 +764,29 @@ class HostAgent(
         self._id_host_dirty = False  # counts moved since the last write; the tick writes them
         self.identity_tally: dict[str, int] = defaultdict(int)
         self.tmux = tmux or Tmux()
+        # the installed home's tmux unit (§4.1, TD-2514): where it is installed, the default socket's server is the
+        # unit's alone; a named socket (a scratch home, a test) is never the unit's. Tests point it away.
+        self.tmux_unit_file: Path | None = None if self.tmux.socket_name else Path(identity.TMUX_UNIT_FILE)
+        self._refusal_said: str | None = None  # the tick's last-logged tmux refusal: said once per change (TD-2514)
+        # what the next push builds (design §4.4 *A push builds the records that changed*, TD-2588): the records
+        # marked, by host and id, where their file is written or they are added or replaced, and whether it builds
+        # every record (`_whole_due`); set from any thread, taken and cleared together under their own lock
+        self._marks_lock = threading.Lock()
+        self._marks: set[tuple[str, str]] = set()
+        self._whole_due = False
+        # a node's report to its home and the home's intent to each linked node keep marks of their own, by the same
+        # callback, whether or not anything subscribes (TD-2603): this host's record ids, and per node its ids; each
+        # taken and dropped at each push, and built whole at the tick's push and a link's first
+        self._report_marks: set[str] = set()
+        self._report_whole = False
+        self._intent_marks: dict[str, set[str]] = {}
+        self._intent_whole: set[str] = set()
         self.store = store or SessionStore()
         self.events = events or EventQueue()
         # This host's name (design §4.4a): what `host` on every record holds, and what an address
         # is qualified against — `ao-x@<this host>` is stored bare (`naming.qualify`).
         self.host = hosts.local_host().name
+        self.store.on_save = self._mark_saved
         # Home or node (design §4.4a, TD-057 step 2). With no `home:` in hosts.yml, or one naming
         # this host, this agent is the home and nothing below differs from phase 1. A node keeps
         # everything that touches its machine and its own host's records on disk — the replica.
@@ -743,6 +811,9 @@ class HostAgent(
         # (§6 *A reason that names its own end waits*): `{key: instant}`, written each tick by `_stuck_pass`,
         # served beside `stuck`. In memory only, never stored.
         self._stuck_until: dict[str, str] = {}
+        # what each open decided line's job waits on, by repo name then line (the stage pass's `board_waits`), for rule
+        # 13 after the cut-over (§4.9e *Rule 13*, TD-2539): in memory, each pass's reading whole
+        self._board_waits: dict[str, dict[str, Any]] = {}
         # The container supervisor (§4.4a "The home supervises it", step 3c.3): per container node,
         # what the tick is doing about a down link — `{doing, since, attempts, next}` — and the one
         # action in flight. `container_runner` is the seam the suite replaces.
@@ -756,6 +827,7 @@ class HostAgent(
         self._home_greeting: dict[str, Any] | None = None
         # A node's calls in flight here, by the node's token (step 5): a `wait` the node cancels
         self._forwarded_calls: dict[str, asyncio.Task[Any]] = {}
+        self._held_calls = 0  # blocking calls held across a dropped link to the home (TD-2596)
         # Other hosts' records, at the home (§4.4a "A node's records at the home", step 3b): held
         # apart from `self.sessions` — host → id → record — so nothing that reads this host's panes
         # ever meets one. Loaded from `remote/<host>/`, so a restarted home still shows them,
@@ -812,10 +884,7 @@ class HostAgent(
                 self.store.save(s)
             if _migrate_made(s, self.host):
                 self.store.save(s)
-        # (sender, client nonce) → the verdict its first send got (design §4.4a "Delivery and
-        # time"): a retry after a reconnect never lands twice and is not an identical repeat —
-        # it returns the original verdict. Bounded, oldest out, in memory only.
-        self._nonces: OrderedDict[tuple[str, str], tuple[dict[str, Any] | None, RpcError | None]] = OrderedDict()
+        self._tell_set_aside()
         self._dir_locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         # subscriber → what it was last sent, per session (TD-009: a new tab gets its own snapshot
         # without every other tab being re-sent everything)
@@ -827,15 +896,13 @@ class HostAgent(
         self._gone: list[str] = []  # forgotten ids not yet announced (`_forget` → `_push_changes`)
         self._waits: set[_Wait] = set()  # every `wait` blocked right now, each on its own connection
         # The doorbell (design §4.10, TD-052 step 7): per session, the idle stretch it last rang in —
-        # `{rev, rung, failures}`, `rev` being the record's state counter, so a new stretch is a new
-        # entry — and the rings in flight, one per session.
+        # `{rev, rung, failures, tried}`, `rev` being the record's state counter (a node's record: its `since`), so a
+        # new stretch is a new entry, and `tried` the home's own monotonic time of its last try, from which a bell
+        # whose two tries failed is weighed again `DOORBELL_RETRY` later — and the rings in flight, one per session.
+        # The per-stretch throttle is all the doorbell holds in memory: its run and its ring again are read from the
+        # record (§4.10 *What survives a restart and a dropped link*, TD-2592).
         self._bells: dict[str, dict[str, Any]] = {}
         self._ringing: dict[str, asyncio.Task[None]] = {}
-        # A ring's answer (§4.10 *A ring is answered by a read, or the bell stops*, TD-347): per session,
-        # the unread count the last ring rang with and whether its turn has started (`{count, turned}`),
-        # judged at that turn's `Stop`; and the run of rings so answered with nothing read.
-        self._rang: dict[str, dict[str, Any]] = {}
-        self._unread_rings: dict[str, int] = {}
         # a brief whose line went in and whose paste did not (TD-347): its next try pastes the brief alone
         self._lead_typed: set[str] = set()
         self._prompting: dict[str, asyncio.Task[None]] = {}  # a brief being typed (§4.1, TD-339), one per session
@@ -893,11 +960,25 @@ class HostAgent(
         # it does not observe a session that is already gone (TD-063). Dropped as soon as a
         # snapshot newer than the kill arrives, so it holds at most one tick's worth of ids.
         self._killed_at: dict[str, datetime] = {}
+        # A session the machine ended (§4.2, TD-2818): when the agent first saw each dead pane with neither status nor
+        # signal, by id and pane creation, so it is judged only past `DEAD_SETTLE`; the kernel's OOM lines matched this
+        # tick, by id, for `_observe`; and whether a miss of that read has been logged this run
+        self._dead_seen: dict[tuple[str, int], float] = {}
+        self._oom_hits: dict[str, str] = {}
+        self._oom_missed = False
         # When a `kill` ended each id's run (TD-822), kept past `_scrub`: a resume that takes the id at once
         # must still know that the killed run's own `SessionEnd`, landing late, is not the new run's end.
         self._killed_run_at: dict[str, float] = {}
         self._derive_task: asyncio.Task[None] | None = None
         self._prune_task: asyncio.Task[None] | None = None  # the hourly sweep's pass (TD-1506, TD-1945)
+        # an adopted session's run log (§4.1, TD-2855): the detached pass, the ids it holds, the paths (a log and its
+        # `.part`) an attempt is making — replaced whole on the loop, never changed in place, so the sweep's thread
+        # copies it safely — and the failures, by id, with the ids already logged once in this run
+        self._log_task: asyncio.Task[None] | None = None
+        self._logging: set[str] = set()
+        self._log_paths: set[str] = set()
+        self._log_failed: dict[str, float] = {}
+        self._log_told: set[str] = set()
         self._sweep_roots: list[str] = []  # the registered repos the cache and worktree rules read, set by the tick
         # the worktree rule's place (§4.6 *The disk sweep*, TD-1945): the path of the last worktree a pass weighed,
         # held in memory only, so a restart starts at the first; and its scope, None reading `default_home()` (a test
@@ -1054,6 +1135,10 @@ class HostAgent(
         self._seat_reason: dict[str, str] = {}
         self._seat_live: set[tuple[str, str]] = set()  # the (adapter, profile) pairs live at the last seat pass
         self._seat_ended: set[tuple[str, str]] = set()  # pairs whose last live session ended, not yet read since
+        # when the seat pass that last read each pair began, and each pair's last read's reason (§4.4 *How it goes*,
+        # TD-3025): an ended record's pair read past its end lets the forget pass take it
+        self._seat_read: dict[tuple[str, str], datetime] = {}
+        self._seat_why: dict[tuple[str, str], str] = {}
         self._seat_link: dict[str, dict[str, Any]] = {}  # a node's: per profile, the home's seat cursors on this link
         # A node's side of the road (§4.4a, TD-151 slice 4): per profile, the cursors and seeding the
         # home answered on this link (cleared on each dial) and the last cursors it acknowledged (kept
@@ -1089,17 +1174,38 @@ class HostAgent(
         # until a pass's fetch finds `origin/HEAD` moved or the ref gone (TD-1471)
         self._ledger_branch: dict[str, str] = {}
         self._repos_task: asyncio.Task[None] | None = None
-        # the Queue's reading (§4.4 *The Queue*, TD-769): derived each tick at the home from the repo
-        # readings, the claims and the archive (`_queue_pass`), served by `queue`, pushed when it changes
+        # the Queue's reading (§4.4 *The Queue*, TD-769): derived at the home, at most every ten seconds with nothing
+        # moved (TD-2589), from the repo readings, the claims and the archive (`_queue_pass`), served by `queue`, told
+        # by a `queue` event when it changes
         self._queue: dict[str, Any] | None = None
         # the last Queue `reading` derived, which a hold lays the press marks over (`queue.lay_held`, TD-1518)
         self._queue_read: dict[str, Any] | None = None
+        # what the last reading that succeeded was derived from (§4.4 *One owner*, TD-2589): its time, the repo
+        # readings by root (each writer replaces one, so a reading not the one held is a change), the person inbox's
+        # revision and the graph's claims (`queue.claims_key`); the tick derives the reading again at ten seconds
+        # from `_queue_ok`, sooner where any of the rest moved (`_queue_due`)
+        self._queue_ok: datetime | None = None
+        self._queue_from: dict[str, Any] = {}
+        self._queue_rev: int | None = None
+        self._queue_claims: frozenset[Any] = frozenset()
         self._rank_init()  # the rank's intents and their flush (§4.4 *A move lands*, TD-769)
         self._shape_init()  # the teams' shape, sampled once a minute (§4.4 *Team shape*, TD-834)
         self._scale_init()  # rule 14's readings of the worker lines that scale (§6 rule 14, TD-1546)
         # The home's own `host` record (§6 *Balance*, TD-239): a team's balance mark, kept in `host.json`.
         self.host_store = HostStore()
+        self.host_store.on_save = self._mark_whole  # a host save but `last_tick`'s makes the next push whole (TD-2588)
+        settings_mod.add_save_hook(self._mark_whole)  # and so does a save of the settings file in this process
         self._host_rec: dict[str, Any] = self.host_store.load()
+        # `ended.json` (§4.6 *Told what finished sessions left running*, TD-2680): loaded once, before any `_end_run`,
+        # kept here, and written by the tick where marked and on the agent's stop
+        self._ended: dict[str, list[dict[str, Any]]] = endedbook.load()
+        self._ended_marked = False
+        # `killed.json` (§4.2 *A session the machine ended*, TD-2820): the incidents, the home's; loaded once, written
+        # by the tick where marked, at a Dismiss and on the agent's stop. `_killed_rows` is the view's `killed_row`
+        # index, recomputed by the pass
+        self._killed: dict[str, Any] = killed_mod.load()
+        self._killed_marked = False
+        self._killed_rows: dict[tuple[str, str], str] = {}
         # the cut-over's marker, read before the first RPC or tick; a file that does not read keeps the record's (§4.9e)
         self._first_shape_off = self._host_rec.get("first_shape_off") is True
         self._first_shape_cut = self._host_rec.get("first_shape_cut")
@@ -1150,6 +1256,12 @@ class HostAgent(
         # The host cap (§4.9 *Scaling with the work*, TD-1545): the machine's default, read once at the start,
         # under `scale.live.<host>`; one eviction at a time, so two starts at the cap take two seats or one
         self._machine_cap = settings_mod.machine_live_cap()
+        # suites at once (§6 *Suites at once*, TD-2591): the host's own number, from the sessions' unit's limits, read
+        # once at the start; the tick writes the number every suite's holder reads (`_suites_keep`)
+        self._suites_default = suites_mod.default()
+        self._suites_written: int | None = None
+        self._suites_failed: int | None = None
+        self._suites_lock = threading.Lock()  # the tick's thread and a Save's: one writer at a time
         self._evict_lock = asyncio.Lock()
         # the record the eviction is closing, across its close's await, so no send chooses it (§4.9 *The choice is
         # one step*, TD-1547); and each held extra a send is filling, until its record stands (`_send_fill`)
@@ -1159,6 +1271,9 @@ class HostAgent(
         self._room_held: list[
             set[str]
         ] = []  # each start between the cap's reading and its record; emptied once registered
+        # an evictable seat promised to a waiting start's slot (§4.9 *Room on a host*, TD-2512): by the seat's id, the
+        # slot it is promised to, dropped with the slot; no other test or eviction reads it as evictable
+        self._room_promised: dict[str, set[str]] = {}
         self._setup_seen: object = None  # `profiles.yml`'s mtime the setup notes last read (§4.3, TD-875)
         self._setup_read_at = float("-inf")  # monotonic: the setup notes' last read
         self._version_read_at = float("-inf")  # monotonic: the tool-version compare's last read (§4.3, TD-1727)
@@ -1174,6 +1289,10 @@ class HostAgent(
         # re-adopt a dead pane and a hand-made session that reuses the name is adopted at once
         # (TD-020, TD-021). `None` for the creation time: the pane was already gone at remove.
         self._removed: dict[str, tuple[int | None, float]] = {}
+        # A close in flight, by id (§4.4 *How it goes*, TD-3025): `_close` counts the id from before its `closed` save
+        # to its reap's return, so the forget pass and a `remove` with `if_end` leave a record whose close runs.
+        self._reaping: dict[str, int] = {}
+        self._forget_seen: dict[str, dict[str, Any]] = {}  # the forget pass's last reading, by address (TD-3025)
         # Ids whose create is starting their tmux session in a thread: the pane exists before the
         # record does, and a tick between the two must not adopt it as a nameless shell — on a node
         # that adoption reaches the home first, which then refuses the real record as another
@@ -1201,8 +1320,14 @@ class HostAgent(
         self._tools_poll_task: asyncio.Task[Any] | None = None
         self._tools_polled_at = -TOOLS_POLL_SECONDS  # the first poll is due at once
         self._tools_poll_failing = False  # a failing poll is logged once, until one succeeds
+        # a launch's pick (§4.2b *A launch's pick reads the logins*, TD-2734): when the last pass or full read was kept
+        # (or a pick's pass failed), and whether a pick's pass is failing, logged once until one succeeds
+        self._tools_fresh_at: float | None = None
+        self._tools_fresh_failing = False
         # whether the last kept read was switched over: a logins write clears the read, and the poll goes on after it
         self._tools_was_switched = False
+        # a carry a kill split between its two saves is finished, before the first tick and any call (TD-2686)
+        self._heal_carries()
 
     # -- lifecycle ------------------------------------------------------------------------------
 
@@ -1211,11 +1336,14 @@ class HostAgent(
         # §4.6 *A session's scratch* (TD-1944): a `scratch_root` past 48 bytes, or a `shiftlead-<uid>/` that is a
         # symlink or another uid's, stops the start, as nothing a session puts there could be trusted; so does one
         # inside or holding a tool's transcript store (§9 invariant 16, TD-1945), which the disk sweep must never weigh
-        await asyncio.to_thread(_check_scratch_root, _scratch_root(), _seat_root())
+        await asyncio.to_thread(_check_scratch_root, _scratch_root(), _seat_root(), hosts.local_host().copies_root)
         sock.parent.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(FileNotFoundError):
             sock.unlink()
-        self.tmux.ensure_server()
+        try:
+            self._ensure_server()
+        except ServerRefused as e:  # the agent serves all the same; each create is refused with the reason
+            log.warning("tmux: %s", e)
         if quieted := self.tmux.status_off(naming.PREFIX):  # sessions from before TD-1410 (design §4.6)
             log.info("tmux status bar turned off on %d session(s)", len(quieted))
         if pinned := self.tmux.pin_windows(naming.PREFIX):  # every window pinned at its size (§4.6, TD-1919)
@@ -1260,6 +1388,18 @@ class HostAgent(
                         w.close()
         finally:
             ticker.cancel()
+            if self._ended_marked:  # `ended.json` on the agent's stop (§4.6, TD-2680)
+                try:
+                    endedbook.write(self._ended)
+                    self._ended_marked = False
+                except OSError:
+                    log.exception("writing ended.json at the stop failed")
+            if self._killed_marked:  # `killed.json` on the agent's stop (§4.2, TD-2820)
+                try:
+                    killed_mod.write(self._killed)
+                    self._killed_marked = False
+                except OSError:
+                    log.exception("writing killed.json at the stop failed")
             if self._tools_task is not None:
                 self._tools_task.cancel()
             if self._tools_poll_task is not None:
@@ -1351,7 +1491,9 @@ class HostAgent(
                 await self.tick()
             except Exception:  # noqa: BLE001
                 log.exception("tick failed")
-            try:  # whatever the tick did before it failed is told, and what nothing else pushes (TD-2575)
+            try:  # whatever the tick did before it failed is told, and what nothing else pushes (TD-2575): every record
+                self._mark_whole()
+                self._mark_links_whole()  # to the home and each node too (TD-2603)
                 await self._push_changes()
             except Exception:  # noqa: BLE001
                 log.exception("the tick's push failed")
@@ -1642,8 +1784,12 @@ class HostAgent(
             out["disk_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("disk_low") or {}).items())}
             # the *memory low* rows' spells (§4.6 *Told when memory runs short*, TD-2136)
             out["memory_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("memory_low") or {}).items())}
+            # what waits for room by host, lapsed refs left out (§4.9 *What waits is said*, TD-2887)
+            out["room_waits"] = roomwait.standing(self._host_rec.get("room_waits"))
             # the *processes left behind* rows' spells (§4.6 *Told what finished sessions left running*, TD-2137)
             out["left_behind"] = {k: dict(v) for k, v in sorted((self._host_rec.get("left_behind") or {}).items())}
+            # the *sessions killed* rows' incidents whose row stands (§4.2 *What the clients read*, TD-2820)
+            out["killed"] = killed_mod.standing(self._killed, datetime.now(UTC))
             # rule 13's stuck work, for the Queue's and the Inbox's readers (§6 *Stuck work*, TD-1496)
             # with its `waiting_until` where this tick read one (never stored)
             out["stuck"] = {
@@ -1690,7 +1836,20 @@ class HostAgent(
                 told = text.partition("\n\n")[2].strip() or None  # the preface holds no blank line
             if told:
                 v["start_context"] = told
+        if s.builtin:  # what the stage pass compares a built-in seat's launch with (§4.9d, TD-2530)
+            v["launch_slots"] = await asyncio.to_thread(self._launch_slots, self._address(s))
         return v
+
+    def _launch_slots(self, address: str) -> dict[str, Any] | None:
+        """The `{repo}` and `{context}` slots of a record's launch record's `prompt_from`, as recorded (design §4.9d *A
+        change of either reaches the seat's record*, TD-2530); None where there is no launch record, it cannot be read,
+        or it was made from no `prompt_from`."""
+        try:
+            made = self._read_launch(address).get("prompt_from")
+        except (RpcError, ValueError, OSError):
+            return None
+        slots = made.get("slots") if isinstance(made, dict) else None
+        return {k: slots.get(k) for k in LAUNCH_SLOTS_COMPARED} if isinstance(slots, dict) else None
 
     def _live_here(self, replaced: frozenset[str] | set[str] = frozenset()) -> list[Session]:
         """This host's records that hold a slot under `scale.live`: every one not `exited` or `closed`, but the
@@ -1701,11 +1860,15 @@ class HostAgent(
             if (r.host or self.host) == self.host and r.state not in work_mod.DEAD and r.id not in replaced
         ]
 
-    def _evictable(self, r: Session, now: datetime, own_seat: str | None) -> bool:
+    def _evictable(self, r: Session, now: datetime, own_seat: str | None, slot: set[str] | None = None) -> bool:
         """An extra seat the cap may close back to held (§4.9 *Scaling with the work*, §6 rule 3): idle at the
         composer, its git known clean, no live subagent or shell, no PR of its own waiting within
-        `SEAT_PR_WAIT`, no unread mail, and never an extra of `own_seat`, the starting extra's seat."""
+        `SEAT_PR_WAIT`, no unread mail, and never an extra of `own_seat`, the starting extra's seat. A seat promised
+        to a waiting start's slot is that start's alone (`slot`, §4.9 *Room on a host*, TD-2512)."""
         if not (isinstance(r.scale, dict) and r.seat and r.state == "idle") or r.suspended or r.superseded_by:
+            return False
+        promised = self._room_promised.get(r.id)
+        if promised and promised is not slot:
             return False
         if own_seat is not None and r.scale.get("line") == own_seat:
             return False  # two idle extras of one seat never trade places
@@ -1720,23 +1883,129 @@ class HostAgent(
                     return False
         return True
 
-    async def _evict_for_room(self, name: str, own_seat: str | None, replaced: set[str]) -> set[str]:
+    def _live_cap(self) -> int | None:
+        """This host's `scale.live`; None where there is none or the settings file cannot be read (it caps nothing)."""
+        try:
+            return settings_mod.live_cap(settings_mod.load(), self.host, self._machine_cap) or None
+        except Exception:  # noqa: BLE001 — an unreadable settings file caps nothing; the start goes on
+            return None
+
+    async def _room_reading(
+        self, cap: int | None, replaced: frozenset[str] | set[str], own_seat: str | None
+    ) -> tuple[dict[str, Any], list[Session]]:
+        """The room test (§4.9 *Room on a host*, TD-2512), made under `_evict_lock` by its caller: `{host, room, why,
+        live, cap, share_free}` and the evictable extras the eviction would pick from. The count has room below the
+        cap, or at it with an evictable seat — never above it, since the eviction closes one seat a start; the `ram`
+        half has room where its available bytes less `SESSION_MEMORY` for each held slot, each live record created
+        within `SESSION_WARM` and the one to start are still `MEMORY_CLEAR` of its total. No cap: the count never
+        refuses; no reading: memory never refuses."""
+        self._room_held = [h for h in self._room_held if h]  # a registered or failed start's is empty
+        self._room_promised = {k: v for k, v in self._room_promised.items() if v}  # a promise goes with its slot
+        here = self._live_here(replaced)
+        live = len(here) + len(self._room_held)
+        now = datetime.now(UTC)
+        evictable = [r for r in here if self._evictable(r, now, own_seat)] if cap and live >= cap else []
+        full = bool(cap) and not (live < cap or (live == cap and evictable))
+        mem = await asyncio.to_thread(memory_mod.read_bytes)
+        share, short = None, False
+        if mem is not None:
+            avail, total = mem
+            warm = 0
+            for r in here:
+                with contextlib.suppress(ValueError, TypeError):
+                    if (now - _parse(r.created)).total_seconds() < scratch_mod.SESSION_WARM:
+                        warm += 1
+            after = avail - (len(self._room_held) + warm + 1) * scratch_mod.SESSION_MEMORY
+            share = round(avail / total, 3) if total else 0.0
+            short = after < scratch_mod.MEMORY_CLEAR * total
+        why = "full" if full else "memory" if short else None
+        reading = {"host": self.host, "room": why is None, "why": why, "live": live, "cap": cap, "share_free": share}
+        return reading, evictable
+
+    @staticmethod
+    def _no_room_words(room: dict[str, Any]) -> str:
+        """The refusal's words, which nothing reads for its meaning: `stage_start.start` reads the data's `room`."""
+        if room.get("why") == "full":
+            return f"no-room: {room.get('host')} is full: {room.get('live')} live of {room.get('cap')}"
+        share = room.get("share_free")
+        pct = f"{round(share * 100)}% free" if isinstance(share, (int, float)) else "short"
+        return f"no-room: {room.get('host')} is short of memory: {pct} (design §4.9 Room on a host)"
+
+    async def _take_room(self, name: str, own_seat: str | None) -> set[str]:
+        """A waiting create's test and its slot (§4.9 *Room on a host*, TD-2512), under `_evict_lock`: with room it
+        appends its slot to `_room_held` — at the cap on an evictable seat promising the longest-idle such seat to
+        the slot (`_room_promised`), closed later by `_close_promised` — and returns it; with none it holds nothing,
+        closes nothing and raises `RpcError("no-room: …", room=…)`."""
+        slot: set[str] = set()
+        cap = self._live_cap()
+        try:
+            async with self._evict_lock:
+                reading, evictable = await self._room_reading(cap, frozenset(), own_seat)
+                if not reading["room"]:
+                    room = {k: reading[k] for k in _ROOM_KEYS}
+                    raise RpcError(self._no_room_words(room), room=room)
+                self._room_held.append(slot)
+                slot.add(name or "(unnamed)")
+                if cap and reading["live"] >= cap and evictable:
+                    now = datetime.now(UTC)
+                    seat = min(evictable, key=lambda r: (idle_from(r) or now, r.id))
+                    self._room_promised[seat.id] = slot
+        except BaseException:
+            slot.clear()  # a cancelled or refused reading holds no slot
+            raise
+        return slot
+
+    async def _close_for_room(self, r: Session, name: str, cap: int | None) -> None:
+        """Close an extra seat back to held for a start at the cap, its `scale.last` saying why. Under `_evict_lock`."""
+        self._evicting.add(r.id)  # no send lands on it while its close is awaited (TD-1547)
+        try:
+            await self.rpc_close(r.id, closer={"by": "tick", "why": "host_full"})
+        except Exception as e:  # noqa: BLE001 — the start is never refused for want of room
+            log.warning("%s: the cap's close failed: %s", r.id, e)
+            return
+        finally:
+            self._evicting.discard(r.id)
+        r.scale = {**r.scale, "last": {"at": now_iso(), "did": "hold", "why": f"host full, room for {name}"}}
+        self._save(r)
+        log.info("%s: an extra seat closed back to held for %s at the host cap (%s)", r.id, name, cap)
+
+    async def _close_promised(self, slot: set[str], name: str, own_seat: str | None, replaced: set[str]) -> None:
+        """A waiting start's close (§4.9 *The test reserves; the close waits for the launch*): just before its
+        launch, the seat promised to its slot where it is still evictable, else another unpromised evictable seat,
+        else none — the start goes on one over the cap. Nothing where the test promised nothing."""
+        async with self._evict_lock:
+            promised = next((k for k, v in self._room_promised.items() if v is slot), None)
+            if promised is None:
+                return
+            del self._room_promised[promised]
+            now = datetime.now(UTC)
+            pool = [r for r in self._live_here(replaced) if self._evictable(r, now, own_seat, slot)]
+            if not pool:
+                log.info("%s starts over the host cap: its promised seat %s is no longer evictable", name, promised)
+                return
+            r = next((r for r in pool if r.id == promised), None)
+            r = r or min(pool, key=lambda r: (idle_from(r) or now, r.id))
+            await self._close_for_room(r, name, self._live_cap())
+
+    async def _evict_for_room(
+        self, name: str, own_seat: str | None, replaced: set[str], told: dict[str, Any] | None = None
+    ) -> set[str]:
         """A start at the host cap (§4.9 *Scaling with the work*, TD-1545): when this host's live count is at or
         above `scale.live`, the longest-idle clean extra seat (`_evictable`) is closed back to held before the
         start, its `scale.last` saying why; with none, the start goes on — it is never refused for want of
         room. Serialized by `_evict_lock`, and a start not yet registered counts as live: the set returned
         holds its slot in `_room_held` until the caller clears it, so two starts at the cap in one moment
-        take two seats, or one and none."""
+        take two seats, or one and none. `told`, where given, takes the room test's reading where the host had no
+        room, for the create's reply (§4.9 *Room on a host*, TD-2512)."""
         held: set[str] = set()
-        try:
-            cap = settings_mod.live_cap(settings_mod.load(), self.host, self._machine_cap)
-        except Exception:  # noqa: BLE001 — an unreadable settings file caps nothing; the start goes on
-            return held
-        if not cap:
-            return held
+        cap = self._live_cap()
         try:
             async with self._evict_lock:
-                self._room_held = [h for h in self._room_held if h]  # a registered or failed start's is empty
+                reading, _ = await self._room_reading(cap, replaced, own_seat)
+                if told is not None and not reading["room"]:
+                    told.update({k: reading[k] for k in _ROOM_KEYS})
+                if not cap:
+                    return held
                 live = len(self._live_here(replaced)) + len(self._room_held)
                 self._room_held.append(held)
                 held.add(name)
@@ -1748,21 +2017,18 @@ class HostAgent(
                     log.info("%s starts at the host cap (%d live, cap %d): no extra seat to close", name, live, cap)
                     return held
                 r = min(room, key=lambda r: (idle_from(r) or now, r.id))
-                self._evicting.add(r.id)  # no send lands on it while its close is awaited (TD-1547)
-                try:
-                    await self.rpc_close(r.id, closer={"by": "tick", "why": "host_full"})
-                except Exception as e:  # noqa: BLE001 — the start is never refused for want of room
-                    log.warning("%s: the cap's close failed: %s", r.id, e)
-                    return held
-                finally:
-                    self._evicting.discard(r.id)
-                r.scale = {**r.scale, "last": {"at": now_iso(), "did": "hold", "why": f"host full, room for {name}"}}
-                self._save(r)
-                log.info("%s: an extra seat closed back to held for %s at the host cap (%d)", r.id, name, cap)
+                await self._close_for_room(r, name, cap)
         except BaseException:
             held.clear()  # a cancelled or failed reading holds no slot
             raise
         return held
+
+    async def rpc_room(self) -> dict[str, Any]:
+        """This host's room for one more session (§4.9 *Room on a host*, TD-2512): the test a waiting create makes,
+        without taking a slot — `{host, live, cap, share_free, room, why}`."""
+        async with self._evict_lock:
+            reading, _ = await self._room_reading(self._live_cap(), frozenset(), None)
+        return reading
 
     def _switched_before_home(self) -> bool:
         """Whether this node is switched (it holds a `logins.yml`) and its home is not yet cut over (design §4.9e *The
@@ -1819,12 +2085,26 @@ class HostAgent(
         draft: str = "",
         succeeds: str | None = None,
         scratch: str | None = None,
-        stage: bool = False,
+        stage: bool | str = False,
         login: str | None = None,
         seat_model: str | None = None,
         login_list: list[str] | None = None,
+        permission_prompts: str | None = None,
+        wait_for_room: bool = False,
     ) -> dict[str, Any]:
-        """`login` (design §4.9e *The launch on a login*, TD-2068): the launch is on that login of this host's
+        """`permission_prompts` (design §4.9e *A stage's `prompts` rides the record and its launch record*, TD-2973): a
+        flow stage's or audit's `ask` or `all`, given by its launch on a switched host and refused on one still reading
+        `profiles.yml`, or as any other word; kept on the record and the launch record and handed to the adapter's
+        launch in the profile's place. A resume that gives none carries the conversation's, as the start context.
+
+        `wait_for_room` (design §4.9 *Room on a host*, TD-2512): the home's own starts under a flow ask it, and the
+        create makes the room test first — after the argument checks and the tmux server's refusal, before the
+        worktree and every lock — refused with no room as `no-room`, its `room` in the error's data, having made
+        nothing; let through, its slot is held until the record is registered, and a seat promised to it at the cap
+        is closed just before the launch. A create that does not wait goes on as before, its reply carrying `room`
+        where the host had none.
+
+        `login` (design §4.9e *The launch on a login*, TD-2068): the launch is on that login of this host's
         `logins.yml`, by its key or its bare name, so the adapter is its tool and the record's `profile` the name the
         login is read under (*A record's profile*); the record holds its key as `login` and its account as `account`.
         `seat_model`, the model family the flow or the built-in set named, is handed to the adapter's launch as its
@@ -1836,7 +2116,10 @@ class HostAgent(
 
         `stage` (design §4.3, §4.9c *What a run records, for comparing flows*, TD-2158): the launch is a stage's
         session, whose create reads its tool's version as a seat's does, for its rows' `run.tool_version`; the
-        upgrade check still reads only seats' records.
+        upgrade check still reads only seats' records. Its text is the kind of work the launch made the session for
+        (§4.10 *A build stage's look is read by a job*, TD-2562): a flow stage's `does` (`build`, `design`,
+        `review`), `job` or `audit`, which the record keeps as `stage`; any non-empty value reads the tool's version,
+        and an older caller's `True` does too, kept as "" (no kind).
 
         `scratch` (design §4.6 *A session's scratch*, TD-1944): the old run's scratch directory, which a
         restart hands the create so the new run keeps it, as a Resume of the name's own conversation keeps its
@@ -1918,6 +2201,7 @@ class HostAgent(
                 f"this host is switched and the home is not yet: {self.host} holds no profile, so nothing is launched "
                 f"on it until {self.home} is cut over (design §4.9e The window)"
             )
+        permission_prompts = permission_word(permission_prompts, await asyncio.to_thread(logins.switched))
         if (
             not login
             and seat_model
@@ -2011,31 +2295,45 @@ class HostAgent(
                     f"({ARG_LIMIT:,}): put text that long in a file and tell the session to read it "
                     "(design §4.3, TD-068)"
                 )
+        if not (starts or held) and (why := await asyncio.to_thread(self._server_refusal)):
+            # the tmux server's refusal, asked before the worktree, the scratch and the name's holder are touched;
+            # `_start` asks it again (design §4.1, TD-2514)
+            raise RpcError(why)
+        own_seat = scale.get("line") if isinstance(scale, dict) else None
+        # the room test first, before anything is made (§4.9 *Room on a host*, TD-2512): its slot is cleared on every
+        # way out that registers no record — here until the locks are taken, then by their callback
+        slot = await self._take_room(name, own_seat) if wait_for_room and not (starts or held) else None
         made = False  # whether this start created its worktree: the record's `worktree_made` (TD-979)
-        if worktree:
-            # Design §4.5 New session "new worktree": the checkout is the repo, the session runs in
-            # `<repo>/.claude/worktrees/<name>` on branch <name>, created here if missing.
-            repo_root = Path(repo).expanduser().resolve() if repo else directory
-            # two creates of one name: the second reuses. Keyed by the main checkout as `worktree_path`
-            # resolves it, as a close's reap keys it (§4.1 *A close reaps the worktree it made*, TD-979)
-            try:
-                main = await asyncio.to_thread(main_checkout, repo_root)
-            except WorktreeError as e:
-                raise RpcError(str(e)) from None
-            wt_lock = self._dir_locks[f"worktree:{main}:{worktree}"]
-            await wt_lock.acquire()
-            try:
-                directory, made = await asyncio.to_thread(ensure_worktree, repo_root, worktree, resume=bool(resume))
-            except WorktreeError as e:
-                wt_lock.release()
-                raise RpcError(str(e)) from None
-            except BaseException:
-                wt_lock.release()
-                raise
-            repo = str(directory.parent.parent.parent)  # <repo>/.claude/worktrees/<name> → the main checkout
-        else:
-            wt_lock = None
+        wt_lock = None
+        try:
+            if worktree:
+                # Design §4.5 New session "new worktree": the checkout is the repo, the session runs in
+                # `<repo>/.claude/worktrees/<name>` on branch <name>, created here if missing.
+                repo_root = Path(repo).expanduser().resolve() if repo else directory
+                # two creates of one name: the second reuses. Keyed by the main checkout as `worktree_path`
+                # resolves it, as a close's reap keys it (§4.1 *A close reaps the worktree it made*, TD-979)
+                try:
+                    main = await asyncio.to_thread(main_checkout, repo_root)
+                except WorktreeError as e:
+                    raise RpcError(str(e)) from None
+                wt_lock = self._dir_locks[f"worktree:{main}:{worktree}"]
+                await wt_lock.acquire()
+                try:
+                    directory, made = await asyncio.to_thread(ensure_worktree, repo_root, worktree, resume=bool(resume))
+                except WorktreeError as e:
+                    wt_lock.release()
+                    raise RpcError(str(e)) from None
+                except BaseException:
+                    wt_lock.release()
+                    raise
+                repo = str(directory.parent.parent.parent)  # <repo>/.claude/worktrees/<name> → the main checkout
+        except BaseException:
+            if slot is not None:
+                slot.clear()  # a start never made holds no place, and its promise goes with it
+            raise
         async with contextlib.AsyncExitStack() as locks:
+            if slot is not None:
+                locks.callback(slot.clear)
             try:
                 # the directory's lock is taken before the worktree's is let go, so a reap — which takes them
                 # in the same order — never runs between `ensure_worktree` and the pane (TD-979)
@@ -2104,6 +2402,10 @@ class HostAgent(
                     # the conversation's own, whoever presses Resume (§4.3): the tool keeps it in no file —
                     # its parts with it, so the told-at-start row heads them as before (TD-1017)
                     start_context, start_parts = self._start_context_of(resume, holder)
+                if permission_prompts is None:
+                    # the conversation's word, as its start context is carried (§4.9e, TD-2973): a stage's session
+                    # resumed under any name, by anyone, keeps its prompts
+                    permission_prompts = self._permission_prompts_of(resume, holder)
             if starts:
                 return await self._schedule(locals(), holder, directory, repo, name, starts)
             if held:
@@ -2114,8 +2416,15 @@ class HostAgent(
                 return await self._schedule(locals(), holder, directory, repo, name, None, state="closed")
             # the slot is held from the eviction's reading until the record is registered (§4.9 *The host cap*)
             replaced = {r.id for r in (holder, starting) if isinstance(r, Session)}
-            room = await self._evict_for_room(name, scale.get("line") if isinstance(scale, dict) else None, replaced)
-            locks.callback(room.clear)
+            if slot is not None:
+                # a waiting start's slot was taken at its test; its promised seat is closed now, just before the
+                # launch (§4.9 *The test reserves; the close waits for the launch*, TD-2512)
+                room, no_room = slot, {}
+                await self._close_promised(slot, name, own_seat, replaced)
+            else:
+                no_room = {}
+                room = await self._evict_for_room(name, own_seat, replaced, no_room)
+                locks.callback(room.clear)
             # what the launch is handed, on copies: `prompt`, `start_context` and `prompt_from` stay the caller's,
             # which the record, the launch record and every replay read (§4.3 *The shared text goes in the system
             # prompt*, TD-1669)
@@ -2136,6 +2445,8 @@ class HostAgent(
                         if on_login is not None and seat_model
                         else {}
                     ),
+                    # handed only where the record holds one, as `model` is (§4.3 `launch(permission_prompts=…)`)
+                    **({"permission_prompts": permission_prompts} if permission_prompts else {}),
                 )
             except (KeyError, ValueError, OSError) as e:  # OSError: the start context's file (TD-339)
                 raise RpcError(str(e).strip('"')) from None
@@ -2145,7 +2456,7 @@ class HostAgent(
             # *An upgraded seat tool asks for the smoke*, TD-1650, TD-2158): off the loop, bounded by the adapter's
             # read; an override's binary is not the adapter's, and a launch that is neither reads nothing
             tool_version = None
-            if (seat or stage) and not argv and (read := getattr(ad, "tool_version", None)):
+            if (seat or stage) and not argv and (read := getattr(ad, "tool_version", None)):  # a kind, or `True`
                 try:
                     tool_version = await asyncio.to_thread(read, {**os.environ, **spec.env})
                 except Exception as e:  # noqa: BLE001 — the launch goes on whatever the read does
@@ -2204,12 +2515,19 @@ class HostAgent(
                     )
                     first_prompt = start_hooks.with_hooks(first_prompt or "", told)
                 self._starting.add(sid)
-                started = asyncio.ensure_future(asyncio.to_thread(self._start, sid, directory, spec.argv, env, run_log))
+                # the pane's cgroup verdict from the create's own arguments: the record does not stand yet (§4.1)
+                ends = pane_ends(str(kind), bool(unattended), str(adapter), sid)
+                started = asyncio.ensure_future(
+                    asyncio.to_thread(self._start, sid, directory, spec.argv, env, run_log, ends)
+                )
                 try:
                     await asyncio.shield(started)
                     break
                 except DuplicateSession:
                     taken.add(sid)  # design §4.1: handle tmux's own verdict, not just our check
+                except ServerRefused as e:  # met at the start, past the check above: no pane was made (TD-2514)
+                    self._guard_killed_pane(sid)
+                    raise RpcError(str(e)) from None
                 except asyncio.CancelledError:
                     # the start's thread runs on after a cancel: its pane would come up with no record, so wait
                     # for it and take a pane it brought up with it, `_starting` held until the kill has landed;
@@ -2232,7 +2550,8 @@ class HostAgent(
             self._starting.add(sid)
             try:
                 if run_scratch:  # whose it is: the id this run took, which a kept one's last run may not have had
-                    await asyncio.to_thread(scratch_mod.write_owner, run_scratch, sid, paths.home())
+                    # and its twin's on disk, which the link is followed by (§4.6 *A seat's copies lie on disk*)
+                    await asyncio.to_thread(scratch_mod.write_run_owner, run_scratch, sid, paths.home())
                 s = Session(
                     id=sid,
                     name=shown,
@@ -2269,10 +2588,12 @@ class HostAgent(
                     run_only=bool(run_only),
                     seat=dict(seat) if seat else None,
                     builtin=builtin,
+                    stage=stage if isinstance(stage, str) else "",  # the launch's kind; an older `True` none
                     login=login if on_login is not None else None,
                     account=account if on_login is not None else None,
                     seat_model=str(seat_model) if on_login is not None and seat_model else None,
                     login_list=login_list if on_login is not None else None,
+                    permission_prompts=permission_prompts,
                     scale=extra,
                     review=reading,
                     context_bound=bound,
@@ -2297,6 +2618,7 @@ class HostAgent(
                     dropped = None if kept else self._address(holder)
                 s.worktree_made = made or _inherits_made(s, holder)
                 self.sessions[sid] = s
+                self._mark_record(self.host, sid)
             except BaseException:  # a cancelled create too: its pane has no record either
                 self._guard_killed_pane(sid)  # first: a second cancel in the kill's await still leaves it guarded
                 await asyncio.to_thread(self._kill_unrecorded_pane, sid)
@@ -2306,6 +2628,17 @@ class HostAgent(
             self._cwd_raw.pop(sid, None)  # a new run starts in `dir`: its first report resolves afresh (TD-1988)
             self._cwd_asking.pop(sid, None)
             room.clear()  # counted live now, as a record
+            if isinstance(holder, Session) and (
+                (not resume and (keep_mail or starting is not None))
+                or (resume and holder.adapter_id == resume and holder.id == sid)
+            ):
+                # the holder's mail moves in memory before the new record's first save, which would otherwise write a
+                # record with no mail over the holder's only copy (§4.10 *A carry*, TD-2686): the seat's mail to the
+                # seat's next holder (§4.9b), a scheduled record's to the session it becomes (§6 *Start time*), and
+                # a resume's continuing at the holder's id, whose `_supersede` then finds nothing left to move
+                if not resume:  # in the first write, with the mail, never a save after it (TD-2686)
+                    _carry_filled(holder, s)
+                self._move_mail(holder, s)  # the first write of this record's file
             self.store.save(s)
             if dropped and self.mode != "node":
                 # a create that does not carry the mail replaces it in place, so nobody is left to report
@@ -2327,11 +2660,6 @@ class HostAgent(
                     log.warning("create %s: could not remember its login: %s", s.id, e)
             if resume:
                 await self._supersede(resume, sid, replaced=holder if isinstance(holder, Session) else None)
-            elif (keep_mail or starting is not None) and isinstance(holder, Session):
-                # the seat's mail, to the seat's next holder (§4.9b); a scheduled record's, to the
-                # session it becomes (§6 *Start time*): mail sent to it before the instant is its own
-                self._move_mail(holder, s)
-                self.store.save(s)
             if succeeding is not None:
                 self._succeed(succeeding, s)
             self._adopt_orphans(self._address(s))  # its name's orphaned questions are its own again (§4.10)
@@ -2355,7 +2683,10 @@ class HostAgent(
                     self._drop_launch(s.id)  # a fresh start that took a supervised record's id is not it
                 if succeeding is not None:  # the launch record moves to the new id: dropped once that is written
                     self._drop_launch(self._address(succeeding))
-        return s.view()
+        view = s.view()
+        if no_room:  # a start that does not wait goes on, and its reply says the host had no room (TD-2512)
+            view["room"] = no_room
+        return view
 
     async def _schedule(
         self,
@@ -2409,11 +2740,13 @@ class HostAgent(
             by_person=None if self.mode == "node" else False,  # supervised: a team's (§4.10, TD-1069)
             seat=dict(given["seat"]) if given.get("seat") else None,
             builtin=given.get("builtin"),
+            stage=given["stage"] if isinstance(given.get("stage"), str) else "",  # the launch's kind (TD-2562)
             # a launch on a login's fields, as the create resolved them (§4.9e, TD-2068)
             login=(given.get("on_login") or {}).get("login"),
             account=(given.get("on_login") or {}).get("account"),
             seat_model=str(given["seat_model"]) if given.get("on_login") and given.get("seat_model") else None,
             login_list=(given.get("on_login") or {}).get("login_list"),
+            permission_prompts=given.get("permission_prompts"),
             scale=given["extra"],
             review=given["reading"],
             context_bound=given["bound"],
@@ -2435,7 +2768,9 @@ class HostAgent(
             s.supersedes = [{"id": holder.id, "mail": kept, "at": s.created}]
         s.worktree_made = bool(given.get("made")) or _inherits_made(s, holder)
         self.sessions[sid] = s
+        self._mark_record(self.host, sid)
         if kept:
+            _carry_filled(holder, s)  # in the first write, with the mail (TD-2686)
             self._move_mail(holder, s)
         elif isinstance(holder, Session) and self.mode != "node":
             # a scheduled start carries no mail (its start moves its own), so the old run's debt is settled
@@ -2443,7 +2778,7 @@ class HostAgent(
             self._settle_owed(self._address(holder))
         if given.get("succeeding") is not None:  # a held seat renamed: the record rule 3 fills is the new name's
             self._succeed(given["succeeding"], s)
-        self.store.save(s)
+        self.store.save(s, sync=True)
         self._remember_dir(directory)
         if self.mode != "node":
             self._write_launch(s.id, s, launch_params(given))
@@ -2524,6 +2859,15 @@ class HostAgent(
         newest = max(held, key=lambda r: r.created)
         return newest.start_context, newest.start_parts
 
+    def _permission_prompts_of(self, resume: str, holder: Session | str | None) -> str | None:
+        """The `permission_prompts` a resume of conversation `resume` carries when its create gave none (§4.9e *A
+        stage's `prompts` rides the record and its launch record*, TD-2973), read as `_start_context_of` reads the
+        start context: the record of this name's, when it holds that conversation, else the newest record that does."""
+        if isinstance(holder, Session) and holder.adapter_id == resume:
+            return holder.permission_prompts
+        held = [r for r in self.sessions.values() if r.adapter_id == resume]
+        return max(held, key=lambda r: r.created).permission_prompts if held else None
+
     def _check_keep_mail(self, holder: Session | str | None, caller: Any, resume: str | None) -> None:
         """`create(keep_mail=true)` is refused, naming the rule, unless it has a record to keep the
         mail of and the caller may hand that record's mailbox on (design §4.9b)."""
@@ -2597,12 +2941,13 @@ class HostAgent(
             a.set_state("closed", confidence=a.confidence)
             a.closed_at = now_iso()
         was, now_at = self._address(a), self._address(b)
-        b.supersedes = [*b.supersedes, {"id": was, "mail": True, "at": b.created}]
-        self._move_mail(a, b)
+        # the entry names the old record with its host always (`id@host`, the home's own name too): a seat's record has
+        # the same bare id on both hosts, so the start's heal finds it by address (§4.10 *A carry*, TD-2686)
+        b.supersedes = [*b.supersedes, {"id": f"{a.id}@{a.host}", "mail": True, "at": b.created}]
+        self._drop_launch(was)  # before the move, so once the receiver is saved only the mail half remains
+        self._move_mail(a, b)  # saves `b` first
         a.superseded_by = now_at
-        self._drop_launch(was)
-        self._save(a)
-        self._save(b)
+        self._save(a, sync=True)
         log.info("%s moved host: %s supersedes %s, its mail moved", a.name, now_at, was)
         return {"old": was, "new": now_at}
 
@@ -2619,24 +2964,25 @@ class HostAgent(
             old.closed_at = now_iso()
         new.supersedes = [*new.supersedes, {"id": old.id, "mail": True, "at": new.created}]
         new.worktree_made = bool(new.worktree_made) or _inherits_made(new, old)
-        self._move_mail(old, new)
-        old.superseded_by = self._address(new)
         if self.mode != "node":
-            self._carry(old, new)
-        self._save(old)
-        self._save(new)
+            self._carry(old, new, mark=False)  # before the move, so the receiver's save carries it (TD-2686)
+        self._move_mail(old, new)  # saves `new` first
+        old.superseded_by = self._address(new)
+        self._save(old, sync=True)
         log.info("%s succeeds %s across names", self._address(new), self._address(old))
 
-    def _carry(self, old: Session, new: Session) -> None:
+    def _carry(self, old: Session, new: Session, *, mark: bool = True) -> None:
         """The home's half of a succession across names (design §4.9, TD-706): `old`'s claims in progress
         and its `lane_seen` and `released` copied onto `new`, so the lease and rule 6's memory hold across the name;
         every record of this host and every launch record whose `controllers` name the old address name
         the new one, so a renamed lead is still each member's controller (a node's own records take
         theirs at their node, routed by `_carry_controllers` from the rewritten launch record, TD-712).
         `old`'s launch record is the caller's to drop, once `new`'s is written (`_drop_launch`). Saves
-        what it touched but `old` and `new`, which the caller saves."""
+        what it touched but `old` and `new`, which the caller saves. `mark=False`: `old.superseded_by` is the caller's,
+        set once its mail move has saved `new` (`_succeed`, TD-2686)."""
         a, b = self._address(old), self._address(new)
-        old.superseded_by = b
+        if mark:
+            old.superseded_by = b
         held = {e.ref for e in new.progress}
         new.progress = [
             *new.progress,
@@ -2670,10 +3016,14 @@ class HostAgent(
         self, dir: str, name: str, repo: str | None = None, host: str | None = None
     ) -> dict[str, Any]:
         """What §4.1's name rule would do to this name, without doing it: the New session form's
-        check as you type, and the note `ao new` prints (design §4.5a, TD-030 step 4)."""
+        check as you type, and the note `ao new` prints (design §4.5a, TD-030 step 4). `refused` carries the tmux
+        server's refusal while a start here would meet it (§4.1, TD-2514), so a team's start asks it before it
+        closes anything."""
         if host and host != self.host:
             raise RpcError(f"{host} is not this host ({self.host}): a name is checked on the host it would run on")
         verdict, _ = await self._name_verdict(Path(dir).expanduser(), repo, name)
+        if why := await asyncio.to_thread(self._server_refusal):
+            verdict = {**verdict, "refused": why}
         return verdict
 
     async def _name_verdict(
@@ -2781,22 +3131,30 @@ class HostAgent(
         and its `owner.json` names `holder`'s record and this home (made again, empty, where it is gone);
         else a new one, an `unattended` run's under `seat_root` where set (*Temporary space is a pool of its
         own*, TD-2082). A carried path in a pool that cannot be used fails only a run that belongs in that
-        pool; any other gets a new directory in its own. Off the loop: it touches the disk."""
+        pool; any other gets a new directory in its own. Either way it gets its `copies` link to a twin under
+        `copies_root`, the twin made again where it is gone and a link to another root dropped (*A seat's copies lie
+        on disk*, TD-2626), which never fails the run. Off the
+        loop: it touches the disk."""
         root, seat, home = _scratch_root(), _seat_root(), paths.home()
         pool = seat if unattended and seat else root
         record = holder.id if isinstance(holder, Session) else ""
         try:
             carried = scratch_mod.root_of(given, (root, seat)) if record else None
+            path = None
             if carried:
                 try:
-                    if path := scratch_mod.kept(carried, given, record, home):
-                        return path
+                    path = scratch_mod.kept(carried, given, record, home)
                 except (scratch_mod.ScratchError, OSError):
                     if carried == pool:
                         raise
-            return scratch_mod.make(pool, record, home)
+            path = path or scratch_mod.make(pool, record, home)
         except (scratch_mod.ScratchError, OSError) as e:
             raise RpcError(f"no scratch directory for the run: {e}") from None
+        copies = _copies_root()
+        linked = scratch_mod.link_copies(path, copies, record, home)  # off: drops a link to a root left behind
+        if copies and not linked and not os.path.lexists(os.path.join(path, scratch_mod.COPIES_DIR)):
+            log.warning("no copies link for %s under copies_root %r", path, copies)
+        return path
 
     async def _take_name(self, holder: Session | str | None) -> tuple[str | None, str | None]:
         """Supersede what `_name_holder` found, returning `(previous_run, the id it freed)`. The
@@ -2854,45 +3212,119 @@ class HostAgent(
         for other in list(self.sessions.values()):
             if other.id != new_sid and other.adapter_id == adapter_id and other.state == "exited":
                 await asyncio.to_thread(self.tmux.kill_session, other.id)
+                # each ended record carried and saved, the receiver first, before the next iteration's await, so a
+                # restart there leaves no record emptied with the receiver unsaved (§4.10 *A carry*, TD-2686)
+                if new is not None:
+                    new.supersedes.append({"id": other.id, "mail": True, "at": new.created})
+                    new.worktree_made = bool(new.worktree_made) or _inherits_made(new, other)
+                    self._move_mail(other, new)
                 other.set_state("closed", confidence=other.confidence)
                 other.closed_at = now_iso()
                 other.superseded_by = new_sid
-                if new is not None:
-                    self._move_mail(other, new)
-                    new.supersedes.append({"id": other.id, "mail": True, "at": new.created})
-                    new.worktree_made = bool(new.worktree_made) or _inherits_made(new, other)
-                self.store.save(other)
+                self.store.save(other, sync=True)
         if replaced is not None and new is not None and replaced.id == new_sid and replaced.adapter_id == adapter_id:
-            self._move_mail(replaced, new)
+            self._move_mail(replaced, new)  # the create moved it before its first save: nothing is left to move
         if new is not None:
-            self.store.save(new)
+            self.store.save(new, sync=True)
 
-    def _move_mail(self, old: Session, new: Session) -> None:
+    def _heal_carries(self) -> None:
+        """**The start heals a split carry** (design §4.10 *A carry*, TD-2686), on every host, once the stores are
+        loaded and any unreadable file set aside: a record O that another record R's `supersedes` names with
+        `mail: true` under another address — by bare id among R's host's records, or by address (`id@host`) as
+        `_find` resolves one — whose `created` is before the entry's `at` (a record that took the id again since is
+        never it) and that has no `superseded_by` finishes its carry: its mail moved to R again (additive, so nothing
+        R holds is doubled; on a node, whose records hold no mail, nothing moves), `superseded_by` set, an `exited`
+        record of this host closed and its dead pane killed, and saved — R, the renames, then O. An entry with no `at`
+        is passed over, and so is one whose record is not found (forgotten since), logged. No launch record is
+        dropped and no attention row is ended."""
+        groups: list[tuple[str, dict[str, Session]]] = [(self.host, self.sessions), *self.remote.items()]
+        for host, recs in groups:
+            for r in list(recs.values()):
+                for x in list(r.supersedes):
+                    if not isinstance(x, dict) or not x.get("mail") or not x.get("id") or not x.get("at"):
+                        continue
+                    rid, at_host = naming.split_address(str(x["id"]))
+                    at_host = at_host or host
+                    if f"{rid}@{at_host}" == f"{r.id}@{host}":
+                        continue  # the same id: replaced in place, one file, nothing to heal
+                    pool = self.sessions if at_host == self.host else self.remote.get(at_host, {})
+                    old = pool.get(rid)
+                    if old is None:
+                        log.info("heal: %s names %s, not found: passed over", self._address(r), x["id"])
+                        continue
+                    if old.superseded_by or old is r:
+                        continue
+                    try:
+                        if not _parse(old.created) < _parse(str(x["at"])):
+                            continue  # a record that took the id again since the supersession is never it
+                    except (TypeError, ValueError):
+                        continue
+                    self._move_mail(old, r, healing=True)  # saves `r`, then the renames
+                    old.superseded_by = self._address(r)
+                    if old.state == "exited" and old.host == self.host:
+                        with contextlib.suppress(Exception):
+                            self.tmux.kill_session(old.id)
+                        old.set_state("closed", confidence=old.confidence)
+                        old.closed_at = now_iso()
+                    self._save(old, sync=True)
+                    log.warning("heal: %s's carry to %s was split by a kill: finished", x["id"], self._address(r))
+
+    def _move_mail(self, old: Session, new: Session, *, healing: bool = False) -> None:
+        """`old`'s mail onto `new`, the receiver saved first (design §4.10 *A move outside a send saves the side the
+        mail lands on first*, its carry, TD-2686): the copy is made in memory, **added** to what `new` holds; `new` is
+        saved; only once that save has returned is `old` emptied, in memory; then the renames elsewhere are made and
+        saved. `old` is the caller's to save, after this returns — except where the two are one record at one id (a
+        create's kept mail, a scheduled start, a resume's same-id `replaced`, a node's record replaced in place), whose
+        one file this save writes. A save that raises leaves `old` holding the mail, so a kill between the two saves
+        leaves the mail in both places, which the start's heal (`_heal_carries`) makes one, never in neither."""
         # The row the old record was showing ends here, and the trail says *resumed* — which is
         # what Paul saw vanish: opening a row's session resumed it (design §4.10, TD-079). **Only
         # when there are two ids**: under the same name the ending was marked in `rpc_create`,
         # before the name was taken, and marking it again here would leave the word on the id the
         # **live** record now holds — where `*` stands until the record goes, so its next, unrelated
-        # ending would wear *resumed* with nothing resumed (review of PR #282).
+        # ending would wear *resumed* with nothing resumed (review of PR #282). The start's heal has
+        # no rows to end (TD-2605 F50).
         #
         # Ids are **addresses** here (`_address`): the same thing on this host's records, and
         # `id@host` on a node's records at the home, which moves their mail when a node reports
         # the supersession (`_take_supersession`, TD-057).
         a, b = self._address(old), self._address(new)
-        if a != b:
+        if a != b and not healing:
             self._attention_ended(a, "resumed", "*")
         now = datetime.now(UTC)
-        new.inbox = self._rename([self._copy(e) for e in old.inbox if self._keep(e, now, inbox=True)], a, b)
+        # **Additive** (TD-2686): two carries can reach one receiver (a resume's loop over two ended records, then its
+        # same-id `replaced`), and the heal carries again into a receiver that holds the first carry's copy, so
+        # nothing the receiver holds is written over or doubled
+        held_in = {e.id for e in new.inbox}
+        held_out = {e.id for e in new.outbox}
+        moved_in = [self._copy(e) for e in old.inbox if e.id not in held_in and self._keep(e, now, inbox=True)]
         held = frozenset(e.id for e in self.person_inbox)
-        new.outbox = self._rename(
-            [self._copy(e) for e in old.outbox if self._keep(e, now, inbox=False, held=held)], a, b
-        )
-        new.threads = {k.replace(f"pair:{a}", f"pair:{b}"): t for k, t in old.threads.items()}
-        new.sends = list(old.sends)
+        moved_out = [
+            self._copy(e) for e in old.outbox if e.id not in held_out and self._keep(e, now, inbox=False, held=held)
+        ]
+        new.inbox = [*new.inbox, *self._rename(moved_in, a, b)]
+        new.outbox = [*new.outbox, *self._rename(moved_out, a, b)]
+        for k, tally in old.threads.items():
+            key = k.replace(f"pair:{a}", f"pair:{b}")
+            if new.threads.get(key) is None:  # the receiver's own tally decides, a second carry's dropped
+                new.threads[key] = tally
+        sent = {x.id for x in new.sends}
+        new.sends = sorted([*new.sends, *(x for x in old.sends if x.id not in sent)], key=lambda x: str(x.at))[
+            -mail.SENDS_KEEP :
+        ]  # `at` is the home's UTC stamp, one format: ordered as written
         # the wake decisions follow the conversation too, so moved mail a wake already covered is
-        # not decided (and charged) a second time, and a spent budget is not reset by a resume
-        new.mail_decided, new.wakes, new.wake_refilled_at = old.mail_decided, list(old.wakes), old.wake_refilled_at
-        old.inbox, old.outbox, old.threads, old.sends = [], [], {}, []
+        # not decided (and charged) a second time, and a spent budget is not reset by a resume —
+        # taken only where the receiver has none of its own, which already decides its mail
+        if new.mail_decided is None:
+            new.mail_decided = old.mail_decided
+        if not new.wakes:
+            new.wakes = list(old.wakes)
+        new.wake_refilled_at = _later(new.wake_refilled_at, old.wake_refilled_at)
+        new.last_read_at = _later(new.last_read_at, old.last_read_at)  # the doorbell's run reads it (TD-2592)
+        self._save(new, sync=True)
+        # the receiver holds it on disk: only now is the side it leaves changed, even in memory
+        if old is not new:
+            old.inbox, old.outbox, old.threads, old.sends = [], [], {}, []
         # **The person inbox's copies follow the move too** (§4.10 "Ids follow the move"; review of
         # PR #245). An `ask` to the person does not expire, so a question the old id put there can
         # outlive the record that sent it — and its `from` is load-bearing in four places: the
@@ -2911,15 +3343,18 @@ class HostAgent(
             # the mailbox is addressed as this host reads it, on every record (`_msg` lands entries
             # by graph address) — only `controllers` are kept in a node's own form
             touched = False
-            if f"pair:{a}" in r.threads:
-                r.threads[f"pair:{b}"] = r.threads.pop(f"pair:{a}")
+            if a != b and f"pair:{a}" in r.threads:
+                tally = r.threads.pop(f"pair:{a}")
+                if f"pair:{b}" not in r.threads:  # a tally kept under the successor already stands (TD-2686)
+                    r.threads[f"pair:{b}"] = tally
                 touched = True
+            # the addressee that exited is back: its ask is open again, addressed to it (under one id as well)
             pending = [e for e in (*r.inbox, *r.outbox) if a in e.pending]
-            if pending:  # the addressee that exited is back: its ask is open again, addressed to it
+            if pending:
                 self._rename(pending, a, b)
                 touched = True
             if touched:
-                self._save(r)
+                self._save(r, sync=True)
 
     @staticmethod
     def _rename(entries: list[MailEntry], old: str, new: str) -> list[MailEntry]:
@@ -3050,11 +3485,74 @@ class HostAgent(
             log.warning("create %s: start hooks: %s", name, e)
             return ""
 
-    def _start(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], run_log: Path) -> None:
-        self.tmux.ensure_server()
+    def _ensure_server(self) -> bool:
+        """The tmux server a start runs in (design §4.1). Where the home's tmux unit is installed, the unit's alone:
+        none is started, so a create while the unit is down, or while a server outside it holds the default
+        socket, is refused with the reason (TD-2514); elsewhere one is started if none runs. True where the unit is
+        installed: the start's `new-session` then starts no server either (`no_start`)."""
+        unit = self.tmux_unit_file
+        if unit is None or not unit.exists():
+            self.tmux.ensure_server()
+            return False
+        if why := self._server_refusal():
+            raise ServerRefused(why)
+        self.tmux.ensure_server(start=False)
+        return True
+
+    def _new_session(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], **kw: Any) -> None:
+        """`_ensure_server`, then the session: where the unit is installed `new-session` runs under `tmux -N`, so a
+        unit's server gone between the two makes no server outside it, and the start is refused in the refusal's
+        words (§4.1, TD-2514)."""
+        installed = self._ensure_server()
+        try:
+            self.tmux.new_session(sid, cwd, argv, env, no_start=installed, **kw)
+        except ServerRefused as e:
+            raise ServerRefused(self._server_refusal() or str(e)) from None
+
+    def _server_refusal(self) -> str | None:
+        """Why a start here would be refused by `_ensure_server`, read and starting nothing (design §4.1,
+        TD-2514): None where the home's tmux unit is not installed, or where its own server answers. Asked before
+        anything is touched — a create's worktree and name, a restart's close — so a refusal loses nothing."""
+        unit = self.tmux_unit_file
+        if unit is None or not unit.exists():
+            return None
+        pid = self.tmux.server_pid()
+        return identity.server_refusal(pid, self.proc.cgroup(pid) if pid else None)
+
+    async def _start_refused(self, s: Session) -> bool:
+        """The tick's test before a close made to restart `s`, before a replay and before the line that says one is
+        made (design §4.1, TD-2514): a member of this host whose start would be refused is left as it is — running,
+        or closed for a retry — with no `restarts` entry, so it counts toward no ceiling, and is taken again once
+        the server is the unit's."""
+        if s.host != self.host:
+            return False
+        return bool(await self._tick_refusal())
+
+    async def _team_refused(self, replays: list[Session]) -> str | None:
+        """A team start's test (a schedule's at a reset, rule 8's), asked before anything is written (design §4.1,
+        TD-2514): the refusal where any record it would replay here makes a pane — an unattended seat is written
+        held, with none — else None. The whole start then waits, as for a link that is down."""
+        if not any(r.host == self.host and not (r.seat and r.unattended) for r in replays):
+            return None
+        return await self._tick_refusal()
+
+    async def _tick_refusal(self) -> str | None:
+        """`_server_refusal` for the tick, logged once per change rather than on every tick it lasts (TD-2514)."""
+        why = await asyncio.to_thread(self._server_refusal)
+        if why != self._refusal_said:
+            if why:
+                log.warning("tmux: no session is started or restarted until the server is the unit's: %s", why)
+            else:
+                log.info("tmux: the server is the unit's again: held starts and restarts are taken")
+            self._refusal_said = why
+        return why
+
+    def _start(
+        self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], run_log: Path, ends: bool = False
+    ) -> None:
         grid = settings_mod.terminal_grid(settings_mod.load())  # read at each start (§5, TD-1919)
-        self.tmux.new_session(sid, cwd, argv, env, logfile=run_log, grid=grid)  # log from the first byte (invariant 3)
-        self._pane_cgroup(sid)
+        self._new_session(sid, cwd, argv, env, logfile=run_log, grid=grid)  # log from the first byte (invariant 3)
+        self._pane_cgroup(sid, ends)
 
     def _kill_unrecorded_pane(self, sid: str) -> None:
         """A create that failed after its pane started leaves no pane for the tick to adopt (§4.1, TD-2125). A kill
@@ -3071,18 +3569,19 @@ class HostAgent(
         loop, before the id leaves `_starting`."""
         self._removed[sid] = (int(time.time()), time.monotonic())
 
-    def _pane_cgroup(self, sid: str) -> None:
+    def _pane_cgroup(self, sid: str, ends: bool = False) -> None:
         """Under the installed home's tmux system unit (§4.1, `Delegate=yes`) tmux reaches no user bus
         to give a pane its own scope, so the host agent gives it a cgroup of its own, the fourth
         identity signal (§4.8a, TD-495). Anywhere else nothing is done: tmux's scope stands where it
         made one. A write that fails leaves the pane in the server's cgroup, and the create goes on:
-        the session exists by now, so nothing here may fail it (a tmux call that times out included)."""
+        the session exists by now, so nothing here may fail it (a tmux call that times out included). `ends` is
+        the directory's verdict, written beside it (§4.1 *What a session started ends with its pane*, TD-2932)."""
         try:
-            self._pane_cgroup_write(sid)
+            self._pane_cgroup_write(sid, ends)
         except Exception:  # noqa: BLE001 — a pane without its own cgroup is a weaker signal, never a failed create
             log.exception("%s: making the pane's own cgroup failed", sid)
 
-    def _pane_cgroup_write(self, sid: str) -> None:
+    def _pane_cgroup_write(self, sid: str, ends: bool = False) -> None:
         pid = self.tmux.server_pid()
         server = self.proc.cgroup(pid) if pid else None
         if identity.server_placement(server) != "system" or not server:
@@ -3091,8 +3590,11 @@ class HostAgent(
         if not pane:
             return
         live = {p.session for p in self.tmux.list_panes()}
-        if identity.pane_cgroup(self.cgroup_root, server, sid, pane, live) is None:
+        swept: list[str] = []
+        made = identity.pane_cgroup(self.cgroup_root, server, sid, pane, live, swept)
+        if made is None:
             log.info("%s: no cgroup of its own under %s — the pane keeps the server's", sid, server)
+        self._pane_verdicts_set({identity.pane_dir_name(sid, pane): ends} if made else {}, drop=swept)
 
     async def rpc_kill(self, id: str, caller: Any = None, killer: dict[str, Any] | None = None) -> dict[str, Any]:
         """Kill the session's pane and keep its record `exited`. Writes `ended: {how: kill, at, by,
@@ -3124,6 +3626,7 @@ class HostAgent(
         closer: dict[str, Any] | None = None,
         reap: bool | str = True,
         restart: bool = False,
+        if_ended: bool = False,
     ) -> dict[str, Any]:
         """End a session and keep its record (§4.5a **Close**). Writes `closer: {by, why, at}`
         (§4.5 row 5 (b), TD-265): `by` is `person` when the envelope carries no caller, else the
@@ -3135,10 +3638,14 @@ class HostAgent(
         taken only from a call with no session caller on this socket, as `closer` is. A missing one reaps.
         A run-only member's close marks it `closed_for: {why: run_ended}` (`agent_common.run_ended`, §4.9,
         TD-1166), the home's mark, except `restart`'s: a person's Restart's own close, honoured from no
-        session caller."""
+        session caller. `if_ended` (§4.9c act 5, TD-2679) is the stage pass's close of an ended session: taken
+        only from a call with no session caller, as a reap's why is, it closes the record only where it still
+        reads `exited`, unattended, unsuspended and not `moving`, and otherwise answers `left: true`."""
         if isinstance(reap, str) and not mail.is_person(caller):
             raise RpcError("a close's reap why is the home's word: a session closes with reap true or false")
-        return await self._close(id, caller, closer, reap, restart)
+        if if_ended and not mail.is_person(caller):
+            raise RpcError("a close's if_ended is the home's word: a session closes without it")
+        return await self._close(id, caller, closer, reap, restart, if_ended=if_ended)
 
     def _clear_moving(self) -> None:
         """A host agent that starts clears every `moving` mark its records carry (§4.9e *A mark is never left
@@ -3158,17 +3665,44 @@ class HostAgent(
         reap: bool | str = True,
         restart: bool = False,
         keep_debt: bool = False,
+        if_ended: bool = False,
     ) -> dict[str, Any]:
         """`rpc_close` past its gate. A close the home routed here (`_act`) comes in at this door: a string
         `reap` over the link is the home's why whatever session closed (§4.1), so it is never refused.
         `keep_debt` (§4.9a *The third declaration*, TD-1485) is the home's own close before a replay that
         keeps the mail: its owed outcomes ride to the next run (`_asker_gone`). Never `rpc_close`'s
-        parameter, so no `ao close` and no client envelope can carry it."""
+        parameter, so no `ao close` and no client envelope can carry it. `if_ended` (§4.9c act 5, TD-2679):
+        a record that no longer reads `exited`, unattended, unsuspended and not `moving` — a person's Resume,
+        take-over or Close since the pass read its copy, a `closed` one included — is left as it is, the
+        answer `left: true`; no retry's reap runs."""
         s = self._get(id)
+        if if_ended and not ended_unheld(s):
+            return {"id": s.id, "state": s.state, "left": True}
         if s.state == "scheduled":
             # **Cancel** (design §6 *Start time*, §4.5a): nothing ran, so there is nothing to keep —
             # the record and its launch record are forgotten and the directory's slot is free
             return await self._cancel_start(s, reap)
+        # the close is in flight from before its `closed` save to its reap's return (§4.4 *How it goes*, TD-3025)
+        self._reaping[id] = self._reaping.get(id, 0) + 1
+        try:
+            return await self._close_held(s, id, caller, closer, reap, restart, keep_debt)
+        finally:
+            if (left := self._reaping.get(id, 1) - 1) > 0:
+                self._reaping[id] = left
+            else:
+                self._reaping.pop(id, None)
+
+    async def _close_held(
+        self,
+        s: Session,
+        id: str,
+        caller: Any,
+        closer: dict[str, Any] | None,
+        reap: bool | str,
+        restart: bool,
+        keep_debt: bool,
+    ) -> dict[str, Any]:
+        """`_close` once its id is counted in `_reaping`: a retry's reap on a closed record, or the close itself."""
         if s.state == "closed":
             # a retry (§4.1 *the record*): the reap again, or its branches weighed again; it kills nothing,
             # and the close's stamps stand — but any close clears the tick's mark (§6 rule 2, TD-237), and
@@ -3478,6 +4012,9 @@ class HostAgent(
             log.info("%s: the person cleared its fill ceiling — rule 3 fills it when it is due", self._address(s))
             return self._view(s)
         read = await self._refill_prompt(s, params, entry)  # before the close: a read that raises touches nothing
+        if s.host == self.host and (why := await asyncio.to_thread(self._server_refusal)):
+            # before the close: a start the server would refuse leaves the session running (§4.1, TD-2514)
+            raise RpcError(f"the restart of {s.name} was not made: {why} — it is {s.state}, nothing touched")
         if s.state == "idle":  # a restart keeps the worktree: the new run takes up its directory and branch
             if s.host == self.host:
                 # its own close marks no run ended (§4.9), and leaves the debt for the run it carries on to (§4.9a)
@@ -3835,11 +4372,20 @@ class HostAgent(
         # them. Its own open questions to the person end with the close of an idle one, as at any close.
         return {**launch, "supervised": True, "keep_mail": True}
 
-    async def rpc_remove(self, id: str, caller: Any = None) -> None:
+    async def rpc_remove(self, id: str, caller: Any = None, if_end: str | None = None) -> dict[str, Any] | None:
+        """Forget a record (§4.5a **Forget**). `if_end` is the home's forget pass's (§4.4 *How it goes*, TD-3025),
+        taken only from a call with no session caller, as `close`'s `if_ended` is: the record is removed only where it
+        is still ended, unattended and unsuspended at that end, no close of it is running, and its seat read is done
+        or its keep's bound has passed (`_forget_ready`); otherwise the answer is `left: true` and nothing changes."""
+        if if_end is not None and not mail.is_person(caller):
+            raise RpcError("a remove's if_end is the home's word: a session forgets without it")
         s = self._get(id)
+        if if_end is not None:
+            done = await self._remove_record(s, lambda: self._forget_ready(s, str(if_end), datetime.now(UTC)))
+            return {"id": s.id, "removed": True} if done else {"id": s.id, "state": s.state, "left": True}
         if s.state == "scheduled":
             await self._cancel_start(s)  # §6 *Start time*: Forget of a scheduled record is its Cancel
-            return
+            return None
         if s.state not in ("exited", "closed"):
             raise RpcError(f"{id} is {s.state}; kill it first")
         # **Forget is the other road out of a suspension** (design §4.8a, TD-077 a2), so it is a
@@ -3847,14 +4393,28 @@ class HostAgent(
         # member's record — which for a suspended one would free the name and let the very
         # session under suspicion be started again, unmarked (review of PR #301).
         self._refuse_suspended(s, caller, "forgetting it")
-        # The dead pane is kept until now (exit code, last screen); without this it would be
-        # re-adopted as a nameless shell on the next tick (first-use finding 2026-09-06).
-        # one extra `list-panes -a` per remove, a person-driven action: accepted
-        pane = (await asyncio.to_thread(self.tmux.main_panes, naming.PREFIX)).get(id)
-        await asyncio.to_thread(self.tmux.kill_session, id)
-        self._forget(id)
-        self._removed[id] = (pane.created if pane else None, time.monotonic())
+        await self._remove_record(s)
+        return None
+
+    async def _remove_record(self, s: Session, ready: Any = None) -> bool:
+        """`rpc_remove`'s body past its checks (§4.4 *How it goes*, TD-3025), which the anchor seat's retire and the
+        forget pass call too: the record forgotten, its id guarded in `_removed` against its pane, and the pane killed
+        where it is still up. The dead pane is kept until now (exit code, last screen); without the guard and the kill
+        it would be re-adopted as a nameless shell on the next tick (first-use finding 2026-09-06). `ready`, where
+        given, is read after the pane's reading and before `_forget`, with no await between, and a False answer
+        changes nothing. Answers whether the record was forgotten."""
+        # one extra `list-panes -a` per remove: accepted
+        pane = (await asyncio.to_thread(self.tmux.main_panes, naming.PREFIX)).get(s.id)
+        if self.sessions.get(s.id) is not s or (ready is not None and not ready()):
+            return False
+        self._forget(s.id)
+        self._removed[s.id] = (pane.created if pane else None, time.monotonic())
+        try:
+            await asyncio.to_thread(self.tmux.kill_session, s.id)
+        except Exception:  # noqa: BLE001 — forgotten and guarded already: a pane left is the guard's
+            log.exception("%s: killing the pane of a forgotten record failed", s.id)
         await self._push_changes()
+        return True
 
     async def rpc_send(
         self,
@@ -4451,13 +5011,17 @@ class HostAgent(
     async def _tools_read_held(self, *, say: bool = True) -> dict[str, Any]:
         """A full read, `_tools_lock` held: kept where no logins write came while it ran (`_tools_keep`). `say`: a
         failure is logged (a poll's, once until one succeeds)."""
-        gen, memory = self._tools_gen, copy.deepcopy(self._tools_memory)
+        gen, memory, emptied = self._tools_gen, copy.deepcopy(self._tools_memory), []
         try:
-            got = await _in_daemon_thread(functools.partial(tools_mod.read, self._tools_salt, memory=memory))
+            got = await _in_daemon_thread(
+                functools.partial(tools_mod.read, self._tools_salt, memory=memory, emptied=emptied)
+            )
         except Exception as e:  # noqa: BLE001 — a failed read is said to the asker; the kept one stands
             if say:
                 log.exception("the tools read failed")
             raise RpcError(f"this host's tools could not be read: {type(e).__name__}") from None
+        finally:
+            self._read_joins_moved(emptied)  # a join written before a failure still owes its move (TD-2692)
         self._tools_keep(gen, got, memory)
         return got
 
@@ -4468,6 +5032,7 @@ class HostAgent(
         if gen == self._tools_gen:
             self._tools_kept, self._tools_memory = got, memory
             self._tools_was_switched = bool(got.get("switched"))
+            self._tools_fresh_at = time.monotonic()
 
     def _tools_poll_due(self, panes: Mapping[str, Any]) -> None:
         """Start a tools shell's poll where one is due (design §4.2b *The tools shell*), from the tick: while a login's
@@ -4509,16 +5074,18 @@ class HostAgent(
                     return
                 self._tools_poll_failing = False
                 return
-            gen, memory = self._tools_gen, copy.deepcopy(self._tools_memory)
+            gen, memory, emptied = self._tools_gen, copy.deepcopy(self._tools_memory), []
             try:
                 got = await _in_daemon_thread(
-                    functools.partial(tools_mod.repoll, kept, self._tools_salt, memory=memory)
+                    functools.partial(tools_mod.repoll, kept, self._tools_salt, memory=memory, emptied=emptied)
                 )
             except Exception:  # noqa: BLE001 — a poll is never worth more than a log line, and one until it mends
                 if not self._tools_poll_failing:
                     log.exception("a tools shell's poll failed; its next failures are not logged until one succeeds")
                 self._tools_poll_failing = True
                 return
+            finally:
+                self._read_joins_moved(emptied)
             self._tools_poll_failing = False
             self._tools_keep(gen, got, memory)
 
@@ -4537,6 +5104,42 @@ class HostAgent(
                 pass
         kept = self._tools_kept if self._tools_kept is not None else await self._tools_reread()
         return await self._tools_gauges(kept)
+
+    async def _tools_fresh(self) -> dict[str, Any]:
+        """The read a launch's pick takes (design §4.2b *A launch's pick reads the logins*, TD-2734): the kept read,
+        after one poll pass (`tools.repoll`, as a tools shell's) where the last pass or full read kept is older than
+        `LOGINS_FRESH`, so an expired sign-in is not picked and one made outside a tools shell is. Under `_tools_lock`:
+        a pass or full read in flight is waited on and the age checked again, so two picks make one pass. A pass that
+        fails leaves the kept read, which is returned, is logged once until one succeeds and counts as a pass; one a
+        logins write overtook is not kept and sets no time. With none kept, a full read, whose failure raises as
+        `rpc_tools`'s does and sets no time. Its gauges as `rpc_tools`'s."""
+        async with self._tools_lock:
+            kept, at = self._tools_kept, self._tools_fresh_at
+            if kept is None:
+                got = await self._tools_read_held()
+            elif at is not None and time.monotonic() - at < LOGINS_FRESH:
+                got = kept
+            else:
+                gen, memory, emptied = self._tools_gen, copy.deepcopy(self._tools_memory), []
+                try:
+                    got = await _in_daemon_thread(
+                        functools.partial(tools_mod.repoll, kept, self._tools_salt, memory=memory, emptied=emptied)
+                    )
+                except Exception:  # noqa: BLE001 — the kept read stands; the pass is tried again a LOGINS_FRESH on
+                    if not self._tools_fresh_failing:
+                        log.exception(
+                            "a launch's read of the logins failed; the kept read is picked from, and its "
+                            "next failures are not logged until one succeeds"
+                        )
+                    self._tools_fresh_failing = True
+                    self._tools_fresh_at = time.monotonic()
+                    got = kept
+                else:
+                    self._tools_fresh_failing = False
+                    self._tools_keep(gen, got, memory)
+                finally:
+                    self._read_joins_moved(emptied)
+        return await self._tools_gauges(got)
 
     async def rpc_tools_check(self, caller: Any = None) -> dict[str, Any]:
         """`ao tools check`, the Tools page's **Check again** (design §4.2b, TD-1973): read this host's tools again
@@ -4602,11 +5205,8 @@ class HostAgent(
         return await asyncio.to_thread(home_call(FLOW).checked, name, doc, version)
 
     def _start_tools(self, sid: str, cwd: Path, env: dict[str, str]) -> None:
-        self.tmux.ensure_server()
         grid = settings_mod.terminal_grid(settings_mod.load())  # pinned as a session is (§4.6, TD-1919)
-        self.tmux.new_session(
-            sid, cwd, None, env, grid=grid
-        )  # no logfile: a tools shell has no run log (§9 invariant 3)
+        self._new_session(sid, cwd, None, env, grid=grid)  # no logfile: a tools shell has no run log (§9 invariant 3)
         self._pane_cgroup(sid)
 
     async def rpc_transcript(
@@ -4619,6 +5219,8 @@ class HostAgent(
         adapter_id: str = "",
         dir: str = "",
         profile: str = "",
+        ended: int | None = None,
+        run: str | None = None,
     ) -> dict[str, Any]:
         """`ao transcript` and the Transcript page's read (design §4.5 screen 9, §4.7, TD-165): the
         record's tool transcript as the adapter's neutral entries — the last `turns` prompts before
@@ -4626,9 +5228,33 @@ class HostAgent(
         `turns` lines. Located from the record's own `adapter_id`, `dir`, `adapter` and `profile`, so
         an exited or superseded record reads the run it held; a Resumable row with no record passes
         those four instead of `id`. Served here, on the record's host — a node's record reaches its
-        node through `read` (`NODE_READS`) — and never copied. A read: never gated (§9 invariant 11)."""
+        node through `read` (`NODE_READS`) — and never copied. A read: never gated (§9 invariant 11).
+
+        **An ended run is still read** (§4.7, TD-2680): with `ended` (the N-th newest, from 1) or `run` (a run's
+        `from`), or with an `id` alone that no record holds (read as `ended` 1), the run is read from this host's
+        `ended.json` through its four fields, its `login` in the record's place; the reply adds `ended_run` and
+        `runs`, the id's ended runs newest first."""
         login: str | None = None
-        if id:
+        if ended is not None and (isinstance(ended, bool) or not isinstance(ended, int) or ended < 1):
+            raise RpcError(f"ended is a count from 1, the newest, not {ended!r} (design §4.7)")
+        if run is not None and (not isinstance(run, str) or not run):
+            raise RpcError(f"run is an ended run's from, not {run!r} (design §4.7)")
+        asked = ended is not None or run is not None
+        if (ended is not None and run is not None) or (asked and (adapter_id or not id)):
+            raise RpcError("transcript needs one of id, ended, run or adapter_id (design §4.7)")
+        rid, on = naming.split_address(id) if id else ("", "")
+        on = on or ""
+        key = rid if on in ("", self.host) else id
+        was: dict[str, Any] | None = None
+        if id and (asked or (key not in self.sessions and on in ("", self.host))):
+            if not asked and key not in self._ended:
+                self._get(id)  # no record and no kept run: refused as before, *no session <id>*
+            was = endedbook.find(self._ended, key, ended=ended, run=run)
+            if was is None:
+                raise RpcError(f"no ended run {run if run is not None else (ended or 1)} of {id} (design §4.7)")
+            adapter, adapter_id = str(was.get("adapter") or ""), str(was.get("conversation") or "")
+            dir, profile, login = str(was.get("dir") or ""), str(was.get("profile") or ""), was.get("login")
+        elif id:
             s = self._get(id)
             adapter, adapter_id, dir, profile = s.adapter, s.adapter_id or "", s.dir, s.profile
             login = s.login
@@ -4658,7 +5284,13 @@ class HostAgent(
                     f"{self.host}; adding its folder again gives it back"
                 )
             raise RpcError(f"no transcript for {id or adapter_id}: the tool's file is not on {self.host}")
-        return t.to_dict()
+        if was is None:
+            return t.to_dict()
+        return {
+            **t.to_dict(),
+            "ended_run": {k: str(was.get(k) or "") for k in ("from", "to", *endedbook.FIELDS[:-1])},
+            "runs": endedbook.listed(self._ended, key),
+        }
 
     def _digest_adapter(self, id: str) -> tuple[Session, Any]:
         """The record and its adapter for a digest read (design §4.7 *Feedback*, TD-1491): a shell is refused with
@@ -4871,6 +5503,9 @@ class HostAgent(
                 s.mode_via or "-",
             )
         s.unattended = bool(unattended)
+        local = s.host == self.host and s.id in self.sessions  # the host agent that runs the pane (§4.1, TD-2932)
+        if local and not unattended:
+            self._pane_mode_interactive(s.id)  # with the flip, before any await: a kill in the same tick is weighed so
         if pause_prompt is not None:
             s.pause_prompt = str(pause_prompt).strip() or None
         if resume_prompt is not None:
@@ -4883,6 +5518,11 @@ class HostAgent(
             # record takes them. A switch to interactive writes the record alone: nothing replays it.
             texts = {"pause_prompt": pause_prompt, "resume_prompt": resume_prompt}
             self._mend_launch(s, {"unattended": True}, {k: v for k, v in texts.items() if v is not None})
+            if local:
+                try:
+                    await self._pane_mode_unattended(s)
+                except Exception:  # noqa: BLE001 — a verdict not written leaves the tree; never a failed flip
+                    log.exception("%s: writing its pane cgroup's verdict failed", s.id)
         # pushed now, as `set_stop` is: another tab's Focus re-attaches read-only or with the keyboard
         # at the press, not on the next tick (§4.6, TD-096)
         await self._push_changes()
@@ -5671,18 +6311,43 @@ class HostAgent(
                 raise RpcError(f"no session {sid}") from None
         return self._get(rid)
 
-    def _save(self, s: Session) -> None:
-        (self.store if s.host == self.host else self._remote_store(s.host)).save(s)
+    def _save(self, s: Session, *, sync: bool = False) -> None:
+        """`sync` where the save lands, moves or marks mail (design §4.10 *A save is on disk before it is answered*,
+        TD-2597); a wake's, a tick's and a hook's saves stay unsynced."""
+        (self.store if s.host == self.host else self._remote_store(s.host)).save(s, sync=sync)
+
+    def _tell_set_aside(self) -> None:
+        """The files the start set aside as unreadable (design §4.10, TD-2597), each logged, and at the home the
+        person told in one `system` note naming them all. Run once, after the stores are loaded and before the
+        first tick and any call; the next start finds none of them, since no aside name ends `.json`."""
+        aside = [*self.store.set_aside, *(p for st in self._remote_stores.values() for p in st.set_aside)]
+        if self.person_store.set_aside is not None:
+            aside.insert(0, self.person_store.set_aside)
+        if not aside:
+            return
+        for p in aside:
+            log.warning("unreadable at start, set aside and kept: %s", p)
+        if self.mode == "home":
+            names = "; ".join(str(p) for p in aside)
+            self._system_note(
+                PERSON,
+                f"{len(aside)} file{'s' if len(aside) != 1 else ''} could not be read at start and "
+                f"{'were' if len(aside) != 1 else 'was'} set aside, kept as they were: {names}. "
+                "Mail in them is not shown until it is put back by hand.",
+            )
 
     def _remote_store(self, host: str) -> SessionStore:
         if host not in self._remote_stores:
-            self._remote_stores[host] = SessionStore(paths.remote_dir(host))
+            st = SessionStore(paths.remote_dir(host))
+            st.on_save = lambda s, h=host: self._mark_record(h, s.id)  # a node's copy marked as its host's (TD-2588)
+            self._remote_stores[host] = st
         return self._remote_stores[host]
 
 
-def _check_scratch_root(root: str, seat: str = "") -> None:
+def _check_scratch_root(root: str, seat: str = "", copies: str = "") -> None:
     """The start's scratch checks (§4.6): the root's length and transcript stores, then `shiftlead-<uid>/` made;
-    a `seat_root`'s length and overlaps, its directory left alone (TD-2082)."""
+    a `seat_root`'s length and overlaps, its directory left alone (TD-2082); a `copies_root` that will be read as off,
+    or overlaps a transcript store, is warned of and never refused (TD-2626)."""
     scratch_mod.check_root(root)
     roots, blind = adapters.transcript_roots()
     if blind:
@@ -5690,6 +6355,10 @@ def _check_scratch_root(root: str, seat: str = "") -> None:
     scratch_mod.check_transcripts(root, roots)
     if seat:
         scratch_mod.check_seat_root(seat, root, roots)
+    if copies and (why := scratch_mod.copies_unusable(copies, [root, seat])):
+        log.warning("%s: seats' copies stay in their scratch (design §4.6 A seat's copies lie on disk)", why)
+    elif copies and any(scratch_mod.overlaps(copies, t) for t in roots):
+        log.warning("copies_root %r overlaps a transcript store: the sweep leaves its twins alone", copies)
     scratch_mod.ensure_parent(root)
 
 
@@ -5701,6 +6370,16 @@ def _scratch_root() -> str:
 def _seat_root() -> str:
     """This host's `seat_root` (§4.6, TD-2082), '' where unset or a reading of the host carries none."""
     return getattr(hosts.local_host(), "seat_root", "") or ""
+
+
+def _copies_root() -> str:
+    """This host's `copies_root` (§4.6 *A seat's copies lie on disk*, TD-2626), '' where off: unset, or read as off
+    since it cannot be used (`scratch.copies_unusable`)."""
+    host = hosts.local_host()
+    copies = getattr(host, "copies_root", "") or ""
+    if not copies or scratch_mod.copies_unusable(copies, [_scratch_root(), _seat_root()]):
+        return ""
+    return copies
 
 
 async def serve_until_signal(agent: HostAgent, sock: Path | None = None) -> None:

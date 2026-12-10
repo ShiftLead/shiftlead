@@ -288,6 +288,27 @@ async def test_a_wanted_restart_with_its_work_pushed_is_closed_and_restarted(age
         await person.call("kill", id=sid)
 
 
+async def test_a_suspended_member_s_wanted_restart_is_never_run(agent, composerstubs, tmp_path):
+    """A suspended record is never restarted (design §4.9a, §4.8a *An alarm's answers*): a clean, idle,
+    supervised member that declared `restart_wanted` and carries `suspended` is neither closed nor
+    replayed by the tick (TD-2937)."""
+    await park_ticks(agent)
+    now = datetime.now(UTC)
+    async with LocalClient() as person:
+        sid = await _member(agent, person, tmp_path, lane=["TD-1"])
+        first = agent.sessions[sid]
+        await _idle_for(agent, sid, now, timedelta(minutes=1))
+        first.restart_wanted = {"at": _iso(now), "why": "context is long"}
+        first.git = dict(CLEAN)
+        first.suspended = {"at": _iso(now), "by": "person", "why": "an alarm"}
+        await agent._keep_running(now)
+        assert agent.sessions[sid] is first, "a suspended member is never replayed"
+        assert first.state == "idle" and not first.restarts, "nor closed"
+        assert first.restart_wanted, "its declaration stands for the person"
+        first.suspended = None
+        await person.call("kill", id=sid)
+
+
 async def test_a_wanted_restart_with_work_left_is_held_then_runs_once_pushed(agent, composerstubs, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -548,3 +569,29 @@ async def test_a_restart_twenty_minutes_in_is_replayed_with_new_work_and_early_w
                 await agent._keep_running(now + timedelta(hours=3))
                 assert agent.sessions[sid] is first and first.restart_wanted["early"], "early is the person's"
             await person.call("kill", id=sid)
+
+
+async def test_an_exited_wanted_restart_waits_while_its_profile_is_over_the_line(agent, composerstubs, tmp_path):
+    """The gate clears `gated` on an exited record, so rule 2 reads the profile's usage itself (§6 *Usage
+    gate*, TD-2938): a clean member that declared `restart_wanted` and exited on its own is not replayed
+    while the profile's reading is over its reserve's line, and is once the reading is under."""
+    await park_ticks(agent)
+    now = datetime.now(UTC)
+    agent._usage[""] = {"windows": [{"label": "5h", "pct": 85, "resets": None}], "reason": "ok"}
+    async with LocalClient() as person:
+        await person.call("set_settings", profile="", reserves={"5h": 30})
+        sid = await _member(agent, person, tmp_path, lane=["TD-1"])
+        rec = agent.sessions[sid]
+        rec.restart_wanted = {"at": _iso(now), "why": "context is long"}
+        rec.git = dict(CLEAN)
+        rec.state, rec.pane, rec.exit_code, rec.gated = "exited", True, 0, None
+        agent.store.save(rec)
+        assert agent._profile_gated(rec.profile, now, rec.team), "85% is over the profile's 70%"
+        await agent._keep_running(now)
+        assert agent.sessions[sid] is rec and rec.state == "exited" and not rec.restarts, "not restarted into a pause"
+        assert rec.restart_wanted, "its declaration stands for after the pause"
+        agent._usage[""] = {"windows": [{"label": "5h", "pct": 50, "resets": None}], "reason": "ok"}
+        await agent._keep_running(now + timedelta(minutes=1))
+        new = agent.sessions[sid]
+        assert new is not rec and [r["why"] for r in new.restarts] == ["wanted"], "under the line: restarted"
+        await person.call("kill", id=sid)

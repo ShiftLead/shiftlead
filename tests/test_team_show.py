@@ -3,6 +3,7 @@ reply the page draws from, for a team before the cut-over, on this host and on a
 
 from __future__ import annotations
 
+import contextlib
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -51,9 +52,21 @@ def test_login_rows_carry_the_accounts_models_and_state():
             "pin": None,
             "asks": False,
             "models": ["opus", "fable"],
+            "models_unread": False,
             "at_reserve": False,
         }
     }
+
+
+def test_a_login_whose_accounts_model_table_was_not_read_is_marked_unread():
+    """TD-2582: an account whose `models` reading failed (no families, unconfirmed) is told apart from one that offers
+    none, so a node's pick waits on it rather than refusing *no login offers*."""
+    read = _read()
+    read["tools"][0]["accounts"][0]["models"] = {"families": [], "default": None, "unconfirmed": True}
+    assert ts.login_rows(read, {}, now=NOW)["claude:a"]["models_unread"] is True
+    rows = ts.login_rows(read, {}, now=NOW)
+    assert ts.models_unread(["claude:a"], rows) == ["claude:a"]
+    assert ts.models_unread(["claude:a"], {"claude:a": {**rows["claude:a"], "state": "limited"}}) == []
 
 
 def test_the_teams_reserve_is_added_to_the_line():
@@ -123,6 +136,9 @@ def test_a_broken_copy_of_the_flow_costs_the_flow_and_never_the_read(tmp_path, m
 
         def entries(self):
             return {}
+
+        def reading(self):
+            return contextlib.nullcontext()
 
     (tmp_path / "shiftlead").mkdir()
     monkeypatch.setattr(team_show, "StageStore", Store)
@@ -273,19 +289,25 @@ def test_open_records_are_named_for_delete_and_another_teams_are_not(tmp_path, m
 
 
 def test_each_audit_is_drawn_with_when_it_next_comes_round(tmp_path, monkeypatch):
-    flow = {**FLOW, "audits": [*FLOW["audits"], {"name": "Code", "model": "sonnet", "every": "3 merged-pull-requests"}]}
+    code = {"name": "Code", "model": "sonnet", "every": "3 merged-pull-requests", "touching": ["src/**"]}
+    flow = {**FLOW, "audits": [*FLOW["audits"], code]}
     runs = {"docs": {"started_at": _TWO_HOURS_AGO, "holder": None, "base": "b0"}, "code": {"base": "b1"}}
     seen: list[tuple] = []
     store = SimpleNamespace(audit=lambda team, key: runs.get(key))
 
     def merged(root, ref):
         seen.append(("count", ref))
-        return lambda base: {"b1": 1}.get(base)
+
+        def count(base, touching=None):
+            seen.append(("touching", touching))  # the Team page's *n to go* reads the run's own count (TD-3037)
+            return {"b1": 1}.get(base)
+
+        return count
 
     monkeypatch.setattr(team_show.stage_audit_pass, "merged_since", merged)
     monkeypatch.setattr(team_show.gitinfo, "default_branch", lambda root: "main")
     got = team_show.audit_rounds("t", flow, store, tmp_path, NOW)
-    assert got == {"docs": "in 4h", "code": "2 to go"} and seen == [("count", "origin/main")]
+    assert got == {"docs": "in 4h", "code": "2 to go"} and seen == [("count", "origin/main"), ("touching", ["src/**"])]
     view = team_show.view("t", _doc(), {}, HEAD, "home", flow, (), rounds=got)
     assert [(a["name"], a["next"]) for a in view["audits"]] == [("Docs", "in 4h"), ("Code", "2 to go")]
     assert team_show.view("t", _doc(), {}, HEAD, "home", flow, ())["audits"][0]["next"] is None
@@ -315,6 +337,9 @@ class _AuditStore:
             raise ValueError("bad json")
         return {}
 
+    def reading(self):
+        return contextlib.nullcontext()
+
 
 def test_the_call_hands_the_page_each_audits_next_clock(tmp_path, monkeypatch):
     root = tmp_path / "shiftlead"
@@ -330,6 +355,47 @@ def test_the_call_hands_the_page_each_audits_next_clock(tmp_path, monkeypatch):
     got = team_show.call(team="t", doc=_doc(), rows={}, head=HEAD, here="home", roots=[root])
     assert got["unread"] is None and seen == [("t", "build", root)]
     assert [(a["name"], a["next"]) for a in got["audits"]] == [("Docs", "in 4h")]
+
+
+def test_the_call_reads_the_copy_and_the_records_over_one_tip_though_a_push_lands_between(tmp_path, monkeypatch):
+    """§4.9c *The records are read once* (TD-2586): the page's reads are one reading from the store, so the home's own
+    push landing after the flow copy is read and before the records are is not half seen."""
+    import subprocess
+    import threading
+
+    from shiftlead.stagerecord import StageStore, new_record
+
+    origin, root = tmp_path / "o.git", tmp_path / "shiftlead"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    for args in (
+        ("config", "user.email", "t@example.com"),
+        ("config", "user.name", "t"),
+        ("remote", "add", "origin", str(origin)),
+        ("commit", "-q", "--allow-empty", "-m", "init"),
+        ("push", "-q", "origin", "main"),
+    ):
+        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+    home = StageStore(root)
+    home.ensure_branch()
+    home.put_flow("t", yaml.safe_dump(FLOW))
+    home.put_entry(new_record("TD-1", "build", "Build", team="t"), "entered")
+
+    class Racing(StageStore):
+        def flow(self, team):
+            got = super().flow(team)
+            push = threading.Thread(  # another thread of the home writes, as an act or `ao stage end` would
+                target=lambda: StageStore(root).put_entry(new_record("TD-2", "build", "Build", team="t"), "entered")
+            )
+            push.start()
+            push.join(timeout=60)
+            return got
+
+    monkeypatch.setattr(team_show, "StageStore", Racing)
+    monkeypatch.setattr(team_show.flow_save, "listing", lambda roots: {"flows": []})
+    got = team_show.call(team="t", doc=_doc(), rows={}, head=HEAD, here="home", roots=[root])
+    assert got["unread"] is None and "TD-1" in str(got) and "TD-2" not in str(got)
+    assert set(StageStore(root).entries()) == {"TD-1", "TD-2"}, "the push landed, after the page's one reading"
 
 
 def test_a_state_branch_that_cannot_be_read_draws_no_next_clock(tmp_path, monkeypatch):

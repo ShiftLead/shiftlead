@@ -411,7 +411,8 @@ async def test_a_move_tells_the_page_and_a_move_where_it_is_does_not(agent, tmp_
 
     monkeypatch.setattr(agent, "_broadcast", broadcast)
     await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001")
-    assert [e["event"] for e in told] == ["queue"] and told[0]["queue"]["cards"][0]["id"] == "r#TD-005"
+    assert told == [{"event": "queue"}]  # no reading (TD-2589): the page asks, and is served the move laid over
+    assert (await agent.rpc_queue())["cards"][0]["id"] == "r#TD-005"
     told.clear()
     await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001")  # where it is now
     assert told == []

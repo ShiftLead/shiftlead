@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from sessionorc import board
-from shiftlead.stage_acts import Act, Holder, Reading, choose
+from shiftlead.stage_acts import NEVER_TOOK_AFTER, Act, Holder, Reading, choose
 from shiftlead.stage_end import ARCHIVE
 from shiftlead.stage_make import _offer_again, make, offer, sweep_closed
 from shiftlead.stage_start import Work
@@ -1162,3 +1162,282 @@ def test_the_homes_rows_tell_a_fresh_session_nothing(store):
     store.put_entry(record, "an ask row as well")
     got, started, _ = offer_it(store, replace(READY, work=None))
     assert got.made and started[0][1].came == "the merge gate failed on ci (`refused` at `review`)"
+
+
+# -- the repo's lock is not held while the session is created (§4.9c act 5, TD-2587) ----------------------------------
+
+
+def _offer_during(store: StageStore, during: Any, *, copy: Any = None, look: Any = None, holder: str = "s9") -> Any:
+    """Offer TID, running `during()` while its session is created, from another thread as another call would."""
+    import threading
+
+    from shiftlead.stagerecord import ANY
+
+    done: list[Any] = []
+
+    def start(_key: str, _work: Work) -> str | None:
+        t = threading.Thread(target=lambda: done.append(during()), daemon=True)
+        t.start()
+        t.join(20)
+        assert not t.is_alive(), "the call made during the create waited on the repo's lock"
+        return holder
+
+    act = choose(store.entry(TID), READY)
+    got = offer(
+        store, TID, act, READY, FLOW, start, lambda *_a: None, team="t", copy=ANY if copy is None else copy, look=look
+    )
+    return got, done
+
+
+def _end_another(store: StageStore) -> Any:
+    """An `ao stage end`'s write on another entry, in a span of the repo's lock of its own."""
+    with store.locked():
+        store.put_entry({**new_record("TD-8", "new-flow", "build", holder="s8"), "holder": None}, "TD-8 ended")
+    return "ended"
+
+
+def test_an_end_of_another_entry_is_answered_while_a_session_is_created(store):
+    got, done = _offer_during(store, lambda: _end_another(store))
+    assert done == ["ended"] and got.made  # whatever else moved on the branch, the offer's own readings stand
+    assert store.entry(TID)["holder"] == "s9" and store.entry("TD-8")["holder"] is None
+
+
+def test_a_record_that_moved_during_the_create_ends_the_new_session_and_writes_nothing(store):
+    put(store, stage="build", offers=1)
+
+    def moved() -> None:
+        with store.locked():
+            store.put_entry({**store.entry(TID), "waits": "person"}, "a question landed")
+
+    got, _ = _offer_during(store, moved)
+    assert not got.made and got.moved and got.end == "s9" and "its record moved" in got.why
+    assert store.entry(TID)["holder"] is None and store.entry(TID)["waits"] == "person"
+
+
+def test_a_record_written_during_a_first_offers_create_ends_the_new_session(store):
+    got, _ = _offer_during(store, lambda: put(store, holder="other"))
+    assert not got.made and got.moved and got.end == "s9"
+    assert store.entry(TID)["holder"] == "other"
+
+
+def test_a_rename_of_its_stage_during_a_first_offers_create_ends_the_new_session(store):
+    store.put_flow("t", "name: new-flow  # stage build\n")
+    got, _ = _offer_during(
+        store, lambda: store.put_flow("t", "name: new-flow  # stage make\n"), copy="name: new-flow  # stage build\n"
+    )
+    assert not got.made and got.moved and got.end == "s9" and "copy of its flow moved" in got.why
+    assert store.entry(TID) is None
+
+
+@pytest.mark.parametrize("why", ["team t's flow pick moved", "team t's flow x moved", "team t is not started"])
+def test_a_flow_pick_flow_or_stop_that_moved_during_the_create_ends_the_new_session(store, why):
+    looked: list[str] = []
+
+    def look() -> str | None:
+        looked.append("x")
+        return why
+
+    got, _ = _offer_during(store, lambda: None, look=look)
+    assert not got.made and got.moved and got.end == "s9" and why in got.why and looked == ["x"]
+    assert store.entry(TID) is None
+
+
+def test_the_second_look_is_taken_under_the_lock_after_the_create(store):
+    import threading
+
+    seen: list[bool] = []
+
+    def look() -> None:
+        t = threading.Thread(target=lambda: seen.append(store._shared.lock.acquire(timeout=0.2)), daemon=True)
+        t.start()
+        t.join(5)
+        return None
+
+    got, _ = _offer_during(store, lambda: None, look=look)
+    assert got.made and seen == [False]  # another thread could not take the lock while the second look ran
+
+
+def test_a_record_push_that_raises_after_the_create_ends_the_new_session(store, monkeypatch):
+    monkeypatch.setattr(store, "put_entry", lambda *_a, **_k: (_ for _ in ()).throw(OSError("push timed out")))
+    got, _ = _offer_during(store, lambda: None)
+    assert not got.made and got.end == "s9" and "push timed out" in got.why
+
+
+def test_a_start_that_never_took_spends_no_offer_once_a_stage_and_ends_its_session(store):
+    """TD-2642: a brief typed and never submitted is restarted within minutes, the first time at no offer's cost."""
+    stuck = Holder(never_took=True, at_composer=True, age=NEVER_TOOK_AFTER)
+    put(store, holder="s1", offers=1, entered_at="2026-12-04T09:00:00Z")
+    got = act_on(store, Reading(holder=stuck, may_start=True))
+    assert got.made and got.end == "s1"
+    record = store.entry(TID)
+    assert (record["holder"], record["offers"]) == (None, 1)
+    assert [(h["outcome"], h["reason"]) for h in record["history"]] == [("lost", "never-took")]
+    store.put_entry({**record, "holder": "s2"}, "test")
+    got = act_on(store, Reading(holder=stuck, may_start=True))
+    assert got.made and got.end == "s2"
+    assert store.entry(TID)["offers"] == 2
+
+
+def test_a_kill_spends_no_offer_once_a_stage_and_the_second_counts(store):
+    """TD-2819: a holder the machine ended is offered again at no offer's cost, its row's case `killed`; the next kill
+    in the same stage counts as any loss."""
+    killed = Holder(ended=True, killed=True)
+    put(store, holder="s1", offers=1, entered_at="2026-12-04T09:00:00Z")
+    assert act_on(store, Reading(holder=killed, may_start=True)).made
+    record = store.entry(TID)
+    assert (record["holder"], record["offers"]) == (None, 1)
+    assert [(h["outcome"], h["reason"]) for h in record["history"]] == [("lost", "killed")]
+    store.put_entry({**record, "holder": "s2"}, "test")
+    assert act_on(store, Reading(holder=killed, may_start=True)).made
+    record = store.entry(TID)
+    assert record["offers"] == 2 and record["history"][-1]["reason"] == "lost"
+
+
+def test_a_found_pull_request_is_written_and_an_offer_after_the_loss_carries_it(store):
+    """TD-2643's *Done when*: a record whose holder opened a PR names it and its branch, and the session offered the
+    entry again is started on them."""
+    put(store, holder="s1", offers=1)
+    work = EntryWork("wait", {"number": 5127, "branch": "build-td-7"})
+    got = act_on(store, Reading(work=work, holder=Holder(ended=True), may_start=True, within_size=True))
+    assert got.made and got.end is None
+    record = store.entry(TID)
+    assert (record["branch"], record["pr"], record["holder"], record["stage"]) == ("build-td-7", 5127, "s1", "build")
+    lost = Reading(pr_state="open", holder=Holder(ended=True), may_start=True, within_size=True)
+    assert act_on(store, lost).made  # offer again: the holder cleared, the offer counted
+    got, started, _ = offer_it(store, replace(READY, pr_state="open"))
+    assert got.made and started == [("build", Work(TID, "build-td-7", 5127))]
+
+
+# -- a decision already standing is adopted, never asked over; a refused landing is said once (§4.9c, TD-3029) --
+
+ANSWERS_OFFERED = {"Back to build — a session starts this stage again": "build", f"{OTHER} — words": None}
+
+
+def intent_on(store: StageStore, **over: Any) -> dict[str, Any]:
+    intent = {"person": "paul", "nonce": "n1", "ask": "Design ended as other, what next?", "context": "c"}
+    return put(store, holder=None, intent={**intent, "answers": ANSWERS_OFFERED, "at": "2026-12-08T00:00:00Z"}, **over)
+
+
+def adopt(store: StageStore, lifts: int = 1, **over: Any) -> dict[str, Any]:
+    intent_on(store, **over)
+    assert act_on(store, Reading(gate=True, lifts=lifts, design=True)).made
+    return store.entry(TID)
+
+
+def test_an_adoption_writes_only_the_record_with_the_gate_and_its_lifts(store, monkeypatch, caplog):
+    monkeypatch.setattr(board, "ask_on_entry", lambda *_a, **_kw: pytest.fail("no question is landed"))
+    intent_on(store)
+    tip = store.tip()
+    with caplog.at_level("INFO"):
+        assert act_on(store, Reading(gate=True, lifts=2, design=True)).made
+    got = store.entry(TID)
+    assert commits_since(store, tip) == 1
+    assert got["intent"] is None and got["waits"] == "person"
+    assert got["asked"]["adopted"] == {"gate": "decision (paul)", "lifts": 2} and got["asked"]["nonce"] == "n1"
+    assert got["answers"] == {"Back to build": "build", OTHER: None}
+    assert any("adopted the standing decision (paul)" in r.getMessage() for r in caplog.records)
+    assert choose(got, Reading(gate=True, lifts=2, design=True)) is None
+
+
+GO_PARTS = Reading(lifted="Go", lifts=2, go=True, design=True, open_parts=2, had_parts=True)
+
+
+@pytest.mark.parametrize("pr", [None, 4])
+def test_a_go_on_an_adopted_design_with_open_parts_waits_for_them(store, pr):
+    adopt(store, pr=pr)
+    reading = replace(GO_PARTS, pr_state="merged" if pr else None)
+    assert act_on(store, reading).made
+    got = store.entry(TID)
+    assert (got["waits"], got["answer"], got["asked"], got["answers"], got["holder"]) == (
+        "parts",
+        "Go",
+        None,
+        None,
+        None,
+    )
+    row = got["history"][-1]
+    assert (row["outcome"], row["reason"], row["by"], row["to"]) == ("answer", "Go", "paul", "build")
+    assert choose(got, replace(reading, lifted=None, go=False)) is None  # no offer, no session
+    done = Reading(design=True, had_parts=True, pr_state="merged" if pr else None)
+    assert named_act(choose(got, done)) == ("reconcile", "archive-design")
+
+
+def named_act(act: Any) -> tuple[str, str] | None:
+    return (act.name, act.case) if act else None
+
+
+def test_a_go_on_an_adopted_design_whose_parts_are_archived_archives_it_and_leaves_the_record(store, monkeypatch):
+    before = adopt(store)
+    asked: list[str] = []
+    monkeypatch.setattr(store, "archive", lambda tid, why: asked.append(why) or {"pr": 5})
+    reading = Reading(lifted="Go", lifts=2, go=True, design=True, had_parts=True)
+    assert act_on(store, reading).made
+    assert store.entry(TID) == before and asked == ["the person's answer: Go"]
+    assert named_act(choose(store.entry(TID), reading)) == ("answer", "")  # still open: archived again, never moved
+    assert act_on(store, reading).made and len(asked) == 2 and store.entry(TID) == before
+
+
+@pytest.mark.parametrize(
+    "reading",
+    [
+        Reading(lifted="B", lifts=2, design=True, open_parts=2),  # a session's own choices: words for the stage
+        Reading(lifted="Go", lifts=2, go=True),  # not a design
+        Reading(lifted="Go", lifts=2, go=True, design=True),  # a design with no parts at all
+    ],
+)
+def test_any_other_answer_to_an_adopted_decision_is_words_for_the_stage_that_asked(store, reading):
+    adopt(store, stage="polish")
+    assert act_on(store, reading).made
+    got = store.entry(TID)
+    assert (got["stage"], got["waits"], got["answer"], got["asked"]) == ("polish", None, reading.lifted, None)
+
+
+def test_a_lift_with_no_label_on_an_adopted_record_sets_its_question_again_kept(store, monkeypatch):
+    adopt(store, pr=4)
+    gone = Reading(lifts=2, design=True, open_parts=2, had_parts=True, pr_state="merged")
+    assert named_act(choose(store.entry(TID), gone)) == ("reconcile", "gate-again")
+    assert act_on(store, gone).made
+    intent = store.entry(TID)["intent"]
+    assert intent["kept"] and intent["after_merge"] and intent["nonce"] != "n1"
+    monkeypatch.setattr(board, "ask_on_entry", lambda *_a, **_kw: {"pr": 7})
+    assert act_on(store, gone).made  # landed
+    got = store.entry(TID)
+    assert got["asked"]["kept"] and got["asked"]["after_merge"] and "adopted" not in got["asked"]
+    waiting = replace(gone, gate=True, mark=got["asked"]["nonce"], work=EntryWork("take", {"number": 9, "branch": "b"}))
+    assert choose(got, waiting) is None  # no parts wait, no found pull request
+    lifted = replace(gone, lifted="Back to build", lifted_for=got["asked"]["nonce"], lifts=3)
+    assert act_on(store, lifted).made
+    after = store.entry(TID)
+    assert (after["stage"], after["waits"], after["answer"]) == ("build", None, "Back to build")
+
+
+def test_a_question_refused_is_written_on_the_intent_once_and_warned_once(store, monkeypatch, caplog):
+    intent_on(store)
+
+    def refuse(*_a: Any, **_kw: Any) -> None:
+        raise board.QuestionRefused("TD-7 already waits on decision (sam): it is asked once at a time")
+
+    monkeypatch.setattr(board, "ask_on_entry", refuse)
+    with caplog.at_level("WARNING"):
+        got = act_on(store, Reading())
+        assert not got.made and "already waits on decision (sam)" in got.why
+        refused = store.entry(TID)["intent"]["refused"]
+        assert refused["why"] == got.why and refused["at"]
+        tip = store.tip()
+        again = act_on(store, Reading())
+    assert not again.made and again.why == got.why and store.tip() == tip
+    warned = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warned) == 1 and warned[0].exc_info is None
+
+
+def test_a_plain_refusal_of_the_landing_is_raised_and_writes_nothing(store, monkeypatch):
+    intent_on(store)
+
+    def refuse(*_a: Any, **_kw: Any) -> None:
+        raise board.Refused("origin is out of reach")
+
+    monkeypatch.setattr(board, "ask_on_entry", refuse)
+    tip = store.tip()
+    with pytest.raises(board.Refused, match="out of reach"):
+        act_on(store, Reading())
+    assert store.tip() == tip and "refused" not in store.entry(TID)["intent"]

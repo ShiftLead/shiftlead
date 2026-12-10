@@ -660,6 +660,17 @@ def test_this_repos_own_file_defines_no_team_after_the_cut_over(tmp_path, monkey
     assert (here / repoconfig.resolve_role(cfg, "designer", aggregate.roles).brief).is_file()
 
 
+def test_the_design_copies_no_held_list_that_differs_from_this_repos_file():
+    """TD-2549: §4.9c *What is the repo's: `held:`* once gave shiftlead's protected files as a list that left
+    out `docs/ledger/log-sources.toml`. Any list of quoted paths the paragraph states is this repo's `held:`."""
+    here = Path(__file__).resolve().parents[1]
+    held = yaml.safe_load((here / ".shiftlead.yml").read_text())["held"]
+    text = (here / "docs/design/4.9c-flows.md").read_text()
+    para = text[text.index("**What is the repo's: `held:`.**") :].split("\n\n", 1)[0]
+    for found in re.findall(r"\[(\"[^\]]*)\]", para.replace("\n", " ")):
+        assert re.findall(r'"([^"]+)"', found) == held
+
+
 # ── `place:` and where a repo's team lands (design §4.9 *Where a repo's team lands*, TD-229 slice 3) ──
 
 

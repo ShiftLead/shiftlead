@@ -1,6 +1,6 @@
 """`ao doctor`'s verdicts (design §4.7 **`ao doctor`**, TD-465 slice 2): the client's judgement of
 the host agent's `doctor` and `repos` readings, the promote's build line, `ao org check`'s reading
-and, on a node, the client's own `ao` on `PATH` — nine checks, in order, each line in `ao org check`'s
+and, on a node, the client's own `ao` on `PATH` — ten checks, in order, each line in `ao org check`'s
 words (*ok*, *warning*, *lacking*), every lack naming its cure, since the command repairs nothing.
 Pure: the readings come in, the lines go out, so each verdict is tested against a faked reading."""
 
@@ -15,9 +15,10 @@ from typing import Any
 
 from sessionorc import adapters, containers
 from sessionorc import seams as seams_mod
+from sessionorc import suites as suites_mod
 from sessionorc.models import TOLD
 
-CHECKS = ("agent", "tmux", "hooks", "identity", "profiles", "nodes", "org", "repos", "route")
+CHECKS = ("agent", "tmux", "hooks", "identity", "profiles", "nodes", "suites", "org", "repos", "route")
 # the checks that read the home: on a node they say *home only* and count as neither (§4.7) — the
 # build against `main` (the agent line's) and org; the nodes row reads the node's own `ao` there (TD-998)
 HOME_ONLY = frozenset({"org"})
@@ -134,8 +135,18 @@ def _build(version: str, promote: dict[str, Any] | None, ahead: dict[str, Any], 
 def tmux(r: dict[str, Any]) -> list[dict[str, Any]]:
     """The server against the one the agent first read, and where it runs (§4.1)."""
     pid = r.get("pid")
+    unit = "shiftlead-tmux.service"
     if not pid:
+        if r.get("unit"):  # installed and down: the host agent starts no server outside it (§4.1, TD-2514)
+            text = f"tmux — no server: its unit {unit} is down (`sudo systemctl start {unit}`)"
+            return [_row("tmux", LACKING, text, tmux=r)]
         return [_row("tmux", LACKING, "tmux — no server", tmux=r)]
+    if r.get("unit") and r.get("runs") != "system":
+        text = (
+            f"tmux — a server outside its unit holds the default socket: pid {pid}, cgroup "
+            f"{r.get('cgroup') or 'unreadable'}; creates are refused until it ends and {unit} starts"
+        )
+        return [_row("tmux", LACKING, text, tmux=r)]
     if r.get("replaced"):
         was = (r.get("first") or {}).get("pid")
         text = f"tmux — server replaced under the agent: was {was}, now {pid} (restart the host agent)"
@@ -326,6 +337,32 @@ def _accounts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             )
             out.append(_row("profiles", WARNING, text, account=key, profiles=sorted(profs)))
     return out
+
+
+NOT_WRITTEN = "not written: a scratch home keeps no limit but in a CADENCE_SUITE_DIR of its own"
+
+
+def suites(reading: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Suites at once (§6 *Suites at once*, TD-2591): the number every suite's holder on this host reads, where it
+    came from, and what runs and waits, the Settings page's own line. A display: *ok* whatever it holds; a
+    `limit` file that does not hold the number (the host agent could not write it) is a warning, since each holder
+    then reads its own default; a host agent that predates the reading is a warning too. A scratch home, which writes
+    no `limit` (`suites.writes_limit`), says so and is *ok*."""
+    if not isinstance(reading, dict):
+        return [_row("suites", WARNING, "suites — not read: the host agent predates it (the next promote brings it)")]
+    text = f"suites — {suites_mod.line(reading)}"
+    if reading.get("writes") is False:  # a scratch home: the machine's slots are the live home's to number
+        return [_row("suites", OK, f"{text} · {NOT_WRITTEN}", suites=reading)]
+    if reading.get("written") != reading.get("n"):
+        return [
+            _row(
+                "suites",
+                WARNING,
+                f"{text} · the limit file in {reading.get('dir')} does not hold it: each holder reads its own default",
+                suites=reading,
+            )
+        ]
+    return [_row("suites", OK, text, suites=reading)]
 
 
 def nodes(

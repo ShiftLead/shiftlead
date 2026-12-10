@@ -16,13 +16,14 @@
      `who_w`, `pr_w`) — and every cell drawn, empty where a row has no priority or no PR, so a row keeps its place #}
   {#- **Completed** (TD-1189): the facet's other face, *in motion · completed*, stored per team (`motion:<team>`) -#}
   {%- set motion_pick %}<span class="seg" data-pick="motion"><button type="button" data-v="motion">in motion</button><button type="button" data-v="completed">completed</button></span>{% endset %}
+  {%- from "kind_shape.html" import kind_shape %}
   {% if 'motion' in drawn %}
   <div class="facet fmotion" style="--ref-n: {{ m.ref_w or 6 }}; --who-n: {{ m.who_w or 12 }}; --pr-n: {{ m.pr_w or 0 }}; --phase-n: {{ m.phase_w or 6 }}">
     <div class="mv" data-mv="motion"{% if m.motion_face == 'completed' %} hidden{% endif %}>
     <div class="fhead"><span class="kind">TDs in motion ({{ m.n_refs if m.n_refs is defined else m.motion | length }})</span> <span class="meta">{% for ph, n in m.phases %}{{ n }} {{ ph }}{{ ' · ' if not loop.last }}{% endfor %}</span>{{ motion_pick }}</div>
     {% for x in m.motion %}
     <div class="mrow">
-      <span class="mphase"><span class="phase {{ 'hue-' ~ x.color if x.color else 'st-out' }}">{{ x.stage }}</span></span>
+      <span class="mphase"><span class="phase {{ ('kind-' ~ x.kind) if x.kind else ('hue-' ~ x.color) if x.color else 'st-out' }}">{{ kind_shape(x.kind) }}{{ x.stage }}</span></span>
       {% if x.priority %}<span class="mprio bseg p-{{ x.priority }}" title="{{ x.priority | capitalize }}" aria-label="priority {{ x.priority | capitalize }}">{{ x.priority[0] | upper }}</span>{% else %}<span class="mprio"></span>{% endif %}
       <a class="mref mono strong" href="{{ m.repo.url if m.repo else '#' }}#{{ x.ref }}" title="{{ x.ref }}">{{ x.ref }}</a>
       <span class="mtitle" title="{{ x.title }}">{{ x.title }}</span>

@@ -3,6 +3,8 @@ RecursionError out of the read."""
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 import yaml
 
@@ -47,6 +49,9 @@ def test_a_stored_flow_nested_too_deeply_is_a_refusal_of_the_stage_end_call(monk
     class Store:
         def __init__(self, root):
             pass
+
+        def locked(self):
+            return threading.RLock()
 
         def flow(self, team):
             return "format: 3\nstages: " + "[" * 5000

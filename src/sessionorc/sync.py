@@ -357,6 +357,13 @@ def merge(
     return _gh(root, args, GATE_TIMEOUT)[0]
 
 
+def mergeable(root: Path | str, number: int) -> str | None:
+    """Pull request `number`'s `mergeable` as gh reads it (`CONFLICTING`, `MERGEABLE` or `UNKNOWN`, GitHub still
+    computing), upper-cased; None when it was not read."""
+    why, out = _gh(root, ["pr", "view", str(number), "--json", "mergeable", "--jq", ".mergeable"])
+    return out.strip().upper() or None if why is None else None
+
+
 def squash_env(env: dict[str, str], merged_by: str = MERGED_BY) -> dict[str, str]:
     """`squash-message`'s environment from the resolver's (§6 *Sync* step 5): the merge is signed `Merged-by:
     <merged_by>`, by default `shiftlead-sync`, and never with a model, since the home runs none — `AGENT_MODEL` and

@@ -870,6 +870,21 @@ def test_a_sweep_pr_is_one_medium_order_at_once_keyed_on_sweep_since_whatever_it
 
 
 @pytest.mark.unit
+def test_a_forks_lift_or_sweep_pr_is_no_gate_order_and_has_no_holder():
+    """TD-2632, design §4.4 *A PR the gate sweep opens is the team's at once*: a lift or sweep PR is never a
+    fork's, since anyone's fork can name its branch `lift/TD-n/live`. `red_prs` skips a fork again on its own,
+    so these read the predicates and `red_holders` (which the pages' *held by* reads) directly."""
+    for own, fork in ((_lift(), _lift(fork=True)), (_sweep(), _sweep(fork=True))):
+        assert workorders.is_gate_order(own) and not workorders.is_gate_order(fork), fork["branch"]
+    assert workorders.is_lift_order(_lift()) and not workorders.is_lift_order(_lift(fork=True))
+    assert workorders.is_sweep_order(_sweep()) and not workorders.is_sweep_order(_sweep(fork=True))
+    holder = _rec(progress=[ProgressEntry(ref="pr:1900"), ProgressEntry(ref="pr:1950")])
+    for pr in (_lift(), _sweep()):
+        assert workorders.red_holders([pr], [holder], T0, HOUR) == {str(pr["number"]): ["ao-g1"]}
+        assert workorders.red_holders([{**pr, "fork": True}], [holder], T0, HOUR) == {}, pr["branch"]
+
+
+@pytest.mark.unit
 def test_a_gate_head_that_is_no_order_now_is_never_a_red_or_filing_order():
     """TD-1854 (*One predicate decides*): an `until-<date>` lift before its day (no `lift_since`) red past
     `ORPHAN_AFTER` is no red order, and a held sweep PR with a read open is none either, nor listed held."""

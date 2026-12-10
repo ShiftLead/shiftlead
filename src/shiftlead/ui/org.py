@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from sessionorc import ledger, work, workorders
+from sessionorc import ledger, teamstore, work, workorders
 from sessionorc.models import open_prompts, pr_marks, stop_note
 from sessionorc.reports import branch_ref
 from shiftlead import flowdefs, teamrun
@@ -72,7 +72,19 @@ KIND_BARS = (
     ("evaluation", "evaluation"),
     ("other", "other"),
 )
-templates.env.globals["kind_bars"] = KIND_BARS  # the legend under the bar names them in its order
+
+
+class _KindBars:
+    """`KIND_BARS` as the legend and the rollup draw it: after the cut-over without *no lane*, which nothing is
+    marked then (§4.4 *An entry no lane takes is marked*, §4.9e, TD-2604). Read on each draw, so the marker's
+    write is drawn at the next render; the constant stays whole for its importers."""
+
+    def __iter__(self):
+        off = teamstore.first_shape_off()
+        return iter([b for b in KIND_BARS if not (off and b[0] == ledger.NO_LANE_KIND)])
+
+
+templates.env.globals["kind_bars"] = _KindBars()  # the legend under the bar names them in its order
 
 
 def _https(remote: str) -> str:
@@ -404,6 +416,17 @@ def _chip_of_role(role: str, stages: Any, review: bool, named: bool, colors: Map
     return (role or NO_ROLE), ""
 
 
+def stage_kind(st: Any) -> str:
+    """A stage's kind for its chip's hue and shape (§4.5 screen 16 *A kind*, §4.9c *A claim's chip is its stage*,
+    TD-2899): *review* for a review stage, *design* for a worker stage whose lane takes design-first entries (or one
+    named for it), else *build*."""
+    if st.review:
+        return "review"
+    if any(str(w).startswith("design") for w in st.lane) or st.name == "design":
+        return "design"
+    return "build"
+
+
 def motion_rows(
     members: Collection[dict[str, Any]],
     r: Mapping[str, Any] | None,
@@ -424,7 +447,8 @@ def motion_rows(
     (`repo_board.team_stages`), None where it is not read; a member whose difference (`FLOW_ACTS`, and
     `whats`, its lines) would move it to another stage reads its role. The PR is the claim's `pr`, the tick's
     `review_pr`, or an open PR whose head branch names the reference. A reference whose holders read
-    different chips is a row per chip; holders of one chip share a row. Each row carries `stage`, `color`
+    different chips is a row per chip; holders of one chip share a row. Each row carries `stage`, `kind` (its stage's,
+    `stage_kind`; '' for grey), `color`
     (a palette name, '' for grey) and the entry's `priority` (*high*, *medium*, *low* or ''). Rows in the
     flow's stage order, grey after by word, *you* last, then priority with High first, then by reference."""
     # a claimed work order (`board:<key>`, TD-384) is drawn as any reference, its title the line's head;
@@ -515,6 +539,9 @@ def motion_rows(
         row.setdefault("pr_state", "")
         row.setdefault("pr_url", "")
         out.append(row)
+    kinds = {st.name: stage_kind(st) for st in stages or ()}
+    for row in out:  # a stage's chip is drawn in its kind's hue with its shape; grey (you, a role's word) has none
+        row["kind"] = kinds.get(row["stage"], "") if row["color"] else ""
     rank = {p: i for i, p in enumerate(MOTION_PRIORITIES)}
     order = {st.name: i for i, st in enumerate(stages or ())}
     out.sort(

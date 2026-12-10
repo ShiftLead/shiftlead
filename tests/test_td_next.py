@@ -329,6 +329,7 @@ async def test_two_origins_at_once_keep_each_others_record(home, gh, tmp_path):
 @pytest.mark.integration
 async def test_a_persons_call_forwarded_from_a_node_is_served_at_the_home(home, gh, tmp_path):
     _one(tmp_path, gh)
+    (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")  # no entry is no person (§4.4a)
     resp = await home._forwarded("laptop", {"rpc": "td_next", "params": {"repo": "shiftlead"}, "caller": None})
     assert resp["result"]["ids"] == ["TD-001"], resp
     assert json.loads(paths.ids_file().read_text())["shiftlead/shiftlead"]["given"][0]["by"] == "person"
@@ -625,8 +626,10 @@ def test_the_cli_says_an_unreserved_id_and_each_warning_on_stderr_and_exits_0(tm
 
 
 def test_the_offline_refusal_names_the_script():
+    """TD-2651: the refusal is given no repo, so it names both commands: a pinned repo has no `scripts/` copy."""
     why = modes.offline_refusal("td_next", "ao-x", {}, host="laptop", home="kmaster")
-    assert "scripts/ledger_next_id.py" in why
+    assert "`agent-cadence run ledger_next_id.py` in a repo that pins agent-cadence" in why
+    assert "scripts/ledger_next_id.py in one that syncs it" in why
 
 
 # -- TD-1089: the caller's branch (§4.4 *The branch*, *Its answer*) -------------------------------------------------

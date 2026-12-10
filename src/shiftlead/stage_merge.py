@@ -8,6 +8,9 @@ The gate ends one of four ways. It passes, and the home merges; the record then 
 shows the merge and the ledger reads the entry archived. A cause a session can cure takes the outcome's `refused` move.
 A row only a person can cure sends the entry to the person with *Try the merge again*, spending no limit. No reading
 leaves the record `merging`, tried again on later passes for an hour, and then goes to the person, spending no limit.
+A pull request that conflicts with main is a cause a session can cure, though no row of the gate reads it: `land` reads
+the pull request's `mergeable` before it merges and again when the merge fails, and `run` reads `conflicts` in what
+`land` returned (TD-3045).
 
 `gate_and_land` makes the two for a repo: the gate's own script on the pull request, then cadence step 5's merge, signed
 `Merged-by: shiftlead-home`; the tick's stage pass (`stage_tick`) holds one pair per repo. Every row the gate writes is
@@ -23,7 +26,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, sync
+from sessionorc import cadence, reports, sync
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_end import TRY_AGAIN, _answers, _apply, _stage_or_none, destination
 from shiftlead.stage_make import Made, _ask, _back
@@ -39,9 +42,45 @@ SESSION_ROWS = frozenset(
 MERGING = Act("reconcile", "merging")
 MERGED_BY = "shiftlead-home"  # the squash's `Merged-by:` on a flow's merge, with no model since the home runs none
 _STAMP = "%Y-%m-%dT%H:%M:%SZ"
+CONFLICT = "the pull request conflicts with main"  # `land`'s answer where gh reads the pull request `CONFLICTING`
+# gh's own words for a merge refused on a conflict: GraphQL's, and the hint `gh pr merge` prints
+_CONFLICT_SAYS = ("has merge conflicts", "git merge origin/")
 
 Gate = Callable[[int, str], Mapping[str, Any] | None]  # `cadence.check`'s `{verdict, failed}`, or None for no reading
 Land = Callable[[int, str], str | None]  # merges that pull request at that head: None, or why it did not
+Head = Callable[[int], str | None]  # that pull request's head read by its number now: None, not read open (TD-2772)
+
+
+def head_of(root: Path | str) -> Head:
+    """The repo's `Head`: a pull request read by its number (`reports.pr_state_row`), its head where it reads open."""
+
+    def head(pr: int) -> str | None:
+        row = reports.pr_state_row(root, pr)
+        if not isinstance(row, Mapping) or row.get("state") != "open":
+            return None
+        return str(row.get("head") or "") or None
+
+    return head
+
+
+def head_again(reread: Head | None, pr: int, read: str) -> str | None:
+    """The head a merge compares with its record's, when the pass read `read` and that is not the record's: the pull
+    request read again by its number now (TD-2772). The pass's reading may predate a push that the stage's end saw
+    after it was taken, so a differing head refuses only once read after the record. None: it could not be read open
+    again, so the merge has no reading this pass. With no `reread`, the pass's own."""
+    if reread is None:
+        return read
+    try:
+        return reread(pr)
+    except Exception:  # noqa: BLE001 — a read that cannot run is no reading, whatever it raised
+        return None
+
+
+def conflicts(why: str | None) -> bool:
+    """Whether `land`'s answer says the pull request conflicts with main: its own `CONFLICT`, or gh's words for a
+    merge refused on a conflict, so a conflict that comes between the read and the merge is read the same."""
+    text = (why or "").lower()
+    return text.startswith(CONFLICT) or any(say in text for say in _CONFLICT_SAYS)
 
 
 def gate_and_land(root: Path | str) -> tuple[Gate, Land]:
@@ -49,7 +88,8 @@ def gate_and_land(root: Path | str) -> tuple[Gate, Land]:
     is kept for the merge: the head, and the trailers where the pinned tree composes the squash. `land` merges only a
     head the gate passed, at that head, and a composed squash only where it was composed for that head. A pin that
     composes none merges bare, as the sync pass does. A gate that cannot say whether the tree composes raises, which
-    `run` reads as no reading."""
+    `run` reads as no reading. `land` reads the pull request's `mergeable` before it merges and again when the merge
+    fails: `CONFLICTING` is `CONFLICT`, and `UNKNOWN` or no read merges, or keeps the merge's own answer."""
     passed: dict[int, tuple[str, str | None]] = {}
 
     def gate(pr: int, head: str) -> Mapping[str, Any] | None:
@@ -73,11 +113,19 @@ def gate_and_land(root: Path | str) -> tuple[Gate, Land]:
         got = passed.pop(pr, None)
         if got is None or got[0] != head:
             return "the gate has not passed this head"
-        if got[1] is None:
+        if sync.mergeable(root, pr) == "CONFLICTING":
+            return CONFLICT
+        why = merge(pr, head, got[1])
+        if why and not conflicts(why) and sync.mergeable(root, pr) == "CONFLICTING":
+            return CONFLICT
+        return why
+
+    def merge(pr: int, head: str, trailers: str | None) -> str | None:
+        if trailers is None:
             return sync.merge(root, pr, head)
         with tempfile.TemporaryDirectory(prefix="stage-merge-") as d:
             out = Path(d)
-            (out / "gate").write_text(got[1], encoding="utf-8")
+            (out / "gate").write_text(trailers, encoding="utf-8")
             if why := sync.compose(root, pr, out, merged_by=MERGED_BY):
                 return why
             try:
@@ -184,8 +232,10 @@ def run(
     gate: Gate,
     land: Land,
     now: datetime | None = None,
+    reread: Head | None = None,
 ) -> Made:
-    """Run the gate on the record's head and take the one way it ended."""
+    """Run the gate on the record's head and take the one way it ended. A head the pass read that is not the record's
+    is read again by its number (`reread`, `head_again`) before it refuses the merge."""
     at = now or datetime.now(UTC)
     with store.locked():
         record = store.entry(tid)
@@ -201,7 +251,12 @@ def run(
     if not s.head:
         return unread("the pull request's head was not read")
     if s.head != head:
-        return _refused(store, tid, head, s, doc, person, f"the head is {s.head[:12]}, not the one the verdict read")
+        now_head = head_again(reread, int(pr), s.head)
+        if not now_head:
+            return unread("the pull request's head was not read again after the record's")
+        if now_head != head:
+            why = f"the head is {now_head[:12]}, not the one the verdict read"
+            return _refused(store, tid, head, s, doc, person, why)
     try:
         got = gate(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a gate that cannot run is no reading, whatever it raised
@@ -227,4 +282,6 @@ def run(
         why = land(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a merge that cannot run leaves the record to be tried again
         why = f"the merge could not run: {e}"
+    if why and conflicts(why):
+        return _refused(store, tid, head, s, doc, person, CONFLICT)
     return unread(why) if why else Made(True)

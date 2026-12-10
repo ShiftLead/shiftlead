@@ -4,8 +4,9 @@
 write. The record is read again under that lock and the choice made again, so an `ao stage end` that landed after the
 home's reading is never overwritten: the act is simply not made, and the next pass reads afresh.
 
-It makes reconcile's cases that start no session (`close`, `renumbered`, `land-intent`, `wait-for-parts`,
-`mark-waiting`, `rewrite-flow`, `re-enter`, `archive-design`, `team-moved`) and those that put a question to the person
+It makes reconcile's cases that start no session (`close`, `renumbered`, `land-intent`, `adopt-gate`, `wait-for-parts`,
+`mark-waiting`, `rewrite-flow`, `found-pr`, `re-enter`, `archive-design`, `team-moved`) and those that put a question
+to the person
 (`merged-entry-open`, `pr-closed`, `stage-gone`, `gate-again`), a live check's merge closing its record with the
 entry open (`check-merged`, TD-2120), the person's answer (an archive answer landing its own
 pull request, a lift on a record whose pull request has since merged applied to nothing and said on the Log), the
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -30,8 +32,20 @@ from sessionorc import board
 from shiftlead import flow3
 from shiftlead.stage_acts import Act, Reading, choose, closed_expired
 from shiftlead.stage_end import ARCHIVE, _apply, _stage_or_none, destination
-from shiftlead.stage_start import Work
-from shiftlead.stagerecord import HOME, HOME_ROWS, StageStore, _now, answer_move, bare, new_record, run_of
+from shiftlead.stage_start import NoRoom, NotStarted, Work
+from shiftlead.stagerecord import (
+    ANY,
+    HOME,
+    HOME_ROWS,
+    StageStore,
+    StateMoved,
+    _now,
+    answer_move,
+    asked_from,
+    bare,
+    new_record,
+    run_of,
+)
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +55,13 @@ class Made:
     made: bool
     why: str = ""
     end: str | None = None  # the session this write took the record from
+    moved: bool = False  # the write found the state branch moved (`StateMoved`): nothing written, chosen again
+    # the start was held for want of room on its host (§4.9 *Room on a host*, TD-2512): the refusal's `room`, nothing
+    # written, no refusal of the act; the next pass offers it again
+    room: dict[str, Any] | None = None
+
+
+MOVED = "the state branch moved under the offer; nothing was written, and it is chosen again"
 
 
 Run = dict[str, Any] | None  # the held holder's `run`, built once by `make` (§4.9c *Every holder the home ends*)
@@ -76,7 +97,40 @@ def _renumbered(
 def _land_intent(
     store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[str, Any], *, run: Run = None
 ) -> Made:
-    store.land_intent(str(record["id"]))
+    """The intent's question landed on the entry. A landing refused because the question cannot be put on the entry as
+    it stands (`board.QuestionRefused`) keeps the intent and writes the refusal on it once, with one warning and no
+    traceback; the same words again write and log nothing (§4.9c *A refused landing is said once*, TD-3029). Any other
+    failure is raised to the pass as before, writing nothing on the intent."""
+    tid = str(record["id"])
+    try:
+        store.land_intent(tid)
+    except board.QuestionRefused as e:
+        words = str(e)
+        intent = record.get("intent") or {}
+        if (intent.get("refused") or {}).get("why") != words:
+            intent["refused"] = {"why": words, "at": _now()}
+            record["intent"] = intent
+            store.put_entry(record, f"the question could not be asked: {words}")
+            log.warning("%s: the question to the person could not be asked: %s", tid, words)
+        return Made(False, words)
+    return Made(True)
+
+
+def _adopt_gate(
+    store: StageStore, record: dict[str, Any], s: Reading, _doc: dict[str, Any], *, run: Run = None
+) -> Made:
+    """The entry already waits on the intent's person's decision, which the home did not write: the record adopts it
+    in one write, its answer map and `asked` the intent's, and `asked.adopted` naming the gate and the count of its
+    lifts the Log holds now. No ledger write, no pull request, no board item (§4.9c *A decision already standing is
+    adopted, never asked over*, TD-3029)."""
+    intent = record["intent"]
+    gate = f"decision ({intent.get('person')})"
+    answers, asked = asked_from(intent)
+    record.update(
+        intent=None, waits="person", answers=answers, asked={**asked, "adopted": {"gate": gate, "lifts": s.lifts}}
+    )
+    store.put_entry(record, f"waits on the person: adopts the standing {gate}")
+    log.info("%s: adopted the standing %s in place of asking again", record["id"], gate)
     return Made(True)
 
 
@@ -94,6 +148,17 @@ def _mark_waiting(
 ) -> Made:
     record["waits"] = "person"
     store.put_entry(record, "carries the home's gate: waits on the person")
+    return Made(True)
+
+
+def _found_pr(store: StageStore, record: dict[str, Any], s: Reading, _doc: dict[str, Any], *, run: Run = None) -> Made:
+    """The entry's open pull request, found by its head branch, is written on a record that names none, so it is kept
+    across a loss and named to the next session (§4.9c *At the first work pushed*, TD-2643). Holder and stage stand."""
+    row = s.work.pr
+    if row is None or not isinstance(row.get("number"), int):
+        return Made(False, "no pull request was found")
+    record.update(branch=row.get("branch"), pr=row["number"])
+    store.put_entry(record, f"its pull request #{row['number']} found on {row.get('branch')}")
     return Made(True)
 
 
@@ -293,11 +358,13 @@ def _stage_gone(
 
 
 def _gate_again(
-    store: StageStore, record: dict[str, Any], _s: Reading, doc: dict[str, Any], person: str, *, run: Run = None
+    store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str, Any], person: str, *, run: Run = None
 ) -> Made:
     """The gate and its item are gone with no answer: the same question again, under a new mark. Its question already
-    has its `ask` row, so it writes none (§4.9c)."""
+    has its `ask` row, so it writes none (§4.9c). One set again in place of a decision the record adopted is `kept`,
+    put knowing its pull request merged where it has, so its wait stays the gate's (TD-3029)."""
     asked = record.get("asked") or {}
+    kept = bool(asked.get("adopted") or asked.get("kept"))
     ask = asked.get("ask") or "This entry was waiting on you and its question is gone, what next?"
     context = asked.get("context") or "The entry's decision was removed with no answer recorded."
     answers = asked.get("answers") or _to_stages(doc)
@@ -309,7 +376,9 @@ def _gate_again(
         answers,
         blocked=record.get("blocked"),
         base=record,
-        after_merge=_knew_merge(record),  # the same question: a merge since it was asked still moved it on
+        # the same question: a merge since it was asked still moved it on, but for an adopted wait, which is the gate's
+        after_merge=(kept and s.pr_state == "merged") or _knew_merge(record),
+        kept=kept,
     )
     return Made(True)
 
@@ -327,9 +396,11 @@ _RECONCILE: dict[str, Callable[..., Made]] = {
     "close": _close,
     "renumbered": _renumbered,
     "land-intent": _land_intent,
+    "adopt-gate": _adopt_gate,
     "wait-for-parts": _wait_for_parts,
     "mark-waiting": _mark_waiting,
     "rewrite-flow": _rewrite_flow,
+    "found-pr": _found_pr,
     "re-enter": _re_enter,
     "archive-design": _archive_design,
 }
@@ -368,9 +439,54 @@ def _answer(store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str
     The move is not counted. `run` is the holder's that `_mark_waiting` kept, None where the question cleared it: an
     answer that moves the stage, or asks again, is the write that ends it and its row carries it (§4.9c)."""
     label = str(s.lifted)
+    if (record.get("asked") or {}).get("adopted"):
+        return _adopted_answer(store, record, s, doc, person, run)
     if s.pr_state == "merged" and not _knew_merge(record):
         return _unapplied(store, record, label)
     move, words = answer_move(record.get("answers") or {}, label)
+    return _move(store, record, s, doc, person, run, label, move, words)
+
+
+def _adopted_answer(
+    store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str, Any], person: str, run: Run
+) -> Made:
+    """The answer to a standing decision the record adopted, which its answer map does not hold and which is applied
+    whether or not the pull request merged since (§4.9c *A decision already standing is adopted*, TD-3029). A Go on a
+    design with open parts sends it to wait for them, the label kept as an `answer` row; one on a design whose parts are
+    all archived archives it, the record left as it was until the ledger reads it so. Every other label, and a Go on an
+    entry that is not a design or on a design with no parts at all, is words for the stage that asked."""
+    label = str(s.lifted)
+    if s.go and s.design and s.open_parts:
+        key = record["stage"]
+        row = {"from": key, "outcome": "answer", "reason": label, "by": person, "to": key, "head": None}
+        record.setdefault("history", []).append({**row, "at": _now(), **({"run": run} if run is not None else {})})
+        record.update(
+            answers=None, asked=None, blocked=None, answer=label, waits="parts", holder=None, gate_after_merge=False
+        )
+        store.put_entry(record, "the person's answer: Go, waits for its parts")
+        return Made(True)
+    if s.go and s.design and s.had_parts:
+        try:
+            store.archive(str(record["id"]), f"the person's answer: {label}")
+        except board.Refused as e:  # the record still waits, so the next pass tries again
+            return Made(False, f"the entry could not be archived: {e}")
+        return Made(True)  # the record closes when the ledger reads the entry archived
+    return _move(store, record, s, doc, person, run, label, None, label)
+
+
+def _move(
+    store: StageStore,
+    record: dict[str, Any],
+    s: Reading,
+    doc: dict[str, Any],
+    person: str,
+    run: Run,
+    label: str,
+    move: Any,
+    words: str,
+) -> Made:
+    """The move an answer makes: `move` from the answer map (None: *Something else*, back to the stage that asked, or
+    the blocked move where `blocked` is set), with the person's `words` kept for the next session."""
     if isinstance(move, dict) and move.get("merge"):
         return _merge_again(store, record, words)
     blocked = record.get("blocked") or {}
@@ -529,20 +645,29 @@ def offer(
     team: str,
     spent: Callable[[str], Any] | None = None,
     version: tuple[str, str] | None = None,
+    copy: str | None | object = ANY,
+    look: Callable[[], str | None] | None = None,
 ) -> Made:
     """Act 5: a fresh session of the stage holds the entry, with its claim, and the record says so. `start` returns the
-    holder's address or None; `claim` returns why it was refused or None. The lock is held throughout, so an entry is
-    never offered twice. A session whose claim or record could not be written is named in `Made.end` for the caller to
-    end, and the next pass offers afresh. `team` is the team whose flow `doc` is, written on a new record. `spent` reads
-    a session id's `models` sums, kept in the record's `spent_before` under the holder's bare id, so the row that ends
-    it counts only its own run (§4.9c *Each holder leaves a `run`*); none, or one that raises, drops the id's value.
-    `version` is the flow's canonical text and its hash (`stagerecord.flow_version`), written as the record's
-    `flow_hash`, the text kept under `flows/versions/` in the same commit where the branch keeps none for it; None
-    writes `flow_hash` null and keeps nothing (§4.9c *The flow's content hash*)."""
+    holder's address or None; `claim` returns why it was refused or None. **The repo's lock is not held while the
+    session is created** (§4.9c act 5, TD-2587): under it the offer is chosen; it is let go, the session is created and
+    takes its claim; it is taken again for the second look, and the record is written only where the record has the
+    content the offer read (or is absent, as then), the team's copy of its flow is `copy` (what the team's turn left;
+    `ANY` reads none) and `look` (the flow pick, the flow as read now, the team's started mark and the entry in the
+    ledger, against what the pass read) finds nothing moved. Else nothing is written and the new session is named in
+    `Made.end`, with `moved`, so it is ended and the next pass chooses again. A session whose claim or record could not
+    be written is named in `Made.end` for the caller to end, and the next pass offers afresh. `team` is the team whose
+    flow `doc` is, written on a new record. `spent` reads a session id's `models` sums, kept in the record's
+    `spent_before` under the holder's bare id, so the row that ends it counts only its own run (§4.9c *Each holder
+    leaves a `run`*); none, or one that raises, drops the id's value. `version` is the flow's canonical text and its
+    hash (`stagerecord.flow_version`), written as the record's `flow_hash`, the text kept under `flows/versions/` in
+    the same commit where the branch keeps none for it; None writes `flow_hash` null and keeps nothing (§4.9c *The
+    flow's content hash*)."""
     with store.locked():
         record = store.entry(tid)
         if act.name != "offer" or choose(record, s) != act:
             return Made(False, "the record moved since it was read")
+        was = deepcopy(record)  # the content the second look compares
         name = doc.get("name")
         first = record is None or bool(record.get("closed_at"))
         reopened = record is not None and first  # its closed record is copied in the offer's commit (§4.9c)
@@ -558,13 +683,22 @@ def offer(
         if key is None or not name:
             return Made(False, "the flow has no stage that takes this entry")
         came, answer = _came(record, key) if record is not None and not first else (None, None)
+    # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
+    try:
         holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
-        if holder is None:
-            return Made(False, "no session was started")
-        sums = _spent_at_offer(spent, holder, tid)
-        try:
-            if refused := claim(holder, tid):
-                return Made(False, f"the claim was refused: {refused}", end=holder)
+    except NoRoom as e:  # held for room: no record written, no refusal counted (§4.9 *Room on a host*, TD-2512)
+        return Made(False, "held for room on its host", room=e.room)
+    except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
+        return Made(False, f"no session was started: {e}")
+    if holder is None:
+        return Made(False, "no session was started")
+    sums = _spent_at_offer(spent, holder, tid)
+    try:
+        if refused := claim(holder, tid):
+            return Made(False, f"the claim was refused: {refused}", end=holder)
+        with store.locked():  # the second look: each reading has the content the offer read, else nothing is written
+            if moved := _second_look(store, store.entry(tid) != was, team, copy, look):
+                return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)
             if record is None or first:
                 record = {**new_record(tid, str(name), key, team=team, holder=holder), "branch": branch, "pr": pr}
             else:  # a count a loss left stands, so the next loss is the second
@@ -580,9 +714,31 @@ def offer(
             if version is not None and store.version(version[1]) is None:
                 kept[store.version_path(version[1])] = version[0]
             store.put_entry(record, f"offered at {key} to {holder}", also=kept)
-        except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
-            return Made(False, f"the offer did not finish: {e}", end=holder)
-        return Made(True)
+    except StateMoved:  # no refusal: the started session is ended and the act chosen again (§4.9c)
+        return Made(False, MOVED, end=holder, moved=True)
+    except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
+        return Made(False, f"the offer did not finish: {e}", end=holder)
+    return Made(True)
+
+
+CREATE_MOVED = "what the offer read moved while its session was created; nothing was written, and it is chosen again"
+
+
+def _second_look(
+    store: StageStore,
+    record_moved: bool,
+    team: str | None,
+    copy: str | None | object,
+    look: Callable[[], str | None] | None,
+) -> str | None:
+    """What moved while an offer's session was created (§4.9c act 5), under the repo's lock: its record, the team's
+    copy of its flow (against `copy`, what the team's turn left; `ANY` reads none) or what `look` reads again (the flow
+    pick, the flow as read now, and for an entry its team's started mark and its ledger entry). None: nothing did."""
+    if record_moved:
+        return "its record moved"
+    if copy is not ANY and team and store.flow(team) != copy:
+        return f"team {team}'s copy of its flow moved"
+    return look() if look is not None else None
 
 
 def _spent_now(spent: Callable[[str], Any] | None, holder: Any, tid: str) -> Any:

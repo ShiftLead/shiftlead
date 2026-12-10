@@ -104,6 +104,23 @@ def test_the_repo_page_says_each_warning_and_each_lack_with_its_cure_as_code():
     assert missing_seams(repo("n", seam_reading(lacks=[("ledger", bad)])))["unserved"] == [[(bad, False)]]
 
 
+def test_the_designs_repos_line_names_only_code_that_exists_and_where_the_page_takes_its_words():
+    """TD-2524: §4.7's **repos** line names where the Repo page's warning words come from, and every
+    `shiftlead.…` name it gives resolves (it once named a `SEAM_WORDS` the code no longer had)."""
+    import importlib
+    import re
+
+    text = (Path(__file__).resolve().parents[1] / "docs/design/4.7-cli.md").read_text()
+    line = next(x for x in text.splitlines() if "The words are `shiftlead.doctor.repos`" in x)
+    tail = line[line.index("The words are") :]
+    assert "SEAM_WORDS" not in tail
+    names = re.findall(r"`(shiftlead\.[\w.]+)`", tail)
+    assert {"shiftlead.doctor.missing_seams", "shiftlead.doctor.lacks", "shiftlead.ui.repo.missing_seams"} <= set(names)
+    for name in names:
+        mod, _, attr = name.rpartition(".")
+        assert callable(getattr(importlib.import_module(mod), attr)), name
+
+
 def test_init_is_read_as_a_repo_name(monkeypatch, capsys):
     """TD-1011, design §4.7: `ao repo` has no `init` word — a repo's ledger comes from agent-cadence's seeds —
     so `init` is a repo's name like any word but `add`, and `--repo` is no option of `ao repo`."""
@@ -299,3 +316,14 @@ def test_the_tick_reads_the_age_against_the_registry_and_carries_it(tmp_path, mo
     assert again[r]["seams"]["cadence_age"] == age
     calls = (bin_ / "gh.calls").read_text() if (bin_ / "gh.calls").exists() else ""
     assert "compare" not in calls
+
+
+def test_the_pr_wait_line_in_the_cli_section_names_the_gate_for_either_layout():
+    """TD-2660, §4.7 *ao pr wait*: the line a session copies to wait on its PR runs the gate that exists in a pinned
+    repo (`PINNED_GATE`'s command) and names the copied layout's (`DEFAULT_GATE`'s) beside it."""
+    text = (Path(__file__).parents[1] / "docs" / "design" / "4.7-cli.md").read_text()
+    line = next(ln for ln in text.splitlines() if "ao pr wait N --fresh --head $(git rev-parse HEAD) &&" in ln)
+    pinned = cadence.PINNED_GATE.removesuffix(" --json").replace("{pr}", "N")
+    copied = cadence.DEFAULT_GATE.removesuffix(" --json").replace("{pr}", "N")
+    assert f"&& {pinned}`" in line, "a pinned repo's session copies a command that exists"
+    assert f"`{copied}`" in line, "the copied layout's form is named beside it"

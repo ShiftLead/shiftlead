@@ -114,3 +114,25 @@ def transcript_paths(directory: str, cwd_root: str = "", top: str = "") -> dict[
         "top": top or directory or None,
         "wait": uiconf.file_link()["wait"],
     }
+
+
+def ended_run_here(sid: str, here: str) -> bool:
+    """Whether an ended run's id is this host's: no suffix, or this host's (§4.5 screen 9, TD-2680)."""
+    _rid, _sep, host = sid.partition("@")
+    return not host or host == here
+
+
+def ended_run_head(sid: str, run: dict[str, Any], here: str) -> dict[str, Any]:
+    """An ended run's head, from the RPC's reply alone (§4.5 screen 9, TD-2680): the id in place of the record's name,
+    the host the id's suffix names (else this one), the span's directory and profile, no model, and *ended run of
+    <from> to <to>*."""
+    _rid, _sep, host = sid.partition("@")
+    return {
+        "id": sid,
+        "host": host or here,
+        "dir": str(run.get("dir") or ""),
+        "profile": str(run.get("profile") or ""),
+        "conversation": str(run.get("conversation") or ""),
+        "from": str(run.get("from") or ""),
+        "to": str(run.get("to") or ""),
+    }

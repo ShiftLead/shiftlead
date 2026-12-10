@@ -95,7 +95,7 @@ class RankMixin:
                 self.rank_store.save(state)
         keys = self._pending_keys(cards, state)
         if it is not None and self._queue:  # applied on the page at once (§4.4 *A move lands*)
-            await self._broadcast({"event": "queue", "queue": self._queue_ranked(self._queue)})
+            await self._broadcast({"event": "queue"})  # no reading: the page asks for its own (TD-2589)
         log.info(
             "rank_move by %s: %s between %s and %s%s%s",
             by, want, prev, next, f" in {scope}" if scope else "", "" if it else " (where it is)",
@@ -207,7 +207,7 @@ class RankMixin:
         for root in sorted(landed or ()):
             await self._reread_board(root)
         if self._queue:
-            await self._broadcast({"event": "queue", "queue": self._queue_ranked(self._queue)})
+            await self._broadcast({"event": "queue"})  # no reading: the page asks for its own (TD-2589)
 
     def _rank_flush(self, cards: list[dict[str, Any]], repos: Mapping[str, tuple[str, str, Any]]) -> set[str]:
         """One flush (§4.4 *A move lands*): every intent re-derived against `cards` in the order made, its

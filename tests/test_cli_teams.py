@@ -1412,7 +1412,9 @@ def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes
     ]
     assert argv[9] == "=ao-repo-w:"
     assert cli.main(["focus", "ao-repo-l@laptop"]) == 1
-    assert "runs on laptop: no terminal reaches it from here" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "runs on laptop: no terminal reaches it from here" in err
+    assert "over the link, which nothing tracks yet)" in err and "TD-057" not in err
 
 
 # ── `ao team --skill`: the recipe for standing a team up (TD-067) ────────────────────────────────
@@ -2529,6 +2531,27 @@ def test_team_list_and_repo_say_a_team_is_over_its_line(world, capsys):
     both = {"crossed": [{"line": "oldest", "value": 3 * 86400, "limit": 2 * 86400},
                         {"line": "review", "value": 5 * 3600, "limit": 7200}]}  # fmt: skip
     assert teamrun.balance_note(both) == "over its line: oldest PR 3d, line 2d, review waiting 5h, bound 2h"
+
+
+def test_team_list_says_a_started_switched_team_with_no_session_is_over_its_line(world, capsys):
+    """§6 *Balance* *What a person sees*, §4.9d *Holds new work* (TD-2540): a switched team a file still defines carries
+    its mark with no live session while it is started, so `ao team list` says it; stopped, it says nothing."""
+    tmp_path, state = world
+    root = str(tmp_path / "shiftlead")
+    mark = {"since": "", "repo": root, "crossed": [{"line": "prs", "value": 9, "limit": 8}]}
+    reading = {"name": "shiftlead", "root": root, "prs": {"open": []}, "ledger": {"entries": []}, "at": ""}
+    state["repos"] = {root: {**reading, "balance": {"ao-grind": mark}}}
+    (tmp_path / "home" / "settings.yml").write_text(
+        yaml.safe_dump({"cut_over": "2026-12-01", "teams": {"ao-grind": {"repo": "shiftlead", "balance": {"prs": 8}}}})
+    )
+    state["host"] = {"team_marks": {"ao-grind": {"started": {"since": "2026-12-01T06:00:00Z", "by": "person"}}}}
+    assert cli.main(["team", "list"]) == 0
+    assert "over its line: 9 open PRs, line 8" in capsys.readouterr().out
+    assert cli.main(["--json", "team", "list"]) == 0
+    assert json.loads(capsys.readouterr().out)["teams"][0]["balance"] == mark
+    state["host"] = {"team_marks": {"ao-grind": {"stopped": {"at": "2026-12-01T07:00:00Z", "by": "person"}}}}
+    assert cli.main(["team", "list"]) == 0
+    assert "over its line" not in capsys.readouterr().out
 
 
 def test_balance_now_reads_the_numbers_as_the_tick_gathers_them():

@@ -233,7 +233,9 @@ async def test_with_work_off_a_file_it_alone_makes_a_filing_watch(agent, tmp_pat
 
 
 async def _send(agent, d, **kw):
-    return (await agent.rpc_msg(caller=d, to=["person"], **kw))["entry"]
+    # `again`: these tests send the same words twice to meet the director's checks, which a repeat would fold into
+    # the first send unchecked (§4.10 *What survives a restart and a dropped link*, TD-2541)
+    return (await agent.rpc_msg(caller=d, to=["person"], **{"again": True, **kw}))["entry"]
 
 
 @pytest.fixture
@@ -785,3 +787,4 @@ def test_pass_up_refuses_shows(capsys):
 
     assert cli.main(["msg", "--pass-up", "m-9", "--recommend", "go", "--shows", "fyi"]) == 2
     assert "--shows does not apply" in capsys.readouterr().err
+

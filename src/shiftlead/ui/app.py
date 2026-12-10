@@ -32,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 from markupsafe import Markup
 
 from sessionorc import board as board_mod
-from sessionorc import gitinfo, hosts, logins, mail, naming, paths, teamstore, workorders
+from sessionorc import briefs, gitinfo, hosts, logins, mail, naming, paths, roomwait, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
@@ -75,6 +75,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     FLOW_STAGES,  # noqa: F401
     FLOW_WHATS,  # noqa: F401
     FLOWS,  # noqa: F401
+    HOLD_WORDS,  # noqa: F401
     MEMBER_HOLD,  # noqa: F401
     MODE_KEYS,  # noqa: F401
     MODE_VIA_WORDS,  # noqa: F401
@@ -102,11 +103,15 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     closed_keep,  # noqa: F401
     fill_words,  # noqa: F401
     flow_mark,  # noqa: F401
+    fold_label,  # noqa: F401
     gated_view,  # noqa: F401
     git_head,  # noqa: F401
     group_place,  # noqa: F401
     held_words,  # noqa: F401
     host_volatile,  # noqa: F401
+    keep_line,  # noqa: F401
+    keep_words,  # noqa: F401
+    live_ended,  # noqa: F401
     mode_line,  # noqa: F401
     mode_part,
     next_act,  # noqa: F401
@@ -164,6 +169,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _and,  # noqa: F401
     _as_session_id,  # noqa: F401
     _countdown,  # noqa: F401
+    _down_since,  # noqa: F401
     _from_asker_html,  # noqa: F401
     _getattr,  # noqa: F401
     _icon_cache,  # noqa: F401
@@ -201,6 +207,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     editor_link,  # noqa: F401
     form_person,
     go_now,  # noqa: F401
+    host_down_rows,
     host_name,  # noqa: F401
     identity_note,  # noqa: F401
     ledger_link,
@@ -250,7 +257,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     with_lines,  # noqa: F401
 )
 from .counts import CountsKeeper
-from .fanout import FAILED, SAID_MAX, Every, Fanout, OpenRate, Stream
+from .fanout import FAILED, SAID_MAX, Every, Fanout, OpenRate, Stream, refresh
 from .inbox import (  # re-exported: routes, templates and tests read these from the app (TD-196)
     _FIND_EDGE,  # noqa: F401
     _REPO_REF,  # noqa: F401
@@ -299,6 +306,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _find_text,  # noqa: F401
     _gh_user_type,  # noqa: F401
     _gh_user_type_read,  # noqa: F401
+    _git_files,  # noqa: F401
     _held_answered,  # noqa: F401
     _hold_inputs,  # noqa: F401
     _holder_rank,  # noqa: F401
@@ -320,6 +328,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _shot_on_host,  # noqa: F401
     _shot_on_origin,  # noqa: F401
     _shot_seen,  # noqa: F401
+    _stuck_job_words,  # noqa: F401
     _stuck_reason,  # noqa: F401
     _stuck_team_words,  # noqa: F401
     _stuck_text,  # noqa: F401
@@ -363,6 +372,9 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     horizon_of,  # noqa: F401
     idle_open_mark,  # noqa: F401
     inbox_sections,  # noqa: F401
+    killed_held,  # noqa: F401
+    killed_rows,
+    killed_title,  # noqa: F401
     kind_subject,  # noqa: F401
     lanes_hold,  # noqa: F401
     lanes_rows,  # noqa: F401
@@ -372,6 +384,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     live_look,  # noqa: F401
     look_pair,  # noqa: F401
     look_review,  # noqa: F401
+    look_seat,
     look_shots,  # noqa: F401
     memory_low_rows,
     needs_person,  # noqa: F401
@@ -389,6 +402,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     restart_mark,  # noqa: F401
     restart_subject,  # noqa: F401
     review_pr,  # noqa: F401
+    room_wait_rows,
     row_find,  # noqa: F401
     row_subject,  # noqa: F401
     shot_bytes,  # noqa: F401
@@ -438,6 +452,7 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     _chip_of_role,  # noqa: F401
     _holders_width,  # noqa: F401
     _https,  # noqa: F401
+    _KindBars,  # noqa: F401
     _own_stop,  # noqa: F401
     _pr_states,  # noqa: F401
     _reading_of,  # noqa: F401
@@ -467,6 +482,7 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     rollup,  # noqa: F401
     rollup_counted,  # noqa: F401
     rollup_rows,  # noqa: F401
+    stage_kind,  # noqa: F401
     team_lanes,  # noqa: F401
     team_named,  # noqa: F401
     team_repo,  # noqa: F401
@@ -548,7 +564,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     entry_hand,
     entry_line,
     entry_role,
-    entry_servicing,
+    entry_servicing,  # noqa: F401
     entry_teams,
     flow_head,  # noqa: F401
     fork_title,  # noqa: F401
@@ -564,6 +580,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     repo_window,
     seat_names,  # noqa: F401
     send_folds,
+    stale_defs,
     strip_group,  # noqa: F401
     team_groups,
     team_notes,
@@ -572,7 +589,14 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
 from .spend import INTERACTIVE as SPEND_INTERACTIVE
 from .spend import OUTSIDE as SPEND_OUTSIDE
 from .spend import SPEND_TTL, shape_view, spend_picks, spend_view, titles_of
-from .transcript import TRANSCRIPT_TURNS, transcript_editor, transcript_paths, transcript_view
+from .transcript import (
+    TRANSCRIPT_TURNS,
+    ended_run_head,
+    ended_run_here,
+    transcript_editor,
+    transcript_paths,
+    transcript_view,
+)
 
 # -- the Inbox's board reading, kept here: the suite patches both names on the app (TD-196) --------
 
@@ -584,14 +608,20 @@ def _passer_names(e: Mapping[str, Any], names: Mapping[Any, Any]) -> dict[str, s
     return {by: str(names.get(by, by)) for by in bys}
 
 
-def repo_teams(org: orgmod.Org, host: str) -> dict[str, str]:
+def repo_teams(org: orgmod.Org, host: str, switched: Mapping[str, str] | None = None) -> dict[str, str]:
     """Each checkout on `host` → the first team whose `repo:` is it, in definition order (design §4.9
     *Teams*): a repo has any number of teams, and where one must be named — Add entry's hand-to
     default, the start-on-work row — it is the first. A board row names its repo instead
-    (`repo_boards`, TD-741)."""
+    (`repo_boards`, TD-741). `switched` (`uiconf.switched_teams()`, team → repo), for the pages' display readings
+    alone (the Queue's team per repo, the Repo page's teams; §4.9d *A switched team is its setting*, TD-2584):
+    a switched team's repo is its setting's, and a team only `settings.yml` holds names a checkout no definition
+    names, after the definitions' teams."""
     out: dict[str, str] = {}
-    for tname, t in org.teams.items():
-        if path := org.checkout(t.repo, host):
+    said = dict(switched or {})
+    pairs = [(n, said.get(n) or t.repo) for n, t in org.teams.items()]
+    pairs += [(n, r) for n, r in said.items() if n not in org.teams]
+    for tname, repo in pairs:
+        if path := org.checkout(repo, host):
             out.setdefault(str(Path(path).expanduser().resolve()), tname)
     return out
 
@@ -727,14 +757,15 @@ def doer_hands(
     return hands
 
 
-def repo_boards(org: orgmod.Org, host: str) -> dict[str, dict[str, Any]]:
+def repo_boards(org: orgmod.Org, host: str, switched: Mapping[str, str] | None = None) -> dict[str, dict[str, Any]]:
     """Each checkout on `host` → what a board row of it carries (§4.5 screen 6 *a board item carries its
     repo*, TD-722, built by TD-741): the board is the repo's, so a row names the repo and no team —
     `name`, the rail's `repo` pick; `label`, *ContractMatch · samscrape* where the repo's project has
     several repos, else the name; and `teams`, every team whose `repo:` it is in definition order, which
     a team pick narrows board rows by and whose rail counts take them in; and `session_do`, whether a lane would take
     an `act` line's work (`road_refusal`'s `session` road, TD-1624), which `board_rows` folds into each row's
-    **Have a session do it**."""
+    **Have a session do it**. `switched` (`uiconf.switched_teams()`) puts each switched team in its setting's repo's
+    `teams`, a file defining it or not, as `repo_teams` reads it (§4.9d, TD-2584)."""
     out: dict[str, dict[str, Any]] = {}
 
     def entry(repo: str, path: Path) -> dict[str, Any]:
@@ -745,9 +776,12 @@ def repo_boards(org: orgmod.Org, host: str) -> dict[str, dict[str, Any]]:
     for repo, per_host in org.checkouts.items():
         if path := per_host.get(host):
             entry(repo, path)
-    for tname, t in org.teams.items():
-        if path := org.checkout(t.repo, host):
-            entry(t.repo, path)["teams"].append(tname)
+    said = dict(switched or {})
+    pairs = [(n, said.get(n) or t.repo) for n, t in org.teams.items()]
+    pairs += [(n, r) for n, r in said.items() if n not in org.teams]
+    for tname, repo in pairs:
+        if path := org.checkout(repo, host):
+            entry(repo, path)["teams"].append(tname)
     for root, e in out.items():
         e["session_do"] = not road_refusal(org, root, "session", host)
     return out
@@ -921,6 +955,49 @@ def resume_blocked(rec: dict[str, Any]) -> str:
     if not str(rec.get("name") or "") or not str(rec.get("dir") or ""):
         return "this record has no name or no directory to take back"
     return ""
+
+
+def switch_blocked(rec: Mapping[str, Any]) -> str:
+    """Why **Switch profile…** cannot act on this record, or "" (§4.5a *card: Switch profile…*, TD-2841): it moves a
+    `limited` session that holds its tool's conversation id, and nothing else — a record that left `limited` since the
+    page drew the button is refused before anything is touched."""
+    if str(rec.get("state") or "") != "limited":
+        return f"{rec.get('name') or rec.get('id')} is {rec.get('state')}, not limited: there is no cap to move off"
+    if not str(rec.get("adapter_id") or ""):
+        return "this record holds no tool session id, so there is no conversation to carry to another profile"
+    return ""
+
+
+async def switch_choices(call: Any, rec: Mapping[str, Any]) -> dict[str, Any]:
+    """The profiles **Switch profile…** offers a record (§4.5a *card: Switch profile…*, TD-2841): `{choices: [{key,
+    label, login}], why}`. After the switch-over, the logins of the record's own tool on the home's host — the New
+    session form's Login pick (`login_options`) narrowed to that tool; before it, the `profiles.yml` profiles naming the
+    record's adapter. The record's own is left out. A node's record lists none: the home reads only its own host's
+    logins, and Resume with changes… is that record's road. `why` says why the list is empty."""
+    adapter = str(rec.get("adapter") or "claude-code")
+    host = str(rec.get("host") or "")
+    if host and host != host_name():
+        return {"choices": [], "why": f"{host}'s logins are not read here: switch it from Resume with changes…"}
+    choices: list[dict[str, Any]] = []
+    if await asyncio.to_thread(teamstore.first_shape_off):
+        try:
+            read = await call("tools")
+        except HTTPException as e:
+            return {"choices": [], "why": f"the host agent did not serve its logins: {e.detail}"}
+        own = {str(rec.get("login") or ""), f"{adapter}:{rec.get('profile') or ''}"}
+        for o in login_options(read, {}):
+            if o["key"].rpartition(":")[0] == adapter and o["key"] not in own:
+                choices.append({"key": o["key"], "label": f"{o['key']} · {o['account']}", "login": True})
+    else:
+        try:
+            profs, _default = profiles_mod.load()
+        except ValueError as e:
+            return {"choices": [], "why": f"profiles.yml could not be read: {e}"}
+        for name, prof in profs.items():
+            if prof.adapter == adapter and name != str(rec.get("profile") or ""):
+                choices.append({"key": name, "label": name, "login": False})
+    why = "" if choices else f"no other profile of {adapter} on this host to move it to"
+    return {"choices": choices, "why": why}
 
 
 def resume_form_url(rec: dict[str, Any], why: str = "") -> str:
@@ -1128,7 +1205,7 @@ def render_heads(groups: list[dict[str, Any]] | None) -> list[dict[str, Any]] | 
             # the summary's facets (TD-176 slice 3), swapped by the client as the header is
             "summary": summary.render(g=g) if g.get("summary") and g["summary"].get("drawn") else "",
             # the team's + card (§4.5a *team card: + card*, TD-379): put in by the client when missing
-            "plus": plus.render(g=g) if g["team"] and g.get("defined") else "",
+            "plus": plus.render(g=g) if g["team"] and g.get("plus") else "",
             # each member's lane count, by id (TD-484): a claim or a ledger change moves its siblings'
             # counts too, so every delta patches every pill; "" takes the count away
             "lanes": {m["id"]: str(lanecount(m.get("lane_count"))) for m in g.get("members") or []}
@@ -1145,6 +1222,18 @@ def refill(held: dict[str, Any], new: Mapping[str, Any]) -> None:
     for k in set(held) - set(new):
         held.pop(k, None)
     held.update(new)
+
+
+def _brief_row(b: Mapping[str, Any]) -> dict[str, Any]:
+    """A brief as a Briefs page row draws it (§4.5 screen 16 *Briefs*): its own values, the line it opens with (a
+    heading's marks dropped) and its word count."""
+    text = str(b.get("text") or "")
+    first = next((ln.strip() for ln in text.splitlines() if ln.strip() and ln.strip() != "---"), "")
+    return {
+        **b,
+        "opens": first.lstrip("#").strip(),
+        "words": sum(1 for w in text.split() if any(c.isalnum() for c in w)),
+    }
 
 
 def _shown_folder(folder: str, home: str) -> str:
@@ -1563,6 +1652,9 @@ def not_own_shell(rec: dict[str, Any], name: str, directory: str) -> str | None:
 # long-lived request never holds a stale one.
 _REPOS_MEMO: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("repos_memo", default=None)
 REPOS_MEMO_TTL = 2.0
+# a burst of `usage` events (a session's report, the poll, a profile gone) is read once this long after the
+# first: one `usage` and one `gate` for the burst, never a pair per event (TD-2509)
+USAGE_SETTLE = 0.5
 LANES_WAIT = 5.0  # seconds a team's lanes reading waits on one RPC from its worker thread (TD-781)
 
 # What a page leaves out of the `repos` reading (the RPC's `omit`, design §4.4 *Repo facts*, TD-746):
@@ -1611,6 +1703,7 @@ class Readings:
         self.needs_cache: dict[str, Any] = {"rows": []}
         self.waits_cache: dict[str, Any] = {"at": 0.0, "waits": None}
         self.lanes_cache: dict[str, tuple[float, Any]] = {}
+        self.lanes_reading: dict[str, Any] = {}  # the lanes' read beside the events run (`refresh`, TD-2500)
         self.spend_cache: dict[str, Any] = {"at": 0.0, "teams": None}
 
     async def queue_cards(self) -> dict[str, tuple[str, str]]:
@@ -1626,11 +1719,17 @@ class Readings:
     async def defs(self) -> orgmod.Org:
         """The team definitions, read at most once in `DEFS_TTL` seconds: the events stream
         re-renders every header on every delta — a definition edited by hand shows within that."""
-        now = time.monotonic()
-        if self.defs_cache["org"] is None or now - self.defs_cache["at"] > DEFS_TTL:
-            # off the loop: every open page shares it, and the read is a file per registered repo
-            self.defs_cache.update(at=now, org=(await asyncio.to_thread(org_here))[0])
-        return self.defs_cache["org"]
+        c = self.defs_cache
+
+        async def read() -> None:
+            # off the loop: every open page shares it, and the read is a file per registered repo; its age
+            # from when it was had, so a read slower than the TTL is not due again at once (TD-2500)
+            c.update(org=(await asyncio.to_thread(org_here))[0], at=time.monotonic())
+
+        due = c["org"] is None or time.monotonic() - c["at"] > DEFS_TTL
+        # the events run draws from the last, and every card again once a read moves it (TD-2500)
+        await refresh(c, due, c["org"] is not None, read, value=lambda: c["org"], moved=lambda _b, _a: None)
+        return c["org"]
 
     async def seats_of(self, fleet: list[dict[str, Any]]) -> dict[str, str]:
         """The ids in `fleet` a team definition names as a seat — what `view()` draws *on call*
@@ -1686,13 +1785,18 @@ class Readings:
         """Today's `seats` row by team, for each team card's **spend** figure (§4.5a *team card: spend*,
         TD-832): read at most once in `SPEND_TTL` seconds, since every delta re-renders the headers and
         a day's figure moves by the turn. An agent that is down or too old leaves the figures off."""
-        now = time.monotonic()
-        if self.spend_cache["teams"] is None or now - self.spend_cache["at"] > SPEND_TTL:
+        c = self.spend_cache
+
+        async def read() -> None:
             got: dict[str, Any] = {}
             with contextlib.suppress(Exception):
                 got = {str(t.get("team")): t for t in (await self.call("seats", window="day")).get("teams") or []}
-            self.spend_cache.update(at=now, teams=got)
-        return self.spend_cache["teams"] or {}
+            c.update(teams=got, at=time.monotonic())
+
+        due = c["teams"] is None or time.monotonic() - c["at"] > SPEND_TTL
+        # the events run draws from the last, and the headers again once a read moves it (TD-2500)
+        await refresh(c, due, c["teams"] is not None, read, value=lambda: c["teams"])
+        return c["teams"] or {}
 
     async def pull_marks(self) -> None:
         """The home's pull readings (`host`'s `pulls`, §6 *Pull*) into `inbox.PULLS`, which the
@@ -1722,7 +1826,8 @@ class Readings:
         except Exception as e:  # noqa: BLE001 — said in words, never an empty board
             return [], f"board items are not shown: the host agent's repo reading could not be read ({e})"
         org, host = await self.defs(), host_name()
-        boards_of = await asyncio.to_thread(repo_boards, org, host)  # reads the marker per checkout (§4.9e)
+        # reads the marker per checkout (§4.9e); a switched team's rows narrow to it (§4.9d, TD-2584)
+        boards_of = await asyncio.to_thread(repo_boards, org, host, uiconf.switched_teams())
         fleet: list[dict[str, Any]] = []
         if await asyncio.to_thread(teamstore.first_shape_off):  # a Doer then resolves to a built-in tech lead (§4.9e)
             with contextlib.suppress(Exception):  # no list: a doer reads as unresolved, drawn by the lane test
@@ -1800,6 +1905,10 @@ class Readings:
             + memory_low_rows(home.get("memory_low"))
             # §4.5a *Inbox row: processes left behind* (TD-2137): the home's spells, a row per host
             + left_behind_rows(home.get("left_behind"))
+            # §4.5a *Inbox row: waiting for room* (TD-2887): the home's waits, a row per host 15 minutes on
+            + room_wait_rows(home.get("room_waits"))
+            # §4.5a *Inbox row: sessions killed* (TD-2820): the home's incidents, a row each, lines read off the views
+            + killed_rows(home.get("killed"), views)
             # §4.5a *Queue card / Inbox: stuck row* (§6 rule 13, TD-1497): the home's stuck asks, Open where held
             + stuck_rows(home.get("stuck"), records=fleet)
         )
@@ -1815,7 +1924,8 @@ class Readings:
         want = [str(t["name"]) for t in teams if t.get("name") and t["name"] not in manned]
         now = time.monotonic()
         stale = [n for n in want if n not in self.lanes_cache or now - self.lanes_cache[n][0] > DEFS_TTL]
-        if stale:
+
+        async def reread() -> None:
             org, loop, repos = await self.defs(), asyncio.get_running_loop(), None
             with contextlib.suppress(Exception):  # the request's one `repos` reading (TD-739); none is *unknown*
                 repos = await self.repos()
@@ -1838,8 +1948,19 @@ class Readings:
                         out[n] = None
                 return out
 
-            self.lanes_cache.update({n: (now, got) for n, got in (await asyncio.to_thread(read)).items()})
-        return {n: self.lanes_cache[n][1] for n in want}
+            got = await asyncio.to_thread(read)
+            self.lanes_cache.update({n: (time.monotonic(), g) for n, g in got.items()})
+
+        # the events run draws from the last reading of every team it has one of (TD-2500)
+        have = all(n in self.lanes_cache for n in want)
+        await refresh(
+            self.lanes_reading,
+            bool(stale),
+            have,
+            reread,
+            value=lambda: {n: g for n, (_, g) in self.lanes_cache.items()},
+        )
+        return {n: self.lanes_cache[n][1] for n in want if n in self.lanes_cache}
 
     async def with_lanes(self, rows: list[dict[str, Any]], fleet: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The definitions' rows (`teamrun.rows`) with what a team with no crew record holds (§4.5a team
@@ -1864,13 +1985,22 @@ class Readings:
         TD-274), for the surfaces that do not read the inbox themselves — the events stream, Focus,
         the sessions list — read at most once in `DEFS_TTL` seconds, `work_marks`' idiom; `{}` when
         the inbox cannot be read (a node's link down), and no card then says it waits."""
-        now = time.monotonic()
-        if self.waits_cache["waits"] is None or now - self.waits_cache["at"] > DEFS_TTL:
+        c = self.waits_cache
+
+        async def read() -> None:
             got: dict[str, Any] = {}
             with contextlib.suppress(Exception):
                 got = dict(await self.call("inbox", id=PERSON))
-            self.waits_cache.update(at=now, waits=waits_of(got.get("entries") or []))
-        return self.waits_cache["waits"] or {}
+            c.update(waits=waits_of(got.get("entries") or []), at=time.monotonic())
+
+        due = c["waits"] is None or time.monotonic() - c["at"] > DEFS_TTL
+
+        def moved(was: dict[str, Any], now: dict[str, Any]) -> set[str]:  # the records whose waits moved
+            return {i for i in {*was, *now} if was.get(i) != now.get(i)}
+
+        # the events run draws from the last, and redraws a record once a read moves its waits (TD-2500)
+        await refresh(c, due, c["waits"] is not None, read, value=lambda: c["waits"], moved=moved)
+        return c["waits"] or {}
 
     @timing.timed("inbox")
     async def person_inbox(
@@ -1928,10 +2058,13 @@ class Readings:
                     e.get("shots_ref") or "",
                 )
                 # §4.5a **Send to reviewer** (TD-292 slice 4b): the seat is the sender's team's
-                # techlead as this page reads it from `org.yml`; a look already with one reads so
-                t = (await self.defs()).teams.get(str(e.get("team") or ""))
-                seat = teams.seat_id(await self.defs(), t, t.host or here, here) if t is not None else ""
-                look_review(e, seat, t.techlead.name if seat and t and t.techlead else "", handed_by)
+                # techlead (`look_seat`); a look already with one reads so. An orphaned look's team is its
+                # stamp's (TD-2562), since its asker is gone
+                team = str(e.get("team") or (e.get("orphaned") or {}).get("team") or "")
+                seat, seat_name = look_seat(await self.defs(), team, fleet, here)
+                if seat and not e.get("team"):
+                    e["team"] = team  # the press names the team, as on any look
+                look_review(e, seat, seat_name, handed_by)
             if isinstance(lb := e.get("looked_by"), dict) and lb.get("seat"):
                 # the seat's reading names it by the name it is known by, as a sender is (§4.5a)
                 e["looked_by"] = {**lb, "name": names.get(str(lb["seat"]), str(lb["seat"]))}
@@ -1997,7 +2130,8 @@ class Readings:
         with contextlib.suppress(Exception):
             repos = await self.repos()
         with contextlib.suppress(Exception):
-            named = repo_teams(await self.defs(), host_name())
+            # a switched team's too: the Queue's Teams picks filter by it (§4.9d, TD-2584)
+            named = repo_teams(await self.defs(), host_name(), uiconf.switched_teams())
         return ledger_for_you(repos, fleet, named, None, inbox, handed=handed)
 
     async def card(self, id: str, words: bool) -> dict[str, Any] | None:
@@ -2298,21 +2432,32 @@ def create_app() -> FastAPI:
     work_cache: dict[str, Any] = {"at": 0.0, "work": None, "waiting": None, "balance": None, "team_marks": None}
 
     async def home_reading(fresh: bool = False) -> None:
-        now = time.monotonic()
-        if fresh or work_cache["work"] is None or now - work_cache["at"] > DEFS_TTL:
+        async def read() -> None:
             got: dict[str, Any] = {}
             with contextlib.suppress(Exception):
                 got = dict(await call("host"))
             with contextlib.suppress(Exception):  # the teams' stop times, for the headers a delta re-renders (TD-337)
                 uiconf.set_read(await call("settings"))
             work_cache.update(
-                at=now,
+                at=time.monotonic(),  # from when it was had (TD-2500)
                 work=dict(got.get("work") or {}),
                 waiting=dict(got.get("waiting") or {}),
                 balance=dict(got.get("balance") or {}),
                 # a read that failed keeps the last marks: without them a card loses its Start or Wind down
                 team_marks=got.get("team_marks") if got else work_cache["team_marks"],
             )
+
+        due = fresh or work_cache["work"] is None or time.monotonic() - work_cache["at"] > DEFS_TTL
+        # `fresh` is an answer's own read, waited on anywhere; the events run draws from the last, and the
+        # headers again once a read moves it (TD-2500)
+        marks = ("work", "waiting", "balance", "team_marks")
+        have = work_cache["work"] is not None and not fresh
+
+        def value() -> Any:
+            # the marks the headers draw; the settings read with them tell the runs themselves (`uiconf.listen`)
+            return None if work_cache["work"] is None else tuple(work_cache[k] for k in marks)
+
+        await refresh(work_cache, due, have, read, value=value)
 
     async def home_waiting(fresh: bool = False) -> dict[str, Any]:
         """What each live session waits on (`host`'s `waiting`, §4.9a *Waiting is read, never
@@ -2418,14 +2563,17 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             try:
                 # the top bar's number: the Inbox page's **Needs you** section, and not unread mail
                 # (§4.5a **Inbox page**, TD-069 steps 1–2) — mail *and* the session states, from the
-                # same `inbox_sections` the page uses, so the two numbers cannot drift apart
-                person = await call("inbox")
+                # same `inbox_sections` the page uses, so the two numbers cannot drift apart. It names
+                # `person` (TD-2536): a connection the host reads as a session is refused it, never answered
+                # with that session's own inbox, which the read would mark read and whose bell it would answer
+                person = await call("inbox", id=PERSON)
                 entries = person["entries"]
                 handed = person.get("handed") or ()
             except HTTPException as e:
                 # a node whose link is down refuses the mailbox (§4.4a): the banner says why, and
-                # the page is still this host's sessions
-                if e.status_code == 503 or (info or {}).get("mode") != "node":
+                # the page is still this host's sessions; so too a UI the banner says is not the person's,
+                # refused the person's mail (§4.8a): the page counts none of it
+                if e.status_code == 503 or ((info or {}).get("mode") != "node" and not _who_ctx(request)["who_note"]):
                     raise
         except HTTPException as e:
             if e.status_code != 503:
@@ -2470,6 +2618,10 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += memory_low_rows(None if agent_down else (info or {}).get("memory_low"))
         # …and a host's processes left behind by finished sessions (§4.5a *Inbox row: processes left behind*, TD-2137)
         promos += left_behind_rows(None if agent_down else (info or {}).get("left_behind"))
+        # …and a host where the home's own starts have waited for room (§4.5a *Inbox row: waiting for room*, TD-2887)
+        promos += room_wait_rows(None if agent_down else (info or {}).get("room_waits"))
+        # …and the sessions the machine ended, an incident a row (§4.5a *Inbox row: sessions killed*, TD-2820)
+        promos += killed_rows(None if agent_down else (info or {}).get("killed"), vs)
         # …and stuck work the person is asked to see (§4.5a *Queue card / Inbox: stuck row*, TD-1497)
         promos += stuck_rows(None if agent_down else (info or {}).get("stuck"), records=sessions)
         h.needs_cache["rows"] = []  # the host agent down, or nothing waiting: no *asked you* line (TD-354)
@@ -2533,6 +2685,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "person_overdue": person_overdue,
                 "person_fyi": person_fyi,
                 "node_banner": node_banner(info),
+                "host_rows": host_down_rows(vs),  # §4.2 *`unreachable` is a host's* (TD-2972)
                 "build_chip": None if agent_down else await chip_build(call, info),
                 "identity_note": identity_note(id_info),
                 "restart_note": "" if agent_down else restart_note(info, id_info),
@@ -2652,7 +2805,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             items = repo_items(org_layout(groups, repos, defs.projects.values(), vs, now), name)
         serving = [g for g in items if g["kind"] == "team"]
         here_root = str(Path(str(r.get("root") or "")).resolve())
-        named = repo_teams(org, host_name()).get(here_root, "")
+        named = repo_teams(org, host_name(), uiconf.switched_teams()).get(here_root, "")
         teams = list(dict.fromkeys([*(g["team"] for g in serving), *([named] if named else [])]))
         members = [m for g in serving for m in g["members"]]
         motion = [x for g in serving for x in (g.get("summary") or {}).get("motion") or []]
@@ -2783,10 +2936,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     for team, got in lanes.items()
                     if (ln := lanes_line(team, got, teamrun.lane_kinds(r), entries_by_id(r)))
                 ],
-                # under them, *needs a team* and each stale-team note (§4.4 *An entry names its team*, TD-764)
-                # after the cut-over the teams it compares are the built-in tech leads' (§4.9e)
+                # under them, *needs a team* and each stale-team note (§4.4 *An entry names its team*, TD-764):
+                # after the cut-over a definition is a team settings.yml holds for the repo, by name (§4.4 *A stale
+                # team*, TD-2604), started or not
                 "team_notes": team_notes(
-                    r, [t["team"] for t in entry_servicing(org, here_root, host_name(), (), sessions)], sessions
+                    r, stale_defs(org, r, host_name(), await asyncio.to_thread(teamstore.first_shape_off)), sessions
                 ),
                 "boards": boards,
                 "horizon": hz,
@@ -2875,28 +3029,57 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         )
 
     @app.get("/transcript/{sid}", response_class=HTMLResponse)
-    async def transcript(request: Request, sid: str, before: int | None = None, part: str = ""):
+    async def transcript(request: Request, sid: str, before: int | None = None, part: str = "", run: str = ""):
         """Screen 9, **Transcript** (design §4.5, §4.5a *Transcript*, TD-166): the record's tool
         transcript through the `transcript` RPC on the record's host — a read, gated by nobody (§9
         invariant 11), which never marks the session seen. `part=1` with `before` is *earlier
-        turns*: the twenty before the first shown, as the fragment the page puts above them."""
+        turns*: the twenty before the first shown, as the fragment the page puts above them.
+
+        **An ended run** (§4.5 screen 9, TD-2680): answered *no session* by `get`, the page asks `transcript` by the
+        id, which reads the id's newest ended run; opened with `?run=<from>` it asks with that `run` whatever `get`
+        says, and its fragment carries the same `run`. With an `ended_run` in the reply its head is the reply's."""
+        kw = {"run": run} if run else {}
         if part:
             try:
-                t = await call("transcript", id=sid, before=before, turns=TRANSCRIPT_TURNS)
+                t = await call("transcript", id=sid, before=before, turns=TRANSCRIPT_TURNS, **kw)
             except HTTPException as e:
                 return HTMLResponse(f'<p class="note">{html.escape(str(e.detail))}</p>', status_code=e.status_code)
             return templates.TemplateResponse(request, "transcript_turns.html", {"t": transcript_view(t)})
+        s: dict[str, Any] | None = None
         try:
             s = await call("get", id=sid)
         except HTTPException as e:
             if e.status_code == 503:
                 return RedirectResponse("/", status_code=303)  # the Org shows the down banner
-            raise
-        t, error = None, ""
+            if not (run or str(e.detail).startswith("no session")):
+                raise
+        t, error, got = None, "", {}
         try:
-            t = transcript_view(await call("transcript", id=sid, before=before, turns=TRANSCRIPT_TURNS))
+            got = await call("transcript", id=sid, before=before, turns=TRANSCRIPT_TURNS, **kw)
+            t = transcript_view(got)
         except HTTPException as e:  # no tool session id, no file on its host: the page says which
+            if s is None and not run:
+                raise  # no record: the RPC's own refusal, *no session <id>* where no run is kept either
             error = str(e.detail)
+        if run or isinstance(got.get("ended_run"), dict):
+            return templates.TemplateResponse(
+                request,
+                "transcript.html",
+                {
+                    "s": ended_run_head(sid, got.get("ended_run") or {"from": run}, host_name()),
+                    "ended": True,
+                    "t": t,
+                    "error": error,
+                    "editor": transcript_editor(t["path"], ended_run_here(sid, host_name())) if t else None,
+                    "paths": None,  # a turn's paths are plain text: the paths read answers only for a record (§4.6)
+                    "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "host": host_name(),
+                    "active": "Sessions",
+                    "usage": await chip_usage(call),
+                    "build_chip": await chip_build(call),
+                },
+            )
+        assert s is not None  # no record answered `get` only where an ended run is drawn above
         v = view(s)
         here = v["host"] == host_name()
         editor = transcript_editor(t["path"], here) if t else None
@@ -3762,6 +3945,20 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         ]
         return {"repo": repo, "worktrees": free}
 
+    @app.get("/api/room")
+    async def api_room(host: str = ""):
+        """The New session form's **Room** note (§4.5a *New session — the form*, §4.9 *Room on a host*, TD-2887): the
+        picked host's `host_room`, and where it has none, the words drawn under Start, which disable nothing. A host
+        that does not answer draws no note: its other readings say so."""
+        try:
+            got = await call("host_room", host=away_host(host))
+        except HTTPException:
+            return {"room": None, "note": ""}
+        words = roomwait.room_words(got) if isinstance(got, dict) and not got.get("room", True) else ""
+        full = isinstance(got, dict) and got.get("why") == "full"
+        tail = " — this session starts over it" if full else " — this session starts anyway"
+        return {"room": got, "note": words + tail if words else ""}
+
     @app.get("/api/occupancy")
     async def api_occupancy(dir: str = "", host: str = ""):
         if not dir.strip():
@@ -4341,7 +4538,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             else:
                 why_key = "card"
             org, _notes = await asyncio.to_thread(org_here)
-            team = repo_teams(org, host_name()).get(root, "")
+            # a switched team services its setting's repo with no file defining it (§4.9d, TD-2584): after the
+            # cut-over the press starts on it, `plain` and with no controller where no definition names it
+            said = uiconf.switched_teams()
+            team = repo_teams(org, host_name(), said).get(root, "")
             role = await asyncio.to_thread(entry_role, org, team, type_)
             manager, ledger, cfg_why = "", repoconfig.DEFAULT_LEDGER, ""
             try:
@@ -4372,18 +4572,21 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # card-less: every `form()` below keeps it, since the form road's prompt travels in a URL (TD-1903)
             prompt = repoconfig.work_text(ref, repo, ledger, why_key, **work)
             t = org.teams.get(team) if team else None
+            # the host the team runs on: a switched team's setting's (§4.9d, TD-2584), a defined one's over its file's
+            thost = (uiconf.switched_host(team) if team in said else "") or (t.host if t is not None else "")
+            thost = thost or host_name()
             if t is not None:
-                mid = teams.manager_id(org, t, t.host or host_name(), host_name())
+                mid = teams.manager_id(org, t, thost, host_name())
                 manager = mid if mid in {s["id"] for s in teamrun.live(records)} else ""
 
             def form(why: str, role_: str = role) -> JSONResponse:
                 url = ledger_start_form(root, name, lane, team, role_, manager, prompt, why)
                 return JSONResponse({"ok": False, "form": url, "why": why})
 
-            if t is None:  # the form's *Interactive*, not `plain`: a role pick there is a team's
+            if t is None and team not in said:  # the form's *Interactive*, not `plain`: a role pick there is a team's
                 return form(f"no team services {repo}: pick one, or start the session with no team", "")
-            if (t.host or host_name()) != host_name():
-                return form(f"{team} runs on {t.host}: this press does not cross the link")
+            if thost != host_name():
+                return form(f"{team} runs on {thost}: this press does not cross the link")
             if cfg is None:
                 return form(cfg_why)
             if added_why:
@@ -4478,6 +4681,54 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return JSONResponse({"ok": False, "form": resume_form_url(rec, why), "why": why})
         return JSONResponse({"ok": True, "id": new["id"]})
 
+    @app.get("/api/sessions/{sid}/switch_profile")
+    async def switch_profile_choices(sid: str):
+        """design §4.5a **card: Switch profile…** (TD-2841): the dialog's list, `{choices, why}`, and the refusal the
+        press would meet (`blocked`), read when the dialog opens."""
+        rec = await call("get", id=sid)
+        return JSONResponse({**await switch_choices(call, rec), "blocked": switch_blocked(rec)})
+
+    @app.post("/api/sessions/{sid}/switch_profile")
+    async def switch_profile(sid: str, request: Request):
+        """design §4.5a **card: Switch profile…** (§4.3 *The limit dialog*, TD-2841): a `limited` session re-launched
+        under the picked profile, its conversation carried over. A person's act from the page, as **Resume** is: the
+        record is read again and refused, touching nothing, when it is no longer `limited`, holds no conversation id,
+        or the pick is not among its choices (its own among them); then the process is killed, the worktree kept,
+        and the one-press Resume's create (`resume_create`) made under the pick — the same name, so the same record
+        and its mail, `--resume` its `adapter_id`, attended. A create the agent refuses after the kill answers with
+        Resume with changes…'s form, the pick filled in and the agent's words on it: the record is `exited` by then,
+        and the form starts it again."""
+        body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+        pick = str((body or {}).get("profile") or "").strip()
+        rec = await call("get", id=sid)
+        if why := switch_blocked(rec):
+            raise HTTPException(409, why)
+        got = await switch_choices(call, rec)
+        choice = next((c for c in got["choices"] if c["key"] == pick), None)
+        if choice is None:
+            raise HTTPException(
+                409,
+                f"{pick or 'nothing'} is not a profile this session can move to"
+                + (f": {got['why']}" if got["why"] else ""),
+            )
+        await call("kill", id=sid)
+        rec = await call("get", id=sid)
+        params = resume_create(rec)
+        if choice["login"]:
+            params.update(login=choice["key"], adapter=choice["key"].rpartition(":")[0], profile="")
+        else:
+            params["profile"] = choice["key"]
+        try:
+            new = await call("create", **params)
+        except HTTPException as e:
+            why = str(e.detail).strip('"') or "the host agent refused the start"
+            moved = {**rec, "profile": choice["key"].rpartition(":")[2] if choice["login"] else choice["key"]}
+            form = resume_form_url(moved, f"killed, but not started under {choice['key']}: {why}")
+            if choice["login"]:
+                form += "&" + urlencode({"login": choice["key"]})
+            return JSONResponse({"ok": False, "form": form, "why": why})
+        return JSONResponse({"ok": True, "id": new["id"], "profile": choice["key"]})
+
     @app.post("/api/sessions/{sid}/attach")
     async def attach_file(
         sid: str,
@@ -4547,6 +4798,10 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             s = await call("restart", id=sid)
             # a seat at its fill ceiling comes back as itself, cleared, and the toast says so (TD-1422)
             seat = (s.get("name") or s.get("id") or sid) if s.get("seat") is not None else None
+            # the press is a look as any card control is (§4.2 *Unseen*, TD-2568): after a replay it finds the
+            # new record, which has ended no turn, and on a seat cleared at its ceiling it records its turn
+            with contextlib.suppress(HTTPException):
+                await call("seen", id=sid)
             return JSONResponse(
                 {"ok": True, "id": s.get("id") or sid, "unattended": bool(s.get("unattended")), "seat": seat}
             )
@@ -5243,6 +5498,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         teams: dict[str, str] = {}
         with contextlib.suppress(Exception):
             teams = {n: t.repo for n, t in (await h.defs()).teams.items() if t.repo}
+        # every switched team, a file defining it or not, on its setting's repo: its chip (§4.9d, TD-2584)
+        teams.update(uiconf.switched_teams())
         # the promote reading, read once: the completed lines' live mark (TD-904) and the top bar's build chip
         info: dict[str, Any] | None = None
         if not agent_down:
@@ -5516,11 +5773,15 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             agent_down = e.status_code == 503
             why = "" if agent_down else f"the host agent did not serve its tools: {e.detail}"  # an older agent
         weights: dict[str, Any] = {}
+        max_age: str | None = None
         if got is not None and got.get("switched"):
             try:  # prices' fill-in (§4.2b *A login's Settings*): an older agent or none drawn is no fill-in
-                weights = ((await call("settings")).get("spend") or {}).get("weights") or {}
+                read = await call("settings")
             except HTTPException:
-                weights = {}
+                read = {}
+            weights = (read.get("spend") or {}).get("weights") or {}
+            # *trust a reading for* in the head (§4.5a *Tools page: trust a reading for*, §4.5 screen 16 *What moves*)
+            max_age = str((read.get("usage") or {}).get("max_age") or "") if read else None
         if got is not None:
             home = str(Path.home())
             for c in [*got.get("tools", []), *got.get("not_ready", [])]:
@@ -5544,6 +5805,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "tools.html",
             {
                 "t": got,
+                "max_age": max_age,
                 "why": why,
                 "agent_down": agent_down,
                 "host": host_name(),
@@ -5567,9 +5829,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             request,
             "briefs.html",
             {
-                "standard": flow3.standard_briefs(),
-                "own": own,
+                "standard": [_brief_row(b) for b in flow3.standard_briefs()],
+                "own": [_brief_row(b) for b in own if isinstance(b, dict)],
                 "kinds": ("design", "build", "review", "audit"),
+                "dir": _shown_folder(str(briefs.org_dir()), str(Path.home())) + "/",
                 "why": why,
                 "agent_down": agent_down,
                 "host": host_name(),
@@ -5888,7 +6151,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         }
         by_repo = setmod.repo_teams(org.teams, held)
         if switched is not None:
-            switched["undeclared"] = setmod.undeclared(team, str(switched.get("repo") or ""), by_repo, readings)
+            # counted as Start's refusal counts them, the switched teams alone (TD-2670)
+            switched["undeclared"] = setmod.undeclared(
+                team, str(switched.get("repo") or ""), setmod.repo_teams({}, held), readings
+            )
         cut = got.get("cut_over")
         new_team = None
         if cut:  # **+ New team** is drawn disabled until the cut-over's marker (§4.9d *Before and after the cut-over*)
@@ -6014,10 +6280,14 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     if home_keys is None or c["account"] not in home_keys  # on the Tools page (§4.2b *The gauge*)
                 ],
                 "usage_moved": home_keys is not None,
+                # past the cut-over the Teams section is not drawn (§4.5 screen 16 *What moves*, TD-2903)
+                "cut_over": bool(got.get("cut_over")),
                 "max_age": str((got.get("usage") or {}).get("max_age") or ""),
                 # **settle** (§4.5a *Settings page: settle*, TD-710): the install's map as the field writes it
                 "settle": settle_mod.text_of(got.get("settle")),
                 "settle_default": settle_mod.text_of(settle_mod.DEFAULT),
+                # **keep ended sessions** (§4.5a, §5 `unattended_keep`, TD-3026): empty while the built-in holds
+                **setmod.keep_card(got.get("unattended_keep")),
                 # **weights** (§4.5a *Settings page: Usage*, TD-832): the prices the seat pass weighs at
                 "weights": setmod.weights_card((got.get("spend") or {}).get("weights")),
                 "profiles_file": str(profiles_mod.profiles_file()),
@@ -6062,6 +6332,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 ),
                 "browser_keys": setmod.BROWSER_KEYS,
                 "host_card": local_files["host_card"],
+                # **suites at once** (§4.5a *Settings page*, §6 *Suites at once*, TD-2591): the home's host card alone
+                "suites": setmod.suites_card(got.get("suites")),
                 "profile_cards": setmod.profile_cards(profiles, default),
                 "org_cards": setmod.org_cards(org.teams),
                 "files": {
@@ -6158,6 +6430,13 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             raise HTTPException(400, str(e)) from None
         return answer(await call("set_settings", settle=settle))
 
+    @app.post("/api/settings/keep")
+    async def settings_keep(request: Request):
+        """§4.5a *Settings page: keep ended sessions* (TD-3026): `{unattended_keep: text}` — whole minutes, empty
+        for the built-in — to `set_settings {unattended_keep}`, which refuses a value out of bounds in its words."""
+        body = await body_of(request)
+        return answer(await call("set_settings", unattended_keep=setmod.keep_body(body.get("unattended_keep"))))
+
     @app.post("/api/settings/spend")
     async def settings_spend(request: Request):
         """§4.5a *Settings page: Usage* → **weights** **Save** (TD-818, built by TD-832): `{rows: [{model,
@@ -6199,6 +6478,22 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             held["work"] = "on" if body.get("work") in (True, "on") else "off"
             held["watch"] = str(body.get("watch") or "").strip() or None
         return answer(await call("set_settings", director=held, repos=repos or None))
+
+    @app.post("/api/settings/suites")
+    async def settings_suites(request: Request):
+        """§4.5a *Settings page* → **Hosts**: **suites at once**, **Save** (§6 *Suites at once*, TD-2591): `{host,
+        suites: text}`, a whole number or empty for the host's own default — refused in place when it is neither —
+        then `set_settings {scale: {suites: {<host>: n | null}}}`; the host agent writes the number for every suite's
+        holder at once."""
+        body = await body_of(request)
+        host = str(body.get("host") or "").strip()
+        if not host:
+            raise HTTPException(400, "suites: send {host, suites}")
+        try:
+            n = setmod.suites_body(body.get("suites"))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        return answer(await call("set_settings", scale={"suites": {host: n}}))
 
     @app.post("/api/settings/max_age")
     async def settings_max_age(request: Request):
@@ -6812,7 +7107,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             org = await h.defs()
             t = org.teams.get(team)
             here = host_name()
-            seat = teams.seat_id(org, t, t.host or here, here) if t is not None else ""
+            # a switched team names no techlead in `org.yml`: its built-in one, from the records (TD-2562)
+            fleet = [] if t is not None and t.techlead is not None else await call("list")
+            seat = look_seat(org, team, fleet, here)[0]
             got = await call("inbox_hand", msg=ref, seat=seat)
             return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
         if action == "board":
@@ -6967,6 +7264,14 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 raise HTTPException(400, "dismiss names the entries to dismiss, by id")
             got = await call("inbox_dismiss", msg=ids)
             return JSONResponse({"ok": True, **got})
+        if action == "killed_dismiss":
+            # design §4.5a **Inbox row: sessions killed** (TD-2820): **Dismiss**, the person's own, by the incident's
+            # key; it changes no session
+            key = str(body.get("key") or "").strip()
+            if not key:
+                raise HTTPException(400, "killed_dismiss names the incident's key")
+            got = await call("killed_dismiss", key=key)
+            return JSONResponse({"ok": True, **got})
         if action == "attention_snooze":
             # design §4.5a **Inbox row: state** / §4.10: a **state row's** snooze — `stalled?` and
             # unpushed work, the two that are not on the tool's clock. It is keyed on the record
@@ -7071,7 +7376,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if answer is not None:
                 if isinstance(answer, bool) or not isinstance(answer, int):
                     raise HTTPException(400, "a suggested answer is picked by its index")
-                held = next((e for e in (await call("inbox"))["entries"] if e.get("id") == ref), None)
+                held = next((e for e in (await call("inbox", id=PERSON))["entries"] if e.get("id") == ref), None)
                 # the labels alone (§4.10 *The answers' split*, TD-913): what the home matches the index by
                 offered = suggested_answers({"answers": (held or {}).get("answers")})
                 if not 0 <= answer < len(offered):
@@ -7140,7 +7445,11 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             for name, acc in usage_accounts(await call("usage")).items():
                 for p in acc["profiles"]:
                     acct_of[p["name"]] = name
-        return SimpleNamespace(known=known, repos=repos, doing=doing, acct_of=acct_of)
+        # the profiles whose usage moved, read once a burst settles (TD-2509), and the teams whose settings a
+        # stamp moved past: each read beside the steps (TD-2500)
+        return SimpleNamespace(
+            known=known, repos=repos, doing=doing, acct_of=acct_of, usage_profiles=set(), settings_due=set()
+        )
 
     async def fan_regroup(st: SimpleNamespace) -> dict[str, Any]:
         return await heads(st.known, st.repos, st.doing)
@@ -7179,7 +7488,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     async def fan_step(run: Any, ev: dict[str, Any]) -> None:
         st = run.state
-        known, repos, doing, acct_of = st.known, st.repos, st.doing, st.acct_of
+        known, repos, doing = st.known, st.repos, st.doing
         if ev.get("event") == "session":
             s = ev["session"]
             was = known.get(s["id"]) or {}
@@ -7190,9 +7499,10 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if s.get("team") and moved and s.get("run_until") != uiconf.team_until(str(s["team"])):
                 # a team's stop time stamps its members while the Save that moved it is still in
                 # flight: read the settings again, or the compact line compares the new stamp with
-                # the old time and says it differs (TD-337)
-                with contextlib.suppress(Exception):
-                    uiconf.set_read(await call("settings"))
+                # the old time and says it differs (TD-337) — beside the steps, the team's cards and
+                # the headers redrawn once it is read (TD-2500)
+                st.settings_due.add(str(s["team"]))
+                run.soon("settings", lambda: settings_redraw(run), 0)
             # a light stream (the Focus and Inbox pages) hears that another record moved, not what it
             # now looks like: they re-read what they draw (TD-572)
             if stirred:
@@ -7272,23 +7582,64 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     await fan_kin(run, gone_rec, gone_rec)
         elif ev.get("event") == "usage":
             # The agent pushes a profile's reading; the page draws **one chip per account** (§4.5a
-            # **usage**, TD-122), with the lowest line among the account's profiles and each profile's
-            # sessions on hover — so the account is regrouped here from the whole reading, the gate's
-            # lines and the fleet this run already keeps. A profile that went (`usage: null`) redraws
-            # the account it was on, or takes its chip off.
-            prof = str(ev.get("profile"))
-            was_on = acct_of.pop(prof, prof)
-            readings: dict[str, Any] = {}
-            with contextlib.suppress(Exception):
-                readings = await call("usage")
-            with contextlib.suppress(Exception):
-                readings = with_lines(readings, await call("gate"))
-            grouped = usage_accounts(readings, list(known.values()))
+            # **usage**, TD-122), regrouped from the whole reading and the gate's lines, two reads of the agent —
+            # so a burst of events is read once, beside the steps, and a slow agent holds no delta behind them
+            # (`usage_redraw`, TD-2509, TD-2500)
+            st.usage_profiles.add(str(ev.get("profile")))
+            run.soon("usage", lambda: usage_redraw(run), USAGE_SETTLE)
+        elif ev.get("event") == "redraw":
+            # a reading the cards draw from moved beside the steps (`Run.reading_moved`, TD-2500): every record
+            # (`ids: null`) is put back one step each, so the lock is never held for all of them; a record is drawn
+            # again only where a page draws it, so none keeps the stale reading's
+            if ev.get("ids") is None:
+                for sid in list(known):
+                    run.waiting.put({"event": "redraw", "ids": [sid]})
+                return
+            for sid in ev["ids"]:
+                if (s := known.get(sid)) is None:
+                    continue
+                focused = run.light(focus=sid)
+                if focused or run.full:
+                    delta = await card_delta(s, st)
+                    run.to_all(focused, delta)
+                    if run.full:
+                        delta["html"] = render_card(delta["session"])
+                        run.to_all(run.full, delta)  # the groups are marked for the flush already
+                await fan_kin(run, s, s)
+
+    async def settings_redraw(run: Any) -> None:
+        """The settings, read beside the steps for the teams whose stop time a member's stamp moved past (TD-337,
+        TD-2500); their members' cards are redrawn and the headers marked (every card, too, when the read moves
+        the settings: `uiconf.listen`)."""
+        st = run.state
+        teams, st.settings_due = st.settings_due, set()
+        with contextlib.suppress(Exception):
+            uiconf.set_read(await call("settings"))
+        run.reading_moved({i for i, r in st.known.items() if str(r.get("team") or "") in teams})
+
+    async def usage_redraw(run: Any) -> None:
+        """The account chips the profiles told of since the last read: `usage` and `gate` read once, then,
+        under the run's lock, each account a told profile was on or is now on sent again, with the lowest
+        line among the account's profiles and each profile's sessions on hover, grouped from the fleet
+        this run keeps. A profile that went (`usage: null`) redraws the account it was on, or takes its
+        chip off. The profiles are taken before the reads: one pushed during them is read again after
+        (`Run.soon`), never lost."""
+        st = run.state
+        profs, st.usage_profiles = st.usage_profiles, set()
+        readings: dict[str, Any] = {}
+        with contextlib.suppress(Exception):
+            readings = await call("usage")
+        with contextlib.suppress(Exception):
+            readings = with_lines(readings, await call("gate"))
+        async with run.lock:  # the fleet and `acct_of` are the steps'
+            acct_of = st.acct_of
+            was_on = {acct_of.pop(p, p) for p in profs}
+            grouped = usage_accounts(readings, list(st.known.values()))
             for name, acc in grouped.items():
                 for p in acc["profiles"]:
                     acct_of[p["name"]] = name
-            now_on = acct_of.get(prof)
-            for name in {was_on, now_on} - {None}:
+            now_on = {acct_of.get(p) for p in profs}
+            for name in sorted((was_on | now_on) - {None}):
                 run.to_all(run.live, {"event": "usage", "account": name, "usage": grouped.get(name)})
 
     # the run keeps the reading the Org, the Repo page and a card draw, so it is sent what they read (TD-754)
@@ -7383,7 +7734,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 await ws.send_bytes(
                     f"\r\n[shiftlead] runs on {s['host']}: no terminal reaches it from here "
                     "(a container node's reach comes with its link; a machine node's waits for the terminal "
-                    "over the link, TD-057 *Later*).\r\n".encode()
+                    "over the link, which nothing tracks yet).\r\n".encode()
                 )
                 await ws.close(code=4404)
                 return

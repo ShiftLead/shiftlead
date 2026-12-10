@@ -26,10 +26,11 @@ from typing import Any
 
 import yaml
 
-from sessionorc import hosts, paths, work, yamltext
+from sessionorc import hosts, identity, paths, teamstore, work, yamltext
 from sessionorc import promote as promote_mod
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
+from sessionorc import suites as suites_mod
 from sessionorc.models import tokens_short
 from shiftlead import profiles as profiles_mod
 from shiftlead import repoconfig, teamrun
@@ -46,9 +47,11 @@ FILES = {
     "hosts": ("name, home: and identity at the host agent's start — restart the host agent to apply; the rest on use",
               "by hand"),
     "profiles": ("on every use", "by hand"),
-    "org": ("by the clients on every use; never the host agent", "by hand"),
-    "repo": ("by the clients on every use; promote: alone by the home's host agent, at main's head, "
-             "every five minutes",
+    "org": ("by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls",
+            "by hand"),
+    "repo": ("by the clients on every use, and by the host agent's stage pass, Flows and team calls; "
+             "promote:, ledger:, board:, worktree_setup:, settle: and held: by the home's host agent itself, "
+             "promote: at main's head every five minutes",
              "by PR"),
 }  # fmt: skip
 
@@ -292,6 +295,24 @@ def weights_card(weights: Mapping[str, Any] | None) -> dict[str, Any]:
     return {"as_of": str(got.get("as_of") or ""), "rows": rows}
 
 
+def keep_card(minutes: Any) -> dict[str, Any]:
+    """**keep ended sessions** as the card draws it (§4.5a, §5 `unattended_keep`, TD-3026): the minutes the home
+    reads, empty while that is the built-in, with the bounds and the built-in for the placeholder."""
+    default = settings_mod.UNATTENDED_KEEP_DEFAULT
+    n = minutes if isinstance(minutes, int) and not isinstance(minutes, bool) else default
+    bounds = settings_mod.UNATTENDED_KEEP
+    return {"keep": "" if n == default else str(n), "keep_default": default, "keep_bounds": bounds}
+
+
+def keep_body(text: Any) -> Any:
+    """The card's field as `set_settings`' `unattended_keep` (TD-3026): empty is the built-in, whole minutes a
+    number, and anything else passed on as it was typed, so the RPC refuses it in its own words."""
+    raw = str(text if text is not None else "").strip()
+    if not raw:
+        return settings_mod.UNATTENDED_KEEP_DEFAULT
+    return int(raw) if raw.isdigit() else raw
+
+
 def weights_body(rows: Any, as_of: Any = "") -> dict[str, Any]:
     """The card's rows as `set_settings`' `spend` (§5 `spend.weights`): each row that is not the design's own
     at its own prices — a new model, or a shipped one repriced — and `as_of` where it is not the default's;
@@ -449,31 +470,10 @@ def repo_teams(defs: Mapping[str, Any], switched: Mapping[str, str] | None) -> d
     return out
 
 
-def declared_line(names: Iterable[str], declared: Iterable[str]) -> str:
-    """What a repo's ledger writes on its `Fields:` line to declare `names` (§4.4 *The move from one team to two*): the
-    names it already declares first, in their order."""
-    have = [str(d) for d in declared]
-    known = {d.casefold() for d in have}
-    return "Team = " + " | ".join([*have, *(n for n in names if n.casefold() not in known)])
-
-
-def declared_names(repo: str, readings: Mapping[str, Any]) -> list[str] | None:
-    """The team names `repo`'s ledger declares, or None for a ledger not read."""
-    r = next((v for v in readings.values() if isinstance(v, Mapping) and v.get("name") == repo), None)
-    led = (r or {}).get("ledger")
-    if not isinstance(led, Mapping) or "error" in led or "declared_teams" not in led:
-        return None
-    return [str(t) for t in led.get("declared_teams") or ()]
-
-
-def undeclared(team: str, repo: str, teams: Mapping[str, list[str]], readings: Mapping[str, Any]) -> str | None:
-    """The line a repo's ledger still needs while it has two or more teams and does not declare `team` (§4.9d *New
-    team*, TD-2063), or None. A ledger not read marks nothing, as a Start on it passes."""
-    names = teams.get(repo) or []
-    declared = declared_names(repo, readings)
-    if len(names) < 2 or declared is None:
-        return None
-    return None if team.casefold() in {d.casefold() for d in declared} else declared_line(names, declared)
+# the second-team line and its mark, one reader for the page and for Start's refusal (§4.9d *New team*, TD-2670)
+declared_line = teamstore.declared_line
+declared_names = teamstore.declared_names
+undeclared = teamstore.undeclared
 
 
 def new_team_form(
@@ -1136,10 +1136,11 @@ def host_card(raw: Mapping[str, Any], local: hosts.Host, home: str, nodes: Mappi
         _row("runs_keep_mb", local.runs_keep_mb, is_default="runs_keep_mb" not in raw),  # §4.6, TD-1945
         _row("scratch_root", local.scratch_root, is_default="scratch_root" not in raw),  # §4.6, TD-1944
         _row("seat_root", local.seat_root or "unset", is_default="seat_root" not in raw),  # §4.6, TD-2082
+        _row("copies_root", local.copies_root or "off", is_default="copies_root" not in raw),  # §4.6, TD-2626
         _row("scratch_keep_hours", local.scratch_keep_hours, is_default="scratch_keep_hours" not in raw),
         _row("worktree_keep_days", local.worktree_keep_days, is_default="worktree_keep_days" not in raw),
         _row("cache_keep_days", local.cache_keep_days, is_default="cache_keep_days" not in raw),
-        _row("identity", local.identity or "enforce", is_default="identity" not in raw),
+        _row("identity", identity.mode_of(local.identity), is_default="identity" not in raw),  # §4.8a, TD-2652
         _row("person", local.person, is_default="person" not in raw),
         _row("home", home, is_default=home == local.name),
     ]
@@ -1148,6 +1149,40 @@ def host_card(raw: Mapping[str, Any], local: hosts.Host, home: str, nodes: Mappi
             _row("nodes", [f"{n} ({', '.join(k for k, v in f.items() if v) or 'plain'})" for n, f in nodes.items()])
         )
     return {"name": local.name, "file": str(hosts.hosts_file()), "rows": rows}
+
+
+def suites_card(reading: Any) -> dict[str, Any] | None:
+    """**Hosts** → **suites at once** (§4.5a *Settings page*, §6 *Suites at once*, TD-2591): the home's own host's
+    number, its field empty while the host's own default holds, that default and what it came from drawn beside it,
+    and, display only, what runs and waits. None where the host agent did not answer it, or on a node, whose card has
+    no such field (a node runs its own default)."""
+    if not isinstance(reading, dict) or not reading.get("home"):
+        return None
+    d = reading.get("default") if isinstance(reading.get("default"), dict) else {}
+    held = [suites_mod.who(h) for h in reading.get("holders") or [] if isinstance(h, dict)]
+    waiting = [suites_mod.who(w) for w in reading.get("waiters") or [] if isinstance(w, dict)]
+    return {
+        "host": str(reading.get("host") or ""),
+        "n": reading.get("n"),
+        "set": str(reading["set"]) if reading.get("set") else "",
+        "default": f"{d.get('n', '?')} · {d.get('from', '?')}",
+        "default_n": str(d.get("n") or ""),
+        "running": held,
+        "waiting": waiting,
+        "line": suites_mod.line(reading),
+        "writes": reading.get("writes") is not False,
+    }
+
+
+def suites_body(text: Any) -> int | None:
+    """The **suites at once** field's text as `scale.suites.<host>`: empty is None, the host's own default; else a
+    whole number, 1 or more. Raises ValueError, in the page's words, on anything else."""
+    t = str(text or "").strip()
+    if not t:
+        return None
+    if not t.isdigit() or int(t) < 1:
+        raise ValueError(f"suites at once is a whole number, 1 or more, or empty for the host's own — not {t!r}")
+    return int(t)
 
 
 _PROFILE_DEFAULTS = {f.name: f.default for f in fields(profiles_mod.Profile) if f.name != "name"}

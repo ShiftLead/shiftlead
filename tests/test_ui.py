@@ -1351,14 +1351,26 @@ def test_the_top_bar_person_inbox_lists_replies_and_deletes(client, tmp_path):
         "/new", data={"dir": str(tmp_path), "name": "asker", "adapter": "agentshell"}, follow_redirects=False
     )
     sender = r.headers["location"].rsplit("/", 1)[-1]
-    assert 'class="badge needs hidden" id="personneeds"></span>' in client.get("/").text  # nothing at zero
+    # what the module's shared home already counts (another test's dead pane reads as a sessions killed row, TD-2820)
+    # is the baseline; the test's own ask adds one to it (TD-3065)
+    counts = client.get("/api/person/inbox?counts=1").json()
+    base = counts["needs"] - counts["queue_n"]  # the badge's own number: Needs you less the Queue's (app.py)
+
+    def badge(n: int) -> str:
+        return (
+            'class="badge needs hidden" id="personneeds"></span>'
+            if n == 0
+            else f'class="badge needs" id="personneeds">{n}</span>'
+        )
+
+    assert badge(base) in client.get("/").text  # the baseline, hidden at zero
 
     async def as_sender(**kw):
         async with LocalClient(caller=sender) as c:
             return await c.call("msg", to="person", **kw)
 
     ask = asyncio.run(as_sender(text="merge PR 9?", kind="ask", about="TD-052"))["entry"]["id"]
-    assert 'class="badge needs" id="personneeds">1</span>' in client.get("/").text
+    assert badge(base + 1) in client.get("/").text
 
     got = client.get("/api/person/inbox").json()
     [e] = got["entries"]
@@ -1572,7 +1584,8 @@ def test_a_teams_header_does_not_repeat_its_managers_card(tmp_path, monkeypatch)
     assert "round 3: reviewing PR 236" not in head and ">orc<" not in head and "s-idle" not in head
     # the counts stay in the group (a stopped team's row draws them), and on a live team's header
     # only for its fold (TD-176, TD-194): unfolded, CSS hides them, since the compact cards say it
-    assert g["counts"] == ["1 working", "1 idle"] and "▾ 2 sessions" in head  # the count once, on the fold (TD-418)
+    # the count once, on the fold (TD-418), live and ended apart (TD-3042)
+    assert g["counts"] == ["1 working", "1 idle"] and "▾ 2 live</button>" in head
     # by pill, then *n unseen* in the accent blue: the mark is no pill (TD-1228); a record written before
     # the `turn_at` stamp reads its idle `since`
     assert g["unseen_n"] == 1

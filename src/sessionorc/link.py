@@ -52,7 +52,12 @@ UNKNOWN_ACT = " is not an act a node executes"
 
 
 class LinkError(Exception):
-    """The other end answered a request with an error."""
+    """The other end answered a request with an error. `data` rides in the error frame as `error_data` where it is not
+    empty (§4.4a *The link's protocol*: a node's create refused for room carries its `room`, §4.9 *Room on a host*)."""
+
+    def __init__(self, message: str = "", data: dict[str, Any] | None = None):
+        super().__init__(message)
+        self.data: dict[str, Any] = dict(data or {})
 
 
 class LinkClosed(Exception):
@@ -123,7 +128,8 @@ class Mux:
             fut = self._pending.pop(frame["re"], None)
             if fut is not None and not fut.done():
                 if "error" in frame:
-                    fut.set_exception(LinkError(str(frame["error"])))
+                    data = frame.get("error_data")
+                    fut.set_exception(LinkError(str(frame["error"]), data if isinstance(data, dict) else None))
                 else:
                     fut.set_result(frame.get("result"))
             return
@@ -145,6 +151,8 @@ class Mux:
             if not isinstance(e, LinkError):
                 log.exception("link request %s failed", method)
             reply = {"re": rid, "error": str(e) or type(e).__name__}
+            if isinstance(e, LinkError) and e.data:
+                reply["error_data"] = e.data
         if rid is not None:
             with contextlib.suppress(LinkClosed):
                 await self._write(reply)
@@ -284,11 +292,14 @@ async def dial(
     first: float = BACKOFF_FIRST,
     top: float = BACKOFF_MAX,
     say: Callable[[], dict[str, Any]] | None = None,
+    hurry: Callable[[], bool] | None = None,
 ) -> None:
     """Keep a link to the home up, forever: open `target` (run a command, or connect to a socket),
     say `hello`, ping, and when it ends say why and try again. `on_state(up, why, mux)` is called
     on every change. `say()` gives what else `hello` carries, read at each dial (a node's `switched`, §4.9e), and
-    the home's answer is kept on the mux as `greeting`. Runs until cancelled."""
+    the home's answer is kept on the mux as `greeting`. While `hurry()` is true (a node holding a blocking call
+    across a drop, design §4.10 *What survives a restart and a dropped link*) each retry waits `first`, never the
+    backoff. Runs until cancelled."""
     delays = backoff_delays(first, top)
     while True:
         try:
@@ -304,7 +315,7 @@ async def dial(
             delays = backoff_delays(first, top)
             why = f"the link dropped: {why}"
         on_state(False, why, None)
-        await asyncio.sleep(next(delays))
+        await asyncio.sleep(first if hurry is not None and hurry() else next(delays))
 
 
 async def _dial_once(

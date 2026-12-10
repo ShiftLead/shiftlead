@@ -9,6 +9,7 @@ the settings, the login rows and the head. Reads only. The page draws from this 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -369,7 +370,8 @@ def audit_rounds(
     team: str, flow_doc: Any, store: StageStore | None, root: Path | None, now: datetime | None = None
 ) -> dict[str, str]:
     """When each of the flow's audits next comes round (`stage_audit.next_round`), by key, from its run record on the
-    state branch and, on a `merged-pull-requests` clock, the merges since its base on the default branch. An audit
+    state branch and, on a `merged-pull-requests` clock, the merges since its base on the default branch that its
+    `touching:` counts (TD-3037). An audit
     whose record cannot be read is left out, so the page draws it with no next clock."""
     if store is None or root is None or not isinstance(flow_doc, Mapping):
         return {}
@@ -388,7 +390,7 @@ def audit_rounds(
         if every is not None and every.unit == "merged-pull-requests" and run and run.get("base"):
             if count is None:
                 count = stage_audit_pass.merged_since(root, f"origin/{gitinfo.default_branch(root)}")
-            merged = count(str(run["base"]))
+            merged = count(str(run["base"]), stage_audit_pass.touching_of(a.get("touching")))
         out[key] = stage_audit.next_round(run, every, merged, now)
     return out
 
@@ -418,18 +420,19 @@ def call(
     records: list[dict[str, Any]] = []
     name = str(teams[team].get("flow") or "")
     flow_doc = None
-    try:
-        flow_doc = _flow_doc(team, name, store, where)
-        if store is not None and entries:
-            records = list(store.entries().values())
-    except UNREADABLE as e:
-        unread = f"the state branch could not be read: {e}"
-        if flow_doc is None:
-            try:
-                flow_doc = _flow_doc(team, name, None, where)
-            except UNREADABLE as again:
-                unread = f"{unread}; the flow could not be read: {again}"
-    rounds = audit_rounds(team, flow_doc, store, root) if unread is None else {}
+    with store.reading() if store is not None else nullcontext():  # one tip for the page's reads (§4.9c)
+        try:
+            flow_doc = _flow_doc(team, name, store, where)
+            if store is not None and entries:
+                records = list(store.entries().values())
+        except UNREADABLE as e:
+            unread = f"the state branch could not be read: {e}"
+            if flow_doc is None:
+                try:
+                    flow_doc = _flow_doc(team, name, None, where)
+                except UNREADABLE as again:
+                    unread = f"{unread}; the flow could not be read: {again}"
+        rounds = audit_rounds(team, flow_doc, store, root) if unread is None else {}
     bare = root is not None and cadence.sets_no_precheck(root)
     reply = view(
         team, doc, rows, head, here, flow_doc, records, director=director, rounds=rounds, node_mark=node_mark,
@@ -478,6 +481,8 @@ def cannot_pick(
         return f"cannot run here: {row['problems'][0]}"
     node = str(entry.get("host") or here)
     if node != here:
+        if measured := flow3.coverage_on_node(row.get("doc"), team, node):
+            return f"not followable: {measured}"
         if row["place"] == "own":
             return f"not followable: an org flow, and {team} runs on {node} — define it in the repo"
         if row["place"] == "repo":
@@ -654,8 +659,9 @@ def switch_preview(
     if root is None:
         raise StateError(f"{entry['repo']} is not a registered checkout here")
     store = StageStore(root)
-    old = _flow_doc(team, str(entry.get("flow") or ""), store, where)
-    lines = switch_lines(store.entries().values(), team, row["doc"], old, live)
+    with store.reading():  # the copy and the records over one tip (§4.9c *The records are read once*)
+        old = _flow_doc(team, str(entry.get("flow") or ""), store, where)
+        lines = switch_lines(store.entries().values(), team, row["doc"], old, live)
     keys = set(_keys(row["doc"], old))
     numbers = entry.get("at_once") if isinstance(entry.get("at_once"), Mapping) else {}
     return {
@@ -687,8 +693,8 @@ def switch_push(
     if root is None:
         raise StateError(f"{doc['teams'][team]['repo']} is not a registered checkout here")
     store = StageStore(root)
-    old = _flow_doc(team, str(doc["teams"][team].get("flow") or ""), store, where)
     with store.locked():
+        old = _flow_doc(team, str(doc["teams"][team].get("flow") or ""), store, where)
         if store.flow(team) != row["text"]:
             store.put_flow(team, row["text"])
     return _keys(row["doc"], old)
