@@ -444,12 +444,14 @@ class SpendMixin:
         held = mine.get("cursors") or {}
         seeded = set(mine.get("seeded") or ())
         first = bool(live) and "began" not in ledger
-        if first:
-            ledger["began"] = now_iso()
-        # a claim seen by the pass that began the ledger was made before it: its entry reads partial; a
-        # node's claims are seen here too, since its turns are charged here (`_take_seat_spend`)
         claimants = [*records, *(r for recs in self.remote.values() for r in recs.values())]
-        moved = seats.see_claims(ledger, claimants, now_iso(), first) if live else False
+        # the ledger changes only under the lock a save's thread holds while it reads it (TD-3125)
+        async with self._seats_lock:
+            if first:
+                ledger["began"] = now_iso()
+            # a claim seen by the pass that began the ledger was made before it: its entry reads partial; a
+            # node's claims are seen here too, since its turns are charged here (`_take_seat_spend`)
+            moved = seats.see_claims(ledger, claimants, now_iso(), first) if live else False
         for name, prof in sorted(live):
             cursors = {
                 str(src): int(c["offset"]) for src, c in held.items() if isinstance((c or {}).get("offset"), int)
@@ -461,18 +463,21 @@ class SpendMixin:
                     self._seat_read[(name, prof)] = began  # nothing to read is a read made (TD-3025)
                 continue
             backfill = prof not in seeded  # a profile's first read is its backfill, whenever it first runs
-            moved = (
-                seats.take(ledger, self.host, r, records, metered.get((name, prof)), weights, now, backfill) or moved
-            )
-            held = ledger["hosts"][self.host]["cursors"]  # a second profile on one directory reads on from here
+            async with self._seats_lock:
+                moved = (
+                    seats.take(ledger, self.host, r, records, metered.get((name, prof)), weights, now, backfill)
+                    or moved
+                )
+                held = ledger["hosts"][self.host]["cursors"]  # a second profile on one directory reads on from here
+                if backfill:
+                    seeded.add(prof)
+                    ledger["hosts"][self.host]["seeded"] = sorted(seeded)
+                    moved = True
             self._seat_read[(name, prof)] = began  # its turns taken: the pair is read past every end before `began`
-            if backfill:
-                seeded.add(prof)
-                ledger["hosts"][self.host]["seeded"] = sorted(seeded)
-                moved = True
         if now.date().isoformat() != self._seats_pruned:
             self._seats_pruned = now.date().isoformat()
-            seats.prune(ledger, now.date())
+            async with self._seats_lock:
+                seats.prune(ledger, now.date())
         if moved:
             await self._save_seats()
 
@@ -598,39 +603,45 @@ class SpendMixin:
         prices = {k: float(v) for k, v in raw.items() if _amount(v)} if isinstance(raw, dict) else None
         turns = [t | {"cost": t.get("cost") if _amount(t.get("cost")) else None} for t in turns if isinstance(t, dict)]
         ledger = self._seats
-        h = ledger.setdefault("hosts", {}).setdefault(host, {})
-        seeded = set(h.get("seeded") or ())
-        if turns or cursors:
-            if prof not in seeded:
-                held = h.get("cursors") or {}
-                turns = [t for t in turns if t.get("source") in held]  # a known transcript keeps counting
-            if "began" not in ledger:
-                ledger["began"] = now_iso()
-            records = list((self.remote.get(host) or {}).values())
-            seats.see_claims(ledger, records, now_iso())
-            seats.take(
-                ledger, host, {"turns": turns, "cursors": cursors}, records, prices,
-                settings_mod.weights(settings_mod.load()), datetime.now().astimezone(),
-                root_of=lambda cwd: str(roots.get(cwd) or seats.ROOT_GONE),
-            )  # fmt: skip
-            h = ledger["hosts"][host]
-            h["seeded"] = sorted(seeded | {prof})
+        charged = bool(turns or cursors)
+        weights = settings_mod.weights(settings_mod.load()) if charged else {}
+        async with self._seats_lock:  # the ledger changes only under the lock a save's thread holds (TD-3125)
+            h = ledger.setdefault("hosts", {}).setdefault(host, {})
+            seeded = set(h.get("seeded") or ())
+            if charged:
+                if prof not in seeded:
+                    held = h.get("cursors") or {}
+                    turns = [t for t in turns if t.get("source") in held]  # a known transcript keeps counting
+                if "began" not in ledger:
+                    ledger["began"] = now_iso()
+                records = list((self.remote.get(host) or {}).values())
+                seats.see_claims(ledger, records, now_iso())
+                seats.take(
+                    ledger, host, {"turns": turns, "cursors": cursors}, records, prices,
+                    weights, datetime.now().astimezone(),
+                    root_of=lambda cwd: str(roots.get(cwd) or seats.ROOT_GONE),
+                )  # fmt: skip
+                h = ledger["hosts"][host]
+                h["seeded"] = sorted(seeded | {prof})
+        if charged:
             await self._save_seats()
         return {"cursors": _offsets(h), "seeded": prof in (h.get("seeded") or [])}
 
     async def _save_seats(self) -> None:
-        """`seat_spend.json` written when it changed: one writer (the pass, and a `done` that lands),
-        a snapshot written off the loop."""
+        """`seat_spend.json` written when it changed: one writer (the pass, a node's turns, and a `done` that lands).
+        Its text is made, compared with the last write's and written in a thread, by the yielding encoder
+        (`seats.text_of`), so neither the serialising of the ledger nor its comparison runs on the loop (TD-3125: 11.7
+        MB, 1–2 s late beats); the ledger's writers change it only under `_seats_lock`, which this holds throughout."""
         async with self._seats_lock:
-            text = json.dumps(self._seats, sort_keys=True)
-            if text != self._seats_saved:
-                await asyncio.to_thread(self.seat_store.save, json.loads(text))
+            text = await asyncio.to_thread(self.seat_store.save_changed, self._seats, self._seats_saved)
+            if text is not None:
                 self._seats_saved = text
 
     async def _seat_spend_done(self, s: Any, ref: str, claimed_at: str | None) -> None:
         """A plain `ao progress done` landed (§4.4 *Spend per seat*): the reference's `done_at`, and its
         `first_claimed` from the claim when no pass saw it."""
-        seats.done(self._seats, s.repo, ref, claimed_at, now_iso())
+        async with self._seats_lock:  # never while a save's thread reads it
+            seats.done(self._seats, s.repo, ref, claimed_at, now_iso())
         await self._save_seats()
 
     async def rpc_seats(

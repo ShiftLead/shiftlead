@@ -1132,7 +1132,7 @@ class HostAgent(
         # charged to a record and a reference, read by `seats`; its pass runs once a minute at the home.
         self.seat_store = seats_mod.SeatStore()
         self._seats: dict[str, Any] = self.seat_store.load()
-        self._seats_saved = json.dumps(self._seats, sort_keys=True)
+        self._seats_saved: str | None = seats_mod.text_of(self._seats)  # what is on disk: `_save_seats` compares
         self._seats_lock = asyncio.Lock()
         self._seats_task: asyncio.Task[None] | None = None
         self._seats_at = 0.0  # monotonic: when the last pass started

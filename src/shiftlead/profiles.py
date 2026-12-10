@@ -34,7 +34,7 @@ from pathlib import Path
 
 import yaml
 
-from sessionorc import logins, paths, yamltext
+from sessionorc import logins, paths, reading, yamltext
 
 DEFAULT_ADAPTER = "claude-code"  # a profile that names none, and a team member with no profile (teams.create_params)
 SHELL_ADAPTER = "shell"  # no agent: a profile may name it, a team session may not (teams.plan, TD-329)
@@ -173,8 +173,29 @@ def profiles_file() -> Path:
 
 def load(path: Path | None = None, *, with_logins: bool = True) -> tuple[dict[str, Profile], str]:
     """Return (profiles by name, default profile name); on a switched host the logins too (`_from_logins`), but for
-    a reader of `profiles.yml` itself (the switch-over's, the Settings page's profile cards), `with_logins=False`."""
+    a reader of `profiles.yml` itself (the switch-over's, the Settings page's profile cards), `with_logins=False`.
+
+    Inside `reading.one_reading()` the files are read once per reading (TD-3125): the `gate` RPC asks every adapter
+    about every profile, and each question would otherwise parse `logins.yml` again and resolve every login's folder.
+    A load that raised raises again from the memo."""
     path = path or profiles_file()
+    memo = reading.memo()
+    if memo is None:
+        return _load(path, with_logins)
+    key = ("profiles.load", str(path), with_logins)
+    if key not in memo:
+        try:
+            memo[key] = _load(path, with_logins)
+        except Exception as e:  # noqa: BLE001 — kept and raised again to each caller of the reading
+            memo[key] = e
+    got = memo[key]
+    if isinstance(got, Exception):
+        raise got
+    profiles, default = got
+    return dict(profiles), default
+
+
+def _load(path: Path, with_logins: bool) -> tuple[dict[str, Profile], str]:
     data = logins.load(path.parent) if with_logins else None
     kept = _from_logins(data)
     # the placeholder `default` stands only while no login of any tool, live or forgotten, holds the name (§4.9e

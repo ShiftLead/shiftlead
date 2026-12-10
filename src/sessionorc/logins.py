@@ -26,7 +26,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import defs, naming, paths, yamltext
+from sessionorc import defs, naming, paths, reading, yamltext
 
 LOGINS_FILE = "logins.yml"
 
@@ -92,7 +92,25 @@ def empty() -> dict[str, Any]:
 
 def load(home: Path | None = None) -> dict[str, Any] | None:
     """The host's logins, or None where it is not switched. A file that does not parse raises `LoginError`: a write
-    over it would lose what the person wrote."""
+    over it would lose what the person wrote. Inside `reading.one_reading()` the file is parsed once per reading
+    (TD-3125), and every caller of the reading is handed the one answer, to read and never to change; a parse that
+    raised raises again."""
+    memo = reading.memo()
+    if memo is None:
+        return _load(home)
+    key = ("logins.load", str(path(home)))
+    if key not in memo:
+        try:
+            memo[key] = _load(home)
+        except LoginError as e:
+            memo[key] = e
+    got = memo[key]
+    if isinstance(got, LoginError):
+        raise got
+    return got
+
+
+def _load(home: Path | None) -> dict[str, Any] | None:
     p = path(home)
     if not p.is_file():
         return None

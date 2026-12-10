@@ -34,6 +34,7 @@ from sessionorc import (
 )
 from sessionorc import cadence as cadence_mod
 from sessionorc import logins as logins_mod
+from sessionorc import reading as reading_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
@@ -264,8 +265,9 @@ class SettingsMixin:
             if s.unattended and s.state not in ("exited", "closed", "scheduled")
         }
         max_age = settings_mod.usage(whole).get("max_age", settings_mod.MAX_AGE_DEFAULT)
-        accounts = self._gate_accounts(whole, raw, watched, now)
-        keys = key_labels()
+        with reading_mod.one_reading():  # every adapter's profile reads and the labels share one parse (TD-3125)
+            accounts = self._gate_accounts(whole, raw, watched, now)
+            keys = key_labels()
         for key, entry in accounts.items():  # an account told by its label where one is set (§4.2b, TD-2465)
             if keys.get(key):
                 entry["label"] = keys[key]

@@ -379,7 +379,7 @@ async def test_a_subscription_profiles_turns_reach_the_seat_ledger_and_nothing_t
         assert next(iter(on_disk["days"].values()))[rid]["name"] == "w"
         assert spend_mod.SpendStore().load() == {} and "sub" not in agent._usage  # nothing the gate or chip reads
         saved: list = []
-        monkeypatch.setattr(agent.seat_store, "save", lambda ledger: saved.append(ledger))
+        monkeypatch.setattr(agent.seat_store, "write", lambda text: saved.append(text))
         await agent._refresh_seats_inner()
         assert saved == []  # a quiet pass writes nothing
         # a claim made and done inside one pass: first_claimed from the claim's own at
@@ -392,7 +392,7 @@ async def test_a_subscription_profiles_turns_reach_the_seat_ledger_and_nothing_t
         assert [(e["ref"], e["partial"]) for e in got["entries"]] == [("TD-202", True), ("TD-404", False)]
         assert got["unknown"] == {}
         # a ledger file that cannot be written never fails a report
-        monkeypatch.setattr(agent.seat_store, "save", lambda ledger: (_ for _ in ()).throw(OSError("full")))
+        monkeypatch.setattr(agent.seat_store, "write", lambda text: (_ for _ in ()).throw(OSError("full")))
         await person.call("progress", id=w["id"], status="claimed", ref="TD-505")
         assert await person.call("progress", id=w["id"], status="done", ref="TD-505")
         with pytest.raises(AgentError, match="day, week or month"):
