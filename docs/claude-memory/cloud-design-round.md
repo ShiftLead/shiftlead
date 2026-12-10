@@ -1,6 +1,6 @@
 ---
 name: cloud-design-round
-description: How a design round runs from a claude.ai/code cloud session — park on the board first and wait for the park PR to merge, propose in chat, Sonnet rounds to READY, a fact-check on the PR, one branch
+description: How a design round runs from a claude.ai/code cloud session — ask Paul for a park on the board and wait for it to merge, propose in chat, Sonnet rounds to READY, builds listed in the PR for its reader to file, one branch
 metadata:
   type: feedback
 ---
@@ -15,15 +15,18 @@ Paul settled; the repo's own rules (CLAUDE.md, the designer brief) still apply.
 designer on kmaster works a stack of design PRs that can sit open for hours. If one exists,
 compare and reconcile; never design twice ([[check-open-prs-before-a-design-round]]).
 
-**Park it first.** A cloud session cannot claim a lease (`ao progress claim` needs a session on
-kmaster), so the designer would pick the same entry. Push one commit that adds a board line —
-`- [ ] <date> (session <id> on claude.ai/code) — **Held: TD-NNN … is being designed in a cloud
-session at Paul's ask — not by the designer.** … Due: <+3 days>.` — and a Log line on the entry naming the park
-(`agent-cadence run ledger.py note TD-NNN "…"`; an open entry's Status is `Open` alone), open the PR, and ask Paul to merge it before the design starts — **and check that it merged
-before proposing anything**: the designer reads the board on `main`, so an open park PR parks
-nothing ([[a-park-is-a-merged-pr]]; TD-128 was designed twice on 2026-09-25 this way). The design PR
-takes the line off. The designer's brief honours a board park; a mail from Paul to the designer
-covers the current run only.
+**Ask for the park first.** A cloud session cannot claim a lease (`ao progress claim` needs a session on
+kmaster), so the designer would pick the same entry. Nor does it write the board: the board is written only
+through the helpers, and a cloud session's one signal is its PR (AGENTS.md, *If you are a cloud session*). So
+ask Paul in chat, before designing, to park the entry from kmaster: a board item saying *TD-NNN is being designed
+in a cloud session at Paul's ask — not by the designer*, with a `Due:` three days out, written by
+`agent-cadence run board_edit.py add` and merged by its PR. Where `agent-cadence` runs in the container, add a
+Log line on the entry naming the park (`agent-cadence run ledger.py note TD-NNN "…"`; an open entry's Status is
+`Open` alone), else leave that to the park too. **Check that the park merged before proposing anything**: the
+designer reads the board on `main`, so an open park PR parks nothing ([[a-park-is-a-merged-pr]]; TD-128 was
+designed twice on 2026-09-25 this way). The design PR's body asks its reader to close the park item
+(`board_edit.py done`). The designer's brief honours a board park; a mail from Paul to the designer covers the
+current run only.
 
 **The round.** Read the entry, the design sections it names and the code it names (entries lag
 reality). Propose in chat first — Paul pushes back fast and decides fast; his answers are the
@@ -31,17 +34,19 @@ design's dated decisions and go into the history verbatim. Then write: design §
 tense, every control in §4.5a, glossary if a word changes, `docs/mockups/gen.py` regenerated with
 the artboards rendered (headless Chromium: `/opt/pw-browsers/chromium --headless=new
 --screenshot` on the `<x-dc>` body pulled out of the artboard; see the session that built
-`InboxRail`), history lines in `docs/history/TD-<n>.md`, the entry's Log saying *Designed* and naming its builds
-(`ledger.py note`), build entries
-`Owner: grinder / Kind: build / Part of: TD-NNN` with a *Done when* and no Pickable line (pickable is derived, cadence
-§2.4), the board line off.
+`InboxRail`), history lines in `docs/history/TD-<n>.md`, and the entry's Log saying *Designed* (`ledger.py note`, where
+`agent-cadence` runs in the container). A cloud session writes no new entry: the PR's body lists the builds, each
+with its title, `Owner: grinder / Kind: build / Part of: TD-NNN` and a *Done when*, and the PR's reader files them
+under ids from `ao td reserve` (AGENTS.md; design §4.4 *A session writes the ledger and the board only through the
+helpers*).
 `PYTHONPATH=src python3 -m pytest -q tests/test_ledger.py tests/test_primer.py` (pytest via
 `pip install pytest pyyaml`; pdm is absent) before every push.
 
-**Numbers move under you.** A TD number can be taken on main while the branch is open, and a
-regex renumber flips pre-existing citations too (an archived TD-145 became TD-146 once). Check
-`docs/ledger/archive/` as well as the open entries; take the new id from cadence §2.10's
-front end (`ao td reserve`), else `agent-cadence run ledger_next_id.py`, and never renumber by hand.
+**Ids are the reader's.** A cloud session takes no TD id of its own: it has no `ao td reserve`, and its
+harness pushes only its own branch, so the counter cannot reserve one for it. Name a build in the design by its
+title until the reader files it and tells you the id; then cite that id. When citing an existing entry, check
+`docs/ledger/archive/` as well as the open entries, and never renumber by hand (a regex renumber once flipped an
+archived TD-145 to TD-146).
 
 **Review.** For a plan or a design with decisions in it, run Sonnet rounds (a fresh agent each
 round, told what earlier rounds verified) until READY, recording each round in the ADR or the
