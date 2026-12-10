@@ -2,21 +2,21 @@
  "id": "TD-2621",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2621",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2621",
  "pr": 5215,
- "entered_at": "2026-12-10T04:38:03Z",
+ "entered_at": "2026-12-10T04:44:31Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 2,
   "second-read:ship": 2,
   "fact-check:changes-wanted": 1,
   "fact-check:refused": 1
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,9 +24,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b7239b2b5e663ddbd89a5e9c0b0b0a3f5f2b8259",
+   "head": "dceaf67f2b4cca1f6ba148d0b04276b69910d98a",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "b7239b2b5e663ddbd89a5e9c0b0b0a3f5f2b8259",
@@ -847,6 +847,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T04:38:03Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at dceaf67. Blocking: the PR adds controls (Clear pin on the team page and the built-in seats page; a node section's head and its eight writes on the Tools page; the cannot-run band's cure links; + New's login pick) but changes nothing in docs/design/4.5a-controls.md, and a control not in that table does not exist. The Tools page row (4.5a line 172) still says 'display only ... the home's host', which now contradicts 4.2b and 4.5 screen 14, both edited here. TD-2767, TD-2769 and TD-2770 leave the 4.5a rows to the builds, but the design comes first in the same PR, and the table already carries 39 'designed' rows for this case. Add the rows, marked designed, and update row 172. Minor: in 4.4a the new 'tools_report' bullet wraps onto a line at column 0 ('nothing, or too_large...'), which breaks the list item's indentation. The synopsis, history file, ledger gates and rest of the design text otherwise fit the repo's rules.",
+   "by": "ao-shiftlead-first-read-td-2621",
+   "to": "design",
+   "head": "dceaf67f2b4cca1f6ba148d0b04276b69910d98a",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2621",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T04:43:52Z",
+    "ended": "2026-12-10T04:44:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 74,
+      "output": 38605,
+      "cache_read": 4388610,
+      "cache_write": 392809,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8352
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T04:44:31Z"
   }
  ],
  "intent": null,
