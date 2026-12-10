@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5756",
+ "holder": null,
  "branch": "lift/TD-3074/live",
  "pr": 5756,
- "entered_at": "2026-12-10T07:10:52Z",
+ "entered_at": "2026-12-10T07:13:13Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "926215532f71dfd9446402ae02f6b1ce35229f7c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "926215532f71dfd9446402ae02f6b1ce35229f7c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "926215532f71dfd9446402ae02f6b1ce35229f7c",
    "at": "2026-12-10T07:10:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 926215532f71dfd9446402ae02f6b1ce35229f7c: the diff drops only TD-3074's 'Blocked by: event (live)' line and adds the 'gate lifted' Log line. Re-ran the check against promote/live as it stands (tag at 95303a5b7, on main): docs/ledger/TD-3074.md there holds '**Event (live):**', and both #5656 (85a1df1ad) and the evidence commit 48ea745 are its ancestors. The gate's section stays in the file; precheck is green.",
+   "by": "ao-shiftlead-protected-read-job-pr-5756",
+   "to": "merge",
+   "head": "926215532f71dfd9446402ae02f6b1ce35229f7c",
+   "at": "2026-12-10T07:13:13Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "926215532f71dfd9446402ae02f6b1ce35229f7c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
