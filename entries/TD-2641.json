@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -299,7 +299,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-10T06:12:59Z",
  "spent_before": {
   "ao-shiftlead-design-td-2641": {
    "claude-fable-5-2": {
