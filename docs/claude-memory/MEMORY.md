@@ -12,7 +12,7 @@
 - [Alternate review rounds](alternate-review-rounds.md) — cadence §4.8: Sonnet, fix, Fable, fix; never both at once on the same text (Paul, 2026-10-19)
 - [Agree the layout before model reviews](agree-the-layout-before-model-reviews.md) — in a UI round with Paul, no Sonnet/Fable rounds until he and the session agree on the mockups (2026-10-21)
 - [Scratch homes and sockets go in the scratch](scratchpad-too-long-for-unix-sockets.md) — `$SHIFTLEAD_SCRATCH/home` fits a socket; nothing written to ~/.cache, /var/tmp or ~/ao-shots
-- [How a design round runs from a cloud session](cloud-design-round.md) — park on the board first, propose in chat, Sonnet rounds to READY, fact-check on the PR, one branch
+- [How a design round runs from a cloud session](cloud-design-round.md) — ask Paul for a board park first, propose in chat, Sonnet rounds to READY, builds listed for the reader to file, one branch
 - [Check open PRs before a design round](check-open-prs-before-a-design-round.md) — cadence §2.9 `forge.py in-flight`; a restarted run's own open design PRs too; reconcile, never design twice
 - [A park is a merged PR, not an open one](a-park-is-a-merged-pr.md) — cadence §3.6: a park holds once merged; §2.9: re-search the id's PRs in every state before the round
 - [Check in-flight work before a TD step](check-in-flight-before-a-td-step.md) — cadence §2.9 `forge.py in-flight`; conformance-read a held step; `ao msg` for leads, never a peer message
