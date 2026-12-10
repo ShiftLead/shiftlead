@@ -5,19 +5,26 @@
  "object": "5759",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5759",
+ "stage": "build",
+ "holder": null,
  "branch": "sweep/2026-12-09",
  "pr": 5759,
- "entered_at": "2026-12-10T07:42:24Z",
+ "entered_at": "2026-12-10T07:43:38Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "70a9f0219848557b3fcb9039e0e16dfb49c67ef1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "70a9f0219848557b3fcb9039e0e16dfb49c67ef1",
    "at": "2026-12-10T07:42:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Head 70a9f02: PR is CONFLICTING and redundant \u2014 main already holds this item archived (docs/user_attention/archive/2026-12/2026-12-09-2e09cc50.md, Closed: 2026-12-09 \u2014 lifted, Decided by paul). The sweep's close is stale; close the PR and let the next sweep run.",
+   "by": "ao-shiftlead-review-job-pr-5759",
+   "to": "build",
+   "head": "70a9f0219848557b3fcb9039e0e16dfb49c67ef1",
+   "at": "2026-12-10T07:43:38Z"
   }
  ],
  "closed_at": null
