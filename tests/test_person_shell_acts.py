@@ -6,10 +6,12 @@ TD-802): `mail.as_person` passes it wherever a person passes an act — the acti
 
 from __future__ import annotations
 
+import re
 import subprocess
 
 import pytest
 from conftest import park_ticks
+from design_doc import section
 
 from sessionorc import mail
 from sessionorc.agent_common import RpcError
@@ -54,6 +56,51 @@ def test_the_shell_passes_every_acting_rpc_and_each_near_miss_is_still_a_session
         assert not mail.as_person(s.id, records)
         for method in ("send", "kill", "create", "decide"):
             assert mail.act_gate(records, s.id, method, {"id": "ao-p"}), (s.id, method)
+
+
+# The RPCs §9 invariant 11 names as acting, written out here so that a name dropped from `mail.ACTING_RPCS` fails
+# a test rather than shrinking every loop over the set (TD-2563).
+ACTING = {
+    "send",
+    "keys",
+    "kill",
+    "close",
+    "set_mode",
+    "keep",
+    "create",
+    "remove",
+    "decide",
+    "set_grants",
+    "set_controllers",
+    "set_stop",
+    "set_start",
+    "mark_wind_down",
+}
+
+
+@pytest.mark.unit
+def test_the_acting_rpcs_are_the_ones_invariant_11_lists():
+    assert mail.ACTING_RPCS == ACTING
+    text = section("9")
+    _, rest = text.split("the host agent's `ACTING_RPCS`:", 1)
+    listed = rest.split("**Messaging is not acting**", 1)[0]
+    assert set(re.findall(r"`(\w+)`", listed)) - {"ao"} == ACTING  # `ao until` is the CLI's word, not an RPC
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("method", ["set_stop", "set_start"])
+def test_a_session_without_the_grant_cannot_move_anothers_stop_or_start(method):
+    """A stop time on another session ends its run; a start time moves when it runs (TD-2563)."""
+    target = _rec("ao-w", unattended=True, controllers=["ao-lead"])
+    lead = _rec("ao-lead", unattended=True, capabilities=["control"])
+    bare = _rec("ao-bare", unattended=True)
+    outsider = _rec("ao-out", unattended=True, capabilities=["control"])
+    records = {s.id: s for s in (target, lead, bare, outsider)}
+    params = {"id": "ao-w"}
+    refused = mail.act_gate(records, "ao-bare", method, params)
+    assert refused and "needs the control grant" in refused, refused
+    assert mail.act_gate(records, "ao-out", method, params)  # the grant without a place in its controllers
+    assert mail.act_gate(records, "ao-lead", method, params) is None
 
 
 async def _shell(person, tmp_path, name="sh") -> str:

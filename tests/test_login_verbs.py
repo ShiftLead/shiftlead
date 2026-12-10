@@ -537,6 +537,9 @@ async def test_a_join_that_empties_an_account_moves_its_reserve(agent, tmp_path)
     (paths.home() / "settings.yml").write_text(
         'usage_gate: {"claude-code:api": {week: 20, day: "$5"}, "claude-code:paul-k": {week: 10}}\n'
     )
+    from sessionorc import defs
+
+    assert defs.init(paths.home())  # a tracked home, so the join's commits can be read
     async with LocalClient() as c:
         got = await c.call("login_account", login="api", account="paul-k")
         assert got["change"] == (
@@ -552,6 +555,86 @@ async def test_a_join_that_empties_an_account_moves_its_reserve(agent, tmp_path)
     import asyncio
 
     await asyncio.gather(*list(agent._bg))  # the move's push and commit, detached: done before the home is torn down
+
+    # a join that moves a reserve is two commits: `logins.yml` as `logins: …`, then `settings.yml` on its own (§4.2b)
+    joined = defs._git(paths.home(), "log", "--format=%s", "-2", "--", "logins.yml").stdout.splitlines()
+    moved = defs._git(paths.home(), "log", "--format=%H %s", "--", "settings.yml").stdout.splitlines()
+    assert [m.split(":")[0] for m in joined] == ["logins", "logins"]
+    assert len(moved) == 2 and moved[0].split(" ", 1)[1].startswith("settings: ")  # init's first entry, the move
+    files = defs._git(paths.home(), "show", "--format=", "--name-only", moved[0].split()[0]).stdout.split()
+    assert files == ["settings.yml"]
+
+
+@pytest.mark.integration
+async def test_a_reserve_moves_commit_line_tells_the_account_left_by_its_label(agent):
+    """TD-2465, the read at 3cd4b927: the account a join empties loses its `logins.yml` entry with the join, so the
+    move's `settings:` line tells it by the label read before the join, as the reply's sentences do (§4.2b)."""
+    import asyncio
+
+    from conftest import park_ticks
+
+    from sessionorc import defs, paths
+    from sessionorc.client import LocalClient
+
+    await park_ticks(agent)
+    d = _data()
+    d["logins"]["claude-code:api"]["label"] = "API key"
+    logins.save(d, "fixture", paths.home())
+    (paths.home() / "settings.yml").write_text('usage_gate: {"claude-code:api": {week: 20}}\n')
+    assert defs.init(paths.home())
+    async with LocalClient() as c:
+        got = await c.call("login_account", login="api", account="paul-k")
+    assert 'claude-code:api (shown as "API key")\'s week reserve 20' in got["change"]
+    await asyncio.gather(*list(agent._bg))
+    line = defs._git(paths.home(), "log", "--format=%s", "-1", "--", "settings.yml").stdout.strip()
+    assert line == (
+        'settings: usage_gate.claude-code:api (shown as "API key").week 20 → none; '
+        'usage_gate.claude-code:paul-k (shown as "Paul").week none → 20'
+    )
+
+
+@pytest.mark.integration
+async def test_a_tools_read_that_empties_an_account_moves_its_reserve(agent, monkeypatch, caplog):
+    """TD-2692, design §4.2b *A login changes account*: a login signed in as someone else on a `tools` read joins the
+    account its identity reads; the account it was alone under is emptied, and the home moves that account's reserve
+    in its `settings.yml`, the move's words logged and `settings.yml` committed on its own, as a verb's join does."""
+    import asyncio
+    import logging
+
+    from conftest import park_ticks
+    from test_logins import _host, _Tool
+
+    from sessionorc import defs, paths
+    from sessionorc import settings as settings_mod
+
+    await park_ticks(agent)
+    home = paths.home()
+    a, b = str(home / "a"), str(home / "b")
+    by = {a: ({"match": "M", "plan": "Pro"}, True), b: ({"match": "X"}, True)}
+    _host(monkeypatch, _Tool("t", home / "none", by))
+    d = logins.empty()
+    d["logins"]["t:a"] = {"folder": a, "account": "t:paul"}
+    d["logins"]["t:b"] = {"folder": b, "account": "t:own"}
+    logins.save(d, "fixture", home)
+    (home / "settings.yml").write_text('usage_gate: {"t:own": {week: 20, day: "$5"}, "t:paul": {week: 10}}\n')
+    assert defs.init(home)
+    await agent._tools_reread()  # t:b reads its own account's match: nothing moves
+    assert settings_mod.read()["usage_gate"] == {"t:own": {"week": 20, "day": "$5"}, "t:paul": {"week": 10}}
+    by[b] = by[a]  # signed in as someone else
+    with caplog.at_level(logging.INFO, logger="shiftlead.agent"):
+        await agent._tools_reread()
+    assert logins.load(home)["logins"]["t:b"]["account"] == "t:paul"
+    assert settings_mod.read()["usage_gate"] == {"t:paul": {"week": 20}}
+    said = [r.getMessage() for r in caplog.records if "on a tools read" in r.getMessage()]
+    assert said == [
+        "t:b joined t:paul on a tools read: t:own's day reserve $5 is dropped: t:paul takes it nowhere, as it does "
+        "not fit its billing; t:paul takes t:own's week reserve 20 over its own 10"
+    ]
+    await asyncio.gather(*list(agent._bg))  # the move's push and commit, detached
+    moved = defs._git(home, "log", "--format=%H %s", "--", "settings.yml").stdout.splitlines()
+    assert moved[0].split(" ", 1)[1].startswith("settings: ")
+    files = defs._git(home, "show", "--format=", "--name-only", moved[0].split()[0]).stdout.split()
+    assert files == ["settings.yml"]
 
 
 def test_a_records_login_key_and_its_forgotten_login():

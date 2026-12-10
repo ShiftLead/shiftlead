@@ -18,6 +18,7 @@
 {% if not popped %}<script>try { if (matchMedia("(max-width: 720px), (pointer: coarse) and (max-height: 500px)").matches) document.documentElement.classList.add("phonefocus"); } catch (e) {}</script>{% endif %}
 {% endblock %}
 {% block whonote %}{% endblock %}
+{% block reloadloop %}{% endblock %}
 {% block body %}
 <div class="page focus" data-id="{{ s.id }}">
   <div class="main">
@@ -34,6 +35,9 @@
     {#- §4.8a *The UI must not run under a pane* (TD-2456): inside the column, so the phone's screen shows it too, below the strip
         an open composer leaves uncovered -#}
     {% include "whonote.html" %}
+    {#- §4.5a *every page: reload-loop banner* (TD-2534): in the column too, under the who note, for the same reason;
+        a popped Focus's terminal leaves it its height (`--reloadh`) -#}
+    {% include "reloadloop.html" %}
     {# design §4.5 *The Focus screen's anatomy* (TD-156): the header is two lines. **The identity
        line** — what this session is: nothing on it is a button but the answer to a permission and
        the stops note. Until 2026-09-25 it was one wrapping row of twenty things, buttons included,
@@ -188,7 +192,7 @@
     {#- the ending banner's i panel (TD-964, TD-1405): what the banner's grey text said, as paragraphs before the
         controls' own — how long a closed record is kept, and on a team member (`app.js` shows it) Resume vs Restart -#}
     {% call hm.panel('exited', 'exited') %}
-    <p>A closed record is {{ closed_keep() }}; until then its run log stays readable.</p>
+    <p id="fkeepline">{{ s.keep_line or "A closed record is " ~ closed_keep() ~ "; until then its run log stays readable." }}</p>
     <p class="hidden" id="fmemberback">On a team's member, Resume starts it attended, under you, and asks first; Restart puts it back in its team's run as its launch record started it. With no launch record, use Resume with changes… and tick Unattended.</p>
     {% endcall %}
     <template id="exitedmark">{{ hm.mark('exited', 'exited') }}</template>

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import json
 import secrets
 from pathlib import Path
@@ -17,6 +18,7 @@ from sessionorc import (
     agent_common,
     containers,
     hosts,
+    identity,
     link,
     mail,
     modes,
@@ -46,6 +48,7 @@ from sessionorc.agent_common import (
     run_ended,
     stat_dir,
 )
+from sessionorc.client import RECONNECT_GRACE
 from sessionorc.gitinfo import WorktreeError, branch_exists, worktree_path
 from sessionorc.models import (
     PERSON,
@@ -56,6 +59,20 @@ from sessionorc.models import (
     apply_node,
     has_control,
     now_iso,
+)
+
+# What a never-gated read of one record may carry beside its `id` and still read that record alone (§4.4a *A node that
+# carries no person*): how much of it, and which slice. A param that names another place — a `dir`, a `repo`, a `host`,
+# a `profile`, an `entry` — reaches past the record and is not in this set. Since TD-2581 the home serves a node only
+# `modes.FORWARDED`, whose one such read is `stage_show` (`closed`); the rest (`log_tail`'s `n`, `transcript`'s `turns`,
+# …) stay so that a node's read of its own record that the home does not serve — `get`, `log_tail` — is refused as not
+# served and raises no identity alarm, as the design's own-record exception says, rather than as no person.
+# A blocking call held across a dropped link looks for the new one this often (TD-2596); the grace is the local
+# wait's (`client.RECONNECT_GRACE`), so a node's session sees a promote as a local one does.
+HOLD_STEP = 0.1
+
+OWN_READ_PARAMS = frozenset(
+    {"id", "lines", "n", "pick", "before", "turns", "raw", "since", "until", "skip", "zone", "closed"}
 )
 
 
@@ -73,34 +90,77 @@ class RemoteMixin:
         caller, token}` — and answers with the home's verdict, every address in it rewritten into
         this host's form. A cancelled call (a `wait` whose client went away) is cancelled at the
         home too, by its token, so no ghost wait is charged a wake there. Never queued: a link
-        that drops while the call is out is that call's error."""
+        that drops while the call is out is that call's error — but a blocking call (`modes.BLOCKING`:
+        `wait`, `pr_wait`) is held across the drop, up to `RECONNECT_GRACE` for a new link whose
+        snapshot has landed, and sent again with the time it has left (design §4.10 *What survives a
+        restart and a dropped link*, TD-2596): a promote restarts the home under every node's wait."""
         mux = self._home_mux
         if mux is None:
             raise RpcError(f"{self.home} (home) is unreachable from {self.host}; refused, not queued (design §4.4a)")
-        token = secrets.token_hex(8)
-        # A `wait` (and `pr_wait`) is bounded by its own timeout at the home; everything else within ACT_TIMEOUT —
-        # pings keep a link up past a dispatch that hangs (review of PR #217)
-        timeout = None if name in modes.BLOCKING else ACT_TIMEOUT
-        try:
-            reply = await mux.request("forward", timeout=timeout, rpc=name, params=params, caller=caller, token=token)
-        except asyncio.CancelledError:
-            with contextlib.suppress(Exception):
-                await mux.notify("cancel", token=token)
-            raise
-        except link.LinkError as e:
-            return {"id": rid, "error": f"{self.home}: {e}"}
-        except link.LinkClosed:
-            return {"id": rid, "error": f"the link to {self.home} dropped while {name} was out: its verdict is unknown"}
-        except TimeoutError:
-            with contextlib.suppress(Exception):
-                await mux.notify("cancel", token=token)
-            return {
-                "id": rid,
-                "error": f"{self.home} did not answer {name} within {timeout:g} s: its verdict is unknown",
-            }
+        blocking = name in modes.BLOCKING
+        loop = asyncio.get_running_loop()
+        # the caller's own bound, so a resent call asks only for the time it has left
+        given = params.get("timeout") if blocking else None
+        deadline = loop.time() + float(given) if isinstance(given, int | float) else None
+        while True:
+            token = secrets.token_hex(8)
+            # A `wait` (and `pr_wait`) is bounded by its own timeout at the home; everything else within ACT_TIMEOUT —
+            # pings keep a link up past a dispatch that hangs (review of PR #217)
+            timeout = None if blocking else ACT_TIMEOUT
+            try:
+                reply = await mux.request(
+                    "forward", timeout=timeout, rpc=name, params=params, caller=caller, token=token
+                )
+            except asyncio.CancelledError:
+                with contextlib.suppress(Exception):
+                    await mux.notify("cancel", token=token)
+                raise
+            except link.LinkError as e:
+                return {"id": rid, "error": f"{self.home}: {e}"}
+            except link.LinkClosed:
+                dropped = f"the link to {self.home} dropped while {name} was out: its verdict is unknown"
+                if not blocking:
+                    return {"id": rid, "error": dropped}
+                # held: a wait is safe to send twice by its cursor, and the home that dropped it cancelled its copy
+                # (or died with it), so the resent call is the only one. A cancel while held ends it here, unsent.
+                again = await self._await_home_link(mux)
+                if again is None:
+                    return {"id": rid, "error": f"{dropped}, and no new link came within {RECONNECT_GRACE:g} s"}
+                mux = again
+                if deadline is not None:
+                    params = {**params, "timeout": max(deadline - loop.time(), 0.0)}
+                log.info("%s sent to %s again on a new link", name, self.home)
+                continue
+            except TimeoutError:
+                with contextlib.suppress(Exception):
+                    await mux.notify("cancel", token=token)
+                return {
+                    "id": rid,
+                    "error": f"{self.home} did not answer {name} within {timeout:g} s: its verdict is unknown",
+                }
+            break
         reply = reply if isinstance(reply, dict) else {}
         out = naming.readdress({k: v for k, v in reply.items() if k != "id"}, self._from_home_form)
         return {"id": rid, **out}
+
+    async def _await_home_link(self, dropped: Any) -> Any:
+        """A blocking call held across a dropped link (§4.10 *What survives a restart and a dropped link*): the new
+        link to the home once its snapshot has landed, so the home holds this node's records before the call is read
+        there, or None past `RECONNECT_GRACE`. While any call is held the dialer tries every `BACKOFF_FIRST` rather
+        than backing off (`_dial_home`'s `hurry`)."""
+        loop = asyncio.get_running_loop()
+        end = loop.time() + RECONNECT_GRACE
+        self._held_calls += 1
+        try:
+            while True:
+                mux = self._home_mux
+                if mux is not None and mux is not dropped and not mux.closed and self._snapshot_sent:
+                    return mux
+                if loop.time() >= end:
+                    return None
+                await asyncio.sleep(min(HOLD_STEP, max(end - loop.time(), 0.0)))
+        finally:
+            self._held_calls -= 1
 
     async def _forwarded(self, host: str, params: dict[str, Any]) -> dict[str, Any]:
         """The home's end: a node's call run here as that node's session — the caller is
@@ -122,6 +182,21 @@ class RemoteMixin:
         if rpc == "create":
             p.setdefault("host", host)
         caller = params.get("caller")
+        # §4.4a *A node that carries no person* (TD-2537): the home's flag, read from the home's file. A never-gated
+        # read of that node's own records is served; anything else caller-less is refused, with an alarm.
+        if (
+            caller is None
+            and not hosts.node_person(host)
+            and not self._node_own_read(rpc, p, host)
+            and (refused := self._no_person({"id": 0, "method": rpc}, f"link {host}", host))
+        ):
+            return refused
+        if rpc not in modes.FORWARDED:
+            # an allow list (TD-2581): what a node serves itself, or never sends, read here would read or act on the
+            # home's records through a door the design does not open — and a method added later stays shut until listed.
+            # After the no-person check, so a caller-less call from a node that carries no person still raises its alarm
+            why = "a node serves it itself, or not at all"
+            return {"id": 0, "error": f"{rpc} is not served to a call from {host}: {why} (design §4.4a)"}
         if caller is None or mail.as_person(self._caller_address(caller, host), self._graph()):
             # A person at a node — or the person's own shell there, read from the home's copy of its
             # record (§4.8 *The person's own shell is the person*, TD-801) — acts only on that node's
@@ -159,6 +234,55 @@ class RemoteMixin:
             if not task.done():
                 task.cancel()
 
+    def _node_own_read(self, rpc: str, p: dict[str, Any], host: str) -> bool:
+        """The home's one exception to *A node that carries no person* (design §4.4a, review of #5262): a never-gated
+        read (§4.8a) whose method takes `id`, whose `id` names a record the home holds for `host`, and whose other
+        params only shape that record's read. A stray `id` on a read that takes none (`queue`, `list`, `doctor`), an
+        `id` that names no record of `host`'s, or a param that reaches past the record (`stage_show`'s `repo`,
+        `transcript`'s `dir`) is no read of the node's own records, and is refused with the rest. Of the calls the home
+        serves a node (`modes.FORWARDED`, TD-2581) only `stage_show` is such a read; another read of the node's own
+        record (`get`, `log_tail`) passes here and is then refused as not served, with no alarm."""
+        method = getattr(self, f"rpc_{rpc}", None)
+        if rpc not in identity.READS or method is None or "id" not in inspect.signature(method).parameters:
+            return False
+        if not set(p) <= OWN_READ_PARAMS:
+            return False
+        rid, where = naming.split_address(str(p.get("id") or ""))
+        return bool(rid) and where == host and rid in self.remote.get(host, {})  # type: ignore[attr-defined]
+
+    def _no_person(self, req: dict[str, Any], channel: str, host: str | None = None) -> dict[str, Any] | None:
+        """A caller-less request where no person is (design §4.4a *A node that carries no person*): refused, reads
+        aside, with an identity alarm about no record (§4.8a) — at the home for a node's link, and at the node itself
+        on its own socket. None when the request has a caller, or is a never-gated read the caller decides nothing
+        on."""
+        rpc = str(req.get("method") or "")
+        if req.get("caller") is not None or (host is None and rpc in identity.READS):
+            return None
+        self._id_alarm({"channel": channel, "claimed": "", "rpc": rpc}, None)
+        return {"id": req.get("id"), "error": hosts.NO_PERSON.format(host=host or self.host)}
+
+    async def _no_person_socket(
+        self, req: dict[str, Any], peer: int, conn: Any = None, peer_uid: int | None = None
+    ) -> dict[str, Any] | None:
+        """The node's own first line (design §4.4a *A node that carries no person*): its `hosts.yml` says
+        `local: {person: false}`, so a caller-less request on its socket is never the person. A session's own tooling
+        still calls with no caller and is let through: a `hook` names its session in `params` and never runs as the
+        person (identity binds it to its pane, §4.8a), and any other caller-less call from under a pane runs as that
+        pane's session, whatever the identity mode — a read too, so one the node forwards to the home goes with its
+        caller (review of #5262). A caller-less call from anywhere else is refused, reads aside."""
+        rpc = str(req.get("method") or "")
+        if req.get("caller") is not None or rpc == "hook":
+            return None
+        ch = self._id_conns.get(conn) if conn is not None else None
+        if ch is None:
+            ch = await self._id_channel(peer, peer_uid)
+        if ch.kind == "session" and ch.session:
+            req["caller"] = ch.session
+            return None
+        if rpc in identity.READS:
+            return None
+        return self._no_person(req, f"socket {self.host}")
+
     def _cancel_forwarded(self, token: str) -> None:
         task = self._forwarded_calls.pop(str(token), None)
         if task is not None and not task.done():
@@ -188,18 +312,28 @@ class RemoteMixin:
         sid, h = naming.split_address(str(address))
         return naming.qualify(f"{sid}@{h or self.host}", local=host)
 
-    def _graph(self) -> dict[str, Session]:
+    def _graph(self) -> mail.Graph:
         """One graph for the gates and the mailbox (§4.4a "The gate reads one graph", steps 4a and
         5): this host's records under their ids and every other host's under `id@host` — the
         records themselves, so what the mailbox writes lands on the record `_save` knows the host
         of. A remote record's `controllers` are stored as its node writes them; `_ctl` reads them
         from here, and every gate takes it. `self.sessions` itself is never widened — the tick,
-        the anchor rule and the pane reads stay this host's."""
+        the anchor rule and the pane reads stay this host's.
+
+        The graph names the hosts that carry no person (`mail.Graph.personless`, §4.4a *A node that carries no
+        person*, TD-3015): at the home every linked host `hosts.node_person` reads false for, from the home's file
+        at this call; at any host this one where its own `local:` says `person: false` — a node never reads a
+        `nodes:` file for its home. Built afresh at each call, as the records are; nothing is cached."""
         g: dict[str, Session] = dict(self.sessions)
         for host, recs in self.remote.items():
             for rid, r in recs.items():
                 g[f"{rid}@{host}"] = r
-        return g
+        none: set[str] = set()
+        if not getattr(self, "carries_person", True):
+            none.add(self.host)
+        if getattr(self, "mode", "home") != "node":
+            none.update(h for h in self.remote if not hosts.node_person(h))
+        return mail.Graph(g, none)
 
     def _ctl(self, s: Session) -> list[str]:
         """A record's `controllers` as this host addresses them (§4.4a "Every address crosses in
@@ -384,6 +518,17 @@ class RemoteMixin:
             "git": bool(got.get("git")),
         }
 
+    async def rpc_host_room(self, host: str) -> dict[str, Any]:
+        """`host`'s room for one more session (§4.9 *Room on a host*, TD-2512): the test a waiting create makes there,
+        without taking a slot — this host's `room`, or a node's over the link method of that name, as
+        `host_occupancy` is read. In `modes.HOME_ONLY`: it reads another host."""
+        if not host or host == self.host:
+            return await self.rpc_room()
+        got = await self._ask_node(host, "room")
+        if not isinstance(got, dict) or "room" not in got:
+            raise RpcError(f"{host} answered its room with no reading")
+        return {**got, "host": host}
+
     def worktrees_here(self, repo: str) -> list[dict[str, Any]]:
         """`repo`'s worktrees on this host — the directories under its main checkout's
         `.claude/worktrees/` that git knows, by name — each with whether anyone is in it, the
@@ -468,14 +613,25 @@ class RemoteMixin:
         for who in await asyncio.to_thread(self.occupants, directory):
             raise RpcError(f"{directory} already has agent session {who}; anchor rule (use a worktree)")
 
+    def _registered_node(self, host: str) -> bool:
+        """Whether `host` is a node of this home: under `nodes:` in its hosts.yml, or linked since it started."""
+        return host in self.remote or host in self.links or host in hosts.nodes()
+
     async def _route_read(self, method: str, params: dict[str, Any], host: str) -> Any:
         """A read of another host's pane (§4.4a, step 4b.1): served by that host's node through the
         `read` link method, ungated, and refused as unreachable — never queued — while the link is
         down. The reply is the node's, untouched but for its addresses."""
         rid, _h = naming.split_address(str(params.get("id") or ""))
-        if rid not in self.remote.get(host, {}):
+        if rid not in self.remote.get(host, {}) and not (method == "transcript" and self._registered_node(host)):
+            # a `transcript` of an id the node's records no longer hold goes to the node by its suffix, which reads
+            # its `ended.json` (§4.7 *Transcript*, TD-2680); every other read is refused as before
             raise RpcError(f"no session {rid}@{host}")
         mux = self._node_mux(host)
+        if method == "transcript" and (params.get("ended") is not None or params.get("run") is not None):
+            # a node on another build would drop `ended` or `run` unread and answer another run (§4.7, TD-2680)
+            ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
+            if not ours or theirs != ours:
+                raise RpcError(f"{host} runs an older build: it cannot read an ended run (design §4.7)")
         try:
             timeout = DIGEST_TIMEOUT if method in DIGEST_READS else ACT_TIMEOUT  # §4.7 *Feedback*, TD-1491
             reply = await mux.request("read", timeout=timeout, rpc=method, params={**params, "id": rid})
@@ -523,8 +679,25 @@ class RemoteMixin:
             raise RpcError(f"no session {rid}@{host}")
         if method == "create":
             await self._check_occupancy_for(host, params)
+        if_ended = method == "close" and bool(params.get("if_ended"))
+        if if_ended:
+            # the stage pass's close of an ended session (§4.9c act 5, TD-2679): the home's word alone, sent only to
+            # a node at this home's build — an older node would drop `if_ended` unread and close whatever it holds
+            if not mail.is_person(caller):
+                raise RpcError("a close's if_ended is the home's word: a session closes without it")
+            ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
+            if not ours or theirs != ours:
+                return {"id": params.get("id"), "left": True, "skipped": "build"}
+        if method == "remove" and params.get("if_end") is not None:
+            # the forget pass's remove (§4.4 *How it goes*, TD-3025): the home's word alone, sent only to a node at this
+            # home's build — an older node would drop `if_end` unread and forget whatever it holds
+            if not mail.is_person(caller):
+                raise RpcError("a remove's if_end is the home's word: a session forgets without it")
+            ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
+            if not ours or theirs != ours:
+                return {"id": params.get("id"), "left": True, "skipped": "build"}
         home_copy = self.remote.get(host, {}).get(rid) if method == "close" else None
-        if home_copy is not None:
+        if home_copy is not None and not if_ended:
             # any close clears the tick's mark; the tick writes its own after this returns (§6 rule 2, TD-237)
             home_copy.closed_for = None
             self._save(home_copy)
@@ -578,7 +751,8 @@ class RemoteMixin:
         try:
             reply = await mux.request("act", timeout=timeout, rpc=method, params=sent, caller=who)
         except link.LinkError as e:
-            raise RpcError(f"{host}: {e}") from None
+            # the node's data rides along: its `room` alone, which the node's `_act` let through (§4.9, TD-2512)
+            raise RpcError(f"{host}: {e}", **e.data) from None
         except link.LinkClosed:
             raise RpcError(
                 f"the link to {host} dropped while {method} was out: its verdict is unknown — read the record"
@@ -593,7 +767,7 @@ class RemoteMixin:
             self._attention_ended(f"{rid}@{host}", self._answered_by(str(params.get("behavior")), caller))
             if params.get("permit") and (asked := self.remote.get(host, {}).get(rid)) is not None:
                 # the director's answer is told by the home, mail's one writer (§9 invariant 15, TD-642)
-                self._answered_by_director(
+                await self._answered_by_director(
                     asked, permit_prompt, str(params.get("behavior")), str(params.get("reason") or ""), caller
                 )
         elif method == "identity_ack" and rid:
@@ -602,7 +776,8 @@ class RemoteMixin:
             # nothing (§4.8a *An alarm's answers*, TD-077 a1)
             self._attention_ended(f"{rid}@{host}", "dismissed by you", "alarm")
         reply = reply if isinstance(reply, dict) else {}
-        if home_copy is not None:
+        left = if_ended and isinstance(reply.get("result"), dict) and bool(reply["result"].get("left"))
+        if home_copy is not None and not left:
             # who closed it is the home's to record (§4.5 row 5 (b), TD-265), and only once the node
             # took the close: a refused or unreachable one leaves a live record with no closer. The
             # node writes the same word from the params it is handed; an older node drops them.
@@ -628,6 +803,8 @@ class RemoteMixin:
                     made["builtin"] = held.builtin
                 if held.scale and not params.get("scale"):  # and its carried extra mark (§4.9 td-max)
                     made["scale"] = {"line": held.scale.get("line")}  # its line alone, never a run's `drop`
+                if held.permission_prompts and not params.get("permission_prompts"):  # a resume's carried word (§4.9e)
+                    made["permission_prompts"] = held.permission_prompts
                 self._write_launch(f"{held.id}@{host}", held, {k: v for k, v in made.items() if v is not None})
             if method == "create" and person:
                 self._lift_by_person(host, str(reply["record"].get("id") or ""))
@@ -699,6 +876,7 @@ class RemoteMixin:
                     if host in hosts.nodes() and "protocol" in refusal:
                         # an authorised node on an older build: the supervisor re-provisions a container
                         self.links[host] = {"up": False, "since": now_iso(), "why": f"refused: {refusal}"}
+                        self._mark_whole()  # its cards carry the new why at the next push (TD-2588)
                     raise link.LinkError(refusal)
                 old = self._link_muxes.get(host)
                 if old is not None and old is not mux:
@@ -719,7 +897,8 @@ class RemoteMixin:
                     task = asyncio.ensure_future(self._note_reach(host))  # one docker look, off the link
                     self._bg.add(task)
                     task.add_done_callback(self._bg.discard)
-                await self._push_changes()  # the overlay lifts on its cards
+                self._mark_whole()  # the overlay lifts on its cards: a link's change is whole (TD-2588)
+                await self._push_changes()
                 # and the home says in the same greeting whether it is cut over, the marker's date or None (§4.9e)
                 return {"protocol": link.PROTOCOL, "home": self.host, "host": host, "cut_over": self._first_shape_cut}
             if not said_hello:
@@ -730,6 +909,7 @@ class RemoteMixin:
                 taken = self._take_records(host, params.get("records") or [], whole=method == "snapshot")
                 if method == "snapshot":
                     self._intent_sent[host] = {}  # the intent goes out whole once, then as it changes
+                    self._mark_links_whole(host)  # the link's first builds them all (TD-2603)
                     # and the settings once per dial (§4.4a *Settings, replicated*, TD-147), after the
                     # reply: nothing is pushed to a link before its snapshot is taken
                     task = asyncio.ensure_future(self._push_settings(host))
@@ -778,6 +958,7 @@ class RemoteMixin:
                 self.links[host] = down
                 log.warning("link from %s: down — %s", host, why)
                 with contextlib.suppress(Exception):
+                    self._mark_whole()
                     await self._push_changes()  # its cards go `unreachable` now, not at the next tick
 
     async def _take_missed(self, host: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -919,24 +1100,23 @@ class RemoteMixin:
         since that node was last told (§4.4a, step 4b.2) — everything, once, after its snapshot.
         `controllers` go as stored: another host's record keeps them in its node's form here
         (step 4a). A notification, bounded like a report: a push that cannot be written gives the
-        link up, and the next link's snapshot pushes everything again. Never queued."""
+        link up, and the next link's snapshot pushes everything again. Never queued. Per linked node it builds the
+        records marked since the last push alone (the callback of its store's save marks them, and a record's mail is
+        in its file), every record at the tick's push and the link's first (design §4.4 *A push builds the records
+        that changed*, TD-2603)."""
+        whole, marked = self._take_intent_marks()  # taken and dropped at each push, whatever is linked
         for host, sent in list(self._intent_sent.items()):
             mux = self._link_muxes.get(host)
             if mux is None:
                 continue
             recs = self.remote.get(host, {})
+            if host in whole:
+                building = list(recs.items())
+            else:
+                building = [(rid, r) for rid in sorted(marked.get(host, ())) if (r := recs.get(rid)) is not None]
             out = []
-            for rid, r in recs.items():
-                d = r.to_dict()
-                item = {
-                    "id": rid,
-                    "host": host,
-                    **{k: d[k] for k in sorted(INTENT_FIELDS) if k in d},
-                    "unread": r.unread(),
-                    "wake_budget_spent": r.wake_budget_spent(),
-                    "owed": r.owed(),  # the outcome debt rides with the unread hint (§4.10 *Outcomes*)
-                    "asks_waiting": r.asks_waiting(home=self.host),  # the seat's count (§4.9b)
-                }
+            for rid, r in building:
+                item = self._intent_item(host, rid, r)
                 payload = json.dumps(item, sort_keys=True)
                 if sent.get(rid) != payload:
                     out.append((rid, payload, item, r))
@@ -961,6 +1141,19 @@ class RemoteMixin:
                 # the write cleared this id's entry, and must not see it written back (TD-326)
                 if self.remote.get(host, {}).get(rid) is r:
                     sent[rid] = payload
+
+    def _intent_item(self, host: str, rid: str, r: Session) -> dict[str, Any]:
+        """One record's intent (`_push_intent`): its home-owned fields and its mail's hints, never its mail."""
+        d = r.to_dict()
+        return {
+            "id": rid,
+            "host": host,
+            **{k: d[k] for k in sorted(INTENT_FIELDS) if k in d},
+            "unread": r.unread(),
+            "wake_budget_spent": r.wake_budget_spent(),
+            "owed": r.owed(),  # the outcome debt rides with the unread hint (§4.10 *Outcomes*)
+            "asks_waiting": r.asks_waiting(home=self.host),  # the seat's count (§4.9b)
+        }
 
     def _note_build(self, host: str, build: str) -> None:
         """What the node says it runs, kept on its link state — and, for a container node, whether
@@ -1000,14 +1193,21 @@ class RemoteMixin:
             return
         if seen and self.links.get(host) is state:
             state["reach"] = seen
+            self._mark_whole()  # its reach is on every card of its
             await self._push_changes()
 
     def _take_records(self, host: str, records: list[Any], *, whole: bool) -> int:
         """A node's snapshot or report (§4.4a): only records whose `host` is the name this link's
         key is bound to; a known one takes the node-owned fields, an unknown one is adopted whole;
-        and a snapshot is the truth about which sessions that host has."""
+        and a snapshot is the truth about which sessions that host has.
+
+        **A node's record is a gone asker on the home** (§4.10, TD-2562): a record whose copy reads `closed` after the
+        report where it did not before — a known one `apply_node` turned closed, or one adopted already closed (a new
+        id, a replacement of its id, a supersession's successor) — has its open questions orphaned, once the whole list
+        is taken, so a record the report's supersession continued (`superseded_by`) is left alone."""
         mine = self.remote.setdefault(host, {})
         seen: set[str] = set()
+        closed_now: list[str] = []
         for raw in records:
             if not isinstance(raw, dict) or not raw.get("id"):
                 continue
@@ -1016,9 +1216,12 @@ class RemoteMixin:
                 continue
             rid = str(raw["id"])
             seen.add(rid)  # listed, whether or not it could be taken: a snapshot forgets only what it omits
+            before = mine.get(rid)
+            was_closed = before is not None and before.state == "closed"
+            carried = False  # a supersession taken: the new record holds the mail it carried, so its save syncs
             try:
                 if self._take_supersession(host, mine, rid, raw):
-                    pass  # a new session: taken whole, the records it replaced or continued dealt with
+                    carried = True  # a new session: taken whole, the records it replaced or continued dealt with
                 elif rid in mine:
                     try:
                         apply_node(mine[rid], raw)
@@ -1035,8 +1238,13 @@ class RemoteMixin:
             except (NotTheSameSession, TypeError, ValueError, KeyError) as e:
                 log.warning("link from %s: could not take %s: %s", host, rid, e)
                 continue
-            self._judge_ring_seen(f"{rid}@{host}", mine[rid])  # a ring's Stop, judged here (§4.10, TD-1079)
-            self._remote_store(host).save(mine[rid])
+            self._remote_store(host).save(mine[rid], sync=carried)
+            if mine[rid].state == "closed" and (mine[rid] is not before or not was_closed):
+                closed_now.append(rid)
+        for rid in closed_now:
+            rec = mine.get(rid)
+            if rec is not None and rec.state == "closed" and not rec.superseded_by:
+                self._asker_gone(rec, self._address(rec), how="closed", keep_debt=True)
         if whole:
             for rid in [r for r in mine if r not in seen]:
                 self._forget_remote(host, rid)
@@ -1063,7 +1271,9 @@ class RemoteMixin:
         if not told or (held is not None and held.supersedes == told):
             return False
         new = Session.from_dict(raw)
-        for x in told:
+        # a same-id entry first, so the receiver's first save holds that mail, then the others (§4.10 *A carry*,
+        # TD-2686); each move saves the receiver before the record it leaves is saved
+        for x in sorted(told, key=lambda x: str(x["id"]) != rid):
             old_id = str(x["id"])
             old = held if old_id == rid else mine.get(old_id)
             if old is None:
@@ -1077,7 +1287,9 @@ class RemoteMixin:
                 new.suspended = dict(old.suspended)
                 log.warning("link from %s: %s took the name of suspended %s — the mark stands on it", host, rid, old_id)
             if x.get("mail"):
-                self._move_mail(old, new)
+                self._move_mail(old, new)  # saves `new` first
+                if old.seat and not new.seat_filled:  # a seat's, as the home's own create carries it (TD-2530)
+                    new.seat_filled = [dict(e) for e in old.seat_filled]
             elif old is held:
                 self._attention_gone(old, "forgotten")
                 self._settle_owed(self._address(old))  # its mail is not carried: nobody left to report (TD-1485)
@@ -1086,7 +1298,7 @@ class RemoteMixin:
                 # the home's field (§4.4a), as the graph addresses the successor — `_msg`'s forwarding
                 # walk reads it there; the node's own close of the old record arrives by report
                 old.superseded_by = self._address(new)
-                self._remote_store(host).save(old)
+                self._remote_store(host).save(old, sync=True)
         mine[rid] = new
         # the node's record is a new one too: what it was last told under this id was told to the
         # record it replaced, so the intent goes again whole — else a mark pushed to the old record
@@ -1127,13 +1339,18 @@ class RemoteMixin:
                     self._remote_store(host).save(r)
 
     def _forget_remote(self, host: str, rid: str) -> None:
+        """A node's record the home lets go of: a snapshot that omits it, the node's `gone`, a routed act's reply that
+        calls it gone. Its open questions are orphaned first, `how: forgotten` (§4.10 *A node's record is a gone asker
+        on the home*, TD-2562); its owed outcomes are left as they are."""
+        rec = self.remote.get(host, {}).get(rid)
+        if rec is not None:
+            self._asker_gone(rec, self._address(rec), how="forgotten", keep_debt=True)
         if self.remote.get(host, {}).pop(rid, None) is None:
             return
         self._drop_launch(f"{rid}@{host}")
         self._remote_store(host).delete(rid)
         address = f"{rid}@{host}"
-        for side in (self._bells, self._rang, self._unread_rings):
-            side.pop(address, None)  # a ring's stretch and run are the record's: a reused id starts at none
+        self._bells.pop(address, None)  # a ring's stretch is the record's: a reused id starts at none
         for last in self._subscribers.values():
             last.pop(address, None)
         self._gone.append(address)

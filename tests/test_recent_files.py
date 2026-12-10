@@ -10,6 +10,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import park_ticks
 
 from sessionorc.client import LocalClient
 from sessionorc.gitinfo import changed_files
@@ -111,7 +112,7 @@ def test_a_merged_branch_lists_nothing_and_a_tree_with_no_origin_lists_its_own(t
     assert changed_files(tmp_path / "not-a-repo", None, RECENT_FILES) is None
 
 
-def test_a_rename_lists_its_new_path_alone(tmp_path):
+def test_a_rename_lists_its_new_path_alone(tmp_path, git_renames):
     repo = cloned(tmp_path)
     run("git", "mv", "old.txt", "new name.txt", cwd=repo)
     assert [os.path.basename(f["path"]) for f in changed_files(repo, "origin/main", RECENT_FILES)] == ["new name.txt"]
@@ -132,6 +133,9 @@ async def test_the_tick_reads_the_list_when_the_status_moves_and_a_shell_session
         await agent._refresh_git(datetime.now(UTC) + timedelta(days=next(days)))  # due, whatever the tick did
         return [os.path.basename(f["path"]) for f in (await person.call("get", id=sid))["files"]]
 
+    # the test owns the clock (TD-2099): the fixture's own tick loop reads git too, and under load one of its reads
+    # landed between this test's, taking the one failing read below or reading where a quiet status reads nothing
+    await park_ticks(agent)
     async with LocalClient() as person:
         sid = (await person.call("create", name="sh", dir=str(repo), adapter="shell", argv=["bash", "--norc"]))["id"]
         assert await tick() == []

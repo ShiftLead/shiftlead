@@ -43,18 +43,19 @@ def _latest(*values: Any) -> datetime | None:
     return max(times) if times else None
 
 
-def persons_own(r: Session) -> bool:
+def persons_own(r: Session, records: Mapping[str, Session] | None = None) -> bool:
     """A person's own live session (§6 rule 13 *Never stuck*): started by hand (`mail.by_person`), not unattended,
     in no team. Beside other actors it is passed over; work whose only actors are such is never stuck. A member
-    the person took over is not one: it reads `taken_over`."""
-    return r.state not in mail._NOT_LIVE and not r.unattended and not r.team and mail.by_person(r)
+    the person took over is not one: it reads `taken_over`. `records` is the one graph its walk reads: a record on
+    a host that carries no person is no one's own (§4.4a, TD-3015)."""
+    return r.state not in mail._NOT_LIVE and not r.unattended and not r.team and mail.by_person(r, records)
 
 
 def open_asks(records: Mapping[str, Session]) -> list[MailEntry]:
     """Every open `ask` to a session (§6 rule 13 *The work it reads*), once per id, in the order the records hold
     them: an `ask` open in a session's mailbox — a handed entry among them — never one whose `to` includes the
     person, nor one a seat passed up to the person (`passed_to`); one passed up to the director seat is the director's
-    open ask (TD-661). A `steer` is never one: it lapses to its default."""
+    open ask (TD-661), its actor the director alone (`ask_actors`). A `steer` is never one: it lapses to its default."""
     seen: set[str] = set()
     out: list[MailEntry] = []
     for r in records.values():
@@ -64,6 +65,15 @@ def open_asks(records: Mapping[str, Session]) -> list[MailEntry]:
             seen.add(e.id)
             out.append(e)
     return out
+
+
+def ask_actors(e: MailEntry) -> list[str]:
+    """The addresses whose act moves an open ask (§6 rule 13 *The work it reads*, TD-2545): its addressees, or, once
+    a seat has passed it up to the director seat, that seat alone (`passed_to`) — a passer's part ended with the
+    pass: its `asks_ids` leaves the question out and it passes a question up once, so it is no actor."""
+    if e.passed_up and (to := e.passed_to) and to != PERSON:
+        return [to]
+    return list(e.to)
 
 
 def ask_works(records: Mapping[str, Session]) -> dict[str, dict[str, Any]]:
@@ -156,17 +166,19 @@ def judge(
     open_at: datetime,
     idle_clock: datetime | None,
     now: datetime,
+    records: Mapping[str, Session] | None = None,
 ) -> Actor:
     """One actor read as rule 13 reads it. `stamp` is `unanswered.read`'s for `r` (the walk's last record, None:
     gone), `idle_clock` what an `idle` actor gives for this work (an ask: its copy's `read_at`; an order: its
     `stuck_open` `at`), `open_at` the work's open time, which floors every figure. An idle or exited actor whose
     restart waits on the person (`agent_common.restart_waits_of`, a mark that does not lapse) reads `restart` with
-    the mark's short word, clocked as `idle` is, after `stalled` and before `idle` (TD-1924)."""
+    the mark's short word, clocked as `idle` is, after `stalled` and before `idle` (TD-1924). `records` is the one
+    graph the walk read, handed to `persons_own` (TD-3015)."""
     if r is None:
         reason = {k: v for k, v in stamp.items() if k != "at"}
         return Actor(address, "", address, reason=reason, since=open_at, until=comes_back(reason))
     a = Actor(address, r.host or "", r.name or address)
-    if persons_own(r):
+    if persons_own(r, records):
         a.own = True
         return a
     seat = fillable_seat(r, unfillable)

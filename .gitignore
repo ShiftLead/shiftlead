@@ -8,3 +8,5 @@ docs/session_index.md
 .claude/worktrees/
 *.code-workspace
 *.egg-info/
+# the smoke's reading before the install, written in a promote's tree (TD-2513)
+.smoke-before.json

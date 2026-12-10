@@ -7,6 +7,7 @@ the commit was first read. Real repos: a bare origin, the sender's clone and the
 from __future__ import annotations
 
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -205,14 +206,26 @@ def test_a_look_read_as_a_hit_then_rebased_draws_its_branch_without_blinking(rep
     assert repos.fetches == ["feat"]
 
 
-def test_a_fetchs_end_drops_every_look_on_its_branch_at_once(repos):
+def test_a_fetchs_end_drops_every_look_on_its_branch_at_once(repos, monkeypatch):
     """Two looks on one branch, both pushed after the reader last fetched: the one fetch's end bumps
     the branch's count, so a presence answer kept under the old count is read again (the page's
-    `_shot_seen`), and both draw their commits."""
+    `_shot_seen`), and both draw their commits. The fetch is held until both reads are made and the
+    count read (TD-2733): a fetch that ended between the two reads made the second a hit."""
+    gate = threading.Event()
+    counted = shots._fetch_branch
+
+    def held(root, ref):
+        gate.wait()
+        counted(root, ref)
+
+    monkeypatch.setattr(shots, "_fetch_branch", held)
     first = repos.commit_shot(b"one")
     second = repos.commit_shot(b"two")
-    assert presence(repos, first, "feat") == ("", "") and presence(repos, second, "feat") == ("", "")
-    assert shots.fetch_gen(repos.reader, "feat") == 0
+    try:
+        assert presence(repos, first, "feat") == ("", "") and presence(repos, second, "feat") == ("", "")
+        assert shots.fetch_gen(repos.reader, "feat") == 0
+    finally:
+        gate.set()
     shots.wait_fetches()
     assert shots.fetch_gen(repos.reader, "feat") == 1
     assert presence(repos, first, "feat")[1] == "commit" and presence(repos, second, "feat")[1] == "commit"
@@ -235,8 +248,6 @@ def test_a_commit_not_read_for_two_shot_ttls_leaves_the_fetched_set(repos, monke
 
 
 def test_fetches_in_flight_are_capped(repos, monkeypatch):
-    import threading
-
     gate = threading.Event()
     started: list[str] = []
 

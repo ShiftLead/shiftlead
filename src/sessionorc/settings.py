@@ -1,18 +1,19 @@
 """The host agent's settings a person moves (design §5 `settings.yml`, §6 *Usage gate*, TD-100).
 
 `settings.yml` sits beside `hosts.yml` in the shiftlead home of each session host. The host agent
-reads it on every tick and writes it only through its `set_settings` RPC — a person's own — so a
-change takes effect on the next tick with no restart; a hand edit is read the same way. Its first
+reads it on every tick, so a change takes effect on the next tick with no restart, a hand edit's too. Its
+writers, and the keys each writes, are §5's list (*The settings a person moves*), `set_settings` (a person's own)
+writing most of them. Its first
 key is the usage gate's reserves, per account — `<adapter>:<account>`, the usage key (§6 *A reserve is the
 account's*, TD-1581) — per window label as the adapter names them (§4.3):
 
     usage_gate:
       claude-code:paul: {"5h": 30, wk: {per_day: 10}}
 
-Nine keys (§5 *The settings a person moves*, TD-146, TD-233, TD-319, TD-641, TD-647, TD-830): `usage_gate`, `usage`
-(`max_age`), `teams`, `repos`, `person`, `notify` (`telegram`), `spend` (`weights`), `permissions` (hand-edited: the
-host reads it at the hook, and `set_settings` writes none of it) and `reach` (the UI's route port reads
-it from the file; `set_settings` writes none of it). Each has a reader here that drops whatever is not
+Among its keys (§5 *The settings a person moves*, TD-146, TD-233, TD-319, TD-641, TD-647, TD-830, TD-2469):
+`usage_gate`, `usage` (`max_age`), `teams`, `repos`, `person`, `notify`, `spend` (`weights`), `permissions`
+(hand-edited: the host reads it at the hook, and `set_settings` writes none of it) and `reach` (the UI's route
+port reads it from the file; `set_settings` writes none of it). Each has a reader here that drops whatever is not
 valid — a hand edit can put anything in the file, and a malformed entry must act on nothing — and a
 `parse_*` that raises, which is what `set_settings` validates a write with. `person:` is the person's
 own and reaches no policy: the gate and the tick read the file by key and never that one.
@@ -30,6 +31,8 @@ from __future__ import annotations
 import math
 import os
 import re
+import threading
+import weakref
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -49,9 +52,10 @@ def settings_file() -> Path:
 
 def load(path: Path | None = None) -> dict[str, Any]:
     """The whole file, `{}` when it is missing or unreadable: a broken file gates nothing, which is
-    the side a person would pick — a gate that pauses on a typo stops a team for no reason."""
+    the side a person would pick — a gate that pauses on a typo stops a team for no reason. Each key is read as
+    written, so a hand-typed `on:` is the key `on`, never YAML 1.1's boolean (§5, TD-2739)."""
     try:
-        doc = yamltext.load_file(path or settings_file())
+        doc = yamltext.load_file(path or settings_file(), keys_as_written=True)
     except (OSError, yaml.YAMLError):
         return {}
     return doc if isinstance(doc, dict) else {}
@@ -63,7 +67,7 @@ def read(path: Path | None = None) -> dict[str, Any] | None:
     What the home sends its nodes (§4.4a *Settings, replicated*, TD-147): a broken file is not
     settings, and a node keeps the replica it has rather than take nothing over it."""
     try:
-        doc = yamltext.load_file(path or settings_file())
+        doc = yamltext.load_file(path or settings_file(), keys_as_written=True)
     except (OSError, yaml.YAMLError):
         return None
     if doc is None:
@@ -71,10 +75,28 @@ def read(path: Path | None = None) -> dict[str, Any] | None:
     return doc if isinstance(doc, dict) else None
 
 
+# what is told after each save in this process (design §4.4 *A push builds the records that changed*, TD-2588): the
+# host agent's whole-push flag, held weakly so a host agent that has gone is never kept alive by it
+_save_hooks: list[weakref.WeakMethod[Callable[[], None]]] = []
+_save_hooks_lock = threading.Lock()
+
+
+def add_save_hook(hook: Callable[[], None]) -> None:
+    """`hook`, a bound method, is called after every `save` in this process, from whatever thread saved."""
+    with _save_hooks_lock:
+        _save_hooks.append(weakref.WeakMethod(hook))
+
+
 def save(doc: dict[str, Any], path: Path | None = None) -> None:
     p = path or settings_file()
     p.parent.mkdir(parents=True, exist_ok=True)
     _atomic_write(p, yaml.safe_dump(doc, sort_keys=True, default_flow_style=False))
+    with _save_hooks_lock:
+        _save_hooks[:] = [ref for ref in _save_hooks if ref() is not None]
+        hooks = [ref() for ref in _save_hooks]
+    for hook in hooks:
+        if hook is not None:
+            hook()
 
 
 def ui_yml() -> Path:
@@ -317,6 +339,29 @@ def usage(doc: dict[str, Any]) -> dict[str, Any]:
 
 # -- spend (§5 `spend.weights`, §4.4 *Spend per seat*, TD-830) ---------------------------------------
 
+# -- unattended_keep: how long an unattended record that ended badly is kept (§5, §4.4 *An ended unattended record goes
+# by how it ended*, TD-3025) ------------------------------------------------------------------------------------------
+UNATTENDED_KEEP = (5, 1440)  # minutes, from five to a day
+UNATTENDED_KEEP_DEFAULT = 30
+
+
+def parse_unattended_keep(value: Any) -> int:
+    """`unattended_keep:` as `set_settings` takes it: a whole number of minutes from 5 to 1440."""
+    lo, hi = UNATTENDED_KEEP
+    if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+        raise ValueError(f"unattended_keep is a whole number from {lo} to {hi} minutes, not {value!r}")
+    return value
+
+
+def unattended_keep(doc: dict[str, Any]) -> int:
+    """The minutes an unattended record that ended badly is kept after its end (§5 `unattended_keep`): the file's
+    value, else `UNATTENDED_KEEP_DEFAULT`, which a value the file cannot hold reads too."""
+    try:
+        return parse_unattended_keep(doc.get("unattended_keep", UNATTENDED_KEEP_DEFAULT))
+    except ValueError:
+        return UNATTENDED_KEEP_DEFAULT
+
+
 SPEND_KEYS = ("weights",)
 WEIGHT_KINDS = ("input", "output", "cache_read", "cache_write")
 
@@ -368,32 +413,35 @@ def weights(doc: dict[str, Any]) -> dict[str, Any]:
 
 # -- scale (§5 `scale`, §4.9 *The bounds*, td-max TD-1545) -------------------------------------------
 
-SCALE_KEYS = ("live", "migrated")
+SCALE_KEYS = ("live", "suites", "migrated")
 SESSION_GB = 0.5  # §4.9 *The bounds*: what one live session is taken to need
 
 
 def parse_scale(value: Any, drop: bool = False) -> dict[str, Any]:
-    """`scale: {live: {<host>: <n ≥ 1>}, migrated: <date>}` (§5): `live`, a host's cap on every live session
-    there; `migrated`, the home's stamp of the one-time `max: off` write. Raises on anything else — or, with
-    `drop` (the reader's side), leaves the key out."""
+    """`scale: {live: {<host>: <n ≥ 1>}, suites: {<host>: <n ≥ 1>}, migrated: <date>}` (§5): `live`, a host's cap
+    on every live session there; `suites`, the most full test suites at a time on it (§6 *Suites at once*, TD-2591);
+    `migrated`, the home's stamp of the one-time `max: off` write. Raises on anything else — or, with `drop` (the
+    reader's side), leaves the key out."""
     if drop and not isinstance(value, dict):
         return {}
     got = _fields(value, SCALE_KEYS, "scale", drop)
     out: dict[str, Any] = {}
-    if "live" in got:
-        raw = got["live"]
+    for key, what in (("live", "live sessions"), ("suites", "test suites at once")):
+        if key not in got:
+            continue
+        raw = got[key]
         if not isinstance(raw, dict):
             if not drop:
-                raise ValueError(f"scale.live is a mapping of host names to numbers of sessions, not {raw!r}")
-        else:
-            live: dict[str, int] = {}
-            for host, n in raw.items():
-                if not str(host or "").strip() or isinstance(n, bool) or not isinstance(n, int) or n < 1:
-                    if drop:
-                        continue
-                    raise ValueError(f"scale.live.{host} is a whole number of live sessions, 1 or more, not {n!r}")
-                live[str(host)] = n
-            out["live"] = live
+                raise ValueError(f"scale.{key} is a mapping of host names to numbers of {what}, not {raw!r}")
+            continue
+        per: dict[str, int] = {}
+        for host, n in raw.items():
+            if not str(host or "").strip() or isinstance(n, bool) or not isinstance(n, int) or n < 1:
+                if drop:
+                    continue
+                raise ValueError(f"scale.{key}.{host} is a whole number of {what}, 1 or more, not {n!r}")
+            per[str(host)] = n
+        out[key] = per
     if "migrated" in got:
         try:
             m = got["migrated"]
@@ -619,6 +667,12 @@ def live_cap(doc: dict[str, Any], host: str, default: int | None = None) -> int 
     """The most live sessions of every kind `host` runs (§5 `scale.live`): the setting's, else `default` — the
     host's own machine cap, read by its host agent at its start."""
     return scale(doc).get("live", {}).get(host, default)
+
+
+def suites_set(doc: dict[str, Any], host: str) -> int | None:
+    """The most full test suites at a time `host` runs as `scale.suites` sets it (§6 *Suites at once*, TD-2591);
+    None where it names none, and the host's own default holds."""
+    return scale(doc).get("suites", {}).get(host)
 
 
 # -- teams, repos, person (§5, TD-146)-------------------------------------------------------------
@@ -867,13 +921,14 @@ def parse_balance(value: Any, drop: bool = False) -> dict[str, Any]:
     return got
 
 
-REPO_KEYS = ("promote", "pull", "sync", "sweep")
+REPO_KEYS = ("promote", "pull", "sync", "sweep", "director")
 
 
 def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
     """One repo's settings: `promote: {auto: bool}` (§6 *Promote*; `run` and `check` stay in the
     repo's `.shiftlead.yml`), `pull: bool` (§6 *Pull*; absent is true) and `sync: {auto: bool}` (§6 *Sync*,
-    TD-685; absent is on) and `sweep: bool` (§4.9b *The sweep*, TD-1091; absent is on)."""
+    TD-685; absent is on), `sweep: bool` (§4.9b *The sweep*, TD-1091; absent is on) and `director: {level}` (§4.9b *A
+    level the person sets*, TD-662; absent is the org's level)."""
 
     def promote(v: Any) -> dict[str, bool]:
         _fields(v, ("auto",), "promote")
@@ -897,8 +952,63 @@ def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
             raise ValueError(f"sweep is on or off, not {v!r}")
         return v
 
+    def director(v: Any) -> dict[str, str]:
+        _fields(v, ("level",), "director")
+        return {"level": parse_level(v.get("level"))}
+
     value = _fields(value, REPO_KEYS, "a repo's settings", drop)
-    return _each(value, {"promote": promote, "pull": pull, "sync": sync, "sweep": sweep}, drop)
+    return _each(value, {"promote": promote, "pull": pull, "sync": sync, "sweep": sweep, "director": director}, drop)
+
+
+# -- director: the level the director seat answers at, and its groom pass (§5, §4.9b, TD-657, TD-662) ---------------
+DIRECTOR_KEYS = ("level", "groom")
+LEVELS = ("conservative", "extrapolate", "liberal")  # §4.9b *A level the person sets*: the first is the default
+LEVEL_MEANS = {
+    "conservative": "answers only what a preference or a written decision plainly covers",
+    "extrapolate": "also what one covers by a reasonable extension, naming the line it extends",
+    "liberal": "answers unless nothing written relates, citing the nearest line",
+}
+GROOM_EVERY = "7d"
+
+
+def parse_level(v: Any) -> str:
+    if v not in LEVELS:
+        raise ValueError(f"director.level is {', '.join(LEVELS)}, not {v!r}")
+    return str(v)
+
+
+def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:
+    """`director:` (design §5, §4.9b *A level the person sets*, *Grown and groomed*, TD-662): `level`, one of
+    `LEVELS`, and `groom`, a duration (`7d`, `36h`, `90m`) or `off`."""
+
+    def groom(d: Any) -> str:
+        if d is False or d == "off":
+            return "off"
+        if not isinstance(d, str) or not _SWEEP_EVERY.fullmatch(d.strip()):
+            raise ValueError(f"director.groom is a duration like 7d, 36h or 90m, or off, not {d!r}")
+        return d.strip()
+
+    return _each(_fields(value, DIRECTOR_KEYS, "director", drop), {"level": parse_level, "groom": groom}, drop)
+
+
+def director(doc: dict[str, Any]) -> dict[str, Any]:
+    """The director's settings as the Settings page and `ao prefs` read them: `{level, groom, repos: {<repo>:
+    level}}` — the org's level (`conservative` when absent), `groom` (`7d` when absent) and each repo's override,
+    every field that is not valid read as absent."""
+    try:
+        got = parse_director(doc.get("director"), drop=True) if isinstance(doc.get("director"), dict) else {}
+    except ValueError:
+        got = {}
+    over = {name: r["director"]["level"] for name, r in repos(doc).items() if "director" in r}
+    return {"level": got.get("level") or LEVELS[0], "groom": got.get("groom") or GROOM_EVERY, "repos": over}
+
+
+def level(doc: dict[str, Any], repo: str | None) -> str:
+    """The level in force for a question of `repo` (a registry name; None or empty for one with no repo): the repo's
+    override where it has one, else the org's (§4.9b *A level the person sets*: a repo's override wins for its
+    questions)."""
+    d = director(doc)
+    return str(d["repos"].get(repo or "") or d["level"])
 
 
 SWEEP_KEYS = ("on", "every", "profile")

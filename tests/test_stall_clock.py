@@ -261,7 +261,10 @@ async def test_a_hook_state_an_open_call_a_subagent_or_work_since_keep_it(agent,
     s.subagents, s.subagent_at = 1, (now - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
     assert _tick(agent, s, IDLE, now).state == "stalled?"
     s = _tick_set(agent, tmp_path, "working", sid="ao-x-t")
-    s.work_at = (now + timedelta(seconds=1)).isoformat().replace("+00:00", "Z")  # a work-naming hook since
+    # a work-naming hook since the state, a second after the record's own `since` and stamped as the hook stamps it
+    # (whole seconds): `since` is the wall clock's at `_tick_set`, which may have passed `now`'s next second (TD-2111)
+    since = datetime.fromisoformat(s.since.replace("Z", "+00:00"))
+    s.work_at = (since + timedelta(seconds=1)).isoformat().replace("+00:00", "Z")
     _composer(agent, s, IDLE)
     assert _tick(agent, s, IDLE, now).state == "working"
 

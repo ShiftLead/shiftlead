@@ -11,7 +11,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import park_ticks
+from conftest import park_ticks, wait_for
 
 from sessionorc import cadence, identity, modes, reports
 from sessionorc.client import AgentError, LocalClient
@@ -229,8 +229,7 @@ async def test_a_closed_client_ends_the_wait_at_the_home(agent, tmp_path, monkey
     c = LocalClient()
     await c.__aenter__()
     call = asyncio.create_task(c.call("pr_wait", root=root, pr=7, timeout=30))
-    await asyncio.sleep(0.2)
-    assert looks, "the wait looks at the reading"
+    assert await wait_for(lambda: looks, timeout=10.0, step=0.02), "the wait looks at the reading"
     call.cancel()
     await c.__aexit__(None, None, None)
     await asyncio.sleep(0.2)

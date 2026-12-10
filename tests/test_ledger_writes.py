@@ -58,18 +58,36 @@ def _writes(fn: ast.AST) -> list[tuple[int, str]]:
     return out
 
 
+def _segments(text: str):
+    """`ast.get_source_segment(text, node) or ""` with the source split into lines once (TD-2505): the stdlib call
+    splits the module again from the top on every call, which made the scan below grow with a module's size times
+    its functions. Lines split as the parser counts them (`\\r\\n`, `\\r`, `\\n`); columns are UTF-8 byte offsets."""
+    lines = [ln.encode() for ln in re.split(r"(?<=\r\n)|(?<=\r)(?!\n)|(?<=\n)", text)]
+
+    def seg(node: ast.AST) -> str:
+        end = getattr(node, "end_lineno", None)
+        if end is None or getattr(node, "end_col_offset", None) is None:
+            return ""
+        first, last = node.lineno - 1, end - 1
+        if first == last:
+            return lines[first][node.col_offset : node.end_col_offset].decode()
+        body = [lines[first][node.col_offset :], *lines[first + 1 : last], lines[last][: node.end_col_offset]]
+        return b"".join(body).decode()
+
+    return seg
+
+
 def _ledger_writers(path: Path, text: str) -> list[str]:
     """Each function in `text`, and the module's own top-level statements, that names a ledger's files and writes
     a file: `path:line name (writes)`. A lexical tripwire, not a proof: a path built from parts (`'docs' / 'ledger'`)
     or handed in from another function is not seen, so review still reads a new writer. The Queue's rank file
     (`board._land_rank`) is written from `ledgerboard.set_rank`'s text by a `rel` it is handed: no entry text."""
     tree = ast.parse(text)
+    seg = _segments(text)
     top = [s for s in tree.body if not isinstance(s, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)]
-    units: list[tuple[str, int, list[ast.AST], str]] = [
-        ("<module>", 1, top, "\n".join(ast.get_source_segment(text, s) or "" for s in top))
-    ]
+    units: list[tuple[str, int, list[ast.AST], str]] = [("<module>", 1, top, "\n".join(seg(s) for s in top))]
     units += [
-        (fn.name, fn.lineno, [fn], ast.get_source_segment(text, fn) or "")
+        (fn.name, fn.lineno, [fn], seg(fn))
         for fn in ast.walk(tree)
         if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)
     ]
@@ -100,6 +118,20 @@ def test_the_scan_finds_a_ledger_write():
     )
     got = _ledger_writers(Path("x.py"), text)
     assert [g.split()[1] for g in got] == ["<module>", "bad", "also", "path_open", "runs"]
+
+
+def test_the_scan_cuts_each_unit_as_the_stdlib_does():
+    """`_segments` cuts a unit's text exactly as `ast.get_source_segment` would (TD-2505), across line endings,
+    non-ASCII text and a unit that starts or ends mid-line."""
+    text = (
+        "x = 'é'; y = 1\r\ndef f(a):\r\n    return 'ü' + a  # é\rdef g(): pass\nclass C:\n    def h(self): return 2\n"
+    )
+    tree = ast.parse(text)
+    seg = _segments(text)
+    nodes = [n for n in ast.walk(tree) if hasattr(n, "end_lineno")]
+    assert len(nodes) > 10
+    for n in nodes:
+        assert seg(n) == (ast.get_source_segment(text, n) or "")
 
 
 def test_no_code_writes_ledger_text_by_its_own_file_handling():

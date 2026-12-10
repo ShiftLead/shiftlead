@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -171,9 +171,9 @@ MAIL_RETENTION: timedelta | None = timedelta(hours=12)  # how long a read entry 
 # questions in one night alike, and a seat filled by `--keep-mail` carries the outbox with it.
 SOURCED_RETENTION = timedelta(days=7)
 SENDS_KEEP = 20  # `sends` entries a record keeps
-# how long a send's `key` answers a repeat as the first send (§4.10 *A send lands once*, TD-806)
+# how long a send's `key` answers a repeat as the first send (§4.10 *A send lands once*, TD-806), and a session's
+# `msg` matching its own outbox entry by content folds onto it (§4.10 *What survives a restart…*, TD-2541)
 SEND_KEY_SECONDS = 600
-NONCES_KEEP = 256  # verdicts remembered per host agent for a client's same-nonce retry
 WAKE_BUDGET: int | None = 30  # mail-caused wakes a session may take per WAKE_WINDOW; measured: a lead took 4 an hour
 WAKE_WINDOW = timedelta(hours=1)  # the rolling window the wake budget counts charged wakes in
 WAKES_KEEP = 50  # wake decisions a record keeps (`wakes`): what step 5 measures
@@ -220,6 +220,7 @@ PERSON_ONLY = frozenset(
         "inbox_hand",
         "inbox_dismiss",
         "attention_snooze",
+        "killed_dismiss",
         "inbox_pause",
         "inbox_resume",
         "inbox_go_with_it",
@@ -393,6 +394,17 @@ def answer_mark(label: str) -> tuple[str, bool]:
     return (bare, True) if bare != label.strip() and bare else (label, False)
 
 
+WORKS = "works"  # a look's answer that closes it (§3.5 *the fixed pair*; §4.10 *A build stage's look is read by a job*)
+
+
+def is_works(text: Any) -> bool:
+    """Whether an answer's label is *Works* (design §4.10 *A build stage's look is read by a job*, TD-2562): a suggested
+    answer, the default **Go with it** takes, or a Reply that is the one word. The label is the text before ` — `, its
+    case, a closing full stop and a `(default)` mark aside."""
+    label = answer_mark(split_answer(str(text or ""))[0])[0].strip().rstrip(".").strip()
+    return label.casefold() == WORKS
+
+
 def picks_answer(text: str, line: str) -> bool:
     """Whether a press's `text` is the stored answer `line` word for word: the whole line, as before the
     split, or the label its reader drew from it, mark and all (§4.10 *The answers' split*, TD-913)."""
@@ -455,6 +467,24 @@ def is_person(caller: Any) -> bool:
     return caller is None
 
 
+class Graph(dict[str, Session]):
+    """The one graph (design §4.4a *The gate reads one graph*): the records a gate reads, keyed as the reader
+    addresses them, and `personless`, the names of the hosts that carry no person (*A node that carries no
+    person*, TD-2839, TD-3015) — at the home every linked host `hosts.node_person` reads false for, at any host
+    the host itself where its own `local:` says `person: false`. Built afresh at each `_graph()`, as its records
+    are, never cached. A copy (`dict(graph)`) is a plain mapping and names no host: pass the graph itself."""
+
+    def __init__(self, records: Mapping[str, Session] = (), personless: Iterable[str] = ()) -> None:  # type: ignore[assignment]
+        super().__init__(records)
+        self.personless: frozenset[str] = frozenset(personless)
+
+
+def personless(record: Session | None, records: Mapping[str, Session] | None) -> bool:
+    """Whether `record` is on a host that carries no person (design §4.4a *A node that carries no person*,
+    TD-3015): its `host` among `records`' `personless` — a `Graph`'s; a plain mapping names no host."""
+    return record is not None and bool(record.host) and record.host in getattr(records, "personless", ())
+
+
 def person_shell(record: Session | None) -> bool:
     """The person's own shell (design §4.8 *The person's own shell is the person*, TD-580): a `shell`
     session, interactive, with no role and no controller — what **Open shell here**, **+ New ▾ Shell**
@@ -478,20 +508,40 @@ def as_person(caller: Any, records: Mapping[str, Session]) -> bool:
     the person*, TD-801): no caller (`is_person`), or a caller whose record in `records` — the one
     graph, so a node's shell under `id@host` is read from the home's copy — is the person's own shell
     (`person_shell`). A caller that is not a string, or one `records` does not hold, is a session.
-    `is_person` stays where the absent caller itself is meant: who sent, who closed, the identity."""
+    `is_person` stays where the absent caller itself is meant: who sent, who closed, the identity. A shell on
+    a host that carries no person (`personless`, §4.4a, TD-3015) is a session: `person_shell` stays a fact about
+    the record's shape alone."""
     if is_person(caller):
         return True
-    return isinstance(caller, str) and person_shell(records.get(caller))
+    if not isinstance(caller, str):
+        return False
+    record = records.get(caller)
+    return person_shell(record) and not personless(record, records)
 
 
-def by_person(record: Session) -> bool:
+def personless_words(caller: Any, records: Mapping[str, Session]) -> str | None:
+    """Why a person-only act or the acting gate refuses a caller of the person's shape on a host that carries no
+    person (design §4.4a *A node that carries no person*, TD-3015): *<host> carries agents only: no session there
+    is the person's (design §4.4a)*, where the caller's record is `personless` and has the person's shape —
+    `person_shell`, or its stored `by_person` true. None for every other caller, which keeps its gate's words."""
+    record = records.get(caller) if isinstance(caller, str) else None
+    if record is None or not personless(record, records) or not (person_shell(record) or record.by_person):
+        return None
+    return f"{record.host} carries agents only: no session there is the person's (design §4.4a)"
+
+
+def by_person(record: Session, records: Mapping[str, Session] | None = None) -> bool:
     """Whether the person started this record by hand (design §4.10 *between the person's own
     sessions*, TD-1069): its `by_person`, written once by the create; a record written before the
     field reads it from being interactive, not `supervised`, holding no `seat`, and with no `controllers`
     or, an agent's record, a `team` (TD-1793): a session's start names its starter from birth (§4.8), an
     agent the person starts in a team names the team's manager (a shell given a team names none), a create
     never takes its caller's team, and every start `ao team start` makes is `supervised`. What the gate
-    and the pushed view read."""
+    and the pushed view read. False for a record on a host that carries no person (`personless` in `records`,
+    the one graph; §4.4a, TD-3015), whatever the field holds: the field is kept, and read again once the host
+    carries one."""
+    if personless(record, records):
+        return False
     if record.by_person is not None:
         return record.by_person
     return (
@@ -503,27 +553,28 @@ def by_person(record: Session) -> bool:
     )
 
 
-def taken_over(record: Session, agent: bool) -> bool:
+def taken_over(record: Session, agent: bool, *, records: Mapping[str, Session] | None = None) -> bool:
     """Whether a member is held: taken over and not handed back (design §4.5 *A taken-over member is
     marked*, TD-1568). An agent record (`agent`, the caller's `adapters.has_agent`; a shell never is) not
     ended or scheduled, a member (`team` set or `controllers` non-empty, and not `by_person`, the derived
     reading), whose mail does not wake it (`mail_wakes` false). The one test `unanswered`'s `taken_over`
-    state, the held row (`agent_serve._held_mail`) and the view's `taken_over` read."""
+    state, the held row (`agent_serve._held_mail`) and the view's `taken_over` read, each with the one graph
+    (`records`), so a member on a host that carries no person is never `by_person` (TD-3015)."""
     return (
         agent
         and record.state not in _NOT_LIVE
         and bool(record.team or record.controllers)
-        and not by_person(record)
+        and not by_person(record, records)
         and not mail_wakes(record)
     )
 
 
-def own_end(record: Session) -> bool:
+def own_end(record: Session, records: Mapping[str, Session] | None = None) -> bool:
     """An end of the edge between the person's own sessions (§4.10, TD-1069): started by hand
     (`by_person`), interactive as invariant 5 reads one, and holding no `seat` of any trigger — so a
     session of theirs later put in `ao mode unattended` is no end, and an `ask` to a seat keeps the
-    question-seat edge."""
-    return by_person(record) and record.kind == "interactive" and not record.unattended and not record.seat
+    question-seat edge. `records`, the one graph, is passed on to `by_person` (TD-3015)."""
+    return by_person(record, records) and record.kind == "interactive" and not record.unattended and not record.seat
 
 
 Controllers = Callable[[Session], list[str]]
@@ -533,13 +584,15 @@ def _own(s: Session) -> list[str]:
     return s.controllers
 
 
-def person_session(record: Session | None, controllers: Controllers = _own) -> bool:
+def person_session(
+    record: Session | None, controllers: Controllers = _own, records: Mapping[str, Session] | None = None
+) -> bool:
     """A person's session (design §4.8 *A person's session passes one of them*, §4.10 *between the
     person's own sessions*, TD-1116, TD-1117): an own end (`own_end`) with no `controllers` — started by
     hand, interactive, holding no seat, carrying no lead's word. Read from the record at each request, so
     a flip to `unattended`, a controller added or a seat end it on the next call. What `from_role` reads
     as `person-session` and `agent_common.person_only` passes for `PERSON_SESSION`."""
-    return record is not None and own_end(record) and not controllers(record)
+    return record is not None and own_end(record, records) and not controllers(record)
 
 
 def presser_words(by: str, records: Mapping[str, Session]) -> str:
@@ -552,7 +605,7 @@ def presser_words(by: str, records: Mapping[str, Session]) -> str:
     r = records.get(by)
     if r is None:
         return by
-    return f"the person's session {r.name}" if person_session(r) else r.name
+    return f"the person's session {r.name}" if person_session(r, records=records) else r.name
 
 
 # A record's `superseded_by` as the reader addresses it (§4.4a): its key in the records and the record,
@@ -633,8 +686,10 @@ def work_settles(
     which PR*), `n` that commit's PR, None for none — or, with no closing commit read, an archive `Resolved:` day
     later than `at`'s on the home's local calendar. `reading` is the entry's own repo's (its `repo`, resolved by
     the caller); None, or nothing that settles, is None. A PR closed unmerged, or in neither list, settles
-    nothing; an entry already archived when asked, or open again, settles nothing."""
-    if not isinstance(reading, Mapping):
+    nothing; an entry already archived when asked, or open again, settles nothing. **A look is settled by
+    neither** (TD-2522, TD-2533): a question that carries `shots` asks whether what was built looks right, which
+    no merge or archive answers, so it is None before either reading."""
+    if not isinstance(reading, Mapping) or _get(e, "shots"):
         return None
     at = str(_get(e, "at") or "")
     if (pr := question_pr(e)) is not None:
@@ -731,8 +786,11 @@ def act_gate(
 ) -> str | None:
     """Design §4.8, §9 invariant 11: an acting RPC from a session onto a *different* session
     needs the `control` grant on the caller's record **and** the caller in the target's
-    `controllers` (TD-036). Both halves are read from the records here, on every call, so a
-    revoke or a membership edit takes effect on the session's next call and neither is cached.
+    `controllers` (TD-036), save one exception: a `decide` that passes by the `permit` grant
+    (`by_permit`), held by the director seat or a repo's prompts seat (its own repo's records
+    alone, `permit_repo_refusal`), on an unattended target without `control` or membership. Both
+    halves are read from the records here, on every call, so a revoke or a membership edit takes
+    effect on the session's next call and neither is cached.
     No caller (a person's terminal, the UI) passes; a session acting on itself passes, except
     for the two RPCs that edit authority — a session may no more hand itself a grant than
     remove the controller watching it — and `decide`, which is refused outright on oneself: a
@@ -747,17 +805,35 @@ def act_gate(
     The person's own shell (`as_person`, TD-801) passes as no caller does — grant, membership,
     invariant 5 and the self-act branches alike: the shell is the person.
 
+    A caller of the person's shape on a host that carries no person is a session here, and its refusal says
+    why (`personless_words`, §4.4a, TD-3015).
+
     Returns the refusal, or None when the call passes."""
     if as_person(caller, records) or method not in ACTING_RPCS:
         return None
+    reason = _act_gate(records, caller, method, params, controllers=controllers)
+    if reason and (why := personless_words(caller, records)):
+        target = "a new session" if method == "create" else params.get("id", "?")
+        return f"{caller} cannot {method} {target}: {why}"
+    return reason
+
+
+def _act_gate(
+    records: Mapping[str, Session],
+    caller: Any,
+    method: str,
+    params: Mapping[str, Any],
+    *,
+    controllers: Controllers,
+) -> str | None:
     if method == "decide" and params.get("id") == caller:
         return self_decide_refusal(caller)
     if method not in ("create", "set_grants", "set_controllers") and params.get("id") == caller:
         return None
     me = records.get(str(caller))
     if method == "decide" and by_permit(records, caller, params, controllers=controllers):
-        # the director seat's `permit` (§4.8, TD-642): `decide` on any unattended record of the org, without
-        # being among its controllers — an interactive one stays out of reach (§9 invariant 5)
+        # `permit` (§4.8, TD-642), the director seat's or a repo's prompts seat's: `decide` on an unattended
+        # record without being among its controllers — an interactive one stays out of reach (§9 invariant 5)
         target_id = str(params.get("id", ""))
         target = records.get(target_id)
         if target is not None and target.kind == "interactive" and not target.unattended:
@@ -857,13 +933,17 @@ def message_edge(
         return "project"
     if any(sender in (c := controllers(r)) and target in c for r in records.values()):
         return "shared target"
-    if own_end(me) and (own_end(it) or not controllers(me)) and not (kind == "ask" and (carries or asks_seat(it))):
+    if (
+        own_end(me, records)
+        and (own_end(it, records) or not controllers(me))
+        and not (kind == "ask" and (carries or asks_seat(it)))
+    ):
         return "own"
     if (
         kind == "reply"
         and replied is not None
         and (asker := records.get(replied.from_)) is not None
-        and own_end(asker)
+        and own_end(asker, records)
         and not controllers(asker)
         and target in chain(records, replied.from_, successor)
     ):
@@ -997,7 +1077,7 @@ def from_role(records: Mapping[str, Session], holder: str, sender: str, *, contr
     me = records.get(holder)
     if me is not None and sender in controllers(me):
         return "controller"
-    if person_session(records.get(sender), controllers):
+    if person_session(records.get(sender), controllers, records):
         return "person-session"
     return "other"
 
@@ -1058,6 +1138,64 @@ def mail_wakes(s: Session) -> bool:
 # Rings in a row, each answered by a turn that read none of its mail, before the bell stops (design
 # §4.10 *A ring is answered by a read, or the bell stops*, TD-347).
 DOORBELL_HELD = 3
+
+
+def _instant(at: Any) -> datetime | None:
+    """An ISO time as an aware instant, or None where it does not parse (a `Z` read as UTC)."""
+    if isinstance(at, datetime):
+        return at if at.tzinfo else at.replace(tzinfo=UTC)
+    try:
+        got = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return got if got.tzinfo else got.replace(tzinfo=UTC)
+
+
+def after_read_and_refill(s: Session, at: Any) -> bool:
+    """Whether the instant `at` is later than both the record's `last_read_at` and its `wake_refilled_at` (design
+    §4.10 *What survives a restart and a dropped link*, TD-2592): against `last_read_at`, stamped in whole seconds,
+    `at` is taken to its whole second, so a read in its own second counts as after it; against `wake_refilled_at`,
+    stamped to the microsecond, at full precision. An `at` that does not parse is never later."""
+    when = _instant(at)
+    if when is None:
+        return False
+    read = _instant(s.last_read_at) if s.last_read_at else None
+    if read is not None and when.replace(microsecond=0) <= read:
+        return False
+    refilled = _instant(s.wake_refilled_at) if s.wake_refilled_at else None
+    return refilled is None or when > refilled
+
+
+def doorbell_run(s: Session) -> list[datetime]:
+    """The doorbell's run, read from the record (design §4.10, TD-2592): the parsed times of the `via: doorbell`
+    wakes later than both `last_read_at` and `wake_refilled_at`, oldest first. `DOORBELL_HELD` of them hold the
+    bell; one of them, with unread mail the watermark has passed, rings it again."""
+    run = [w.get("at") for w in s.wakes if w.get("via") == "doorbell" and after_read_and_refill(s, w.get("at"))]
+    return sorted(t for t in map(_instant, run) if t is not None)
+
+
+def ring_again_due(s: Session) -> bool:
+    """A ring again (design §4.10 *A ring is answered by a read*, TD-1488, read from the record by TD-2592):
+    unread mail sits at or before the `mail_decided` watermark, and the newest doorbell wake — by parsed time,
+    never its place in the list — is later than the record's last read and its last refill."""
+    fresh = {e.id for e in undecided_mail(s)}
+    if not any(not e.read_at and e.id not in fresh for e in s.inbox):
+        return False
+    rings = [t for t in map(_instant, (w.get("at") for w in s.wakes if w.get("via") == "doorbell")) if t]
+    return bool(rings) and after_read_and_refill(s, max(rings))
+
+
+def decided_through(s: Session, entry: MailEntry) -> bool:
+    """Whether the `mail_decided` watermark stands at or past `entry` — a wake, a `wait`'s among them, has covered
+    it since a ring weighed it (design §4.10 *The commit's two cases*, TD-2592). Read by place in the inbox where
+    both are there, else by `at`."""
+    mark = s.mail_decided
+    if not mark:
+        return False
+    ids = [e.id for e in s.inbox]
+    if mark.get("id") in ids and entry.id in ids:
+        return ids.index(mark["id"]) >= ids.index(entry.id)
+    return str(mark.get("at") or "") >= entry.at
 
 
 # The two fixed texts around a brief (design §4.1 *The brief is the person's word, and the tool is told
@@ -1160,18 +1298,58 @@ def orphan_standing(e: Mapping[str, Any], records: Iterable[Mapping[str, Any]], 
     the press, in the board row's words — *its session was closed — grinder-ao-2 holds TD-149:
     your answer reaches it, and shiftlead's board*, or *… — nobody holds TD-180: your answer is
     written on shiftlead's board*. Display only: the home reads the leases again at the press.
-    `holders` is `[{id, name}]`, `text` the line."""
+    `holders` is `[{id, name}]`, `text` the line.
+
+    A node's asker (TD-2562) names the home's checkout of its repo, `orphaned.board`, which the person inbox's read
+    adds, never the last part of its node path; where that is "" the home holds no checkout, and the standing says so.
+    **A build stage's look** (`orphaned.build` on a look, §4.10 *A build stage's look is read by a job*) names no
+    holder: *Works* closes it, and any other answer goes on the board for a session to pick up; `build` is then True.
+    One whose entry is a live check (`orphaned.live_check`, which the person inbox's read adds) keeps the open line's
+    road and its standing (§4.10 *A live check's look keeps the road above*)."""
     o = e.get("orphaned")
     if not isinstance(o, Mapping):
         return None
     ref = str(o.get("ref") or e.get("about") or "")
     repo = str(o.get("repo") or "")
-    board = f"{repo.rstrip('/').rsplit('/', 1)[-1]}'s board" if repo else ""
+    last = repo.rstrip("/").rsplit("/", 1)[-1]
+    board = f"{last}'s board" if repo else ""
+    lacks = ""  # a node's repo the home holds no checkout of: *<repo> on <node> has no checkout on this host*
+    if "board" in o:
+        board = f"{o['board']}'s board" if o.get("board") else ""
+        if not board and repo:
+            lacks = f"{last} on {o.get('host') or 'its node'} has no checkout on this host"
+    went = f"its session {ORPHAN_HOW.get(str(o.get('how') or ''), 'is gone')}"
+    if o.get("build") and e.get("shots") and not o.get("live_check"):
+        if board:
+            text = "its session has ended: Works closes it, and any other answer goes on "
+            text += f"{board}, where a session picks it up"
+        elif lacks:
+            text = (
+                f"its session has ended: Works closes it; any other answer needs a board, and {lacks} — register one "
+                "here, or Delete declines it"
+            )
+        else:
+            text = "its session has ended: Works closes it; any other answer needs a board, and it named no repo"
+        confirm = (
+            "Go with it? Works closes it: nothing is written and nobody is told."
+            if is_works(e.get("default"))
+            else "Go with it? Its default is written on the board, where a session picks it up."
+        )
+        return {
+            "ref": ref,
+            "repo": repo,
+            "board": board,
+            "holders": [],
+            "text": text,
+            "build": True,
+            "confirm": confirm,
+        }
     held = lease_holders(ref, records, now) if ref else []
     holders = [{"id": str(r.get("id") or ""), "name": str(r.get("name") or r.get("id") or "")} for r in held]
-    went = f"its session {ORPHAN_HOW.get(str(o.get('how') or ''), 'is gone')}"
     names = ", ".join(h["name"] for h in holders)
-    if holders and board:
+    if lacks:
+        text = f"{went} — {lacks}, so there is no board for your answer: register one here, or Delete declines it"
+    elif holders and board:
         verb, whom = ("holds", "it") if len(holders) == 1 else ("hold", "them")
         text = f"{went} — {names} {verb} {ref}: your answer reaches {whom}, and {board}"
     elif board:
@@ -1336,7 +1514,8 @@ def read_when(
             # this idle stretch's ring did not land (§4.10 *The doorbell*, TD-1079): never *rung*
             return (
                 f"lands; its doorbell failed at {failed['at']} ({failed.get('error') or 'unknown'}), so nothing"
-                " was typed — read on its next look or its next `ao` reply" + tail
+                " was typed — tried again every 5 minutes while it stays idle with that mail unread, and read on"
+                " its next look or its next `ao` reply" + tail
             )
         return 'rung within a tick: the doorbell types "you have n unread" into its pane' + tail
     return (

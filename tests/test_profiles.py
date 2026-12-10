@@ -232,6 +232,22 @@ def test_a_metered_profile_of_an_adapter_with_no_spend_is_refused(tmp_path, home
     assert sorted(_load(tmp_path, "profiles:\n  odd: {adapter: [a]}\n")) == ["odd"]  # no adapter name: unread
 
 
+def test_a_metered_profile_on_its_tools_default_home_is_refused_naming_it(tmp_path, monkeypatch):
+    """§4.2a, TD-2812: the tool's default directory holds another account's transcripts, so a metered profile there
+    would count them; the load refuses it as the login writer does, and a subscription profile there loads."""
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)
+    body = "profiles:\n  paul: {account: paul}\n  api: {account: api-key, billing: metered, config_dir: %s}\n"
+    for home in ("~/.claude", "~/.claude/../.claude"):
+        with pytest.raises(
+            ValueError, match=r"profiles\.yml: api is metered and its config_dir .* claude-code's default home"
+        ):
+            _load(tmp_path, body % home)
+    got = _load(tmp_path, body % "~/.claude-api")
+    assert got["api"].metered
+    assert not _load(tmp_path, "profiles:\n  paul: {account: paul, config_dir: ~/.claude}\n")["paul"].metered
+
+
 # §4.9e *A record's profile* (TD-2068): on a switched host the reader answers from `logins.yml`
 LOGINS = """logins:
   claude-code:grind:

@@ -51,8 +51,10 @@
     if (now !== null && now !== label.dataset.label) send({ label: now });
   });
   const add = (key) => { if (key) send({ logins: [...order, key] }); };
-  document.getElementById("badd").addEventListener("click", () => add(document.getElementById("baddpick").value));
-  document.getElementById("baddtypedgo").addEventListener("click", () => add(document.getElementById("baddtyped").value.trim()));
+  // **Add a login** sends the typed node's login where one is typed, else the pick (§4.5 screen 16)
+  document.getElementById("badd").addEventListener("click", () => {
+    add(document.getElementById("baddtyped").value.trim() || document.getElementById("baddpick").value);
+  });
 
   box.addEventListener("change", async (ev) => {
     const el = ev.target;

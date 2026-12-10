@@ -19,7 +19,7 @@ from sessionorc import paths, teamstore
 from sessionorc.client import AgentError, LocalClient
 from shiftlead import cli, teams
 from shiftlead.ui import app as uiapp
-from shiftlead.ui import common
+from shiftlead.ui import common, uiconf
 
 VERBS = [
     ["team", "flow", "t"],
@@ -119,11 +119,14 @@ def test_the_repo_page_compares_the_ledger_with_the_right_teams(tmp_path, monkey
     c = repo_client(monkeypatch, tmp_path, repo_fake({root: reading(root)}, records))
     monkeypatch.setattr(teamstore, "first_shape_off", lambda: is_off)
     monkeypatch.setattr(teams, "entry_teams", lambda *a, **k: [{"team": "old"}])
+    # after the cut-over the teams settings.yml holds for the repo, started or not, by its name (TD-2604): the
+    # record's started tech lead is no definition
+    monkeypatch.setattr(uiconf, "switched_teams", lambda: {"held": "samscrape", "stopped": "samscrape", "x": "cm"})
     seen = []
     real = uiapp.team_notes
     monkeypatch.setattr(uiapp, "team_notes", lambda r, defs, fleet: (seen.append(list(defs)), real(r, defs, fleet))[1])
     assert c.get("/repo/samscrape").status_code == 200
-    assert seen == [["new"] if is_off else ["old"]]
+    assert seen == [["held", "stopped"] if is_off else ["old"]]
 
 
 @pytest.mark.parametrize("is_off", [True, False], ids=["after", "before"])

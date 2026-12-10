@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import subprocess
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from sessionorc.models import ProgressEntry, Session
-from shiftlead import stage_audit, stage_audit_pass, stage_tick
+from shiftlead import stage_audit, stage_audit_pass, stage_size, stage_tick
 from shiftlead.stage_audit_pass import AuditFacts, AuditReach
 from shiftlead.stage_fetch import SessionsRead
+from shiftlead.stage_start import NotStarted
 from shiftlead.stagerecord import StageStore
 
 pytestmark = pytest.mark.unit
@@ -59,7 +61,7 @@ class World:
         self.counted: list[str] = []
 
     def reach(self) -> AuditReach:
-        def start(team, key, base, came):
+        def start(team, key, base, came, freed=False, **_k):
             self.started.append((team, key, base, came))
             return f"s-{len(self.started)}"
 
@@ -67,7 +69,7 @@ class World:
             self.claims.append((holder, ref))
             return self.refuse
 
-        def merged_since(base):
+        def merged_since(base, touching=None):
             self.counted.append(base)
             return self.merged
 
@@ -93,8 +95,18 @@ def facts(every: str = "10 merged-pull-requests", **kw) -> AuditFacts:
     return AuditFacts(**{**base, **kw})
 
 
+def rooms(store: StageStore, f: AuditFacts) -> dict:
+    """Each team's one `Room` of the pass, as its open records' sweep reads it at the pass's start (§4.9 *Room on a
+    host*, TD-2512): none where the records cannot be read."""
+    try:
+        records = {k: r for k, r in store.entries().items() if isinstance(r, dict)}
+    except Exception:  # noqa: BLE001 — no reading, no room
+        return {}
+    return {t: stage_size.room(store, lim, records, t, f.docs.get(t)) for t, lim in f.limits.items()}
+
+
 def one(store: StageStore, f: AuditFacts, w: World) -> stage_audit_pass.AuditStep:
-    (got,) = stage_audit_pass.audit_pass(store, f, w.reach())
+    (got,) = stage_audit_pass.audit_pass(store, f, w.reach(), rooms(store, f))
     return got
 
 
@@ -122,6 +134,34 @@ def test_an_unreadable_head_starts_nothing_and_ends_nothing(store):
     w = World(head=None)
     got = one(store, facts(), w)
     assert got.act.name == "start" and not got.made.made and w.started == [] and w.ended == []
+
+
+def _push_from_another_clone(root: Path, to: Path) -> None:
+    """A writer outside the home moves `shiftlead/state`: a file pushed to it by plain git from a second clone."""
+    origin = git(root, "remote", "get-url", "origin").strip()
+    subprocess.run(["git", "clone", "-q", "-b", "shiftlead/state", origin, str(to)], check=True)
+    git(to, "config", "user.email", "t@example.com")
+    git(to, "config", "user.name", "t")
+    (to / "theirs.txt").write_text("theirs\n")
+    git(to, "add", "theirs.txt")
+    git(to, "commit", "-q", "-m", "theirs")
+    git(to, "push", "-q", "origin", "HEAD:shiftlead/state")
+
+
+def test_a_start_whose_write_finds_the_branch_moved_ends_its_session_and_writes_no_run(store, tmp_path):
+    """§4.9c (TD-2586): another clone pushes while the claim is made, so the start's leased write is refused. The
+    session it started is ended, the made act is moved, and no run is written."""
+    w = World()
+    reach = w.reach()
+    claim = reach.claim
+
+    def racing(holder, ref):
+        _push_from_another_clone(store.root, tmp_path / "other")
+        return claim(holder, ref)
+
+    (got,) = stage_audit_pass.audit_pass(store, facts(), replace(reach, claim=racing))
+    assert got.act.name == "start" and got.made.moved and not got.made.made
+    assert w.ended == ["s-1"] and store.audit("t", "docs") is None
 
 
 def test_a_refused_claim_ends_the_session_it_started_and_writes_no_run(store):
@@ -160,6 +200,17 @@ def test_a_lost_run_is_offered_again_on_its_base_and_its_old_holder_is_ended(sto
     assert (run["holder"], run["base"], run["offers"]) == ("s-1", "beef", 2)
 
 
+@pytest.mark.parametrize(("state", "ends"), [("exited", True), ("closed", False)])
+def test_an_ended_holder_is_ended_by_the_runs_offer_again_and_a_closed_one_is_not(store, state, ends):
+    """TD-2679 (§4.9c act 5): an audit's lost holder that reads `exited` is closed by its offer again, as a stage's old
+    holder is, since nothing names it once the run moves on; one already `closed`, or gone, is not ended again."""
+    store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=1)))
+    w = World()
+    got = one(store, facts(sessions={"s-9": session("s-9", state=state)}), w)
+    assert (got.act.name, got.act.case) == ("offer-again", "lost") and got.made.made
+    assert w.ended == (["s-9"] if ends else []) and w.started == [("t", "docs", "beef", "lost")]
+
+
 def test_a_lapsed_lease_whose_session_still_runs_is_ended_before_the_run_is_offered_again(store):
     store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=14)))
     s9 = session("s-9")
@@ -168,7 +219,7 @@ def test_a_lapsed_lease_whose_session_still_runs_is_ended_before_the_run_is_offe
     order = []
     base = w.reach()
     reach = AuditReach(
-        lambda *a: order.append("start") or base.start(*a),
+        lambda *a, **_k: order.append("start") or base.start(*a),
         base.claim,
         lambda h: order.append(f"end {h}"),
         base.head,
@@ -301,12 +352,23 @@ def test_the_tick_starts_a_started_teams_audit_on_its_host_through_the_launch(st
         return {}
 
     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, _t: True)
-    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: {"t": flow()})
+    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
     monkeypatch.setattr(stage_tick.stage_audit_start, "launch", launch)
-    monkeypatch.setattr(stage_tick.stage_start, "start", lambda _c, _o, _t, _g: {"id": "s-1"})
+    monkeypatch.setattr(stage_tick.stage_start, "start", lambda _c, _o, _t, _g, **_k: {"id": "s-1"})
+    monkeypatch.setattr(stage_tick, "second_look", lambda *_a, **_k: lambda _tid=None: None)  # nothing moved
     read = SessionsRead({}, frozenset(), frozenset())
     got = stage_tick._audits(
-        store, root, "HEAD", {"t": {"flow": "x", "host": "n2"}}, {"t": ("", ())}, read, "here", call, lambda: org, NOW
+        store,
+        root,
+        "HEAD",
+        {"t": {"flow": "x", "host": "n2"}},
+        {"t": ("", ())},
+        read,
+        "here",
+        call,
+        lambda: org,
+        NOW,
+        rooms={"t": stage_size.Room(stage_size.Limits())},  # the team's one room of the pass (TD-2512)
     )
     assert [(s.act.name, s.made.made) for s in got] == [("start", True)]
     assert launched == [(org, teamdef, "docs", "n2", head, None)]
@@ -339,22 +401,37 @@ def test_the_audits_share_what_is_left_under_the_limit_and_another_teams_session
     held_stage(store, "TD-2", team="u")
     w = World()
     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits({}, 2)})
-    got = stage_audit_pass.audit_pass(store, f, w.reach())
+    got = stage_audit_pass.audit_pass(store, f, w.reach(), rooms(store, f))
     assert [(s.audit, s.act.name if s.act else None) for s in got] == [("docs", "start"), ("code", None)]
+
+
+def test_an_audit_held_back_by_a_node_names_the_nodes_reason(store):
+    """TD-2582: an audit's start the node's refusal holds back is refused with the node's words, no run written."""
+    w = World()
+    base = w.reach()
+
+    def held(_team, _key, _base, _came, freed=False, **_k):
+        raise NotStarted("t cannot run sonnet on n: no login in its list offers sonnet")
+
+    (got,) = stage_audit_pass.audit_pass(
+        store, facts(), AuditReach(held, base.claim, base.end, base.head, base.merged_since)
+    )
+    assert got.act.name == "start" and not got.made.made and store.audit("t", "docs") is None
+    assert got.made.why == "no session was started: t cannot run sonnet on n: no login in its list offers sonnet"
 
 
 def test_an_audit_whose_start_fails_takes_no_room_from_the_next(store):
     w = World()
     base = w.reach()
 
-    def start(team, key, came_base, came):
+    def start(team, key, came_base, came, freed=False, **_k):
         if key == "docs":
             raise RuntimeError("the launch refused")
         return base.start(team, key, came_base, came)
 
     reach = AuditReach(start, base.claim, base.end, base.head, base.merged_since)
     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits({}, 1)})
-    docs, code = stage_audit_pass.audit_pass(store, f, reach)
+    docs, code = stage_audit_pass.audit_pass(store, f, reach, rooms(store, f))
     assert docs.act.name == "start" and not docs.made.made and "the launch refused" in docs.made.why
     assert code.act.name == "start" and code.made.made and w.started == [("t", "code", "c0ffee", None)]
 
@@ -363,7 +440,7 @@ def test_a_team_with_no_limit_starts_every_audit_whatever_its_stages_hold(store)
     held_stage(store, "TD-1")
     w = World()
     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits()})
-    assert [s.act.name for s in stage_audit_pass.audit_pass(store, f, w.reach())] == ["start", "start"]
+    assert [s.act.name for s in stage_audit_pass.audit_pass(store, f, w.reach(), rooms(store, f))] == ["start"] * 2
 
 
 def test_stage_records_that_cannot_be_read_start_no_audit_of_a_team_with_numbers(store, monkeypatch):
@@ -380,9 +457,99 @@ def test_the_tick_hands_the_audits_each_started_teams_numbers(store, root, monke
     org = type("Org", (), {"teams": {"t": object(), "u": object()}})()
     seen: list[AuditFacts] = []
     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, t: t == "t")
-    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: {"t": flow()})
-    monkeypatch.setattr(stage_tick.stage_audit_pass, "audit_pass", lambda _s, f, _r: seen.append(f) or ())
+    monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
+    monkeypatch.setattr(stage_tick.stage_audit_pass, "audit_pass", lambda _s, f, _r, _rooms: seen.append(f) or ())
     teams = {"t": {"flow": "x", "most": 3, "at_once": {"build": 2}}, "u": {"flow": "x", "most": 1}}
     read = SessionsRead({}, frozenset(), frozenset())
     stage_tick._audits(store, root, "HEAD", teams, {"t": ("", ()), "u": ("", ())}, read, "here", None, lambda: org, NOW)
     assert [f.limits for f in seen] == [{"t": stage_audit_pass.Limits({"build": 2}, 3)}]
+
+
+# -- the repo's lock is not held while an audit's session is created (§4.9c act 5, TD-2587) ---------------------------
+
+
+class Creating(World):
+    """A world whose create runs `during()` from another thread, as another call would, and whose second look says
+    `moved`."""
+
+    def __init__(self, during, moved=None, **kw) -> None:
+        super().__init__(**kw)
+        self.during, self.moved, self.done, self.looked = during, moved, [], []
+
+    def reach(self) -> AuditReach:
+        import threading
+
+        base = super().reach()
+
+        def start(*a, **_k):
+            t = threading.Thread(target=lambda: self.done.append(self.during()), daemon=True)
+            t.start()
+            t.join(20)
+            assert not t.is_alive(), "the call made during the create waited on the repo's lock"
+            return base.start(*a)
+
+        def look(team):
+            self.looked.append(team)
+            return self.moved
+
+        return replace(base, start=start, look=look)
+
+
+def _end_another_run(store):
+    with store.locked():
+        store.put_audit("t", "other", {**stage_audit.started("s-7", "beef", NOW), "holder": None})
+    return "ended"
+
+
+def test_an_end_of_another_run_is_answered_while_an_audits_session_is_created(store):
+    w = Creating(lambda: _end_another_run(store))
+    got = one(store, facts(), w)
+    assert w.done == ["ended"] and got.made.made and w.looked == ["t"]
+    assert store.audit("t", "docs")["holder"] == "s-1"
+
+
+def test_a_run_record_that_moved_during_the_create_ends_the_new_session_and_writes_nothing(store):
+    w = Creating(lambda: store.put_audit("t", "docs", stage_audit.started("s-8", "beef", NOW)))
+    got = one(store, facts(), w)
+    assert not got.made.made and got.made.moved and w.ended == ["s-1"] and "its run record moved" in got.made.why
+    assert store.audit("t", "docs")["holder"] == "s-8"
+
+
+@pytest.mark.parametrize(
+    "why",
+    ["team t's flow pick moved", "team t's copy of its flow moved", "team t's flow x moved", "team t is not started"],
+)
+def test_an_audits_flow_or_stop_that_moved_during_the_create_ends_the_new_session(store, why):
+    w = Creating(lambda: None, moved=why)
+    got = one(store, facts(), w)
+    assert not got.made.made and got.made.moved and w.ended == ["s-1"] and why in got.made.why
+    assert store.audit("t", "docs") is None
+
+
+def test_an_end_by_the_old_holder_during_an_offer_agains_create_ends_the_new_session(store):
+    store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=1)))
+    ended = {**stage_audit.started("s-9", "beef", NOW), "holder": None, "ended": {"outcome": "other", "by": "s-9"}}
+    w = Creating(lambda: store.put_audit("t", "docs", ended))  # taken under the old holder's name
+    got = one(store, facts(), w)
+    assert (got.act.name, got.made.made, got.made.moved) == ("offer-again", False, True) and w.ended == ["s-1"]
+    assert store.audit("t", "docs")["ended"]["by"] == "s-9"
+
+
+def test_an_audits_claim_refused_after_the_create_ends_the_new_session(store):
+    w = Creating(lambda: None, refuse="claimed by another")
+    got = one(store, facts(), w)
+    assert not got.made.made and w.ended == ["s-1"] and store.audit("t", "docs") is None
+
+
+def test_a_run_the_machine_ended_is_offered_again_free_and_its_session_told_why(store):
+    """TD-2819 (§4.9c act 4 *A kill counts no offer, once a stage*): the run's holder ended by a signal that is not the
+    person's own quit comes back once at no offer's cost, marked `killed`, its fresh session told it was killed."""
+    store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=1)))
+    gone = session("s-9", state="exited")
+    gone.ended = {"how": "signal", "at": stamp(NOW), "signal": 9, "oom": stamp(NOW)}
+    w = World()
+    got = one(store, facts(sessions={"s-9": gone}), w)
+    assert (got.act.name, got.act.case, got.act.counted) == ("offer-again", "killed", False) and got.made.made
+    assert w.started == [("t", "docs", "beef", "killed by the machine")]
+    run = store.audit("t", "docs")
+    assert (run["holder"], run["offers"], run["killed"]) == ("s-1", 1, True)

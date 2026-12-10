@@ -490,3 +490,69 @@ def test_ao_team_show_tells_its_built_in_set_by_its_label(capsys):
     unlabelled = {**got, "team": "t", "builtins_label": None}
     cli._team_show_prose(unlabelled)
     assert "built-in set: night\n" in capsys.readouterr().out
+
+
+def test_a_settings_line_tells_each_login_and_set_it_names_as_a_value_by_its_label(tmp_path):
+    """The read at 3cd4b927 (TD-2465, its blocking finding): a login named as a value — a team's or a built-in set's
+    `logins`, a switched team's `schedule.login` — and a built-in set a repo's `builtins` names are told by their
+    labels, by position (§4.2b *Where it lives*); the same word as a value anywhere else stays bare."""
+    data = logins.empty()
+    data["logins"]["claude-code:claude-paul"] = {"folder": "/f", "label": "work laptop"}
+    data["logins"]["claude-code:plain"] = {"folder": "/g"}
+    (tmp_path / logins.LOGINS_FILE).write_text(yaml.safe_dump(data))
+    before = {
+        "builtins": {"night": {"label": "Night seats", "logins": []}},
+        "teams": {"night": {"label": "Night", "logins": [], "schedule": {"login": "claude-code:plain"}}},
+        "repos": {"ao": {"note": "claude-code:claude-paul"}},
+    }
+    after = {
+        "builtins": {"night": {"label": "Night seats", "logins": ["claude-code:claude-paul"]}},
+        "teams": {
+            "night": {
+                "label": "Night",
+                "logins": ["claude-code:plain", "claude-code:claude-paul"],
+                "schedule": {"login": "claude-code:claude-paul"},
+            }
+        },
+        "repos": {"ao": {"builtins": "night", "note": "night"}},
+    }
+    got = defs.changes(
+        before,
+        after,
+        labels=agent_settings.settings_labels(before, after, tmp_path),
+        values=agent_settings.settings_values(before, after, tmp_path),
+    )
+    assert got == [
+        'builtins.night (shown as "Night seats").logins [] → [claude-code:claude-paul (shown as "work laptop")]',
+        'repos.ao.builtins none → night (shown as "Night seats")',
+        "repos.ao.note claude-code:claude-paul → night",  # a value nowhere a label is told: bare
+        'teams.night (shown as "Night").logins [] → [claude-code:plain, claude-code:claude-paul (shown as "work '
+        'laptop")]',
+        'teams.night (shown as "Night").schedule.login claude-code:plain → claude-code:claude-paul (shown as "work '
+        'laptop")',
+    ]
+    line = agent_settings.settings_message(before, after, home=tmp_path)
+    assert line.startswith(
+        'settings: builtins.night (shown as "Night seats").logins [] → [claude-code:claude-paul (shown as "work '
+    )
+
+
+def test_a_value_list_with_no_label_reads_as_it_did():
+    before = {"teams": {"t": {"logins": []}}}
+    after = {"teams": {"t": {"logins": ["claude-code:a"]}}}
+    values = {("teams", "*", "logins"): {"claude-code:b": "B"}}
+    assert defs.changes(before, after, values=values) == ["teams.t.logins [] → ['claude-code:a']"]
+
+
+def test_a_reserve_moves_commit_line_tells_the_account_left_by_the_label_read_before_the_join(tmp_path):
+    """The read at 3cd4b927, its second finding: the account a join empties has no entry in `logins.yml` once the join
+    is written, so the move's commit line takes the label the join read before it (`told`)."""
+    (tmp_path / logins.LOGINS_FILE).write_text(yaml.safe_dump(logins.empty()))
+    before = {"usage_gate": {"claude-code:api": {"week": 20}, "claude-code:paul-k": {"week": 10}}}
+    after = {"usage_gate": {"claude-code:paul-k": {"week": 20}}}
+    told = {"claude-code:api": "API key", "claude-code:paul-k": None}
+    line = agent_settings.settings_message(before, after, home=tmp_path, told=told)
+    assert line == (
+        'settings: usage_gate.claude-code:api (shown as "API key").week 20 → none; '
+        "usage_gate.claude-code:paul-k.week 10 → 20"
+    )

@@ -1,7 +1,7 @@
 """The home's definition files have a history (design §4.9 *What is left at the home has a history*,
 TD-210, TD-229 slice 5): at the home, `~/.shiftlead` is a git work tree that tracks `org.yml`,
-`profiles.yml`, `logins.yml` (§4.2b, TD-1974) and `settings.yml`, and the org's `flows/` and `roles/`
-directories (§4.9c, TD-313), and ignores the rest — sessions, runs and mail are state, and
+`profiles.yml`, `logins.yml` (§4.2b, TD-1974) and `settings.yml`, and the org's `flows/`, `roles/` and
+`briefs/` directories (§4.9c, TD-313, TD-2865), and ignores the rest — sessions, runs and mail are state, and
 `hosts.yml` is this machine's own. The home's host agent is the one committer; it reads none of the
 files for meaning, only whether each `.yml` parses as YAML. Nothing here adds a remote or pushes."""
 
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -20,8 +21,9 @@ log = logging.getLogger(__name__)
 
 # `logins.yml` beside `profiles.yml` until the switch-over takes that out (§4.2b *Where it lives*, TD-1974, TD-1976)
 TRACKED = ("org.yml", "profiles.yml", "logins.yml", "settings.yml")
-# the org's flow and role directories (§4.9c *Where flows and roles live*, TD-313): whole files under each
-TRACKED_DIRS = ("flows", "roles")
+# the org's flow, role and brief directories (§4.9c *Where flows and roles live*, TD-313; *Where a brief lives*,
+# TD-2865): whole files under each
+TRACKED_DIRS = ("flows", "roles", "briefs")
 DEFINITIONS = (*TRACKED, *TRACKED_DIRS)
 IGNORE = (
     "# the home's definitions (design §4.9): these are tracked, the rest is state\n*\n!.gitignore\n"
@@ -37,6 +39,11 @@ _GIT = (
     "-c", "core.hooksPath=/dev/null",
     "-c", "commit.gpgsign=false",
 )  # fmt: skip
+
+
+# one commit at a time in this process, whoever calls `commit` and from whatever thread (§4.9 *What is left at the home
+# has a history*, TD-2690): two gits at once meet on the index's lock, and one of the two commits is lost
+_COMMIT_LOCK = threading.Lock()
 
 
 def _git(home: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -120,10 +127,16 @@ def commit(message: str, *, home: Path | None = None, files: tuple[str, ...] = D
     YAML is left out until it does; one removed is committed as removed; a home that is no work tree
     commits nothing. A `.gitignore` that lacks one of `IGNORE`'s lines (a file or a directory added to the
     tracked ones after the home became a tree) gains it, in the same commit, so the file is never ignored. A git
-    that fails is logged, never raised: the write it follows has already happened and stands."""
+    that fails is logged, never raised: the write it follows has already happened and stands. Blocking, and one at a
+    time in the process (`_COMMIT_LOCK`): a caller on the event loop runs it in a thread."""
     home = home or paths.home()
     if not is_tree(home):
         return False
+    with _COMMIT_LOCK:
+        return _commit(message, home, files)
+
+
+def _commit(message: str, home: Path, files: tuple[str, ...]) -> bool:
     try:
         tracked = set(_git(home, "ls-files", "-z").stdout.split("\0"))
         if _let_in(home):
@@ -157,19 +170,35 @@ def commit(message: str, *, home: Path | None = None, files: tuple[str, ...] = D
     return True
 
 
+Values = Mapping[tuple[str, ...], Mapping[str, str]]
+
+
 def changes(
-    before: object, after: object, prefix: str = "", labels: Mapping[str, Mapping[str, str]] | None = None
+    before: object,
+    after: object,
+    prefix: str = "",
+    labels: Mapping[str, Mapping[str, str]] | None = None,
+    values: Values | None = None,
 ) -> list[str]:
     """What a settings write changed, as a commit message reads it: `usage_gate.claude-code:paul.week 30 → 20`,
     a key added or removed with `none` on its missing side. `labels` is by position: `{<top key>: {<name>: <label>}}`,
     and a name directly under that top key is told by its label, the name beside it (§4.2b:
-    `usage_gate.claude-code:paul (shown as "work laptop").week 30 → 20`); the same name anywhere else stays bare. The
-    caller composes `labels`; this reads no file for them."""
-    return _changes(before, after, prefix, labels or {}, None)
+    `usage_gate.claude-code:paul (shown as "work laptop").week 30 → 20`); the same name anywhere else stays bare.
+    `values` is by position too: `{<path>: {<name>: <label>}}`, a path's parts the keys from the top, `*` any one, and
+    a value at that path — a string, or each string of a list — is told by its label the same way
+    (`teams.night.logins [] → [claude-code:claude-paul (shown as "work laptop")]`). The caller composes both; this
+    reads no file for them."""
+    return _changes(before, after, prefix, labels or {}, None, (), values or {})
 
 
 def _changes(
-    before: object, after: object, prefix: str, labels: Mapping[str, Mapping[str, str]], under: Mapping[str, str] | None
+    before: object,
+    after: object,
+    prefix: str,
+    labels: Mapping[str, Mapping[str, str]],
+    under: Mapping[str, str] | None,
+    path: tuple[str, ...],
+    values: Values,
 ) -> list[str]:
     if before is None and isinstance(after, dict):
         before = {}  # a mapping added or removed is told leaf by leaf
@@ -182,24 +211,42 @@ def _changes(
             seg = f'{k} (shown as "{label}")' if label else str(k)
             # the names one level under a top key are the ones its labels tell (`labels`); deeper, none
             below = labels.get(str(k)) if not prefix else None
-            out += _changes(before.get(k), after.get(k), f"{prefix}.{seg}" if prefix else seg, labels, below)
+            where = f"{prefix}.{seg}" if prefix else seg
+            out += _changes(before.get(k), after.get(k), where, labels, below, (*path, str(k)), values)
         return out
     if before == after:
         return []
-    return [f"{prefix} {_word(before)} → {_word(after)}"]
+    told = _value_labels(path, values)
+    return [f"{prefix} {_word(before, told)} → {_word(after, told)}"]
 
 
-def _word(v: object) -> str:
+def _value_labels(path: tuple[str, ...], values: Values) -> Mapping[str, str]:
+    for pattern, held in values.items():
+        if len(pattern) == len(path) and all(p in ("*", k) for p, k in zip(pattern, path, strict=True)):
+            return held
+    return {}
+
+
+def _word(v: object, told: Mapping[str, str] | None = None) -> str:
     if v is None:
         return "none"
+    if told and isinstance(v, str) and told.get(v):
+        return f'{v} (shown as "{told[v]}")'
+    if told and isinstance(v, list) and all(isinstance(x, str) for x in v) and any(told.get(x) for x in v):
+        return "[" + ", ".join(_word(x, told) for x in v) + "]"
     return yaml.safe_dump(v, default_flow_style=True, width=10_000).strip().removesuffix("...").strip()
 
 
 def settings_message(
-    before: object, after: object, cap: int = 200, labels: Mapping[str, Mapping[str, str]] | None = None
+    before: object,
+    after: object,
+    cap: int = 200,
+    labels: Mapping[str, Mapping[str, str]] | None = None,
+    values: Values | None = None,
 ) -> str:
-    """`settings: <the changes>`, cut to `cap` characters, each key `labels` holds told by its label (`changes`)."""
-    text = "; ".join(changes(before, after, labels=labels)) or "rewritten, unchanged"
+    """`settings: <the changes>`, cut to `cap` characters, each key `labels` holds and each value `values` holds told
+    by its label (`changes`)."""
+    text = "; ".join(changes(before, after, labels=labels, values=values)) or "rewritten, unchanged"
     return "settings: " + (text if len(text) <= cap else text[: cap - 1] + "…")
 
 

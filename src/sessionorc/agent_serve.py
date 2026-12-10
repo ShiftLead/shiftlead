@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import inspect
 import json
+import select
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -55,6 +56,58 @@ def _instant_key(at: str) -> datetime:
     return got if got.tzinfo else got.replace(tzinfo=UTC)
 
 
+def _peer_gone(writer: Any) -> bool:
+    """Whether a connection's client has gone (TD-2490): the transport closed, or its socket hung up — a Unix socket
+    reports `POLLHUP` once the other end has closed, and not when it has only shut its writing side. Asked of the
+    socket by `poll`, never by a read, so nothing in the buffer is consumed. A writer with no socket (an in-process
+    test's) never reads gone."""
+    if writer.is_closing():
+        return True
+    sock = writer.get_extra_info("socket")
+    if sock is None:
+        return False
+    fd = sock.fileno()
+    if fd < 0:
+        return True
+    p = select.poll()
+    p.register(fd, 0)  # POLLHUP and POLLERR are reported whatever the mask asks
+    return any(ev & (select.POLLHUP | select.POLLERR) for _, ev in p.poll(0))
+
+
+def _await_chain(task: asyncio.Future[Any]) -> str:
+    """What a pending call awaits (TD-2490): its coroutines from the call down, each `name (file:line)`, and the
+    awaitable at the end — a log line that names the call that parks, which a task's own stack (its top frame
+    alone) does not."""
+    out: list[str] = []
+    obj: Any = task.get_coro() if isinstance(task, asyncio.Task) else task
+    while obj is not None and len(out) < 40:
+        frame = getattr(obj, "cr_frame", None) or getattr(obj, "gi_frame", None)
+        if frame is None:
+            out.append(type(obj).__name__)
+            break
+        out.append(f"{frame.f_code.co_qualname} ({Path(frame.f_code.co_filename).name}:{frame.f_lineno})")
+        obj = getattr(obj, "cr_await", None) or getattr(obj, "gi_yieldfrom", None)
+    return " → ".join(out) or "nothing"
+
+
+def _said(word: Any) -> str:
+    """A caller's own word in a log line (the method, the name it claims), bounded as `agent_identity`'s lines bound
+    it (TD-1644, TD-1646)."""
+    return str(word)[:60]
+
+
+def _log_pending(task: asyncio.Future[Any], req: dict[str, Any], peer: Any, start: float) -> None:
+    """A call still pending at `DISPATCH_SLOW` (TD-2490), once: its method, caller, pid, age and what it awaits."""
+    log.warning(
+        "rpc %s from %s (pid %s) pending %.0fs, awaiting: %s",
+        _said(req.get("method")),
+        _said(req.get("caller")),
+        peer,
+        time.monotonic() - start,
+        _await_chain(task),
+    )
+
+
 class ServeMixin:
     # -- one org, to a client (design §4.4a "A node's records at the home") -----------------------
 
@@ -72,7 +125,10 @@ class ServeMixin:
         # same derivation — a tool with no channel (Gemini CLI) is answered in its terminal alone
         v["permission_channel"] = adapters.permission_channel(s.adapter)
         # §4.10 *between the person's own sessions* (TD-1069): a record before the field reads resolved
-        v["by_person"] = mail.by_person(s)
+        # — false on a host that carries no person, read from the one graph (§4.4a, TD-3015)
+        if graph is None:
+            graph = self._graph()
+        v["by_person"] = mail.by_person(s, graph)
         # design §4.8a *An alarm's answers* (TD-077 b): **who answers for this record** — its
         # first live controller, read from the control graph and never from a badge (§9 invariant
         # 9). The page draws **Log TD** only where this is non-null and says *no session answers
@@ -89,7 +145,8 @@ class ServeMixin:
         v["shells_live"] = agent_common.shells_live(s, now)
         down = s.host != self.host and not (self.links.get(s.host) or {}).get("up")
         rings = getattr(adapters.get(s.adapter), "composer", None) is not None
-        cache = s.host == self.host and agent_common.cache_restarts(s, now)  # a lapsed cache (TD-467)
+        # a lapsed cache (TD-467); none after the cut-over, when the doorbell rings every session (§4.9e, TD-2580)
+        cache = not self._first_shape_off and s.host == self.host and agent_common.cache_restarts(s, now)
         modal = s.host == self.host and agent_common.limit_is_modal(s, adapters.get(s.adapter))  # §4.3, TD-944
         held = self._held_words(s, graph)  # §6 rule 3 *A stopped team's seats are held* (TD-1564)
         v["read_when"] = {
@@ -100,7 +157,7 @@ class ServeMixin:
         v["read_when"]["refill"] = mail.read_when(
             s, "reply", now, unreachable=down, rings=rings, refills=True, modal_limit=modal, held=held
         )
-        v.update(self._held_mail(s, v))
+        v.update(self._held_mail(s, v, graph))
         # §4.9b *A seat that cannot answer is routed around* (TD-1443): why an `asks` seat cannot answer and
         # where its questions go meanwhile — the card's *routed around* line and *Waiting on them*'s *waits:*
         v.update(self._seat_routing(s, graph, now))
@@ -109,6 +166,8 @@ class ServeMixin:
                 v["asks_waiting"] = self._asks_hints.get(s.id, 0)  # the mailbox is the home's (§4.4a)
                 v["prs_waiting"] = None  # the home's to count: a node holds no inbox (§4.4a)
             v.update(self._taken_view(s, v, graph))
+            v.update(self._forget_view(s, s.id))  # type: ignore[attr-defined]  # §4.4 *What the card says* (TD-3025)
+            v.update(self._killed_view(s, s.id))
             return v
         v["asks_waiting"] = s.asks_waiting(home=self.host)  # a bare `to` here names this host's session
         v["prs_waiting"] = s.prs_waiting(home=self.host)
@@ -126,7 +185,19 @@ class ServeMixin:
                 # to the tool's own dialog at that host. An overlay too — the record keeps its pending.
                 v["pending"] = {**v["pending"], "host_unreachable": True}
         v.update(self._taken_view(s, v, graph))
+        v.update(self._forget_view(s, f"{s.id}@{s.host}"))  # type: ignore[attr-defined]  # §4.4 (TD-3025)
+        v.update(self._killed_view(s, v["id"]))
         return v
+
+    def _killed_view(self, s: Session, addr: str) -> dict[str, Any]:
+        """`killed_row: <key>` while the record has a line not settled on a *sessions killed* incident whose row is
+        shown (§4.2 *What the clients read*, TD-2820), read off the pass's index by the record's address and its
+        `ended.at`; the home's alone, never a node's, so a node's own view carries none."""
+        if self.mode == "node":
+            return {}
+        at = str((s.ended or {}).get("at") or "") if isinstance(s.ended, dict) else ""
+        key = self._killed_rows.get((addr, at)) if at else None
+        return {"killed_row": key} if key else {}
 
     def _taken_view(self, s: Session, v: dict[str, Any], graph: dict[str, Session] | None) -> dict[str, Any]:
         """The taken-over mark's reading (design §4.5 *A taken-over member is marked*, TD-1568), on the
@@ -137,7 +208,12 @@ class ServeMixin:
         home's alone (a node's own view has no stamp, §4.4a), and none while the view's final state reads
         `unreachable`, the host link down or the record's own: its card is drawn off and Hand back cannot
         reach it."""
-        if self.mode == "node" or v.get("state") == "unreachable" or not mail.taken_over(s, bool(v.get("agent"))):
+        graph = self._graph() if graph is None else graph
+        if (
+            self.mode == "node"
+            or v.get("state") == "unreachable"
+            or not mail.taken_over(s, bool(v.get("agent")), records=graph)
+        ):
             return {"taken_over": False}
         tail = "— its mail does not wake it; Hand back returns it"
         if not s.mode_at:
@@ -151,12 +227,12 @@ class ServeMixin:
                 if by == "person":
                     who = "you"
                 else:
-                    rec = (graph if graph is not None else self._graph()).get(by)
+                    rec = graph.get(by)
                     who = (rec.name if rec is not None else None) or by
                 tail = f"by {who} {tail}"
         return {"taken_over": True, "taken_lead": lead, "taken_at": s.mode_at or None, "taken_tail": tail}
 
-    def _held_mail(self, s: Session, v: dict[str, Any]) -> dict[str, Any]:
+    def _held_mail(self, s: Session, v: dict[str, Any], graph: dict[str, Session] | None = None) -> dict[str, Any]:
         """The held row's reading (design §4.5 *A taken-over member*, §4.5a *Inbox row: held · mail
         waiting*, TD-1440), on the view: `unread_unrung`, the count of the record's undecided mail
         addressed to it (`mail.held_unread`), `oldest_unread_at`, the oldest of it, and `held_mail_at`,
@@ -165,7 +241,9 @@ class ServeMixin:
         held (a live agent member, not `by_person`, its mail not waking it; TD-1568); none on every other
         record and with no such mail, so a push scans no other inbox."""
         none = {"unread_unrung": None, "oldest_unread_at": None, "held_mail_at": None}
-        if self.mode == "node" or not mail.taken_over(s, bool(v.get("agent"))):
+        if self.mode == "node" or not mail.taken_over(
+            s, bool(v.get("agent")), records=self._graph() if graph is None else graph
+        ):
             return none
         got = mail.held_unread(s, self.host)
         if not got:
@@ -185,6 +263,17 @@ class ServeMixin:
             self._view(s, graph=graph)
             for s in (*self.sessions.values(), *(r for h in self.remote.values() for r in h.values()))
         ]
+
+    def _marked_views(self, marks: set[tuple[str, str]]) -> list[dict[str, Any]]:
+        """The views of the marked records alone (design §4.4 *A push builds the records that changed*, TD-2588): a
+        mark of a record gone is skipped, and one replaced builds the record that holds its id now."""
+        graph = self._graph()
+        out = []
+        for host, sid in sorted(marks):
+            s = self.sessions.get(sid) if host == self.host else self.remote.get(host, {}).get(sid)
+            if s is not None:
+                out.append(self._view(s, graph=graph))
+        return out
 
     def _remember_dir(self, directory: Path) -> None:
         p = paths.recent_dirs_file()
@@ -206,24 +295,95 @@ class ServeMixin:
     # -- streaming -------------------------------------------------------------------------------
 
     async def _push_changes(self) -> None:
-        """Send each subscriber what changed since *it* was last told. One payload per session is
-        serialised once; the per-subscriber comparison is a string compare."""
+        """Send each subscriber what changed since *it* was last told: the records marked since the last push, or
+        every record when a whole push is due (`_mark_whole`; design §4.4 *A push builds the records that changed*,
+        TD-2588). One payload per session is serialised once; the per-subscriber comparison is a string compare."""
         self._poke_waits()
         await self._report_home()  # a node tells its home, whether or not a browser is watching
-        if self._intent_sent:
-            await self._push_intent()  # and the home tells each node what it holds of its records
+        await self._push_intent()  # and the home tells each node what it holds of its records
         # one push at a time from the reading to the last send: a push that waited on a slow subscriber would otherwise
-        # send the payload it built before a later push's newer one, over it (TD-2575)
+        # send the payload it built before a later push's newer one, over it (TD-2575). The marks are taken inside it,
+        # so a call whose mark another push took replies after that push has sent it.
         async with self._push_lock:
             await self._push_records()
 
+    def _mark_record(self, host: str, sid: str) -> None:
+        """The record `sid` of `host` is built by the next push (TD-2588), from any thread."""
+        with self._marks_lock:
+            self._marks.add((host, sid))
+            if host == self.host:  # a node's report builds it too (TD-2603)
+                self._report_marks.add(sid)
+            else:  # and the home's intent to its node
+                self._intent_marks.setdefault(host, set()).add(sid)
+
+    def _mark_saved(self, s: Session) -> None:
+        """This host's store wrote `s`'s file: the next push builds it (TD-2588)."""
+        self._mark_record(self.host, s.id)
+
+    def _mark_whole(self) -> None:
+        """The next push builds every record (TD-2588): set by the tick's end, a subscribe and a link's change, and
+        from any thread by a save of the host record or of the settings file."""
+        with self._marks_lock:
+            self._whole_due = True
+
+    def _mark_links_whole(self, host: str | None = None) -> None:
+        """The next report builds every record of this host, and the next intent every record of `host` (each linked
+        node's with none): the tick's push, and a link's first (TD-2603)."""
+        with self._marks_lock:
+            if host is None:
+                self._report_whole = True
+                self._intent_whole.update(self._intent_sent)
+            else:
+                self._intent_whole.add(host)
+
+    def _take_report_marks(self) -> tuple[bool, set[str]]:
+        """A node's report's marks and whole flag, taken and cleared together (TD-2603)."""
+        with self._marks_lock:
+            whole, marks = self._report_whole, self._report_marks
+            self._report_whole, self._report_marks = False, set()
+        return whole, marks
+
+    def _take_intent_marks(self) -> tuple[set[str], dict[str, set[str]]]:
+        """The home's intent's marks per node and the nodes due whole, taken and cleared together (TD-2603)."""
+        with self._marks_lock:
+            whole, marks = self._intent_whole, self._intent_marks
+            self._intent_whole, self._intent_marks = set(), {}
+        return whole, marks
+
+    def _take_marks(self) -> tuple[bool, set[tuple[str, str]]]:
+        """The marks and the whole flag, taken and cleared together (TD-2588)."""
+        with self._marks_lock:
+            whole, marks = self._whole_due, self._marks
+            self._whole_due, self._marks = False, set()
+        return whole, marks
+
+    def _put_marks_back(self, whole: bool, marks: set[tuple[str, str]]) -> None:
+        """A push cancelled or failed: what it took is the next push's (TD-2588)."""
+        with self._marks_lock:
+            self._whole_due = self._whole_due or whole
+            self._marks |= marks
+
     async def _push_records(self) -> None:
-        """`_push_changes`' records: each subscriber what changed since it was last told, under `_push_lock`."""
+        """`_push_changes`' records: each subscriber what changed since it was last told, under `_push_lock`. With
+        nothing subscribed the marks are dropped, since a subscribe's push is whole."""
         gone, self._gone = self._gone, []
+        whole, marks = self._take_marks()
         if not self._subscribers:
             return
+        try:
+            await self._push_built(whole, marks, gone)
+        except BaseException:  # cancelled or failed: the gone and the marks it had taken are still to tell
+            self._gone = [*gone, *self._gone]
+            self._put_marks_back(whole, marks)
+            raise
+
+    async def _push_built(self, whole: bool, marks: set[tuple[str, str]], gone: list[str]) -> None:
+        """`_push_records`' build and sends: every record when `whole`, else the marked ones alone."""
+        if not whole and not marks and not gone:
+            return  # nothing marked and nothing gone builds nothing
+        views = self._views() if whole else self._marked_views(marks)
         # sort_keys: the payload is the comparison key too (the UI reads fields by name, never order)
-        payloads = {v["id"]: json.dumps(v, sort_keys=True) for v in self._views()}
+        payloads = {v["id"]: json.dumps(v, sort_keys=True) for v in views}
         # A push is a line like a reply, and one past the limit ends every open subscription at
         # once — every tab, not just the card that grew (TD-066). One card is dropped from the
         # stream instead, and named in the log; `last` is left untouched, so the card returns to
@@ -234,18 +394,15 @@ class ServeMixin:
             log.error("the view of %s is past the %d-byte line limit: not pushed", sid, link.FRAME_LIMIT)
         for sid in self._oversize & (payloads.keys() - big):
             log.info("the view of %s fits again: pushing", sid)
-        self._oversize = big  # so a record that has gone leaves the set with its view
+        # remembered per record built: a whole push's set is its own, so a record that has gone leaves it with its view
+        self._oversize = big if whole else (self._oversize - payloads.keys() - set(gone)) | big
         payloads = {sid: payload for sid, payload in payloads.items() if sid not in big}
-        try:
-            for w, last in list(self._subscribers.items()):
-                try:  # one subscriber's whole push has one bound: one that takes an event now and then is let go too
-                    async with asyncio.timeout(agent_common.PUSH_WRITE):
-                        await self._push_to(w, last, payloads, gone)
-                except TimeoutError:
-                    self._let_go(w)
-        except asyncio.CancelledError:  # a handler cancelled mid-push: the gone it had taken are still to tell
-            self._gone = [*gone, *self._gone]
-            raise
+        for w, last in list(self._subscribers.items()):
+            try:  # one subscriber's whole push has one bound: one that takes an event now and then is let go too
+                async with asyncio.timeout(agent_common.PUSH_WRITE):
+                    await self._push_to(w, last, payloads, gone)
+            except TimeoutError:
+                self._let_go(w)
 
     async def _push_to(self, w: Any, last: dict[str, str], payloads: dict[str, str], gone: list[str]) -> None:
         """One subscriber's part of a push: what changed since it was last told, then what went. `last` is written only
@@ -331,10 +488,11 @@ class ServeMixin:
                     for root in list(self._repos):  # the repo facts, as a change would push them, marks and all
                         ev = {"event": "repos", "root": root, "repo": self._repo_view(root)}
                         await self._send(writer, json.dumps(self._omitted(ev, self._sub_omit.get(writer, ()))))
+                    self._mark_whole()  # a subscribe's first push is whole (TD-2588)
                     await self._push_changes()
                     continue
-                writer.write(_reply_line(req, await self._dispatch(req, **_peer_args(writer), conn=writer)))
-                await writer.drain()
+                if not await self._answer(req, writer):
+                    return  # its client has gone: the `finally` frees the connection
         except (ConnectionError, asyncio.IncompleteReadError):
             pass
         finally:
@@ -344,6 +502,87 @@ class ServeMixin:
             self._subscribers.pop(writer, None)
             self._sub_omit.pop(writer, None)
             writer.close()
+
+    async def _answer(self, req: dict[str, Any], writer: asyncio.StreamWriter) -> bool:
+        """One call on a connection (design §4.4 *A call whose client has gone*, TD-2490): its reply, written, and
+        True; False once its client has gone. While the call runs, its connection is looked at every `DISPATCH_POLL`
+        seconds, by a hang-up on the socket and never by a read, so a request sent behind it stays in the buffer and
+        a client that has half-closed (`shiftlead-agent rpc`, which shuts its writing side once stdin ends) is still
+        answered. A client that has gone has its call let go (`_let_call_go`) and its connection freed, so a call
+        that never ends holds no descriptor. A call still pending at `DISPATCH_SLOW` is logged once with what it
+        awaits (`_log_pending`), and again with its age when it answers."""
+        task = asyncio.ensure_future(self._dispatch(req, **_peer_args(writer), conn=writer))
+        start = time.monotonic()
+        peer = _peer_args(writer)["peer"]
+        slow = False
+        try:
+            while not (await asyncio.wait({task}, timeout=agent_common.DISPATCH_POLL))[0]:
+                if not slow and time.monotonic() - start >= agent_common.DISPATCH_SLOW:
+                    slow = True
+                    _log_pending(task, req, peer, start)
+                if _peer_gone(writer):
+                    self._let_call_go(task, req, peer, start, logged=slow)
+                    return False
+        except asyncio.CancelledError:
+            task.cancel()  # the handler's own cancel (the agent stopping) takes its call with it, as before
+            raise
+        if slow:
+            age = time.monotonic() - start
+            log.info("rpc %s from %s answered after %.0fs", _said(req.get("method")), _said(req.get("caller")), age)
+        writer.write(_reply_line(req, task.result()))
+        await writer.drain()
+        return True
+
+    def _let_call_go(
+        self, task: asyncio.Future[dict[str, Any]], req: dict[str, Any], peer: Any, start: float, *, logged: bool
+    ) -> None:
+        """A call whose client has gone (TD-2490): a read (`identity.READS`) is cancelled, as a `wait` is, since its
+        answer has nobody to go to, and what it awaited is logged first; any other runs on to its end, so an act is
+        never cut off part done, and is held in `_bg` with its reply dropped: still pending at `DISPATCH_SLOW` from
+        its start it is logged with what it awaits, as an answered call is (`logged`: that line is written already),
+        and its end is logged, a raise with its traceback."""
+        method = str(req.get("method") or "")
+        caller = _said(req.get("caller"))
+        age = time.monotonic() - start
+        if method in identity.READS:
+            log.info(
+                "rpc %s from %s: its client went after %.0fs; cancelled, awaiting: %s",
+                _said(method),
+                caller,
+                age,
+                _await_chain(task),
+            )
+            task.cancel()
+            return
+        log.warning(
+            "rpc %s from %s: its client went after %.0fs; it runs on, its reply dropped", _said(method), caller, age
+        )
+        timer = None
+        if not logged:
+            due = max(0.0, start + agent_common.DISPATCH_SLOW - time.monotonic())
+            timer = asyncio.get_running_loop().call_later(
+                due, lambda: None if task.done() else _log_pending(task, req, peer, start)
+            )
+
+        def ended(t: asyncio.Future[dict[str, Any]]) -> None:
+            self._bg.discard(t)
+            if timer is not None:
+                timer.cancel()
+            took = time.monotonic() - start
+            if t.cancelled():
+                log.info("rpc %s, its client gone, cancelled after %.0fs", _said(method), took)
+            elif (exc := t.exception()) is not None:
+                log.error(
+                    "rpc %s, its client gone, raised after %.0fs",
+                    _said(method),
+                    took,
+                    exc_info=(type(exc), exc, exc.__traceback__),
+                )
+            else:
+                log.info("rpc %s, its client gone, ended after %.0fs", _said(method), took)
+
+        self._bg.add(task)
+        task.add_done_callback(ended)
 
     async def _serve_wait(
         self, req: dict[str, Any], reader: asyncio.StreamReader, writer: asyncio.StreamWriter
@@ -411,6 +650,17 @@ class ServeMixin:
                 log.exception("identity check failed on %s (%s)", req.get("method"), self.identity_mode)
                 refused = None
                 if self.identity_mode == "enforce" and str(req.get("method") or "") not in identity.READS:
+                    refused = {"id": req.get("id"), "error": identity.CHECK_FAILED}
+            if refused is not None:
+                return refused
+        if peer is not None and link_host is None and not self.carries_person:
+            try:
+                refused = await self._no_person_socket(req, peer, conn, peer_uid)
+            except Exception:  # noqa: BLE001 — as above: a bug in the check must never take the socket down
+                # §4.4a: no person is here, so a check that fails refuses what it could not place, reads aside
+                log.exception("no-person check failed on %s", req.get("method"))
+                refused = None
+                if req.get("caller") is None and str(req.get("method") or "") not in identity.READS:
                     refused = {"id": req.get("id"), "error": identity.CHECK_FAILED}
             if refused is not None:
                 return refused
@@ -498,7 +748,7 @@ class ServeMixin:
                 # served from the replica. A `wait` goes to the home too: that is where the mail
                 # and the other hosts' members are.
                 refusal = modes.offline_refusal(
-                    str(name), caller, params, host=self.host, home=self.home, records=self.sessions
+                    str(name), caller, params, host=self.host, home=self.home, records=self._graph()
                 )
                 if refusal or name == "wait":
                     if not self.home_reachable():

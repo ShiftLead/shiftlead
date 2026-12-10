@@ -46,6 +46,7 @@ PROMOTE_BOUND = 1200.0  # a run past this is killed and failed (§6)
 PROMOTE_STALE = 7200.0  # a wait under `auto` past this is told (§6 *A wait that stands is told*, TD-2314)
 PRECHECK_BOUND = 1200.0  # a precheck on main's head past this is killed (§6 *The precheck on main*)
 SLOT_WAIT_BOUND = 3600.0  # a run waiting this long for a suite slot is ended as no failure (§6 *Suites at once*)
+SUITE_WAIT_WORDS = "main waits for a suite slot"  # in place of *prechecking <sha7>* (§6 *Suites at once*)
 PRECHECK_GRACE = 5.0  # seconds between the TERM to a precheck's group and the KILL
 SMOKE_BOUND = 600.0  # a smoke past this is killed and failed; from its start, the only clock (§6 *The smoke*)
 CHECK_TIMEOUT = 60.0
@@ -56,15 +57,17 @@ OPTIONAL = ("smoke",)  # run once `check` reads the commit (§6 *The smoke*, TD-
 SMOKE_MARK = "── smoke ──"
 SMOKE_TOLD = "smoke passed; "  # a passing smoke's last line, what it told after it, rides the note (TD-881)
 TOLD_CAP = 1000  # the most of it a note carries
+SMOKE_NO_VERDICT = 75  # sysexits' temporary failure: the smoke cannot judge the build (§6, TD-2513)
+SMOKE_NO_VERDICT_SAID = "smoke could not judge:"  # its own opening, dropped from the failure's why
 SMOKE_LAST = 20  # the smoke's last non-empty lines its wrapper keeps in `smoke.json` (TD-1032)
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 HEX_RE = re.compile(r"^[0-9a-f]{7,40}$")  # a rollback's commit: its hex in full or a prefix of seven or more
-# a check run's conclusions that are not a pass; `neutral` and `skipped` are
 # this agent's own runs by pid: held so `subprocess` never reaps one behind `alive`'s back (a
 # dropped Popen is reaped by the next `subprocess.run` and its status lost), polled for `exit`
 _procs: dict[int, subprocess.Popen[bytes]] = {}
 _exits: dict[int, int] = {}
 PRECHECK_CONTEXT = reports.PRECHECK_CONTEXT  # the status `precheck.py` records (design §6 *The precheck on main*)
+# a check run's conclusions that are not a pass; `success`, `neutral` and `skipped` pass (design §6 *Promote*)
 FAILED = {"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"}
 # the verdicts on main's head's failing jobs, by checkout: `{head, read}` (`reports.classify_failing`,
 # TD-686) — one sha's per checkout, so a job is read once and a new head reads afresh
@@ -127,7 +130,9 @@ def _git(root: str | Path, *args: str, timeout: float = GIT_TIMEOUT) -> tuple[st
     """`(stdout stripped, "")` or `(None, why)`."""
     try:
         env = gitinfo.read_only_env() if args[:1] == ("status",) else None
-        cp = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, env=env)
+        cp = subprocess.run(
+            [*gitinfo.GIT, "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, env=env
+        )
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, f"git {args[0]}: {type(e).__name__}"
     if cp.returncode != 0:
@@ -873,16 +878,24 @@ def precheck_pr_bound(root: str | Path, repo: str, now: datetime) -> None:
     _past_bound(root, repo, "precheck-pr", precheck_pr_run(repo), now)
 
 
+def precheck_roots() -> list[Path]:
+    """Where agent-cadence's precheck makes its clean worktree (its TD-306, this repo's TD-2626): `CADENCE_PRECHECK_DIR`
+    in the environment the home starts it with, else `/var/tmp/agent-cadence-<uid>`; then the temp root, where a pin
+    before TD-306 made it and where the precheck falls back."""
+    first = os.environ.get("CADENCE_PRECHECK_DIR") or f"/var/tmp/agent-cadence-{os.getuid()}"
+    return list(dict.fromkeys([Path(first), Path(tempfile.gettempdir())]))
+
+
 def drop_precheck_tree(root: str | Path, sha: str, prefix: str | None = None) -> None:
     """A killed run's worktree: the `git worktree list --porcelain` entry at `sha` whose path is
-    `<temp root>/<prefix>*/head` (`precheck-<sha7>-` for a `--commit` run), removed with `git worktree
-    remove --force`; any **empty** directory with that prefix removed (a kill between `mkdtemp` and the
+    `<precheck root>/<prefix>*/head` (`precheck_roots()`; `precheck-<sha7>-` for a `--commit` run), removed with
+    `git worktree remove --force`; any **empty** directory with that prefix removed (a kill between `mkdtemp` and the
     `worktree add` leaves one; a non-empty one the list does not name is a session's own run, left
     alone); then `git worktree prune`."""
     if not SHA_RE.match(sha):
         return
     prefix = prefix or f"precheck-{sha[:7]}-"
-    tmp = Path(tempfile.gettempdir())
+    roots = precheck_roots()
     listing, _ = _git(root, "worktree", "list", "--porcelain")
     for entry in (listing or "").split("\n\n"):
         fields = dict(line.split(" ", 1) for line in entry.splitlines() if " " in line)
@@ -890,14 +903,14 @@ def drop_precheck_tree(root: str | Path, sha: str, prefix: str | None = None) ->
         if (
             fields.get("HEAD") == sha
             and path.name == "head"
-            and path.parent.parent == tmp
+            and path.parent.parent in roots
             and path.parent.name.startswith(prefix)
         ):
             _git(root, "worktree", "remove", "--force", str(path))
             if not path.exists():
                 with suppress(OSError):
                     path.parent.rmdir()
-    for d in tmp.glob(f"{prefix}*"):
+    for d in (d for r in roots for d in r.glob(f"{prefix}*")):
         with suppress(OSError):
             if d.is_dir() and not any(d.iterdir()):
                 d.rmdir()
@@ -915,14 +928,18 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     (`tree` None), (3) holds, no hold stands and neither file shows a run going — where the checkout is the
     one thing in the way, the reading is `unknown`, *precheck waits: <the tree's why>* — the caller holds
     the agent's promote lock. A `pid: null` file is started again while its sha is main's head, dropped once not. Sets
-    `prechecking` (the sha) while main's run goes on its head,
+    `prechecking` (the sha) while main's run goes on its head — `suite_wait` True, and the checks `pending`,
+    *main waits for a suite slot*, while main's run waits for one, on the head or an older commit (§6 *Suites at
+    once*) —
     and `precheck_failed` `{sha, log, tail}` while a failed status stands on main's head."""
-    r["prechecking"], r["precheck_failed"] = None, None
+    r["prechecking"], r["precheck_failed"], r["suite_wait"] = None, None, False
     pre, sha = r.get("precheck"), r.get("main")
     if pre is None or not sha:
         return
     d = repo_dir(repo)
-    f = _past_bound(root, repo, "precheck", precheck_run(repo), now)
+    was = precheck_run(repo)
+    f = _past_bound(root, repo, "precheck", was, now)
+    slot_ended = f is None and was is not None  # ended after an hour's wait for a suite slot, to start again
     if f and f.get("pid") is not None and not _going(f) and "exit" not in f:
         f["exit"] = _exits.pop(f.get("pid"), None)  # None: not this home's child, or not seen ending
         f["last"] = (tail(f.get("log"), 1) or [""])[0]
@@ -938,7 +955,11 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
         return  # a status on the sha ends it, whatever the file says; `unread` starts nothing
     if f and f.get("sha") == sha and f.get("pid") is not None:
         if _going(f):
-            r["checks"], r["checks_why"], r["prechecking"] = "pending", f"prechecking {sha[:7]}", sha
+            # a run waiting for a suite slot says so in place of *prechecking* (§6 *Suites at once*), so a wait
+            # that stands is told with its reason (*A wait that stands is told*)
+            r["suite_wait"] = bound_state(f, now)[0] == "waiting"
+            what = SUITE_WAIT_WORDS if r["suite_wait"] else f"prechecking {sha[:7]}"
+            r["checks"], r["checks_why"], r["prechecking"] = "pending", what, sha
             return
         why = f"precheck on {sha[:7]} ended and recorded nothing"
         if isinstance(f.get("exit"), int):
@@ -946,6 +967,11 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
         elif f.get("why"):
             why += f" ({f['why']})"
         r["checks"], r["checks_why"] = "unknown", why
+        return
+    if _going(f) and bound_state(f, now)[0] == "waiting":
+        # main's own run on an older commit (main moved under it) waits for a suite slot: the reading says so as
+        # on the head, so a wait that stands keeps its reason while merges land (§6 *Suites at once*)
+        r["checks"], r["checks_why"], r["suite_wait"] = "pending", SUITE_WAIT_WORDS, True
         return
     if _going(f) or _going(precheck_pr_run(repo)):
         return  # one at a time per repo: main's reading stays `unknown`, *no cadence/precheck on <sha7>*
@@ -963,7 +989,10 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     if started is None:
         r["checks"], r["checks_why"] = "unknown", why
         return
-    r["checks"], r["checks_why"], r["prechecking"] = "pending", f"prechecking {sha[:7]}", sha
+    # started again after an hour's wait for a slot: it waits still, so the reading says so from this pass on
+    r["suite_wait"] = slot_ended
+    what = SUITE_WAIT_WORDS if slot_ended else f"prechecking {sha[:7]}"
+    r["checks"], r["checks_why"], r["prechecking"] = "pending", what, sha
 
 
 def witness_main(
@@ -1037,6 +1066,8 @@ def acts(r: dict[str, Any], now: datetime) -> dict[str, Any] | None:
     u = unmet(r)
     if u is not None and u[0] != "checks":
         return None
+    if u is not None and r.get("suite_wait"):
+        return {"suite_wait": True}  # main's run waits for a suite slot, on its head or an older commit (TD-2590)
     if u is not None and r.get("prechecking") == r.get("main"):
         return {"prechecking": str(r["main"])[:7]}  # the home's own precheck runs on main's head (TD-1038)
     if u is not None:
@@ -1146,6 +1177,8 @@ def acts_words(a: Any) -> str:
         return f"settles in {max(1, -(-int(a['settles_in']) // 60))} min"
     if a.get("at"):
         return "promotes at the next tick"
+    if a.get("suite_wait"):
+        return f"{SUITE_WAIT_WORDS} — promotes when green"
     if a.get("prechecking"):
         return f"prechecking {a['prechecking']} — promotes when green"
     if a.get("checks"):
@@ -1259,9 +1292,11 @@ def _passed(
 def _judge_smoke(
     repo: str, r: dict[str, Any], intent: dict[str, Any], now: datetime, run: str | None
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """A smoke in flight: its result in `smoke.json` for the intent's commit, exit 0 a pass and any
-    other a failure; gone with no result, or past `SMOKE_BOUND` (killed, while the pid is still the
-    smoke), a failure. Its why is *smoke failed on <sha7>: <the smoke's last line>*, from `smoke.json`
+    """A smoke in flight: its result in `smoke.json` for the intent's commit, exit 0 a pass,
+    `SMOKE_NO_VERDICT` no verdict (*smoke could not judge <sha7>: <why>*, a failure standing with no
+    rollback started, whatever the intent's kind, §6 *A smoke that cannot judge*) and any other a
+    failure; gone with no result, or past `SMOKE_BOUND` (killed, while the pid is still the smoke), a
+    failure. Its why is *smoke failed on <sha7>: <the smoke's last line>*, from `smoke.json`
     where the wrapper kept it, else the log's."""
     sha7 = str(intent.get("sha"))[:7]
     pid, started = intent.get("smoke_pid"), intent.get("smoke_started")
@@ -1290,6 +1325,13 @@ def _judge_smoke(
         last = _said(intent, res, TOLD_CAP + len(SMOKE_TOLD))  # what it told: a page over budget, a reach refused
         told = last[len(SMOKE_TOLD) :] if last.startswith(SMOKE_TOLD) else ""
         return None, _passed(repo, r, intent, took if took is not None else 0.0, told, now)
+    if code == SMOKE_NO_VERDICT:  # no verdict: a failure standing, nothing rolled back (§6, TD-2513)
+        line = _said(intent, res)
+        if line.lower().startswith(SMOKE_NO_VERDICT_SAID):
+            line = line[len(SMOKE_NO_VERDICT_SAID) :].strip()
+        clear(repo, "smoke")
+        why = f"smoke could not judge {sha7}: {line or f'it exited {code}'}"
+        return fail(repo, intent, why, code, r.get("main")), None
     line = _said(intent, res) or f"it exited {code}"
     return _smoke_failed(repo, r, intent, f"smoke failed on {sha7}: {line}", code, run)
 
@@ -1670,7 +1712,7 @@ def _git_why(root: str | Path, *args: str) -> tuple[bool, str]:
     """`(True, "")` or `(False, why)` — git's own first line, its `error:`/`fatal:` prefix dropped: a
     refused fast-forward's last line is *Aborting*, its first says what would be overwritten."""
     try:
-        cp = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT)
+        cp = subprocess.run([*gitinfo.GIT, "-C", str(root), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, f"git {args[-1]}: {type(e).__name__}"
     if cp.returncode == 0:

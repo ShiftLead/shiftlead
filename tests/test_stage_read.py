@@ -8,7 +8,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from sessionorc import board, ledgerboard
-from sessionorc.models import Pending, ProgressEntry, Session
+from sessionorc.agent_common import _parse
+from sessionorc.client import LocalClient
+from sessionorc.models import MailEntry, Pending, ProgressEntry, Session
 from shiftlead.stage_acts import Holder
 from shiftlead.stage_read import (
     EntryAnswer,
@@ -44,34 +46,59 @@ def entry(*log: str, blocked: str = "") -> str:
 
 
 def test_a_standing_gate_has_no_answer_even_after_an_earlier_lift():
-    assert answer_on(entry(ASKED, LIFT, blocked="decision (paul)"), "paul") == EntryAnswer(True, None, None)
+    assert answer_on(entry(ASKED, LIFT, blocked="decision (paul)"), "paul") == EntryAnswer(True, None, None, "n1", 1)
 
 
 def test_an_answer_names_the_question_it_lifted():
-    assert answer_on(entry(ASKED, LIFT), "paul") == EntryAnswer(False, "Polish it", "n1")
+    assert answer_on(entry(ASKED, LIFT), "paul") == EntryAnswer(False, "Polish it", "n1", "n1", 1)
 
 
 def test_a_lift_with_no_question_of_the_records_has_no_mark():
-    assert answer_on(entry(LIFT), "paul") == EntryAnswer(False, "Polish it", None)
+    assert answer_on(entry(LIFT), "paul") == EntryAnswer(False, "Polish it", None, None, 1)
 
 
 def test_an_override_is_no_answer():
-    assert answer_on(entry(ASKED, LIFT, OVERRIDE), "paul") == EntryAnswer(False, None, None)
+    assert answer_on(entry(ASKED, LIFT, OVERRIDE), "paul") == EntryAnswer(False, None, None, "n1", 2)
 
 
 def test_a_newer_question_leaves_the_earlier_answer_behind():
     newer = "- 2026-11-22: asked by the stage record: n2\n"
-    assert answer_on(entry(ASKED, LIFT, newer), "paul") == EntryAnswer(False, None, None)
+    assert answer_on(entry(ASKED, LIFT, newer), "paul") == EntryAnswer(False, None, None, "n2", 1)
 
 
 def test_another_persons_lift_is_not_this_gates():
     other = LIFT.replace("(paul)", "(sam)").replace("by paul", "by sam")
-    assert answer_on(entry(ASKED, other), "paul") == EntryAnswer(False, None, None)
+    assert answer_on(entry(ASKED, other), "paul") == EntryAnswer(False, None, None, "n1", 0)
 
 
 def test_a_note_quoting_a_mark_is_no_question():
     quoted = "- 2026-11-22: the Log's line asked by the stage record: n2 was checked\n"
-    assert answer_on(entry(ASKED, LIFT, quoted), "paul") == EntryAnswer(False, "Polish it", "n1")
+    assert answer_on(entry(ASKED, LIFT, quoted), "paul") == EntryAnswer(False, "Polish it", "n1", "n1", 1)
+
+
+def lift(label: str | None) -> str:
+    said = f'answer "{label}"' if label is not None else "override: by hand"
+    return f"- 2026-11-23: gate lifted: decision (paul) — by paul; {said}\n"
+
+
+def test_a_standing_gate_still_reads_its_mark_and_counts_its_lifts():
+    """TD-3029: what an adoption reads with the gate standing — the Log's last mark and its lifts so far."""
+    got = answer_on(entry(ASKED, LIFT, lift(None), blocked="decision (paul)"), "paul")
+    assert (got.gate, got.lifted, got.mark, got.lifts) == (True, None, "n1", 2)
+    assert answer_on(entry(blocked="decision (paul)"), "paul") == EntryAnswer(True, None, None, None, 0, False)
+
+
+@pytest.mark.parametrize(
+    ("label", "go"),
+    [("Go", True), ("go ahead", True), ("Yes (default)", True), ("Yes", True), ("B", False), ("Polish it", False)],
+)
+def test_a_go_is_the_last_lift_labelled_as_the_presses_that_give_a_design_its_go(label, go):
+    got = answer_on(entry(lift(label)), "paul")
+    assert (got.lifted, got.lifts, got.go) == (label, 1, go)
+
+
+def test_a_go_followed_by_an_override_is_no_go():
+    assert not answer_on(entry(lift("Go"), lift(None)), "paul").go
 
 
 def test_an_entry_with_no_log_has_no_answer():
@@ -213,7 +240,8 @@ def test_an_index_answers_as_the_texts_do_for_every_entry():
 
 
 def test_a_bare_holder_defaults_are_the_dataclass_ones():
-    assert holder_on(session(), "TD-7", NOW) == Holder(idle_for=timedelta(minutes=5))
+    want = Holder(idle_for=timedelta(minutes=5), at_composer=True, age=timedelta(hours=3))
+    assert holder_on(session(), "TD-7", NOW) == want
 
 
 def test_a_tool_open_past_its_ceiling_no_longer_keeps_a_holder_from_silent():
@@ -591,6 +619,18 @@ def test_an_entry_with_no_record_reads_its_work_and_pickable():
     assert got.work.state == "wait" and got.pickable is True
 
 
+def test_a_live_record_naming_no_pull_request_reads_the_forges_find():
+    """TD-2643: a holder that opened its pull request before its stage ended is found by the branch's match."""
+    row = {"number": 8, "state": "open", "branch": "build-td-9", "head": "h", "filing_head": "h", "filing": False}
+    got = reading_on({**LIVE, "pr": None}, facts(rows=(row,), held={8}))
+    assert got.work.state == "wait" and got.work.pr["number"] == 8
+
+
+def test_a_live_record_naming_its_pull_request_reads_no_find():
+    rows = ({"number": 7, "state": "open", "head": "abc", "branch": "build-td-9"},)
+    assert reading_on(LIVE, facts(rows=rows)).work.state == "none"
+
+
 # -- the rows the forge reading is given -----------------------------------------------------------------------------
 
 
@@ -609,3 +649,222 @@ def test_a_record_s_pull_request_outside_the_rows_is_read_by_its_number():
 
 def test_a_pull_request_that_cannot_be_read_is_no_reading_of_its_entry():
     assert forge_on("TD-7", 4, rows_for([[pr_row(5)]], [4], lambda _n: None)) is None
+
+
+# -- a start that never took (§4.9c act 4, TD-2642) -------------------------------------------------------------------
+
+
+def briefed(**fields) -> Session:
+    """A session a hook reached, its brief typed twenty minutes ago, at its composer since."""
+    base = {"created": ago(minutes=21), "hook_seen_at": ago(minutes=21), "first_prompt_sent_at": ago(minutes=20)}
+    return session(claimed=None, **{**base, **fields})
+
+
+def test_a_brief_typed_with_no_work_after_it_never_took_and_is_stuck_at_its_composer():
+    h = holder_on(briefed(work_at=ago(minutes=21)), "TD-7", NOW)
+    assert h.never_took and h.stuck and not h.lost and not h.silent
+
+
+def test_a_brief_never_typed_never_took():
+    assert holder_on(briefed(first_prompt_sent_at=None, first_prompt_error="prompt-stuck"), "TD-7", NOW).stuck
+
+
+def test_work_after_the_brief_is_a_turn_taken():
+    h = holder_on(briefed(work_at=ago(minutes=19)), "TD-7", NOW)
+    assert not h.never_took and not h.stuck
+
+
+def test_a_record_no_hook_reached_cannot_be_read_as_never_taking_a_turn():
+    assert not holder_on(briefed(hook_seen_at=None), "TD-7", NOW).never_took
+
+
+def test_a_start_is_stuck_only_at_its_composer_and_after_ten_minutes():
+    assert not holder_on(briefed(state="working"), "TD-7", NOW).stuck
+    young = briefed(created=ago(minutes=9, seconds=59), first_prompt_sent_at=ago(minutes=9))
+    assert holder_on(young, "TD-7", NOW).never_took and not holder_on(young, "TD-7", NOW).stuck
+    assert holder_on(briefed(created=ago(minutes=10), first_prompt_sent_at=ago(minutes=9)), "TD-7", NOW).stuck
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"pending": Pending(kind="permission", text="run it?")},
+        {"pending": Pending(kind="question", text="which?")},
+        {"unattended": False},
+        {"suspended": {"at": "x", "by": "paul", "why": "alarm"}},
+    ],
+)
+def test_a_start_waiting_held_or_the_persons_is_never_stuck(fields):
+    assert not holder_on(briefed(**fields), "TD-7", NOW).stuck
+
+
+def test_an_ended_start_that_never_took_is_lost_and_never_took():
+    h = holder_on(briefed(state="exited"), "TD-7", NOW)
+    assert h.lost and h.never_took and not h.stuck
+
+
+# A question of its own holds the lease (design §4.9c *Lost*, TD-2898). Each close is written by the code that writes
+# it in the product: the mail sweep for a `steer`'s lapse and an `ask`'s expiry, the reply path for an answer.
+
+
+async def _asked(
+    agent, tmp_path, how: str, about: str = "TD-7", tag: str = "", swept: timedelta = timedelta(seconds=61)
+) -> tuple[list[MailEntry], datetime | None]:
+    """The asker's outbox once its question about `about` was asked and, unless `how` is `open`, closed: `lapse` (a
+    `steer` past its bound), `expire` (an `ask` to a session past its bound), `answer` (the person's reply). With the
+    instant it closed, as the product wrote it. A lapse or an expiry is swept `swept` after now."""
+    async with LocalClient() as person:
+
+        async def mk(n: str) -> str:
+            (tmp_path / n).mkdir(exist_ok=True)
+            made = await person.call("create", name=n, dir=str(tmp_path / n), adapter="agentshell", argv=["bash"])
+            return made["id"]
+
+        asker, lead = await mk(f"asker{tag}"), await mk(f"lead{tag}")
+        await person.call("set_controllers", id=asker, add=[lead])
+        async with LocalClient(caller=asker) as c:
+            if how in ("open", "lapse"):
+                q = await c.call("msg", to="person", text="which?", kind="steer", default="mine", about=about, bound=60)
+            elif how == "expire":
+                q = await c.call("msg", to=lead, text="which?", kind="ask", about=about, bound=60)
+            else:
+                q = await c.call("msg", to="person", text="which?", kind="ask", about=about)
+        mid = q["entry"]["id"]
+        if how in ("lapse", "expire"):
+            await agent._sweep_mail(datetime.now(UTC) + swept)
+        elif how == "answer":
+            await person.call("msg", text="yours", kind="reply", reply_to=mid)
+        (e,) = [e for e in agent.sessions[asker].outbox if e.id == mid]
+        reason = {"open": None, "lapse": "lapsed", "expire": "expired", "answer": "replied"}[how]
+        assert e.closed_reason == reason and e.open == (how == "open")
+        assert (e.expired_at is not None) == (how == "expire")  # a lapse writes `closed_at` alone
+        closed = _parse(e.expired_at or e.closed_at) if not e.open else None
+        outbox = list(agent.sessions[asker].outbox)
+        for sid in (asker, lead):
+            await person.call("kill", id=sid)
+    return outbox, closed
+
+
+def _holder(outbox, *, claimed: datetime, last: datetime, now: datetime, **fields) -> Holder:
+    """A holder whose claim on TD-7 was taken at `claimed`, whose last turn, work and start are at `last`, with
+    `outbox`; the caller's `open_ask` read as the home's pass reads it (`stage_fetch.sessions_read`)."""
+    at = last.strftime("%Y-%m-%dT%H:%M:%SZ")
+    s = session(claimed=None, created=at, turn_at=at, work_at=at, **fields)
+    s.progress = [ProgressEntry(ref="TD-7", at=claimed.strftime("%Y-%m-%dT%H:%M:%SZ"))]
+    s.outbox = outbox
+    return holder_on(s, "TD-7", now, open_ask=any(e.open for e in outbox))
+
+
+@pytest.mark.integration
+async def test_an_open_question_about_the_entry_holds_the_lease_and_keeps_its_holder_from_silent(agent, tmp_path):
+    outbox, _ = await _asked(agent, tmp_path, "open")
+    now = datetime.now(UTC)
+    h = _holder(outbox, claimed=now - timedelta(hours=13), last=now - timedelta(hours=12), now=now)
+    assert not h.lease_lapsed and not h.lost and not h.silent
+    # an ended holder is lost whatever it asked
+    assert _holder(outbox, claimed=now - timedelta(hours=13), last=now, now=now, state="exited").lost
+    # with no question of its own, the same claim has lapsed
+    assert _holder([], claimed=now - timedelta(hours=13), last=now, now=now).lost
+
+
+@pytest.mark.integration
+async def test_an_open_question_about_another_reference_holds_nothing(agent, tmp_path):
+    outbox, _ = await _asked(agent, tmp_path, "open", about="TD-8")
+    now = datetime.now(UTC)
+    h = _holder(outbox, claimed=now - timedelta(hours=13), last=now - timedelta(minutes=5), now=now)
+    assert h.lease_lapsed and h.lost
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("how", ["lapse", "expire", "answer"])
+async def test_a_closed_question_about_the_entry_holds_the_lease_for_a_whole_lease_from_its_close(agent, tmp_path, how):
+    outbox, closed = await _asked(agent, tmp_path, how)
+    claimed, last = closed - timedelta(hours=12), closed - timedelta(hours=11)
+    assert not _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=1)).lease_lapsed
+    assert not _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=11, minutes=59)).lease_lapsed
+    assert _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=12)).lease_lapsed
+    assert _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=13)).lost
+
+
+@pytest.mark.integration
+async def test_a_closed_question_about_another_reference_holds_nothing(agent, tmp_path):
+    outbox, closed = await _asked(agent, tmp_path, "lapse", about="TD-8")
+    h = _holder(outbox, claimed=closed - timedelta(hours=12), last=closed, now=closed + timedelta(hours=1))
+    assert h.lease_lapsed and h.lost
+
+
+@pytest.mark.integration
+async def test_a_live_holder_is_not_silent_for_two_hours_after_its_own_question_closed(agent, tmp_path):
+    """A design stage's look, waited out to its default: the claim and the last turn, work and start are 13 and 12
+    hours old, and the wake's prompt has not landed. Its idle time runs from the lapse."""
+    outbox, closed = await _asked(agent, tmp_path, "lapse")
+    claimed, last = closed - timedelta(hours=13), closed - timedelta(hours=12)
+    h = _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(minutes=1))
+    assert not h.lost and not h.silent and h.idle_for == timedelta(minutes=1)
+    assert not _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=1, minutes=59)).silent
+    h = _holder(outbox, claimed=claimed, last=last, now=closed + timedelta(hours=2))
+    assert h.silent and not h.lost
+    # about another reference, the 12 hours since its last turn read silent at once
+    other, at = await _asked(agent, tmp_path, "lapse", about="TD-8", tag="2")
+    assert _holder(other, claimed=at - timedelta(hours=1), last=at - timedelta(hours=12), now=at).silent
+
+
+@pytest.mark.integration
+async def test_with_two_closed_questions_the_lease_and_the_idle_time_run_from_the_newer_close(agent, tmp_path):
+    """Two of its own questions about the entry closed 13 hours apart, the older first in the outbox (TD-2997): the
+    newer close counts, so an hour after it the holder is neither lapsed nor silent. Read from the older, its lease
+    would have lapsed an hour before and its idle time would be 14 hours."""
+    older, first = await _asked(agent, tmp_path, "lapse")
+    newer, second = await _asked(agent, tmp_path, "lapse", tag="2", swept=timedelta(hours=13))
+    assert second - first > timedelta(hours=12)
+    outbox = older + newer
+    h = _holder(
+        outbox, claimed=second - timedelta(hours=14), last=second - timedelta(hours=13), now=second + timedelta(hours=1)
+    )
+    assert not h.lease_lapsed and not h.lost and not h.silent and h.idle_for == timedelta(hours=1)
+    # its lease runs a whole lease from the newer close, and no further
+    assert _holder(outbox, claimed=first, last=first, now=second + timedelta(hours=12)).lease_lapsed
+
+
+# -- a holder the machine ended (§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819) --
+
+
+@pytest.mark.parametrize(
+    "ended",
+    [
+        {"how": "signal", "at": "x", "signal": 9},
+        {"how": "signal", "at": "x", "signal": 9, "oom": "2026-12-02T22:14:03Z"},
+        {"how": "signal", "at": "x", "signal": 15},
+        {"how": "gone", "at": "x", "found": "x"},
+    ],
+)
+def test_a_holder_the_machine_ended_is_killed_and_lost(ended):
+    h = holder_on(session(state="exited", ended=ended), "TD-7", NOW)
+    assert h.killed and h.lost and not h.ended_by_stop
+
+
+@pytest.mark.parametrize(
+    "ended",
+    [
+        {"how": "signal", "at": "x", "signal": 1},  # the person's own quits
+        {"how": "signal", "at": "x", "signal": 2},
+        {"how": "signal", "at": "x", "signal": 9, "reason": "prompt_input_exit"},
+        {"how": "signal", "at": "x", "signal": 9, "reason": "logout"},
+        {"how": "pane", "at": "x", "code": 0},
+        {"how": "tool", "at": "x"},
+    ],
+)
+def test_a_holder_ended_otherwise_is_not_killed(ended):
+    h = holder_on(session(state="exited", ended=ended), "TD-7", NOW)
+    assert h.lost and not h.killed
+
+
+def test_a_kill_pressed_counts_as_a_stop_never_a_free_kill():
+    s = session(state="exited", ended={"how": "kill", "by": "person", "at": ago(minutes=1)})
+    h = holder_on(s, "TD-7", NOW)
+    assert h.ended_by_stop and not h.killed
+
+
+def test_a_gone_record_and_a_live_holder_are_not_killed():
+    assert not holder_on(None, "TD-7", NOW).killed
+    assert not holder_on(session(ended={"how": "gone", "at": "x"}), "TD-7", NOW).killed  # not ended: a stale mark

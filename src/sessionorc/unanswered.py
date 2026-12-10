@@ -79,13 +79,15 @@ def read(
     tail: str = "",
     agent: bool = True,
     names: Mapping[str, str] | None = None,
+    records: Mapping[str, Session] | None = None,
 ) -> dict[str, Any]:
     """The stamp, the first state that holds (§4.9b). `r` is the walk's last record (None: `gone`), `by` its
     address; `question_at` the taken question's `at`; `over` the profile's usage-gate row (`_profile_over`)
     or None; `modal` whether a `limited` record's cap is a dialog; `waiting` its questions waiting, the taken
     one left out; `tail` the `read_when` sentence a session's send to it would print now; `agent` whether the
     record runs an agent (a shell is never `taken_over`); `names` the home's records' names by id, for the
-    session a `taken_over` stamp names."""
+    session a `taken_over` stamp names; `records` the one graph, which `taken_over` reads so a record on a host
+    that carries no person is never the person's (§4.4a, TD-3015)."""
     out: dict[str, Any] = {"by": by, "at": at}
     if r is None:
         return {**out, "state": "gone"}
@@ -117,7 +119,7 @@ def read(
         out["state"] = "unreachable"
     elif r.state == "scheduled":
         out.update(state="scheduled", start_at=r.start_at)
-    elif taken_over(r, agent):
+    elif taken_over(r, agent, records=records):
         # held: a member taken over, its mail not waking it (§4.5 *A taken-over member*, TD-1444)
         out.update(state="taken_over", since=r.mode_at, taken_by=r.mode_by)
         if r.mode_by and r.mode_by != "person":

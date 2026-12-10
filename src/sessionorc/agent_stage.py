@@ -7,18 +7,21 @@ session holds, a thread for the blocking work, and the claim released once the m
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
+import functools
 import re
 import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import hosts, naming, seams, seats, teamstore, workorders
+from sessionorc import gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
 from sessionorc import settings as settings_mod
-from sessionorc.agent_common import ACT_TIMEOUT, RpcError, log
+from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.mail import PERSON
@@ -45,6 +48,17 @@ def switching(host_teams: Mapping[str, Any] | None, team: str) -> str | None:
     rec = (host_teams or {}).get(team)
     value = rec.get("switching") if isinstance(rec, Mapping) else None
     return str(value) if value else None
+
+
+def switched_teams(doc: Mapping[str, Any]) -> dict[str, str]:
+    """Every switched team of `settings.yml`, a team whose switch is under way included, to its `repo` (§4.4 *What the
+    stage passes tell it*, TD-3025): the teams a stage pass reads or will read again once a switch is made."""
+    teams = doc.get("teams")
+    return {
+        str(team): str(entry.get("repo") or "").strip()
+        for team, entry in (teams.items() if isinstance(teams, Mapping) else ())
+        if isinstance(team, str) and isinstance(entry, Mapping) and teamstore.switched(doc, team)
+    }
 
 
 def stage_teams(
@@ -80,6 +94,19 @@ def job_readings(reading: Mapping[str, Any]) -> dict[str, Any]:
         return [copy.deepcopy(dict(o)) for o in got.get("orders") or () if isinstance(o, Mapping) and o.get("id")]
 
     return {"orders": orders(wos), "pr_orders": orders(pos), "boards": copy.deepcopy(bds)}
+
+
+def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]] | None:
+    """The open decided lines' work orders of a repo reading, as copies, for rule 13's reading of a repo no team names
+    (§4.9e *Rule 13*, TD-2539): from its work orders alone, since that reading closes nothing and needs neither its pull
+    requests nor their orders (`job_readings` refuses a repo whose either fails). None for an unserved repo (§5 *The
+    seams*), whose lanes read no order, and for work orders or boards missing or failed: the last reading stands."""
+    if seams.unserved(reading):
+        return None
+    wos, bds = reading.get("work_orders"), reading.get("boards")
+    if not all(isinstance(x, Mapping) and "error" not in x for x in (wos, bds)):
+        return None
+    return [copy.deepcopy(dict(o)) for o in wos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]  # type: ignore[union-attr]
 
 
 def _named(path: Any, name: str) -> bool:
@@ -118,6 +145,19 @@ def rested_words(step: Any) -> str:
         f"The audit {step.audit} of team {step.team} lost its run twice (the second time, its session {how}), so it "
         "waits for its next clock, counted afresh from now. Nothing needs doing unless it keeps happening."
     )
+
+
+def own_lease(s: Session, ref: str, now: datetime | None = None) -> bool:
+    """Whether `s` holds a live declared claim on `ref`, read as `_lease_holder` reads another's (§4.8 *A claim is a
+    lease*): its own `claimed` row, declared, younger than `LEASE_TTL`. `ao stage end` hands it down, so an end between
+    an offer's create and its record is told to run it again (§4.9c act 5, TD-2587)."""
+    at = now or datetime.now(UTC)
+    for e in s.progress:
+        if e.ref == ref and e.status == "claimed" and getattr(e, "source", None) == "declared":
+            with contextlib.suppress(ValueError, TypeError, AttributeError):
+                if at - _parse(e.at) < LEASE_TTL:
+                    return True
+    return False
 
 
 def home_call(name: str) -> Any:
@@ -186,18 +226,23 @@ class StageMixin:
         caller: Any = None,
         findings: int | None = None,
         blocking: int | None = None,
+        filing: int | None = None,
+        waive: str | None = None,
+        fix_pr: int | None = None,
     ) -> dict[str, Any]:
-        """`ao stage end <outcome> [--reason] [--findings <n> [--blocking <m>]]`: only the session itself may end its
-        stage, and the entry is the one it holds. The body checks the outcome's fact, and a review's counts, and writes
-        the move; a refusal changes nothing."""
+        """`ao stage end <outcome> [--reason] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]
+        [--fix-pr <n>]`: only the session itself may end its stage, and the entry is the one it holds. The body checks
+        the outcome's fact, a review's counts, an audit's filing and fix pull requests (TD-3038, TD-3039) and its
+        waivers (`waive`, the file's text), and writes the move; a refusal changes nothing."""
         s = self._find(id)  # type: ignore[attr-defined]
         if not self._is_self(s, caller):  # type: ignore[attr-defined]
             raise RpcError("this entry is not yours: a stage is ended by the session that holds it")
         tid = self._stage_entry(s, jobs=True)
         calls = stage_calls()
         root, seen = await self._stage_place(s)
+        pool = await self._stage_end_pool(root)
         address = self._address(s)  # type: ignore[attr-defined]
-        got = await asyncio.to_thread(
+        body = functools.partial(
             calls.call,
             root=root,
             directory=s.dir,
@@ -211,12 +256,35 @@ class StageMixin:
             spent=lambda: seats.record_reading(self._seats, s.id)["models"],  # type: ignore[attr-defined]
             findings=findings,
             blocking=blocking,
+            leased=own_lease(s, tid),
+            **({"filing": filing} if filing is not None else {}),
+            **({"waive": waive} if waive is not None else {}),
+            **({"fix_pr": fix_pr} if fix_pr is not None else {}),
         )
+        # on its origin's own thread, so ends waiting for one repo's lock hold no thread a create or another repo needs
+        got = await asyncio.get_running_loop().run_in_executor(pool, body)
         if "refused" in got:
             raise RpcError(str(got["refused"]))
         if any(e.ref == tid and e.status == "claimed" for e in s.progress):
             await self.rpc_progress(address, ref=tid, status="done", caller=caller)  # type: ignore[attr-defined]
         return got
+
+    async def _stage_end_pool(self, root: str) -> ThreadPoolExecutor:
+        """The one thread an origin's `ao stage end` calls are taken on, one after another (§4.9c act 5, TD-2587). The
+        origin's key is found once for each checkout's path (`origin_key`, its git read on the default pool) and kept;
+        a path whose origin cannot be read refuses the end with the reason."""
+        keys: dict[str, str] = self.__dict__.setdefault("_stage_end_keys", {})
+        key = keys.get(root)
+        if key is None:
+            url = await asyncio.to_thread(gatesweep.origin_url, root)
+            if not url:
+                raise RpcError(f"the home cannot place this end: {root} has no origin it can read, so it has no repo")
+            key = keys[root] = origin_key(url)
+        pools: dict[str, ThreadPoolExecutor] = self.__dict__.setdefault("_stage_end_pools", {})
+        pool = pools.get(key)
+        if pool is None:
+            pool = pools[key] = ThreadPoolExecutor(1, thread_name_prefix="stage-end")
+        return pool
 
     async def _stage_place(self, s: Any) -> tuple[str, dict[str, Any] | None]:
         """`(the home's checkout of s's repo, s's worktree as its node read it)`; for a session here, its own repo and
@@ -260,13 +328,20 @@ class StageMixin:
         return got
 
     # the stage pass (§4.9c *The home acts only where no session will*, TD-2051): one detached pass at the home after
-    # the cut-over, at most once a minute, a thread for each repo with switched teams, and never two passes at once
+    # the cut-over, at most once a minute, never two at once; it hands each repo with switched teams to a thread of
+    # its own and does not wait for it, so one repo's slow act holds back no other's, and a repo whose last thread has
+    # not ended is left out until it has (TD-2600)
     _stage_task: asyncio.Task[None] | None = None
     _stage_at = float("-inf")
+    # every switched team by its repo, as the last pass read `settings.yml`; None until a pass since the start has read
+    # it, which holds every record with a `team` from the forget pass (§4.4 *What the stage passes tell it*, TD-3025)
+    _stage_teams: dict[str, str] | None = None
 
     def _stage_due(self) -> None:
         """The tick's start of the stage pass: the home's, after the cut-over, once `STAGE_EVERY` has passed since the
-        last began and that one has ended, so no repo is ever in two passes at once."""
+        last began and that one has ended. The pass ends once it has handed out each repo's thread, never waiting for
+        one (`_stage_running`), so this clock is the repos' own: a repo is begun again at the first pass after its
+        last thread ended."""
         if self.mode != "home" or not self._first_shape_off:  # type: ignore[attr-defined]
             return
         if self._stage_task is not None and not self._stage_task.done():
@@ -277,25 +352,38 @@ class StageMixin:
         self._stage_task = asyncio.create_task(self._stage_pass())
 
     async def _stage_pass(self) -> None:
-        """One pass over every repo with switched teams, each in a thread of its own (`shiftlead.stage_tick.run`, whose
-        gate can take as long as the cadence check). What only the home holds is read here, on the loop, and handed
-        over as copies: the repo facts of `_refresh_repos`' last reading (a repo not read yet waits for it), the graph,
-        the nodes whose snapshot has arrived, every node's checkouts of the repo and the `host` record's teams, and what
-        the built-in seats' jobs read of it (`job_readings`)."""
+        """One pass over every repo with switched teams, each handed to a task of its own (`_stage_repo`) that runs
+        `shiftlead.stage_tick.run` in a thread, whose gate can take as long as the cadence check. The pass does not
+        wait for those tasks: a repo whose last task is still running is left out of this pass (TD-2600), so no repo is
+        ever in two passes at once and one repo's slow pass delays no other's. What only the home holds is read here,
+        on the loop, and handed over as copies: the repo facts of `_refresh_repos`' last reading (a repo not read yet
+        waits for it), the graph, the nodes whose snapshot has arrived, every node's checkouts of the repo and the
+        `host` record's teams, and what the built-in seats' jobs read of it (`job_readings`)."""
+        began = datetime.now(UTC)  # the forget pass's reading of each team is judged from here (TD-3025)
         try:
             doc = await asyncio.to_thread(settings_mod.read)
             host_teams = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            by_repo = stage_teams(doc, host_teams) if doc is not None else {}
-            if not by_repo:
+            if doc is None:
                 return
+            # every switched team, a switching one included, by its repo: the teams a stage record may name (§4.4
+            # *What the stage passes tell it*, TD-3025)
+            self._stage_teams = switched_teams(doc)
+            by_repo = stage_teams(doc, host_teams)
             calls = home_call(TICK)
             roots = await asyncio.to_thread(lambda: hosts.local_host().repos())
+            await self._unteamed_waits(calls, doc, by_repo, roots)
+            if not by_repo:
+                return
             graph = copy.deepcopy(self._graph())  # type: ignore[attr-defined]
             snapshotted = frozenset(self._intent_sent)  # type: ignore[attr-defined]
             kept: dict[str, Any] = self.__dict__.setdefault("_stage_kept", {})
             call = self._stage_call(asyncio.get_running_loop())
-            jobs = []
+            running = self._stage_running()
+            renewed = False
             for name, teams in sorted(by_repo.items()):
+                if name in running:  # its last pass has not ended: begun again at the first pass after it has
+                    renewed = self._room_renew(name) or renewed
+                    continue
                 local = [r for r in roots if _named(r, name)]
                 if not local:
                     log.warning("the stage pass: no registered checkout is %s, named by %s", name, ", ".join(teams))
@@ -321,10 +409,61 @@ class StageMixin:
                     "kept": kept.setdefault(root, calls.Kept()),
                     **job_readings(reading),
                 }
-                jobs.append(self._stage_repo(calls, root, args))
-            await asyncio.gather(*jobs)
+                started = frozenset(t for t in teams if teamstore.started(host_teams, t))
+                jobs = args.get("orders") is not None and args.get("pr_orders") is not None
+                self.__dict__.setdefault("_stage_covers", {})[name] = roomwait.covers(teams, started, jobs)
+                running[name] = asyncio.create_task(
+                    self._stage_repo(calls, root, args, began, name=name), name=f"stage-pass-{name}"
+                )
+            if renewed:
+                self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
             log.exception("the stage pass failed")
+
+    def _stage_running(self) -> dict[str, asyncio.Task[None]]:
+        """Each repo's stage pass still running, by the repo's name; one that has ended is dropped here."""
+        tasks: dict[str, asyncio.Task[None]] = self.__dict__.setdefault("_stage_repos", {})
+        for name in [n for n, t in tasks.items() if t.done()]:
+            del tasks[name]
+        return tasks
+
+    async def _unteamed_waits(
+        self, calls: Any, doc: Mapping[str, Any], by_repo: Mapping[str, Any], roots: list[Any]
+    ) -> None:
+        """Rule 13's reading of the decided lines' jobs (`_board_waits`) where the stage pass does not read it (§4.9e
+        *Rule 13*, TD-2539). A repo that left the roster drops its reading, and so does one a team names that the pass
+        does not read this minute (a switch under way, a team not switched): it reports none of its lines until a pass
+        reads it. After the cut-over a registered repo that no team names at all is read here, its job records with no
+        team started (`stage_tick.unteamed_waits`), so each line no record says otherwise of reads *no team of <repo>
+        is started*; one whose work orders or boards (`board_orders`, never its pull requests) or records cannot be
+        read, or that is unserved, keeps its last reading."""
+        teams = doc.get("teams")
+        named = {
+            str(e.get("repo") or "").strip()
+            for e in (teams.values() if isinstance(teams, Mapping) else ())
+            if isinstance(e, Mapping)
+        }
+        names = {PurePath(str(r)).name: str(r) for r in roots}
+        kept: dict[str, Any] = self.__dict__.setdefault("_board_waits", {})
+        for name in list(kept):
+            if name not in names or (name in named and name not in by_repo):
+                del kept[name]
+        read = getattr(calls, "unteamed_waits", None)
+        if not self._first_shape_off or read is None:  # type: ignore[attr-defined]
+            return
+        for name, root in sorted(names.items()):
+            if name in named:
+                continue
+            orders = board_orders(self._repos.get(root) or {})  # type: ignore[attr-defined]
+            if orders is None:
+                continue  # an unread or unserved reading: the last reading stands
+            try:
+                got = await asyncio.to_thread(read, root, orders, local=self.host)  # type: ignore[attr-defined]
+            except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
+                log.exception("rule 13's reading of %s failed", root)
+                continue
+            if isinstance(got, Mapping):
+                kept[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
 
     async def _stage_nodes(
         self, name: str, graph: Mapping[str, Session], registries: dict[str, list[str]] | None = None
@@ -350,9 +489,26 @@ class StageMixin:
                 out[node] = paths
         return out
 
-    async def _stage_repo(self, calls: Any, root: str, args: dict[str, Any]) -> None:
+    def _room_renew(self, name: str) -> bool:
+        """A repo left out because its last pass is still running keeps the refs that pass will read again (§4.9 *A
+        ref's time, and its lapse*, TD-2887): `kept` set to now on each ref its last returned pass held, whose scope
+        the running pass covers and that has not lapsed. Whether any changed; the caller saves the record once."""
+        covers = (self.__dict__.get("_stage_covers") or {}).get(name)
+        if not covers:
+            return False
+        new = roomwait.renew(self._host_rec.get("room_waits"), name, covers, datetime.now(UTC))  # type: ignore[attr-defined]
+        if new is None:
+            return False
+        self._host_rec["room_waits"] = new  # type: ignore[attr-defined]
+        return True
+
+    async def _stage_repo(
+        self, calls: Any, root: str, args: dict[str, Any], began: datetime | None = None, name: str | None = None
+    ) -> None:
         """One repo's pass in a thread, then the person told once of each team whose flow newly fails its check, of
-        each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss."""
+        each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss. What
+        its jobs' pass read of each decided line's job is kept for rule 13 (`_board_waits`, by the root's name), and
+        what it read of each team's holders for the forget pass (`_stage_holds`, by team, with `began`, TD-3025)."""
         try:
             pool = self.__dict__.get("_stage_pool")
             if pool is None:
@@ -361,6 +517,21 @@ class StageMixin:
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's pass
             log.exception("the stage pass of %s failed", root)
             return
+        holds = getattr(got, "holds", None)
+        if began is not None and isinstance(holds, Mapping):  # team by team: one left out keeps its older reading
+            kept_holds: dict[str, Any] = self.__dict__.setdefault("_stage_holds", {})
+            for team, tp in holds.items():
+                kept_holds[str(team)] = (
+                    began,
+                    frozenset(getattr(tp, "holders", ()) or ()),
+                    frozenset(getattr(tp, "closing", ()) or ()),
+                )
+        waits = getattr(got, "board_waits", None)
+        if isinstance(waits, Mapping):  # rule 13's reading of the lines' jobs (§4.9e *Rule 13*, TD-2539)
+            self.__dict__.setdefault("_board_waits", {})[PurePath(root).name] = {
+                str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
+            }  # type: ignore[attr-defined]
+        self._room_taken(root, got, name or PurePath(root).name, args)
         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
             try:
                 self._system_note(PERSON, told(team, problems), team=team)  # type: ignore[attr-defined]
@@ -378,6 +549,48 @@ class StageMixin:
                 self._system_note(PERSON, rested_words(step), team=step.team)  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — as above
                 log.exception("the stage pass could not tell the person of audit %s/%s", step.team, step.audit)
+
+    def _room_taken(self, root: str, got: Any, name: str, args: Mapping[str, Any] | None = None) -> None:
+        """What one repo's pass held for room, did not read and settled (§4.9 *What waits is said*, TD-2512), taken
+        when its pass returns and merged into the host record's `room_waits` (TD-2887): a team the pass was not handed,
+        or was handed stopped, settles its refs. A log line per host the pass held a start on."""
+        held = [h for h in getattr(got, "held", None) or () if isinstance(h, Mapping)]
+        started: frozenset[str] | None = None
+        if args is not None and isinstance(args.get("teams"), Mapping):
+            started = frozenset(t for t in args["teams"] if teamstore.started(args.get("host_teams"), t))
+        old = self._host_rec.get("room_waits") or {}  # type: ignore[attr-defined]
+        new = roomwait.merge(
+            old,
+            name,
+            held,
+            tuple(getattr(got, "unread_refs", None) or ()),
+            tuple(getattr(got, "settled", None) or ()),
+            started,
+            datetime.now(UTC),
+        )
+        if new != old:
+            if new:
+                self._host_rec["room_waits"] = new  # type: ignore[attr-defined]
+            else:
+                self._host_rec.pop("room_waits", None)  # type: ignore[attr-defined]
+            try:
+                self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
+            except OSError:
+                log.exception("saving room_waits failed")
+        by_host: dict[str, list[dict[str, Any]]] = {}
+        for h in held:
+            room = h.get("room") if isinstance(h.get("room"), Mapping) else {}
+            by_host.setdefault(str(room.get("host") or ""), []).append(dict(h))
+        for host, refs in sorted(by_host.items()):
+            why = refs[-1].get("room", {}).get("why")
+            log.info(
+                "the stage pass of %s held %d start(s) for room on %s (%s): %s",
+                root,
+                len(refs),
+                host or "?",
+                why,
+                ", ".join(str(r.get("ref")) for r in refs),
+            )
 
     def _stage_call(self, loop: asyncio.AbstractEventLoop) -> Callable[..., Any]:
         """The host agent's call as the pass's thread makes it: the RPC dispatched on the loop with no session caller,

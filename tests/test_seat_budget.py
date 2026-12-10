@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -280,3 +281,117 @@ async def test_odd_node_answers_tell_nothing(agent, monkeypatch):
     monkeypatch.setattr(agent, "_disk_everywhere", everywhere)
     await agent._disk_low_pass()
     assert "seats_told" not in agent._host_rec
+
+
+# -- one reading over a third of the pool (design §4.6 *A seat is told instead*, TD-3010, TD-3019) -------------------
+
+POOL = 1_048_576  # /tmp's inodes on 2026-11-29
+
+
+def _pooled(n: int, pool: int = POOL, cut: bool = False) -> dict:
+    return {**_seat(n, cut), "pool": pool}
+
+
+@pytest.mark.unit
+def test_one_reading_over_a_third_of_the_pool_opens_the_spell_and_its_note_names_the_share():
+    one = scratch.seat_step({}, {"ao-w": _pooled(598_426)}, "T1")
+    assert one["ao-w"]["since"] == "T1" and one["ao-w"]["share"] is True and one["ao-w"]["pool"] == POOL
+    over = scratch.seats_over(one)
+    assert [(o["record"], o["since"], o["share"], o["pool"]) for o in over] == [("ao-w", "T1", True, POOL)]
+    note = scratch.seat_note(over[0])
+    assert note.startswith("Your scratch holds 598,426 files, over the 250,000 a seat may keep")
+    assert (
+        "That is more than a third of the 1,048,576 files the shared temporary space holds, so it is told at once."
+        in note
+    )
+
+
+@pytest.mark.unit
+def test_a_reading_under_the_share_still_needs_two_passes():
+    one = scratch.seat_step({}, {"ao-w": _pooled(260_000)}, "T1")
+    assert "since" not in one["ao-w"] and "share" not in one["ao-w"] and scratch.seats_over(one) == []
+    two = scratch.seat_step(one, {"ao-w": _pooled(260_000)}, "T2")
+    assert two["ao-w"]["since"] == "T2" and "share" not in two["ao-w"]
+    assert "more than a third" not in scratch.seat_note(scratch.seats_over(two)[0])
+
+
+@pytest.mark.unit
+def test_a_pool_with_no_inode_count_keeps_the_two_reading_rule():
+    one = scratch.seat_step({}, {"ao-w": _pooled(598_426, pool=0)}, "T1")
+    assert "since" not in one["ao-w"] and scratch.seats_over(one) == []
+    assert scratch.seat_step(one, {"ao-w": _pooled(598_426, pool=0)}, "T2")["ao-w"]["since"] == "T2"
+
+
+@pytest.mark.unit
+def test_a_cut_walk_over_the_share_opens_the_spell_too():
+    one = scratch.seat_step({}, {"ao-w": _pooled(598_426, cut=True)}, "T1")
+    assert one["ao-w"]["since"] == "T1" and one["ao-w"]["share"] is True
+
+
+@pytest.mark.unit
+def test_a_share_spell_keeps_its_mark_while_open_and_loses_it_once_it_ends():
+    one = scratch.seat_step({}, {"ao-w": _pooled(598_426)}, "T1")
+    # a later pass under the share but still over the clear line, its pool read otherwise: the spell keeps both
+    two = scratch.seat_step(one, {"ao-w": _pooled(scratch.SEAT_BUDGET_CLEAR + 1, pool=2 * POOL)}, "T2")
+    assert two["ao-w"]["since"] == "T1" and two["ao-w"]["share"] is True and two["ao-w"]["pool"] == POOL
+    over = scratch.seats_over(two)
+    assert over[0]["share"] is True and over[0]["pool"] == POOL, "a note not yet delivered still names the share"
+    assert "more than a third of the 1,048,576 files" in scratch.seat_note(over[0])
+    assert scratch.seat_step(two, {"ao-w": {"skipped": True}}, "T3") == two, "a skipped seat keeps its whole spell"
+    assert scratch.seat_step(two, {"ao-w": _pooled(scratch.SEAT_BUDGET_CLEAR - 1)}, "T3") == {}
+    again = scratch.seat_step({}, {"ao-w": _pooled(260_000)}, "T4")
+    assert "share" not in again["ao-w"] and "pool" not in again["ao-w"], "the mark went with the spell"
+
+
+@pytest.mark.unit
+def test_a_spell_opened_by_two_readings_never_gains_the_share():
+    spell = scratch.seat_step(scratch.seat_step({}, {"ao-w": _pooled(260_000)}, "T1"), {"ao-w": _pooled(260_000)}, "T2")
+    later = scratch.seat_step(spell, {"ao-w": _pooled(598_426)}, "T3")
+    assert later["ao-w"]["since"] == "T2" and "share" not in later["ao-w"] and "pool" not in later["ao-w"]
+
+
+@pytest.mark.unit
+def test_keep_alive_hands_the_pool_with_each_seat(tmp_path, monkeypatch):
+    root = hosts.DEFAULT_SCRATCH_ROOT  # a short root: `ensure_parent` refuses a long one
+    home = str(tmp_path / "home")
+    walked = made(root, home, "ao-w")
+    fresh = walked.parent / secrets.token_hex(4)  # a token name, as `_under` wants, not yet made
+    _files(walked, "a/1")
+    t = diskbook.Tally()
+    t.seat = {}
+    try:
+        scratch.keep_alive(root, {"ao-w": str(walked), "ao-new": str(fresh)}, home, time.time_ns(), t)
+        want = os.statvfs(walked.parent).f_files
+        assert t.seat["ao-w"]["pool"] == want and t.seat["ao-w"]["inodes"] == 3, "owner.json, a and a/1"
+        assert t.seat["ao-new"] == {"inodes": 0, "largest": [], "cut": False, "pool": want}
+
+        def fails(_p):
+            raise OSError("no statvfs")
+
+        monkeypatch.setattr(os, "statvfs", fails)
+        t.seat = {}
+        scratch.keep_alive(root, {"ao-w": str(walked)}, home, time.time_ns(), t)
+        assert t.seat["ao-w"]["pool"] == 0, "a failed statvfs gives 0"
+    finally:
+        for d in (walked, fresh):
+            scratch._remove(d)
+
+
+@pytest.mark.integration
+async def test_a_seat_over_a_third_of_its_pool_is_told_on_one_pass(agent, small, monkeypatch):
+    await park_ticks(agent)
+    monkeypatch.setattr(scratch, "pool_files", lambda _p: 12)  # 6 files are over a third of 12
+    root = hosts.DEFAULT_SCRATCH_ROOT
+    big = made(root, str(paths.home()), "ao-x-w")
+    _files(big, "pytest-of-k/a", "pytest-of-k/b", "review/c")
+    r = Session(id="ao-x-w", name="w", kind="agent", adapter="agentshell", dir="/tmp/x", host=agent.host)
+    agent.sessions[r.id] = r
+    try:
+        agent._prune_runs(datetime.now(UTC), set(), set(), {"ao-x-w": str(big)}, {})
+        over = agent._disk_here()["seats_over"]
+        assert [(o["record"], o["inodes"], o["share"], o["pool"]) for o in over] == [("ao-x-w", 6, True, 12)]
+        await agent._disk_low_pass()
+        assert len(_notes(r)) == 1 and "more than a third of the 12 files" in _notes(r)[0]
+    finally:
+        agent.sessions.pop(r.id, None)
+        scratch._remove(big)

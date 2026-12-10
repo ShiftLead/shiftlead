@@ -23,4 +23,4 @@ On 2026-10-13 (TD-604, TD-627):
 - (retired with the v1 ledger: appending to one ledger file by script; an entry is its own file and only the helpers write it.)
 
 **Why:** each cost a failed command or an extra CI round before the merge.
-**How to apply:** options before recipients ([[ao-msg-options-before-recipients]]); `raw_decode` on every `ao … --json` read; re-run the helper's command on main's copy after a rebase conflict.
+**How to apply:** read every `ao msg` reply whole ([[ao-msg-options-before-recipients]]); `raw_decode` on every `ao … --json` read; re-run the helper's command on main's copy after a rebase conflict.

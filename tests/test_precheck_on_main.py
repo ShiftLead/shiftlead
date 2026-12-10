@@ -220,20 +220,24 @@ def test_a_run_past_the_bound_is_killed_by_group_and_its_worktree_removed(checko
     (tmp / f"precheck-{sha[:7]}-empty").mkdir()  # a kill between mkdtemp and the worktree add
     other = tmp / f"precheck-{sha[:7]}-session"
     (other / "head").mkdir(parents=True)  # a non-empty one the list does not name at the sha: a session's own
-    # the leader obeys the TERM, a child deaf to it (the suite) is left: the group's KILL ends it
-    fake["then"] = f"(trap '' TERM; echo $$ > {tmp_path / 'child'}; exec sleep 30) & wait"
+    # the leader obeys the TERM, a child deaf to it (the suite) is left: the group's KILL ends it. The child is
+    # a command of its own, so its `$$` is its own pid, not the leader's (a `( … )` subshell's is the leader's)
+    fake["then"] = f"sh -c 'trap \"\" TERM; echo $$ > {tmp_path / 'child'}; exec sleep 30' & wait"
     monkeypatch.setattr(promote, "PRECHECK_GRACE", 0.5)
     promote.precheck_on_main(root, "r", _reading(main=sha), NOW)
     f = promote.precheck_run("r")
     assert _ran(fake) == [sha]
     started = time.monotonic() + 5  # the child has said its pid before the bound's pass kills (TD-1052: a race)
-    while not (tmp_path / "child").is_file() and time.monotonic() < started:
+    while not ((tmp_path / "child").is_file() and (tmp_path / "child").read_text().strip()) and (
+        time.monotonic() < started
+    ):
         time.sleep(0.02)
     later = datetime.now(UTC) + timedelta(seconds=promote.PRECHECK_BOUND + 1)
     r = _reading(main=sha)
     promote.precheck_on_main(root, "r", r, later)
     assert not promote.alive(f["pid"], f["started"])
     child = int((tmp_path / "child").read_text().split()[0])
+    assert child != f["pid"]  # the deaf child, not the leader that obeyed
     deadline = time.monotonic() + 5
     while Path(f"/proc/{child}").exists() and time.monotonic() < deadline:
         state = (

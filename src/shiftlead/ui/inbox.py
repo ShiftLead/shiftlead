@@ -22,7 +22,8 @@ from sessionorc import balance as balance_mod
 from sessionorc import board as board_mod
 from sessionorc import cadence as cadence_mod
 from sessionorc import held as held_mod
-from sessionorc import hosts, ledgerboard
+from sessionorc import hosts, ledgerboard, roomwait
+from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
@@ -50,7 +51,9 @@ from sessionorc.models import (
 )
 from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
-from shiftlead import stage_job, teamrun
+from shiftlead import stage_job, stage_seats, teamrun, teams
+from shiftlead.ending import clock as ending_clock
+from shiftlead.ending import exit_words
 
 from . import render as rendermod
 from . import uiconf
@@ -163,8 +166,9 @@ def state_kind(v: dict[str, Any]) -> str:
         return "limited"
     if state == "exited" and v.get("flag") and [name for name, ok in (v.get("ready") or []) if not ok]:
         # "exited with unpushed work" (§4.5a, TD-069): what Ready to close says, in its own words —
-        # the row goes when the work is pushed or the session is forgotten.
-        return "unpushed"
+        # the row goes when the work is pushed or the session is forgotten — but not while its line on a standing
+        # *sessions killed* row is not settled (`killed_row`, TD-2820): that row names the same work
+        return "" if v.get("killed_row") else "unpushed"
     return ""
 
 
@@ -406,6 +410,11 @@ def state_rows(
             # Reopen and push (§4.5a *Inbox row: restart*, *Inbox row: state*, TD-1494) — the view's, never a copy
             "resume_confirm": v.get("resume_confirm") or "",
             "member_hold": v.get("member_hold") or "",
+            # a `limited` row's **Switch profile…** and **Wait**, the card view's own (§4.5a *Inbox row: state*,
+            # TD-2841)
+            "switchable": bool(v.get("switchable")) if row == "limited" else False,
+            "switch_hold": v.get("switch_hold") or "" if row == "limited" else "",
+            "wait_until": v.get("wait_until") or "" if row == "limited" else "",
             # the card view's **routed around** line (§4.5a, §4.9b, TD-1443), which a holder's row on its Queue card
             # carries as the Sessions card does (TD-1468)
             "routed_to": v.get("routed_to") or "",
@@ -1066,6 +1075,133 @@ def left_behind_rows(spells: Mapping[str, Any] | None, now: datetime | None = No
     return out
 
 
+def _git_files(files: Any) -> list[str]:
+    """A `git` reading's porcelain lines as paths, each status code stripped, at most `HOLDS_FILES`."""
+    got = files if isinstance(files, list) else []
+    return [f.strip().split(" ", 1)[-1].strip() for f in got if isinstance(f, str) and f.strip()][
+        : killed_mod.HOLDS_FILES
+    ]
+
+
+def killed_held(holds: Mapping[str, Any], live: Mapping[str, Any] | None = None) -> list[str]:
+    """What a *sessions killed* line held, in §4.5a's words: *holds TD-2621*, *branch td-node-logins*, *PR #5121*,
+    *1 uncommitted: docs/ledger/TD-2621.md*, *2 unpushed* — each left out where the line has none — and *nothing
+    uncommitted or unpushed* where the reading says so. `live` is the record's current `git` reading, read in place of
+    the incident's copy while the record is `exited` and still that run."""
+    out = [f"holds {', '.join(str(c) for c in holds['claims'])}"] if holds.get("claims") else []
+    if live is not None:
+        branch = (
+            live.get("branch") if isinstance(live.get("branch"), str) and live.get("branch") != "(detached)" else None
+        )
+        dirty, unpushed, files = live.get("dirty"), live.get("unpushed"), _git_files(live.get("files"))
+    else:
+        branch, dirty, unpushed, files = (
+            holds.get("branch"),
+            holds.get("dirty"),
+            holds.get("unpushed"),
+            holds.get("files"),
+        )
+    if branch:
+        out.append(f"branch {branch}")
+    if isinstance(holds.get("pr"), int):
+        out.append(f"PR #{holds['pr']}")
+    dirty = dirty if isinstance(dirty, int) and not isinstance(dirty, bool) else None
+    unpushed = unpushed if isinstance(unpushed, int) and not isinstance(unpushed, bool) else None
+    if dirty:
+        out.append(f"{dirty} uncommitted" + (f": {', '.join(files)}" if files else ""))
+    if unpushed:
+        out.append(f"{unpushed} unpushed")
+    if dirty == 0 and unpushed == 0:
+        out.append("nothing uncommitted or unpushed")
+    return out
+
+
+def killed_title(inc: Mapping[str, Any], now: datetime | None = None) -> str:
+    """The row's first line (§4.5a *Inbox row: sessions killed*): *<host>: <n> sessions killed, <from>–<to>* (*<host>: 1
+    session killed at <from>*), then the cause every line shares, *· out of memory* or *· panes gone*."""
+    n = len(inc.get("sessions") or [])
+    host, start, end = inc.get("host"), ending_clock(inc.get("from"), now), ending_clock(inc.get("to"), now)
+    # the range for more than one, even within one minute (§4.5a)
+    words = f"{host}: 1 session killed at {start}" if n == 1 else f"{host}: {n} sessions killed, {start}–{end}"
+    if c := killed_mod.cause(inc):
+        words += f" · {c}"
+    return words
+
+
+def killed_rows(
+    incidents: Any, views: Collection[dict[str, Any]] = (), now: datetime | None = None
+) -> list[dict[str, Any]]:
+    """design §4.5a **Inbox row: sessions killed** (§4.2 *A session the machine ended*, TD-2820): one row per
+    incident the home's `host` read carries (`killed`), under *Needs you*, counted, keyed as the incident
+    (`killed:<host>:<from>`), which is the message's `?row=`. One line per session in the order they ended: its name,
+    its ending in row 5 (b)'s words, *a member of <team>* where it is not `attended`, and what it held, read live
+    from the record's view while it is `exited` and still that run; a line not settled draws **Resume** where the
+    Focus banner would (a record holding a tool session id) and **Open**, a settled one its word and **Open** while
+    its record stands. No Snooze."""
+    at = now or datetime.now(UTC)
+    out: list[dict[str, Any]] = []
+    if not isinstance(incidents, list):  # a host record a hand or another build left odd costs the rows, not the page
+        return out
+    by_id = {str(v.get("id")): v for v in views if isinstance(v, Mapping) and v.get("id")}
+    for inc in incidents:
+        if not isinstance(inc, Mapping) or not isinstance(inc.get("key"), str) or inc.get("dismissed"):
+            continue
+        lines: list[dict[str, Any]] = []
+        sessions = [
+            ln for ln in inc.get("sessions") or [] if isinstance(ln, Mapping) and isinstance(ln.get("ended"), Mapping)
+        ]
+        for ln in sorted(sessions, key=lambda x: str(x["ended"].get("at") or "")):
+            sid = str(ln.get("id") or "")
+            v = by_id.get(sid)
+            settled = ln.get("settled") if isinstance(ln.get("settled"), Mapping) else None
+            ended_at = str(ln["ended"].get("at") or "")
+            same = (
+                v is not None
+                and v.get("state") == "exited"
+                and str((v.get("ended") or {}).get("at") or "") == ended_at
+                and not settled
+            )
+            holds = ln.get("holds") if isinstance(ln.get("holds"), Mapping) else {}
+            live = (v.get("git") or {}) if same and isinstance(v.get("git"), Mapping) else None
+            lines.append(
+                {
+                    "id": sid,
+                    "name": str(ln.get("name") or sid),
+                    "ending": exit_words({"ended": dict(ln["ended"])}, None, at),
+                    "member": "" if ln.get("attended") else str(ln.get("team") or ""),
+                    "attended": bool(ln.get("attended")),
+                    "held": killed_held(holds, live),
+                    "settled": str(settled.get("word") or "") if settled else "",
+                    "resume": not settled and v is not None and bool(v.get("adapter_id")),
+                    "resume_confirm": str((v or {}).get("resume_confirm") or "") if not settled else "",
+                    "open": v is not None,
+                }
+            )
+        if not lines:
+            continue
+        key = str(inc["key"])
+        text = killed_title(inc, at)
+        since = str(inc.get("from") or "")
+        out.append(
+            {
+                "row": "killed",
+                "sid": key,
+                "id": key,
+                "key": key,
+                "name": str(inc.get("host") or ""),
+                "host": str(inc.get("host") or ""),
+                "subject": kind_subject("Sessions killed"),
+                "team": "",
+                "at": since,
+                "age": _age(since, at),
+                "text": text,
+                "lines": lines,
+                "find": f"Sessions killed {text} " + " ".join(ln["name"] for ln in lines),
+            }
+        )
+    return out
+
+
 def memory_low_rows(spells: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
     """design §4.5a **Inbox row: memory low** (§4.6 *Told when memory runs short*, TD-2136): one row per spell the home
     keeps (`memory_low` on `host`), under *Needs you*, counted, keyed `memory_low:<host>:<half>`, which is the attention
@@ -1095,6 +1231,39 @@ def memory_low_rows(spells: Mapping[str, Any] | None, now: datetime | None = Non
                 "age": _age(since, at),
                 "text": text,
                 "find": f"Memory {text}",
+            }
+        )
+    return out
+
+
+def room_wait_rows(waits: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
+    """design §4.5a **Inbox row: waiting for room** (§4.9 *What waits is said*, TD-2887): one row per host whose wait
+    the home keeps (`room_waits` on `host`) once its `since` is `ROOM_WAIT` old, under *Needs you*, counted, keyed
+    `room_wait:<host>`, which is the attention store's snooze key and the message's `?row=`. A lapsed ref is not read;
+    the row ends with the wait. It closes no session and starts none."""
+    at = now or datetime.now(UTC)
+    out: list[dict[str, Any]] = []
+    if not isinstance(waits, Mapping):  # a host record a hand or another build left odd costs the rows, not the page
+        return out
+    for host, wait in sorted(roomwait.standing(waits, at).items()):
+        if not roomwait.due(wait, at):
+            continue
+        text = roomwait.row_text(host, wait)
+        since = str(wait.get("since") or "")
+        sid = f"room_wait:{host}"
+        out.append(
+            {
+                "row": "room_wait",
+                "sid": sid,
+                "id": sid,
+                "name": host,
+                "host": host,
+                "subject": kind_subject("Room"),
+                "team": "",
+                "at": since,
+                "age": _age(since, at),
+                "text": text,
+                "find": f"Room {text}",
             }
         )
     return out
@@ -1162,7 +1331,7 @@ def ci_not_run_rows(spells: Mapping[str, Any] | None, now: datetime | None = Non
 def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
     """A stuck row's *<reason>* (§6 rule 13 *Stuck work*, §4.5a *Queue card / Inbox: stuck row*): rule 13's own words
     for `stalled`, `restart` (*waits on your Restart: <word>*, TD-1924), `idle`, `unfillable` (its `why` as is) and
-    `no_lane`; any other state the actor's `unanswered`
+    `no_lane`, and a decided line's job (`job`, TD-2539); any other state the actor's `unanswered`
     stamp, in `unanswered.words`' fixed words, its closing stop dropped (the row's sentence goes on)."""
     s = reason.get("state")
     if s == "stalled":
@@ -1179,7 +1348,23 @@ def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
         return "no lane takes it"
     if s == "team":
         return _stuck_team_words(reason, at)
+    if s == "job":
+        return _stuck_job_words(reason)
     return unanswered_mod.words({**reason, "name": reason.get("name") or name}, at).rstrip(".")
+
+
+def _stuck_job_words(reason: Mapping[str, Any]) -> str:
+    """A decided line's job after the cut-over (§4.9e *Rule 13*, TD-2539): why nobody holds it, in rule 13's words."""
+    why = reason.get("why")
+    if why == "no_team":
+        return f"no team of {reason.get('repo') or 'its repo'} is started"
+    if why == "cannot_run":
+        return str(reason.get("words") or "its built-in set cannot run board answers")
+    if why == "merging":
+        return "its pull request waits on the home's merge"
+    if why == "review":
+        return "its review has not started"
+    return "board answers has not started on it"
 
 
 def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
@@ -1209,6 +1394,8 @@ def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
         down = down or [str(held.get("host") or "a host")]
         hosts = down[0] if len(down) == 1 else f"{', '.join(down[:-1])} and {down[-1]}"
         return f"{team} waits for {hosts} to answer"
+    if why == "tmux":
+        return f"{team} waits for the tmux server's unit to run"
     if why == "nothing":
         return f"{team} has no record left to start"
     if why == "wound_down":
@@ -1514,7 +1701,8 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
     rewrites `text` in place. The reason is its words (`reason_base`, before the `+n`), so two causes of one state
     never cut against each other; the caller passes one section's rows, so a row at *waiting* never cuts a counted
     one. A decided line's row carrying the stuck words (`stuck_onto_boards`, TD-1497 slice 2) takes part by its
-    `stuck`, whose `text` is the line under it."""
+    `stuck`, whose `text` is the line under it. A row with no actor name (a decided line's job read with no holder,
+    TD-2539, or a team with no name) is never cut: no actor reads once there, and its reason is its own."""
     first: dict[tuple[str, str, str], dict[str, Any]] = {}
     found = [
         (r, r if r.get("row") == "stuck" else r["stuck"])
@@ -1523,6 +1711,8 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
         or ((r.get("row") == "board" or r.get("handed_row")) and isinstance(r.get("stuck"), dict))
     ]
     for r, it in sorted(found, key=lambda p: str(p[1].get("at") or "")):
+        if not str(it.get("name") or ""):
+            continue
         surface = str(r.get("on_card") or "") if r.get("home") == "queue" else ""
         k = (surface, str((it.get("actor") or {}).get("id") or ""), str(it.get("reason_base") or ""))
         if k not in first:
@@ -1613,6 +1803,8 @@ def work_held(held: Any, now: datetime) -> str:
         if len(down) > 1:
             return f"{', '.join(down[:-1])} and {down[-1]} are unreachable"
         return f"{(down[0] if down else held.get('host')) or 'a host'} is unreachable"
+    if why == "tmux":
+        return "the tmux server's unit is not running"
     if why == "nothing":
         return "no record to start"
     if why == "balance":
@@ -2077,6 +2269,29 @@ def look_review(e: dict[str, Any], seat: str, seat_name: str, handed: Mapping[st
     if seat:
         e["review_seat"] = seat
         e["review_name"] = seat_name or seat
+
+
+def look_seat(org: Any, team: str, fleet: Iterable[Mapping[str, Any]], here: str) -> tuple[str, str]:
+    """The seat **Send to reviewer** hands a look to, and its name (§4.5a *Inbox row: a look*, TD-292 slice 4b,
+    TD-2562): a first-shape team's techlead as this page reads it from `org.yml` (`teams.seat_id`); for a switched
+    team, which names none there, its built-in tech lead (`techlead-<team>`) from the records the page holds, as
+    `stage_seats.techlead_of` reads the graph — the one marked `builtin: techlead` for the team and superseded by
+    none. `("", "")` where there is none."""
+    t = org.teams.get(team) if team else None
+    if t is not None and t.techlead is not None:
+        seat = teams.seat_id(org, t, t.host or here, here)
+        return seat, t.techlead.name if seat else ""
+    if not team:
+        return "", ""
+    for o in fleet if isinstance(fleet, list) else ():
+        if (
+            isinstance(o, Mapping)
+            and o.get("builtin") == stage_seats.TECHLEAD
+            and o.get("team") == team
+            and not o.get("superseded_by")
+        ):
+            return str(o.get("id") or ""), str(o.get("name") or o.get("id") or "")
+    return "", ""
 
 
 def board_head(text: str) -> str:
@@ -3339,15 +3554,16 @@ templates.env.globals["rail_rows"] = rail_rows
 templates.env.globals["rail_counts"] = rail_counts
 
 
-def _added_words(day: str) -> str:
+def _added_words(day: str, today: date | None = None) -> str:
     """A ledger row's age words from its `Added:` date (§4.5a **Inbox row: ledger entry**):
-    *added Oct 7*, the year after it when it is not this year's; nothing for a date it cannot read."""
+    *added Oct 7*, the year after it when it is not `today`'s year (the caller's local day, else the clock's, TD-2491);
+    nothing for a date it cannot read."""
     try:
         d = date.fromisoformat(day)
     except ValueError:
         return ""
     words = f"added {d.strftime('%b')} {d.day}"
-    return words if d.year == date.today().year else f"{words}, {d.year}"
+    return words if d.year == (today or date.today()).year else f"{words}, {d.year}"
 
 
 def ledger_rows(lf: Mapping[str, Any] | None) -> list[dict[str, Any]]:
@@ -3563,7 +3779,7 @@ def ledger_for_you(
                     "until": str(e.get("until") or ""),  # *held until <it>* (TD-795)
                     "team": team,
                     "at": added,
-                    "added": _added_words(added),
+                    "added": _added_words(added, now.astimezone().date()),
                     "detail": "\n".join(str(x) for x in e.get("detail") or () if isinstance(x, str)).strip("\n"),
                     "answers": answers,
                     "consequences": [c for _, c in pairs],

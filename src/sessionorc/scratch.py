@@ -58,6 +58,18 @@ def check_seat_root(seat: str | Path, root: str | Path, transcript_roots: list[P
     check_transcripts(seat, transcript_roots, "seat_root")
 
 
+def copies_unusable(copies: str | Path, roots: list[str | Path]) -> str | None:
+    """Why a `copies_root` is read as off (§4.6 *A seat's copies lie on disk*, TD-2626), or None: past `MAX_ROOT`
+    bytes, or overlapping `scratch_root` or `seat_root` (equal included, where a twin would be a run's directory, or
+    a `/var/tmp` that is a link to `/tmp`). Never a refusal: a default that cannot be used must not stop a start."""
+    if len(os.fsencode(str(copies))) > MAX_ROOT:
+        return f"copies_root {str(copies)!r} is longer than {MAX_ROOT} bytes"
+    for r in roots:
+        if r and overlaps(copies, r):
+            return f"copies_root {str(copies)!r} overlaps the scratch root {str(r)!r}"
+    return None
+
+
 def root_of(given: str | None, roots: tuple[str, ...]) -> str | None:
     """The root whose `shiftlead-<uid>/` holds `given` straight under it, of `roots`; None for neither (§4.6)."""
     if not given:
@@ -241,13 +253,15 @@ def keep_alive(
     One elsewhere, not this uid's, or whose `owner.json` names another record or home is left alone. Returns
     the ids past `SWEEP_TOUCH_FILES`, each logged *large scratch* by the caller. `tally` (a `diskbook.Tally`)
     lists each directory touched and takes its size where the walk reached the end, and, where its `seat` is a
-    dict, each record's count of inodes (`seat_count`), which the seat budget reads (TD-2133)."""
+    dict, each record's count of inodes (`seat_count`), which the seat budget reads (TD-2133), with the pool's
+    inode count (`f_files`, read once a call; 0 where `statvfs` fails) as its `pool` (`SEAT_SHARE`, TD-3010)."""
     try:
         p = ensure_parent(root)
     except (ScratchError, OSError):
         if tally is not None:
             tally.seat = None  # no seat walked under this root: the pass moves no spell (TD-2133)
         return []
+    pool = pool_files(p)
     large: list[str] = []
     for record, given in records.items():
         path = Path(given)
@@ -260,7 +274,7 @@ def keep_alive(
                 path.mkdir(mode=0o700)
                 write_owner(path, record, home)
                 if tally is not None and tally.seat is not None:
-                    tally.seat[record] = {"inodes": 0, "largest": [], "cut": False}
+                    tally.seat[record] = {"inodes": 0, "largest": [], "cut": False, "pool": pool}
                 continue
             if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
                 _skipped(tally, record)
@@ -280,7 +294,7 @@ def keep_alive(
         if cut:
             large.append(record)
         if tally is not None and tally.seat is not None:  # §4.6 *A seat is told instead* (TD-2133)
-            tally.seat[record] = seat_count(inodes, cut)
+            tally.seat[record] = seat_count(inodes, cut, pool)
         if tally is not None:
             if size:
                 tally.measure(path, size[0] + st.st_size)  # the directory's own entry too, as `size_of` counts
@@ -301,6 +315,20 @@ def _skipped(tally: Any, record: str) -> None:
 SEAT_BUDGET = 250_000  # inodes a live seat's scratch may hold; over it on two hourly passes running, a spell starts
 SEAT_BUDGET_CLEAR = 200_000  # under it (a walk not cut short) the spell ends
 SEAT_LARGEST = 3  # the largest entries a spell, and its note, names
+SEAT_SHARE = 3  # a count over the budget and over 1/SEAT_SHARE of the pool's inodes opens a spell at once (TD-3010)
+
+
+def pool_files(path: str | Path) -> int:
+    """The inodes the file system under `path` holds (`f_files`), 0 where `statvfs` fails or knows no count."""
+    try:
+        return max(0, int(os.statvfs(path).f_files))
+    except (OSError, ValueError, OverflowError):
+        return 0
+
+
+def over_share(count: int, pool: int) -> bool:
+    """More than a third of a known pool (§4.6 *A seat is told instead*, TD-3010); never where `pool` is 0."""
+    return pool > 0 and count * SEAT_SHARE > pool
 
 
 def _count(v: Any) -> int:
@@ -311,14 +339,16 @@ def _count(v: Any) -> int:
         return 0
 
 
-def seat_count(inodes: dict[str, int], cut: bool) -> dict[str, Any]:
+def seat_count(inodes: dict[str, int], cut: bool, pool: int = 0) -> dict[str, Any]:
     """One seat's reading for `tally.seat`: its total inodes, its `SEAT_LARGEST` largest entries directly under the
-    scratch (`{"name", "inodes"}`, largest first, then by name) and whether the walk was cut short."""
+    scratch (`{"name", "inodes"}`, largest first, then by name), whether the walk was cut short, and the inodes its
+    pool holds (`pool`, 0 where unknown; TD-3010)."""
     top = sorted(inodes.items(), key=lambda kv: (-kv[1], kv[0]))[:SEAT_LARGEST]
     return {
         "inodes": sum(inodes.values()),
         "largest": [{"name": n, "inodes": c} for n, c in top],
         "cut": bool(cut),
+        "pool": _count(pool),
     }
 
 
@@ -329,7 +359,9 @@ def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -
     `SEAT_BUDGET` adds one to the record's run of passes over, and the second running opens the spell (`since`); an
     open spell ends under `SEAT_BUDGET_CLEAR` from a walk that reached the end. A cut walk counts what it saw, a
     lower bound: over the budget it counts, and otherwise it changes nothing, so it can start a spell and never end
-    one. A reading under the budget with no spell open ends the run."""
+    one. A reading under the budget with no spell open ends the run. A count over the budget that is also over a third
+    of its reading's `pool` (`SEAT_SHARE`, TD-3010) opens the spell on this pass, marked `share` with that `pool`,
+    which the spell keeps while it is open; a spell opened by two readings never gains them."""
     out: dict[str, dict[str, Any]] = {}
     for record, got in seats.items():
         was = old.get(record) if isinstance(old.get(record), dict) else {}
@@ -342,9 +374,15 @@ def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -
         count = _count(got.get("inodes"))
         cut = bool(got.get("cut"))
         since = was.get("since") if isinstance(was.get("since"), str) else None
+        share = bool(was.get("share")) if since else False
+        pool = _count(was.get("pool")) if share else 0
         if count > SEAT_BUDGET:
             passes = _count(was.get("passes")) + 1
-            since = since or (now if passes >= 2 else None)
+            if not since:
+                if over_share(count, _count(got.get("pool"))):
+                    since, share, pool = now, True, _count(got.get("pool"))
+                elif passes >= 2:
+                    since = now
         elif since:
             if count < SEAT_BUDGET_CLEAR and not cut:
                 continue
@@ -357,6 +395,8 @@ def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -
         one: dict[str, Any] = {"passes": passes, "inodes": count, "largest": list(got.get("largest") or [])}
         if since:
             one["since"] = since
+        if share:
+            one["share"], one["pool"] = True, pool
         out[record] = one
     return out
 
@@ -375,6 +415,8 @@ def seats_over(spells: dict[str, Any]) -> list[dict[str, Any]]:
                     "largest": [x for x in one.get("largest") or [] if isinstance(x, dict)],
                 }
             )
+            if one.get("share"):
+                out[-1].update(share=True, pool=_count(one.get("pool")))
     return out
 
 
@@ -387,6 +429,12 @@ def seat_note(spell: dict[str, Any]) -> str:
     return (
         f"Your scratch holds {_count(spell.get('inodes')):,} files, over the {SEAT_BUDGET:,} a seat may keep "
         "(design §4.6 *A live seat's rebuildable copies*)."
+        + (
+            f" That is more than a third of the {_count(spell.get('pool')):,} files the shared temporary space holds,"
+            " so it is told at once."
+            if spell.get("share")
+            else ""
+        )
         + (f" The largest entries in it: {largest}." if largest else "")
         + " Move a copy you still need under $SHIFTLEAD_SCRATCH/copies/, release a finished one by renaming it to"
         " $SHIFTLEAD_SCRATCH/copies/.gone-<name> (the next hourly pass removes it), and remove what you no longer"
@@ -623,6 +671,7 @@ def sweep(
     dry: bool = False,
     deadline: float | None = None,
     stop: Callable[[], bool] | None = None,
+    size_live: bool = False,
 ) -> list[tuple[str, str]]:
     """The hourly sweep's scratch rule for directories no live record holds (§4.6 *The disk sweep*). `named` maps
     a directory to the record naming it in the snapshot and when that record ended (None: live). A directory
@@ -637,7 +686,8 @@ def sweep(
     directory it would remove counted as gone in `tally`; past `deadline` (monotonic) it stops, the tally *partial*
     (a dry run's, §4.6 *The sweep's reading*, TD-1946). `stop` is the pressure pass's rule 2 (§4.6 *The pressure
     pass*): directories go longest-ended first, its answer is read before each, and a test run's fixture repos are
-    not weighed as git work."""
+    not weighed as git work. `size_live` measures a live record's directory each pass, where `keep_alive` walks none
+    (the twin sweep's, §4.6 *A seat's copies lie on disk*)."""
     import logging
     import shutil
 
@@ -688,7 +738,11 @@ def sweep(
                 tally.list(path)
             if rid is not None:
                 if ended is None or now_s - ended < keep_hours * 3600:
-                    _measure_once(weigh, path, ended is None)
+                    if ended is None and size_live:  # a twin: no `keep_alive` walk sizes it (TD-2626)
+                        if weigh is not None:
+                            weigh.measure(path, deadline=diskbook.deadline())
+                    else:
+                        _measure_once(weigh, path, ended is None)
                     continue
             elif now_s - _newest_write(path, now_s) < UNNAMED_AFTER_S:
                 _measure_once(weigh, path, False)
@@ -741,6 +795,9 @@ PRESSURE_HOLDERS = 3
 # told when memory runs short (§4.6, TD-2127, built by TD-2136): read every `PRESSURE_EVERY` too (`sessionorc.memory`)
 MEMORY_LOW = 0.10  # two readings running under this share free make a half *turning*
 MEMORY_CLEAR = 0.20  # the first reading over this ends it
+# a host's room for the home's own starts (§4.9 *Room on a host*, TD-2512, built by TD-2886)
+SESSION_MEMORY = 512 * 1024**2  # bytes each session not yet holding its memory is counted at (the cap's own figure)
+SESSION_WARM = 120  # seconds after its `created` a live record is still counted at `SESSION_MEMORY`
 LEFT_EVERY = 600  # seconds between walks of `/proc` (§4.6 *The process reading*)
 LEFT_WALK_S = 10.0  # one walk's bound; twice this and it is cut with no holders
 LEFT_SLACK = 60  # seconds a process may start before its record's `created` and still be that run's
@@ -811,17 +868,28 @@ def _run_over(run: Path) -> bool:
         return False
 
 
-def _quiet_reading(path: Path, now: float, quiet_s: float, changed: bool = False, walk_s: float | None = None) -> str:
+def _quiet_reading(
+    path: Path,
+    now: float,
+    quiet_s: float,
+    changed: bool = False,
+    walk_s: float | None = None,
+    dirs_changed: bool = False,
+) -> str:
     """`quiet` where nothing under `path` was written for `quiet_s`, each time read by `_written_at`; `cut` where the
     walk passed its bound (`walk_s`, else `diskbook.WALK_S`); `written` otherwise, an entry that cannot be read
     included. `changed` also reads each entry's change time, which a copy or a move into the tree cannot set back
-    (§4.6 *tool temp*)."""
+    (§4.6 *tool temp*); `dirs_changed` reads only each directory's (part 4 of *A live seat's rebuildable copies*),
+    since a file's change time moves with its link count, which each `git clone` that hardlinks the same objects
+    bumps in every earlier clone (TD-2626)."""
     cut = now - quiet_s
     limit = diskbook.deadline() if walk_s is None else time.monotonic() + walk_s
 
     def at(st: os.stat_result) -> float:
         written = _written_at(st.st_mtime, now)
-        return max(written, st.st_ctime) if changed else written
+        if changed or (dirs_changed and stat.S_ISDIR(st.st_mode)):
+            return max(written, st.st_ctime)
+        return written
 
     try:
         if at(path.lstat()) > cut:
@@ -1052,14 +1120,133 @@ IN_USE = "in use"
 PROC_UNREAD = "processes unreadable"
 
 
-def _copies(seat: Path) -> Path | None:
-    """A seat's `copies/`, where it is a real directory of this uid; None for anything else."""
+def _copies(seat: Path, real_only: bool = False) -> Path | None:
+    """A seat's `copies/`: a real directory of this uid, or the host agent's link to its twin's `copies/` on disk
+    (§4.6 *A seat's copies lie on disk*, TD-2626), returned as the twin's directory; None for anything else, and for
+    the link where `real_only` (the pressure pass's rule 4, which frees only the pool)."""
     d = seat / COPIES_DIR
     try:
         st = d.lstat()
     except OSError:
         return None
+    if stat.S_ISLNK(st.st_mode):
+        return None if real_only else _linked_twin(seat, d)
     return d if stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid() else None
+
+
+def _linked_twin(seat: Path, link: Path) -> Path | None:
+    """The twin's `copies/` a seat's `copies` link names, where it is the host agent's own: an absolute target
+    `<root>/shiftlead-<uid>/<the seat's token>/copies`, no symlink on the way from `shiftlead-<uid>/` down, each part
+    a real directory of this uid, and the twin's `owner.json` the seat's own."""
+    try:
+        target = Path(os.readlink(link))
+    except OSError:
+        return None
+    if not target.is_absolute() or os.path.normpath(target) != str(target) or target.name != COPIES_DIR:
+        return None
+    twin = target.parent
+    if twin.name != seat.name or twin.parent.name != f"shiftlead-{os.getuid()}":
+        return None
+    for d in (twin.parent, twin, target):
+        try:
+            st = d.lstat()
+        except OSError:
+            return None
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+            return None
+    mine = owner(seat)
+    return target if mine and owner(twin) == mine else None
+
+
+def twin_of(scratch_path: str | Path, copies_root: str | Path) -> Path:
+    """A run's twin on disk (§4.6 *A seat's copies lie on disk*, TD-2626): `<copies_root>/shiftlead-<uid>/<token>/`,
+    the token the run's scratch directory's."""
+    return parent(copies_root) / Path(scratch_path).name
+
+
+def _own_link(seat: Path, link: Path) -> str | None:
+    """The target of a seat's `copies` where it is a link of the host agent's own shape, whatever root it names:
+    absolute, normalised, `<root>/shiftlead-<uid>/<the seat's token>/copies`; None for a directory, nothing, or any
+    other link (§4.6 *A seat's copies lie on disk*, TD-2626)."""
+    try:
+        if not stat.S_ISLNK(link.lstat().st_mode):
+            return None
+        target = os.readlink(link)
+    except OSError:
+        return None
+    t = Path(target)
+    if not t.is_absolute() or os.path.normpath(target) != target or t.name != COPIES_DIR:
+        return None
+    if t.parent.name != seat.name or t.parent.parent.name != f"shiftlead-{os.getuid()}":
+        return None
+    return target
+
+
+def link_copies(scratch_path: str | Path, copies_root: str | Path, record: str, home: str | Path) -> str | None:
+    """Give a run's scratch its `copies` link to a twin on disk (§4.6 *A seat's copies lie on disk*, TD-2626): the
+    twin `0700` with the scratch's `owner.json` and an empty `copies/`, then `$SHIFTLEAD_SCRATCH/copies` a symlink
+    to it. A real `copies/`, or a link of any shape but the host agent's own, is left as it is. The host agent's own
+    link is kept where it names this `copies_root`'s twin, which is made again where it is gone (the hourly pass
+    weighs a twin and its scratch apart, so a kept scratch can outlive its twin); one naming another root, or any
+    while `copies_root` is off, is dropped first, so new copies land by the current rule. A twin there whose
+    `owner.json` names another record or home is never used. Returns the twin's `copies/`, or None where nothing is
+    linked (no `copies_root`, or one that cannot be used): a failure never fails the run, and drops the host agent's
+    own link, so its seat can make a real `copies/` itself."""
+    seat = Path(scratch_path)
+    link = seat / COPIES_DIR
+    own = _own_link(seat, link)
+    if own is None and os.path.lexists(link):
+        return None
+    if own is not None and (not copies_root or own != str(twin_of(seat, copies_root) / COPIES_DIR)):
+        with contextlib.suppress(OSError):
+            os.unlink(link)
+        own = None
+    if not copies_root:
+        return None
+    try:
+        p = ensure_parent(copies_root)
+        twin = p / seat.name
+        try:
+            twin.mkdir(mode=0o700)
+            write_owner(twin, record, home)
+        except FileExistsError:
+            st = twin.lstat()
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+                raise ScratchError(f"{twin} is not a directory of this uid") from None
+            if owner(twin) != {"id": record, "home": str(home)}:
+                raise ScratchError(f"{twin} is another record's") from None
+        target = twin / COPIES_DIR
+        with contextlib.suppress(FileExistsError):
+            target.mkdir(mode=0o700)
+        if not stat.S_ISDIR(target.lstat().st_mode):
+            raise ScratchError(f"{target} is not a directory")
+        if own is None:
+            os.symlink(target, link)
+    except (ScratchError, OSError):
+        if own is not None:
+            with contextlib.suppress(OSError):
+                os.unlink(link)
+        return None
+    return str(target)
+
+
+def write_run_owner(scratch_path: str | Path, record: str, home: str | Path) -> None:
+    """Write whose a run's scratch is, once its id is known, and the same into its twin's `owner.json` where its
+    `copies` is the host agent's link (§4.6 *A seat's copies lie on disk*, TD-2626): the link is read before the
+    scratch's owner changes, while the twin's still equals it, so part 4 and the twin sweep go on following it."""
+    path = Path(scratch_path)
+    target = _linked_twin(path, path / COPIES_DIR)
+    write_owner(path, record, home)
+    if target is not None:
+        write_owner(target.parent, record, home)
+
+
+def twin_named(
+    named: dict[str, tuple[str, float | None]], copies_root: str | Path
+) -> dict[str, tuple[str, float | None]]:
+    """The hourly sweep's `named`, keyed by each run's twin in place of its scratch directory, so the scratch rule
+    weighs a twin by its run's record (§4.6 *A seat's copies lie on disk*)."""
+    return {str(twin_of(path, copies_root)): got for path, got in named.items()}
 
 
 def _copy_dirs(copies: Path, gone: bool) -> list[Path]:
@@ -1127,7 +1314,7 @@ def _copy_reading(
     """`take` where a copy may go; `written` where something under it was written within `quiet_s`, by modification
     and directory change times; else why it is kept: the walk cut short, a process in it, `/proc` unreadable, git
     work."""
-    reading = _quiet_reading(path, now_s, quiet_s, changed=True, walk_s=walk_s)
+    reading = _quiet_reading(path, now_s, quiet_s, walk_s=walk_s, dirs_changed=True)
     if reading == "cut":
         return WALK_CUT
     if reading != "quiet":
@@ -1322,8 +1509,8 @@ def reclaim(
                     return {"removed": removed, "skipped": skipped}
                 take(Path(e.path), BUILD_QUIET_S)
     held = held_once()
-    for seat in _seats(root, home):  # rule 4: copies, after two quiet hours
-        copies = _copies(seat)
+    for seat in _seats(root, home):  # rule 4: copies in the pool, after two quiet hours (a twin is on disk)
+        copies = _copies(seat, real_only=True)
         if copies is None:
             continue
         _finish_gone(copies, transcript_roots, log)

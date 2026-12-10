@@ -3,7 +3,7 @@
 1. **One view** of every session across hosts and repos with a trustworthy state:
    `working` / `needs-you` (waiting on a prompt, permission, or question) / `limited` (hit a
    usage or token cap, waiting on a reset) / `stalled?` / `idle` / `exited` / `closed` /
-   `unreachable`, plus last-activity age and the pending question or reset time when there is one.
+   `unreachable` / `scheduled` (created with a start time, not started yet), plus last-activity age and the pending question or reset time when there is one.
 2. **Read and drive a session in place**: full conversation in an embedded terminal, type
    prompts, answer menus in the terminal, attach files from the laptop (drag and drop, a picker,
    or a pasted screenshot) — effortless, because it is how briefs and specs reach a session.
@@ -23,9 +23,11 @@
 10. **Phone triage**: the Sessions page works on a phone over a private network or an authenticated
     tunnel (§4.5) — state, pending question, one-tap answers — so a blocked session can be
     unblocked from anywhere. The embedded terminal is a desktop feature.
-11. **Ready to close, decided by the person**: a per-repo checklist (PR merged, branch pushed,
-    tree clean, no subagents or background tasks running, ledger/attention board updated) says
-    when a session is *ready* to close; only the person closes it (**Close** kills the session,
+11. **Ready to close, decided by the person**: a checklist (agent not working, tree clean, branch
+    pushed, no subagents or background shells running, outcomes reported, mail read, no live members;
+    §4.2) says when a session is *ready* to close — a merged PR and an updated ledger/attention board
+    among its rows, and each repo picking its own rows, are *designed, not built* (TD-2740: today every
+    session reads the same fixed rows); only the person closes it (**Close** kills the session,
     reaps the worktree when nothing in it would be lost, and moves the card to `closed`;
     §4.1 *A close reaps the worktree*). An exit that fails the checklist is
     shown as `exited` with the failing items. The tool never declares work done.
@@ -41,11 +43,15 @@
     otherwise, and measures character widths by Unicode 15 with grapheme clusters (xterm.js's
     unicode-graphemes addon, the release paired with the vendored `@xterm/xterm`), so an emoji, a wide
     symbol, a ZWJ sequence or an emoji presentation selector takes the cells tmux gives it.
-13. **Local and volatile hosts**: the person's own laptop is a host too (transport `local`, no
-    ssh). A host marked `volatile: true` sleeps with the lid; its sessions show `unreachable`
-    (not `stalled?`) when the host agent stops answering, its VS Code links use the local
-    `vscode://file/<path>` form, and unattended policies refuse to start workers there unless
-    overridden.
+13. **Local and volatile hosts**: the person's own laptop is a host too, the home itself or a
+    node that dials it (§4.4a). A host marked `volatile: true` sleeps with the lid: its sessions
+    show `unreachable` (not `stalled?`) when its host agent stops answering, and that card sorts
+    with `idle` rather than as an alert (§4.5); on a container node it also means one the person
+    stops, which the supervisor leaves as it was left (§4.4a). VS Code links for the UI host's
+    own directories take the local `vscode://file/<path>` form where that host is marked
+    `local: true` (§5), whatever `volatile` says. Nothing refuses an unattended worker on a
+    volatile host: a team runs on the host the person picks for it at **+ New team**, never
+    changed after (§4.9d), so a laptop holds a team's workers only by the person's own choice.
 14. **A session is a tmux session, with or without a repo, with or without an agent.** A plain
     shell on `vpnmaster` or `host1` (proxmox) is a first-class card: it has a directory, a run
     log, a state, and Focus, just no hooks and no worktrees. A repo is optional; an adapter is

@@ -390,8 +390,21 @@ def view(
     d["host_note"] = sup.get("doing") or (hl.get("why", "") if state == "unreachable" else "")
     # A volatile host's silence is expected (a laptop asleep), so its unreachable card sorts with
     # `idle`, not among the urgent (design §4.5 *One order, no control*, TD-004).
-    if state == "unreachable" and host_volatile(d["host"]):
+    volatile = state == "unreachable" and host_volatile(d["host"])
+    if volatile:
         d["rank"] = STATE_RANK["idle"]
+    # what the home's Sessions page counts toward the host's banner row (design §4.2 *`unreachable` is a
+    # host's*, TD-2972): only another host's record carries `host_link`, and the overlay greys an ended
+    # record too, so `live` says whether it was running when the link dropped
+    d["down_host"] = None
+    if state == "unreachable" and s.get("host_link"):
+        live = s.get("last_state") not in ("exited", "closed")
+        d["down_host"] = {
+            "since": hl.get("since") or "",
+            "why": hl.get("why") or "",
+            "volatile": volatile,
+            "live": live,
+        }
     # The editor button (§4.5a, §5 *The person's own*, TD-095): the person's `open_in:`. A container
     # node's record reaches VS Code by attaching to that container (§4.4a "Reach"), from what the
     # home derived when the node dialed in; any other host's record has no link.
@@ -723,6 +736,14 @@ def view(
         else ""
     )
     d["member_hold"] = MEMBER_HOLD if resumable else ""
+    # a `limited` record's two controls (§4.5a *card: Switch profile…*, *card: Wait*, §4.3 *The limit dialog*, TD-2841):
+    # Switch profile… where the record holds its conversation id to resume, saying Resume's sentences on a member, since
+    # the session it starts is attended; Wait only where the record names its reset — with none there is nothing to
+    # wait until
+    limited = d["agent"] and s.get("state") == "limited"
+    d["switchable"] = bool(limited and s.get("adapter_id"))
+    d["switch_hold"] = MEMBER_HOLD if d["switchable"] and member else ""
+    d["wait_until"] = str(s.get("limited_reset") or "") if limited else ""
     # where the toggle is drawn (TD-964, TD-1408): Take over and Hand back share the acts line's one slot,
     # *Switch to unattended* alone is more ▾'s, and an ended record draws it nowhere (§4.5a *Focus: Take over*)
     if not d["mode_act"] or s.get("state") in ("exited", "closed"):
@@ -788,7 +809,9 @@ def view(
     # trigger and the Inbox row all draw from it, and the page derives nothing of its own.
     d["open_work"] = state == "idle" and isinstance(s.get("idle_open"), dict)
     # how long a closed card stays (§4.5 row 6, TD-266): said only where the reap's own clock is set
-    d["closed_keep"] = closed_keep() if state == "closed" and s.get("closed_at") else ""
+    # an unattended record's from the view's `forget_at` and `held` (§4.4 *What the card says*, TD-3026)
+    d["closed_keep"] = keep_words(s, now)
+    d["keep_line"] = keep_line(s, d["closed_keep"])
     # who closed it (§4.5 row 5 (b), TD-265): a session named by its name where the fleet holds it
     names = {str(o.get("id")): str(o.get("name") or "") for o in fleet or []}
     d["closer_text"] = closer_words(s, names)
@@ -1522,18 +1545,61 @@ def closed_keep() -> str:
     return f"forgotten by itself {span} after the close"
 
 
+# a hold's words, by its name in the view's `held` (§4.4 *What the card says*, TD-3026)
+HOLD_WORDS = {
+    "stage": "a stage holds it",
+    "seat": "its seat is set up",
+    "close": "a stage pass has yet to close it",
+    "unread": "its team's records cannot be read",
+    "work": "it has work left",
+    "git": "its work has not been read",
+    "worktree": "its worktree is kept",
+}
+
+
+def keep_words(s: Mapping[str, Any], now: datetime) -> str:
+    """When an ended record goes by itself, said where the card says it ended (§4.5 row 6, §4.4 *What the card
+    says*, TD-3026): an unattended record's view carries `forget_at`, and `held` while a hold keeps it; *kept while*
+    and the hold's words, with the day's bound on a closed one; else *forgotten by itself at <forget_at>*, or *in a
+    minute or two* once that has passed. A record that carries neither keeps the closed card's day (`closed_keep`),
+    said only where the reap's own clock is set; "" for an exited one, which no reconcile forgets."""
+    state = s.get("state")
+    if state not in ("exited", "closed"):
+        return ""
+    held, at = s.get("held"), _instant(s.get("forget_at"))
+    closed = _instant(s.get("closed_at")) if state == "closed" else None
+    if held:
+        words = f"kept while {HOLD_WORDS.get(str(held), str(held))}"
+        if closed is not None:
+            words += f" · forgotten by itself by {_clock((closed + CLOSED_KEEP).isoformat())} at the latest"
+        return words
+    if at is not None:
+        return "forgotten by itself " + (f"at {_clock(s['forget_at'])}" if at > now else "in a minute or two")
+    return closed_keep() if closed is not None else ""
+
+
+def keep_line(s: Mapping[str, Any], words: str) -> str:
+    """The Details banner's **i** paragraph on how long the record stays (§4.5 *The Focus screen's anatomy* item 3,
+    TD-964, TD-3026): the record's own words where its view carries them, else the closed record's day."""
+    if words and (s.get("held") or s.get("forget_at")):
+        return f"This record is {words}; until then its run log stays readable."
+    return f"A closed record is {closed_keep()}; until then its run log stays readable."
+
+
 def next_act(d: dict[str, Any]) -> str:
     """The foot's first button, by state (design §4.5 *The card's anatomy*, row 6, TD-095): what a
     person would press next. `allow` (with Deny beside it) for a hook permission; `forget` for an
     exited or a closed session, ready to close or not — there is no process left to close (TD-266);
     `close` for an idle session the checklist passes **when it is the person's own** (§4.5 *Whose session it is*,
     TD-156: an unattended team member is closed by its team, and its Close stays in *more ▾*);
-    `details` when the pane is gone; else `focus`. A `limited`
-    session's *Switch profile…* / *Wait* have no route yet, so it falls to Focus. A seat on call
-    (TD-097) → `message`: asking it is how it comes, and it is never Forget or Close session."""
+    `details` when the pane is gone; else `focus`. A `limited` session that holds its conversation id → `switch`:
+    **Switch profile…**, and **Wait** beside it where it names its reset (TD-2841); one with none falls to Focus. A seat
+    on call (TD-097) → `message`: asking it is how it comes, and it is never Forget or Close session."""
     state = d["state"]
     if state == "needs-you" and answerable(d):
         return "allow"
+    if state == "limited" and d.get("switchable"):
+        return "switch"
     if d.get("seat"):
         return "message"
     if state in ("exited", "closed"):
@@ -1668,6 +1734,32 @@ def state_counts(members: list[dict[str, Any]]) -> list[str]:
         key = "working" if m.get("pill_word") == "working" else key  # an idle record working on its own (TD-734)
         tally[key] = tally.get(key, 0) + 1
     return [f"{tally[k]} {label}" for k, label in COUNT_ORDER if tally.get(k)]
+
+
+def live_ended(members: Collection[dict[str, Any]]) -> tuple[int, int]:
+    """A team fold's two numbers (§4.5a *team card: fold*, TD-3042): how many of its records are live and how many
+    ended. A record is ended where its raw `state` is `exited` or `closed` — not the pill word `state_counts` reads —
+    and live otherwise; a seat with nobody in it is a seat on call, not a session, and counts in neither."""
+    live = ended = 0
+    for m in members:
+        if m.get("seat"):
+            continue
+        if m.get("state") in DEAD:
+            ended += 1
+        else:
+            live += 1
+    return live, ended
+
+
+def fold_label(live: int, ended: int) -> str:
+    """The fold's words after its chevron (TD-3042): *7 live · 157 ended*, a part at 0 left out, so *12 ended* on a
+    team with nothing live; a team of empty seats alone reads *0 live*. `syncTeams()` in app.js writes the same."""
+    parts = [f"{live} live"] if live else []
+    parts += [f"{ended} ended"] if ended else []
+    return " · ".join(parts) or "0 live"
+
+
+templates.env.globals["fold_label"] = fold_label  # the group header draws it (TD-3042)
 
 
 def unseen_count(members: Collection[dict[str, Any]]) -> int:

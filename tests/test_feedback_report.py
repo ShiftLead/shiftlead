@@ -260,6 +260,22 @@ def test_each_name_source_is_replaced_by_its_placeholder(text, want):
     assert fr.scrub(text, install_names()) == want
 
 
+def test_a_project_only_an_org_team_names_and_each_form_of_a_dashed_hostname_are_replaced():
+    # TD-2952: no record carries the team's project, and the hostname's first label has a `-`, so the
+    # org's project and the label's part before the `-` are each replaced by their own source alone.
+    pairs = fr.name_pairs(
+        [],
+        {"teams": [{"name": "zebras", "project": "orgonly"}]},
+        [],
+        hostname="kbox-standard-pc.corp.example.com",
+    )
+    names = fr.Names.of(pairs)
+    assert fr.scrub("orgonly shipped", names) == "<project> shipped"
+    assert fr.scrub("on kbox today", names) == "on <host> today"
+    assert fr.scrub("on kbox-standard-pc today", names) == "on <host> today"
+    assert fr.scrub("on kbox-standard-pc.corp.example.com today", names) == "on <host> today"
+
+
 def test_a_dir_ending_in_docs_leaves_docs_alone_but_its_whole_path_is_path():
     assert fr.scrub("see /srv/shiftlead/docs now", install_names()) == "see <path> now"
 
@@ -290,6 +306,26 @@ def test_a_failing_ao_is_refused():
 
     with pytest.raises(fr.Refused, match="ao org"):
         fr.gather_names([], ao, env={})
+
+
+@pytest.mark.parametrize(
+    ("code", "out", "err", "why"),
+    [
+        (2, '{"repos": []}\n', "boom\n", "boom"),  # a non-zero exit, though its stdout is JSON
+        (0, '{"error": "no such team"}\n', "", "no such team"),  # an error reply, exit 0
+        (0, "not json\n", "", "exit 0"),  # no JSON
+    ],
+)
+def test_run_ao_refuses_a_failed_listing(monkeypatch, code, out, err, why):
+    """Design §4.7 *Feedback*: a listing that failed gives no names, so the report stops (TD-2951)."""
+    monkeypatch.setattr(fr.subprocess, "run", lambda cmd, **_kw: subprocess.CompletedProcess(cmd, code, out, err))
+    with pytest.raises(fr.Refused, match=f"^ao org --json failed: {why}$"):
+        fr.run_ao(["org"])
+
+
+def test_run_ao_returns_a_good_listing(monkeypatch):
+    monkeypatch.setattr(fr.subprocess, "run", lambda cmd, **_kw: subprocess.CompletedProcess(cmd, 0, "[1]\n", ""))
+    assert fr.run_ao(["org"]) == [1]
 
 
 # ── pass 3: patterns ─────────────────────────────────────────────────────────────────────────

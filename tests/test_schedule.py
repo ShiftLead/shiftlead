@@ -281,7 +281,7 @@ async def test_set_settings_checks_a_schedules_window_and_the_read_says_when_it_
         assert (await person.call("settings"))["teams"]["g"]["starts"] == {"at": _iso(reset)}
         held = _iso(datetime.now(UTC) - timedelta(minutes=5))
         agent._host_rec["teams"] = {"g": {"schedule_next": {**RULE, "at": held, "held": True}}}
-        assert (await person.call("settings"))["teams"]["g"]["starts"] == {"at": held, "held": True}
+        assert (await person.call("settings"))["teams"]["g"]["starts"] == {"at": held, "held": "link"}
         agent._host_rec["teams"] = {"g": {"schedule_next": {"profile": "grind", "window": "5h", "at": held}}}
         assert (await person.call("settings"))["teams"]["g"]["starts"] == {"at": _iso(reset)}  # another rule's
         _reading(agent, datetime.now(UTC) - timedelta(hours=1))  # a reset passed and not yet rolled

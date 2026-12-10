@@ -150,6 +150,26 @@ def test_the_checks_verdict(monkeypatch, tmp_path):
     assert promote.read_checks(tmp_path, "f" * 40) == ("unknown", "HTTP 403: API rate limit exceeded", None, None)
 
 
+# design §6 *Promote*: the check-run conclusions that fail a reading, and those that pass, written out here
+# rather than read from `promote.FAILED`, so a conclusion dropped from the set fails this test (TD-2805)
+FAILING_CONCLUSIONS = ("failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale")
+PASSING_CONCLUSIONS = ("success", "neutral", "skipped")
+
+
+@pytest.mark.parametrize("conclusion", FAILING_CONCLUSIONS)
+def test_each_failing_conclusion_fails_the_reading(monkeypatch, tmp_path, conclusion):
+    """TD-2805: a cancelled or timed-out run, and each other failing conclusion, is never a green one."""
+    runs = [{"status": "completed", "conclusion": "success"}, {"status": "completed", "conclusion": conclusion}]
+    _fake_gh(monkeypatch, runs)
+    assert promote.read_checks(tmp_path, "f" * 40) == ("failed", "", None, None)
+
+
+@pytest.mark.parametrize("conclusion", PASSING_CONCLUSIONS)
+def test_each_passing_conclusion_reads_green(monkeypatch, tmp_path, conclusion):
+    _fake_gh(monkeypatch, [{"status": "completed", "conclusion": conclusion}])
+    assert promote.read_checks(tmp_path, "f" * 40) == ("green", "", None, None)
+
+
 def _status(state: str, context: str = "cadence/precheck") -> dict:
     return {"context": context, "state": state}
 
@@ -720,6 +740,37 @@ async def test_a_rollback_runs_in_a_worktree_and_leaves_the_checkout_alone(agent
     assert promote.last("repo")["sha"] == old
 
 
+async def test_a_rollback_is_refused_while_a_run_is_in_flight(agent, checkout):
+    """TD-2801, §6 *A rollback*: a run in flight refuses a press, `--back` and `--sha` among them — a second
+    run would remove the first's tree and overwrite its in-flight record."""
+    await park_ticks(agent)
+    _register(checkout)
+    gate = checkout.parent / "gate"  # while it exists, `run` waits: the run stays in flight
+    _rollback_block(checkout, run_extra=f"while [ -e {gate} ]; do sleep 0.05; done; ")
+    old = _git(checkout, "rev-parse", "HEAD")
+    _merge(checkout, "b")
+    async with LocalClient() as person:
+        await _promote_to_main(agent, person, checkout)
+        assert promote.last("repo")["from"] == old  # `--back` would go to `old`
+        gate.write_text("")
+        main = _merge(checkout, "c")
+        started = await person.call("promote", repo="repo")
+        assert started["sha"] == main
+        flight = dict(agent._promotes["repo"]["inflight"])
+        tree = Path(flight["tree"])
+        try:
+            for how in ({"back": True}, {"sha": old}, {"sha": old[:9]}):
+                with pytest.raises(AgentError, match="in flight.*precondition: inflight"):
+                    await person.call("promote", repo="repo", **how)
+                assert agent._promotes["repo"]["inflight"] == flight, how
+                assert tree.is_dir() and _git(tree, "rev-parse", "HEAD") == main, how
+        finally:
+            gate.unlink()
+        await _settle(agent)
+    r = agent._promotes["repo"]
+    assert r["live"] == main and r["inflight"] is None and not r.get("held")
+
+
 async def test_the_commit_is_refused_by_name(agent, checkout):
     await park_ticks(agent)
     _register(checkout)
@@ -1165,6 +1216,84 @@ def test_a_rollbacks_failed_smoke_stands_as_a_failure_beside_its_hold(checkout):
     assert f["blocks"] == new
     assert promote.held("repo")["sha"] == old  # never rolled back: the failure stands beside the hold
     assert promote.last("repo")["sha"] == old and "done" not in promote.last("repo")  # never finished
+
+
+def _no_verdict_block(checkout: Path) -> Path:
+    """The fixture's smoke block, its smoke saying *smoke could not judge: …* when `smoke_exit` says 75."""
+    code = checkout.parent / "smoke_exit"
+    said = "the host agent was stopped by hand"
+    smoke = (
+        f'c=$(cat {code}); if [ "$c" = 75 ]; then echo "smoke could not judge: {said}"; '
+        "else echo smoke says $c; fi; exit $c"
+    )
+    _smoke_block(checkout, smoke)
+    return code
+
+
+def test_a_promotes_smoke_that_cannot_judge_stands_as_a_failure_and_rolls_nothing_back(checkout):
+    """§6 *A smoke that cannot judge* (TD-2918): exit 75 is no verdict — a failure standing, *smoke could
+    not judge <sha7>: <why>* with the smoke's own opening dropped, live left at the commit, no rollback."""
+    code = _no_verdict_block(checkout)
+    frm = _git(checkout, "rev-parse", "HEAD")
+    main = _merge(checkout, "b")
+    readings = _press(checkout, main, frm=frm)
+    code.write_text(str(promote.SMOKE_NO_VERDICT))
+    readings, _ = _pass(checkout, readings)
+    readings, notes = _pass(checkout, readings)
+    f = readings["repo"]["failed"]
+    assert f["why"] == f"smoke could not judge {main[:7]}: the host agent was stopped by hand"
+    assert f["why"].count("could not judge") == 1 and f["exit"] == 75 and f["blocks"] == main
+    assert notes == [promote.fail_note("repo", f)] and readings["repo"]["inflight"] is None
+    assert readings["repo"]["live"] == main and promote.held("repo") is None  # no rollback started
+    assert not (promote.repo_dir("repo") / "smoke.json").exists()
+
+
+def test_a_promotes_smoke_exiting_1_still_rolls_back(checkout):
+    """TD-2918: only 75 is no verdict; any other nonzero exit still puts back what was live."""
+    code = _no_verdict_block(checkout)
+    frm = _git(checkout, "rev-parse", "HEAD")
+    main = _merge(checkout, "b")
+    readings = _press(checkout, main, frm=frm)
+    code.write_text("1")
+    readings, _ = _pass(checkout, readings)
+    readings, notes = _pass(checkout, readings)
+    f = readings["repo"]["inflight"]
+    assert notes == [] and readings["repo"]["failed"] is None
+    assert (f["kind"], f["by"], f["sha"], f["from"]) == ("rollback", "smoke", frm, main)
+    assert f["why"] == f"smoke failed on {main[:7]}: smoke says 1"
+
+
+def test_a_rollbacks_smoke_that_cannot_judge_stands_beside_its_hold(checkout):
+    """TD-2918: a rollback's smoke exiting 75 stands as the same failure beside its hold."""
+    code = _no_verdict_block(checkout)
+    old = _git(checkout, "rev-parse", "HEAD")
+    new = _merge(checkout, "b")
+    (checkout.parent / "live").write_text(new + "\n")
+    readings = _press(checkout, old, "rollback", new)
+    code.write_text("75")
+    readings, _ = _pass(checkout, readings)
+    readings, notes = _pass(checkout, readings)
+    f = readings["repo"]["failed"]
+    assert f["why"] == f"smoke could not judge {old[:7]}: the host agent was stopped by hand" and f["exit"] == 75
+    assert notes == [promote.fail_note("repo", f)] and readings["repo"]["inflight"] is None
+    assert readings["repo"]["live"] == old and promote.held("repo")["sha"] == old
+
+
+def test_a_silent_smoke_that_cannot_judge_says_its_exit_code(tmp_path, monkeypatch):
+    """TD-2918: a smoke exiting 75 with nothing said reads *smoke could not judge <sha7>: it exited 75*,
+    and never starts a rollback, even with a `from` and a run to start it."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    intent = _smoke_intent(
+        tmp_path, phase="smoke", smoke="exit 75", smoke_pid=None, smoke_at=datetime.now(UTC).isoformat()
+    )
+    intent["from"] = "b" * 40
+    Path(intent["log"]).write_text(f"the run says hello\n{promote.SMOKE_MARK}\n")
+    res = {"sha": intent["sha"], "exit": 75, "at": intent["smoke_at"], "last": []}
+    promote._write(promote.repo_dir("repo") / "smoke.json", res)
+    r = {"inflight": intent, "root": str(tmp_path), "main": intent["sha"]}
+    failed, note = promote._judge_smoke("repo", r, intent, datetime.now(UTC), "true")
+    assert note is None and failed["why"] == f"smoke could not judge {'a' * 7}: it exited 75"
+    assert promote.inflight("repo") is None and failed["blocks"] == intent["sha"]
 
 
 def _smoke_intent(tmp_path: Path, **kw) -> dict:

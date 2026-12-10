@@ -102,7 +102,7 @@ def rows(agent, monkeypatch):
     """The login rows the move reads, as the test sets them: first limited, second and third usable."""
     held = {lk: _row(f"acct-{i}", ["opus"]) for i, lk in enumerate(ORDER, 1)}
     held["hookstub:first"]["state"] = "limited"
-    monkeypatch.setattr(agent, "rpc_tools", AsyncMock(return_value={"tools": []}))
+    monkeypatch.setattr(agent, "_tools_fresh", AsyncMock(return_value={"tools": []}))
     monkeypatch.setattr(agent, "rpc_gate", AsyncMock(return_value={"accounts": {}}))
     monkeypatch.setattr(teamstore, "login_rows", lambda *a, **kw: held)
     monkeypatch.setattr(adapters, "handoff_of", lambda ad, path: HANDOFF)

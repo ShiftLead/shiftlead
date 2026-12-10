@@ -100,6 +100,12 @@ def identity_alarms_file() -> Path:
     return home() / "identity_alarms.json"
 
 
+def pane_cgroups_file() -> Path:
+    """Each pane cgroup directory's verdict, `{"<dir>": {"ends": bool}}` (design §4.1 *What a session started ends
+    with its pane*, TD-2932): whether what the pane left is ended once it is gone."""
+    return home() / "pane-cgroups.json"
+
+
 def hook_errors_file() -> Path:
     """What `shiftlead-hook` could not import (design §4.1 *The hook keeps its traceback*, TD-720 slice 3):
     appended by `shiftlead.hook_entry`, which finds the same file without this module, its last 256 KB kept."""

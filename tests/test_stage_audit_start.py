@@ -59,10 +59,10 @@ def test_a_run_starts_in_the_auditor_role_on_the_audits_model_its_lane_its_lease
 
 def test_the_outcomes_are_an_audits_and_it_fixes_nothing(world):
     p = made(world, "Tests audit", base="c" * 40).launch.prompt
-    for o in ("- `findings-filed`:", "- `nothing-found`:", "- `other`:"):
+    for o in ("- `findings-filed --filing <n>`:", "- `nothing-found`:", "- `other`:"):
         assert o in p
     assert "`work-pushed`" not in p and "`ship`" not in p
-    assert "fix nothing" in p and "every 6 hours" in p and "c" * 12 in p
+    assert "fix nothing" in p and "every 20 merged-pull-requests" in p and "c" * 12 in p
     assert "ao msg --kind ask --team core" in p
 
 
@@ -81,3 +81,71 @@ def test_an_audit_is_told_once_which_of_the_persons_and_the_repos_rules_wins(wor
     """§4.9c *The person's own rules under a flow* (TD-2220)."""
     person = with_person(monkeypatch, world[2])
     assert_told_which_wins(made(world).launch.prompt, person)
+
+
+def test_a_batched_audit_groups_by_cause_and_ends_with_its_filing_pull_request(world):
+    """§4.9c *Findings that share a cause share an entry* (TD-3038): `design-wise` batches by cause, at most 5."""
+    p = made(world, base="c" * 40).launch.prompt
+    assert "group the findings by cause, at most 5 an entry" in p and "- `findings-filed --filing <n>`:" in p
+    assert "file each problem you find as an entry of its own (its id" not in p
+    doc = wise()
+    del doc["audits"][0]["batch"]
+    plain = made(world, doc=doc, base="c" * 40).launch.prompt
+    assert "file each problem you find as an entry of its own (its id" in plain and "--filing" not in plain
+
+
+def test_told_under_coverage_names_the_figures_the_result_and_waive():
+    tool = {"name": "pytest", "paths": ["src/**"], "run": "make cov", "format": "cobertura"}
+    audit = {"name": "Tests", "every": "1 days", "batch": {"by": "cause", "max": 5}}
+    audit["coverage"] = {"tools": [tool], "waive-max": 3}
+    measured = {
+        "figures": {"changed": 50.0, "whole": 80.0},
+        "uncovered_lines": 4,
+        "result": "/home/x/.shiftlead/audits/core/tests/coverage.json",
+        "below": [{"where": "coverage", "figure": "changed", "got": 50.0, "goal": 70.0}],
+    }
+    text = stage_audit_start.told(audit, team="core", base="b" * 40, read_from="a" * 40, measured=measured)
+    assert "changed lines 50.0%" in text and "whole 80.0%" in text
+    assert "/home/x/.shiftlead/audits/core/tests/coverage.json" in text
+    assert "--waive <file>" in text and "at most 3 lines" in text and "refused with `--waive`" in text
+    assert "coverage goal" in text
+    assert "--waive" not in stage_audit_start.told({**audit, "coverage": None}, team="core", base="b" * 40)
+
+
+def fixing(batch: bool = False) -> dict:
+    doc = wise()
+    doc["audits"][0]["fixes"] = {"paths": ["docs/**"], "to": "Fact-check"}
+    if not batch:
+        del doc["audits"][0]["batch"]
+    return doc
+
+
+def test_an_audit_with_fixes_is_told_its_runs_fix_branch_and_paths_and_fix_pr(world):
+    p = made(world, doc=fixing(), base="c" * 40, started_at="2026-12-09T10:00:00Z").launch.prompt
+    assert "fix nothing" not in p
+    assert "change nothing but the wording `fixes:` allows, on that branch alone" in p
+    assert "`audit-fix/core/docs-audit/20261209T100000Z`" in p and "`docs/**`" in p and "Fact-check" in p
+    assert "- `findings-filed [--fix-pr <n>]`:" in p and "no pull request is open from your fix branch" in p
+    assert "a pull request open from your fix branch is closed" in p
+
+
+def test_a_batched_audit_with_fixes_is_told_both_pull_requests_and_that_wording_alone_needs_no_entry(world):
+    """TD-3038 and TD-3039 together: under `batch:` a wording-only run ends with its fix pull request alone."""
+    p = made(world, doc=fixing(batch=True), base="c" * 40, started_at="2026-12-09T10:00:00Z").launch.prompt
+    assert "group the findings by cause, at most 5 an entry, and change nothing but the wording" in p
+    assert "- `findings-filed [--filing <n>] [--fix-pr <n>]`:" in p
+    assert "names its fix pull request alone, with no entry and no filing pull request" in p
+
+
+def test_an_audit_without_fixes_is_told_no_branch_whatever_its_start(world):
+    p = made(world, base="c" * 40, started_at="2026-12-09T10:00:00Z").launch.prompt
+    assert "fix nothing" in p and "audit-fix/" not in p and "--fix-pr" not in p
+
+
+def test_the_audit_template_and_the_docs_brief_say_what_fixes_allows():
+    from shiftlead import stage_audit_start as s
+
+    template = s.AUDIT_TEMPLATE.read_text(encoding="utf-8")
+    assert "fix nothing" not in template and "`fixes:`" in template
+    docs = (flow3.STANDARD_DIR / "docs.md").read_text(encoding="utf-8")
+    assert "`fixes:`" in docs and "never in that pull request" in docs

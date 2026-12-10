@@ -106,27 +106,43 @@ def _share(free: int, total: int) -> float:
     return max(0.0, min(1.0, free / total)) if total > 0 else 0.0
 
 
-def read_halves(proc: str | Path | None = None, cgroup: str | Path | None = None) -> dict[str, float] | None:
-    """Each half's share free, 0 to 1 (§4.6 *Told when memory runs short*): `ram` from `MemAvailable / MemTotal`, and
-    `swap` from `SwapFree / SwapTotal` where the host has swap. Under a cgroup limit below `MemTotal` the limit is the
-    total, the available bytes the lower of `MemAvailable` and the limit less `memory.current` plus `inactive_file`,
-    and `swap` is left out. None where `/proc/meminfo` cannot be read: no reading."""
-    p, cg = Path(proc or PROC), Path(cgroup or CGROUP)
+def _read(proc: Path, cgroup: Path) -> tuple[tuple[int, int], tuple[int, int] | None] | None:
+    """The `ram` half's available and total bytes and, where the host has swap and no cgroup limit, the `swap` half's
+    free and total; None where `/proc/meminfo` cannot be read."""
     try:
-        info = _kib_lines(p / "meminfo")
+        info = _kib_lines(proc / "meminfo")
     except OSError:
         return None
     total, avail = info.get("MemTotal"), info.get("MemAvailable")
     if not total or avail is None:
         return None
-    limit = _limit(p, cg, total)
+    limit = _limit(proc, cgroup, total)
     if limit is not None:
         cap, current, inactive = limit
-        return {"ram": _share(min(avail, max(0, cap - current + inactive)), cap)}
-    out = {"ram": _share(avail, total)}
+        return (min(avail, max(0, cap - current + inactive)), cap), None
     swap_total, swap_free = info.get("SwapTotal"), info.get("SwapFree")
-    if swap_total and swap_free is not None:
-        out["swap"] = _share(swap_free, swap_total)
+    return (avail, total), ((swap_free, swap_total) if swap_total and swap_free is not None else None)
+
+
+def read_bytes(proc: str | Path | None = None, cgroup: str | Path | None = None) -> tuple[int, int] | None:
+    """The `ram` half's available and total bytes, read as `read_halves` reads its share (the cgroup rule the same),
+    for a host's room (§4.9 *Room on a host*, TD-2512); None where `/proc/meminfo` cannot be read."""
+    got = _read(Path(proc or PROC), Path(cgroup or CGROUP))
+    return got[0] if got is not None else None
+
+
+def read_halves(proc: str | Path | None = None, cgroup: str | Path | None = None) -> dict[str, float] | None:
+    """Each half's share free, 0 to 1 (§4.6 *Told when memory runs short*): `ram` from `MemAvailable / MemTotal`, and
+    `swap` from `SwapFree / SwapTotal` where the host has swap. Under a cgroup limit below `MemTotal` the limit is the
+    total, the available bytes the lower of `MemAvailable` and the limit less `memory.current` plus `inactive_file`,
+    and `swap` is left out. None where `/proc/meminfo` cannot be read: no reading."""
+    got = _read(Path(proc or PROC), Path(cgroup or CGROUP))
+    if got is None:
+        return None
+    (avail, total), swap = got
+    out = {"ram": _share(avail, total)}
+    if swap is not None:
+        out["swap"] = _share(swap[0], swap[1])
     return out
 
 

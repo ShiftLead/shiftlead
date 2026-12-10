@@ -131,16 +131,40 @@ async def test_a_pass_writes_the_reading_and_disk_answers_by_host(agent):
         assert agent.host in await stranger.call("disk")
 
 
+class Meeting:
+    """Where nodes asked at once meet: each waits until all `n` are asked, or `bound` seconds pass (TD-2637)."""
+
+    def __init__(self, n: int, bound: float = 5.0) -> None:
+        self.n, self.bound, self.asked, self.all_asked = n, bound, 0, asyncio.Event()
+
+    async def wait(self) -> bool:
+        """Count this node asked, then wait for the rest: whether every node was asked before this one answered."""
+        self.asked += 1
+        if self.asked >= self.n:
+            self.all_asked.set()
+        try:
+            await asyncio.wait_for(self.all_asked.wait(), self.bound)
+        except TimeoutError:
+            return False
+        return True
+
+
 class Node:
-    """A node's link end for `disk`: its reading after `delay` seconds, or its refusal."""
+    """A node's link end for `disk`: its reading after `delay` seconds, or its refusal.
+
+    With a `meet`, it answers an `act` (the `disk` ask) only once every node of the meeting is asked (or its bound
+    passes), and keeps in `met` whether they all were: asked one after the other, the first answers alone, `met` False.
+    """
 
     closed_why = None
 
-    def __init__(self, host: str, delay: float = 0.0, refuse: str = "") -> None:
-        self.host, self.delay, self.refuse, self.sent = host, delay, refuse, []
+    def __init__(self, host: str, delay: float = 0.0, refuse: str = "", meet: Meeting | None = None) -> None:
+        self.host, self.delay, self.refuse, self.sent, self.meet, self.met = host, delay, refuse, [], meet, None
 
     async def request(self, method, timeout=None, **params):
         self.sent.append((method, timeout, params))
+        if self.meet is not None and method == "act":  # its `disk` ask; its room is asked beside it, unmet
+            self.met = await self.meet.wait()
         await asyncio.sleep(self.delay)
         if self.refuse:
             raise link.LinkError(self.refuse)
@@ -154,13 +178,13 @@ class Node:
 async def test_the_home_asks_every_node_at_once_and_one_hosts_failure_is_its_entry(agent, monkeypatch):
     await park_ticks(agent)
     monkeypatch.setattr(hosts, "nodes", lambda: {"laptop": {}, "desk": {}, "attic": {}})
-    laptop, desk = Node("laptop", delay=0.4), Node("desk", delay=0.4)
+    meeting = Meeting(2)  # each answers only once both are asked: in turn, the first answers alone (TD-2637)
+    laptop, desk = Node("laptop", meet=meeting), Node("desk", meet=meeting)
     agent._link_muxes.update(laptop=laptop, desk=desk)  # attic has no link: unreachable
     agent.links["attic"] = {"up": False, "since": "t", "why": "stopped"}
     async with LocalClient() as person:
-        t0 = time.monotonic()
         got = await person.call("disk")
-        assert time.monotonic() - t0 < 0.8  # at once, never in turn
+    assert laptop.met and desk.met  # at once, never in turn
     assert set(got) == {agent.host, "laptop", "desk", "attic"}
     assert got["laptop"]["host"] == "laptop" and "kinds" in got["desk"]
     assert "unreachable" in got["attic"]["error"]

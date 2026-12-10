@@ -55,7 +55,7 @@ class World:
         self.ended: list[str] = []
 
     def reach(self) -> stage_job_make.JobReach:
-        def start(record, _came):
+        def start(record, _came, freed=False):
             self.started.append(record["id"])
             return f"s-{len(self.started)}"
 

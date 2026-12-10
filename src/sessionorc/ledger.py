@@ -31,7 +31,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import cadence, mail, paths, yamltext
+from sessionorc import cadence, gitinfo, mail, paths, yamltext
 from sessionorc import ledgerboard as lb
 from sessionorc.models import owner_word
 
@@ -735,7 +735,7 @@ def archive_path(rel: str) -> str:
 def _git(root: Path | str, *args: str, timeout: float = 10.0) -> str | None:
     try:
         cp = subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, errors="replace", timeout=timeout
+            [*gitinfo.GIT, "-C", str(root), *args], capture_output=True, text=True, errors="replace", timeout=timeout
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -825,7 +825,7 @@ def git_io(root: Path | str, ref: str, under: str = "", timeout: float = 10.0, r
                 ]
             try:
                 cp = subprocess.run(
-                    ["git", "-C", str(root), "cat-file", "--batch"], capture_output=True, timeout=timeout,
+                    [*gitinfo.GIT, "-C", str(root), "cat-file", "--batch"], capture_output=True, timeout=timeout,
                     input="".join(blobs[p] + "\n" for p in want).encode(), check=False,
                 )  # fmt: skip
                 data = cp.stdout if cp.returncode == 0 else b""
@@ -966,7 +966,7 @@ def _batch(root: Path | str, blobs: Mapping[str, str], timeout: float) -> dict[s
     want = sorted(blobs)
     try:
         cp = subprocess.run(
-            ["git", "-C", str(root), "cat-file", "--batch"], capture_output=True, timeout=timeout,
+            [*gitinfo.GIT, "-C", str(root), "cat-file", "--batch"], capture_output=True, timeout=timeout,
             input="".join(blobs[p] + "\n" for p in want).encode(), check=False,
         )  # fmt: skip
         data = cp.stdout if cp.returncode == 0 else b""
@@ -1342,7 +1342,7 @@ def _parse_log(out: str, skip: set[str]) -> dict[str, Change]:
 def _log(root: Path | str, timeout: float, *args: str) -> str | None:
     try:
         cp = subprocess.run(
-            ["git", "log", "--first-parent", "--diff-merges=first-parent", "--reverse", "--no-renames", *args],
+            [*gitinfo.GIT, "log", "--first-parent", "--diff-merges=first-parent", "--reverse", "--no-renames", *args],
             capture_output=True, text=True, errors="replace", timeout=timeout, cwd=str(root),
         )  # fmt: skip
     except (OSError, subprocess.TimeoutExpired):
@@ -1444,7 +1444,7 @@ def _origin_times(root: Path | str, cmp: Compare, timeout: float = 10.0) -> dict
         return {}
     try:
         cp = subprocess.run(
-            ["git", "log", "--first-parent", "--diff-merges=first-parent", "--no-renames", "--format=%x00%ct",
+            [*gitinfo.GIT, "log", "--first-parent", "--diff-merges=first-parent", "--no-renames", "--format=%x00%ct",
              "--name-only", f"{cmp.base}..{cmp.ref}", "--", *cmp.paths],
             capture_output=True, text=True, errors="replace", timeout=timeout, cwd=str(root),
         )  # fmt: skip

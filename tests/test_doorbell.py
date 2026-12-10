@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import FAST_TICK, wait_for
 
-from sessionorc import mail
+from sessionorc import adapters, mail
 from sessionorc.client import LocalClient
 from shiftlead import cli
 
@@ -56,7 +56,7 @@ async def test_an_idle_worker_is_rung_with_a_count_and_nothing_its_sender_wrote(
     """The step's first test: mail to a hook-idle worker submits the fixed line, and a crafted
     `about` and body never reach the pane. One ring per idle stretch, and only for mail no wake
     has covered: more mail in the same stretch waits for the next, and a stretch with nothing new
-    rings nothing. Each ring is a charged mail wake recorded `via: doorbell`."""
+    rings nothing once the worker has read it. Each ring is a charged mail wake recorded `via: doorbell`."""
     async with LocalClient() as c:
         w = await _worker(agent, c, tmp_path, "w")
         lead = await _lead(c, tmp_path, w)
@@ -77,7 +77,9 @@ async def test_an_idle_worker_is_rung_with_a_count_and_nothing_its_sender_wrote(
             await _idle(agent, w)
             line_2 = "SUBMITTED " + mail.unread_line(2)
             assert await wait_for(lambda: _has(agent, w, line_2), timeout=6)
-            # a new stretch with nothing new since the last ring: nothing
+            # the worker reads; a new stretch with nothing unread: nothing
+            async with LocalClient(caller=w) as me:
+                await me.call("inbox", unread=True)
             await agent.rpc_hook(w, state="working")
             await _idle(agent, w)
             await _ticks()
@@ -86,7 +88,16 @@ async def test_an_idle_worker_is_rung_with_a_count_and_nothing_its_sender_wrote(
 
 
 async def _has(agent, sid: str, line: str) -> bool:
-    return line in await _submitted(agent, sid)
+    """`line` is in the pane and the ring that typed it is over (TD-2916): the stub prints `SUBMITTED` once the
+    Enter lands, but the ring commits its wake and moves `mail_decided` only after `_type` returns, so a test that
+    reads the record on the line alone can read it one ring early."""
+    return line in await _submitted(agent, sid) and sid not in agent._ringing
+
+
+async def _composer_reads(agent, sid: str, text: str) -> bool:
+    """The pane's composer shows `text`: words typed into the pane are painted by its child a moment later."""
+    tail = await asyncio.to_thread(agent.tmux.capture_tail, sid, 8, raw=True)
+    return adapters.get(agent.sessions[sid].adapter).composer(tail) == text
 
 
 async def test_the_doorbell_rings_only_where_it_may(agent, composerstubs, tmp_path, monkeypatch):
@@ -106,6 +117,7 @@ async def test_the_doorbell_rings_only_where_it_may(agent, composerstubs, tmp_pa
 
             # someone's half-typed words in the composer: it waits
             await asyncio.to_thread(agent.tmux.send_literal, w, "half typed")
+            assert await wait_for(lambda: _composer_reads(agent, w, "half typed"), timeout=5)
             await _idle(agent, w)
             await _ticks()
             assert await _submitted(agent, w) == [] and (await c.call("get", id=w))["wakes"] == []
@@ -184,8 +196,8 @@ async def test_a_ring_that_will_not_submit_is_tried_once_more_then_recorded(
     agent, composerstubs, tmp_path, monkeypatch, capsys
 ):
     """A pane that swallows every Enter: the first ring sticks, the retry finds the line still in
-    the composer and types nothing more, and the failure is written to the record — once, charged
-    once."""
+    the composer and types nothing more, and the failure is written to the record — once, and
+    charged nothing, since a ring counts once it is typed (§4.10, TD-2592)."""
     monkeypatch.setattr("sessionorc.agent_common.SUBMIT_SECONDS", 0.3)
     async with LocalClient() as c:
         w = await _worker(agent, c, tmp_path, "w", adapter="composer2")
@@ -203,7 +215,7 @@ async def test_a_ring_that_will_not_submit_is_tried_once_more_then_recorded(
             assert await _submitted(agent, w) == []
             tail = await agent.rpc_tail(w, 5)
             assert sum(t.count("unread messages") for t in tail) == 1, "the line was typed more than once"
-            assert len((await c.call("get", id=w))["wakes"]) == 1
+            assert (await c.call("get", id=w))["wakes"] == []
             # where the sender reads it: its members in `ao status -v`
             capsys.readouterr()
             assert await asyncio.to_thread(cli.main, ["status", "-v"]) == 0
@@ -217,7 +229,7 @@ async def _answer_ring(agent, w: str, k: int, n: int, *, read: bool = False) -> 
 
     async def rung() -> bool:
         got = await _submitted(agent, w)
-        return len(got) >= k and got[k - 1] == "SUBMITTED " + mail.unread_line(n)
+        return len(got) >= k and got[k - 1] == "SUBMITTED " + mail.unread_line(n) and w not in agent._ringing
 
     assert await wait_for(rung, timeout=6), f"ring {k} never came"
     await agent.rpc_hook(w, state="working", prompt=True)  # the ring's UserPromptSubmit
@@ -225,6 +237,12 @@ async def _answer_ring(agent, w: str, k: int, n: int, *, read: bool = False) -> 
         async with LocalClient(caller=w) as me:
             await me.call("inbox", unread=True)
     await _idle(agent, w)
+
+
+async def _next_second() -> None:
+    """Into the next whole second: a read is stamped in whole seconds and a ring in the read's own second counts
+    as answered by it (§4.10, TD-2592), so a ring meant to come after a read waits for the clock."""
+    await asyncio.sleep(1.02 - datetime.now(UTC).microsecond / 1e6)
 
 
 async def test_a_ring_answered_with_nothing_read_is_rung_again_in_the_next_stretch(agent, composerstubs, tmp_path):
@@ -242,7 +260,7 @@ async def test_a_ring_answered_with_nothing_read_is_rung_again_in_the_next_stret
             await _answer_ring(agent, w, 1, 1)  # the read failed: nothing read
 
             async def again() -> bool:
-                return await _submitted(agent, w) == [LINE_1, LINE_1]
+                return await _submitted(agent, w) == [LINE_1, LINE_1] and w not in agent._ringing
 
             assert await wait_for(again, timeout=6), "a ring answered with nothing read was never rung again"
             rec = await c.call("get", id=w)
@@ -251,14 +269,15 @@ async def test_a_ring_answered_with_nothing_read_is_rung_again_in_the_next_stret
                 (True, 1, "doorbell"),
                 (True, 0, "doorbell"),
             ]
-            assert agent._unread_rings[w] == 1
+            assert len(mail.doorbell_run(agent.sessions[w])) == 2  # read from the record (TD-2592)
             await agent.rpc_hook(w, state="working", prompt=True)
             async with LocalClient(caller=w) as me:
                 await me.call("inbox", unread=True)
             await _idle(agent, w)
             await _ticks()
             assert await _submitted(agent, w) == [LINE_1, LINE_1], "a read ends it"
-            assert w not in agent._unread_rings and (await c.call("get", id=w))["mail_decided"] == decided
+            assert mail.doorbell_run(agent.sessions[w]) == []
+            assert (await c.call("get", id=w))["mail_decided"] == decided
 
 
 async def test_three_rings_answered_with_nothing_read_hold_the_bell_until_a_read(
@@ -267,7 +286,8 @@ async def test_three_rings_answered_with_nothing_read_hold_the_bell_until_a_read
     """TD-343's seat was rung by each fresh entry and answered every ring by re-saying it was
     holding, some thirty turns. After `DOORBELL_HELD` rings in a row each answered by a turn that
     left its unread count no lower, the record carries `doorbell_held` and the bell is silent for
-    it whatever lands; `ao inbox` marking an entry read lifts it (design §4.10, TD-347)."""
+    it whatever lands; `ao inbox` marking an entry read lifts it (design §4.10, TD-347). The run is
+    read from the record: the doorbell wakes later than its last read (TD-2592)."""
     async with LocalClient() as c:
         w = await _worker(agent, c, tmp_path, "w")
         lead = await _lead(c, tmp_path, w)
@@ -277,7 +297,8 @@ async def test_three_rings_answered_with_nothing_read_hold_the_bell_until_a_read
             await ld.call("msg", to=w, text="mail 1")
             await _answer_ring(agent, w, 1, 1)
             await _answer_ring(agent, w, 2, 1, read=True)
-            assert agent._unread_rings.get(w) is None and agent.sessions[w].doorbell_held is None
+            assert mail.doorbell_run(agent.sessions[w]) == [] and agent.sessions[w].doorbell_held is None
+            await _next_second()  # a ring in the read's own second would count as answered by it
             # three rings in a row with nothing read: one entry, rung again after each turn (TD-1488)
             await ld.call("msg", to=w, text="mail 2")
             for k in (3, 4, 5):
@@ -326,8 +347,88 @@ async def test_a_persons_send_lifts_a_held_doorbell(agent, composerstubs, tmp_pa
 
         assert await wait_for(held, timeout=6), "three unread rings never held the bell"
         await c.call("send", id=w, text="read your mail")
-        assert agent.sessions[w].doorbell_held is None and w not in agent._unread_rings
-        # an id reused by a restart starts with no run of the old one's (review of PR #1163)
-        agent._unread_rings[w], agent._rang[w] = 2, {"count": 1, "turned": True}
-        agent._scrub(w)
-        assert w not in agent._unread_rings and w not in agent._rang
+        assert agent.sessions[w].doorbell_held is None and mail.doorbell_run(agent.sessions[w]) == []
+
+
+def _pause(s) -> None:
+    """The usage gate's mark, as its tick writes one (`agent_tick`), its pause line already sent: the gate's own pass
+    leaves it standing, types nothing and moves no `rev` until `RESUME_MIN` has passed."""
+    at = datetime.now(UTC).isoformat()
+    s.gated = {"profile": s.profile, "label": "5h", "pct": 95, "line": 90, "since": at, "next": None, "sent_at": at}
+
+
+def _while_the_ring_reads(agent, monkeypatch, sid: str, change) -> list[int]:
+    """Run `change` on the record inside the ring's own read of the composer (TD-2630): the ring's pane read, made
+    while a ring of `sid` is under way, with the tick's own look already passed. A field set there moves no `rev`,
+    so only the ring's second look after the read can see it. Returns the count of reads it changed."""
+    capture, seen = agent.tmux.capture_tail, []
+
+    def read(name: str, lines: int = 8, raw: bool = False, **kw):
+        tail = capture(name, lines, raw, **kw)
+        if name == sid and raw and name in agent._ringing:
+            change(agent.sessions[sid])
+            seen.append(1)
+        return tail
+
+    monkeypatch.setattr(agent.tmux, "capture_tail", read)
+    return seen
+
+
+async def test_a_ring_types_nothing_once_the_usage_gate_paused_it_during_the_read(
+    agent, composerstubs, tmp_path, monkeypatch
+):
+    """TD-2630: the usage gate's pause lands while a first ring reads the composer. It moves no `rev`, and the
+    weigh does not read `gated`, so the ring's second look (`_bell_blocked` after the read) is what keeps the line
+    out of the pane (§4.10: mail never pushes a session past a usage pause)."""
+    async with LocalClient() as c:
+        w = await _worker(agent, c, tmp_path, "w")
+        lead = await _lead(c, tmp_path, w)
+        seen = _while_the_ring_reads(agent, monkeypatch, w, _pause)
+        await _idle(agent, w)
+        rev = agent.sessions[w].rev
+        async with LocalClient(caller=lead) as ld:
+            await ld.call("msg", to=w, text="one")
+            assert await wait_for(lambda: bool(seen), timeout=6), "no ring read the composer"
+            await _ticks()
+            assert agent.sessions[w].rev == rev, "the pause moved rev: the test no longer reaches the second look"
+            assert await _submitted(agent, w) == [] and (await c.call("get", id=w))["wakes"] == []
+
+
+async def test_a_retry_types_nothing_once_the_usage_gate_paused_it_during_the_read(
+    agent, composerstubs, tmp_path, monkeypatch
+):
+    """TD-2630: a first ring whose paste tmux refused leaves the composer empty and is tried again. The retry decides
+    no wake before its read, and the usage gate pauses it while it reads the composer: the second look keeps the
+    line out. A person's takeover in that read is caught by the weigh too (`mail_wakes`), and a stop time moves `rev`
+    on its own tick, so the pause is the change only the second look sees. Lifted, the same retry rings."""
+    async with LocalClient() as c:
+        w = await _worker(agent, c, tmp_path, "w")
+        lead = await _lead(c, tmp_path, w)
+        paste, refused = agent.tmux.paste, []
+
+        def refuse_once(sid: str, text: str) -> None:
+            if sid == w and "unread" in text and not refused:
+                refused.append(text)
+                raise RuntimeError("tmux refused the paste")
+            paste(sid, text)
+
+        monkeypatch.setattr(agent.tmux, "paste", refuse_once)
+        paused = {"on": False}
+
+        def at_the_retry(s) -> None:
+            if refused and not paused["on"]:
+                _pause(s)
+                paused["on"] = True
+
+        _while_the_ring_reads(agent, monkeypatch, w, at_the_retry)
+        await _idle(agent, w)
+        rev = agent.sessions[w].rev
+        async with LocalClient(caller=lead) as ld:
+            await ld.call("msg", to=w, text="one")
+            assert await wait_for(lambda: paused["on"], timeout=6), "the retry never read the composer"
+            await _ticks()
+            assert agent.sessions[w].rev == rev, "the pause moved rev: the test no longer reaches the second look"
+            assert await _submitted(agent, w) == [] and (await c.call("get", id=w))["wakes"] == []
+            # the pause lifted, the same stretch's retry rings: the test's ring was a real one
+            agent.sessions[w].gated = None
+            assert await wait_for(lambda: _has(agent, w, LINE_1), timeout=6), "the retry never rang"

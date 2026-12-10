@@ -17,10 +17,11 @@ import os
 import signal
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sessionorc import agent_common, notify
+from sessionorc import agent_common, notify, roomwait
+from sessionorc import killed as killed_mod
 from sessionorc import push as push_mod
 from sessionorc import queue as queue_mod
 from sessionorc import settings as settings_mod
@@ -208,6 +209,15 @@ class NotifyMixin:
             k = f"memory_low:{key}"
             line = notify.memory_low_line(spell)
             rows[k] = _Row(str(spell["since"]), line, k, f"{k}|memory_low", snooze_is_seen=True)
+        # *waiting for room* for a host (§4.9 *What waits is said*, TD-2887): one row a spell once its `since` is
+        # `ROOM_WAIT` old, begun at its `since`, so told once per spell; it ends when the wait lapses or is settled
+        now = datetime.now(UTC)
+        for host, wait in roomwait.standing(self._host_rec.get("room_waits"), now).items():
+            if not wait.get("since") or not roomwait.due(wait, now):
+                continue
+            k = f"room_wait:{host}"
+            line = notify.room_wait_line(host, wait)
+            rows[k] = _Row(str(wait["since"]), line, k, f"{k}|room_wait", snooze_is_seen=True)
         # *processes left behind* for a host (§4.6 *Told what finished sessions left running*, TD-2137), likewise
         for key, spell in (self._host_rec.get("left_behind") or {}).items():
             if not isinstance(spell, dict) or not spell.get("since"):
@@ -215,6 +225,14 @@ class NotifyMixin:
             k = f"left_behind:{key}"
             line = notify.left_behind_line(spell)
             rows[k] = _Row(str(spell["since"]), line, k, f"{k}|left_behind", snooze_is_seen=True)
+        # *sessions killed* (§4.2 *A session the machine ended*, §4.10 *What is told*, TD-2820): one row an incident
+        # once it is told and while it is shown, begun at its `told`, so it is told once; the row has no Snooze, so
+        # its snooze key is one the store never holds
+        for inc in killed_mod.standing(self._killed, datetime.now(UTC)):
+            if not inc.get("told"):
+                continue
+            k = str(inc["key"])
+            rows[k] = _Row(str(inc["told"]), notify.killed_line(inc), k, f"{k}|killed")
         return rows
 
     def _notify_snoozed(self, row: _Row, now: datetime) -> bool:

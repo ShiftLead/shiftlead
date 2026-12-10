@@ -329,7 +329,9 @@ class Records:
 
 
 def _director_params(tmp_path):
-    return {"name": "director", "dir": str(tmp_path / "director"), "seat": {"trigger": "prompt"}, "held": True}
+    # its preferences as the tests' machine reads them, with no layer set (`prefs.own_spec`)
+    seat = {"trigger": "prompt", "prefs": {"own": None}}
+    return {"name": "director", "dir": str(tmp_path / "director"), "seat": seat, "held": True}
 
 
 def test_the_director_record_is_written_once_where_the_org_has_a_director(world, monkeypatch):
@@ -488,7 +490,7 @@ async def test_the_home_marks_the_old_record_superseded_and_moves_its_mail(agent
     assert got == {"old": old.id, "new": f"{new.id}@node"}
     assert old.superseded_by == f"{new.id}@node"
     assert [e.id for e in new.inbox] == ["m-1"] and old.inbox == []
-    assert new.supersedes[-1]["id"] == old.id
+    assert new.supersedes[-1]["id"] == f"{old.id}@{agent.host}"  # its host always (§4.10 *A carry*, TD-2686)
     with pytest.raises(RpcError, match="superseded already"):
         await agent.rpc_seat_moved(old=old.id, new=f"{new.id}@node")
 

@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from importlib import resources
 
 import pytest
+from conftest import park_ticks
 
 from sessionorc import paths
 from sessionorc.client import AgentError, LocalClient
@@ -66,6 +67,10 @@ async def test_the_prune_keeps_a_live_names_round_log_and_drops_an_old_one(agent
         m = await _mk(person, tmp_path)
         async with LocalClient(caller=m) as mc:
             await mc.call("log", id=m, text="kept")
+    # the test owns the files from here (TD-2086): the fixture's first tick starts a detached sweep whose reading can
+    # predate the create, and before TD-2092 its late pass removed the log aged below; parking drains that pass and
+    # starts no other, so only the call below prunes
+    await park_ticks(agent)
     old = time.time() - 90 * 86400
     kept, gone = paths.rounds_log(m), paths.rounds_log("ao-elsewhere-gone")
     gone.write_text("2026-06-01T00:00Z long ago\n")
@@ -82,6 +87,7 @@ async def test_a_session_created_after_the_sweeps_reading_keeps_its_old_round_lo
     reading: set[str] = set()  # the sweep's reading, taken before the create
     async with LocalClient() as person:
         m = await _mk(person, tmp_path)
+    await park_ticks(agent)  # only the call below prunes (TD-2086)
     log = paths.rounds_log(m)
     log.write_text("2026-06-01T00:00Z an earlier run of this name\n")
     old = time.time() - 90 * 86400

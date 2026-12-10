@@ -370,6 +370,22 @@ def test_read_only_cards_mark_what_the_file_leaves_to_its_default(tmp_path):
     assert prof["default"] and pby["adapter"]["default"] and not pby["account"]["default"]
 
 
+@pytest.mark.unit
+def test_host_card_identity_shows_the_mode_the_host_agent_runs_in(monkeypatch):
+    """TD-2652: with `identity` unset the card draws `mode_of`'s default (`observe`), never `enforce`."""
+    from sessionorc import hosts, identity
+
+    monkeypatch.setattr(identity, "DEFAULT_MODE", "observe")  # conftest patches it to `off` for the suite
+    local = hosts.Host(name="kmaster", vscode_host="kmaster")
+    by = {r["key"]: r for r in setmod.host_card({}, local, "kmaster", {})["rows"]}
+    assert by["identity"]["value"] == identity.mode_of(local.identity) == "observe"
+    assert by["identity"]["default"]
+    for mode in identity.MODES:
+        set_ = hosts.Host(name="kmaster", vscode_host="kmaster", identity=mode)
+        row = {r["key"]: r for r in setmod.host_card({"identity": mode}, set_, "kmaster", {})["rows"]}["identity"]
+        assert row["value"] == identity.mode_of(mode) == mode and not row["default"]
+
+
 def _git(root: pathlib.Path, *args: str) -> str:
     env = {"PATH": os.environ["PATH"], "HOME": str(root), "GIT_CONFIG_NOSYSTEM": "1"}
     who = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
@@ -554,6 +570,17 @@ def test_the_page_draws_every_section_and_the_tab(client, subprocess_agent):
     # the tab is on every page, last after Inbox
     org = client.get("/").text
     assert org.index('id="personinbox"') < org.index('id="settingstab"')
+
+
+def test_the_teams_card_says_it_holds_the_flow_pick_and_points_at_the_team_page(client, subprocess_agent):
+    """TD-2551: the Teams section's *i* text gives the card only what §4.5a's row keeps (the flow pick,
+    Save, the link); the schedule, stop time, reserve priority, *when work appears* and balance moved to
+    the team page's *When it runs* (TD-2059) and are named there, not promised here."""
+    page = client.get("/settings").text
+    sec = page[page.index('id="sec-teams"') : page.index('id="sec-repos"')]
+    assert "Which flow each team follows" in sec and "is on its team page" in sec
+    for gone in ("its stop time", "an extra reserve on top of the profile", "its balance: the lines", "06:00, +8h"):
+        assert gone not in sec
 
 
 @pytest.fixture
@@ -1244,7 +1271,9 @@ def test_a_switched_home_leaves_its_accounts_usage_cards_to_the_tools_page(
     client, subprocess_agent, grind_profile, monkeypatch
 ):
     """§4.2b *The gauge* (TD-1975): an account the Tools page draws on a switched home keeps its reserve there, so the
-    Usage card leaves it; before the switch (the agent's `tools` read not switched) the card is drawn as before."""
+    Usage card leaves it; before the switch (the agent's `tools` read not switched) the card is drawn as before. With
+    no account seen only on a node, Usage is not drawn at all, nor *trust a reading for* (§4.5 screen 16 *What
+    moves*, TD-2903)."""
     from shiftlead.ui import settings_page as setmod
 
     page = client.get("/settings").text
@@ -1254,7 +1283,7 @@ def test_a_switched_home_leaves_its_accounts_usage_cards_to_the_tools_page(
     monkeypatch.setattr(setmod, "tools_accounts", lambda r: seen.append(r) or {"claude-code:paul"})
     page = client.get("/settings").text
     assert 'data-section="usage" data-account="claude-code:paul"' not in page
-    assert "keep their reserves beside their gauges" in page
+    assert 'id="sec-usage"' not in page and 'id="setmaxage"' not in page and 'id="sec-prices"' in page
     assert real(seen[0]) is None  # the agent's own read: not switched
 
 

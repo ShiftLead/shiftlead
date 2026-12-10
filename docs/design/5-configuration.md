@@ -3,7 +3,7 @@
 - Hosts: `~/.shiftlead/hosts.yml` on every host — the UI host's copy lists the hosts; each host
   agent's copy carries its own `local` entry and, on a node, `home:` (§4.4a). The `local` entry's
   fields: `name`, `vscode_host`, `local: true|false` (`vscode://file` links, for a UI on the machine
-  you sit at), `volatile: true|false`, `repos_registry` path (unset: the home's own roster, `repos.txt` under the home, into which agent-cadence's `~/.config/agent-cadence/repos.txt` is imported when it exists — *Repos*, below; TD-584), `runs_keep_days`, the disk sweep's `runs_keep_mb`, `scratch_root`, `seat_root` (§4.6 *Temporary space is a pool of its own*, TD-2080; unset by default), `scratch_keep_hours`,
+  you sit at), `volatile: true|false`, `repos_registry` path (unset: the home's own roster, `repos.txt` under the home, into which agent-cadence's `~/.config/agent-cadence/repos.txt` is imported when it exists — *Repos*, below; TD-584), `runs_keep_days`, the disk sweep's `runs_keep_mb`, `scratch_root`, `seat_root` (§4.6 *Temporary space is a pool of its own*, TD-2080; unset by default), `copies_root` (§4.6 *A seat's copies lie on disk*, TD-2626; `/var/tmp` by default, `''` off), `scratch_keep_hours`,
   `worktree_keep_days` (also the age the disk sweep's *branches* rule reads, TD-2104) and `cache_keep_days` (§4.6 *A session's scratch*, *The disk sweep*, TD-1921; each
   shown read-only on the Settings page's Hosts card as `runs_keep_days` is, `settings_page.host_card`), `identity` (§4.8a)
   and `person` (§4.4a); the top-level keys are `home:`, `nodes:` and `link:` (§4.4a). There are
@@ -19,24 +19,59 @@
   under the node banner — *hosts.yml changed: name kmaster → box — restart pending* — naming each
   value that moved, the agent's (from its `host` and `identity` answers) against the file's.
   A node's `link:`
-  key is the node→home link of §4.4a (built for a container node; a machine node is not yet in use, TD-057). **`home:`** names the host whose agent holds the org's graph
+  key is the node→home link of §4.4a (built for a container node; a machine node's code is built, its ssh link has not run live and none is in use, §7 phase 2). **`home:`** names the host whose agent holds the org's graph
   and mail; an agent whose file names no `home:`, or names itself, is the home. On Paul's machines
   it is `home: kmaster`.
 - **The settings a person moves** (the ADR [settings
   audit](../decisions/2026-09-25-settings-audit.md)): **`settings.yml`**, beside `hosts.yml` in the shiftlead home **of the home** — home-
-  owned, one file for the org — read by the home's agent on every tick (`sessionorc.settings`),
-  written **only by its `set_settings` RPC**, a person's own (save the host agent's two migrations: its one-time td-max write of `max: off` and `scale.migrated`, §4.9 *On by default*, and its move of a per-profile `usage_gate:` key to its account, §6 *A reserve is the account's*, TD-1581), refused to a session as `inbox_pause`
-  is; `ao gate`, `ao schedule`, `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all
-  write through it. Nobody edits it by hand while the agent runs, though a hand edit is read on the
-  next tick; it carries no comments, and a write rewrites it whole. **The line it draws**: a
-  *definition* — what a team, a repo, a host or a profile *is* — stays in its own file above and
-  below this bullet; a *setting* is a value the person turns without redefining anything, and every
-  such value lives here, under six keys:
+  owned, one file for the org — read by the home's agent on every tick (`sessionorc.settings`). Every call
+  below rewrites it whole, comments dropped; the switch-over window's marker step and its undo do not (each says
+  what it keeps). Its writers, and the keys each writes:
+  - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
+    `settle`, `unattended_keep` (TD-3025), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
+    `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
+    settings under `teams.<team>` (`schedule`, `until`, `reserve`, `balance`, and before the cut-over `on_work`,
+    `flow`, `size` and `max`). `ao gate`, `ao schedule`,
+    `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it.
+  - **`set_reach`**, through `ao connect` (§4.7): `reach`, which `set_settings` refuses.
+  - **The team page's and the Built-in seats page's own calls** (`team_new`, `team_set`, `team_delete`,
+    `team_switch`, `builtins_new`, `builtins_set`, `builtins_delete` and `repo_builtins`, §4.9d): the rest of
+    `teams.<team>` after the cut-over, `builtins` and `repos.<repo>.builtins`.
+  - **The Flows page's Save** (`flow_save`, §4.9c *A switch or a rename re-keys the records*): a renamed stage's
+    key in `teams.<team>.at_once`, for each switched team on that flow.
+  - **The switch-over window's move** (§4.9e): the switched `teams`, `builtins.default` and `cut_over`, once,
+    and it drops `sweep.profile`. Its `cut_over` marker step keeps the file's other lines as written, comments
+    with them.
+  - **`ao switch-over undo`** (§4.9e *Going back*): every key, by copying the backup's `settings.yml` back over the
+    home's as the person had it, comments and all (removing the home's where the backup held none), then
+    stripping the `cut_over` line.
+  - **The host agent's two migrations**: its one-time td-max write of `max: off` under `teams` and of
+    `scale.migrated` (§4.9 *On by default*), and its move of a per-profile `usage_gate:` key to its account
+    (§6 *A reserve is the account's*, TD-1581).
+  - **`login_account`**, and a `tools` read whose pass joins a login, when an account's last login joins another
+    account (§4.2b *A login changes account*): the account it left's `usage_gate` reserve, moved to the account
+    joined, kept or dropped.
+  - **The person's hand**: `permissions`, `scale.live`, `scale.suites`, and `director`'s fields but `level` and
+    `groom` (`work`, `watch`, `delegate`, `merge_paths`, `review`, `digest_at`; designed, not built: TD-1934 to TD-1938,
+    and today the reader keeps `level` and `groom` alone and drops the rest), which no call writes; and
+    `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
+    person to every route (`ao connect cloudflare` is not built, TD-656). A hand
+    edit of any key is read on the next tick, each key as written: a plain `on:` or `off:` is the key `on` or `off`,
+    never YAML 1.1's boolean, so the switches below read as they are typed (TD-2739); and a call's write keeps a hand edit that parses, reading the file
+    before it rewrites it; a file a hand left unparseable reads as empty to `set_settings` and `set_reach`, so
+    their next write replaces it and the hand's keys are lost. A key a call writes, `reach` aside, is changed
+    through that call while the agent runs, so the two never cross.
+
+  A node holds a replica the home sends it (*Nodes*, below), never a writer of its own. **The line it
+  draws**: a *definition* — what a team, a repo, a host or a profile *is* — stays in its own file above
+  and below this bullet; a *setting* is a value the person turns without redefining anything, and every
+  such value lives here:
 
 ```yaml
 usage_gate:                                   # §6 *Usage gate* — per account (its usage key, §4.2a; TD-1581), per window label as the adapter names it
   "claude-code:paul": {"5h": 30, week: {per_day: 10}}   # every profile on the account reads it: line 70% on the session window; 100 − 10 × days left on the weekly
   "claude-code:grind-api": {day: "$5", week: "$20"}     # a metered account's reserve is an amount (§4.2a): the window's 100; "2M tok" without prices
+unattended_keep: 30                           # TD-3025 (the Settings page's field, TD-3026); §4.4 *An ended unattended record goes by how it ended* (TD-2868): minutes an unattended session that ended badly is kept, 5 to 1440, 30 when absent; a clean end is forgotten at once; set_settings and the Settings page's **keep ended sessions**
 settle: {design-first: 5m}                    # §4.4 *A new entry settles before it is pickable* (TD-707): per Kind, how long a new ledger entry waits, holdable, before a lane may take it; a Kind not listed 0; a repo's .shiftlead.yml settle: wins key by key; set_settings and the Settings page's field
 spend:                                        # §4.4 *Spend per seat* (TD-818): what a turn with no cost of its own is weighed at; read by the seat pass, set by set_settings and the Settings page
   weights: {as_of: "2026-10-17",              # the date the defaults were taken from the API's list prices; shown beside them
@@ -54,7 +89,7 @@ teams:                                        # per team, by the name org.yml or
   ao-grind:
     schedule: {start: reset, profile: grind, window: week}   # §6 *Schedule* (TD-133)
     until: "2026-09-26T06:00:00-06:00"        # §6 *Team stop time*: every member and seat stops here
-    reserve: 10                               # §6 *Usage gate*: added to grind's reserve for this team's sessions
+    reserve: 10                               # §6 *Usage gate*: added to grind's reserve for this team's own sessions, never a built-in seat's or a job's (§4.9d; designed, not built, TD-2624)
     on_work: start                            # §6 rule 8: start | ask | off, when a wound-down team's lanes, or a finished member's lane, gain work; start when absent
     flow: build-review                        # §4.9c: which of the team's flows it runs now; absent, the first
     balance: {prs: 10, oldest: 2d, review: true}   # §6 *Balance*: over any of these the team's members take no new claim; absent, no rule
@@ -64,7 +99,7 @@ permissions:                                  # TD-636, §4.9b *The director sea
   grinder: {allow: ["Bash(pdm run test:*)", "Bash(gh pr view:*)"], deny: ["Bash(rm -rf:*)"]}
 scale: {live: {kmaster: 30}}                 # TD-1529, §4.9 *The bounds*: per host, the most live sessions of every kind on it, past which no td-max extra starts and an idle extra seat is closed for a start that needs the room; absent, the machine's (half its memory at ~0.5 GB a session, capped at twice its cores); `scale.migrated: <date>`, home-owned, stamped by the one-time write of `max: off` for the teams defined before td-max, so it never runs twice; `scale.suites: {<host>: <n>}` (TD-2511, §6 *Suites at once*): per host, the most full test suites at a time, 1 or more; absent, the smaller of half the sessions' unit's memory limit over 3 GB and its cores over 4, never below one
 sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: on, ao team start gives every team it starts a sweeper seat, one filled per repo, due once its board's Swept: stamp is `every` old (read each tick); profile from the next start, absent the role's precedence; a team's own sweeper seat wins
-director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off. TD-1910, §4.9b *The director works for the person*: work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct; merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest
+director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (saved, printed by `ao prefs` and drawn by the Director card; nothing acts on it until TD-663 builds the groom pass). TD-1910, §4.9b *The director works for the person* (designed, not built: TD-1934 to TD-1938; today the reader drops every key below): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct; merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest
 repos:                                        # per registered checkout, by its directory name
   shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent
 person:                                       # the person's own — nothing here reaches a policy
@@ -94,8 +129,9 @@ reach:                                        # §4.5b *The setting*: the person
   `spend.weights` holds the API's list prices of 2026-10-17 as its default, a key per model family Claude Code reports, its current generation, and a longer key per older generation still served — the values above, the design's own, `as_of` the date they were taken (a newer price is the person's settings change, never a build-time correction), `cache_write` at twice `input` (the one-hour write a Claude Code session makes, §4.2a) and Haiku's `cache_read` at a tenth of its input; Haiku's dearer rate past a 100k prompt is not modelled, so its figure there reads low; the person's own values replace them whole per key, and a key with a kind missing weighs that kind at its `input`, the safe side, as `prices:` does (§4.2a). The figure is *API-equivalent* (§4.4 *Spend per seat*), and a weight changed applies from then on: a written row is not re-weighed.
   `usage_gate:` is keyed by **account**, the usage key `<adapter>:<account>` the reading is kept under (§4.2a, §6 *A reserve is the account's*, TD-1581), never by profile. A metered account's reserve is an amount per window (§6 *Usage gate*) — `"claude-code:grind-api": {day: "$5", week: "$20"}` or `{day: "2M tok"}` — read against the account's spend (§4.2a), where a subscription account's is a percent; the unit says which, and one that does not fit the account's billing is refused, naming it. An account absent under `usage_gate:` has no line on any window; a team absent under `teams:` has
   no schedule, no stop time and no priority, and starts the team, or the member, when work appears (`on_work: start`); a repo absent under `repos:` promotes by hand, is pulled (§6 *Pull*: `pull: false` is the opt-out), and has its mechanical sync PRs merged at the home (§6 *Sync*: `sync: {auto: false}` is the opt-out).
-  **A team after the cut-over** (§4.9d, TD-1153; written by no code until its builds, read by none until the
-  cut-over): `teams.<team>` is then the whole of a team, and gains `repo` (a registered checkout's name),
+  **A team after the cut-over** (§4.9d, TD-1153): written by the switch-over window's move and the team page's own
+  calls (below), and read by the stage pass, the team page and `ao team`, `teams.<team>` is the whole of a switched
+  team, and gains `repo` (a registered checkout's name),
   `host`, `logins` (logins as `<tool>:<name>` in the order they are tried, §4.2b), `at_once` (the most sessions per stage,
   by stage key; absent, 1), `most` (the most stage and audit sessions for the team; absent, no team limit)
   and `label` (what the person reads in place of the name);
@@ -111,12 +147,13 @@ reach:                                        # §4.5b *The setting*: the person
   on the model and a login of the built-in set its repo uses. Whether a team is
   started is not here: it is a mark on the home's `host` record, with when and by whom it was stopped, a
   flow switch under way (§4.9d *When it runs*), and, for a team on a node, `node_cannot_run: {model, logins, flow,
-  at}`, the node's word that no login of the list offers a model, left unread while the list, the flow or the flow's
-  ask for that model differs from what it names, and read again once they are put back (§4.9d *A team on a node*);
+  at}`, the node's word that no login of the list offers a model, drawn by the page and read by no launch, removed by
+  a launch the node takes on that model, left unread while the list, the flow or the flow's ask for that model
+  differs from what it names, and read again once they are put back (§4.9d *A team on a node*, TD-2582);
   beside the teams, under `builtins`, each set's `node_cannot_run: {<seat>: {<node>: {model, logins, at}}}`, a node's
-  word that no login of the set's list offers that seat's model, left unread while the list or the seat's model
-  differs from what it names, and read again once they are put back (§4.9d *Where a seat's session launches*,
-  TD-2275). All but the running settings are written by the team page's own calls
+  word that no login of the set's list offers that seat's model, drawn by the page and read by no launch, removed by
+  a launch the node takes on that model, left unread while the list or the seat's model differs from what it names,
+  and read again once they are put back (§4.9d *Where a seat's session launches*, TD-2275, TD-2582). All but the running settings are written by the team page's own calls
   (`team_new`, `team_delete`, `team_switch`, `team_set`), never by `set_settings`.
   **Nodes** (§4.4a *Settings, replicated*): the home sends the whole file to every node whose link
   is up after each write, and to a node on its `hello`; the node writes its replica and its gate
@@ -128,7 +165,7 @@ reach:                                        # §4.5b *The setting*: the person
   Settings page too, once built — says *migrate: ui.yml is no longer read*. The UI reads
   `person:` through that read, at most every five seconds, before it serves a request, and keeps the
   last answer when a read fails. What `person.open_in` takes is what `ui.yml` took, the editor button of the card and of the
-  Focus Session card, *edit yml*, the Settings page's **Open file**, the Focus pane's file link and the Session
+  Focus Session card, the Commands page's *edit yml* (designed, not built: §4.5 screen 5), the Settings page's **Open file**, the Focus pane's file link and the Session
   card's recent files (§4.6 *A path in the pane is a link*: the same template with the file's path, served to the page as `editor.file`):
   - **`vscode`** — the default, and what a missing file means:
     `vscode://vscode-remote/ssh-remote+{remote}{path}?windowId=_blank` and, where the UI runs on
@@ -153,7 +190,7 @@ reach:                                        # §4.5b *The setting*: the person
   A template takes `{path}` (percent-encoded), `{line}` and `{remote}`, the host's `vscode_host`
   — `{line}` is the file form's (the printed line, else `1`; TD-524), and **a folder form drops it with the one
   `:` before it**, so `zed://ssh/{remote}{path}:{line}` opens the directory as `zed://ssh/host/dir` from the
-  editor button, *edit yml* and Settings' **Open file** (TD-528: filling `1` would hand the handler a
+  editor button, *edit yml* (not built) and Settings' **Open file** (TD-528: filling `1` would hand the handler a
   *file*, and refusing the template would take the button from the one person who wrote a file link);
   the Settings page's note under *url* names the three —
   from `hosts.yml` — an ssh alias in the person's own `~/.ssh/config`, whatever editor reads it;
@@ -199,6 +236,7 @@ roles:                                # §4.8 presets; every key optional, built
             review: {reader: techlead}}   # §4.9b *The reader*: its PRs wait for the techlead; `held:` defaults to every PR
   hunter: {brief: docs/briefs/hunter.md, icon: search}   # icon: §4.8, one name from the fixed set
   manager: {brief: docs/briefs/manager.md, grants: [control]}
+  techlead: {primer: docs/briefs/techlead-context.md}   # §4.9d: the built-in tech lead's first read (TD-2522's build)
   plain: {prompts: [{label: review PR, text: "Review the PR I name next as the cadence says, then report."},
                     {label: sweep, text: /stranded-work},
                     {label: waiting on me, text: "What is waiting on me across this repo's board and my inbox?"}]}   # prompts: §4.8, the chips beside Send (TD-161)
@@ -225,14 +263,15 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
 ```
 
   **Read by nothing yet** (TD-149): `unattended:` (once the New session switch's precondition; the Role pick that replaced it does not check it, §4.5
-  screen 3; the window and wrap-up are `settings.yml`'s and the tick's today), `ready_when:` (§4.2's
+  screen 3; its `window` and `wrapup_minutes` set nothing: the run window is not built, §6 and §7, and a stop time is a
+  team's `settings.yml` `teams.<team>.until` or a session's `ao until`, §6 *Team stop time*), `ready_when:` (§4.2's
   checks, which are fixed today and not chosen per repo) and the names of `commands:` other than
   `test` and `lint` (the Commands page, §4.5 screen 5, phase 4) are accepted and checked, so a file
   written ahead of its feature does not break `ao new`, and nothing acts on them until that feature
   is built. **Not keys**: `adapter:` and
   `worktrees:` are refused, the error naming where each is decided — the adapter per session and per
-  profile, and a session's worktree always `<repo>/.claude/worktrees/<name>` (the host agent never
-  reads this file, so it could not move it). **`anchor:`** is retired (§4.9b *No anchor seat*): `anchor: false` is read and passed over, any other value refused as retired, since no seat runs in a main checkout (§9 invariant 2).
+  profile, and a session's worktree always `<repo>/.claude/worktrees/<name>` (the host agent creates it
+  there, and no key of this file moves it). **`anchor:`** is retired (§4.9b *No anchor seat*): `anchor: false` is read and passed over, any other value refused as retired, since no seat runs in a main checkout (§9 invariant 2).
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
@@ -248,7 +287,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   afterwards, never by its exit code; `check` prints one full commit on stdout and exits 0, or
   exits non-zero with the reason on stderr (*not deployed*, *no cluster*), which the row shows as
   *live: unknown — <reason>*. **`smoke`** (TD-804) is run once `check` reads the new commit, in the
-  tree `run` was started in, and judged by its exit code. 0 means what is live works. A failure puts
+  tree `run` was started in, and judged by its exit code. 0 means what is live works, and 75 that the smoke cannot judge it (a failure standing, nothing
+  rolled back; TD-2513, TD-2918). Any other failure puts
   back what was live before, never after a rollback (§6 *The smoke*): this repo's loads the pages
   and reads `ao`, and samscrape's would hit the deployed service. A block without one concludes on
   `check` alone. `auto` lives in `settings.yml` (`repos.<repo>.promote.auto`, the Settings page's switch) and is `false` when absent: the row offers a press. A repo with no
@@ -257,7 +297,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   `git show origin/main:.shiftlead.yml`, never the checkout's file, TD-2314 — `smoke:` from the
   run's tree when a run starts, §6 *The smoke* — the agent
   resolves no role and no brief), because a policy that acts needs its declaration where the policy
-  runs; the seams below are read there for the same reason, and the rest of the file is the clients'.
+  runs; the seams below and `held:` are read there for the same reason, and the rest of the file through `repoconfig`
+  alone, by the clients and by the `shiftlead.home_calls` code the host agent runs (*Who reads them*, below).
   `ledger:` travels on the record as well, because it is a session's.
 
   **The seams** ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), *Decision* 2–6, superseding [ADR 2026-10-12](../decisions/2026-10-12-ledgerboard-dev-cadence-shiftlead.md)'s *What ShiftLead requires of a repo, and what it only uses*; TD-584, TD-1009).
@@ -420,11 +461,23 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   them, and the clients (`shiftlead.doctor`, the Repo page) compare them with each adapter's own
   vintages — its `cadence_hook_line` and `cadence_hook_lines_past` (a tuple, `()` where an adapter has none), so
   core names no tool — which the host agent never imports. **Who reads them**: the host
-  agent, at the home, reads `ledger:`, `board:`, `worktree_setup:` and `settle:` and the three
-  requirements as it reads `promote:` — for the repo facts (§4.4: the seam state and the lacks the
-  Repo page and `ao doctor` draw), the gate run (§6 rule 10 runs at the home), the write-back (§4.4:
-  the board's path) and a worktree's creation — and the clients (`repoconfig.py`) read every key for
-  the briefs and `ao board edit`; `commands:` and the rest of the file are the clients' alone.
+  agent, at the home, reads `ledger:`, `board:`, `worktree_setup:`, `settle:` and `held:` and the three
+  requirements as it reads `promote:` (`sessionorc`'s own readers, each its key alone) — for the repo facts (§4.4: the
+  seam state and the lacks the Repo page and `ao doctor` draw), the gate run (§6 rule 10 runs at the home), the
+  write-back (§4.4: the board's path), a worktree's creation, the repo's held key (`sessionorc.held.repo_key`, §4.4
+  *A held PR nobody asked is marked, never ordered*) and the Sync policy's held paths (`sessionorc.sync.held_globs`,
+  §4.9c *What is the repo's*). The `shiftlead` code the host agent runs in its own process
+  through the `shiftlead.home_calls` entry points loads the whole file through `repoconfig`: the stage pass on a
+  switched home (`sessionorc.agent_stage` and the tick, §4.9c *The home acts only where no session will*), which
+  resolves the roles and their supplements that compose a stage's, an audit's and a built-in seat's launch; switched
+  or not, the Flows page's calls (`flows`, `flow_save`: each registered checkout's flows, and the teams that run a
+  flow, §4.9c *The Flows page*); and, on a switched home, the team calls `team_new`, `team_switch`,
+  `team_switch_preview` (the team page's flow pick, through `flow_save.listing`) and `team_show` of a switched team
+  (§4.9d *Controls and verbs*), each for the flows of the checkouts. Before the switch-over `team_new` and
+  `team_switch` are refused before they read, and `team_show` of a team not switched answers without reading;
+  `team_delete` reads neither file on any home (it reads the state branch alone). `org.yml` (below) has readers of
+  its own among these calls. The clients (`repoconfig.py`) read every key for the briefs and `ao board edit`; `commands:`
+  and the rest of the file are read only through `repoconfig`, by the clients and that `shiftlead.home_calls` code.
 
   **How the readers find agent-cadence** (*Decision* 3, TD-1014). While the copy stands, each reader
   reads its path in the checkout (`scripts/check_cadence.py`, `docs/cadence.md`, the lock). Under
@@ -468,7 +521,15 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   left at the home has a history*).
   The org file: `~/.shiftlead/org.yml` on the UI host — projects, teams, and an org-wide `roles:`
   roster that sits between the package's built-ins and a repo's own, each preset checked key by key
-  exactly as a repo's `roles:` is. Read by the clients on every use, never by the host agent (after the cut-over the host agent reads its `director:` and `projects:` alone, and `director:` holds `model` and `logins` in place of `profile`, §4.9d *How each one runs*, §4.9e):
+  exactly as a repo's `roles:` is. Read by the clients on every use, and by the `shiftlead.home_calls` code the host
+  agent runs (*Who reads them*, above), which loads it whole: the stage pass for the teams and the `roles:` overlay
+  its launches resolve; the Flows page's calls, for the teams that run a flow; switched or not, `builtins_show`
+  (`ao builtins show` and the Built-in seats page, §4.9d), for whether the org has a director; and, on a switched
+  home, `team_show` of a switched team, for the director too, and `team_switch` and `team_switch_preview` of a team
+  on a node, for where its repo is checked out there (`team_show.node_checkout`). `team_new` reads no `org.yml`. `sessionorc`'s own code
+  never reads it: the director's fill reads the director's record, which after the cut-over the stage pass writes from
+  the file's `director:` and `projects:` (§4.9b), and `director:` holds `model` and `logins` in
+  place of `profile` (§4.9d *How each one runs*, §4.9e):
 
 ```yaml
 projects:                                    # §4.9: headings on repos (TD-722); a repo in at most one, a repo in none its own heading
@@ -482,17 +543,23 @@ teams:
       - {role: grinder, count: 2, name: grinder-ao, lane: free-pick}
 roles:
   grinder: {profile: grind}
-director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The director seat*: the org's one seat of no team, trigger `prompt` (with `asks` and `groom`, TD-657); absent, none. `brief`: a file that replaces the package's director.md, a relative path read beside this file (~/.shiftlead/briefs/director.md under the default home, TD-2025); absent, the package's. After the cut-over `profile:` gives way to `model:` and an ordered `logins:` (§4.9e *The launch on a login*, TD-2068)
+director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The director seat*: the org's one seat of no team, trigger `prompt` (with `asks` and `groom`, TD-657; `groom` designed, not built: TD-663); absent, none. `brief`: a file that replaces the package's director.md, a relative path read beside this file (~/.shiftlead/briefs/director.md under the default home, TD-2025); absent, the package's. After the cut-over `profile:` gives way to `model:` and an ordered `logins:` (§4.9e *The launch on a login*, TD-2068)
 ```
 
 A repo without the file gets defaults: `adapter: claude-code`, worktrees under
-`.claude/worktrees`, `ready_when: [tree_clean, branch_pushed, no_subagents]`, no commands, no
-unattended mode, the three built-in presets with the package's brief templates, and
-the ledger by the default rule (§4.4 *Either layout*). The `unattended:` block is where every time-shaped
-setting lives (window, stop times); the usage gate's reserves are the
-person's and live in `settings.yml`. A `roles:` preset never carries a schedule, and a
-grant never carries one either. A directory session (no repo) reduces to `ready_when:
-[no_subagents]`.
+`.claude/worktrees`, `ready_when: [tree_clean, branch_pushed, no_subagents]` (read by nothing yet, like the key
+itself: §4.2's checklist is one fixed list for every session), no commands, no
+unattended mode, the built-in presets (§4.8's table of presets, `PRESETS` in `repoconfig.py`) with the package's brief templates, and
+the ledger by the default rule (§4.4 *Either layout*). No window or stop time is read from `.shiftlead.yml`: a
+team's stop time is `settings.yml`'s `teams.<team>.until` (or `ao team until`), a session's is `ao until`, kept on
+its own record outside both files (§6 *Team stop time*), and the schedule and the usage gate's reserves are the
+person's, in `settings.yml`. The run window is not built (§6, §7), and the `unattended:` block, time keys and all, is
+accepted and read by nothing (*Read by nothing yet*, above). The repo file's durations are its own: a
+team seat's `trigger: {every: 6h}` (§4.9b) and a role's `review:` bound (§4.9b *The reader*, default 2h); the one
+that overrides a `settings.yml` key is `settle:`, which wins over `settings.yml`'s key by key (above). A `roles:` preset never carries a schedule, and a
+grant never carries one either. A directory session (no repo) is to reduce to `ready_when:
+[no_subagents]` — *designed, not built* (TD-2740): today it reads §4.2's fixed rows, the git rows left out
+for want of a checkout.
 
 - **Test knobs, not settings**: `SHIFTLEAD_TICK` — the host agent's tick in seconds (default 2),
   read once at its start — exists for the test suite, which runs agents on a faster clock; nothing a

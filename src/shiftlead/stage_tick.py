@@ -7,9 +7,15 @@ whose snapshot has arrived, every node's checkouts of the repo, the repo's pull 
 itself (the ledger at origin's default branch, the protected files, each team's flow and its check, the person) and
 takes `stage_pass.repo_pass`. What one repo's passes keep between them (`Kept`) is the caller's to hold.
 
-Given the repo reading's work orders, pull request orders and boards, `run` then takes the two built-in seats' passes
-over their jobs (`stage_job_tick`, TD-2053); the home hands them over in a later slice. Last, it takes act 6 over the
-started teams' audits (`stage_audit_pass`, TD-2053), a rested run's note to the person being the caller's.
+The pass is four sweeps, in the order a short room on a host is shared in (§4.9 *The order a short room is shared
+in*, TD-2512): every team's open records (`repo_pass`'s `open`); then the built-in seats' records and, given the repo
+reading's work orders, pull request orders and boards, the two seats' passes over their jobs (`stage_job_tick`,
+TD-2053); then every team's new entries (`repo_pass`'s `new`); last, act 6 over the started teams' audits
+(`stage_audit_pass`, TD-2053), a rested run's note to the person being the caller's. With no orders there are no jobs.
+Each team's `Room` is read once, as the pass begins, and carried to its open records', its new entries' and its
+audits' sweeps, whether or not the team's entries can be read; the hosts
+that refused a start for room (`room_out`) hold every later start of the pass there. The pass says what it held for
+room, did not read and settled (`accounts`).
 
 A session starts only for a started team (`stage_start.team_started`, the home's started mark in the `host` record's
 teams, TD-2065), and a team is read only after the cut-over, when the caller passes it.
@@ -19,19 +25,23 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import gitinfo, ledger, paths, reports
+from sessionorc import builtinstore, gitinfo, ledger, paths, reports, teamstore, workorders
+from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
+    coverage,
     flow3,
+    stage_audit_measure,
     stage_audit_pass,
     stage_audit_start,
     stage_end,
+    stage_job_pass,
     stage_job_tick,
     stage_merge,
     stage_pass,
@@ -43,6 +53,7 @@ from shiftlead import org as orgmod
 from shiftlead.stage_fetch import (
     TeamFlow,
     carries_branch,
+    entry_on,
     flow_doc_of,
     ledger_read,
     protected_at,
@@ -50,20 +61,24 @@ from shiftlead.stage_fetch import (
     rows_of,
     sessions_read,
     team_flow,
+    with_merging,
 )
 from shiftlead.stage_pass import Reach, RepoPass, RepoState
-from shiftlead.stagerecord import StageStore
+from shiftlead.stagerecord import ANY, StageStore, StateError
 
 log = logging.getLogger(__name__)
 
 
 @dataclass
 class Kept:
-    """What one repo's passes keep from one to the next: `repo_pass`'s own state, and the gate and land, whose gate
-    keeps what it passed for the merge that follows it."""
+    """What one repo's passes keep from one to the next: `repo_pass`'s own state, the gate and land, whose gate
+    keeps what it passed for the merge that follows it, and the pull requests the home read merged or closed."""
 
     state: RepoState = field(default_factory=RepoState)
     gate_land: tuple[stage_merge.Gate, stage_merge.Land] | None = None
+    # the pull requests of `merging` records read merged or closed by their number, by number, kept while the repo's
+    # pull request reading still shows them open (`with_merging`, TD-2579)
+    shut: dict[int, dict[str, Any]] = field(default_factory=dict)
 
 
 def flow_file(root: Path | str, name: str) -> tuple[Path, str, Path | None] | None:
@@ -104,6 +119,77 @@ def flow_now(root: Path | str, name: Any) -> tuple[str | None, tuple[str, ...]]:
     return text, tuple(checked.problems)
 
 
+Flow = tuple[str | None, tuple[str, ...]]  # a team's flow as `flow_now` reads it: its text and its check's problems
+
+
+def login_prompts(login: str, doc: Mapping[str, Any] | None = None, roots: Iterable[str] | None = None) -> set[str]:
+    """The `prompts` words a login's sessions may launch under on a switched home (§4.3 *The third adapter: Grok
+    Build*'s `doctor_profiles`, TD-2973): the `ask` and `all` of every stage and audit of the flow of each switched team
+    of `settings.yml` (`doc`) whose logins list `login`. A team's flow is found as the stage pass finds it, a repo's
+    in the registered checkout (`roots`) named as the team's repo; a flow that cannot be read adds nothing."""
+    doc = settings_mod.load() if doc is None else doc
+    if roots is None:
+        from sessionorc import hosts
+
+        roots = hosts.local_host().repos()
+    by_name = {Path(r).name: Path(r) for r in roots}
+    teams = doc.get("teams")
+    words: set[str] = set()
+    for team, entry in teams.items() if isinstance(teams, Mapping) else ():
+        if not isinstance(entry, Mapping) or not teamstore.switched(doc, str(team)):
+            continue
+        if login not in (entry.get("logins") or ()):
+            continue
+        root = by_name.get(str(entry.get("repo")).strip(), Path("/nonexistent"))
+        flow = flow_doc_of(flow_now(root, entry.get("flow"))[0]) or {}
+        for raw in (*(flow.get("stages") or ()), *(flow.get("audits") or ())):
+            if isinstance(raw, Mapping) and (word := flow3.prompts_of(raw)):
+                words.add(word)
+    return words
+
+
+def second_look(
+    root: Path,
+    team: str,
+    pick: Any,
+    flow: Flow,
+    call: Callable[..., Any],
+    ref: str,
+    *,
+    store: StageStore | None = None,
+    copy: str | None | object = ANY,
+    settings: Callable[[], Mapping[str, Any] | None] | None = None,
+) -> Callable[[str | None], str | None]:
+    """The readings an offer's second look takes again, under the repo's lock, once its session is created (§4.9c act
+    5, TD-2587): what moved of them since the pass read them, or None. Every offer reads the team's flow pick (its
+    `flow` in `settings.yml`, `pick` as the pass read it) and the flow as read now (`flow_now`, `flow` as the pass read
+    it); with `store`, the team's copy of its flow, against `copy` (a job's and an audit's: the copy their flow was read
+    from, `_docs`); that the team is started (`host`, asked again), so a Stop during the create is read for an entry, a
+    job and an audit alike; and given an entry `tid`, that the entry stands open under that id in the ledger at `ref` as
+    the checkout now holds it."""
+
+    def look(tid: str | None = None) -> str | None:
+        teams = ((settings or settings_mod.read)() or {}).get("teams")
+        entry = teams.get(team) if isinstance(teams, Mapping) else None
+        if not isinstance(entry, Mapping) or entry.get("flow") != pick:
+            return f"team {team}'s flow pick moved"
+        if flow_now(root, pick) != flow:
+            return f"team {team}'s flow {pick} moved"
+        if store is not None and copy is not ANY and store.flow(team) != copy:
+            return f"team {team}'s copy of its flow moved"
+        if not stage_start.team_started((call("host") or {}).get("team_marks"), team):
+            return f"team {team} is not started"
+        if tid is None:
+            return None
+        read = ledger_read(root, ledger.ledger_path(root), ref)
+        standing = entry_on(root, ref, read, tid).ledger if read is not None else None
+        if standing is None or standing.entry != "open":
+            return f"{tid} does not stand open under that id in the ledger at {ref}"
+        return None
+
+    return look
+
+
 def _reach(
     call: Callable[..., Any],
     root: Path,
@@ -113,6 +199,8 @@ def _reach(
     team: str,
     org: Callable[[], orgmod.Org | None],
     doc: Mapping[str, Any],
+    look: Callable[[str | None], str | None] | None = None,
+    room_out: dict[str, dict[str, Any]] | None = None,
 ) -> Reach:
     """`team`'s `Reach`: the repo's one gate and land, kept between passes, and the session half through the host
     agent's `call`, launching from `doc`, the flow the pass runs — the last good copy while the team's flow fails its
@@ -133,13 +221,27 @@ def _reach(
             claim=lambda holder, tid: stage_start.claim(call, holder, tid),
             end=lambda holder: stage_start.end(call, holder),
             finish=lambda holder, stamp: stage_start.finish(call, holder, stamp),
+            head=stage_merge.head_of(root),
+            close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
         )
     host = str(entry.get("host") or local)
     at = flow_file(root, str(entry.get("flow") or ""))
     place, flow_dir = (at[1], at[0].parent) if at is not None else ("package", None)
-    return stage_pass.reach_for(
-        call, read, teamdef, dict(doc), gate, land, host=host, here=local, place=place, flow_dir=flow_dir
+    got = stage_pass.reach_for(
+        call,
+        read,
+        teamdef,
+        dict(doc),
+        gate,
+        land,
+        head=stage_merge.head_of(root),
+        room_out=room_out,
+        host=host,
+        here=local,
+        place=place,
+        flow_dir=flow_dir,
     )
+    return dataclasses.replace(got, look=look) if look is not None else got
 
 
 def run(
@@ -170,7 +272,11 @@ def run(
     root = Path(root)
     now = now or datetime.now(UTC)
     try:
-        ref = f"origin/{gitinfo.default_branch(root)}"
+        branch = gitinfo.default_branch(root)
+        ref = f"origin/{branch}"
+        prs, kept.shut = _merging_read(root, branch, prs, kept.shut)
+        if pr_orders is not None and kept.shut:  # a pull request read merged or closed asks for no job
+            pr_orders = [o for o in pr_orders if o.get("pr") not in kept.shut]
         read = ledger_read(root, ledger.ledger_path(root), ref)
         if read is None:
             log.warning("the stage pass of %s: its ledger could not be read at %s", root, ref)
@@ -238,17 +344,104 @@ def run(
                 held.append(None)
         return held[0]
 
+    # the hosts that refused a start of this pass for room, shared by its stages', jobs' and audits' starts and kept
+    # for this pass alone (§4.9 *Room on a host*, TD-2512); each team's one `Room` for the pass, in `carry`
+    room_out: dict[str, dict[str, Any]] = {}
+
     def reach(team: str, doc: Mapping[str, Any]) -> Reach:
-        return _reach(call, root, teams.get(team) or {}, local, kept, team, org, doc)
+        entry = teams.get(team) or {}
+        look = second_look(root, team, entry.get("flow"), flows[team], call, ref) if team in flows else None
+        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out)
 
     store = StageStore(root)
-    got = stage_pass.repo_pass(store, kept.state, flows, facts, sessions, reach, local=local, now=now)
+    try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)
+        store.ask()
+    except StateError:  # every read that must ask raises in its turn, as each did before
+        log.warning("the stage pass of %s: origin's state branch could not be read", root, exc_info=True)
+    # each team's one `Room` for the pass, read as it begins and whether or not its entries can be read, carried to
+    # its sweeps and its audits (§4.9 *Room on a host*, TD-2512)
+    carry = stage_pass.Carry(
+        rooms=stage_pass.read_rooms(store, flows, {t: stage_size.limits(e) for t, e in teams.items()})
+    )
+    # the four sweeps, in the order a short room is shared in (§4.9 *The order a short room is shared in*, TD-2512):
+    # every team's open records, the seats' records and jobs, every team's new entries, then the audits
+    stage_pass.repo_pass(
+        store, kept.state, flows, facts, sessions, reach, local=local, now=now, which="open", carry=carry
+    )
+    _seat_records(call, root, org, teams, graph, host_teams, local)
+    jobs: dict[str, Any] | None = None
+    waits: list[dict[str, dict[str, Any]] | None] = []
+    if orders is not None and pr_orders is not None:
+        try:
+            if kept.gate_land is None:  # the repo's one gate and land, the teams' pass's own where it made them
+                kept.gate_land = stage_merge.gate_and_land(root)
+            jobs = _jobs(
+                store,
+                root,
+                teams,
+                flows,
+                orders,
+                pr_orders,
+                boards,
+                prs,
+                entries,
+                sessions,
+                checkouts,
+                local,
+                call,
+                org,
+                now,
+                gate_land=kept.gate_land,
+                host_teams=host_teams,
+                waits=waits,
+                ref=ref,
+                room_out=room_out,
+            )
+        except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
+            log.exception("the job pass of %s failed", root)
+    got = stage_pass.repo_pass(
+        store, kept.state, flows, facts, sessions, reach, local=local, now=now, which="new", carry=carry
+    )
+    audits: tuple[stage_audit_pass.AuditStep, ...] | None = None
+    visited: list[str] = []
     try:
-        got = dataclasses.replace(
-            got, audits=_audits(store, root, ref, teams, flows, sessions, local, call, org, now, host_teams)
+        audits = _audits(
+            store,
+            root,
+            ref,
+            teams,
+            flows,
+            sessions,
+            local,
+            call,
+            org,
+            now,
+            host_teams,
+            rooms=carry.rooms,
+            room_out=room_out,
+            visited=visited,
+            gate_land=kept.gate_land or stage_merge.gate_and_land(root),
         )
+        got = dataclasses.replace(got, audits=audits)
     except Exception:  # noqa: BLE001 — the audits' pass failing is a log line and never the teams' pass
         log.exception("the audit pass of %s failed", root)
+    if jobs is not None:
+        # records that were not read keep the home's last reading (None), never an empty one
+        got = dataclasses.replace(got, jobs=jobs, board_waits=waits[0] if waits else None)
+    return dataclasses.replace(got, **accounts(got, jobs, audits, visited))
+
+
+def _seat_records(
+    call: Callable[..., Any],
+    root: Path,
+    org: Callable[[], orgmod.Org | None],
+    teams: Mapping[str, Mapping[str, Any]],
+    graph: Mapping[str, Session],
+    host_teams: Mapping[str, Any] | None,
+    local: str,
+) -> None:
+    """The built-in seats' records, each written where none stands (§4.9d *How each one runs*); each failing is a log
+    line and never the teams' pass."""
     try:  # a started team's built-in tech lead, written where none stands (§4.9d *How each one runs*)
         if wrote := stage_seats.write_techleads(call, org(), teams, graph, host_teams, local):
             log.info("the stage pass of %s wrote the built-in seat records %s", root, ", ".join(wrote))
@@ -270,34 +463,48 @@ def run(
             log.info("the stage pass of %s: %s", root, "; ".join(done))
     except Exception:  # noqa: BLE001 — the director's record failing is a log line and never the teams' pass
         log.exception("the director record could not be written in the stage pass of %s", root)
-    if orders is None or pr_orders is None:
-        return got
-    try:
-        if kept.gate_land is None:  # the repo's one gate and land, the teams' pass's own where it made them
-            kept.gate_land = stage_merge.gate_and_land(root)
-        jobs = _jobs(
-            store,
-            root,
-            teams,
-            flows,
-            orders,
-            pr_orders,
-            boards,
-            prs,
-            entries,
-            sessions,
-            checkouts,
-            local,
-            call,
-            org,
-            now,
-            gate_land=kept.gate_land,
-            host_teams=host_teams,
-        )
-        return dataclasses.replace(got, jobs=jobs)
-    except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
-        log.exception("the job pass of %s failed", root)
-        return got
+
+
+def accounts(
+    got: RepoPass,
+    jobs: Mapping[str, Any] | None,
+    audits: Iterable[stage_audit_pass.AuditStep] | None,
+    visited: Collection[str] = (),
+) -> dict[str, tuple[Any, ...]]:
+    """What the pass held for room, did not read and settled (§4.9 *What waits is said*, TD-2512), for `RepoPass`'s
+    `held`, `unread_refs` and `settled`. A step held is `{ref, scope, room}`; a step with no reading is unread whatever
+    its scope; a step read and not held is settled, and so is a scope read in full: `team:<t>` where both its sweeps
+    had their reading, `audits:<t>` for each team the audit sweep visited where it returned (`audits` not None), and
+    `jobs:<seat>` where the job sweep read that seat's rows. A sweep that raised settles nothing of its scopes."""
+    held: list[dict[str, Any]] = []
+    unread: list[str] = []
+    settled: list[str] = []
+
+    def take(ref: str, scope: str, read: bool, made: Any) -> None:
+        room = getattr(made, "room", None)
+        if room is not None:
+            held.append({"ref": ref, "scope": scope, "room": dict(room)})
+        elif not read:
+            unread.append(ref)
+        else:
+            settled.append(ref)
+
+    for team, tp in got.teams.items():
+        for s in tp.steps:
+            take(s.tid, f"team:{team}", s.read, s.made)
+        if tp.read:
+            settled.append(f"team:{team}")
+    if audits is not None:
+        for a in audits:
+            take(f"audit:{a.team}/{a.audit}", f"audits:{a.team}", a.read, a.made)
+        settled += [f"audits:{t}" for t in visited]
+    for seat, steps in (jobs or {}).items():
+        if steps is None:
+            continue
+        for j in steps:
+            take(f"job:{seat}/{j.key}", f"jobs:{seat}", j.read, j.made)
+        settled.append(f"jobs:{seat}")
+    return {"held": tuple(held), "unread_refs": tuple(unread), "settled": tuple(settled)}
 
 
 def _jobs(
@@ -319,12 +526,17 @@ def _jobs(
     *,
     gate_land: tuple[stage_merge.Gate, stage_merge.Land],
     host_teams: Mapping[str, Any] | None = None,
+    waits: list[dict[str, dict[str, Any]] | None] | None = None,
+    ref: str = "",
+    room_out: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
     The repo's name, which picks its built-in set, is its teams' `repo`. A pull request reading that cannot be read
-    passes over no job. A job waiting `merging` is merged through `gate_land`, the repo's one gate and land."""
-    docs = _docs(store, flows)
+    passes over no job. A job waiting `merging` is merged through `gate_land`, the repo's one gate and land. `waits`,
+    where given, gains what each open decided line's job waits on, for rule 13, or None where the records could not
+    be read (`stage_job_tick.run`, TD-2539)."""
+    docs, copies = _docs(store, flows)
     wanted = sorted({r["pr"] for r in store.jobs().values() if isinstance(r.get("pr"), int) and not r.get("closed_at")})
     rows = rows_of(prs, wanted, lambda n: reports.pr_state_row(root, n))
     if rows is None:
@@ -339,7 +551,14 @@ def _jobs(
     for t, e in teams.items():
         at = flow_file(root, str(e.get("flow") or ""))
         flows_at[t] = (at[1], at[0].parent) if at is not None else ("package", None)
-    reach = stage_job_tick.reach_for(call, org, root, repo, local=local, hosts=hosts, docs=docs, flows_at=flows_at)
+    looks = {
+        t: second_look(root, t, e.get("flow"), flows[t], call, ref, store=store, copy=copies[t])
+        for t, e in teams.items()
+        if t in copies
+    }
+    reach = stage_job_tick.reach_for(
+        call, org, root, repo, local=local, hosts=hosts, docs=docs, flows_at=flows_at, looks=looks, room_out=room_out
+    )
     return stage_job_tick.run(
         store,
         reach,
@@ -356,17 +575,87 @@ def _jobs(
         docs=docs,
         may_start=bool(started),
         gate_land=gate_land,
+        waits=waits,
+        cannot=lambda: board_cannot_run(call, repo),
+        reread=stage_merge.head_of(root),
     )
 
 
-def _docs(store: StageStore, flows: Mapping[str, tuple[str | None, tuple[str, ...]]]) -> dict[str, Mapping[str, Any]]:
-    """Each team's flow as its records read it: the last good copy while it fails its check (`team_flow`)."""
+def _merging_read(
+    root: Path, branch: str, prs: Mapping[str, Any] | None, shut: Mapping[int, Mapping[str, Any]]
+) -> tuple[Mapping[str, Any] | None, dict[int, dict[str, Any]]]:
+    """The pass's pull request reading with each `merging` record's pull request read by its number, entries' and
+    jobs' alike, the default branch fetched where one has merged, and the rows read merged or closed on this pass or
+    an earlier one (`shut`) ahead of it while it still shows them open (`with_merging`, TD-2579). Records that cannot
+    be read leave the reading as it is, beside the kept rows: the pass then reads none of them either. A failed fetch
+    is logged with its why."""
+    store = StageStore(root)
+    try:
+        records = [*store.entries().values(), *store.jobs().values()]
+    except (StateError, ValueError):
+        records = []
+
+    def fetch() -> bool:
+        got = workorders.fetch_origin(root, branch)
+        if not got.ok:
+            log.warning(
+                "the stage pass of %s: origin/%s could not be fetched after a merge, so no pull request of it is "
+                "read this pass: %s",
+                root,
+                branch,
+                got.why,
+            )
+        return got.ok
+
+    return with_merging(prs, records, lambda n: reports.pr_state_row(root, n), fetch, shut)
+
+
+def unteamed_waits(
+    root: str | Path, orders: Iterable[Mapping[str, Any]], *, local: str, now: datetime | None = None
+) -> dict[str, dict[str, Any]] | None:
+    """What each open decided line's job waits on in a repo no team of `settings.yml` names, for rule 13 after the
+    cut-over (§4.9e *Rule 13*, TD-2539): its job records read with no team started, so *no team of `<repo>` is
+    started* wherever no record says otherwise (`stage_job_tick.board_waits`). None where the records cannot be read:
+    the home keeps its last reading."""
+    try:
+        records = {k: r for k, r in StageStore(root).jobs().items() if isinstance(r, Mapping)}
+    except (StateError, ValueError):
+        log.exception("the job records of %s could not be read for rule 13", root)
+        return None
+    f = stage_job_pass.JobFacts(now=now or datetime.now(UTC), live=())
+    return stage_job_tick.board_waits(records, orders, f, local=local, cannot=lambda: None)
+
+
+def board_cannot_run(call: Callable[..., Any], repo: str) -> str | None:
+    """The *cannot run board answers* words of the built-in set `repo` uses, as the Built-in seats page reads them of
+    the home's logins (`builtins_show`), or None: it can, or the reading failed (TD-2539)."""
+    try:
+        name = builtinstore.repo_set(settings_mod.read() or {}, repo)
+        got = call("builtins_show", set=name)
+    except Exception:  # noqa: BLE001 — a reading that fails names no reason, and the line reads on
+        log.exception("the built-in set of %s could not be read for rule 13", repo)
+        return None
+    for row in (got or {}).get("seats") or ():
+        if isinstance(row, Mapping) and row.get("key") == "board-answers":
+            return str(row["cannot_run"]) if row.get("cannot_run") else None
+    return None
+
+
+def _docs(
+    store: StageStore, flows: Mapping[str, tuple[str | None, tuple[str, ...]]]
+) -> tuple[dict[str, Mapping[str, Any]], dict[str, str | None]]:
+    """Each team's flow as its records read it: the last good copy while it fails its check (`team_flow`); and each
+    team's copy of its flow as read here, which a job's and an audit's second look compare, since their offers read
+    their flow from it (§4.9c act 5)."""
     docs: dict[str, Mapping[str, Any]] = {}
-    for team, (current, problems) in flows.items():
-        flow = team_flow(current, problems, store.flow(team))
-        if flow is not None:
-            docs[team] = flow.doc
-    return docs
+    copies: dict[str, str | None] = {}
+    with store.reading():  # every team's copy of one tip (§4.9c *The records are read once*)
+        for team, (current, problems) in flows.items():
+            copies[team] = store.flow(team)
+            flow = team_flow(current, problems, copies[team])
+            if flow is not None:
+                docs[team] = flow.doc
+    return docs, copies
 
 
 def _audits(
@@ -381,19 +670,36 @@ def _audits(
     org: Callable[[], orgmod.Org | None],
     now: datetime,
     host_teams: Mapping[str, Any] | None = None,
+    *,
+    rooms: Mapping[str, stage_size.Room] | None = None,
+    room_out: dict[str, dict[str, Any]] | None = None,
+    visited: list[str] | None = None,
+    gate_land: tuple[stage_merge.Gate, stage_merge.Land] | None = None,
 ) -> tuple[stage_audit_pass.AuditStep, ...]:
     """Act 6 over the started teams' audits. A run's session launches on its team's host from the flow in force, its
     own brief read from the flow's directory as `_reach` reads a stage's; the head and the count are read at `ref`. No
-    team started reads nothing, not even a team's flow."""
+    team started reads nothing, not even a team's flow. Each team's room is its one `Room` of the pass (`rooms`), and
+    a start is held where `room_out` holds its host (§4.9 *Room on a host*, TD-2512); `visited` gains the teams whose
+    audits were swept with their room read. `gate_land` is the repo's one gate and land, with which an accepted filing
+    pull request is merged (TD-3038)."""
     read = org()
     started = sorted(
         t for t in teams if read is not None and t in read.teams and stage_start.team_started(host_teams, t)
     )
     if not started:
         return ()
-    docs = _docs(store, {t: flows[t] for t in started if t in flows})
+    docs, copies = _docs(store, {t: flows[t] for t in started if t in flows})
 
-    def start(team: str, key: str, base: str | None, came: str | None) -> str | None:
+    def start(
+        team: str,
+        key: str,
+        base: str | None,
+        came: str | None,
+        freed: bool = False,
+        read_from: str | None = None,
+        measured: Mapping[str, Any] | None = None,
+        started_at: str | None = None,
+    ) -> str | None:
         got_org = org()
         teamdef = got_org.teams.get(team) if got_org is not None else None
         doc = docs.get(team)
@@ -411,18 +717,40 @@ def _audits(
             here=local,
             base=base,
             came=came,
+            read_from=read_from,
+            measured=measured,
+            started_at=started_at,
             place=place,
             flow_dir=flow_dir,
         )
-        made = stage_start.start(call, got_org, teamdef, got)
+        made = stage_start.start(call, got_org, teamdef, got, room_out=room_out, freed=freed)
         return stage_start.holder_of(got, made) if made else None
+
+    looks = {
+        t: second_look(root, t, (teams.get(t) or {}).get("flow"), flows[t], call, ref, store=store, copy=copies[t])
+        for t in copies
+    }
+
+    def look(team: str) -> str | None:
+        got = looks.get(team)
+        return got() if got is not None else f"team {team}'s flow was not read this pass"
 
     reach = stage_audit_pass.AuditReach(
         start=start,
+        look=look,
         claim=lambda holder, lease: stage_start.claim(call, holder, lease),
-        end=lambda holder: stage_start.end(call, holder, "its audit's run record no longer names it"),
+        end=lambda holder: stage_start.end(call, holder, "its audit's run record no longer names it", ask=True),
         head=stage_audit_pass.head_of(root, ref),
         merged_since=stage_audit_pass.merged_since(root, ref),
+        day_before=stage_audit_pass.day_before(root),
+        pr_state=stage_audit_pass.pr_state(root),
+        older=stage_audit_pass.older(root),
+        gate=gate_land[0] if gate_land else None,
+        land=gate_land[1] if gate_land else None,
+        reread=stage_merge.head_of(root),
+        measure=lambda team, key, audit, record: _measure(store, root, team, key, audit, record),
+        other=lambda team, key, run, reason: _measure_other(store, root, team, key, run, reason),
+        close_fix=stage_audit_pass.close_fix(root),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     f = stage_audit_pass.AuditFacts(
@@ -434,8 +762,46 @@ def _audits(
         docs=docs,
         may_start=True,
         limits={t: stage_size.limits(teams.get(t)) for t in started},
+        agent_start=stage_audit_measure.AGENT_START,
     )
-    return stage_audit_pass.audit_pass(store, f, reach)
+    steps = stage_audit_pass.audit_pass(store, f, reach, rooms)
+    if visited is not None:  # a team with no room read had its audits' starts untested: its scope is not read in full
+        visited.extend(t for t in started if t in (rooms or {}))
+    return steps
+
+
+def _measure_other(store: StageStore, root: Path, team: str, key: str, run: Mapping[str, Any], reason: str) -> Any:
+    """A run under measure ended `other` before any session, with the home's board line (TD-3040)."""
+    from shiftlead import stage_audit_end
+
+    return stage_audit_end.end_other(
+        store,
+        team,
+        key,
+        run,
+        reason,
+        line=lambda text: stage_end._home_line(Path(root), text),
+        line_open=stage_end._line_open(str(root)),
+        close=stage_end._close_line(str(root)),
+    )
+
+
+def _measure(
+    store: StageStore, root: Path, team: str, key: str, audit: Mapping[str, Any], record: Mapping[str, Any]
+) -> Any:
+    """Begin a run's measure in a thread of its own (§4.9c *The home measures before the session starts*, TD-3040)."""
+    cfg = coverage.config_of(audit)
+    if cfg is None:
+        raise ValueError(f"the audit {key} has no `coverage:` the check accepts")
+    reach = stage_audit_measure.MeasureReach(
+        take_slot=stage_audit_measure.slot_taker(root),
+        files_at=stage_audit_measure.files_at(root),
+        diff=stage_audit_measure.diff(root),
+        checkout=stage_audit_measure.checkout(root),
+        run_tool=stage_audit_measure.run_tool,
+        other=lambda run, reason: _measure_other(store, root, team, key, run, reason),
+    )
+    return stage_audit_measure.spawn(store, team, key, cfg, record, reach)
 
 
 def call(**kwargs: Any) -> RepoPass | None:

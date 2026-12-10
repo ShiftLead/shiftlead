@@ -17,8 +17,8 @@ from typing import Any
 
 import yaml
 
-from sessionorc import adapters, briefs, cadence, paths
-from shiftlead import repoconfig
+from sessionorc import adapters, briefs, cadence, paths, teamstore
+from shiftlead import audit_globs, coverage, repoconfig
 
 FORMAT = 3
 FILE = "flow.yml"
@@ -36,8 +36,10 @@ FIXED = ("person", "done", "merge")  # destinations no stage may be named
 CAN_MERGE = ("work-pushed", "ship")
 WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
-STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "brief", "also")
-AUDIT_KEYS = ("name", "model", "every", "brief", "also")
+STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
+AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "coverage", "fixes", "prompts", "brief", "also")
+# whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
+PROMPTS = ("skip", "ask", "all")
 TAKES = ("design-first", "other", "any")
 ROUTE_HEADS = {
     "design-first": "Entries that need a design first",
@@ -174,6 +176,7 @@ def check(
     models = model_families()
     audits = _audits(doc.get("audits"), models, place, flow_dir, reader, bad)
     stages, takes = _stages(doc["stages"], audits, models, place, flow_dir, reader, bad)
+    _fixes(doc.get("audits"), stages, bad)
     for kind, who in takes.items():
         if len(who) != 1:
             tip = "; a flow with no design stage writes `takes: any` on its first build stage" if not who else ""
@@ -224,8 +227,24 @@ def _audits(
                 bad.append(f"{name}: unknown key `{k}`; an audit has {', '.join(AUDIT_KEYS)} (rule 10)")
         if a.get("model") not in models:
             bad.append(f"{name}: model must be one of {', '.join(models)} (rule 10)")
+        if (why := _prompts_problem(a)) is not None:
+            bad.append(f"{name}: {why} (rule 10)")
         if not EVERY.fullmatch(str(a.get("every", ""))):
             bad.append(f"{name}: `every` is written like `10 merged-pull-requests`, `6 hours` or `1 days` (rule 10)")
+        if "touching" in a:
+            if not str(a.get("every", "")).endswith(" merged-pull-requests"):
+                bad.append(f"{name}: `touching:` stands only beside a count of merged pull requests (rule 10)")
+            elif why := audit_globs.problem(a["touching"]):
+                bad.append(f"{name}: `touching:` {why} (rule 10)")
+        if "batch" in a and (why := _batch_problem(a["batch"])) is not None:
+            bad.append(f"{name}: `batch:` {why} (rule 10)")
+        if "coverage" in a:
+            if why := coverage.problem(a["coverage"]):
+                bad.append(f"{name}: `coverage:` {why} (rule 10)")
+            elif "batch" not in a:
+                bad.append(
+                    f"{name}: `coverage:` stands only beside `batch:`: its findings are read line by line (rule 10)"
+                )
         if not a.get("brief"):
             bad.append(
                 f"{name}: an audit needs a `brief:`: docs, tests, code, or a brief of the person's own (rule 10)"
@@ -236,6 +255,67 @@ def _audits(
             bad.append(f"{name}: the name is already used, or is a reserved word (rule 7)")
         audits[key_of(name)] = name
     return audits
+
+
+def _batch_problem(raw: Any) -> str | None:
+    """Why an audit's `batch:` is not `{by: cause, max: <n>}` with `n` from 1 (rule 10, TD-3038), or None."""
+    if not isinstance(raw, Mapping) or set(raw) != {"by", "max"}:
+        return "is `{by: cause, max: <n>}`"
+    if raw.get("by") != "cause":
+        return f"batches `by: cause`, not {raw.get('by')!r}"
+    n = raw.get("max")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        return f"`max` is a whole number from 1, not {n!r}"
+    return None
+
+
+def batch_of(audit: Mapping[str, Any]) -> int | None:
+    """An audit's `batch:` cap, the most findings one entry holds (§4.9c *Findings that share a cause share an
+    entry*, TD-3038), or None where the audit has no `batch:` or one the check refuses."""
+    raw = audit.get("batch")
+    return int(raw["max"]) if raw is not None and _batch_problem(raw) is None else None
+
+
+def _fixes(raw: Any, stages: Mapping[str, dict[str, Any]], bad: list[str]) -> None:
+    """Rule 10 on each audit's `fixes: {paths: [<globs>], to: <review stage>}` (§4.9c *An audit may fix the docs
+    itself*, TD-3039): `paths` a list of globs, and `to` a review stage of the flow that runs on every pull request,
+    never one with `only-when`, since the fix pull request it reads would otherwise pass no stage at all."""
+    for a in raw if isinstance(raw, list) else []:
+        if not isinstance(a, dict) or "fixes" not in a or not isinstance(a.get("name"), str):
+            continue
+        name, fx = a["name"], a["fixes"]
+        if not isinstance(fx, dict):
+            bad.append(f"{name}: `fixes:` is written `{{paths: [<globs>], to: <review stage>}}` (rule 10)")
+            continue
+        for k in fx:
+            if k not in ("paths", "to"):
+                bad.append(f"{name}: unknown key `{k}` in `fixes:`; it has paths and to (rule 10)")
+        if why := audit_globs.problem(fx.get("paths")):
+            bad.append(f"{name}: `fixes:` `paths` {why} (rule 10)")
+        to = fx.get("to")
+        st = stages.get(key_of(to)) if isinstance(to, str) and to.strip() else None
+        if st is None or st["kind"] != "review":
+            bad.append(f"{name}: `fixes:` `to` names a review stage of this flow, not {to!r} (rule 10)")
+        elif st["only"]:
+            bad.append(
+                f"{name}: `fixes:` `to` names {st['name']}, which reads only some pull requests (`only-when`); "
+                "name a review stage that reads every one (rule 10)"
+            )
+
+
+def _prompts_problem(raw: Mapping[str, Any]) -> str | None:
+    """Why a stage's or an audit's `prompts:` is not one of its words (§4.9c), or None where it is one or left out."""
+    word = raw.get("prompts")
+    if word is None or (isinstance(word, str) and word in PROMPTS):
+        return None
+    return f"`prompts` is one of {', '.join(PROMPTS)}, not {word!r}"
+
+
+def prompts_of(raw: Mapping[str, Any]) -> str | None:
+    """The word a stage's or an audit's launch gives `create` as `permission_prompts` (§4.9e *A stage's `prompts`
+    rides the record and its launch record*): `ask` or `all`, else None, which launches as `skip`."""
+    word = raw.get("prompts")
+    return word if word in ("ask", "all") else None
 
 
 def _stages(
@@ -291,6 +371,8 @@ def _stages(
         only = st.get("only-when")
         if only is not None and (kind != "review" or only != "protected-files"):
             bad.append(f"{name}: `only-when: protected-files` is the one value, and only on a review stage")
+        if (why := _prompts_problem(st)) is not None:
+            bad.append(f"{name}: {why}")
         if st.get("brief") is not None and (why := _brief_problem(st["brief"], kind, place, flow_dir, read)):
             bad.append(f"{name}: {why} (rule 10)")
         if st.get("also") is not None and not isinstance(st["also"], str):
@@ -533,9 +615,16 @@ def check_file(path: Path | str, *, repo: Path | str | None = None) -> Checked:
     return check_text(text, place=place, flow_dir=p.resolve().parent, repo_root=repo or root, saving=True)
 
 
-def builtins() -> list[dict[str, Any]]:
+def in_use() -> bool:
+    """Whether the format-3 flows are the ones teams run (§4.7 `ao flow list`, §4.9c *The Flows page*, TD-2467): once
+    the cut-over's marker is written (§4.9e), read as `teamstore.first_shape_off` reads it."""
+    return teamstore.first_shape_off()
+
+
+def builtins(used: bool | None = None) -> list[dict[str, Any]]:
     """The format-3 built-ins, each `{name, source, usable, problems, format, in_use}`: none is in use until the
-    cut-over (§4.9e), when they take the names."""
+    cut-over (§4.9e), when they take the names. `used` is the caller's reading of `in_use`, read here without one."""
+    used = in_use() if used is None else used
     out: list[dict[str, Any]] = []
     for name in BUILTIN:
         d = PACKAGE_DIR / name
@@ -547,16 +636,28 @@ def builtins() -> list[dict[str, Any]]:
                 "usable": got.usable,
                 "problems": list(got.problems),
                 "format": FORMAT,
-                "in_use": False,
+                "in_use": used,
             }
         )
     return out
 
 
+def coverage_on_node(doc: Any, team: str, node: str) -> str | None:
+    """Why a team on `node` cannot follow a flow whose audit carries `coverage:` (§4.9c *Coverage*, TD-3040): the home
+    measures in a tree of its own and hands the session a file there, which a session on a node cannot read."""
+    for a in (doc.get("audits") or []) if isinstance(doc, Mapping) else []:
+        if isinstance(a, Mapping) and "coverage" in a:
+            return f"{a.get('name')} measures coverage on the home's host, and {team} runs on {node}"
+    return None
+
+
 def node_reasons(doc: Any, place: str, flow_dir: Path, team: str, node: str, read: Reader) -> tuple[list[str], bool]:
     """Why a team on `node` cannot follow this flow (§4.9c *An org flow or role is not usable by a team on a node*),
     with whether the answer is known: an org flow never reaches a node, and a repo's is read from the node's checkout
-    through `read`, so a file it does not hold is *not followable* and a node that does not answer is *unknown*."""
+    through `read`, so a file it does not hold is *not followable* and a node that does not answer is *unknown*. An
+    audit with `coverage:` is measured on the home's host, whatever the flow's place (TD-3040)."""
+    if measured := coverage_on_node(doc, team, node):
+        return [measured], True
     if place == "org":
         return [f"an org flow, and {team} runs on {node} — define it in the repo"], True
     if place != "repo":

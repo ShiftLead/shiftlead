@@ -26,9 +26,12 @@ ENDED = ("exited", "closed")
 
 class LoginsMixin:
     async def _login_write(self, edit: Callable[[dict[str, Any]], str]) -> dict[str, Any]:
-        """One write of the host's logins: `edit` makes it on the file as it stands, its words the change."""
+        """One write of the host's logins: `edit` makes it on the file as it stands, its words the change. Its
+        `logins:` commit is made under the home's one committer's lock (`_commit_defs`), so a reserve's `settings:`
+        commit, detached by an earlier join, never meets it on git's index lock and is lost (TD-2471)."""
         try:
-            words = await asyncio.to_thread(logins.update, edit)
+            async with self._defs_lock:
+                words = await asyncio.to_thread(logins.update, edit)
         except logins.LoginError as e:
             raise RpcError(str(e)) from None
         except OSError as e:
@@ -174,7 +177,7 @@ class LoginsMixin:
         def edit(d: dict[str, Any]) -> str:
             lk, e = logins.resolve(d, str(login or ""))
             left = logins.account_of(lk, e)
-            was = logins.shown(d, left, account=True)  # its label read before the join drops its entry
+            was = logins.label_of(d, left, account=True)  # its label read before the join drops its entry
             words = logins.join(
                 d,
                 lk,
@@ -184,15 +187,10 @@ class LoginsMixin:
                 matches=matches,
                 families=offered.get,
             )
-            if left not in logins.live_keys(d):  # its last login gone: its reserve goes with it (*A login changes
-                acct = logins.account_of(lk, e)  # account*)
-                under = {
-                    str(oe.get("billing") or "subscription")
-                    for o, oe in d["logins"].items()
-                    if logins.account_of(o, oe) == acct
-                }
-                told = {left: was, acct: logins.shown(d, acct, account=True)}  # each by its label (§4.2b)
-                emptied.update(src=left, dst=acct, metered=None if len(under) > 1 else under == {"metered"}, told=told)
+            owed = logins.emptied(d, lk, left)  # its last login gone: its reserve goes with it
+            if owed is not None:
+                owed["told"] = {left: was, owed["dst"]: logins.label_of(d, owed["dst"], account=True)}  # §4.2b
+                emptied.update(owed)
             return words
 
         out = await self._login_write(edit)
@@ -208,28 +206,51 @@ class LoginsMixin:
         """`settings.move_reserve` on the home's `settings.yml`: one read, edit and save with no wait between, as
         the migration's is, so a `set_settings` is either read by it or lands after it; then pushed to the nodes and
         committed as a `set_settings` write is. None where the file is absent or broken, or `src` holds none.
-        `told` names each account as its sentences tell it, by its label (§4.2b *Where it lives*); a key it lacks
-        stays bare."""
+        `told` is each account's label by key, read where the join was written (§4.2b *Where it lives*): the sentences
+        and the commit line tell each account by it, the key beside it; a key with none stays bare."""
         if not settings_mod.settings_file().exists():
             return None
         doc = settings_mod.read()
         if doc is None:
             return None
         before = copy.deepcopy(doc)
-        named = told or {}
-        said = settings_mod.move_reserve(doc, src, dst, metered, lambda k: named.get(k, k))
+        named = {k: v for k, v in (told or {}).items() if v}
+        said = settings_mod.move_reserve(
+            doc, src, dst, metered, lambda k: f'{k} (shown as "{named[k]}")' if k in named else k
+        )
         if said is None:
             return None
         settings_mod.save(doc)
         log.info("a login's join moved its account's reserve: %s", "; ".join(said))
-        task = asyncio.create_task(self._after_reserve_move(before, doc))
+        task = asyncio.create_task(self._after_reserve_move(before, doc, named))
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
         return said
 
-    async def _after_reserve_move(self, before: dict[str, Any], doc: dict[str, Any]) -> None:
+    def _read_joins_moved(self, emptied: list[dict[str, Any]]) -> None:
+        """The reserve moves a `tools` read's joins owe (§4.2b *A login changes account*, TD-2692): the read's thread
+        wrote each join and handed back the accounts it emptied (`tools.read`'s `emptied`), and the move is made here,
+        on the loop, as a verb's join makes it — the home's alone. Each move's words are logged; a failed one is
+        logged and the reserve stays where it was."""
+        for e in emptied:
+            if self.mode != "home":
+                continue
+            try:
+                said = self._move_reserve(**{k: e[k] for k in ("src", "dst", "metered")}, told=e.get("told"))
+            except Exception:  # noqa: BLE001 — a read's pass is never failed by the move it owes
+                log.exception("a tools read's join could not move %s's reserve to %s", e["src"], e["dst"])
+                continue
+            if said:
+                log.info("%s joined %s on a tools read: %s", e.get("login"), e["dst"], "; ".join(said))
+        emptied.clear()
+
+    async def _after_reserve_move(
+        self, before: dict[str, Any], doc: dict[str, Any], told: dict[str, str] | None = None
+    ) -> None:
+        """Push the moved reserve and commit it, the account the join left told by the label `told` read before the
+        join dropped its entry from `logins.yml` (§4.2b *Where it lives*)."""
         await self._push_settings()
-        await self._commit_defs(agent_settings.settings_message(before, doc), ("settings.yml",))
+        await self._commit_defs(agent_settings.settings_message(before, doc, told=told), ("settings.yml",))
 
     async def _login_pinned(self, ref: str) -> bool:
         """Whether the login `ref` names has a model pin as the file stands (False where it cannot be read)."""

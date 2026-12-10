@@ -8,6 +8,7 @@ next tick, so a hook never blocks on the agent and no state transition is lost.
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import os
 import tempfile
@@ -19,7 +20,7 @@ from typing import Any
 
 from sessionorc import paths
 from sessionorc import stuck as stuck_mod
-from sessionorc.models import MailEntry, Session
+from sessionorc.models import MailEntry, Session, now_iso
 
 
 def _read_umask() -> int:
@@ -32,10 +33,23 @@ def _read_umask() -> int:
 _UMASK = _read_umask()
 
 
-def _atomic_write(path: Path, text: str, *, mode: int | None = None) -> None:
+def _fsync_dir(path: Path) -> None:
+    """The directory holding a rename synced, so the rename itself survives a crash of the machine."""
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _atomic_write(path: Path, text: str, *, mode: int | None = None, sync: bool = False) -> None:
     """`text` to `path` through a temporary file of its own in the same directory, then one rename.
     Each write's temporary is unique (TD-643): two saves of one path on two threads once shared a
-    fixed `<name>.tmp`, and the second rename found it already moved (*No such file or directory*)."""
+    fixed `<name>.tmp`, and the second rename found it already moved (*No such file or directory*).
+
+    `sync` (design §4.10 *A save is on disk before it is answered*, TD-2597): the temporary is synced
+    before the rename and the directory after it, so what the caller answers as landed survives a crash
+    of the machine, not only of the process."""
     fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
         # A file whose contents are evidence is created with its mode, never chmod'ed after: a
@@ -43,17 +57,98 @@ def _atomic_write(path: Path, text: str, *, mode: int | None = None) -> None:
         os.fchmod(fd, mode if mode is not None else 0o666 & ~_UMASK)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
+            if sync:
+                f.flush()
+                os.fsync(f.fileno())
         os.replace(name, path)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(name)
         raise
+    if sync:
+        _fsync_dir(path.parent)
+
+
+def _mount_of(path: Path) -> tuple[str, set[str]] | None:
+    """The file system type and the mount's options (both its own and the super block's) of the mount
+    holding `path`, from `/proc/self/mountinfo`; None where that cannot be read."""
+    try:
+        lines = Path("/proc/self/mountinfo").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    target = os.path.realpath(path)
+    best: tuple[int, str, set[str]] | None = None
+    for line in lines:
+        head, sep, tail = line.partition(" - ")
+        fields, rest = head.split(), tail.split()
+        if not sep or len(fields) < 6 or len(rest) < 3:
+            continue
+        point = fields[4].replace("\\040", " ")
+        if target != point and not target.startswith(point.rstrip("/") + "/"):
+            continue
+        if best is None or len(point) >= best[0]:
+            best = (len(point), rest[0], {*fields[5].split(","), *rest[2].split(",")})
+    return None if best is None else (best[1], best[2])
+
+
+@functools.cache
+def syncs_every_save(root: Path) -> bool:
+    """Whether every save under `root` is synced (design §4.10 *A save is on disk before it is answered*, TD-2597):
+    the unsynced saves rely on ext4's default `auto_da_alloc`, which writes a renamed-over file's data before the
+    rename, so a crash leaves the old copy or the new one, never a short one. On another file system, on ext4
+    mounted `noauto_da_alloc` or `data=writeback`, or where the mount cannot be read, every save syncs. Read once
+    per directory, at the store's start."""
+    mount = _mount_of(root)
+    if mount is None:
+        return True
+    fstype, opts = mount
+    return fstype != "ext4" or "noauto_da_alloc" in opts or "data=writeback" in opts
+
+
+def _aside_name(path: Path) -> Path:
+    """`<file name>.unreadable-<UTC time>` beside `path`, a name of its own if that is taken; none ends `.json`."""
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    base = path.with_name(f"{path.name}.unreadable-{stamp}")
+    n, out = 1, base
+    while out.exists():
+        n += 1
+        out = base.with_name(f"{base.name}-{n}")
+    return out
+
+
+def set_aside(path: Path) -> Path:
+    """An unreadable store file renamed out of the way and kept (design §4.10, TD-2597), so no later save
+    writes over it and no later start reads it as a store. A hard link then an unlink, so a name taken
+    between the look and the move is never written over. Raises where it cannot be moved: a store that
+    can neither be read nor set aside must not be written over."""
+    while True:
+        to = _aside_name(path)
+        try:
+            os.link(path, to)
+        except FileExistsError:
+            continue
+        except OSError:
+            os.rename(path, to)  # a file system with no hard links
+            return to
+        os.unlink(path)
+        with contextlib.suppress(OSError):
+            _fsync_dir(path.parent)
+        return to
 
 
 class SessionStore:
+    """The session records, one `<id>.json` each. `set_aside` lists the records `load_all` found there and could
+    not read, each renamed `<id>.json.unreadable-<UTC time>` and kept (design §4.10, TD-2597). `sync_every` is
+    whether every save syncs, read once from the directory's mount (`syncs_every_save`). `on_save` is told each
+    record written, after its file: how the host agent marks the records a push builds (design §4.4 *A push builds
+    the records that changed*, TD-2588), the home's and each node's copies alike, from whatever thread saved it."""
+
     def __init__(self, root: Path | None = None):
         self.root = root or paths.sessions_dir()
         self.root.mkdir(parents=True, exist_ok=True)
+        self.set_aside: list[Path] = []
+        self.sync_every = syncs_every_save(self.root)
+        self.on_save: Callable[[Session], None] | None = None
 
     def path(self, session_id: str) -> Path:
         return self.root / f"{session_id}.json"
@@ -62,28 +157,49 @@ class SessionStore:
         p = self.path(session_id)
         if not p.is_file():
             return None
-        return Session.from_dict(json.loads(p.read_text(encoding="utf-8")))
+        return self._seeded(json.loads(p.read_text(encoding="utf-8")))
 
     def load_all(self) -> dict[str, Session]:
+        """Every record. One that is there and will not load is set aside, never skipped (TD-2597): skipped, a
+        pane still alive under its id would be adopted as a shell and saved over it, mail and all."""
         out: dict[str, Session] = {}
         for p in sorted(self.root.glob("*.json")):
             try:
-                s = Session.from_dict(json.loads(p.read_text(encoding="utf-8")))
-            except (OSError, ValueError, KeyError, TypeError):
-                continue  # a half-written or foreign file never takes the agent down
+                s = self._seeded(json.loads(p.read_text(encoding="utf-8")))
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                if p.is_file():  # a half-written or foreign file never takes the agent down, and is kept
+                    self.set_aside.append(set_aside(p))
+                continue
             out[s.id] = s
         return out
 
-    def save(self, session: Session) -> None:
-        _atomic_write(self.path(session.id), json.dumps(session.to_dict(), indent=1))
+    def _seeded(self, raw: dict[str, Any]) -> Session:
+        """A stored record, its `last_read_at` seeded once where the file has no such key at all — written before
+        the build that writes it on every record (design §4.10 *What survives a restart and a dropped link*,
+        TD-2592): the load's time, saved, so the doorbell's run is forgotten once and no seat is held for rings
+        from before the build. A key that is there, null included, is kept as it stands."""
+        s = Session.from_dict(raw)
+        if "last_read_at" not in raw:
+            s.last_read_at = now_iso()
+            with contextlib.suppress(OSError):  # unsaved, it is seeded again at the next load: never set aside for it
+                self.save(s)
+        return s
+
+    def save(self, session: Session, *, sync: bool = False) -> None:
+        """`sync` where the save lands, moves or marks mail (design §4.10 *A save is on disk before it is answered*)."""
+        _atomic_write(self.path(session.id), json.dumps(session.to_dict(), indent=1), sync=sync or self.sync_every)
+        if self.on_save is not None:
+            self.on_save(session)
 
     def delete(self, session_id: str) -> None:
         self.path(session_id).unlink(missing_ok=True)
 
 
 class PersonInboxStore:
-    """The person inbox's file (design §4.10): a list of entries, written whole on every change and
-    reloaded on restart. A missing or unreadable file is an empty inbox, never a crash.
+    """The person inbox's file (design §4.10): a list of entries, written whole and synced on every change
+    and reloaded on restart. A missing file is an empty inbox; one that is there and will not read or parse
+    is set aside under `person_inbox.json.unreadable-<UTC time>` and kept (`set_aside`), and the inbox
+    starts empty, never written over it (TD-2597).
 
     `rev` is the inbox's revision (design §4.4 *Each reading has one owner*, TD-616): bumped by every
     save, and `on_save` told it, which is how the host agent pushes `inbox` on every change without
@@ -95,16 +211,20 @@ class PersonInboxStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.rev = time.time_ns() // 1_000_000
         self.on_save: Callable[[int], None] | None = None
+        self.set_aside: Path | None = None
 
     def load(self) -> list[MailEntry]:
+        if not self.path.exists():
+            return []
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
             return [MailEntry.from_dict(d) for d in raw.get("entries", [])]
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            self.set_aside = set_aside(self.path)
             return []
 
     def save(self, entries: list[MailEntry]) -> None:
-        _atomic_write(self.path, json.dumps({"entries": [e.to_dict() for e in entries]}, indent=1))
+        _atomic_write(self.path, json.dumps({"entries": [e.to_dict() for e in entries]}, indent=1), sync=True)
         self.rev += 1
         if self.on_save is not None:
             self.on_save(self.rev)
@@ -191,7 +311,7 @@ class RepoStore:
 class HostStore:
     """The home's own `host` record (design §6 *Balance*, TD-239), `{teams: {<team>: {...}},
     last_tick?, first_shape_off?, ci_spells?, disk_low?, memory_low?, left_behind?, ended_runs?, seats_told?, stuck?,
-    stuck_open?, builtins?}` — `last_tick` the
+    stuck_open?, builtins?, room_waits?}` — `last_tick` the
     agent's newest tick (§4.5 row 5 (b), TD-490), `first_shape_off` the last readable reading of the cut-over's
     marker (§4.9e, TD-2076), `ci_spells` the *CI not starting* rows' spells by owner (§4.4, TD-687), `disk_low`
     the *temporary space low* rows' spells by `<host>:<pool>` (§4.6, TD-2083), `memory_low` the *memory low* rows'
@@ -199,13 +319,17 @@ class HostStore:
     this host's unattended runs that ended, `{<id>: {"runs": [{"from", "to"}]}}` (§4.6, TD-2137), `seats_told` the
     seat budget's notes sent, by the seat's address (§4.6, TD-2133), `stuck` and `stuck_open` rule 13's stuck work
     and its board lines' clocks (§6 *Stuck work*, TD-1496), `builtins` each built-in set's `node_cannot_run` by set
-    (§4.9d *Where a seat's session launches*, §5, TD-2276), each shape-checked — written whole each
+    (§4.9d *Where a seat's session launches*, §5, TD-2276), `room_waits` what waits for room by host (§4.9
+    *What waits is said*, TD-2887, `sessionorc.roomwait`), each shape-checked — written whole each
     time it changes. A missing or unreadable file is an empty record, never a crash: the
     next tick writes what stands."""
 
     def __init__(self, path: Path | None = None):
         self.path = path or paths.host_file()
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        # the host agent's own store sets it (design §4.4 *A push builds the records that changed*, TD-2588): told
+        # after each save that is not `quiet`, from whatever thread saved; a switch-over's stores set none
+        self.on_save: Callable[[], None] | None = None
 
     def load(self) -> dict[str, Any]:
         try:
@@ -225,7 +349,17 @@ class HostStore:
         # `disk_low`: §4.6 *Told before the pool is full*, TD-2083; `memory_low`: *Told when memory runs short*, TD-2136
         # `left_behind`, `ended_runs`: *Told what finished sessions left running*, TD-2137
         # `seats_told`: §4.6 *A seat is told instead*, TD-2133; `builtins`: a set's node marks, §4.9d, TD-2276
-        for name in ("ci_spells", "disk_low", "memory_low", "left_behind", "ended_runs", "seats_told", "builtins"):
+        # `room_waits`: what waits for room on each host, §4.9 *What waits is said*, TD-2887
+        for name in (
+            "ci_spells",
+            "disk_low",
+            "memory_low",
+            "left_behind",
+            "ended_runs",
+            "seats_told",
+            "builtins",
+            "room_waits",
+        ):
             spells = raw.get(name) if isinstance(raw, dict) else None
             if isinstance(spells, dict) and (kept := {str(k): v for k, v in spells.items() if isinstance(v, dict)}):
                 rec[name] = kept
@@ -237,8 +371,11 @@ class HostStore:
                 rec[name] = kept
         return rec
 
-    def save(self, record: dict[str, Any]) -> None:
+    def save(self, record: dict[str, Any], *, quiet: bool = False) -> None:
+        """The record written whole; `quiet` tells `on_save` nothing (the tick's save of `last_tick` alone)."""
         _atomic_write(self.path, json.dumps(record, indent=1))
+        if not quiet and self.on_save is not None:
+            self.on_save()
 
 
 def _instant(at: Any) -> datetime | None:

@@ -233,11 +233,12 @@ async def test_the_home_hands_its_person_inbox_to_the_reading_it_pushes(agent, t
 
     monkeypatch.setattr(agent, "_broadcast", push)
     await agent._queue_pass(NOW)
-    assert _by_id(sent[-1]["queue"])["r#TD-001"]["status"] == "needs you"  # nothing in the inbox yet
+    assert sent == [{"event": "queue"}]  # the event carries no reading (TD-2589): the page asks
+    assert _by_id(await agent.rpc_queue())["r#TD-001"]["status"] == "needs you"  # nothing in the inbox yet
     agent.person_inbox.append(_q())
     await agent._queue_pass(NOW + timedelta(seconds=2))
     assert [e["event"] for e in sent] == ["queue", "queue"]
-    c = _by_id(sent[-1]["queue"])["r#TD-001"]
+    c = _by_id(await agent.rpc_queue())["r#TD-001"]
     assert c["top"]["state"] == "answered — waiting on designer" and c["status"] != "needs you"
     assert _by_id(await agent.rpc_queue())["r#TD-001"]["top"]["answered"]["mid"] == "m-1"
 

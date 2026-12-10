@@ -7,7 +7,8 @@ again under it before anything is merged or written. The gate ends one of four w
 
 - it passes, and the home merges; the record stays `merging` until Reconcile reads its object gone (the pull request
   nobody held merged, or a board answer's line archived by its pull request) and closes it;
-- a cause a session can cure takes the `refused` move of the outcome that sent the job to merge, from the stage that
+- a cause a session can cure, the pull request conflicting with main among them (read by `land`, not by a gate row,
+  TD-3045), takes the `refused` move of the outcome that sent the job to merge, from the stage that
   gave it (the job stage's `work-pushed`, or a review stage's `ship`), counted as any move's: back to
   the job's own stage, where the seat's next pass starts a fresh job session told the failing rows, or to a review
   stage; anywhere else, a limit or the cap reached, the job goes to the person;
@@ -30,7 +31,17 @@ from shiftlead.stage_end import destination
 from shiftlead.stage_job_end import _stage, _where
 from shiftlead.stage_job_start import job_stage
 from shiftlead.stage_make import Made
-from shiftlead.stage_merge import _STAMP, NO_READING_FOR, SESSION_ROWS, Gate, Land
+from shiftlead.stage_merge import (
+    _STAMP,
+    CONFLICT,
+    NO_READING_FOR,
+    SESSION_ROWS,
+    Gate,
+    Head,
+    Land,
+    conflicts,
+    head_again,
+)
 from shiftlead.stagerecord import StageStore, _now
 
 Line = Callable[[Mapping[str, Any], str], str | None]  # `JobReach.line`: the home's plain board line, its id or None
@@ -102,7 +113,9 @@ def _no_reading(store: StageStore, key: str, head: str | None, why: str, line: L
 def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, Any], why: str, line: Line) -> Made:
     """A cause a session can cure: the `refused` move of the outcome and stage `merging` names (the job stage's
     `work-pushed`, or a review stage's `ship`), its limit and the flow's cap
-    counted as any move's. A destination a job never goes to, `merge` among them, is the person's."""
+    counted as any move's. A destination a job never goes to, `merge` among them, is the person's. An audit's fix job
+    goes to the job's own stage in place of that destination, counted against the same limit (§4.9c *An audit may fix
+    the docs itself*, TD-3039)."""
     with store.locked():
         record = _current(store, key, head)
         if record is None:
@@ -116,7 +129,8 @@ def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, An
         outcome = str(merging.get("outcome") or "work-pushed")
         raw = destination(stage, outcome).get("refused", "person")
         where = destination({"refused": raw}, "refused")
-        went = _where(doc, here, str(where["to"]))
+        fix = record.get("kind") == stage_job.FIX
+        went = here if fix else _where(doc, here, str(where["to"]))
         if went in ("person", "merge"):
             return _to_person(store, record, f"the merge was refused: {why}", line)
         count, counts = f"{at}:refused", dict(record.get("counts") or {})
@@ -154,9 +168,15 @@ def run(
     land: Land,
     line: Line,
     now: datetime | None = None,
+    *,
+    shut: bool = False,
+    reread: Head | None = None,
 ) -> Made:
     """Run the gate on the job's head and take the one way it ended. `head_now` is its pull request's head as the
-    pass read it (None: not read), and `doc` the flow of the job's team."""
+    pass read it (None: not read), and `doc` the flow of the job's team. `shut`: the pass read its pull request merged
+    or closed, so no gate runs and the record stays `merging` until Reconcile reads its object gone (TD-2579), the
+    hour's bound of no reading sending it to the person should that never come. A `head_now` that is not the
+    record's is read again by its number (`reread`, `head_again`, TD-2772) before it refuses the merge."""
     at = now or datetime.now(UTC)
     with store.locked():
         record = store.job(key)
@@ -169,10 +189,16 @@ def run(
 
     if not pr or not head:
         return unread("the record names no pull request or head to merge")
+    if shut:
+        return unread("its pull request is no longer open, and its object has not yet read gone")
     if not head_now:
         return unread("the pull request's head was not read")
     if head_now != head:
-        return _refused(store, key, head, doc, f"the head is {head_now[:12]}, not the one the job pushed", line)
+        head_now = head_again(reread, int(pr), head_now)
+        if not head_now:
+            return unread("the pull request's head was not read again after the record's")
+        if head_now != head:
+            return _refused(store, key, head, doc, f"the head is {head_now[:12]}, not the one the job pushed", line)
     try:
         got = gate(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a gate that cannot run is no reading, whatever it raised
@@ -197,4 +223,6 @@ def run(
         why = land(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a merge that cannot run leaves the record to be tried again
         why = f"the merge could not run: {e}"
+    if why and conflicts(why):
+        return _refused(store, key, head, doc, CONFLICT, line)
     return unread(why) if why else Made(True)

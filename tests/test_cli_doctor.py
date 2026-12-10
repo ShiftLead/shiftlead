@@ -1,5 +1,5 @@
 """TD-465 slice 2, design §4.7 **`ao doctor`**: the client's verdicts over the `doctor` RPC's
-readings — nine checks in order, each in `ao org check`'s words, every lack naming its cure, the
+readings — ten checks in order, each in `ao org check`'s words, every lack naming its cure, the
 closing count, exit 1 on a lack and 3 with no host agent, `ao doctor <check>…`, `--json` with each
 check's raw reading, *home only* on a node for the build and org. The RPC is faked: what is judged is the reading."""
 
@@ -64,6 +64,18 @@ def reading(**over) -> dict:
         ],
         "nodes": [],
         "files": {"settings.yml": {"path": "/h/settings.yml", "error": None}},
+        # suites at once (§6, TD-2591): the number written for every holder, nothing running
+        "suites": {
+            "host": "kmaster",
+            "home": True,
+            "n": 2,
+            "set": None,
+            "written": 2,
+            "dir": "/h/suites",
+            "default": {"n": 2, "from": "half of 16 GB over 3 GB, 8 cores over 4"},
+            "holders": [],
+            "waiters": [],
+        },
     }
     r.update(over)
     return r
@@ -87,6 +99,19 @@ def test_the_server_under_the_user_manager_is_a_warning_and_its_system_unit_ok()
     assert v == "warning" and "a stop of `systemd --user` ends every session" in text
     [(v, text)] = verdicts(doctor.tmux(reading()["tmux"]))
     assert v == "ok" and text.startswith("tmux — server 41022 since ") and text.endswith("shiftlead-tmux.service")
+
+
+def test_with_the_unit_installed_a_stray_server_is_named_and_a_missing_one_names_the_unit():
+    """TD-2514: where the tmux unit is installed, a server outside it holds the unit's socket, and no server is
+    the unit down."""
+    stray = {**reading()["tmux"], "unit": True, "pid": 7311, "cgroup": "/user.slice/session-4.scope", "runs": "none"}
+    [(v, text)] = verdicts(doctor.tmux(stray))
+    assert v == "lacking"
+    assert "outside its unit" in text and "pid 7311" in text and "/user.slice/session-4.scope" in text
+    [(v, text)] = verdicts(doctor.tmux({"pid": None, "unit": True}))
+    assert v == "lacking" and "sudo systemctl start shiftlead-tmux.service" in text
+    [(v, text)] = verdicts(doctor.tmux({**reading()["tmux"], "unit": True}))
+    assert v == "ok" and text.endswith("system unit shiftlead-tmux.service")
 
 
 def test_a_scraped_session_warns_and_a_stale_queue_and_a_dead_hook_command_lack():
@@ -243,13 +268,14 @@ def agent(monkeypatch):
     monkeypatch.setattr(cli.service, "watch_reading", lambda: state["watch"])
     # the route line asks the UI's ports: never this machine's (its own test is test_connect.py)
     monkeypatch.setattr(cli, "_reach", lambda: None)
+    monkeypatch.setattr(cli.service, "unit_ports", lambda: (8765, 8766))
     monkeypatch.setattr(
         cli.connect, "route_line", lambda reach, *a, node=False, **k: [doctor._row("route", doctor.OK, "route — faked")]
     )
     return state
 
 
-def test_the_nine_checks_in_order_then_the_count(agent, capsys):
+def test_the_ten_checks_in_order_then_the_count(agent, capsys):
     assert cli.main(["doctor"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert [line.split(" — ")[0] for line in out[:-1]] == [
@@ -259,11 +285,12 @@ def test_the_nine_checks_in_order_then_the_count(agent, capsys):
         "ok: identity",
         "ok: profile grind",
         "ok: nodes",
+        "ok: suites",
         "ok: org",
         "ok: repos",
         "ok: route",
     ]
-    assert out[-1] == "ok: 9 checks"
+    assert out[-1] == "ok: 10 checks"
 
 
 def test_a_seeded_lack_exits_1_and_json_carries_the_raw_reading(agent, capsys):
@@ -480,3 +507,18 @@ def test_the_agent_line_says_whether_the_watch_stands(agent, capsys):
     assert doctor.agent("0.3.1", None, {}, True, None)[0]["verdict"] == "home only", "a node reads no watch"
     standing = {"loaded": True, "active": "active", "last": "n/a"}
     assert doctor.agent("0.3.1", None, {"ahead": 0}, False, standing)[0]["text"].endswith("last run none yet")
+
+
+def test_the_route_line_asks_the_ports_the_installed_unit_names(agent, monkeypatch, capsys):
+    """TD-2925: `ao doctor route` passes the installed UI unit's ports, so a `--route-port` install is asked
+    on its own port."""
+    got = {}
+    monkeypatch.setattr(cli.service, "unit_ports", lambda: (8765, 9123))
+
+    def line(reach, plain=0, route=0, *, node=False, **k):
+        got.update(plain=plain, route=route)
+        return [doctor._row("route", doctor.OK, "route — faked")]
+
+    monkeypatch.setattr(cli.connect, "route_line", line)
+    assert cli.main(["doctor", "route"]) == 0
+    assert got == {"plain": 8765, "route": 9123}

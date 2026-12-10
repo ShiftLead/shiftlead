@@ -91,6 +91,33 @@ def test_a_rows_year_its_default_and_its_detail_read_only_what_they_can(tmp_path
     assert row["detail"] == "one\ntwo"
 
 
+def test_a_rows_year_is_read_against_the_callers_day_not_the_clock(tmp_path, monkeypatch):
+    """TD-2491: *added Oct 7* leaves the year off by the year of `ledger_for_you`'s `now`, so a fixed `now` reads
+    the same words whatever the runner's clock says (a year ahead here); given no day, `_added_words` reads the
+    clock's."""
+    from datetime import UTC, date, datetime
+
+    from shiftlead.ui import inbox
+    from shiftlead.ui.app import ledger_for_you
+
+    class _Ahead(date):
+        @classmethod
+        def today(cls):
+            return cls(2027, 6, 1)
+
+    monkeypatch.setattr(inbox, "date", _Ahead)
+    root = str(tmp_path / "agentorc")
+    repos = {root: {"name": "agentorc", "root": root, "ledger": {"entries": [_e("TD-9", added="2026-10-07")]}}}
+
+    def added(now):
+        return ledger_for_you(repos, [], {}, now)["groups"][0]["rows"][0]["added"]
+
+    assert added(datetime(2026, 10, 15, 12, 0, tzinfo=UTC)) == "added Oct 7"
+    assert added(datetime(2031, 1, 2, 12, 0, tzinfo=UTC)) == "added Oct 7, 2026"
+    assert inbox._added_words("2026-10-07") == "added Oct 7, 2026"  # no day given: the clock's, a year ahead
+    assert inbox._added_words("2027-03-04") == "added Mar 4" and inbox._added_words("nope") == ""
+
+
 def _render(lf, tmp_path, monkeypatch, horizon=None):
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     (tmp_path / "hosts.yml").write_text("local:\n  name: kmaster\n  local: true\n")

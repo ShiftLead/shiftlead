@@ -33,9 +33,13 @@ the org a client sees is the aggregate (§4.9 *The org is an aggregate*, TD-229)
 in the teams of every checkout in the host's registry, the org file winning a name collision (the
 repo's reads *shadowed*) and a name two repos define refused in both, and says where each of a
 repo's teams lands (`landing`: the org file's `place:`, else this host). The file is read by the
-clients (`ao team`, `ao new`, the UI) on every use and cached nowhere; the host agent never reads
-it — it stores `team` and `project` as two plain strings on the record; nothing that acts keys on them but
-a team's own settings and the mail gate (§4.10, §9 invariant 9). With no file the org is empty.
+clients (`ao team`, `ao new`, the UI) on every use and cached nowhere, and by the code the host agent runs
+through the `shiftlead.home_calls` entry points (the stage pass, the Flows page's calls and `builtins_show`, switched
+or not, and, on a switched home, a switched team's `team_show`, and `team_switch` and `team_switch_preview` of a
+team on a node; design §5 *Who reads them*);
+`sessionorc`'s own code never reads it — it stores `team` and `project` as two plain strings on the record;
+nothing that acts keys on them but a team's own settings and the mail gate (§4.10, §9 invariant 9). With no
+file the org is empty.
 """
 
 from __future__ import annotations
@@ -51,7 +55,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import hosts, paths, yamltext
+from sessionorc import hosts, paths, teamstore, yamltext
 from sessionorc import settings as settings_mod
 from sessionorc.models import GRANTS
 from sessionorc.seats import INTERACTIVE, OUTSIDE
@@ -98,7 +102,7 @@ class ManagerDef:
 
 DIRECTOR_NAME = "director"  # the org's one director seat's session name (§4.9b *The director seat*, TD-642)
 DIRECTOR_TRIGGER = "prompt"  # its trigger, the director's alone (§6 rule 3)
-DIRECTOR_GRANT = "permit"  # its grant (§4.8), which only the director seat holds
+DIRECTOR_GRANT = "permit"  # its grant (§4.8): the director seat's, and a prompts seat's on its own repo
 
 
 @dataclass
@@ -669,6 +673,7 @@ def with_repos(
     *,
     repos_of: ReposOf | None = None,
     stand_in: Mapping[str, Path] | None = None,
+    first_shape_off: bool | None = None,
 ) -> tuple[Org, list[str]]:
     """The org a client sees (design §4.9 *The org is an aggregate*, TD-229): `org` — the org file —
     plus the `teams:` of every checkout in `roots` (the host's repos registry), as each is checked
@@ -687,7 +692,18 @@ def with_repos(
 
     `stand_in` maps a registry entry, as written, to the directory read in its place (`ao org check
     --root <dir>`, §4.7, TD-942): its `.shiftlead.yml` is the one at `<dir>`, under the registered
-    checkout's name, and its checkout on this host is `<dir>`."""
+    checkout's name, and its checkout on this host is `<dir>`.
+
+    After the cut-over (§4.9e *What decides which shape runs*, TD-2604) a repo file's `teams:` block is not
+    read, so no repo adds a team, and a `place:` naming a team no repo defines is no note: a team's host is
+    then `settings.yml`'s `host`. `first_shape_off` None reads the marker (`teamstore.first_shape_off`)."""
+    marker: list[bool] = [] if first_shape_off is None else [first_shape_off]
+
+    def off() -> bool:  # read only where a block or a `place:` asks: a bare home's read makes no directory
+        if not marker:
+            marker.append(teamstore.first_shape_off())
+        return marker[0]
+
     notes: list[str] = []
     file_org = org
     stand_in = stand_in or {}
@@ -707,7 +723,7 @@ def with_repos(
         except (OSError, ValueError) as e:
             notes.append(f"{at if at is not None else root}: {str(e).strip(chr(34))}")
             continue
-        if cfg.teams and cfg.root:
+        if cfg.teams and cfg.root and not off():  # left from before the switch-over: `ao org check` names it
             found.append((cfg, dict(cfg.teams), where if at is not None else None))
     by_name: dict[str, list[Path]] = {}
     for cfg, teams, _ in found:
@@ -743,7 +759,7 @@ def with_repos(
     notes.extend(org.unlanded.values())
     notes.extend(v for v in org.refused.values() if v not in notes)
     for tname, host in org.place.items():  # a mistyped name would otherwise place nothing, silently
-        if tname not in org.teams and tname not in org.refused:
+        if not off() and tname not in org.teams and tname not in org.refused:
             notes.append(f"place.{tname}: no registered repo defines a team {tname!r} — nothing is placed on {host}")
     return org, notes
 

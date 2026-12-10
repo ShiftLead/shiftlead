@@ -22,7 +22,7 @@ from shiftlead.stage_make import Made
 from shiftlead.stage_pass import Reach, Step, step
 from shiftlead.stage_read import EntryFacts, EntryLedger
 from shiftlead.stage_start import Work
-from shiftlead.stagerecord import StageStore, StateError, flow_version, new_record
+from shiftlead.stagerecord import StageStore, StateError, StateMoved, flow_version, new_record
 
 TID = "TD-7"
 HEAD = "a" * 40
@@ -153,6 +153,62 @@ def test_an_offer_keeps_the_spend_the_reach_reads_for_its_holder(store):
     assert store.entry(TID)["spent_before"] == {"s2": sums}
 
 
+def test_an_act_whose_write_found_the_branch_moved_is_chosen_again_and_counts_no_refusal(store, monkeypatch):
+    """§4.9c *A write is made only over the tip its act read* (TD-2586): a moved act is logged, its step says so, and
+    it neither starts nor ends a refusal's spell."""
+    from datetime import timedelta
+
+    def moved(*_a: Any, **_k: Any) -> Any:
+        raise StateMoved()
+
+    monkeypatch.setattr(stage_pass, "_make", moved)
+    got = step(store, put(store, holder=None), facts(may_start=True, within_size=True), World().reach)
+    assert got.act.name == "offer" and got.moved and got.made is None
+    state = stage_pass.RepoState()
+    no = Step(TID, act=got.act, made=Made(False, "x"))
+    stage_pass.note_refusals(state, "t", [no], NOW)
+    stage_pass.note_refusals(state, "t", [got], NOW + timedelta(minutes=5))
+    assert state.spells[("t", TID)].passes == 1, "a moved act neither counts nor ends the spell"
+    assert stage_pass.note_refusals(stage_pass.RepoState(), "t", [got], NOW) == []
+
+
+def _push_from_another_clone(store: StageStore, tmp_path: Path) -> None:
+    """A writer outside the home moves `shiftlead/state`: a file pushed to it by plain git from a second clone."""
+    other = tmp_path / "other"
+    origin = subprocess.run(
+        ["git", "-C", str(store.root), "remote", "get-url", "origin"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    subprocess.run(["git", "clone", "-q", "-b", "shiftlead/state", origin, str(other)], check=True)
+    git(other, "config", "user.email", "t@example.com")
+    git(other, "config", "user.name", "t")
+    (other / "flows").mkdir(exist_ok=True)
+    (other / "flows" / "theirs.yml").write_text("theirs\n")
+    git(other, "add", "flows/theirs.yml")
+    git(other, "commit", "-q", "-m", "theirs")
+    git(other, "push", "-q", "origin", "HEAD:shiftlead/state")
+
+
+def test_an_offer_whose_write_finds_the_branch_moved_ends_its_session_and_counts_no_refusal(store, tmp_path):
+    """§4.9c *A write is made only over the tip its act read* (TD-2586), through the real offer: another clone pushes
+    while the offer's claim is made, so its write is refused its lease. The session it started is ended, the step is
+    moved, nothing of the offer is written over the other's commit, and no refusal's spell is started."""
+    world = World()
+    claimed = world.claim
+
+    def claim(holder: str, tid: str) -> str | None:
+        _push_from_another_clone(store, tmp_path)
+        return claimed(holder, tid)
+
+    world.reach = replace(world.reach, claim=claim)
+    got = step(store, put(store, holder=None), facts(may_start=True, within_size=True), world.reach)
+    assert got.act.name == "offer" and got.moved and not got.made.made
+    assert world.ended == ["s2"], "the session the moved offer started is ended"
+    assert store.entry(TID)["holder"] is None
+    assert store.flow("theirs") == "theirs\n", "the other writer's commit stands"
+    state = stage_pass.RepoState()
+    assert stage_pass.note_refusals(state, "t", [got], NOW) == [] and state.spells == {}
+
+
 def test_an_offer_whose_claim_is_refused_ends_the_session_it_started(store):
     world = World(refused="over its line")
     got = step(store, put(store, holder=None), facts(may_start=True, within_size=True), world.reach)
@@ -239,6 +295,28 @@ def reach(monkeypatch: pytest.MonkeyPatch, call: Calls, *, started: bool = True,
     monkeypatch.setattr(stage_start, "team_started", lambda *a: started)
     team = SimpleNamespace(name="t")
     return stage_pass.reach_for(call, object(), team, {}, lambda *a: None, lambda *a: None, host="", here="h")
+
+
+class Resting:
+    """A host agent's `call` that answers `get` with an unattended session resting since `since`, and records each
+    method and its arguments."""
+
+    def __init__(self, since: str = "2026-11-30T10:00:00Z") -> None:
+        self.since, self.seen = since, []
+
+    def __call__(self, method: str, **kw: Any) -> dict[str, Any]:
+        self.seen.append((method, kw))
+        return {"state": "idle", "unattended": True, "since": self.since} if method == "get" else {}
+
+
+def test_the_built_reach_closes_a_finished_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TD-2627: the reach the home builds carries `finish`, so a finished session that rested is read and closed; a
+    `None` would close nothing, silently (§4.9c act 5 *A finished session is closed too*)."""
+    call = Resting()
+    got = reach(monkeypatch, call)  # type: ignore[arg-type]
+    assert got.finish is not None and got.finish("s1", "2026-11-30T10:00:00Z||")
+    assert [(m, kw["id"]) for m, kw in call.seen] == [("get", "s1"), ("close", "s1")]
+    assert call.seen[1][1]["closer"]["why"] == stage_start.FINISHED
 
 
 def test_a_start_creates_the_session_and_names_its_holder(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -374,6 +452,13 @@ def test_a_pass_turns_to_its_open_records_then_what_its_lane_may_take() -> None:
     }
     entries = [row("TD-3"), row("TD-4"), row("TD-5"), row("TD-6", pickable="no"), row("board:x")]
     assert stage_pass.targets(records, entries, "t") == ["TD-1", "TD-3", "TD-5"]
+
+
+def test_a_pass_turns_to_the_entries_in_the_ranks_order_after_its_open_records() -> None:
+    """TD-2867: the rank's `order`, not the ledger's file order; an entry with no order after the ranked, by id."""
+    records = {"TD-9": {"team": "t"}}
+    entries = [row("TD-2", order=2), row("TD-12"), row("TD-3", order=0), row("TD-5"), row("TD-8", order=1)]
+    assert stage_pass.targets(records, entries, "t") == ["TD-9", "TD-3", "TD-8", "TD-2", "TD-5", "TD-12"]
 
 
 def test_a_reopened_entry_is_turned_to_under_its_records_own_key() -> None:
@@ -522,13 +607,34 @@ def test_unreadable_records_take_no_act_and_keep_the_last_passs_sightings(store,
     assert got == stage_pass.TeamPass(seen=("a",), read=False) and world.ended == []
 
 
+def test_unreadable_records_hand_on_the_last_passs_rests(store, monkeypatch):
+    """TD-2627: a pass that cannot read the records hands the rests it was given to the next, so no rest starts over."""
+
+    def broken() -> dict[str, Any]:
+        raise StateError("origin did not answer")
+
+    monkeypatch.setattr(store, "entries", broken)
+    rested = {"b": "2026-11-30T10:00:00Z||"}
+    got = stage_pass.team_pass(store, repo_facts(store, row()), no_sessions(), World().reach, local="h", rested=rested)
+    assert got.finished == rested and not got.read
+
+
+def test_a_moved_flow_copy_hands_on_the_last_passs_rests(store):
+    rested = {"b": "2026-11-30T10:00:00Z||"}
+    got = stage_pass.team_pass(
+        store, repo_facts(store, row()), no_sessions(), World().reach, local="h", rested=rested, kept="name: other\n"
+    )
+    assert got.finished == rested and not got.read
+
+
 def test_the_flow_copy_is_stored_once_the_records_are_read(store, read_as_given):
     order: list[str] = []
     entries, put_flow = store.entries, store.put_flow
     store.entries = lambda: (order.append("read"), entries())[1]  # type: ignore[method-assign]
-    store.put_flow = lambda team, text: (order.append("put"), put_flow(team, text))[1]  # type: ignore[method-assign]
+    store.put_flow = lambda team, text, **kw: (order.append("put"), put_flow(team, text, **kw))[1]  # type: ignore[method-assign]
     stage_pass.team_pass(store, repo_facts(store), no_sessions(), World().reach, local="h", put="name: f\n")
-    assert order == ["read", "put"] and store.flow("t") == "name: f\n"
+    # the new entries' sweep reads the records again for its acts (§4.9 *The order a short room is shared in*)
+    assert order == ["read", "put", "read"] and store.flow("t") == "name: f\n"
 
 
 def test_a_stranded_session_never_holds_back_the_acts_on_an_open_record(store, read_as_given, monkeypatch):
@@ -543,7 +649,7 @@ def test_a_stranded_session_never_holds_back_the_acts_on_an_open_record(store, r
 
 @pytest.mark.parametrize("error", [StateError("refused"), ValueError("not a team name")])
 def test_a_flow_copy_that_cannot_be_stored_steps_no_entry(store, read_as_given, monkeypatch, error):
-    def refuse(_team: str, _text: str) -> str:
+    def refuse(_team: str, _text: str, **_kw: Any) -> str:
         raise error
 
     monkeypatch.setattr(store, "put_flow", refuse)
@@ -551,6 +657,33 @@ def test_a_flow_copy_that_cannot_be_stored_steps_no_entry(store, read_as_given, 
         store, repo_facts(store, row()), no_sessions(), World().reach, local="h", put="name: f\n"
     )
     assert got.flow_unstored and got.steps == () and store.entry(TID) is None
+
+
+def test_a_flow_copy_that_cannot_be_stored_still_hands_on_what_the_pass_saw(store, read_as_given, monkeypatch):
+    """TD-2570: a pass whose flow copy is refused still passes its stranded and finished sightings to the next, so a
+    copy that keeps failing never keeps a session from being ended or closed."""
+
+    def refuse(_team: str, _text: str, **_kw: Any) -> str:
+        raise StateError("refused")
+
+    monkeypatch.setattr(store, "put_flow", refuse)
+    world, closed = World(), []
+    reach = replace(world.reach, finish=lambda a, at: closed.append((a, at)))
+    read = SessionsRead({"a": stage_session(), "b": finished_session()}, frozenset(), frozenset())
+    first = stage_pass.team_pass(store, repo_facts(store, row()), read, reach, local="home", put="name: f\n")
+    assert first.flow_unstored and first.seen == ("a",) and list(first.finished) == ["b"]
+    assert (world.ended, closed) == ([], [])
+    second = stage_pass.team_pass(
+        store,
+        repo_facts(store, row()),
+        read,
+        reach,
+        local="home",
+        before=first.seen,
+        rested=first.finished,
+        put="name: f\n",
+    )
+    assert second.flow_unstored and world.ended == ["a"] and closed == [("b", "2026-11-30T10:00:00Z||")]
 
 
 def test_a_record_that_is_not_an_object_never_stops_the_pass(store, read_as_given, monkeypatch):
@@ -705,6 +838,33 @@ def test_a_passing_flow_replaces_the_copy_after_the_pass_reads_the_records(store
     assert store.flow("t") == GOOD and teams.flows["t"].put == GOOD
 
 
+@pytest.mark.parametrize("current", [GOOD, GOOD + "# edited\n"], ids=["copy-kept", "copy-to-put"])
+def test_a_switch_between_the_flows_choice_and_the_teams_pass_is_never_overwritten(
+    store, read_as_given, monkeypatch, current
+):
+    """§4.9c *Every read that decides a write is in the write's span, the team's copy of its flow among them*
+    (TD-2586): a Switch pushes another flow's copy after `_repo_team` read the copy it chose from. The pass neither
+    writes its own choice over the Switch's copy nor runs an act on the copy it read: the team has no reading this pass,
+    and its flow is chosen again at the next."""
+    store.put_flow("t", GOOD)
+    put(store, holder=None)
+    switched = GOOD.replace("name: f", "name: g")
+    chose = stage_pass.team_flow
+
+    def choose_then_switch(*args: Any) -> Any:
+        got = chose(*args)
+        StageStore(store.root).put_flow("t", switched)  # the Switch's commit point, by the home's own writer
+        return got
+
+    monkeypatch.setattr(stage_pass, "team_flow", choose_then_switch)
+    state, teams = stage_pass.RepoState(), Teams(store)
+    got = stage_pass.repo_pass(store, state, {"t": (current, [])}, teams.facts, no_sessions(), teams.reach, local="h")
+    assert not got.teams["t"].read and got.teams["t"].steps == ()
+    assert store.flow("t") == switched, "the Switch's copy stands"
+    assert store.entry(TID)["holder"] is None, "no act ran on the copy the Switch replaced"
+    assert got.refused == () and state.spells == {}
+
+
 def test_a_team_with_no_facts_is_unread_and_the_others_go_on(store, read_as_given):
     state, teams = stage_pass.RepoState(), Teams(store, none_for=("a",))
     flows = {"a": (GOOD, []), "b": (GOOD, [])}
@@ -808,6 +968,28 @@ def test_a_refusal_stands_after_three_passes_over_ten_minutes_and_is_told_once()
     assert stage_pass.note_refusals(state, "t", [no], at[4]) == [], "told once"
 
 
+def test_an_offer_a_node_refused_is_told_with_the_nodes_reason(store) -> None:
+    """TD-2582 (§4.9c *A refusal that stands*, §4.9d *A team on a node*): a start held back by a node's refusal is
+    refused with the node's words, the same on every pass while the hold stands, so the note that tells it names
+    them rather than saying only that no session was started."""
+    from datetime import timedelta
+
+    words = "t cannot run opus on n: no login in its list offers opus"
+
+    def held(_key: str, _work: Any) -> str | None:
+        raise stage_start.NotStarted(words)
+
+    reach = replace(World().reach, start=held)
+    state = stage_pass.RepoState()
+    told = []
+    for minutes in (0, 5, 11):
+        got = step(store, put(store, holder=None), facts(may_start=True, within_size=True), reach)
+        assert got.act.name == "offer" and got.made == Made(False, f"no session was started: {words}")
+        told += stage_pass.note_refusals(state, "t", [got], NOW + timedelta(minutes=minutes))
+    assert [(r.tid, r.why) for r in told] == [(TID, f"no session was started: {words}")]
+    assert store.entry(TID)["holder"] is None
+
+
 def test_a_made_act_another_reason_or_an_entry_not_turned_to_ends_the_spell() -> None:
     from datetime import timedelta
 
@@ -838,7 +1020,7 @@ def test_a_team_pass_with_no_reading_keeps_its_refusal_runs(store, read_as_given
     state, teams = stage_pass.RepoState(), Teams(store)
     no = Step("TD-7", act=Act("answer"), made=Made(False, "x"))
     stage_pass.note_refusals(state, "t", [no], NOW)
-    monkeypatch.setattr(stage_pass, "team_pass", lambda *a, **k: stage_pass.TeamPass(read=False))
+    monkeypatch.setattr(stage_pass, "open_sweep", lambda *a, **k: stage_pass.TeamPass(read=False))
     got = stage_pass.repo_pass(store, state, {"t": (GOOD, [])}, teams.facts, no_sessions(), teams.reach, local="h")
     assert got.refused == () and state.spells[("t", "TD-7")].passes == 1
     for m in (5, 11):
@@ -876,6 +1058,22 @@ def test_a_stage_never_holds_more_sessions_than_its_number(store, monkeypatch):
         store, limited(store, stage_size.Limits({"build": 2}), *rows), no_sessions(), world.reach, local="home"
     )
     assert all(s.act is None or s.act.name != "offer" for s in again.steps)
+
+
+def test_the_room_goes_to_the_highest_ranked_entry_not_the_lowest_id(store, monkeypatch):
+    """TD-2867 (§4.9d *Sessions at once*): three pickable entries, the lowest-ranked with the lowest
+    id, and room for one: the highest-ranked is offered."""
+    as_offered(monkeypatch)
+    world = World()
+    rows = (row("TD-1", order=2), row("TD-2", order=1), row("TD-3", order=0))
+    got = stage_pass.team_pass(
+        store, limited(store, stage_size.Limits({"build": 1}), *rows), no_sessions(), world.reach, local="home"
+    )
+    assert [(s.tid, s.act.name if s.act else None) for s in got.steps] == [
+        ("TD-3", "offer"),
+        ("TD-2", None),
+        ("TD-1", None),
+    ]
 
 
 def test_a_stage_with_no_number_runs_one_and_a_held_record_counts(store, monkeypatch):
@@ -1047,3 +1245,174 @@ def test_the_session_fields_are_what_ao_stage_end_hands_its_row() -> None:
     s = stage_session()
     s.model, s.tool_version, s.person_asks = "opus", "2.1", 3
     assert session_fields(s) == _run_fields(s)
+
+
+def test_an_offer_compares_the_teams_copy_with_what_its_turn_left(store, read_as_given, monkeypatch):
+    """§4.9c act 5 (TD-2587): the text the team's turn stored, else the one it read; the copy moved during a create
+    writes nothing."""
+    got = stage_pass.team_pass(store, repo_facts(store, row()), no_sessions(), World().reach, local="home", put="a\n")
+    assert got.left == "a\n" and store.entry(TID)["holder"] == "s2"
+    assert (
+        stage_pass.team_pass(store, repo_facts(store), no_sessions(), World().reach, local="h", kept="a\n").left
+        == "a\n"
+    )
+    seen = []
+    real = stage_pass.stage_make.offer
+    monkeypatch.setattr(stage_pass.stage_make, "offer", lambda *a, **k: seen.append(k["copy"]) or real(*a, **k))
+    stage_pass.team_pass(store, repo_facts(store, row("TD-9")), no_sessions(), World().reach, local="h", kept="a\n")
+    assert seen and set(seen) == {"a\n"}
+
+
+# -- a decision already standing is adopted; a refused landing is said once (§4.9c, TD-2873, TD-3029) --
+
+
+def gated(*log: str, gate: bool = True) -> str:
+    blocked = "**Blocked by:** decision (paul)\n" if gate else ""
+    return f"{TEXT.split(chr(10) + chr(10) + '**Why')[0]}\n{blocked}\n**Why:** It matters.\n\n**Log:**\n{''.join(log)}"
+
+
+ENDED = "- 2026-12-01: the design's rounds ended\n"
+
+
+def lifted(label: str) -> str:
+    return f'- 2026-12-09: gate lifted: decision (paul) — by paul; answer "{label}"\n'
+
+
+def an_intent(store: StageStore, **over: Any) -> dict[str, Any]:
+    intent = {
+        "person": "paul",
+        "nonce": "n1",
+        "ask": "Design ended as other, what next?",
+        "context": "c",
+        "answers": {"Back to design — a session designs it again": "build", "Something else — words": None},
+        "at": "2026-12-08T00:00:00Z",
+    }
+    return put(store, intent=intent, **over)
+
+
+def loud(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
+
+
+DESIGN = EntryLedger("open", design=True, open_parts=2, had_parts=True)
+
+
+@pytest.mark.parametrize("pr", [None, 4])
+def test_a_standing_decision_is_adopted_once_and_the_next_pass_is_quiet(store, caplog, monkeypatch, pr):
+    from sessionorc import board
+
+    monkeypatch.setattr(board, "ask_on_entry", lambda *_a, **_kw: pytest.fail("never asked over"))
+    world = World()
+    rows = ({"number": 4, "state": "merged", "head": "b"},) if pr else ()
+    f = facts(text=gated(ENDED), ledger=DESIGN, rows=rows)
+    with caplog.at_level("INFO"):
+        first = step(store, an_intent(store, pr=pr), f, world.reach)
+        assert first.act == Act("reconcile", "adopt-gate") and first.made.made
+        got = store.entry(TID)
+        assert got["intent"] is None and got["waits"] == "person" and got["asked"]["adopted"]["lifts"] == 0
+        for done in (f, facts(text=gated(ENDED), ledger=EntryLedger("open", design=True, had_parts=True), rows=rows)):
+            again = step(store, got, done, world.reach)
+            assert again.act is None  # no wait-for-parts, no archive-design
+    assert loud(caplog) == []
+
+
+def test_a_go_on_the_adopted_decision_releases_the_design_to_its_parts(store):
+    world = World()
+    step(store, an_intent(store), facts(text=gated(lifted("Hold: a note")), ledger=DESIGN), world.reach)
+    record = store.entry(TID)
+    assert record["asked"]["adopted"]["lifts"] == 1  # a lift before the adoption is never its answer
+    first = gated(lifted("Hold: a note"), lifted("Polish it"), lifted("Go"), gate=False)
+    got = step(store, record, facts(text=first, ledger=DESIGN), world.reach)
+    assert got.act == Act("answer") and got.made.made
+    record = store.entry(TID)
+    assert (record["waits"], record["answer"], record["pr"]) == ("parts", "Go", None)
+    assert (
+        step(store, record, facts(text=first, ledger=DESIGN, may_start=True, within_size=True), world.reach).act is None
+    )
+    last = facts(text=first, ledger=EntryLedger("open", design=True, had_parts=True))
+    assert step(store, record, last, world.reach).act == Act("reconcile", "archive-design")
+
+
+def refuse_landing(monkeypatch: pytest.MonkeyPatch, words: str = "the ledger refuses the text") -> list[int]:
+    from sessionorc import board
+
+    tries: list[int] = []
+
+    def refuse(*_a: Any, **_kw: Any) -> None:
+        tries.append(1)
+        raise board.QuestionRefused(words)
+
+    monkeypatch.setattr(board, "ask_on_entry", refuse)
+    return tries
+
+
+def test_a_refused_landing_rests_its_hour_and_is_told_once(store, monkeypatch, caplog):
+    from datetime import timedelta
+
+    tried = refuse_landing(monkeypatch)
+    world, state = World(), stage_pass.RepoState()
+    an_intent(store)
+    told = []
+    with caplog.at_level("INFO"):
+        for minutes in range(0, 121, 5):
+            at = NOW + timedelta(minutes=minutes)
+            got = step(store, store.entry(TID), facts(now=at), world.reach, tries=state.tries)
+            assert got.resting == (got.act is None)
+            told += stage_pass.note_refusals(state, "t", [got], at)
+    assert len(tried) == 3  # at 0, 60 and 120 minutes
+    assert [t.why for t in told] == ["the ledger refuses the text"]
+    warned = [r for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
+    assert len(warned) == 1 and warned[0].exc_info is None
+    assert store.entry(TID)["intent"]["refused"]["why"] == "the ledger refuses the text"
+
+
+def test_a_restart_tries_a_refused_landing_at_its_first_pass(store, monkeypatch):
+    tried = refuse_landing(monkeypatch)
+    an_intent(store)
+    step(store, store.entry(TID), facts(), World().reach, tries={})
+    assert step(store, store.entry(TID), facts(), World().reach, tries={}).act is not None  # a new memory: tried
+    assert len(tried) == 2
+
+
+def test_a_plain_refusal_of_the_landing_is_tried_again_at_the_next_pass(store, monkeypatch, caplog):
+    from sessionorc import board
+
+    tried: list[int] = []
+
+    def unreachable(*_a: Any, **_kw: Any) -> None:
+        tried.append(1)
+        raise board.Refused("origin is out of reach")
+
+    monkeypatch.setattr(board, "ask_on_entry", unreachable)
+    an_intent(store)
+    tries: dict[str, datetime] = {}
+    with caplog.at_level("ERROR"):
+        first = step(store, store.entry(TID), facts(), World().reach, tries=tries)
+    assert not first.made.made and any(r.exc_info for r in caplog.records)
+    assert "refused" not in store.entry(TID)["intent"]
+    assert step(store, store.entry(TID), facts(), World().reach, tries=tries).act == Act("reconcile", "land-intent")
+    assert len(tried) == 2
+
+
+def test_the_repo_pass_keeps_its_landing_memory_from_one_pass_to_the_next(store, monkeypatch, caplog):
+    """TD-3057: the memory a refused landing rests on is the repo's (`RepoState.tries`), handed by `repo_pass` to each
+    team's sweep, so a pass under the hour after a refusal tries nothing and says nothing again."""
+    from datetime import timedelta
+
+    tried = refuse_landing(monkeypatch)
+    clock = [NOW]
+    monkeypatch.setattr(stage_pass, "facts_on", lambda _repo, tid, _record: facts(tid=tid, now=clock[0]))
+    store.put_flow("t", GOOD)
+    an_intent(store)
+    state, teams = stage_pass.RepoState(), Teams(store)
+    refused = []
+    with caplog.at_level("INFO"):
+        for minutes in range(0, 60, 5):
+            clock[0] = NOW + timedelta(minutes=minutes)
+            got = stage_pass.repo_pass(
+                store, state, {"t": (GOOD, [])}, teams.facts, no_sessions(), teams.reach, local="h", now=clock[0]
+            )
+            refused += got.refused
+    assert len(tried) == 1, "a pass under the hour after a refused landing tries it again"
+    assert refused == [] and len(loud(caplog)) == 1
+    assert TID in state.tries

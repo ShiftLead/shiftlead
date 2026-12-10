@@ -19,6 +19,7 @@ from typing import Any
 import yaml
 
 from sessionorc import briefs, paths
+from sessionorc import settings as settings_mod
 from shiftlead import flow3, flowdefs, repoconfig
 from shiftlead import org as orgmod
 from shiftlead.stagerecord import StageStore, StateError
@@ -198,14 +199,17 @@ def save(
     return {"name": name, "version": briefs.version_of(text), "moved": moved, "renames": moves}
 
 
-def delete(name: str, version: str | None, running: Iterable[str] = ()) -> dict[str, Any]:
-    """Remove a flow of the person's that no team runs (§4.5a), its directory whole."""
+def delete(name: str, version: str | None, running: Iterable[str] = (), held: Iterable[str] = ()) -> dict[str, Any]:
+    """Remove a flow of the person's that no team runs and no open record was written under (§4.5a), its directory
+    whole. `held` is those records' entry ids."""
     path = _path(name)
     was = _read(path)
     if was is None or version is None or briefs.version_of(was) != version:
         raise FlowError(briefs.STALE)
     if teams := sorted(running):
         raise FlowError(f"{name} is run by {', '.join(teams)}")
+    if ids := sorted(set(held)):
+        raise FlowError(f"{name} still holds {', '.join(ids)}: their records were written under it")
     shutil.rmtree(path.parent)
     return {"name": name, "deleted": True}
 
@@ -225,7 +229,28 @@ def running(name: str, roots: Iterable[str | Path]) -> list[str]:
     if unread:
         raise FlowError(f"cannot tell which teams run {name}: {'; '.join(unread)}")
     org = orgmod.with_home_settings(org)
-    return sorted(t.name for t in org.teams.values() if name in {*t.flows, t.flow})
+    teams = {t.name for t in org.teams.values() if name in {*t.flows, t.flow}}
+    return sorted(teams | set(picked(name)))
+
+
+def picked(name: str) -> list[str]:
+    """The teams whose `settings.yml` entry picks `name` (`teams.<team>.flow`), a switched team that only the setting
+    holds among them (§4.9d *A switched team is its setting*), which `with_home_settings` passes over. A settings file
+    that is there but cannot be read refuses rather than answering none."""
+    doc = settings_mod.read()
+    if doc is None:
+        if settings_mod.settings_file().exists():
+            raise FlowError(f"cannot tell which teams run {name}: {settings_mod.settings_file()} cannot be read")
+        return []
+    teams = doc.get("teams")
+    if not isinstance(teams, Mapping):
+        return []
+    return sorted(str(t) for t, entry in teams.items() if isinstance(entry, Mapping) and entry.get("flow") == name)
+
+
+def held(name: str, roots: Iterable[str | Path]) -> list[str]:
+    """The entries whose open record in a repo at `roots` was written under `name`."""
+    return sorted({str(record.get("id") or "?") for _root, record in open_records(roots, name)})
 
 
 class _Dumper(yaml.SafeDumper):
@@ -289,8 +314,9 @@ def _row(name: str, place: str, d: Path, root: Path | None = None) -> dict[str, 
 
 def listing(roots: Iterable[str | Path]) -> dict[str, Any]:
     """What the Flows page draws (§4.9c): the format-3 built-ins, then the person's flows, then each repo's, with the
-    models and briefs its picks offer. A first-shape flow has no `doc` and is shown read-only; a shadowed one is left
-    out, since no team can run it."""
+    models and briefs its picks offer, and `in_use`, whether the cut-over has made the format-3 flows the ones teams
+    run (TD-2467): until it has, the page tags a built-in and the person's own *not yet in use*. A first-shape flow
+    has no `doc` and is shown read-only; a shadowed one is left out, since no team can run it."""
     where = [Path(r).expanduser() for r in roots]
     rows = [_row(name, "builtin", flow3.PACKAGE_DIR / name) for name in flow3.BUILTIN]
     org = (paths.home() / "flows").resolve()
@@ -305,6 +331,7 @@ def listing(roots: Iterable[str | Path]) -> dict[str, Any]:
         rows.append(row)
     return {
         "flows": rows,
+        "in_use": flow3.in_use(),
         "models": list(flow3.model_families()),
         "briefs": {kind: flow3.offered(kind) for kind in briefs.KINDS},
         "max_moves": flow3.MAX_MOVES,
@@ -326,7 +353,7 @@ def call(
     try:
         with _SAVING:
             if delete:
-                return _delete(name, version, running(name, where))
+                return _delete(name, version, running(name, where), held(name, where))
             return save(name, text, version, renames, where)
     except (ValueError, StateError, yaml.YAMLError, OSError) as e:  # FlowError and a bad org file are ValueErrors
         return {"refused": str(e)}

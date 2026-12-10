@@ -114,6 +114,9 @@ class LinkMixin:
         why = state.get("why", "")
         stale = bool(state.get("up") and state.get("stale"))  # linked, and behind this home's build
         action, doing = containers.decide(cstate, alive, str(why), volatile=n.volatile, stale=stale)
+        if action != "wait" and containers.unsaid_and_new(n):
+            # §4.4a: the choice is the person's, made by `ao host up`; the home never brings such an entry up
+            action, doing = "wait", containers.UNSAID_LEFT
         if action == "wait":
             # nothing to mend — the agent is dialing, or the person stopped a volatile container:
             # give it the grace, then look again
@@ -142,7 +145,8 @@ class LinkMixin:
         self._note_link(name)
 
     def _note_link(self, name: str) -> None:
-        """The overlay changed for that host's cards: push it."""
+        """The overlay changed for that host's cards: push it, whole (design §4.4, TD-2588)."""
+        self._mark_whole()
         task = asyncio.ensure_future(self._push_changes())
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
@@ -167,6 +171,7 @@ class LinkMixin:
             mux.close("the host was forgotten")
         self.links.pop(host, None)
         self._stop_supervising(host)  # `ao host forget` removed the `nodes:` entry: nothing to mend
+        self._mark_whole()
         await self._push_changes()
         return {"host": host, "closed": closed, "kept": len(self.remote.get(host, {}))}
 
@@ -183,6 +188,7 @@ class LinkMixin:
             if up != self.home_link["up"] or why != self.home_link["why"]:
                 (log.info if up else log.warning)("link to %s: %s", self.home, why)
             self.home_link = {"up": up, "since": now_iso(), "why": why}
+            self._mark_whole()  # the link's change is on every card: the next push builds them all (TD-2588)
             self._home_mux = mux
             self._snapshot_sent = False
             self._spend_link.clear()  # the first `spend` on a new link reads the home's cursors again
@@ -202,6 +208,7 @@ class LinkMixin:
             first=link.BACKOFF_FIRST,
             top=link.BACKOFF_MAX,
             say=lambda: {"switched": logins.switched()},  # read at each dial: the window's move writes it (§4.9e)
+            hurry=lambda: self._held_calls > 0,  # a held wait wants the home back within its grace (TD-2596)
         )
 
     async def _send_snapshot(self, mux: link.Mux | None) -> None:
@@ -221,16 +228,24 @@ class LinkMixin:
         now = time.monotonic()
         self._reported = {sid: (urgent, json.dumps(d, sort_keys=True), now) for sid, (urgent, d) in sending.items()}
         self._snapshot_sent = True
+        self._mark_links_whole()  # the link's first report builds them all: a record made while this was out (TD-2603)
 
     async def _report_home(self) -> None:
         """What changed since the home was last told (§4.4a "Snapshot, then reports"): at once when
         `state`, `pending`, `exit_code` or `pane` moved, else at most every `REPORT_EVERY` per
-        record; and the ids this node has forgotten."""
+        record; and the ids this node has forgotten. It builds the records marked since the last push alone, every
+        record at the tick's push and the link's first (design §4.4 *A push builds the records that changed*,
+        TD-2603): what a push does not carry, the tick's carries. The ids it forgot are worked out each time."""
+        whole, marked = self._take_report_marks()  # taken and dropped at each push, the link up or not
         mux = self._home_mux
         if self.mode != "node" or mux is None or not self._snapshot_sent:
             return
+        if whole:
+            building = list(self.sessions.values())
+        else:
+            building = [s for sid in sorted(marked) if (s := self.sessions.get(sid)) is not None]
         now, changed, marks = time.monotonic(), [], []
-        for s in self.sessions.values():
+        for s in building:
             urgent, payload = _urgent(s), json.dumps(s.to_dict(), sort_keys=True)
             was = self._reported.get(s.id)
             if was is None or was[0] != urgent or (was[1] != payload and now - was[2] >= REPORT_EVERY):
@@ -321,6 +336,8 @@ class LinkMixin:
         if method == "occupancy":  # the home's `host_occupancy` (§4.4a, TD-294)
             d = str(params.get("dir") or "")
             return await self.rpc_occupancy(d) if d.strip() else {"dir": "", "occupants": [], "git": False}
+        if method == "room":  # the home's `host_room` (§4.9 *Room on a host*, TD-2512)
+            return await self.rpc_room()
         if method == "worktrees":  # the home's `host_worktrees` (§4.4a, TD-294)
             return {"worktrees": await asyncio.to_thread(self.worktrees_here, str(params.get("repo") or ""))}
         if method == "branch":  # the home's `host_branch` (§4.4a, TD-1064)
@@ -383,7 +400,10 @@ class LinkMixin:
         try:
             result = await method(**p)
         except RpcError as e:
-            raise link.LinkError(str(e)) from None
+            # a refusal for room carries its `room` home, and no other key of its data crosses: a name refusal's
+            # `holder`, `holder_state` and `hint` name a node-local id (§4.9 *Room on a host*, TD-2512)
+            room = e.data.get("room") if isinstance(e.data, dict) else None
+            raise link.LinkError(str(e), {"room": room} if room is not None else None) from None
         except TypeError as e:
             raise link.LinkError(f"bad params: {e}") from None
         sid = rid if rid is not None else (result.get("id") if isinstance(result, dict) else None)

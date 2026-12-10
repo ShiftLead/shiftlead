@@ -253,7 +253,7 @@ async def test_set_settings_writes_any_subset_and_the_settings_read_says_what_it
         assert "attach" not in settings.person(settings.load())
         with pytest.raises(AgentError, match="unknown key resrve"):
             await person.call("set_settings", teams={"ao-grind": {"resrve": None}})
-        want = "needs reserves, teams, repos, person, usage, notify, settle, spend or sweep"
+        want = "needs reserves, teams, repos, person, usage, notify, settle, spend, sweep, director, scale or unatt"
         with pytest.raises(AgentError, match=want):
             await person.call("set_settings")
         await person.call("set_settings", teams={"ao-grind": {"until": None}}, person={"terminal": {"size": None}})
@@ -351,6 +351,53 @@ async def test_the_gate_waits_out_a_dialog_and_leaves_interactive_sessions_alone
         await person.call("set_mode", id=sid, unattended=False)
         await agent._enforce_usage_gate(datetime.now(UTC))
         assert agent.sessions[sid].gated is None
+        await person.call("kill", id=sid)
+        await person.call("remove", id=sid)
+
+
+@pytest.mark.integration
+async def test_a_refused_pause_send_is_not_marked_sent_and_the_next_tick_types_it(agent, tmp_path):
+    """The pause prompt is retried every tick until it lands (§6 *Usage gate*, TD-2939): a `_submit`
+    that raises leaves `sent_at` unset, so the session is never typed a resume for a pause it was
+    never told of, and the next tick types the line and marks it sent."""
+    await park_ticks(agent)  # the test owns the clock: no tick types, polls or re-reads a state
+    async with LocalClient() as person:
+        sid = await _worker(person, tmp_path)
+        agent._usage[""] = {"windows": [{"label": "wk", "pct": 95, "resets": None}], "reason": "ok"}
+        await person.call("set_settings", profile="", reserves={"wk": 10})
+        rec = agent.sessions[sid]
+        typed: list[str] = []
+        real = agent._submit
+
+        async def refusing(sid_, adapter, text):
+            typed.append(text)
+            raise RuntimeError("the pane would not take it")
+
+        agent._submit = refusing
+        now = datetime.now(UTC)
+        await agent._enforce_usage_gate(now)
+        assert typed == ["echo PAUSE-NOW"], "the pause was tried"
+        assert rec.gated and rec.gated["sent_at"] is None, "a refused send is not a sent pause"
+        assert agent.store.load(sid).gated["sent_at"] is None, "nor is one saved as sent"
+        # back under the line past RESUME_MIN with the pause never landed: no resume line is typed
+        agent._usage[""]["windows"][0]["pct"] = 60
+        await agent._enforce_usage_gate(now + RESUME_MIN + timedelta(seconds=5))
+        assert rec.gated is None and typed == ["echo PAUSE-NOW"], "no resume for a pause never told"
+        # over the line again, and this time the pane takes it: typed and marked sent
+        agent._usage[""]["windows"][0]["pct"] = 95
+        agent._submit = refusing
+        await agent._enforce_usage_gate(now + RESUME_MIN + timedelta(minutes=1))
+        assert rec.gated and rec.gated["sent_at"] is None and typed == ["echo PAUSE-NOW"] * 2
+        sent: list[str] = []
+
+        async def taking(sid_, adapter, text):
+            sent.append(text)
+            await real(sid_, adapter, text)
+
+        agent._submit = taking
+        await agent._enforce_usage_gate(now + RESUME_MIN + timedelta(minutes=2))
+        assert sent == ["echo PAUSE-NOW"] and rec.gated["sent_at"], "the next tick types the line and marks it"
+        assert await wait_for(lambda: _typed(agent, sid, "PAUSE-NOW"), timeout=10)
         await person.call("kill", id=sid)
         await person.call("remove", id=sid)
 

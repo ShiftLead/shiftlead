@@ -3,6 +3,8 @@ reach its home, and the replica's merge by field owner."""
 
 import asyncio
 import contextlib
+import re
+from pathlib import Path
 
 import pytest
 from conftest import FAST_TICK, kill_private_server, private_socket_name, wait_for
@@ -219,8 +221,12 @@ async def test_a_node_serves_a_person_and_refuses_what_needs_the_home(node, hook
             await c.call("msg", to=[s["id"]], text="hi")
         with pytest.raises(AgentError, match="waits for the link"):
             await c.call("set_controllers", id=s["id"], controllers=["ao-x-lead"])
+        with pytest.raises(AgentError, match="a wait sees the org at the home: kmaster"):
+            await c.call("wait", timeout=1)  # §4.4a: never served from this host's records (TD-2546)
         await c.call("kill", id=s["id"])  # and a person still stops it
     async with LocalClient(caller=s["id"]) as c:
+        with pytest.raises(AgentError, match="a wait sees the org at the home: kmaster"):
+            await c.call("wait", timeout=1)
         with pytest.raises(AgentError, match="reports are written at the home"):
             await c.call("progress", id=s["id"], ref="TD-1", status="claimed")
         with pytest.raises(AgentError, match="creates nothing"):
@@ -238,3 +244,49 @@ def test_a_node_with_no_link_refuses_the_built_in_seats_read():
     """Its replica of the settings, its own logins and its own repos would draw a false reading (§4.9d, TD-2066)."""
     assert "kmaster (home) is unreachable" in refusal("builtins_show")
     assert "kmaster (home) is unreachable" in refusal("builtins_show", caller="ao-w", set="default")
+
+
+@pytest.mark.unit
+def test_the_designs_call_by_call_table_names_every_call_a_node_refuses():
+    """§4.4a's table is the offline answer *call by call*: every call in a set `offline_refusal` refuses is in one
+    of its rows (TD-2477), so a call added to a set without a row fails here."""
+    text = (Path(__file__).parent.parent / "docs/design/4.4a-home-and-nodes.md").read_text()
+    head = text.index("**What a node answers while it cannot reach home, call by call**")
+    rows = re.search(r"\n((?:\|.*\n)+)", text[head:]).group(1)
+    named = set(re.findall(r"`([a-z_]+)`", rows))
+    sets = modes.HOME_READS | modes.MAILBOX | modes.HOME_EDITS | modes.STAGES | modes.REPORTS | modes.IDS | modes.RANKS
+    assert not sorted(sets - named), "calls a node refuses offline that §4.4a's table does not name"
+
+
+@pytest.mark.unit
+def test_the_designs_table_refuses_a_wait_offline():
+    """A node's dispatch refuses every `wait` while its link is down, so §4.4a's reads row, which it serves, never
+    names one (TD-2546)."""
+    text = (Path(__file__).parent.parent / "docs/design/4.4a-home-and-nodes.md").read_text()
+    head = text.index("**What a node answers while it cannot reach home, call by call**")
+    rows = re.search(r"\n((?:\|.*\n)+)", text[head:]).group(1).splitlines()
+    reads = next(r for r in rows if r.startswith("| reads"))
+    assert "`wait`" not in reads
+    (row,) = [r for r in rows if r.startswith("| `wait`")]
+    assert "refused offline" in row
+
+
+@pytest.mark.unit
+def test_what_the_home_serves_to_a_node_is_exactly_what_a_node_forwards():
+    """TD-2581 (§4.4a *A node forwards; the home answers*): `modes.FORWARDED` is an allow list, read here against the
+    agent's methods. A node forwards a call `offline_refusal` refuses to anyone at the node — a person, a session on
+    itself, a session on another — and every `wait`; the home serves those, less `HOME_ONLY`, and nothing else. A
+    method added to a set `offline_refusal` reads, or a new `wait`, fails here until it is listed, and so is refused
+    over the link until then; a listed method that is no RPC, or that a node never forwards, fails too."""
+    methods = {n.removeprefix("rpc_") for n in dir(HostAgent) if n.startswith("rpc_")}
+    forwarded = set(modes.BLOCKING)
+    for name in methods:
+        for caller, params in ((None, {"id": "o"}), ("ao-s", {"id": "ao-s"}), ("ao-s", {"id": "o"}), ("ao-s", {})):
+            if modes.offline_refusal(name, caller, params, host="laptop", home="kmaster", records={}):
+                forwarded.add(name)
+    assert methods >= modes.FORWARDED, sorted(modes.FORWARDED - methods)
+    assert not modes.FORWARDED & modes.HOME_ONLY
+    assert sorted(forwarded - modes.HOME_ONLY - modes.FORWARDED) == [], "forwarded by a node, refused at the home"
+    assert sorted(modes.FORWARDED - forwarded) == [], "listed, but a node never forwards it"
+    # what a node serves itself is never served to it at the home
+    assert not {"get", "list", "tail", "explain", "seen", "hook", "ping", "log_tail", "transcript"} & modes.FORWARDED

@@ -57,10 +57,20 @@ async def _lead(c, tmp_path, worker: str) -> str:
 
 
 @pytest.mark.integration
-async def test_a_lapsed_cache_is_restarted_on_its_brief_and_nothing_is_typed(agent, composerstubs, tmp_path):
+async def test_a_lapsed_cache_is_restarted_on_its_brief_and_nothing_is_typed(
+    agent, composerstubs, tmp_path, monkeypatch
+):
     """Idle two hours with 150k tokens and clean: replayed `why: cache` with its hours and tokens, the
-    wake charged once and carried to the new record, its mail kept unread for the new run, no line typed."""
+    wake charged once and carried to the new record, its mail kept unread for the new run, no line typed.
+    The wake is committed at the restart, before the replay, and counts in the doorbell's run (TD-2592)."""
     await park_ticks(agent)
+    replay, at_replay = agent._replay, []
+
+    async def _replay(s, *a, **kw):
+        at_replay.append([(x["via"], x["charged"]) for x in s.wakes])
+        return await replay(s, *a, **kw)
+
+    monkeypatch.setattr(agent, "_replay", _replay)
     async with LocalClient() as c:
         w = await _member(agent, c, tmp_path, "w")
         lead = await _lead(c, tmp_path, w)
@@ -74,6 +84,8 @@ async def test_a_lapsed_cache_is_restarted_on_its_brief_and_nothing_is_typed(age
         assert [(r["why"], r["idle"], r["context"]) for r in new.restarts] == [("cache", 2.0, 150_000)]
         assert "error" not in new.restarts[-1]
         assert [(x["cause"], x["charged"], x["via"]) for x in new.wakes] == [("mail", True, "doorbell")]
+        assert at_replay == [[("doorbell", True)]], "committed before the replay"
+        assert len(mail.doorbell_run(new)) == 1, "and counted in the run"
         assert new.unread() == 1  # the mail was kept with the name: the new run reads it first
         assert await wait_for(lambda: _painted(agent, w), timeout=5)
         assert await _submitted(agent, w) == []
@@ -172,3 +184,27 @@ def test_read_when_says_a_lapsed_cache_is_started_again():
     assert agent_common.cache_lapsed(s, now) is None  # over the floor, not at it
     s.context, s.since = {"tokens": 150_000}, _ago(timedelta(minutes=59))
     assert agent_common.cache_lapsed(s, now) is None
+
+
+@pytest.mark.integration
+async def test_after_the_cut_over_a_lapsed_cache_is_rung_never_restarted(agent, composerstubs, tmp_path, monkeypatch):
+    """§4.9e (TD-2580): after the cut-over rule 7 acts on no session, so a stage's, a job's or an audit's
+    session idle past its cache with a long context and a clean tree is rung as any other, never closed and
+    replayed by the doorbell, and `read_when` says it is rung."""
+    await park_ticks(agent)
+    monkeypatch.setattr(agent, "_first_shape_off", True)
+    async with LocalClient() as c:
+        w = await _member(agent, c, tmp_path, "w")
+        lead = await _lead(c, tmp_path, w)
+        old = agent.sessions[w]
+        _lapsed(old)
+        assert agent_common.cache_restarts(old, datetime.now(UTC)), "the record alone would be restarted"
+        assert agent._read_when_kwargs(old, datetime.now(UTC))["cache"] is False
+        async with LocalClient(caller=lead) as ld:
+            await ld.call("msg", to=w, text="new work")
+        await agent._ring_once(w, retry=False)
+        rec = agent.sessions[w]
+        assert rec is old and rec.state != "closed"
+        assert not [r for r in rec.restarts if r.get("why") == "cache"]
+        assert await _submitted(agent, w) == [LINE_1]
+        await c.call("kill", id=w)

@@ -205,6 +205,21 @@ def test_the_grinder_brief_takes_an_act_line_decided_have_a_session_do_it(tmp_pa
         assert words in para, words
 
 
+def test_the_designer_brief_states_the_synopsis_shape_and_rule_itself():
+    """TD-2811 (design §4.9c *The designer writes the synopsis*): a designer with no stage in a repo with no
+    `docs/synopses/README.md` is told the shape and the writing rule by the packaged brief, not pointed at a README."""
+    designer = resources.files("shiftlead").joinpath("briefs", "designer.md").read_text(encoding="utf-8")
+    for words in (
+        "a `# TD-<design>: <the entry's title>` heading, the title with its backticks dropped",
+        "*What it does*, *The key choices, and why*, *What it rules out* and *What you will see*",
+        "at most 40 non-blank lines wrapped at 120 columns",
+        "no finding id, function, file, path, line reference or backtick",
+        "a ledger id only where it names other work the person knows by it",
+        "Where the repo has `docs/synopses/README.md`, its shape and rule are the ones to follow",
+    ):
+        assert words in designer, words
+
+
 def test_a_designs_go_comes_to_no_designer_and_a_no_gate_go_is_carried_to_an_item(tmp_path):
     """TD-2226 (design §4.9a *A design's answer*, §4.4 *The same pass records a design's Go*): the designer
     brief writes the unread fixes into the builds when it raises the end-of-rounds item and leaves the Go to

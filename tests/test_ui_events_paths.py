@@ -12,7 +12,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from test_ui_events_light import received
+from test_ui_events_light import drawn, received, tracked_runs
 from test_ui_waiting_wiring import NOW, member
 from test_ui_waiting_wiring import reading as fresh
 
@@ -57,12 +57,14 @@ def client(monkeypatch, tmp_path, pushed, *, wait=1.6, doing_log=None, more=None
         async def subscribe(self, omit=None):
             for ev in pushed(g1, g2):
                 yield ev
+                await drawn(runs)
             await asyncio.sleep(wait)
 
     from fastapi.testclient import TestClient
 
     from shiftlead.ui import app as ui
 
+    runs = tracked_runs(monkeypatch)
     monkeypatch.setattr(ui, "LocalClient", Fake)
     return TestClient(ui.create_app())
 
@@ -273,3 +275,45 @@ def test_focus_loads_its_repos_pr_marks_and_the_view_carries_none(tmp_path, monk
     focus = html[html.index("<script>AO.focus(") + len("<script>AO.focus(") :]
     s = json.loads(focus[: focus.index("</script>")].rsplit(", ", 1)[0])
     assert "pr_marks" not in s and s["pr_repo"] == root and s["report"].startswith("TD-301 → #811 merged")
+
+
+def switched_stream(tmp_path, monkeypatch, host):
+    """TD-2631: lb-grind switched, its marks the `host` reading's own dict (`host`, changed in place by the test),
+    the home reading held past the test (`DEFS_TTL`), so only a fresh read moves what a delta draws."""
+    from shiftlead.ui import app as ui
+    from shiftlead.ui import uiconf
+
+    monkeypatch.setitem(uiconf._read, "switched", {})
+    monkeypatch.setattr(ui, "DEFS_TTL", 600.0)
+    monkeypatch.setattr("shiftlead.ui.app.teamstore.first_shape_off", lambda: True)
+    settings = {"teams": {}, "cut_over": {"at": NOW}, "switched_teams": {"lb-grind": "ledgerboard"}}
+    more = {"host": host, "settings": settings, "team_mark": {"change": "lb-grind: stopped"}}
+    return client(monkeypatch, tmp_path, first_then(), wait=0.3, more=more)
+
+
+def lb_head(c) -> str:
+    """lb-grind's header as the stream's first delta draws it."""
+    evs = received(c, "/events")
+    return {g["team"]: g["html"] for g in evs[0]["groups"]}["lb-grind"]
+
+
+def test_a_live_update_after_a_press_draws_the_button_the_press_left(tmp_path, monkeypatch):
+    """§4.9d *Start and Wind down*, TD-2573: Wind down's press reads the marks again, so the next delta's header
+    draws Start, not the Wind down the reading before the press held."""
+    host = {"team_marks": {"lb-grind": {"started": {"since": NOW, "by": "person"}}}}
+    c = switched_stream(tmp_path, monkeypatch, host)
+    assert 'data-team-act="stop"' in lb_head(c)
+    host["team_marks"] = {"lb-grind": {"stopped": {"at": NOW, "by": "person"}}}  # what the home holds after it
+    assert c.post("/api/teams/lb-grind/stop", json={}).json()["text"] == "lb-grind: stopped"
+    h = lb_head(c)
+    assert 'data-team-act="start"' in h and 'data-team-act="stop"' not in h
+
+
+def test_a_failed_home_reading_keeps_the_last_marks_and_every_cards_button(tmp_path, monkeypatch):
+    """TD-2573: a `host` read that gave nothing keeps the marks it had, so one failure takes no card's button."""
+    host = {"team_marks": {"lb-grind": {"started": {"since": NOW, "by": "person"}}}}
+    c = switched_stream(tmp_path, monkeypatch, host)
+    assert 'data-team-act="stop"' in lb_head(c)
+    host.clear()  # the home did not answer: the read has nothing
+    c.get("/api/teams")  # a fresh read, as a press's is
+    assert 'data-team-act="stop"' in lb_head(c)

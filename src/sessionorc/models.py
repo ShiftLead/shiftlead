@@ -35,9 +35,10 @@ PROGRESS_STATUSES = ("claimed", "done", "dropped")
 # Grants the person gives a session (design §4.8): the New session form's boxes, `ao grant`, the Focus
 # grants chip. `control`: the session may act on other sessions through the host agent (§9 invariant 11).
 GRANTS = ("control",)
-# Every grant a record can hold in `capabilities`: the person's, and `permit`, the director seat's —
-# `decide` alone, on any unattended record of the org, without being among its controllers (TD-642) —
-# written with the seat at its start, never offered on a form or by `ao grant`.
+# Every grant a record can hold in `capabilities`: the person's, and `permit`, held by the director seat
+# (TD-642) or a repo's prompts seat (TD-2065) — `decide` alone, on an unattended record of the org (the
+# prompts seat's, of its own repo alone), without being among its controllers — written with the seat at
+# its start, never offered on a form or by `ao grant`.
 ALL_GRANTS = (*GRANTS, "permit")
 
 
@@ -133,6 +134,7 @@ NODE_OWNED = frozenset(
         "worktree_kept",
         "worktree_reaped_at",
         "worktree_reaping",
+        "git_end",
         "branch_kept",
         "branches_deleted",
         "wrapup_sent_at",
@@ -141,7 +143,6 @@ NODE_OWNED = frozenset(
         "wrapup_by",
         "wind_down",
         "doorbell_failed",
-        "ring_seen",
         "tool_version",
         "login",
         "account",
@@ -199,6 +200,7 @@ HOME_OWNED = frozenset(
         "builtin",
         "seat_model",
         "login_list",
+        "permission_prompts",
         "checks",
         "conventions_seen",
         "held_missed",
@@ -225,6 +227,7 @@ HOME_OWNED = frozenset(
         "sends",
         "superseded_by",
         "mail_decided",
+        "last_read_at",
         "wakes",
         "wake_refilled_at",
         "doorbell_held",
@@ -232,7 +235,7 @@ HOME_OWNED = frozenset(
 )
 IDENTITY = frozenset({
     "id", "name", "kind", "adapter", "dir", "profile", "repo", "worktree", "adapter_id", "transcript", "created",
-    "host", "start_context", "start_parts", "model_file", "scratch", "log",
+    "host", "start_context", "start_parts", "model_file", "scratch", "log", "stage",
 })  # fmt: skip
 
 # Urgent-first order (design §4.5). Lower sorts first. `unreachable` is placed by the UI
@@ -608,6 +611,10 @@ class MailEntry:
     # already gone (`lifted_before`). Written only by the reply's lift road — never taken from a caller.
     lifted: str | None = None
     lifted_before: str | None = None
+    # The send's content (design §4.10 *What survives a restart and a dropped link*, TD-2592, built by TD-2541): a
+    # hash of the `msg` call's parameters as sent, every one but `again`, `nonce` and the caller, written at landing
+    # on every copy and carried onto a moved copy; a session's send matching its own outbox entry is a repeat.
+    fp: str | None = None
 
     def __post_init__(self) -> None:
         self.root = self.root or self.id  # a message replying to nothing is its own thread's root
@@ -1258,6 +1265,10 @@ class Session:
     worktree_kept: str | None = None
     worktree_reaped_at: str | None = None
     worktree_reaping: dict[str, Any] | None = None
+    # An exited record's checkout read after its end (§4.4 *An ended unattended record goes by how it ended*, the `git`
+    # hold, TD-3025), the node's: `{end, how}`, `end` the `record_end` it was read past and `how` `read` (its `git`
+    # is that reading) or `none` (no checkout there); None where no reading past the end answered.
+    git_end: dict[str, Any] | None = None
     branch_kept: dict[str, str] = field(default_factory=dict)
     branches_deleted: list[str] = field(default_factory=list)
     last_output: str | None = None  # ISO time the run log last grew (no longer the liveness clock, TD-1443)
@@ -1569,6 +1580,10 @@ class Session:
     account: str | None = None
     seat_model: str | None = None
     login_list: list[str] | None = None
+    # Whether a stage's or an audit's session keeps its permission prompts (§4.9e *A stage's `prompts` rides the record
+    # and its launch record*, TD-2973): `ask` or `all`, its flow's word, the home's; None reads as `skip`. Handed to the
+    # adapter's launch in the profile's place (§4.3 `launch(permission_prompts=…)`).
+    permission_prompts: str | None = None
     # A session's move down its login list (§4.9e *A session moves down the list*, TD-2069): `moving`, `{at, from, to}`
     # while the tick of its host ends the old session and launches the new one under this record, which no other rule
     # acts on, and `login_moves`, one `{at, from, to}` per move made. Both the node's, written by the host it runs on.
@@ -1614,11 +1629,6 @@ class Session:
     # A doorbell that failed to submit twice (design §4.10): `{at, error}`, so the sender and the
     # page can see that the ring did not land; cleared by the next ring that does.
     doorbell_failed: dict[str, str] | None = None
-    # A ring the home routed to this node, as the node saw it (design §4.4a *The doorbell rings a node's session
-    # through its node*, TD-1079): `{token, at, turned, stopped}` — the home's token for that dispatch, when the
-    # node typed it, and the record's next `prompt` hook and the Stop after it. The home judges the ring once
-    # from a report that first brings `stopped`; the next ring replaces it. Never written on one host.
-    ring_seen: dict[str, str] | None = None
     # The seat's tool version its launch read (design §4.3 *An upgraded seat tool asks for the smoke*, TD-1650): the
     # adapter's `tool_version` at a create carrying `seat`, on the host it runs on; None where nothing was read
     tool_version: str | None = None
@@ -1626,13 +1636,19 @@ class Session:
     # counted by the home's message handler as each lands, a stage row's `run.asks`; the home's field
     person_asks: int = 0
     # The bell stopped (design §4.10 *A ring is answered by a read, or the bell stops*, TD-347):
-    # `{at, rings}` after `mail.DOORBELL_HELD` rings in a row each answered by a turn that read none of
-    # its mail. The doorbell stays silent for it until it reads (`inbox`) or a person acts toward it.
+    # `{at, rings}` written by the doorbell's weigh once `mail.DOORBELL_HELD` doorbell wakes stand later than the
+    # record's `last_read_at` and `wake_refilled_at` (TD-2592). The doorbell stays silent for it until it reads
+    # (`inbox`) or a person acts toward it.
     doorbell_held: dict[str, Any] | None = None
     # The host this record's tmux session runs on (design §4.4a, TD-057 step 1). Ids naming a
     # session on this same host are stored bare; only another host's are stored `id@host`
     # (`naming.qualify`). The host agent fills it at create and backfills it on load.
     host: str = ""
+    # The kind of work a launch of the home's made this session for (design §4.10 *A build stage's look is read by a
+    # job*, TD-2562): a flow stage's `does` (`build`, `design`, `review`), `job` for a job's own session, `audit` for an
+    # audit's run; "" for every other session. Set once at the create, an identity field, so a node's report carries
+    # it to the home's copy; the launch record keeps it, so a login move or a Restart keeps the kind.
+    stage: str = ""
     # Mail (design §4.10, TD-052 step 1). `inbox` lives on the *recipient*, on the same rule as
     # `controllers`: persisted with the record, dies when it is forgotten, moves with a resume.
     # `outbox` is the sender's own copy of what it sent, so "the sender's entry" — the one that
@@ -1656,6 +1672,11 @@ class Session:
     # `wake_refilled_at` is the last person's act toward the session: charged wakes before it no
     # longer count against the budget.
     mail_decided: dict[str, str] | None = None
+    # The newest read of this record's mail (design §4.10 *What survives a restart and a dropped link*, TD-2592):
+    # written by every read that stamps `read_at`, never pruned, moved with the mail as `mail_decided` is; the
+    # doorbell's run is the doorbell wakes later than it. Null until a first read; a stored file with no such key
+    # (written before this build) is seeded once at load with the load's time (`SessionStore`).
+    last_read_at: str | None = None
     wakes: list[dict[str, Any]] = field(default_factory=list)
     wake_refilled_at: str | None = None
 

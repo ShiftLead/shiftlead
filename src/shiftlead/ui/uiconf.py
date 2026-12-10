@@ -25,6 +25,7 @@ the file is the person's own, and a pasted bad line must still not become a link
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -82,14 +83,27 @@ def parse_open_in(raw: object) -> OpenIn:
 
 
 WHERE = "settings.yml person.open_in"
-_read: dict[str, Any] = {"person": {}, "migrate": [], "teams": {}, "switched": {}}  # the last `settings` answer's parts
+# the last `settings` answer's parts
+_read: dict[str, Any] = {"person": {}, "migrate": [], "teams": {}, "switched": {}, "switched_hosts": {}}
+
+
+_listeners: list[Callable[[], None]] = []
+_had = False  # a `settings` answer was kept: before it, nothing was drawn from one
+
+
+def listen(fn: Callable[[], None]) -> None:
+    """`fn()` after every `set_read` that changes what the last read held (TD-2500): the events run redraws what
+    it drew from the settings, whoever read them — the run, a page, the team save, the Settings page."""
+    _listeners.append(fn)
 
 
 def set_read(answer: dict[str, Any] | None) -> None:
     """Keep the agent's `settings` answer (design §5): its `person` and its `migrate` lines. None —
     the agent down, or too old to answer — keeps the last one, so a blip never flips the button."""
+    global _had
     if not isinstance(answer, dict):
         return
+    before = {k: v for k, v in _read.items()}
     person = answer.get("person")
     migrate = answer.get("migrate")
     teams = answer.get("teams")
@@ -99,12 +113,24 @@ def set_read(answer: dict[str, Any] | None) -> None:
     _read["teams"] = {str(k): dict(v) for k, v in teams.items() if isinstance(v, dict)}
     held = answer.get("switched_teams") if answer.get("cut_over") else None
     _read["switched"] = {str(k): str(v) for k, v in held.items()} if isinstance(held, dict) else {}
+    hosts = answer.get("switched_hosts") if answer.get("cut_over") else None
+    _read["switched_hosts"] = {str(k): str(v or "") for k, v in hosts.items()} if isinstance(hosts, dict) else {}
+    had, _had = _had, True
+    if had and _read != before:
+        for fn in list(_listeners):
+            fn()
 
 
 def switched_teams() -> dict[str, str]:
     """The switched teams by name, each to its repo, as last read: those `settings.yml` holds after the cut-over
     (design §4.9d *Before and after the cut-over*), `{}` before it."""
     return dict(_read["switched"])
+
+
+def switched_host(team: str) -> str:
+    """A switched team's host as its setting holds it (`teams.<team>.host`, which **+ New team** writes and may name a
+    node), as last read: "" for a team not switched, or one whose setting names no host (§4.9d, TD-2584)."""
+    return str((_read.get("switched_hosts") or {}).get(team) or "")
 
 
 def team_until(team: str) -> str:
@@ -127,7 +153,8 @@ def team_starts(team: str) -> str:
     """The team card's **starts** note (design §4.5a *team card: starts note*, §6 *Schedule*, TD-133): for a
     team whose `teams.<team>.schedule` the last `settings` read carried, *starts at the reset · Thu 07:00* —
     the read's `starts` instant (the tick's `schedule_next`, else the reading's reset ahead) by the *stops*
-    note's formatter, in the reader's clock; *· held for a node's link* while a passed reset waits; *· no
+    note's formatter, in the reader's clock; *· held for a node's link* while a passed reset waits for one, *· held
+    for the tmux server's unit* while it waits for the server to be the unit's (TD-2514); *· no
     reading yet* with no instant to name. "" for a team with no schedule."""
     t = _read["teams"].get(team) or {}
     if not isinstance(t.get("schedule"), dict):
@@ -136,7 +163,14 @@ def team_starts(team: str) -> str:
     when = stop_note({"run_until": starts.get("at")}).removeprefix("stops ") if starts.get("at") else ""
     if not when:
         return "starts at the reset · no reading yet"
-    return f"starts at the reset · {when}" + (" · held for a node's link" if starts.get("held") else "")
+    return f"starts at the reset · {when}" + (f" · {held_words(starts['held'])}" if starts.get("held") else "")
+
+
+def held_words(held: object) -> str:
+    """A held reset's why in words (design §6 *Schedule*, TD-2514), for the starts note and `ao schedule`: `tmux`
+    while the tmux server would refuse the team's starts here, else (`link`, or an older reading's `true`) a node's
+    link."""
+    return "held for the tmux server's unit" if held == "tmux" else "held for a node's link"
 
 
 def team_on_work(team: str) -> str:

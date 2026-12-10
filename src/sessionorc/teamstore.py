@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sessionorc import adapters, logins
@@ -25,6 +27,9 @@ LABEL_MAX = 60
 BEFORE = "after the switch-over"
 STALE = "changed since this page read it — reload"
 GONE = "this went at the switch-over: use the team page"  # a first-shape verb or control, §4.9e
+GONE_SET = (  # `ao team size` and `ao team max` after the cut-over (§4.7 *`ao team set`*, TD-3001)
+    "this went at the switch-over: use the team page, or `ao team set <team> --at-once <stage>=<n>` or `--most <n>`"
+)
 NO_PR_HELD = "no pull request is held after the switch-over"  # `ao pr held`'s answer, §4.9e
 FIRST_SHAPE_KEYS = ("on_work", "flow", "size", "max")  # `settings.yml` team keys only the first shape's verbs write
 
@@ -115,32 +120,85 @@ def _at_once(current: Any, value: Any) -> dict[str, int]:
     return out
 
 
-def apply(doc: dict[str, Any], team: str, change: Mapping[str, Any], sent: str | None) -> str:
-    """One `team_set` on the document, in place; its words for the commit line. Refused before the cut-over, for a team
-    that is not switched, over a newer version, and unless `change` holds exactly one of `SET_KEYS`."""
+def plan(
+    doc: Mapping[str, Any], team: str, change: Mapping[str, Any], sent: str | None, *, clear: str | None = None
+) -> dict[str, Any]:
+    """Every refusal of one `team_set` (§4.9d *Controls and verbs*, TD-3001), in its order, and each key's new value:
+    before the cut-over, a team that is not switched, a newer version, then each value. `change` holds one or more of
+    `SET_KEYS`; `clear` may name `most` beside the others, never beside `most`. `at_once` comes back merged over the
+    held map, None where it empties; a None value clears its key. Writes nothing."""
     if not cut_over(doc):
         raise TeamError(BEFORE)
     if not switched(doc, team):
         raise TeamError(f"no switched team {team!r}")
     if sent is None or sent != version(doc, team):
         raise TeamError(STALE)
-    if len(change) != 1 or next(iter(change)) not in SET_KEYS:
-        raise TeamError(f"team_set takes one of {', '.join(SET_KEYS)}")
-    key, value = next(iter(change.items()))
+    if clear is not None and (clear != "most" or "most" in change):
+        raise TeamError("team_set clears most, and never beside most")
+    if any(k not in SET_KEYS for k in change) or not (change or clear):
+        raise TeamError(f"team_set takes one or more of {', '.join(SET_KEYS)}")
+    entry = _entry(doc, team)
+    out: dict[str, Any] = {}
+    if "label" in change:
+        out["label"] = _label(change["label"])
+    if "logins" in change:
+        out["logins"] = _logins(change["logins"])
+    if "at_once" in change:
+        out["at_once"] = _at_once(entry.get("at_once"), change["at_once"]) or None
+    if "most" in change:
+        out["most"] = None if change["most"] is None else _number(change["most"], "most")
+    if clear is not None:
+        out["most"] = None
+    return out
+
+
+def added(doc: Mapping[str, Any], team: str, new: Mapping[str, Any]) -> list[str]:
+    """The logins `new`'s list adds to the team's held one, in order: what the home checks against its own `tools`
+    read for a team on the home (a login already in the list passes)."""
+    held = {str(lk) for lk in _entry(doc, team).get("logins") or ()}
+    return [lk for lk in new.get("logins") or () if lk not in held]
+
+
+def write(doc: dict[str, Any], team: str, new: Mapping[str, Any]) -> tuple[str, dict[str, dict[str, Any]]]:
+    """`plan`'s values on the document, in place, each key equal to what the team holds left out (`at_once` stage by
+    stage): its words for the commit line, and `set`, `{<key>: {was, now}}` with keys `label`, `logins`, `most` and
+    `at_once.<stage>`, `{}` where nothing changed and nothing was written."""
     entry = doc["teams"][team]
-    if key == "label":
-        new: Any = _label(value)
-    elif key == "logins":
-        new = _logins(value)
-    elif key == "at_once":
-        new = _at_once(entry.get("at_once"), value) or None
-    else:
-        new = None if value is None else _number(value, "most")
-    if new is None:
-        entry.pop(key, None)
-    else:
-        entry[key] = new
-    return f"{team} {key} {'cleared' if new is None else 'set'}"
+    done: dict[str, dict[str, Any]] = {}
+    words: list[str] = []
+    for key in SET_KEYS:
+        if key not in new:
+            continue
+        was, now = entry.get(key), new[key]
+        if key == "at_once":
+            held = was if isinstance(was, Mapping) else {}
+            got = now or {}
+            moved = {
+                f"at_once.{k}": {"was": held.get(k), "now": got.get(k)}
+                for k in dict.fromkeys([*held, *got])
+                if held.get(k) != got.get(k)
+            }
+            if not moved:
+                continue
+            done.update(moved)
+        else:
+            if was == now:
+                continue
+            done[key] = {"was": was, "now": now}
+        if now is None:
+            entry.pop(key, None)
+        else:
+            entry[key] = now
+        words.append(f"{key} {'cleared' if now is None else 'set'}")
+    return (f"{team} {', '.join(words)}" if words else f"{team}: nothing to change"), done
+
+
+def apply(
+    doc: dict[str, Any], team: str, change: Mapping[str, Any], sent: str | None, *, clear: str | None = None
+) -> tuple[str, dict[str, dict[str, Any]]]:
+    """One `team_set` on the document, in place: `plan`'s refusals, then `write`. The login check against the home's
+    `tools` read is the caller's, between the two (`rpc_team_set`)."""
+    return write(doc, team, plan(doc, team, change, sent, clear=clear))
 
 
 def switch(doc: dict[str, Any], team: str, flow: str, sent: str | None, keys: Iterable[str]) -> str:
@@ -203,6 +261,51 @@ def delete(doc: dict[str, Any], team: str, sent: str | None) -> str:
     if not doc["teams"]:
         del doc["teams"]
     return f"{team} deleted"
+
+
+def declared_line(names: Iterable[str], declared: Iterable[str]) -> str:
+    """What a repo's ledger writes on its `Fields:` line to declare `names` (§4.4 *The move from one team to two*): the
+    names it already declares first, in their order."""
+    have = [str(d) for d in declared]
+    known = {d.casefold() for d in have}
+    return "Team = " + " | ".join([*have, *(n for n in names if n.casefold() not in known)])
+
+
+def declared_names(repo: str, readings: Mapping[str, Any]) -> list[str] | None:
+    """The team names `repo`'s ledger declares, or None for a ledger not read."""
+    r = next((v for v in readings.values() if isinstance(v, Mapping) and v.get("name") == repo), None)
+    led = (r or {}).get("ledger")
+    if not isinstance(led, Mapping) or "error" in led or "declared_teams" not in led:
+        return None
+    return [str(t) for t in led.get("declared_teams") or ()]
+
+
+def undeclared(team: str, repo: str, teams: Mapping[str, list[str]], readings: Mapping[str, Any]) -> str | None:
+    """The line a repo's ledger still needs while it has two or more teams and does not declare `team` (§4.9d *New
+    team*, TD-2063), or None. A ledger not read marks nothing, as a Start on it passes."""
+    names = teams.get(repo) or []
+    declared = declared_names(repo, readings)
+    if len(names) < 2 or declared is None:
+        return None
+    return None if team.casefold() in {d.casefold() for d in declared} else declared_line(names, declared)
+
+
+def switched_by_repo(doc: Mapping[str, Any]) -> dict[str, list[str]]:
+    """`{repo: its switched teams}`, by name, as `settings.yml` holds them (the host agent reads no `org.yml`)."""
+    teams = doc.get("teams")
+    out: dict[str, list[str]] = {}
+    for n in sorted(teams if isinstance(teams, Mapping) else {}, key=lambda x: str(x).casefold()):
+        if switched(doc, str(n)):
+            out.setdefault(str(_entry(doc, str(n))["repo"]).strip(), []).append(str(n))
+    return out
+
+
+def undeclared_refusal(team: str, repo: str, line: str) -> str:
+    """Start's refusal of an undeclared team (§4.9d *New team*, TD-2670), in the team page's words."""
+    return (
+        f"{team}: undeclared in {repo}'s ledger, so its Start is refused. "
+        f"A pull request to that repo's ledger writes on its Fields: line: {line}"
+    )
 
 
 STARTED_BY = ("person", "schedule")  # who sets the started mark (§4.9d *Started is a mark the home keeps*)
@@ -298,8 +401,9 @@ def login_rows(
     read: Mapping[str, Any], accounts: Mapping[str, Any], extra: int = 0, now: datetime | None = None
 ) -> dict[str, dict[str, Any]]:
     """`pick`'s rows from the host's `tools` read and the `gate` reply's `accounts`, by login key: each login's
-    `state`, `account`, `pin`, `asks` (its `unattended_args` leave its prompts on), its account's model `models`, and
-    `at_reserve` with the team's `extra` added."""
+    `state`, `account`, `pin`, `asks` (its `unattended_args` leave its prompts on), its account's model `models`,
+    `models_unread` where the account's model table was not read (no families, marked unconfirmed), and `at_reserve`
+    with the team's `extra` added."""
     when = now or datetime.now(UTC)
     out: dict[str, dict[str, Any]] = {}
     for card in read.get("tools") or ():
@@ -314,6 +418,9 @@ def login_rows(
                 "pin": lg.get("pin"),
                 "asks": asks(str(card.get("adapter")), (lg.get("settings") or {}).get("unattended_args")),
                 "models": list((held.get("models") or {}).get("families") or ()),
+                "models_unread": bool(account)
+                and not (held.get("models") or {}).get("families")
+                and bool((held.get("models") or {}).get("unconfirmed", True)),
                 "at_reserve": bool(account)
                 and _at_reserve(
                     accounts.get(str(account)),
@@ -380,6 +487,107 @@ def reasons(order: Iterable[str], rows: Mapping[str, Mapping[str, Any]]) -> dict
 # the two refusals of a create that picks on its own host (§4.9e *A team on a node*): the home reads which by the words
 NO_LOGIN_USABLE = "no login usable"
 NO_LOGIN_OFFERS = "no login offers"
+
+
+def models_unread(order: Iterable[str], rows: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """The usable logins of `order` whose account's model table was not read (§4.9d *A team on a node*, TD-2582): a
+    pick that finds no login offering a model while one of these stands waits, never *no login offers*."""
+    return [lk for lk, why in reasons(order, rows).items() if why is None and (rows.get(lk) or {}).get("models_unread")]
+
+
+HOLD_FIRST = timedelta(minutes=10)  # a node's refusal holds its model back this long (§4.9d *A team on a node*)
+HOLD_MOST = timedelta(hours=2)  # and twice as long after each refusal that follows, up to this
+
+
+@dataclass
+class Hold:
+    """One model held back on one node (`NodeHolds`): the node's words, how many refusals in a row, and till when."""
+
+    words: str
+    refusals: int
+    until: datetime
+
+
+class NodeHolds:
+    """The home's memory of a node's *no login offers <model>* (§4.9d *A team on a node*, *Where a seat's session
+    launches*, TD-2582): per owner (a team, or a built-in set's seat), node and model, held back with a back-off —
+    `HOLD_FIRST`, doubled after each refusal that follows, up to `HOLD_MOST` — and ended by a launch the node takes.
+    Kept in memory alone, so a restart of the home starts with none. The stage pass and the tick's fill both read it,
+    from their own threads, so every read and write takes the lock."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._held: dict[tuple[str, str, str], Hold] = {}
+
+    def held(self, owner: str, host: str, model: str, now: datetime | None = None) -> str | None:
+        """The node's words while the hold stands, else None (none, or its back-off lapsed: ask the node again)."""
+        with self._lock:
+            got = self._held.get((owner, host, model))
+            return got.words if got is not None and (now or datetime.now(UTC)) < got.until else None
+
+    def refuse(self, owner: str, host: str, model: str, words: str, now: datetime | None = None) -> Hold:
+        """Hold `model` back for `owner` on `host` after the node's refusal, for twice as long as the last."""
+        when = now or datetime.now(UTC)
+        with self._lock:
+            n = (got.refusals if (got := self._held.get((owner, host, model))) is not None else 0) + 1
+            span = min(HOLD_FIRST * (2 ** min(n - 1, 16)), HOLD_MOST)
+            hold = self._held[(owner, host, model)] = Hold(words, n, when + span)
+            return hold
+
+    def drop(self, owner: str) -> int:
+        """End every hold of `owner` on every node and model: its list changed, so the node is asked afresh."""
+        with self._lock:
+            gone = [k for k in self._held if k[0] == owner]
+            for k in gone:
+                del self._held[k]
+            return len(gone)
+
+    def clear(self, owner: str, host: str, model: str) -> bool:
+        """End the hold: the node took a launch on `model`. Whether one stood."""
+        with self._lock:
+            return self._held.pop((owner, host, model), None) is not None
+
+
+NODE_HOLDS = NodeHolds()  # the home's one memory of them, the stage pass's and the tick's
+
+
+def team_owner(team: str) -> str:
+    """A team's key in `NODE_HOLDS`."""
+    return f"team:{team}"
+
+
+def seat_owner(set_name: str, seat: str) -> str:
+    """A built-in set's seat's key in `NODE_HOLDS`."""
+    return f"set:{set_name}/{seat}"
+
+
+def drop_changed_holds(before: Mapping[str, Any], doc: Mapping[str, Any]) -> list[str]:
+    """End the holds of each team, and each built-in set's seats, whose login list a settings write changed (or
+    removed), so the node is asked afresh with the new list (TD-2582). The owners whose holds went."""
+    gone: list[str] = []
+
+    def lists(d: Mapping[str, Any], key: str) -> dict[str, Any]:
+        got = d.get(key)
+        return {str(n): (e or {}).get("logins") for n, e in got.items()} if isinstance(got, Mapping) else {}
+
+    old, new = lists(before, "teams"), lists(doc, "teams")
+    for name in old.keys() | new.keys():
+        if old.get(name) != new.get(name) and NODE_HOLDS.drop(team_owner(name)):
+            gone.append(team_owner(name))
+    old, new = lists(before, "builtins"), lists(doc, "builtins")
+    for name in old.keys() | new.keys():
+        if old.get(name) != new.get(name):
+            for seat in builtins_seat_keys():
+                if NODE_HOLDS.drop(seat_owner(name, seat)):
+                    gone.append(seat_owner(name, seat))
+    return gone
+
+
+def builtins_seat_keys() -> tuple[str, ...]:
+    """The built-in seats' keys, read late: `builtinstore` imports this module."""
+    from sessionorc import builtinstore
+
+    return tuple(builtinstore.SEAT_KEYS)
 
 
 def pick(

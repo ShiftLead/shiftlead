@@ -37,7 +37,10 @@ def host(monkeypatch, tmp_path):
 
 def test_a_run_asks_for_a_scope_with_its_own_limit(host):
     argv, env = ownscope.command(["true"], None)
-    assert env is None and argv[-2:] == ["--", "true"] and "--scope" in argv and "MemoryMax=6G" in argv
+    assert env is None and argv[-2:] == ["--", "true"] and "--scope" in argv
+    asked = {argv[i + 1] for i, a in enumerate(argv[:-2]) if a == "-p"}
+    # the swap is bounded too, and a worker the kernel kills ends alone, so precheck.py records the failure (TD-2635)
+    assert {"MemoryMax=6G", "MemorySwapMax=1G", "OOMPolicy=continue"} <= asked
 
 
 def test_the_run_is_the_process_that_was_started_and_its_session_is_its_own(host, monkeypatch, tmp_path):

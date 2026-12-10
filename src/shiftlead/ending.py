@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import math
+import signal
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -37,6 +38,7 @@ TICK_WHY = {
     "its audit's run record no longer names it": "audit record moved on",
     "its job record no longer names it": "job record moved on",
     "its part is over": "its part is over",
+    "no open record names it": "no record names it",
 }
 
 
@@ -44,8 +46,17 @@ def closer_words(s: Mapping[str, Any], names: Mapping[str, str] | None = None) -
     """*closed by you* (a person's: the UI, or `ao` outside a session), *closed itself* (the record's
     own id), *closed by <name>* (another session: its name where `names` knows the id, else the id),
     *closed by the tick · <why>* (the home's), and bare *closed* for a record with no closer — every
-    one written before the field, and a node older than it. Never raises: a malformed field reads as
-    none."""
+    one written before the field, and a node older than it. A record whose run a signal ended adds
+    *· after <exit_words>*, so a killed holder closed a tick later still says how its run ended
+    (§4.2 *A session the machine ended*, TD-2818). Never raises: a malformed field reads as none."""
+    words = _closer_words(s, names)
+    e = s.get("ended")
+    if isinstance(e, dict) and e.get("how") == "signal":
+        words += f" · after {exit_words(s, names)}"
+    return words
+
+
+def _closer_words(s: Mapping[str, Any], names: Mapping[str, str] | None) -> str:
     c = s.get("closer")
     by = str(c.get("by") or "") if isinstance(c, dict) else ""
     if not by:
@@ -178,7 +189,8 @@ def exit_words(s: Mapping[str, Any], names: Mapping[str, str] | None = None, now
     """**An exit, and how** (design §4.5 row 5 (b), §4.2 the `SessionEnd` row, TD-490), from the record's
     `ended`: *exited · code N* for a dead pane or a tool end that carried its code, *exited · <reason>*
     for the tool's own end without one (*the composer closed* for `prompt_input_exit`), *killed by you* /
-    *killed by <name>* / *killed itself* / *killed by the tick · <why>* for a kill, *pane gone · found
+    *killed by <name>* / *killed itself* / *killed by the tick · <why>* for a kill, *killed · out of
+    memory* / *killed · SIGKILL* for a signal (`signal_words`, TD-2818), *pane gone · found
     12:31* when the tick found the tmux session gone, and *… by a host agent down since 12:30* when
     that was the agent's first tick after a start; *· after wrap-up* when `wrapup_at` precedes the
     exit. A record with no `ended` (one older than the field, a node older than it) reads *exited*,
@@ -204,6 +216,8 @@ def exit_words(s: Mapping[str, Any], names: Mapping[str, str] | None = None, now
         words = "pane gone" + (f" · found {found}" if found else "")
         if found and (down := clock(e.get("down_since"), now)):
             words += f" by a host agent down since {down}"
+    elif how == "signal":
+        words = signal_words(e)
     elif code is not None:
         words = f"exited · code {code}"
     elif how == "tool" and isinstance(e.get("reason"), str) and e["reason"]:
@@ -215,6 +229,21 @@ def exit_words(s: Mapping[str, Any], names: Mapping[str, str] | None = None, now
     if wrap is not None and at is not None and wrap < at:
         words += " · after wrap-up"
     return words
+
+
+def signal_words(e: Mapping[str, Any]) -> str:
+    """A signal ending's words (§4.5 row 5 (b), §4.2 *A session the machine ended*, TD-2818): *killed · out of
+    memory* where the kernel's line matched (`oom`), else *killed · SIGKILL* by the signal's name, *killed · signal
+    64* for a number with no name, bare *killed* for none."""
+    if e.get("oom"):
+        return "killed · out of memory"
+    n = e.get("signal")
+    if not isinstance(n, int) or isinstance(n, bool):
+        return "killed"
+    try:
+        return f"killed · {signal.Signals(n).name}"
+    except ValueError:
+        return f"killed · signal {n}"
 
 
 def ending_hover(s: Mapping[str, Any], names: Mapping[str, str] | None = None, now: datetime | None = None) -> str:

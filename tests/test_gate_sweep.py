@@ -209,6 +209,37 @@ def test_a_second_sweep_writes_nothing_twice(repo):
     ]
 
 
+GO_CLOSED = (
+    "- [x] decide 2026-11-01 (session n/a) — Should it go? Context: TD-8 decision (paul). Due: 2026-11-09. "
+    "Answers: Go | Not yet. Decided: Go (by paul) (2026-11-03). Closed: 2026-11-03 — lifted.\n"
+)
+
+
+def test_a_go_closed_while_its_gate_still_stands_gets_one_act_item_not_a_new_question(repo):
+    """TD-1459 (TD-1425's gap, ledgerboard v2.7's `unlifted`): the person's Go on TD-8 was closed as lifted by hand
+    (as Paul's Go on TD-1392 was, #2955) while `decision (paul)` still stands on it. Neither `covers()` nor the
+    re-ask window holds a lifting answer, so the sweep once asked *Go | Not yet* again; now its board PR files
+    one act item, *answered with a lift but still stands: lift it*, and no new question."""
+    root, _ = repo
+    write_board(root, BOARD, GO_CLOSED)
+    _commit_push(root, "Paul's Go on TD-8, closed before its lift")
+    got, why = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
+    assert why is None, why
+    [item] = _filed(got, "TD-8")
+    assert item["kind"] == "act" and item["context"] == "TD-8 decision (paul) lift", item
+    assert item["text"] == (
+        "decision (paul) on TD-8 was answered with a lift on 2026-11-03 but still stands on TD-8: lift it."
+    )
+    assert "board: opened https://github.com/o/r/pull/2" in got["applied"]
+    bare, branch = str(root.parent / "r-origin.git"), f"sweep/{UTC.isoformat()}"
+    names = _git("--git-dir", bare, "ls-tree", "-r", "--name-only", branch, "--", "docs/user_attention").split()
+    opened = [_git("--git-dir", bare, "show", f"{branch}:{n}") for n in names if "/archive/" not in n]
+    td8 = [t for t in opened if "TD-8 decision (paul)" in t]
+    assert len(td8) == 1 and "**Kind:** act" in td8[0] and "**Context:** TD-8 decision (paul) lift" in td8[0], td8
+    again, _ = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
+    assert again["applied"][-1].startswith("board: an earlier sweep PR #2 is open"), "a second sweep files it once"
+
+
 def test_a_lift_whose_pr_was_closed_is_never_reopened_and_asked_about(repo, tmp_path):
     root, _ = repo
     gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
@@ -498,6 +529,20 @@ def test_a_board_more_visible_than_this_repo_is_not_written(other):
     got, _ = gatesweep.sweep(root, [x], today_utc=UTC, today_local=LOCAL, by="kmaster")
     assert any("not written — it is public, more visible than this repo (private)" in a for a in got["applied"])
     assert _forge(x)["prs"] == {}
+
+
+def test_a_board_whose_visibility_cannot_be_read_is_not_written(other, monkeypatch):
+    # TD-2804: an unread visibility writes nothing, never taken as private (design §4.4)
+    root, x = other
+    _set_forge(x, visibility="PRIVATE", visibility_fails=True)
+    got, _ = gatesweep.sweep(root, [x], today_utc=UTC, today_local=LOCAL, by="kmaster")
+    (line,) = [a for a in got["applied"] if a.startswith("board ") and "x" in a.split(":")[0]]
+    assert "not done" in line and "its visibility on its forge could not be read" in line, line
+    assert _forge(x)["prs"] == {}
+    assert _git("-C", str(x), "branch", "--list", "notices/*") == "", "no branch is made there"
+    monkeypatch.setattr(gatesweep, "forge_visibility", lambda root, remote: None)
+    with pytest.raises(gatesweep.SweepError, match="could not be read"):
+        gatesweep.visibility(root)
 
 
 def test_a_board_with_no_registered_clone_is_said_not_done(repo):
@@ -901,3 +946,26 @@ def test_against_the_real_reader_a_press_today_lifts_a_gate_added_yesterday_and_
     rec = witness.append("press", "o/r", "apply ao-grind", at=now, root=log_dir)
     got = gatesweep.host_log(root, gate, conf=conf, host=host)
     assert got["outcome"] == "passed" and got["evidence"] == f"witnessed/{rec['id']}", got
+
+
+def test_a_local_branch_of_the_sweeps_name_is_refused_and_kept_with_its_commit(tmp_path):
+    """TD-2803: the tree refuses a branch name that exists locally (*someone's work: left alone*), and the
+    refusal's clean-up deletes no branch it did not make: the person's branch and its unpushed commit stay."""
+    root = tmp_path / "r"
+    root.mkdir()
+    who = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+    _git("init", "-q", "-b", "main", str(root))
+    _git("-C", str(root), *who, "commit", "-q", "--allow-empty", "-m", "seed")
+    _git("-C", str(root), "branch", "lift/TD-7/x-merged")
+    _git("-C", str(root), "checkout", "-q", "lift/TD-7/x-merged")
+    _git("-C", str(root), *who, "commit", "-q", "--allow-empty", "-m", "the person's own, unpushed")
+    _git("-C", str(root), "checkout", "-q", "main")
+    mine = _git("-C", str(root), "rev-parse", "lift/TD-7/x-merged").strip()
+    tree = gatesweep.Tree(root, "main", "lift/TD-7/x-merged")
+    with pytest.raises(gatesweep.SweepError, match="left alone"), tree:
+        pass
+    assert _git("-C", str(root), "rev-parse", "lift/TD-7/x-merged").strip() == mine
+    assert not tree.dir.exists()
+    with gatesweep.Tree(root, "main", "sweep/2026-11-05") as made:  # one it made is gone after it
+        assert made.is_dir()
+    assert _git("-C", str(root), "branch", "--list", "sweep/2026-11-05") == ""

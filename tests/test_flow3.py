@@ -129,7 +129,10 @@ def test_the_builtins_are_the_paths_the_design_names():
         ("Review", "review", None, None),
         ("Protected read", "review", None, "protected-files"),
     ]
-    assert [(a["brief"], a["every"]) for a in audits] == [("docs", "10 merged-pull-requests"), ("tests", "6 hours")]
+    every = "20 merged-pull-requests"
+    assert [(a["brief"], a["every"]) for a in audits] == [("docs", every), ("tests", every)]
+    records = ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**"]
+    assert all(a["touching"] == [*records, "!docs/reviews/**"] for a in audits)  # §4.9c *The built-in flows*
     assert path("build-review")[0] == [("Build", "build", "any", None), ("Review", "review", None, None)]
     assert path("build")[0] == [("Build", "build", "any", None)]
 
@@ -285,6 +288,31 @@ def test_ao_flow_list_marks_the_format3_builtins_not_yet_in_use(tmp_path, monkey
     wise = [ln for ln in lines if ln.startswith("flow design-wise")]
     assert len(wise) == 1 and "usable  format 3, not yet in use" in wise[0]
     assert any(ln.startswith("flow td") and "format 3" not in ln for ln in lines), "the first shape's stay in use"
+
+
+def test_on_a_switched_home_ao_flow_list_marks_no_format3_flow_not_yet_in_use(tmp_path, monkeypatch, capsys):
+    """TD-2467: once the cut-over's marker is written, the format-3 flows are the ones teams run, so the list marks
+    none of them *not yet in use*, the built-ins nor a repo's, and `--json` says `in_use` for each."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    d = tmp_path / "repo" / ".shiftlead" / "flows" / "mine"
+    d.mkdir(parents=True)
+    (d / "flow.yml").write_text(yaml.safe_dump(flow()))
+    (row,) = [r for r in flowdefs.visible([tmp_path / "repo"]) if r["name"] == "mine"]
+    assert row["in_use"] is False, "before the marker, a repo's format-3 flow is not in use"
+    (home / "settings.yml").write_text("cut_over: '2026-11-29'\n")
+    (row,) = [r for r in flowdefs.visible([tmp_path / "repo"]) if r["name"] == "mine"]
+    assert row["in_use"] is True
+    assert all(r["in_use"] is True for r in flow3.builtins())
+    assert cli.main(["flow", "list"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert not any("not yet in use" in ln for ln in lines), lines
+    wise = [ln for ln in lines if ln.startswith("flow design-wise")]
+    assert len(wise) == 1 and wise[0].split("[")[0].rstrip().endswith("usable  format 3")
+    assert cli.main(["--json", "flow", "list"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert all(r["in_use"] is True for r in rows if r.get("format") == flow3.FORMAT)
 
 
 def test_a_flow_nested_past_the_parsers_depth_is_one_problem():

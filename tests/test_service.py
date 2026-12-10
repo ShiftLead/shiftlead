@@ -11,6 +11,7 @@ def test_unit_text_shapes():
     a = service.unit_text("shiftlead-agent", home="/x/home")
     assert "KillMode=process" in a  # restarting the agent must never take the tmux server down
     assert "OOMPolicy=continue" in a  # a child's OOM kill, or a reload re-reading one, never stops the agent
+    assert "LimitNOFILE=8192:524288" in a  # headroom past the default 1,024 descriptors (TD-2490)
     assert "shiftlead-agent serve" in a and "Environment=SHIFTLEAD_HOME=/x/home" in a
     assert "Environment=PATH=" in a and "WantedBy=default.target" in a
     u = service.unit_text("shiftlead-ui", bind="127.0.0.1", port=8765)
@@ -330,3 +331,20 @@ def test_status_names_the_watch_timer(monkeypatch):
     assert service.status().endswith("tmux: no server\nshiftlead-watch.timer: active")
     shown = "LoadState=not-found\nActiveState=inactive\nLastTriggerUSec=n/a\n"
     assert service.status().endswith("shiftlead-watch.timer: not installed")
+
+
+@pytest.mark.parametrize(
+    ("exec_args", "ports"),
+    [
+        (None, (8765, 8766)),  # no unit installed
+        ("--bind 127.0.0.1 --port 8765", (8765, 8766)),  # the unit names no route port
+        ("--bind 127.0.0.1 --port 9000 --route-port 9123 --allow-host x.ts.net", (9000, 9123)),
+        ("--bind 127.0.0.1 --port=8765 --route-port=0", (8765, 0)),
+    ],
+)
+def test_the_ui_units_ports_are_read_from_its_exec_start(tmp_path, monkeypatch, exec_args, ports):
+    """TD-2925: `ao doctor`'s route line asks the ports the installed UI unit names, each its default unnamed."""
+    monkeypatch.setattr(service, "UNIT_DIR", tmp_path)
+    if exec_args is not None:
+        (tmp_path / "shiftlead-ui.service").write_text(f"[Service]\nExecStart=/v/bin/shiftlead-ui {exec_args}\n")
+    assert service.unit_ports() == ports

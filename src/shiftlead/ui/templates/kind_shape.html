@@ -1,0 +1,7 @@
+{#- a kind's shape (§4.5 screen 16 *A kind*, TD-2899): design ◆, build ■, review ◎, audit ◔, drawn in the kind's hue by
+    `.kshape` inside a `.kind-<kind>`; the word beside it keeps the text colour. Audit's ◔ is drawn by `.ks-audit`
+    as a ring with its top-right quarter filled, since the bundled face has no ◔ (TD-3063) -#}
+{% macro kind_shape(kind) -%}
+{%- set s = {"design": "◆", "build": "■", "review": "◎", "audit": "◔"}.get(kind) -%}
+{%- if s %}<span class="kshape ks-{{ kind }}" aria-hidden="true">{{ s }}</span>{% endif -%}
+{%- endmacro %}

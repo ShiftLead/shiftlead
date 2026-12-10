@@ -62,7 +62,7 @@ not mix:
   runs*, TD-1976): a lost or silent session is the home's to notice, a question the techlead's, and a
   permission prompt the director's or the **prompts seat**'s — a built-in seat, one per repo, written only
   where the org has no director. A **job** is what the two built-in seats *board answers* and *pull requests
-  nobody holds* run: one decided board line or one pull request, with a record and a holder as an entry in a
+  nobody holds* run: one decided board item or one pull request, with a record and a holder as an entry in a
   stage has.
 - **techlead** — the technical go-between of TD-075: a session that answers technical
   questions for a team's workers before they reach a person. Shown as *Tech Lead*. A team's
@@ -83,19 +83,19 @@ not mix:
 - **pass line** — **retired** 2026-11-14 (TD-1871). The pre-review script's `design-prep: PASS · TD-<design> · <commit> · …`, which no reviewer is asked to meet since the trial of the new shape ended at *Stop* (design §4.9c, TD-1720, TD-1871). *Not:* a precheck, which is a PR's gate before merge.
 - **replay** (of a design) — a past design designed again under the new shape, in a tree cut off from what came after it (its base, the overlay, no `ao`), its result scored against **the answer key**, the original's findings a better draft could have handled; three of them were the first half of TD-1722's trial, which ended at *Stop* on 2026-11-14 (design §4.9c *The trial of the new shape*); a word of that trial's record. *Not:* §4.9a's replay of a member, which restarts it. — *proposed* 2026-11-12.
 - **answer key** — a replayed design's original findings of origin `original` and a problem kind (unspecified, wrong mechanism, contradiction, false claim) not rejected, each of which the replay's scorers mark handled, silent, wrongly handled or not applicable (design §4.9c *The trial of the new shape*, TD-1722); a word of that trial's record, which ended at *Stop* on 2026-11-14. — *proposed* 2026-11-12.
-- **director** — the session that coordinates managers: its members are managers, not workers. **The director seat** (TD-636) is the org's one seat that answers unattended members' permission prompts no rule of the person's answered, and the questions techleads pass up, from the person's **preferences** (TD-657), holding `permit` (design §4.9b).
-  The coordinating director is not treated specially (design §4.8): that word names a position in the
-  graph, not a kind of session; the director *seat* is a seat, with its own trigger and grant. Director > manager > worker. *Not:* conductor (decided and replaced the same
+- **director** — **the director seat** (TD-636), the org's one seat of no team, which answers unattended members' permission prompts no rule of the person's answered, and the questions techleads pass up, from the person's **preferences** (TD-657), holding `permit` (design §4.9b); with `director.work` on it is to work for the person too, holding `work` (designed, TD-1910; not built).
+  It holds no `control` and has no members: there is no session that coordinates managers (design §4.8
+  *There is one director, and it is a seat*, TD-2648). *Not:* a manager of managers; conductor (decided and replaced the same
   day), orc-of-orcs, orchestrator of orchestrators, top orc. — **decided** 2026-09-16 (Paul).
 - **preferences** — what the person has written of what they would say, in layers the director reads
   in order, the most specific winning: the package's defaults, the person's own
   (`shiftlead/preferences.md` in their agent-cadence layer repo, private; TD-1009), a repo's (`.shiftlead/preferences.md`, checked in), and the
   person's section for that repo (design §4.9b *The director answers what is passed up to it*,
   TD-657). Groomed into general sentiments by the director's **groom pass**, every change landing as a
-  *proposal* the person accepts. *Not:* memory (a session's own facts, cadence §7), a brief (what a
+  *proposal* the person accepts (the groom pass designed, not built: TD-663). *Not:* memory (a session's own facts, cadence §7), a brief (what a
   role does), a primer (an index of where things are written).
 - **member** — the graph relation, not a position: B is A's member when B's `controllers` name
-  A. A worker is its manager's member; a manager is its director's member. — **decided** 2026-09-16
+  A. A worker is its manager's member. — **decided** 2026-09-16
   (Paul), as the relation behind *worker*.
 - **controller** — the inverse: A is B's controller when B's `controllers` list names A. A
   controller may act on its members if it also holds the `control` grant (invariant 11).
@@ -130,9 +130,10 @@ not mix:
   flow's total cap, `max-moves`, bounds the whole trip. — *proposed* 2026-11-21 (design §4.9c).
 - **stage record** — where an entry is in its flow: one file per entry on the repo's `shiftlead/state` branch,
   written only by the home, which the end-of-stage command calls (design §4.9c, §4.4). — *proposed* 2026-11-21.
-- **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs, hours or days)
-  with a brief (the standard docs, tests or code brief, or one of the person's own) that says where to look, it
-  files each problem as a new entry and fixes nothing. What a hunter
+- **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch
+  its paths, hours or days) with a brief (the standard docs, tests or code brief, or one of the person's own) that says
+  where to look, it files the problems it finds in entries, those of one cause in one entry where its flow batches them,
+  and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). What a hunter
   or an auditor seat did on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
 - **built-in seat** — one of the five seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
@@ -152,8 +153,9 @@ not mix:
   nothing sits out under a format-3 flow, where a session is started for an entry (design §4.9c *What this replaces*). — *proposed* 2026-10-04.
 - **role** — a skillset preset an agent is started from: brief template, lane shape, grants,
   profile, and a **kind** (`worker`, `seat`, `manager`, `plain`) — the one fact a flow asks of it
-  (design §4.9c, TD-307). Nothing keys on it at runtime (invariant 9). Built-in: `grinder`, `hunter`, `designer`, `techlead`, `auditor`, `sweeper`, `manager`,
-  `plain` (`manager` was `lead` until 2026-09-20, TD-076, and `orchestrator` until 2026-09-17, TD-055 step 2; neither old name resolves, TD-107). A role may carry a display `label:` — what the badge shows; nothing keys on it. *Not:* type. — *proposed*; the `orchestrator` → `lead` rename is **decided**.
+  (design §4.9c, TD-307). Nothing keys on it at runtime (invariant 9). Built-in, the whole list (the package's `PRESETS`, which `ao roles` prints, each a row of design §4.8's
+  preset table): `grinder`, `hunter`, `manager`, `techlead`, `auditor`, `sweeper`, `fact-checker`, `designer`,
+  `reviewer`, `plain`; `manager` was `lead` until 2026-09-20, TD-076, and `orchestrator` until 2026-09-17, TD-055 step 2; neither old name resolves, TD-107. A role may carry a display `label:` — what the badge shows; nothing keys on it. *Not:* type. — *proposed*; the `orchestrator` → `lead` rename is **decided**.
 - **form (answer)** — an offered answer with a slot for the person's words, `<head>:` alone or `<head>: <…>`:
   `Hold: <note>` on a design's end-of-rounds item, a look's `Not right: <what>`. Drawn as **<head>…**, it opens
   the word box begun with its head and is never sent as written; words that start with its head fill it, and
@@ -166,7 +168,7 @@ not mix:
 - **press line** — the one sentence above an item's answer bar saying what became of the person's press that did not finish: still with a session, could not be done, or refused (design §4.5 screen 12 *A press is never left stranded*, TD-1832). *Not:* an outcome, which is the seat's report (§4.10) and which the press line quotes. — *proposed* 2026-11-14.
 - **left behind** — of a process: still running after the ShiftLead session or scratch home that started it has gone, by the rules of design §4.6 *Told what finished sessions left running*. ShiftLead names such a process to the person and never stops it. — *proposed* 2026-11-23 (TD-2127).
 - **look** — a message to the person that names screenshots: a builder's question about a
-  merged change to a page, for the one thing its checks and the techlead could not settle. A
+  change to a page, merged or (under a flow's stage) not yet, for the one thing its checks and the techlead could not settle. A
   `steer` with the default *Works* where the techlead leaned (under *Steering*; it lapses to
   *Works*), an `ask` with *Works* / *Not right* where nobody did (under *Needs you*). On a
   board, a line of kind `look`, only where there is no shiftlead mail. Not a `watch`, which is a
@@ -221,7 +223,7 @@ not mix:
 - **Decide / Do / Read** — the three things a Queue card can want of the person (design §4.5 screen 12 *Three wants*, TD-909): **Decide** a question, a steer, a `decide` or `look` board line or a `decision (paul)` entry; **Do** an `Owner: paul` entry that waits on the person (`decision (paul)`), an `act` board line (TD-1066), or a red PR nobody holds in a repo no team services; both amber and counted on the card's pill. **Read** is everything else attached, folded and counted nowhere. What the person does about them is **Answer**, **Start session** or the **⋯**. *Not:* the Inbox's five section names, which stand on the Inbox.
 - **stalled** — of a Queue row: held by a holder that reads idle or stuck, or a red PR nobody has held for a day; the techlead's to clear, asking the person for nothing (design §4.4 *The Queue*). A holder waiting on a restart only the person can press reads the restart's words instead, *restart wanted · early* and the like (TD-1856). *Not:* the `stalled?` state of a session (design §4.2).
 - **for you** — of a ledger entry, the page's kind for what waits on the person, and only that: blocked by `decision (paul)`; an `Owner: paul` alone holds nothing (design §4.4 *Repo facts*, TD-367, TD-1375). *Not:* a decision a session owes — the designer's alone makes the entry *design* (beside an open id, *blocked*); no `decision (anchor)` is written since the anchor seat is retired (TD-418; until then such entries read *design-first* or *other*). — *proposed* 2026-10-07.
-- **person's step** (*yours to <verb>*, a card's *yours*) — an open entry the person owns, its `Owner:` one of the person's owner words (the home's `paul`, or the cadence's generic `person`), that nothing holds and nobody has started: no decision, no open blocker or part, no wait, no claim or PR. It reads *yours to design*, *yours to start* and so on where it would read *ready*, in indigo, and its card's status is *yours*: the person's own move, nothing asked and nothing counted (design §4.4 *The card's status*, TD-1920). *Not:* *for you*, an entry the person must answer (amber), nor *waiting, then yours*, a question held until open work closes (teal).
+- **person's step** (*yours to <verb>*, a card's *yours*) — an open entry the person owns, its `Owner:` one of the person's owner words (the home's `paul`, or the cadence's generic `person`), that nothing holds and nobody has started: no decision, no open blocker or part, no wait, no claim or PR. It reads *yours to design*, *yours to start* and so on where it would read *ready*, in indigo, and its card's status is *yours*: the person's own move, nothing asked and nothing counted (design §4.4 *The card's status*, TD-1920; designed, not built, TD-1951, and until then such an entry reads *ready*; its indigo designed, not built, TD-1952). *Not:* *for you*, an entry the person must answer (amber), nor *waiting, then yours*, a question held until open work closes (teal).
 - **blocked** — of a ledger entry, the page's kind for one whose `Blocked by:` holds anything but a `decision (…)` — an open id, a cross-repo or unreadable one — whatever its `Kind:` (design §4.4 *Repo facts*, TD-418). It is tested right after *for you*, so a designed entry waiting on its build is blocked, not the designer's. *Not:* not pickable, which a decision alone also makes. — *proposed* 2026-10-08.
 - **live check** — as a page kind: an entry with `Kind: live-check`, its build live or not (design §4.4 *Repo facts*, TD-418); a live one is still taken by a `free-pick` lane and listed among `ao repo`'s pickable rows (§4.9b). — *proposed* 2026-10-08.
 - **waiting** — the pill of an `idle` session that needs a person or another session: an open `ask` or `steer` to the person whose `about` names a reference, or a seat holding its ask for its claim's PR (design §4.2 *Waiting*, §4.5, TD-418, TD-734). Read on the view; the state stays `idle`. *Not:* an open PR of its own that no reader holds (that author reads `idle`, TD-734); `ao wait`, which holds a turn open, so that session reads `working`. — *proposed* 2026-10-08, narrowed 2026-10-15.
@@ -249,6 +251,7 @@ not mix:
   process that creates, kills or types into `ao-*` tmux sessions (invariant 1). Always written in
   full; never shortened to *agent*. Command and module names are unchanged. — **decided**
   2026-09-16 (Paul).
+- **room** (on a host) — whether a host may take one more session the home starts on its own, tested inside `create` on that host as it starts: one more session within `scale.live` (its live count below the cap, or at it with an extra seat the eviction closes), and memory for one more above 20% free (design §4.9 *Room on a host*, TD-2512). A start with none waits; the person's own never does. *Not:* a team's numbers (`at_once`, `most`), which hold beneath it. — *proposed* 2026-12-04.
 - **UI host** — the machine running `shiftlead[ui]`. — *proposed*.
 - **unserved** — a registered repo that lacks what ShiftLead requires of it — agent-cadence's tree (at or
   after the oldest commit the build reads), its gate, or a ledger that parses — so the home runs nothing
@@ -261,7 +264,7 @@ not mix:
   the context could mean either.)
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
-- **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id; the UI's renderer draws each as a link it makes itself, `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
+- **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id (*designed, not built*, TD-2427); the UI's renderer draws each as a link it makes itself (*designed, not built*, TD-2428), `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
 - **link** — a node's one long-lived connection to the home (`shiftlead-agent link`, over ssh). —
   **decided** 2026-09-16 (Paul, design §4.4a).
 - **address** — `<id>@<host>`, a session's org-wide name; a bare id means the record's own host. —
@@ -281,8 +284,8 @@ not mix:
 - **tick** — one pass of the host agent's own loop: derived reports, policies, the doorbell's
   next check. *Not:* a manager's loop (that is a *round*), pass. — **decided** 2026-09-16 (Paul),
   matching the code.
-- **policies** — the host agent's rules that act on unattended sessions (run window, usage gate,
-  stall; design §6). *Not:* supervisor. — *proposed*.
+- **policies** — the host agent's rules that act on unattended sessions (usage gate, stall; design §6;
+  the run window is *not built*). *Not:* supervisor. — *proposed*.
 
 ## What a session does
 
@@ -290,7 +293,7 @@ not mix:
   turns. — *proposed* (TD-047).
 - **send** — the act of pasting text into a session and pressing Enter. To an idle session it
   **starts a turn**; to a working one it **steers** the turn in flight. — *proposed* (TD-047).
-- **round** — one iteration of a standing manager's or a director's loop: read status, act, end in `ao wait`.
+- **round** — one iteration of a standing manager's loop: read status, act, end in `ao wait`.
   "A round every 10 minutes." *Not:* tick. — **decided** 2026-09-16 (Paul).
 - *nudge* — **retired** 2026-09-16 (Paul): a controller's send is a **send**. §4.10 splits send
   (control) from message (mail), and a third verb blurred it.
@@ -299,8 +302,12 @@ not mix:
   (kill + reap worktree); forget removes the record; resume continues a tool conversation in a
   new session. — *proposed* (design §4.5a).
 - **states** — `working`, `idle`, `needs-you`, `limited`, `stalled?`, `exited`, `closed`,
-  `unreachable` (design §2). — *proposed*.
-- **unattended / interactive** — whether policies (run window, usage gate, stall) may act on a
+  `unreachable`, `scheduled` (design §2). — *proposed*.
+- **killed (an ending)** — of a session: its process was ended by a signal nobody in shiftlead sent (the kernel's OOM
+  killer, a stray `kill`), read from tmux's dead pane; the record is `exited` and its ending says *killed*. The
+  person is told once per incident, with the sessions whose tmux session vanished (*pane gone*). *Not:* a state, nor a Kill press, which reads
+  *killed by you* (design §4.2 *A session the machine ended*, TD-2641). — *proposed* 2026-12-03.
+- **unattended / interactive** — whether policies (usage gate, stall; the run window once built) may act on a
   session. An interactive session is never acted on by another session (invariant 5). —
   *proposed*.
 - **the person's own session** — a session the person started by hand (`by_person: true`: `ao new`
@@ -346,11 +353,11 @@ not mix:
   the same matter (its **fold key**, a team, an entry, a repo or an account), carrying how many it stands for,
   instead of adding a row; the older one goes to the archive. *Not:* a section's fold on a page (FYI's, the Snoozed
   fold), its disclosure. — *proposed* 2026-12-03 (design §4.10 *The person
-  inbox sheds its own*, TD-2593).
+  inbox sheds its own*, TD-2593; *designed, not built*, TD-2640).
 - **archive** (of the person inbox) — where an FYI nobody dismissed goes 7 days after it landed, and what a fold
   or the `system` cap moves out: monthly files kept 90 days, read with `ao inbox --old`. *Not:* the ledger's or the
   board's `archive/`, which hold closed entries and items. — *proposed* 2026-12-03 (design §4.10 *The person inbox
-  sheds its own*, TD-2593).
+  sheds its own*, TD-2593; *designed, not built*, TD-2639).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.
 - **wake** — a turn that mail caused: a doorbell starting one, or `ao wait` returning on mail.
   **Wake budget** — how many wakes a session may take in a rolling window. — *proposed*; the `wait`
@@ -367,9 +374,12 @@ not mix:
 
 ## Records a person reads
 
-- **board** — `docs/user_attention.md`: items waiting on the person, each with a `Due:` date.
+- **board** — `docs/user_attention/`: items waiting on the person, one file per item (`<id>.md`, its id
+  `YYYY-MM-DD-<8 hex>` and its reference `board:<8 hex>`), each with a `Due:` date; closed ones move under
+  `archive/<YYYY-MM>/`, and `docs/user_attention.md` is a stub naming the directory (ledgerboard v3.0). A
+  **board line** is an older name for one item.
   *Not:* attention list. — *proposed*.
-- **work order** — a board line the person has decided (`Decided:` on it), listed by the repo reading
+- **work order** — a board item the person has decided (`Decided:` on it), listed by the repo reading
   as `board:<key>` in the `free-pick` lanes of the repo's teams (a design's answer, its `Context:` an open
   design-first entry's gate, in the `design-first` lanes, §6 rule 6, TD-1590) until a session closes it (design §4.4
   *Board write-back*, TD-380). — *proposed* 2026-10-07 (the designer).
@@ -391,20 +401,20 @@ not mix:
 - **asked you** — a team's line for its members' open `ask`s to the person — *asked you · n · <age>* on the team card's Answer needed / Doing facet, linking the Inbox row, and on a rollup row, its count in the row's needs-you number and its menu opening the team's owed questions and each member's oldest ask; a question that waits in the mail, never counted as answer needed (design §4.5a *team card: Answer needed / Doing*). — *proposed 2026-10-06 (TD-353)*.
 - **doing log** — the last fifty `ao doing` calls of a team, and each doer's newest five beside them, with time and caller, kept by the host agent for the Doing feed; the record itself keeps only the latest line (design §4.8). — *proposed 2026-09-26*.
 - **Repo page** — `/repo/<name>`: the repo's group of the Sessions page expanded — its line and Repo facet, every servicing team's whole card — then **the board**, one column per stage of its team's flow (TD-900), one repo at a time (design §4.5 screen 11). *Not:* dashboard — no history beyond the window. — *proposed 2026-09-25, reshaped 2026-09-26 and 2026-10-15 (Paul, TD-722)*.
-- **run log** — a session's recorded pane output from its first byte (invariant 3). — *proposed*.
+- **run log** — a session's recorded pane output from its first byte, or for an adopted session from its adoption, seeded with its scrollback (invariant 3). — *proposed*.
 - **feedback report** — what `/shiftlead-feedback` writes in report mode, at an install whose person cannot push
   to shiftlead: its approved findings with the install's names the scrub knows taken out, which the person submits
   themselves as a `feedback report: ` issue on `ShiftLead/shiftlead`, and which a file-mode run at shiftlead's
   home reads beside its seats (design §4.7 *Feedback*, *Reports from other installs*; TD-1718). *Not:*
   telemetry: nothing is sent by the procedure. — *proposed* 2026-11-13 (the designer).
-- **run window** — the hours unattended sessions may work (design §6). — *proposed*.
+- **run window** — the hours unattended sessions would be allowed to work: *not built* (design §6 *Run window*, phase 3). — *proposed*.
 - **setting** — a value the person turns without redefining anything: a reserve, a team's stop time or priority, a schedule, the promote's `auto`, the person's own editor and terminal. Every setting lives in the home's `settings.yml` (design §5), written only through `set_settings`, and the Settings page (§4.5 screen 8) is where it is turned. *Not:* definition, option, config. — *proposed* 2026-09-25 (Paul's line).
 - **definition** — what a team, a repo, a host or a profile *is*: `org.yml`, `.shiftlead.yml`, `hosts.yml`, `profiles.yml`, edited by hand or by PR and shown read-only on the Settings page with where each comes from. *Not:* setting. — *proposed* 2026-09-25.
 - **start time** — the instant a `scheduled` record becomes a session (design §6 *Start time*, TD-026): set at `ao new --at` or on the New session form, moved by `ao at`; the stop time's twin. *Not:* schedule (a team's standing rule), start_at (the field). — *proposed* 2026-09-25.
-- **schedule** — a person's standing press to start a team, kept in `settings.yml` under `teams.<team>.schedule` (design §6 *Schedule*, TD-026): today one shape, *at the reset* of a profile's window, carried out as a replay of the team's last start. *Not:* cron, timer, run window (the hours a schedule keeps a team inside). — *proposed* 2026-09-24.
+- **schedule** — a person's standing press to start a team, kept in `settings.yml` under `teams.<team>.schedule` (design §6 *Schedule*, TD-026): today one shape, *at the reset* of a profile's window, carried out as a replay of the team's last start. *Not:* cron, timer, run window (the hours a schedule would keep a team inside; *not built*). — *proposed* 2026-09-24.
 - **promote** — make a repo's `main` the live copy: for this repo, install main's head, from a worktree made for the run, into the live venv and restart the units (design §6 *Promote*, *A rollback* → *How it reaches `run`*; the hand-run pair in AGENTS.md is the one road that installs the checkout); for any repo, its `promote.run` (design §5 `promote:`, §6 *Promote*, TD-120). A person's press (`ao promote`, the Inbox row) or the home's policy under `auto: true`; never an agent's, the anchor session's included (neither its press nor the hand-run pair), and the pair is typed by the person themselves, only where no press can reach it: a first install, a press that cannot run (the host agent does not answer, or neither the row nor `ao promote` runs; for a going back, `ao`), and, for another repo's `run`, a checkout on a node only (design §6 *Who runs the pair by hand*, TD-2435). *Not:* deploy (a repo's own word for its `run`), release, upgrade. — *proposed* 2026-09-24.
 - **rollback** — a person's promote of a commit of `main` older than what is live (`ao promote --sha`, `--back`; design §6 *A rollback*, TD-212). It leaves a **hold**: the automatic promote starts nothing for that repo until a promote of main's head the person presses concludes (TD-1554: there is no Dismiss). *Not:* revert (a commit on `main` that undoes another; the cure a rollback buys time for), downgrade. — *proposed* 2026-09-28.
-- **reserve** — the usage gate's setting (design §6, TD-100, 2026-09-22): what the person keeps back of a quota window for their own interactive work — a flat percent (`30` of a session window) or a percent per day (`{per_day: 10}` of a weekly one). Per account (the usage key `<adapter>:<account>` every profile on it shares; TD-1581, 2026-11-11), per window label, in the home's `settings.yml` (replicated to nodes, §4.4a); a team may add its own **reserve priority** on top (§6). The gate computes the **line** from it. On a **metered** account the reserve is an **amount** per window — money (`$5`) with prices, tokens (`2M tok`) without — that is the window's 100, read against the account's spend (design §4.2a, §6; 2026-09-25). — *proposed 2026-09-22*
+- **reserve** — the usage gate's setting (design §6, TD-100, 2026-09-22): what the person keeps back of a quota window for their own interactive work — a flat percent (`30` of a session window) or a percent per day (`{per_day: 10}` of a weekly one). Per account (the usage key `<adapter>:<account>` every profile on it shares; TD-1581, 2026-11-11), per window label, in the home's `settings.yml` (replicated to nodes, §4.4a); a team may add its own **reserve priority** on top (§6), for its sessions on its own list of logins and never for a built-in seat's or a job's (TD-2544; *designed, not built*, TD-2624). The gate computes the **line** from it. On a **metered** account the reserve is an **amount** per window — money (`$5`) with prices, tokens (`2M tok`) without — that is the window's 100, read against the account's spend (design §4.2a, §6; 2026-09-25). — *proposed 2026-09-22*
 - **line** — the percentage at which the usage gate pauses an account's unattended sessions (TD-1581): `100 − reserve` for a flat reserve, `100 − per_day × days left` (today counted whole) for a per-day one, so a weekly line rises as the week goes; on a metered window `100 − team priority`, the amount itself for an account's plain sessions. Shown beside the number on the top bar's chip; a session paused at it carries the *paused · usage* mark, not a state. — *proposed 2026-09-22*
 - **metered** — a profile billed per token: `billing: metered` in `profiles.yml` (design §4.2a, TD-128) — an API key, a hosted open-weights model, a second adapter billed the same way — with the profile's own prices per million tokens by kind, or none for a self-hosted model. Its reading is the account's spend, summed by the home over `day`, `week` and `month` (§4.4), never a poll; its bound is an amount reserve (§6). *Not:* API profile, pay-as-you-go, budget (the word for the wake budget, §4.10). — *proposed* 2026-09-25 (the designer, #547; reconciled with Paul).
 - **API-equivalent** — a subscription profile's spend weighed at the person's weights (`spend.weights`, design §4.4 *Spend per seat*, TD-818): what the turns would cost at those prices, drawn `≈$`; never a bill, and read by no gate. *Not:* cost, bill (a metered profile's). — *proposed* 2026-10-17
@@ -431,7 +441,7 @@ not mix:
   team" if that feature is meant; never call an shiftlead member a *teammate*.
 - **session** — bare *session* is the shiftlead record. Say *tmux session* and *the tool's session
   id* in full when those are meant.
-- **window** — tmux's word. shiftlead's *run window* is a time range and is always the compound;
+- **window** — tmux's word. shiftlead's *run window* (*not built*) is a time range and is always the compound;
   never say *window* bare for one.
 - **turn, hook, worktree, branch** — deliberately aligned with Claude Code and git.
 
@@ -439,7 +449,7 @@ not mix:
 
 1. **run** — keep *run log* and *run window*; *command session* for the noun; *run N* retired, a
    start is named by its time.
-2. **tick** — the host agent's loop; a standing manager's or director's loop is a **round**, and a manager on call's fill is neither.
+2. **tick** — the host agent's loop; a standing manager's loop is a **round**, and a manager on call's fill is neither.
 3. **`orchestrate` grant** — renamed **`control`**; `orchestrate` was an alias until TD-107 removed it.
 4. **nudge** — retired; it is a **send**. *supervisor* (→ manager, or policies) and *fleet* (→ org)
    retired with it, in prose and UI only.

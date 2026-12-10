@@ -108,9 +108,11 @@ def test_a_folded_live_teams_header_carries_its_counts_by_state():
     (g,) = team_groups(members)
     assert g["summary"]
     html = head.render(g=g)
-    assert "unfoldonly" not in html and html.count("2 sessions") == 1 and ">▾ 2 sessions</button>" in html
+    assert "unfoldonly" not in html and html.count("2 live") == 1 and ">▾ 2 live</button>" in html
     assert 'class="meta counts foldonly">·' in html and "1 working" in html
-    assert "1 needs you" in html and 'data-fold="t" data-n="2" aria-expanded="true"' in html
+    assert "1 needs you" in html and 'data-fold="t" data-n="2" data-live="2" data-ended="0" aria-expanded="true"' in (
+        html
+    )
     assert "ready to close" not in html
     html = head.render(g={**g, "ready": 2})
     assert '<span class="meta readymark"' in html and ">2 ready to close</span>" in html
@@ -1045,6 +1047,53 @@ def test_a_closed_card_leads_with_forget_its_menu_draws_what_applies_and_its_hov
     assert '(v.closed_keep ? `\\n${v.closed_keep}` : "")' in js
 
 
+def test_an_unattended_ended_card_says_when_its_record_goes_or_what_holds_it(tmp_path, monkeypatch):
+    """§4.4 *What the card says* and §4.5 row 6 (TD-2868, built by TD-3026): the closed slot's hover, Forget's second
+    line and the Details banner's i read the view's `forget_at` and `held`; a record carrying neither keeps a day."""
+    from datetime import timedelta
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    from shiftlead.ui.app import view
+    from shiftlead.ui.cards import HOLD_WORDS, _clock
+
+    soon = (datetime.now(UTC) + timedelta(minutes=20)).isoformat().replace("+00:00", "Z")
+    gone = (datetime.now(UTC) - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
+    closed = dict(state="closed", closed_at="2026-09-21T01:00:00Z", pane=False, unattended=True)
+    at = view(_card(**closed, forget_at=soon))
+    assert at["closed_keep"] == f"forgotten by itself at {_clock(soon)}" and _clock(soon)
+    assert at["slot"]["full"].startswith(f"closed at 2026-09-21T01:00:00Z · forgotten by itself at {_clock(soon)}")
+    tail = "; until then its run log stays readable."
+    assert at["keep_line"] == f"This record is forgotten by itself at {_clock(soon)}{tail}"
+    assert view(_card(**closed, forget_at=gone))["closed_keep"] == "forgotten by itself in a minute or two"
+    # a hold: *kept while* and its words, and on a closed record the reconcile's day as the latest
+    held = view(_card(**closed, forget_at=soon, held="stage"))
+    day = _clock("2026-09-22T01:00:00Z")
+    assert held["closed_keep"] == f"kept while a stage holds it · forgotten by itself by {day} at the latest"
+    assert {k: view(_card(**closed, held=k))["closed_keep"].split(" · ")[0] for k in HOLD_WORDS} == {
+        "stage": "kept while a stage holds it",
+        "seat": "kept while its seat is set up",
+        "close": "kept while a stage pass has yet to close it",
+        "unread": "kept while its team's records cannot be read",
+        "work": "kept while it has work left",
+        "git": "kept while its work has not been read",
+        "worktree": "kept while its worktree is kept",
+    }
+    # an exited one carries no day's bound, and says what holds it on the banner as well
+    ex = view(_card(state="exited", exit_code=1, pane=False, unattended=True, forget_at=soon, held="git"))
+    assert ex["closed_keep"] == "kept while its work has not been read"
+    assert ex["keep_line"].startswith("This record is kept while its work has not been read;")
+    # the person's own closed card (and an unattended one the pass has not read) keeps the day; an exited one says none
+    own = view(_card(state="closed", closed_at="2026-09-21T01:00:00Z", pane=False))
+    assert own["closed_keep"] == "forgotten by itself a day after the close"
+    assert own["keep_line"] == f"A closed record is forgotten by itself a day after the close{tail}"
+    assert view(_card(state="exited", exit_code=1, pane=False))["closed_keep"] == ""
+    # the Details banner's i paragraph is drawn from the view, and the script redraws it from the delta
+    js = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
+    assert 'const kl = $("#fkeepline"); if (kl && v.keep_line) kl.textContent = v.keep_line;' in js
+    html = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "templates" / "focus.html").read_text()
+    assert '<p id="fkeepline">{{ s.keep_line' in html
+
+
 def test_a_closed_card_says_who_closed_it_and_keeps_the_declaration_after_the_ending(tmp_path, monkeypatch):
     """§4.5 row 5 (b) and §4.5a **doing** (TD-262, built by TD-265): the record's `closer` in the
     card's words — a person's, a session's by its name, the session's own, the tick's four — bare
@@ -1196,7 +1245,7 @@ def test_the_header_says_where_once_and_counts_by_state_and_no_team_says_its_cou
     head = templates.get_template("group_head.html").render(g=team)
     # a live team's header carries no state chips since TD-176: its compact cards say it — but
     # folded it does, so they are drawn for the fold alone and CSS shows them only then (TD-194)
-    assert '<span class="meta">kmaster</span>' in head and "▾ 2 sessions" in head and " live<" not in head
+    assert '<span class="meta">kmaster</span>' in head and head.count(" live<") == 1 and "▾ 2 live</button>" in head
     assert "kmaster / shiftlead" not in head
     assert head.count("1 working") == 1 and 'class="meta counts foldonly">· 1 working · 1 idle<' in head
     nohead = templates.get_template("group_head.html").render(g=none)
@@ -1641,6 +1690,51 @@ def test_a_delta_carries_the_plus_card_for_a_defined_team_and_none_for_the_rest(
     assert render_heads(None) is None  # the flat page has no groups to carry
 
 
+def test_a_switched_team_ends_its_grid_in_the_plus_card_on_the_sessions_page(monkeypatch, tmp_path):
+    """TD-3012 (§4.5a *team card: + card*): after the cut-over a switched team — one only `settings.yml` holds, with
+    no file defining it, and one a file defines too — draws the + card last in its grid, on the page and in a delta,
+    its press the form on that team; a badge nothing defines or switches still has none."""
+    from shiftlead.ui import uiconf
+    from shiftlead.ui.app import render_heads, view
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    (tmp_path / "hosts.yml").write_text("local:\n  name: kmaster\n  local: true\n")
+    uiconf.set_read({"cut_over": "2026-11-28", "switched_teams": {"sw-only": "r", "sw-def": "r"}})
+    try:
+        records = [
+            {"id": "ao-g1", "name": "b-1", "state": "working", "dir": "/tmp/r", "kind": "agent", "team": "sw-only"},
+            {"id": "ao-x1", "name": "stray-1", "state": "idle", "dir": "/tmp/r", "kind": "agent", "team": "badge-only"},
+        ]
+        rows = [{"name": "sw-def", "manager": "orc", "members": 1, "projects": ["p"], "wound_down": None}]
+        marks = {"sw-only": {"started": {"since": "2026-12-08T00:00:00Z", "by": "person"}}}
+        groups = team_groups([view(r, records) for r in records], rows, team_marks=marks)
+        assert {g["team"]: g["plus"] for g in groups} == {"sw-only": True, "sw-def": True, "badge-only": False}
+        assert {g["team"]: g["defined"] for g in groups}["sw-only"] is False, "defined keeps its meaning (§4.9d)"
+        html = templates.get_template("org.html").render(
+            sessions=[],
+            groups=groups,
+            counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
+            strip={"teams": [], "source": "", "notes": []},
+            host="kmaster",
+            active="Sessions",
+            agent_down=False,
+            volatile=False,
+            usage={},
+        )
+        sections = {s.split('"', 1)[0]: s for s in html.split('<section class="tgroup" data-team="')[1:]}
+        for team in ("sw-only", "sw-def"):
+            grid = sections[team][sections[team].index('<div class="grid">') :]
+            assert grid.count('class="card sc plus"') == 1 and f'href="/new?team={team}"' in grid, team
+            assert grid.rindex('class="card sc') == grid.index('class="card sc plus"'), team
+        assert sections["sw-only"].index('id="card-ao-g1"') < sections["sw-only"].index('class="card sc plus"')
+        assert "plus" not in sections["badge-only"]
+        heads = {h["team"]: h["plus"] for h in render_heads(groups)}
+        assert 'data-plus="sw-only"' in heads["sw-only"] and 'data-plus="sw-def"' in heads["sw-def"]
+        assert heads["badge-only"] == ""
+    finally:
+        uiconf.set_read({})
+
+
 # ── no anchor seat's words (§4.9b *No anchor seat*, TD-757) ──
 
 
@@ -1998,3 +2092,45 @@ def test_an_idle_session_that_waits_on_someone_reads_waiting(tmp_path, monkeypat
         ("idle", "idle", 1),
     ]
     assert agents["n_unseen"] == 1  # *unseen (n)* after the pills (TD-1228)
+
+
+def test_the_fold_counts_live_and_ended_apart_and_an_empty_seat_in_neither():
+    """Design §4.5a *team card: fold* and *team groups* (TD-3042): the fold reads *n live · m ended* — ended is a
+    record's raw `state` `exited` or `closed`, live any other, and a seat with nobody in it counts in neither; a part
+    at 0 is left out. `data-n` stays the whole count, and `data-live` / `data-ended` carry the two numbers."""
+    from shiftlead.ui.cards import fold_label, live_ended
+
+    head = templates.get_template("group_head.html")
+    seat = {**sess("ao-s", "s", team="t", state="exited"), "seat": True}
+    members = [
+        sess("ao-a", "a", team="t", state="working"),
+        sess("ao-b", "b", team="t", state="needs-you"),
+        sess("ao-c", "c", team="t", state="exited"),
+        sess("ao-d", "d", team="t", state="closed"),
+        sess("ao-e", "e", team="t", state="closed"),
+        seat,
+    ]
+    assert live_ended(members) == (2, 3)
+    (g,) = team_groups(members)
+    html = head.render(g=g)
+    assert 'data-n="6" data-live="2" data-ended="3"' in html and ">▾ 2 live · 3 ended</button>" in html
+    # only ended records: no live part, the chevron closed (`g.live` false)
+    (g,) = team_groups([m for m in members if m["state"] in ("exited", "closed")])
+    html = head.render(g=g)
+    assert 'data-n="4" data-live="0" data-ended="3"' in html and ">▸ 3 ended</button>" in html
+    assert " live<" not in html and "0 live" not in html
+    # only live records: no ended part
+    assert fold_label(7, 0) == "7 live" and fold_label(0, 12) == "12 ended"
+    assert fold_label(7, 157) == "7 live · 157 ended"
+    assert fold_label(0, 0) == "0 live"  # a team of empty seats alone
+
+
+def test_the_pages_script_writes_the_same_words_on_every_sync():
+    """TD-3042: `syncTeams()` rewrites the fold's label on every fold press and after a header swap on /events, so
+    it writes *n live · m ended* from `data-live` and `data-ended`, as `cards.fold_label` does — never *n sessions*
+    from `data-n`, which a template-only change would fall back to at the first sync."""
+    js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
+    sync = js.split("function syncTeams()")[1].split("\n  }\n")[0]
+    assert "b.dataset.live" in sync and "b.dataset.ended" in sync and "b.dataset.n" not in sync
+    assert "`${live} live`" in sync and "`${ended} ended`" in sync and '.join(" · ")' in sync and '"0 live"' in sync
+    assert "session" not in sync.split("b.textContent")[1].split(";")[0]

@@ -1,6 +1,6 @@
 ---
 name: summary-table-conflicts-resolve-row-wise
-description: Since TD-1195 shiftlead's ledger is one file per entry, with no Summary table to conflict on; an entry's conflict resolves by main's copy and the helper's command again; `ao --json` goes before the subcommand
+description: Since TD-1195 shiftlead's ledger is one file per entry, with no Summary table to conflict on; an entry's conflict resolves by main's copy and the helper's command again
 metadata:
   type: feedback
 ---
@@ -18,5 +18,4 @@ author before the re-precheck (a cloud session's PR: its reader's; design §4.4 
 order*). `board_edit.py replay` and `--line`/`--expect` were retired with v3.0 and refuse; a `done` moves its item
 into `archive/<YYYY-MM>/` itself (TD-2316).
 
-Also: `ao --json msg person "…"` — the global `--json` sits before the subcommand; after the text it is read
-as part of the message and the call errors with *unrecognized arguments*. Related: [[shiftlead-td-grind-mechanics]].
+Related: [[shiftlead-td-grind-mechanics]].

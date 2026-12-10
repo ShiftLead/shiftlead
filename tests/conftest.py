@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import fcntl
 import glob
 import json
 import os
@@ -28,6 +29,7 @@ import re
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -35,7 +37,7 @@ import threading
 import time
 import uuid
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -58,6 +60,15 @@ def _agentshell(monkeypatch: pytest.MonkeyPatch) -> None:
 
     adapters.load_all()
     monkeypatch.setitem(adapters._REGISTRY, AgentShellStub.name, AgentShellStub())
+
+
+@pytest.fixture(autouse=True)
+def _no_node_holds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test starts with the home's memory of a node's refusals empty (`teamstore.NODE_HOLDS`, TD-2582), as a
+    restart of the home does: a hold one test leaves never holds back another's launch."""
+    from sessionorc import teamstore
+
+    monkeypatch.setattr(teamstore, "NODE_HOLDS", teamstore.NodeHolds())
 
 
 @pytest.fixture(autouse=True)
@@ -371,9 +382,38 @@ def make_git_template(base: Path) -> Path:
     return template
 
 
+def _seat_of(base: Path) -> Path | None:
+    """The seat a resolved base temp lies strictly under, found from the path, not the environment (design §4.6 *A live
+    seat's rebuildable copies*, part 2, TD-3010): `SHIFTLEAD_SCRATCH`, resolved, where set and holding it; else the base
+    temp's nearest ancestor, never the base temp itself, whose parent is named `shiftlead-<uid>` and that holds an
+    `owner.json`, the ancestor a real directory and `owner.json` a regular file, each of this uid by `lstat`. Only the
+    base temp's own ancestors are read, nothing below them. None where no seat holds it."""
+    seat = os.environ.get("SHIFTLEAD_SCRATCH")
+    if seat:
+        root = Path(seat).resolve()
+        if root in base.parents:
+            return root
+    return _seat_by_path(base)
+
+
+def _seat_by_path(base: Path) -> Path | None:
+    """`_seat_of`'s second half: the base temp's nearest ancestor that is a seat by its path alone."""
+    uid = os.getuid()
+    for up in base.parents:
+        if up.parent.name != f"shiftlead-{uid}":
+            continue
+        try:
+            d, owner = os.lstat(up), os.lstat(up / "owner.json")
+        except OSError:
+            continue
+        if stat.S_ISDIR(d.st_mode) and d.st_uid == uid and stat.S_ISREG(owner.st_mode) and owner.st_uid == uid:
+            return up
+    return None
+
+
 def _mark_run(config: pytest.Config, base: Path) -> None:
     """Say whose this base temp is (design §4.6 *A live seat's rebuildable copies*, part 2): its pid in `TEST_RUN_MARK`
-    and, for a caller's `--basetemp` strictly under `SHIFTLEAD_SCRATCH`, one file in the seat's run list naming it, so
+    and, for a caller's `--basetemp` strictly under a seat (`_seat_of`), one file in the seat's run list naming it, so
     the sweep finds it at any depth with no walk. Never for a suite run inside a test, and a failed write never fails
     the run. The caller is the controller alone."""
     if os.environ.get("PYTEST_CURRENT_TEST"):
@@ -381,11 +421,10 @@ def _mark_run(config: pytest.Config, base: Path) -> None:
     pid = os.getpid()
     try:
         (base / TEST_RUN_MARK).write_text(str(pid))
-        seat = os.environ.get("SHIFTLEAD_SCRATCH")
-        if not seat or not config.option.basetemp:
+        if not config.option.basetemp:
             return
-        root = Path(seat).resolve()
-        if root not in base.parents:
+        root = _seat_of(base.resolve())
+        if root is None:
             return
         runs = root / RUN_LIST
         runs.mkdir(mode=0o700, exist_ok=True)
@@ -403,6 +442,53 @@ def _mark_run(config: pytest.Config, base: Path) -> None:
         config._run_list_file = listed
     except (OSError, ValueError, RuntimeError):  # RuntimeError: `resolve` on a symlink loop, before Python 3.13
         return
+
+
+@pytest.fixture
+def bare() -> Iterator[Path]:
+    """A bare `/tmp` directory no seat holds, removed after (TD-3018): a session's `TMPDIR` is its seat, so a base
+    temp under `tmp_path` would be found in it by `_seat_of`; a test whose base temp must lie in no seat, or in a fake
+    seat of its own, makes it here."""
+    with tempfile.TemporaryDirectory(prefix="bare-", dir="/tmp", ignore_cleanup_errors=True) as d:
+        try:
+            yield Path(d).resolve()
+        finally:
+            _rmtree_writable(d)
+
+
+def assert_unlisted_in_real_seat(*bases: Path) -> None:
+    """No file in the seat this run's `TMPDIR` lies in (by `_seat_of`'s rule), if any, names one of `bases` (TD-3018).
+    Never the list's whole contents: a concurrent hand-run suite may change it."""
+    tmpdir = os.environ.get("TMPDIR")
+    seat = _seat_by_path(Path(tmpdir).resolve() / "x") if tmpdir else None
+    if seat is None or not (seat / RUN_LIST).is_dir():
+        return
+    named = {str(b) for b in bases} | {str(Path(b).resolve()) for b in bases}
+    for f in (seat / RUN_LIST).iterdir():
+        with contextlib.suppress(OSError):
+            assert f.read_text() not in named, f"{f} lists {f.read_text()} in the real seat"
+
+
+OOM_SCORE_ADJ = 1000  # the most a process may ask: the OOM killer takes it before any session (design §6, TD-2625)
+
+
+def raise_oom_score(path: str = "/proc/self/oom_score_adj") -> bool:
+    """Ask the kernel's OOM killer to take this process first (design §6 *Suites at once*, *Who the killer takes*,
+    TD-2625). Raising needs no privilege, and what the process starts inherits it. A write that fails (no `/proc`, a
+    system without it) is ignored. True when the score was written."""
+    try:
+        with open(path, "w") as f:
+            f.write(f"{OOM_SCORE_ADJ}\n")
+    except OSError:
+        return False
+    return True
+
+
+@pytest.hookimpl(tryfirst=True)  # in the controller before xdist starts its workers, and in each worker
+def pytest_configure(config: pytest.Config) -> None:
+    """A test run's processes go before a session when the sessions' unit fills (TD-2625): the controller and each
+    xdist worker raise their own OOM score, whatever the run's size."""
+    raise_oom_score()
 
 
 SUITE_WORKERS = 4  # a run of this many workers or more is a suite (design §6 *Suites at once*, TD-2590)
@@ -462,15 +548,125 @@ def _take_suite_slot(config: pytest.Config) -> None:
                 say(f"suite slot: took slot {slot.n} after waiting {slot.waited:.0f}s")
 
 
+RUN_LOCK = ".test-run.lock"  # in the session's scratch (design §6 *A session runs one test run at a time*, TD-2871)
+RUN_LOCK_POLL = 5.0  # seconds between looks while another run of the session holds it
+RUN_LOCK_SAY_EVERY = 60.0  # a waiting line each minute
+RUN_LOCK_ARGV = 200  # the holder's command line, cut to this many characters
+
+
+def _proc_start(pid: int) -> int | None:
+    """Field 22 of `/proc/<pid>/stat`, as the suite slots read it: with the pid it names one process."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+        return int(stat.rsplit(")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _in_live_holder() -> bool:
+    """True when `CADENCE_SUITE_SLOT` names a live holder, read as the suite slot module reads it; without the
+    module, its `<n>:<pid>:<start>` naming a live process."""
+    v = os.environ.get("CADENCE_SUITE_SLOT", "")
+    if not v:
+        return False
+    mod = _suite_slot_module()
+    if mod is not None:
+        return bool(mod.nested())
+    try:
+        _n, pid, start = v.split(":")
+        return _proc_start(int(pid)) == int(start)
+    except ValueError:
+        return False
+
+
+def _age(start: int) -> str:
+    """How long ago a process of this field-22 start began, as `3m`."""
+    try:
+        up = float(Path("/proc/uptime").read_text().split()[0])
+        secs = up - start / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return "?"
+    return f"{int(max(0.0, secs) // 60)}m"
+
+
+def _run_lock_holder(path: Path) -> str:
+    """The holder named in the lock file, read without the lock, while its pid and start are a live process's."""
+    try:
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        pid, start = rec["pid"], rec["start"]
+    except (OSError, ValueError, TypeError, KeyError):
+        return "another run"
+    if not (isinstance(pid, int) and isinstance(start, int) and _proc_start(pid) == start):
+        return "another run"
+    return f"pid {pid}, {_age(start)} ({rec.get('argv') or '?'})"
+
+
+def _take_run_lock(config: pytest.Config, sleep: Callable[[float], None] = time.sleep) -> None:
+    """A session's test runs go one at a time, whatever their size (design §6 *Suites at once*, *A session runs one
+    test run at a time*, TD-2871): a run as a session's (`SHIFTLEAD_SESSION` and `SHIFTLEAD_SCRATCH` set, not inside a
+    test, not inside a live suite slot holder) takes an exclusive `flock` on the scratch's `.test-run.lock`, waiting
+    while another run of the session holds it, and holds it by its open file until its process ends."""
+    scratch = os.environ.get("SHIFTLEAD_SCRATCH")
+    if not (os.environ.get("SHIFTLEAD_SESSION") and scratch) or os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    if _in_live_holder():
+        return
+    rep = config.pluginmanager.get_plugin("terminalreporter")
+
+    def say(line: str) -> None:
+        if rep is not None:
+            rep.write_line(line)
+            rep.flush()  # a waiting line is read while the run waits, its output a file's or a pipe's
+        else:
+            print(line, file=sys.stderr, flush=True)
+
+    path = Path(scratch) / RUN_LOCK
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    except OSError as e:
+        say(f"test run lock: cannot use {path} ({e}) — this run is uncounted")
+        return
+    t0 = time.monotonic()
+    said = None
+    try:
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                pass
+            now = time.monotonic()
+            if said is None or now - said >= RUN_LOCK_SAY_EVERY:
+                said = now
+                say(
+                    f"waiting for this session's other test run: {_run_lock_holder(path)}, "
+                    f"{int((now - t0) // 60)}m so far — a session runs one test run at a time"
+                )
+            sleep(RUN_LOCK_POLL)
+        me = os.getpid()
+        rec = {"pid": me, "start": _proc_start(me), "argv": " ".join(sys.argv)[:RUN_LOCK_ARGV]}
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, json.dumps(rec).encode(), 0)
+    except OSError as e:
+        os.close(fd)
+        say(f"test run lock: cannot lock {path} ({e}) — this run is uncounted")
+        return
+    config._run_lock_fd = fd  # held, by its open file, until this process ends
+    if said is not None:
+        say(f"test run lock: taken after waiting {time.monotonic() - t0:.0f}s")
+
+
 @pytest.hookimpl(tryfirst=True)  # before xdist starts its workers, which inherit the template's variable
 def pytest_sessionstart(session: pytest.Session) -> None:
     """The dead runs' sweep (TD-2028), in the xdist controller alone (a worker's base temp is inside the
     controller's run), from the controller's own base temp,
-    over every seat's scratch where it lies in one (TD-2032). The run's small `git init` template too (TD-2098), set in
+    over every seat's scratch where it lies in one (TD-2032). Before it, in the controller, the session's run lock and
+    then a suite slot (TD-2871, TD-2590). The run's small `git init` template too (TD-2098), set in
     `os.environ` so subprocess agents, clones and the adopt scripts get it. And in every process, the temp `HOME`
     (TD-2446), here rather than in a fixture because collection imports modules that read `~` once."""
     factory = getattr(session.config, "_tmp_path_factory", None)
     if not os.environ.get("PYTEST_XDIST_WORKER") and factory is not None:
+        _take_run_lock(session.config)  # the session's lock first, then the slot (TD-2871)
         _take_suite_slot(session.config)  # with the real HOME, before the temp one hides the real slots
         os.environ["CADENCE_SUITE_DIR"] = str(factory.getbasetemp() / "suites")
     if factory is not None:
@@ -535,6 +731,9 @@ def _scratch_root():
         mp = pytest.MonkeyPatch()
         mp.setattr(hosts, "DEFAULT_SCRATCH_ROOT", root)
         mp.setenv("AO_TEST_SCRATCH_ROOT", root)
+        # never the host's /var/tmp (§4.6 *A seat's copies lie on disk*, TD-2626): off unless a test names a root
+        mp.setattr(hosts, "DEFAULT_COPIES_ROOT", "")
+        mp.setenv("AO_TEST_COPIES_ROOT", "")
         try:
             yield root
         finally:
@@ -756,6 +955,21 @@ def _no_write_under_the_real_home():
         pytest.fail(f"wrote under the runner's own home (refused): {'; '.join(hits)} — give the test a tmp_path")
 
 
+def _own_git_config(gitconfig: Path) -> None:
+    """Git reads the run's own settings and none of the runner's (TD-2787): `GIT_CONFIG_GLOBAL` names the temp
+    HOME's `.gitconfig`, which a runner's own `GIT_CONFIG_GLOBAL` would otherwise outrank, the system config is off
+    (`GIT_CONFIG_NOSYSTEM`, and a runner's `GIT_CONFIG_SYSTEM` dropped), and settings passed in the environment
+    (`GIT_CONFIG_COUNT` and its keys, `GIT_CONFIG_PARAMETERS`) are dropped. A runner whose git signs every commit
+    would otherwise sign the tests' commits, or fail them where its signer fails."""
+    os.environ["GIT_CONFIG_GLOBAL"] = str(gitconfig)
+    os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+    for name in list(os.environ):
+        if name in ("GIT_CONFIG_SYSTEM", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT") or name.startswith(
+            ("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+        ):
+            del os.environ[name]
+
+
 def _temp_os_home(factory: pytest.TempPathFactory) -> None:
     """No test sees the runner's `~` (TD-2446): a profile's `~/.claude` is the person's own Claude Code settings,
     which a launch pretrusts a folder in. Set in `os.environ` for the whole process and the ones it starts, and
@@ -766,6 +980,7 @@ def _temp_os_home(factory: pytest.TempPathFactory) -> None:
         return
     os_home = factory.mktemp("os-home")
     (os_home / ".gitconfig").write_text("[user]\n\tname = shiftlead tests\n\temail = tests@shiftlead.invalid\n")
+    _own_git_config(os_home / ".gitconfig")
     os.environ["XDG_CACHE_HOME"] = _REAL_CACHE
     # the tests of the machine's agent-cadence checkout look for it under `~` and would skip without a word
     os.environ.setdefault("AGENT_CADENCE_SOURCE", os.path.join(os.environ["SHIFTLEAD_TEST_REAL_HOME"], "agent-cadence"))
@@ -1263,3 +1478,33 @@ def copy_pinned_ledgerboard(scripts: Path) -> Path:
     for f in pkg.glob("*.py"):  # file by file: the pinned tree is read-only, and a copied mode would keep it
         (dest / f.name).write_bytes(f.read_bytes())
     return dest
+
+
+@pytest.fixture(params=["plain", "colour-always"])
+def git_colour(request, tmp_path_factory, monkeypatch):
+    """Runs the test twice: once on the temp HOME's git config, once on a copy of it set to colour output always,
+    even into a pipe (`color.ui` and a command's own key, which outranks it). The home's readings of git parse that
+    output, so each holds only while every git command it runs turns colour off (TD-2788)."""
+    if request.param == "colour-always":
+        cfg = tmp_path_factory.mktemp("git-colour") / "gitconfig"
+        own = Path.home() / ".gitconfig"
+        base = own.read_text() if own.is_file() else ""
+        cfg.write_text(
+            base + "[color]\n\tui = always\n\tdiff = always\n\tpush = always\n\ttransport = always\n\tadvice = always\n"
+        )
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
+    return request.param
+
+
+@pytest.fixture(params=["plain", "renames-off"])
+def git_renames(request, tmp_path_factory, monkeypatch):
+    """Runs the test twice: once on the temp HOME's git config, once on a copy of it that turns rename detection off
+    (`diff.renames`, `status.renames`) and drops diff's `a/` `b/` prefixes. The home's readings name a rename by its new
+    path alone, so each holds only while every git command it runs asks for renames (TD-2789)."""
+    if request.param == "renames-off":
+        cfg = tmp_path_factory.mktemp("git-renames") / "gitconfig"
+        own = Path.home() / ".gitconfig"
+        base = own.read_text() if own.is_file() else ""
+        cfg.write_text(base + "[diff]\n\trenames = false\n\tnoprefix = true\n[status]\n\trenames = false\n")
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
+    return request.param

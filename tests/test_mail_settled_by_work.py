@@ -93,6 +93,37 @@ def test_with_no_closing_commit_the_resolved_day_on_the_local_calendar_decides()
     assert mail.work_settles(eve, _reading(), arch) == ("settled", None), "the day before is settled"
 
 
+def test_a_look_is_settled_by_neither_the_merge_nor_the_archive():
+    """TD-2533 (§4.10 *A look is settled by neither*, §4.9b *Under a format-3 flow*): a question that carries
+    `shots` stays open when its PR merges and when its `about` entry is archived later; the same with no shots
+    closes as before."""
+    shot = ["docs/mockups/reviews/2026-12-04-td221-row.png"]
+    after = {"id": "TD-221", "closed": "2026-11-06T13:00:00+00:00", "pr": 164}
+    both = _reading(merged=[164], completed=[after])
+    arch = [{"id": "TD-221", "fields": {"resolved": "2026-11-08 — #164"}}]
+    cases = (("ask", {"pr": 164, "about": "TD-221"}), ("steer", {"about": "#164"}), ("steer", {"about": "TD-221"}))
+    for kind, kw in cases:
+        look = _q(kind=kind, shots=shot, **kw)
+        assert mail.work_settles(look, both, arch) is None, (kind, kw)
+        assert mail.work_settles(look, _reading(), arch) is None, ("by the Resolved day", kind, kw)
+        assert mail.work_settles(_q(kind=kind, **kw), both, arch) is not None, ("no shots: settled", kind, kw)
+    orphan = _q(kind="steer", about="TD-221", shots=shot, orphaned={"how": "closed", "repo": "/r"})
+    assert mail.work_settles(orphan, both, arch) is None, "an orphaned look too"
+    assert mail.work_settles({"kind": "ask", "pr": 164, "at": "2026-11-06T12:00:00Z", "shots": shot}, both, []) is None
+
+
+def test_the_tech_leads_template_never_puts_a_builders_look_after_its_merge_only():
+    """TD-2533's *Done when*: the packaged tech lead's template sends a builder's message before its change is read
+    for the merge, or after it merges, and reads a builder's look about a change merged or not."""
+    text = (Path(__file__).parents[1] / "src/shiftlead/briefs/techlead.md").read_text(encoding="utf-8")
+    flat = " ".join(text.split())
+    for gone in ("after the merge", "after its merge"):
+        assert gone not in flat, gone
+    assert "before its change is read for the merge, or after it merges" in flat
+    assert "a builder's about a change to a page, merged or not" in flat
+    assert "what reaches the person is the builder's own message, one road" in flat
+
+
 def test_the_words_the_fyi_the_sent_fold_and_the_cli_read():
     assert mail.settled_words(_q(pr=164, closed_reason="merged")) == "settled — #164 merged"
     assert mail.settled_words({"kind": "steer", "about": "#164", "closed_reason": "merged"}) == "settled — #164 merged"
@@ -353,3 +384,57 @@ async def test_the_settle_names_by_team_by_graph_address_and_keeps_two_hosts_pat
             agent.remote.pop("node", None)
             for sid in (w, y):
                 await person.call("kill", id=sid)
+
+
+async def test_a_look_stays_open_after_its_entry_is_archived_and_its_pr_merges(agent, tmp_path):
+    """TD-2533 (§4.10 *A look is settled by neither*): on the tick, a look `ask` and a look `steer`, orphaned and
+    not, stay open when a later commit archives their `about` entry and when their PR merges; the same questions
+    with no shots close as before; an orphaned look `steer` still lapses to its default past its bound."""
+    await park_ticks(agent)  # a tick's repo read would land over the hand-set `_repos` (TD-1626)
+    alpha = tmp_path / "alpha"
+    alpha.mkdir()
+    _registry(tmp_path, alpha)
+    shot = ["docs/mockups/reviews/2026-12-04-td221-row.png"]
+    async with LocalClient() as person:
+        live = await _mk(person, alpha / ".claude" / "worktrees" / "g", "g")
+        gone = await _mk(person, alpha / ".claude" / "worktrees" / "h", "h")
+        ids: dict[str, dict[str, str]] = {}
+        for sid in (live, gone):
+            async with LocalClient(caller=sid) as c:
+                got = {}
+                for tag, kw in (
+                    ("ask", {"kind": "ask", "about": "TD-221"}),
+                    ("steer-td", {"kind": "steer", "default": "Works", "about": "TD-221", "bound": 600}),
+                    ("steer-pr", {"kind": "steer", "default": "Works", "about": "#164", "bound": 600}),
+                ):
+                    for look in (True, False):
+                        e = (await c.call("msg", to="person", text=f"{tag} {look}?", **kw))["entry"]
+                        got[f"{tag}-{'look' if look else 'plain'}"] = e["id"]
+                ids[sid] = got
+            for key, mid in ids[sid].items():
+                agent._mark(mid, **({"shots": shot} if key.endswith("-look") else {}))
+                if key.startswith("ask"):
+                    agent._mark(mid, pr=164)
+        await person.call("kill", id=gone)
+        await person.call("close", id=gone)
+        assert next(e for e in agent.person_inbox if e.id == ids[gone]["ask-look"]).orphaned, "orphaned by the close"
+        at = datetime.fromisoformat(next(e for e in agent.person_inbox if e.id == ids[live]["ask-look"]).at[:-1])
+        later = (at.replace(tzinfo=UTC) + timedelta(minutes=5)).isoformat()
+        agent._repos = {str(alpha): _reading(merged=[164], completed=[{"id": "TD-221", "closed": later, "pr": 164}])}
+        await agent._settle_by_work()
+        for sid in (live, gone):
+            for key, mid in ids[sid].items():
+                mine = next(e for e in agent.person_inbox if e.id == mid)
+                if key.endswith("-look"):
+                    assert mine.open and mine.closed_reason is None, (sid == gone, key)
+                else:
+                    assert mine.closed_reason in ("merged", "settled"), (sid == gone, key)
+        # the orphaned look `steer` still lapses to its default past its bound, the merge notwithstanding
+        await agent._sweep_mail(datetime.now(UTC) + timedelta(seconds=601))
+        for key in ("steer-td-look", "steer-pr-look"):
+            got = next(e for e in agent.person_inbox if e.id == ids[gone][key])
+            assert got.closed_reason == "lapsed" and got.orphaned, key
+        notes = [n.text for n in agent.sessions[gone].inbox if n.from_ == "system"]
+        assert any(ids[gone]["steer-td-look"] in n and 'the default was "Works"' in n for n in notes), notes
+        assert next(e for e in agent.person_inbox if e.id == ids[gone]["ask-look"]).open, "an ask has no bound"
+        await person.call("kill", id=live)

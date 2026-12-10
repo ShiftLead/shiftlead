@@ -4,6 +4,7 @@ can cure, the person on a row only they can cure, and an hour of no reading befo
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import threading
 from datetime import UTC, datetime, timedelta
@@ -13,6 +14,7 @@ import pytest
 from shiftlead import stage_job, stage_job_merge, stage_job_tick
 from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_pass import JobStep
+from shiftlead.stage_merge import CONFLICT
 
 pytestmark = pytest.mark.unit
 
@@ -58,6 +60,9 @@ class Store:
     def locked(self):
         return self.lock
 
+    def reading(self):
+        return contextlib.nullcontext()
+
     def job(self, key):
         return copy.deepcopy(self.records.get(key))
 
@@ -100,10 +105,10 @@ def land_of(why=None):
     return land, landed
 
 
-def a_run(store, *, head=HEAD, doc=None, gate=None, land=None, line=None, now=NOW):
+def a_run(store, *, head=HEAD, doc=None, gate=None, land=None, line=None, now=NOW, reread=None):
     gate = gate or gate_of()[0]
     land = land or land_of()[0]
-    return stage_job_merge.run(store, KEY, head, doc or flow(), gate, land, line or Lines(), now)
+    return stage_job_merge.run(store, KEY, head, doc or flow(), gate, land, line or Lines(), now, reread=reread)
 
 
 def test_merging_lists_the_open_jobs_waiting_on_the_merge():
@@ -198,6 +203,38 @@ def test_a_row_only_a_person_can_cure_goes_to_the_person_spending_no_limit(faile
     assert made.made and r["waits"] == "person" and not r.get("counts") and "needs a person" in lines.written[0][1]
 
 
+def test_a_job_whose_reading_lags_its_push_is_read_again_and_merged_at_the_pushed_head():
+    """TD-2772: the job turned `merging` after the pass's pull requests were read, so the rows still show the old head.
+    Its pull request is read again by its number, and the gate runs and the merge lands at the head it pushed."""
+    store = Store(merging_record())
+    gate, ran = gate_of()
+    land, landed = land_of()
+    asked: list[int] = []
+    made = a_run(store, head="d" * 40, gate=gate, land=land, reread=lambda n: asked.append(n) or HEAD)
+    assert made.made and asked == [41] and ran == [(41, HEAD)] and landed == [(41, HEAD)]
+    assert store.records[KEY]["waits"] == "merging" and not store.records[KEY].get("counts")
+
+
+def test_a_job_head_read_again_that_still_differs_is_refused_and_one_not_read_is_no_reading():
+    store = Store(merging_record())
+    made = a_run(store, head="d" * 40, doc=flow(refused="build"), reread=lambda _n: "e" * 40)
+    assert made.made and store.records[KEY]["history"][-1]["reason"].startswith("the head is eeeeeeeeeeee")
+    store = Store(merging_record())
+    gate, ran = gate_of()
+    assert not a_run(store, head="d" * 40, gate=gate, reread=lambda _n: None).made and not ran
+    assert store.records[KEY]["waits"] == "merging" and store.records[KEY]["merging"]["unread_since"]
+
+
+def test_the_tick_reads_a_lagging_head_again_through_its_reread():
+    store = Store(merging_record())
+    gate, ran = gate_of()
+    land, _ = land_of()
+    reach = JobReach(lambda r, c: None, lambda h, r: None, Lines(), lambda i: None, lambda h: None)
+    rows = [{"number": 41, "state": "open", "head": "d" * 40}]
+    got = stage_job_tick.merges(store, rows, {"core": flow()}, (gate, land), reach, lambda _n: HEAD)
+    assert ran == [(41, HEAD)] and got["unheld-pull-requests"][0].made.made
+
+
 def test_no_reading_waits_an_hour_and_then_goes_to_the_person():
     store, lines = Store(merging_record()), Lines()
     first = a_run(store, gate=gate_of(None)[0], line=lines)
@@ -213,7 +250,7 @@ def test_no_reading_waits_an_hour_and_then_goes_to_the_person():
     [
         {"head": None},
         {"gate": gate_of(raises=RuntimeError("no script"))[0]},
-        {"land": land_of("the pull request conflicts")[0]},
+        {"land": land_of("gh could not be asked: TimeoutExpired")[0]},
     ],
     ids=["head-unread", "gate-raises", "land-fails"],
 )
@@ -284,3 +321,24 @@ def test_a_failure_read_after_the_record_moved_writes_nothing():
         return {"verdict": "fail", "failed": ["ci"]}
 
     assert not a_run(store, gate=gate, doc=flow(refused="build")).made and not store.writes
+
+
+@pytest.mark.parametrize(
+    "why",
+    [
+        CONFLICT,
+        "GraphQL: Pull Request has merge conflicts (mergePullRequest)",
+        "gh pr checkout 41 && git fetch origin main && git merge origin/main",
+    ],
+    ids=["read-before-land", "graphql", "gh-hint"],
+)
+def test_a_conflict_with_main_takes_the_refused_move_at_once(why):
+    """A conflict is a cause a session can cure, read from `land`'s answer whether it read `mergeable` before merging
+    or gh refused the merge on it (TD-3045): back to the job stage, counted, and never the person."""
+    store, lines = Store(merging_record()), Lines()
+    land, landed = land_of(why)
+    made = a_run(store, land=land, doc=flow(refused="build"), line=lines)
+    r = store.records[KEY]
+    assert made.made and landed == [(41, HEAD)] and not lines.written
+    assert (r["stage"], r["waits"], r["merging"]) == ("build", None, None) and r["counts"] == {"build:refused": 1}
+    assert r["history"][-1]["reason"] == CONFLICT

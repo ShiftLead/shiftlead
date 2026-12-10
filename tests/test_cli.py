@@ -156,6 +156,7 @@ def test_errors_map_to_exit_codes(subprocess_agent, tmp_path, monkeypatch, capsy
     assert cli.main(["new", "x", "-d", str(tmp_path / "missing")]) == 1
     assert "not a directory" in capsys.readouterr().err
     # no agent behind this home: exit 3 with the hint
+    monkeypatch.setattr("shiftlead.service.UNIT_DIR", tmp_path / "units")  # no unit installed
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "empty-home"))
     assert cli.main(["status"]) == 3
     err = capsys.readouterr().err
@@ -218,6 +219,7 @@ def test_json_on_every_subcommand(subprocess_agent, tmp_path, capsys, monkeypatc
     assert cli.main(["--json", "service", "status"]) == 0
     got = out()  # and the running build (design §4.4, TD-062 (c)); this test's agent runs the checkout
     assert got["status"] == "shiftlead-agent: active" and got["build"]["line"].startswith("host agent: build")
+    monkeypatch.setattr("shiftlead.service.UNIT_DIR", tmp_path / "units")  # no unit installed
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "empty-home"))
     assert cli.main(["--json", "status"]) == 3
     e = out()
@@ -355,7 +357,9 @@ def test_skill_prints_the_rules(capsys):
     # it stays skimmable. Raised from 120 to 125 on 2026-09-20 (TD-079 step 3) for the outcome
     # rule — a command no session is told to run is half-shipped, which is this test's own
     # argument. Raise it only for a rule a session cannot work without, and compress first.
-    assert out.count("\n") <= 125
+    # Raised to 129 on 2026-12-04 (TD-2668) for how a stage's, audit's or job's session ends its run:
+    # following the skill alone, it was told an ending (`restart`) the home refuses it.
+    assert out.count("\n") <= 129
 
 
 def test_grant_revoke_and_the_caller(subprocess_agent, tmp_path, capsys, monkeypatch):
@@ -1018,13 +1022,13 @@ def test_the_briefs_and_the_skill_say_to_report_an_outcome(tmp_path):
             return repoconfig.resolve_role(cfg, role).brief_text(supplement=rel) or ""
         return (root / rel).read_text()
 
-    workers = ["src/shiftlead/briefs/grinder.md", "src/shiftlead/briefs/hunter.md", "docs/briefs/grinder-ao-1.md"]
+    workers = ["src/shiftlead/briefs/grinder.md", "src/shiftlead/briefs/hunter.md", "docs/briefs/builder.md"]
     for rel in [*workers, "src/shiftlead/skill.md"]:
         text = started_from(rel)
         assert "--outcome done|blocked|dropped" in text, rel
         assert "--for" in text and "--thread" in text, rel
         assert "tell me if you want less" in text, rel  # the kind, in the words the mistake was made in
-    for rel in ("src/shiftlead/briefs/manager.md", "docs/briefs/manager-ao-1.md"):
+    for rel in ("src/shiftlead/briefs/manager.md",):  # this repo runs no manager since the switch-over (TD-2531)
         text = started_from(rel)
         assert "owed:" in text, rel  # where a manager reads a member's debt
         assert "report an outcome for a" in text, rel  # and never in its place
@@ -1088,7 +1092,7 @@ def test_the_presets_ask_for_the_shape_of_a_message_to_the_person():
         assert SHAPE + SUBJECT + QUESTION + RULES in (root / name).read_text(encoding="utf-8"), name
         assert "what each answer leads to" not in (root / name).read_text(encoding="utf-8"), name
     # since TD-310 the repo's designer brief is the template's `{repo}` supplement, so it says it no
-    # longer: the rule is in the template around it, once (§4.9c *The designer gets a template*)
+    # longer: the rule is in the template around it, once (§4.8 *Role names*)
     designer = pathlib.Path(__file__).parents[1] / "docs" / "briefs" / "designer-ao-1.md"
     assert SHAPE not in designer.read_text(encoding="utf-8")
 
@@ -1118,16 +1122,14 @@ def test_every_brief_that_writes_to_the_person_teaches_the_rules_its_writers_che
     director = (repo / "docs/briefs/director.md").read_text(encoding="utf-8")
     assert RULES + NOT_CLEAR in director  # a whole brief, no template
     for rel in (
-        "docs/briefs/grinder-ao-1.md",
+        "docs/briefs/builder.md",
         "docs/briefs/designer-ao-1.md",
-        "docs/briefs/docs-audit.md",
-        "docs/briefs/test-audit.md",
+        "docs/briefs/reviewer.md",
+        "docs/briefs/auditor.md",
         "src/shiftlead/briefs/grinder.stage.md",
     ):
         text = (repo / rel).read_text(encoding="utf-8")
         assert RULES not in text and "what each answer leads to" not in text, rel
-    designer = (repo / "docs/briefs/designer-ao-1.md").read_text(encoding="utf-8")
-    assert "Go — the grinders build it | One more round — a session runs one more review round" in designer
     primer = (repo / "docs/briefs/techlead-context.md").read_text(encoding="utf-8")
     assert "*Text a person reads is checked at its writer*" in primer and "each answer leads to" not in primer
     skill = (repo / "src/shiftlead/skill.md").read_text(encoding="utf-8")
@@ -1254,11 +1256,10 @@ def test_the_manager_brief_reads_the_records_each_round_and_takes_finished_from_
 def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
     """TD-258 slice 6, design §6 *What is left is judgement* and rules 10–12: the cadence check, the
     merged-held-PR check, the relay of a convention change and the chase of an owed outcome are the
-    tick's, so the preset and this repo's supplement tell a manager to do none of them — a member
-    told by both hears each thing twice — and to read the marks the policies leave instead."""
+    tick's, so the preset tells a manager to do none of them and to read the marks the policies leave instead. This
+    repo's own manager supplement is archived since the switch-over (TD-2531)."""
     root = pathlib.Path(__file__).parents[1]
     text = (root / "src/shiftlead/briefs/manager.md").read_text()
-    supplement = (root / "docs/briefs/manager-ao-1.md").read_text()
     for gone in (
         "check_cadence.py",
         "cadence-changes.md` on",
@@ -1267,9 +1268,9 @@ def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
         "Chase it while",
         "Put those ids on",
     ):
-        assert gone not in text and gone not in supplement, gone
-    assert "one `ao send --wait` naming the PR" not in text and "naming the PR and the rule" not in supplement
-    assert "gh pr list --state merged" not in supplement and "`held_missed`" in text  # the template says it (TD-114)
+        assert gone not in text, gone
+    assert "one `ao send --wait` naming the PR" not in text
+    assert "`held_missed`" in text  # the template says it (TD-114)
     # rule 4 types into no node's pane, so the one line a manager still sends is to a member on another host
     assert "except to a member on another host" in text and "for the debt alone" in text
     assert "`checks` in `--json`" in text and "`held_missed` on the member's record" in text
@@ -2049,7 +2050,9 @@ def test_the_host_line_is_drawn_only_on_a_node(monkeypatch, capsys):
 
 
 @pytest.mark.unit
-def test_exit_three_says_restarted_when_one_answers_and_never_tells_a_session_to_start_one(monkeypatch, capsys):
+def test_exit_three_says_restarted_when_one_answers_and_never_tells_a_session_to_start_one(
+    monkeypatch, capsys, tmp_path
+):
     """TD-086 item 2, `ao --skill`'s Never list. One line said two different things: the socket
     could not be opened, *and* a call's reply never came because the connection closed under it —
     which a promote causes (TD-062), three times on the evening of 2026-09-20 to a lead blocked in
@@ -2089,8 +2092,24 @@ def test_exit_three_says_restarted_when_one_answers_and_never_tells_a_session_to
     # ancestry probe stubbed, since this suite may itself be running inside an shiftlead pane
     monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)
     monkeypatch.setattr(climod, "_session_by_ancestry", lambda: None)
+    monkeypatch.setattr("shiftlead.service.UNIT_DIR", tmp_path / "units")  # not this machine's units
     assert climod._run(args) == 3
     assert "start it with: shiftlead-agent serve" in capsys.readouterr().err
+    # …and on an installed home, its user unit: never a second agent by hand beside the unit's (TD-2514)
+    from sessionorc import paths
+
+    (tmp_path / "units").mkdir()
+    unit = tmp_path / "units" / "shiftlead-agent.service"
+    unit.write_text(f"[Service]\nEnvironment=PATH=/usr/bin\nEnvironment=SHIFTLEAD_HOME={paths.home()}\n")
+    assert climod._run(args) == 3
+    err = capsys.readouterr().err
+    assert "start it with: systemctl --user start shiftlead-agent" in err and "shiftlead-agent serve" not in err
+    # …but a unit that serves another home (the live one, beside this scratch home) is not this home's to start:
+    # its start would bring up the other home's agent (design §4.8a *its* unit)
+    unit.write_text("[Service]\nEnvironment=PATH=/usr/bin\n")  # no SHIFTLEAD_HOME: the default home's
+    assert climod._run(args) == 3
+    err = capsys.readouterr().err
+    assert "start it with: shiftlead-agent serve" in err and "systemctl" not in err
 
     # (d) TD-089: the variable is gone but a process above this one was started in a session's pane
     monkeypatch.setattr(climod, "_session_by_ancestry", lambda: "ao-x-1")
@@ -2345,6 +2364,18 @@ def test_msg_pass_up_and_the_inbox_line_that_shows_it(subprocess_agent, tmp_path
     assert "  1. keep it" in out and "  2. delete it" in out
     for sid in (asker, passer):
         call_sync("kill", id=sid)
+
+
+def test_a_repeated_pass_up_says_it_was_already_passed_up(capsys, monkeypatch):
+    """TD-2688 (design §4.10 *A move outside a send saves the side the mail lands on first*): a retry that finds the
+    pass landed answers `repeat: true`, and the prose says so, as a folded send does; `--json` keeps the answer."""
+    got = {"id": "person", "msg": "m-1", "passed_up": "t", "recommend": {"text": "keep it"}, "repeat": True}
+    monkeypatch.setattr(cli, "call_sync", lambda method, **kw: dict(got))
+    up = ["msg", "--pass-up", "m-1", "--recommend", "keep it", "--question", "Keep it?"]
+    assert cli.main(up) == 0
+    assert capsys.readouterr().out == "m-1 already passed up → person: nothing was sent again\n"
+    assert cli.main(["--json", *up]) == 0
+    assert json.loads(capsys.readouterr().out)["repeat"] is True
 
 
 def test_a_pass_through_the_director_prints_both_recommendations(subprocess_agent, tmp_path, capsys, monkeypatch):
@@ -3128,9 +3159,6 @@ def test_designer_template_takes_a_designs_answer():
     text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/designer.md").read_text()
     assert "**A design's answer** among your work orders" in text
     assert "close the line `--carried-to` it in a ledger PR of its own before the round" in text
-    repo = (pathlib.Path(__file__).parents[1] / "docs/briefs/designer-ao-1.md").read_text()
-    assert "**The answered item is yours**" in repo and "in a ledger PR merged before the round" in repo
-    assert "a work order `board:<key>` in every free-pick lane" not in repo
 
 
 def test_msg_addresses_a_team_or_a_repo(monkeypatch, capsys):
@@ -3442,3 +3470,58 @@ def test_every_command_the_cli_sections_opening_names_parses():
         assert verb in subparsers.choices, command
         options = subparsers.choices[verb]._option_string_actions
         assert all(w in options for w in rest if w.startswith("-")), command
+
+
+def test_the_repos_design_stage_rules_leave_rounds_and_the_merge_to_the_flow():
+    """TD-2521 (design §4.9c *What ends a design's rounds, and what is far-reaching*, *The merge gate under a flow*):
+    the repo's designer brief is a design stage's *This repo's rules*, which win over the stage brief, so it tells the
+    session to run no review rounds, merge nothing and end only by `ao stage end`, and every design section it cites
+    by name exists."""
+    root = pathlib.Path(__file__).parents[1]
+    text = (root / "docs/briefs/designer-ao-1.md").read_text(encoding="utf-8")
+    for gone in (
+        "review_stats.py",
+        "--verdict",
+        "the judge",
+        "end-of-rounds item",
+        "check_cadence.py",
+        "ao pr held",
+        "ao progress none",
+        "fact-check-ao-1",
+        "Your lane here",
+        "Fable reads a design",
+        "Who reviews a design",
+        "merge only when",
+    ):
+        assert gone not in text, gone
+    assert "ao stage end work-pushed" in text and "never merge" in text
+    assert "your run ends with `ao stage end`, nothing else" in text
+    # Each name is looked for under the section number it is cited with (`§4.9c` → `docs/design/4.9c-*.md`), so a
+    # wrong number fails as a missing name does; `*A* and *B*` cites both under the one number.
+    cited = [
+        (number, name)
+        for number, first, more in re.findall(
+            r"design §([0-9][0-9a-z.]*)(?: screen \d+)? \*([^*]+)\*((?: and \*[^*]+\*)*)", text
+        )
+        for name in (first, *re.findall(r"\*([^*]+)\*", more))
+    ]
+    assert len(cited) >= 9, cited
+    for number, name in cited:
+        (section,) = (root / "docs/design").glob(f"{number}-*.md")
+        assert f"**{name}" in section.read_text(encoding="utf-8"), (number, name)
+
+
+def test_the_skills_worked_loop_starts_a_worker_it_may_drive():
+    """TD-2829: *Shape of a worked loop* in `ao --skill` starts a worker, then sends to it and closes it. A record
+    made without `--unattended` is interactive, out of every session's reach (design §9 invariant 5), so the
+    example's own `ao send` and `ao close` would be refused. Its `ao new` line, parsed as `ao` parses it, asks for an
+    unattended record."""
+    import shlex
+
+    skill = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "skill.md").read_text()
+    block = skill.split("## Shape of a worked loop", 1)[1].split("```sh", 1)[1].split("```", 1)[0]
+    new = re.search(r"\$\((ao new [^|)]*)", block)
+    assert new, block
+    args = cli.build_parser().parse_args(shlex.split(new.group(1))[1:])
+    assert args.cmd == "new" and args.unattended
+    assert 'ao send "$ID"' in block and 'ao close "$ID"' in block
