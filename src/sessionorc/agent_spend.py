@@ -633,7 +633,14 @@ class SpendMixin:
         (`seats.text_of`), so neither the serialising of the ledger nor its comparison runs on the loop (TD-3125: 11.7
         MB, 1–2 s late beats); the ledger's writers change it only under `_seats_lock`, which this holds throughout."""
         async with self._seats_lock:
-            text = await asyncio.to_thread(self.seat_store.save_changed, self._seats, self._seats_saved)
+            job = asyncio.ensure_future(asyncio.to_thread(self.seat_store.save_changed, self._seats, self._seats_saved))
+            try:
+                text = await asyncio.shield(job)
+            except asyncio.CancelledError:
+                await asyncio.wait([job])  # cancelled: the lock is held until the thread stops reading the ledger
+                if not job.cancelled() and job.exception() is None and job.result() is not None:
+                    self._seats_saved = job.result()
+                raise
             if text is not None:
                 self._seats_saved = text
 

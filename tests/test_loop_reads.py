@@ -154,3 +154,27 @@ async def test_a_writer_waits_while_a_save_reads_the_ledger(agent, monkeypatch):
     await asyncio.wait_for(asyncio.gather(save, done), 5)
     assert agent._seats["refs"]["r TD-7"]["done_at"]
     assert seats.SeatStore().load()["refs"]["r TD-7"]["done_at"]
+
+
+@pytest.mark.integration
+async def test_a_cancelled_save_holds_the_lock_until_its_thread_is_done(agent, monkeypatch):
+    await park_ticks(agent)
+    started, release = threading.Event(), threading.Event()
+    real = agent.seat_store.save_changed
+
+    def slow(ledger, last):
+        started.set()
+        release.wait(5)
+        return real(ledger, last)
+
+    monkeypatch.setattr(agent.seat_store, "save_changed", slow)
+    agent._seats = {"began": "x"}
+    save = asyncio.create_task(agent._save_seats())
+    await asyncio.to_thread(started.wait, 5)
+    save.cancel()
+    await asyncio.sleep(0.05)
+    assert agent._seats_lock.locked()  # the thread still reads: no writer may change the ledger yet
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(save, 5)
+    assert not agent._seats_lock.locked() and seats.SeatStore().load() == {"began": "x"}
