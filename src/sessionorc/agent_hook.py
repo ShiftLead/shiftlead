@@ -22,6 +22,7 @@ from sessionorc import (
     mail,
     naming,
     permits,
+    stall,
 )
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import (
@@ -47,6 +48,7 @@ class HookMixin:
         is the person's (design §4.2b *The tools shell*, TD-1972)."""
         if naming.is_tools(session):
             return None
+        stall.BY.set("hook")  # its pushes are counted as a hook's (§4.4, TD-3102); this call's task alone
         if event.get("kind") == "permission":
             return await self._await_permission(session, event)
         # `mail`: the hook hands the turn its mail line (an adapter whose `mail` is a turn's, design §4.3),

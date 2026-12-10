@@ -26,6 +26,7 @@ from sessionorc import (
     naming,
     paths,
     reports,
+    stall,
 )
 from sessionorc import cadence as cadence_mod
 from sessionorc import held as held_mod
@@ -297,7 +298,11 @@ class ServeMixin:
     async def _push_changes(self) -> None:
         """Send each subscriber what changed since *it* was last told: the records marked since the last push, or
         every record when a whole push is due (`_mark_whole`; design §4.4 *A push builds the records that changed*,
-        TD-2588). One payload per session is serialised once; the per-subscriber comparison is a string compare."""
+        TD-2588). One payload per session is serialised once; the per-subscriber comparison is a string compare. Its
+        loop time is counted as `push · <by>`, the tick's, a hook's or another call's (§4.4, TD-3102)."""
+        await stall.timed(f"push · {stall.BY.get()}", self._push_changes_timed())
+
+    async def _push_changes_timed(self) -> None:
         self._poke_waits()
         await self._report_home()  # a node tells its home, whether or not a browser is watching
         await self._push_intent()  # and the home tells each node what it holds of its records

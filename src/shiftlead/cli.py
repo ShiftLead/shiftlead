@@ -230,7 +230,7 @@ def _running_build() -> dict[str, Any] | None:
     checkout it came from has moved past it (design §4.4 *Version skew is survivable*, TD-062 (c)):
     a merge is not live until the next promote, and this is how a person sees the gap. None when
     the agent is down — the listing already says so."""
-    from sessionorc import build
+    from sessionorc import build, stall
 
     try:
         r = call_sync("host")
@@ -240,7 +240,9 @@ def _running_build() -> dict[str, Any] | None:
         return None
     b = r.get("built_from") or {}
     started = str(r.get("started_at") or "")
-    return {"built_from": b, "started_at": started, "ahead": build.ahead(b), "line": build.line(b, started)}
+    loop = r.get("loop")  # the loop's account (§4.4 *A loop that is late says what it spends*, TD-3102)
+    out = {"built_from": b, "started_at": started, "ahead": build.ahead(b), "line": build.line(b, started)}
+    return out | ({"loop": "loop, " + stall.words(loop)} if isinstance(loop, dict) else {})
 
 
 def _node_status_line() -> str:
@@ -330,6 +332,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         _identity_line()
         if running := _running_build():
             print(running["line"])
+            if running.get("loop"):
+                print(running["loop"])
     if not sessions:
         print("no sessions")
         return 0
@@ -6639,8 +6643,9 @@ def cmd_service(args: argparse.Namespace) -> int:
         return emit(args, {"ok": True}, lambda: print("units disabled and removed (tmux sessions untouched)"))
     status = service.status()
     running = _running_build()
+    build = {k: v for k, v in running.items() if k != "loop"} if running else None  # `ao status -v`'s line alone
     return emit(
-        args, {"status": status, "build": running}, lambda: print(status + (f"\n{running['line']}" if running else ""))
+        args, {"status": status, "build": build}, lambda: print(status + (f"\n{running['line']}" if running else ""))
     )
 
 
