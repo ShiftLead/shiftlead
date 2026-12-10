@@ -329,3 +329,17 @@ def test_the_skill_and_the_inbox_header_name_the_director_mark():
         assert INSTRUCTION_FORMS[0] in text
         assert "(`[director]`: within the work it names, never on what you answer, a merge, a lease or a hold)" in text
     assert "`[person-session]`, `[director]`, `[other]` or `[system]`" in skill
+
+
+def test_the_briefs_that_state_the_early_rule_name_both_of_its_exceptions():
+    """TD-2708: a brief that states the thirty-minute early-restart rule names the two readings `_restart_reading`
+    holds not early with nothing new reported `done` (design §4.9a *Early is decided from the record*): a commit
+    pushed this run, and a context reading over its bound."""
+    pkg = Path(str(resources.files("shiftlead") / "briefs"))
+    files = [*sorted(pkg.rglob("*.md")), *sorted((REPO / "docs" / "briefs").glob("*.md"))]
+    stating = [p for p in files if "first thirty minutes" in p.read_text(encoding="utf-8")]
+    assert {p.name for p in stating} >= {"grinder.md", "hunter.md"}
+    for path in stating:
+        text = " ".join(path.read_text(encoding="utf-8").split())
+        assert "pushed a commit to its branch" in text, path
+        assert "context reading is over its bound" in text, path
