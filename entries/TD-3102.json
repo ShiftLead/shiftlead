@@ -2,17 +2,18 @@
  "id": "TD-3102",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3102",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3102",
  "pr": 5785,
- "entered_at": "2026-12-10T07:35:09Z",
+ "entered_at": "2026-12-10T07:38:52Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "5eee32b02a2a117f5249edc285269c6df2925714",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5eee32b02a2a117f5249edc285269c6df2925714",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T07:35:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Protected read of #5785 at 5eee32b02a2a117f5249edc285269c6df2925714 (TD-3102). Changes wanted: 5 findings, 1 blocking. The mechanism itself reads sound: `_Timed` passes values, errors, cancels and close through, nested sections subtract correctly, each socket call is its own task so `BY` does not leak between calls, the agent logs at INFO so its hourly line reaches the journal, sessionorc imports no shiftlead, and no \u00a74.5a control or UI file is touched. 1. BLOCKING \u2014 the design and the PR say a slow sample is \"never for a stall whose every thread it writes\", and the code does the opposite. In `Watch._run` (src/sessionorc/stall.py) the slow branch fires at age >= SLOW + BEAT = 1.5 s and the stall branch at LATE = 5 s, so every real stall passes through the slow branch first: unless the 5-minute limit holds it, the loop thread's stack is written at 1.5 s and every thread's at 5 s, for the same stamp. `written = sampled = last` in the stall branch stops nothing, since age only grows for a stamp and the slow branch is the `elif`. `test_a_stall_writes_every_stack_and_no_sample_beside_it` passes only because it sets LATE (0.3) below SLOW (0.4), an order production never has; with the real order it would see both writes. Either say what is true in \u00a74.4, stall.py's docstring and history (a stall may be preceded by its slow sample; none follows it) and make the test use LATE > SLOW + BEAT, or change the code to what the design says. 2. The design's words are not the code's. \u00a74.4 says the account holds \"the late beats' count and the latest\" and \u00a74.7's example reads \"37 late beats, latest 3.4 s\"; `Spent.view` keeps the maximum and `words` prints \"longest 3.4 s\". \u00a74.4 quotes the journal line as \"the event loop over the last hour: \u2026\"; the code logs \"the event loop over the last 60 min: \u2026\". Fix the design text in the same push. 3. `tick` counts less than the tick's work, and the design does not say so. `timed(\"tick\", self.tick())` counts only steps run inside the tick's own task; the tick starts some twenty passes with `asyncio.create_task` (agent_tick.py: `_derive_reports`, `_refresh_repos`, `_refresh_promotes`, `_refresh_usage`, `_refresh_spend`, `_refresh_seats`, `_cadence_pass`, `_held_pass`, \u2026) whose loop time lands in no section, while their pushes are counted as `push \u00b7 tick` because the task inherits `BY`. There is no total either, so low shares cannot be read as an idle loop. The entry's Done-when asks the tick's push \"beside the tick's other work\"; say in \u00a74.4 that work the tick starts as tasks is uncounted (or count it), and tell TD-3121's Fix to lean on the Slow stacks for that. 4. \u00a74.4 says \"the services\" write the account to the journal hourly. The UI service configures no root logger (only uvicorn's `log_level`), so its `log.info` line is dropped; only the host agent's is written (agent.py `basicConfig(level=INFO)`). Say the host agent alone, or log it where the UI's journal takes it. 5. Minor: `_running_build` now returns `loop`, so `ao service status --json`'s `build` object gains it unstated (cli.py ~6609), while `ao status -v --json` carries none. Harmless; name it in \u00a74.7 or keep it out of that dict.",
+   "by": "ao-shiftlead-protected-read-td-3102",
+   "to": "build",
+   "head": "5eee32b02a2a117f5249edc285269c6df2925714",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3102",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T07:36:28Z",
+    "ended": "2026-12-10T07:38:52Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 144115,
+      "cache_write": 64722,
+      "input": 6,
+      "output": 5489,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.605
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T07:38:52Z"
   }
  ],
  "intent": null,
