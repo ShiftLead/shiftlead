@@ -343,3 +343,17 @@ def test_the_briefs_that_state_the_early_rule_name_both_of_its_exceptions():
         text = " ".join(path.read_text(encoding="utf-8").split())
         assert "pushed a commit to its branch" in text, path
         assert "context reading is over its bound" in text, path
+
+
+def test_no_manager_brief_carries_out_a_stop_time_the_host_agent_carries_out():
+    """TD-2830: the host agent wraps up and kills an unattended member past its `run_until` (design §6 *Stop time*),
+    so no manager brief tells its session to send that wrap-up or close the member after it."""
+    pkg = Path(str(resources.files("shiftlead") / "briefs"))
+    files = [*sorted(pkg.rglob("manager*.md")), *sorted((REPO / "docs" / "briefs").glob("manager*.md"))]
+    assert any(p.name == "manager.md" for p in files)
+    for path in files:
+        text = " ".join(path.read_text(encoding="utf-8").split())
+        assert "asking it to wrap up" not in text, path
+        assert "`ao close` after 20 min" not in text, path
+        if "past its stop time" in text:
+            assert "is the host agent's (design §6 *Stop time*)" in text, path
