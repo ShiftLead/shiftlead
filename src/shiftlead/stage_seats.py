@@ -47,7 +47,7 @@ from shiftlead import prefs, repoconfig, stage_start, teamrun, teams
 
 log = logging.getLogger(__name__)
 
-TECHLEAD = "techlead"  # the seat key, `builtinstore`'s, and the role the seat runs in
+TECHLEAD = "techlead"  # the record's `builtin` mark and the seat's role; `builtinstore`'s set key is `tech-lead`
 TECHLEAD_SEAT = {"trigger": "asks", "tags": True}
 SWEEPER = teams.SWEEPER  # the sweeper's seat key and role
 PROMPTS = "prompts"  # the prompts seat's key, `builtinstore`'s; it runs in the director seat's role
