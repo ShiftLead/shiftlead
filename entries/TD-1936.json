@@ -2,18 +2,18 @@
  "id": "TD-1936",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1936",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-1936",
  "pr": 5804,
- "entered_at": "2026-12-10T10:22:36Z",
+ "entered_at": "2026-12-10T10:24:55Z",
  "counts": {
   "build:work-pushed": 2,
   "review:ship": 2,
-  "protected-read:changes-wanted": 1
+  "protected-read:changes-wanted": 2
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "d473a334ca88cc4db35bd08571c47e3042c18913",
+   "head": "5d9bd2d08416aa13c2708e0c1af537b2d064fb9e",
    "stage": "protected-read",
    "outcome": "changes-wanted"
   }
@@ -252,6 +252,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T10:22:36Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5d9bd2d08416aa13c2708e0c1af537b2d064fb9e (round 2). Changes wanted: 2 findings, 1 blocking. The four findings of the read at d473a33 are dealt with: same() now matches a ready entry only to a ready cause and the new test drives _seat_due; *no agent-cadence pin* and *the director's own PR* are raised by test_each_merge_refusal; the seven-day close is driven through _director_notes; the primer names the director's delegated merge. 1 (blocking) src/sessionorc/agent_director.py _merge_refusal and src/sessionorc/agent_tick.py _ready_pass: the PR's author and holders are looked for among every record of the org, not the PR's repo's. Both pass `list(self._graph().values())` to director_merge.authors / waits_merge / holders, which match a record by a progress entry's `pr == n` (or `pr:<n>`) or its branch name, with no repo. PR numbers repeat across repos, so a record of another repo decides this guard: an interactive session of repo B whose progress names its own #38 (kept on an ended record too, authors() does not ask live) and is newer than the unattended builder of repo A's #38 makes A's #38 read `waits_merge: true`, and with it ready and in the paths the director is woken and `ao pr merge` passes *not waiting on your merge* for a worker's PR that is its flow's to merge; the other way, a newer unattended record of B refuses the person's own PR in A, a live session of B holding its #38 refuses A's as *held by <session>*, and a director-authored #n elsewhere refuses as *the director's own PR*. Every other reading of who holds a PR takes the repo's records (`_red_prs` passes `self._repo_records(root)` to red_prs / red_holders). Fix: both call sites take `self._repo_records(<the repo's root>)`; add a test with two registered repos sharing a PR number, where the other repo's interactive record does not make the PR wait on the person's merge and the other repo's live holder does not refuse it. The tests now use one repo, so none would notice. 2 (not blocking) agent_tick.py _ready_pass reads the repo's held: globs from `merge_bound.held`, and treats a reading with no merge_bound (delegation just turned on, before the repo's next due reading) or one that is `{error}` (.shiftlead.yml or cadence.toml unreadable) as no held globs: a PR changing a held file with no reader's pass is then printed `ready: true` by `ao repo --json` and `ao pr show`. Nothing merges on it (ready_in_paths skips such a repo, and pr_merge reads held: live and refuses), but the field the director's brief reads says ready when the design's test says not; read it not ready while the bound is absent or an error. Checked and sound at this head: the refusal order and live re-read at --head, the bound (docs globs less design, briefs, decisions and held:), gate / squash-message / merge with --match-head-commit and the composed-sha check, pr_merge forwarded and refused offline, pr_show a plain read, the digest's once-a-day test and the listed mark, settings parsing, no sessionorc import of shiftlead.",
+   "by": "ao-shiftlead-protected-read-td-1936",
+   "to": "build",
+   "head": "5d9bd2d08416aa13c2708e0c1af537b2d064fb9e",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1936",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T10:23:12Z",
+    "ended": "2026-12-10T10:24:55Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 299199,
+      "cache_write": 65780,
+      "input": 10,
+      "output": 1761,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4786
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 50,
+      "output": 18179,
+      "cache_read": 3010687,
+      "cache_write": 143744,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.537
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T10:24:55Z"
   }
  ],
  "intent": null,
