@@ -9,6 +9,7 @@ both keys."""
 from __future__ import annotations
 
 import asyncio
+import re
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
@@ -785,6 +786,35 @@ def test_the_director_card_is_drawn_and_its_save_writes_both_keys(client, subpro
         else:
             roster.write_text(roster_before)
         call_sync("set_settings", director={"level": None, "groom": None})
+
+
+@pytest.mark.unit
+def test_the_page_names_a_repo_s_row_as_the_readings_name_it_not_by_its_directory(tmp_path, monkeypatch):
+    """TD-2701 (§4.9b *A level the person sets*, TD-1509): the Settings route hands the card the readings' names
+    (`repo_roots`), so a checkout registered as `sam` in a directory `samscrape` is drawn, and so saved, as `sam`, the
+    name its override is kept under; passing the card no names would draw `samscrape`, whose pick nothing reads."""
+    from test_ui_entry import client, fake, world
+
+    monkeypatch.setattr(prefs, "listing", lambda roots=None: [prefs.Layer("package", prefs.PACKAGE, True)])
+    repo = world(tmp_path)
+    org = tmp_path / "home" / "org.yml"
+    org.write_text(org.read_text() + "director: {profile: grind}\n")
+    director = {"level": "conservative", "groom": "7d", "repos": {"sam": "liberal"}}
+
+    class Fake(fake([])):
+        async def call(self, method, **kw):
+            if method == "settings":
+                return {"director": director}
+            if method == "repos":
+                return {str(repo): {"root": str(repo), "name": "sam"}}
+            return await super().call(method, **kw)
+
+    page = client(monkeypatch, tmp_path, Fake).get("/settings").text
+    assert 'id="setdirector"' in page
+    assert 'name="director_repo_sam"' in page, "named as the readings name it"
+    assert 'name="director_repo_samscrape"' not in page, "never by its directory's name"
+    row = page[page.index('name="director_repo_sam"') :].split("</select>")[0]
+    assert re.search(r'<option value="liberal"[^>]*selected', row), "its kept pick is read under that name"
 
 
 @pytest.mark.unit
