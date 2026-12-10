@@ -2,18 +2,18 @@
  "id": "TD-3096",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3096",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3096",
  "pr": 5763,
- "entered_at": "2026-12-10T06:47:15Z",
+ "entered_at": "2026-12-10T06:49:08Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4a9ab924ef4a696778bc5e1447665d8afcd58187",
+   "head": "968db4d232c9411162abade4c6c5ae3e79dd0586",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -187,6 +187,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T06:47:15Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read 968db4d23: design \u00a76 (browser load like against like, reading's browser half, 160 s cut, 8m20s budget) is consistent with smoke.py's constants, in the present tense; history, build entry TD-3099, review record and synopsis (39 lines, shape and writing rule met) are in the PR; no UI or primer change. One nit, not blocking: TD-3099's Added date reads 2026-12-10 against a local date of 2026-12-09.",
+   "by": "ao-shiftlead-first-read-td-3096",
+   "to": "second-read",
+   "head": "968db4d232c9411162abade4c6c5ae3e79dd0586",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3096",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:48:31Z",
+    "ended": "2026-12-10T06:49:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 137870,
+      "cache_write": 50028,
+      "input": 6,
+      "output": 1097,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2386
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 12,
+      "output": 2062,
+      "cache_read": 351051,
+      "cache_write": 53330,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3042
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T06:49:08Z"
   }
  ],
  "intent": null,
