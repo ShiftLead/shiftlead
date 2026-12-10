@@ -163,8 +163,8 @@ reach:                                        # §4.5b *The setting*: the person
   last settings a node was sent stay in force until its next dial; `set_settings` at a node is
   forwarded while the link is up and refused offline in the words the home-owned edits use.
   **`ui.yml` is retired**: its one key, `open_in:`, lives under `person:`; a `ui.yml` still on disk
-  is not read: the agent's `settings` read names it (`migrate`), and the Sessions page's teams line — the
-  Settings page too, once built — says *migrate: ui.yml is no longer read*. The UI reads
+  is not read: the agent's `settings` read names it (`migrate`), and the Sessions page's teams line and the
+  Settings page say *migrate: ui.yml is no longer read*. The UI reads
   `person:` through that read, at most every five seconds, before it serves a request, and keeps the
   last answer when a read fails. What `person.open_in` takes is what `ui.yml` took, the editor button of the card and of the
   Focus Session card, the Commands page's *edit yml* (designed, not built: §4.5 screen 5), the Settings page's **Open file**, the Focus pane's file link and the Session
