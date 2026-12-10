@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2754",
+ "holder": null,
  "branch": "build-td-2754",
  "pr": 5863,
  "entered_at": "2026-12-10T14:54:12Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "80422640ab45935f1424058c65fc4360a291fbdb",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "80422640ab45935f1424058c65fc4360a291fbdb",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T14:54:12Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-protected-read-td-2754",
+   "to": "merge",
+   "head": "80422640ab45935f1424058c65fc4360a291fbdb",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2754",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T14:54:43Z",
+    "ended": "2026-12-10T14:55:18Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T14:55:18Z"
   }
  ],
  "intent": null,
@@ -101,5 +135,10 @@
   "ao-shiftlead-protected-read-td-2754": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "80422640ab45935f1424058c65fc4360a291fbdb",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
