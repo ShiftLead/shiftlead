@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5807",
+ "holder": null,
  "branch": "lift/TD-3121/live",
  "pr": 5807,
- "entered_at": "2026-12-10T09:55:29Z",
+ "entered_at": "2026-12-10T09:56:36Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "9ac77c86147e25051698afac1ce827e1bd70ec81",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9ac77c86147e25051698afac1ce827e1bd70ec81",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "9ac77c86147e25051698afac1ce827e1bd70ec81",
    "at": "2026-12-10T09:55:29Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 9ac77c861: one file, docs/ledger/TD-3121.md, drops event (live) from Blocked by and logs the lift. Re-ran the check against promote/live as it stands (tag at be4b9eac5 on origin, no shadowing branch): the entry's file there holds the Event (live) text, so it passes. The build #5785 (cd537e6fc) is an ancestor of that commit, the host agent reports built from be4b9eac5, and no later PR of the build sits outside it. The diff has the shape ledger.py lift writes (as #5806). No findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-5807",
+   "to": "merge",
+   "head": "9ac77c86147e25051698afac1ce827e1bd70ec81",
+   "at": "2026-12-10T09:56:36Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "9ac77c86147e25051698afac1ce827e1bd70ec81",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
