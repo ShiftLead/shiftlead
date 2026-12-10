@@ -382,8 +382,10 @@ def _stamp_start(s: Session) -> None:
 
 
 # The slots of a built-in seat's launch the home's stage pass compares with the launch it would write now (design §4.9d
-# *A change of either reaches the seat's record*, TD-2530): the repo's rules and the tech lead's primer
+# *A change of either reaches the seat's record*, TD-2530, TD-3083): the repo's rules and the tech lead's primer, and a
+# prompts seat's repo paragraph (`{org}`, returned only where the launch record's slots carry it)
 LAUNCH_SLOTS_COMPARED = ("{repo}", "{context}")
+LAUNCH_SLOTS_IF_CARRIED = ("{org}",)
 
 
 def _carry_filled(old: Session, new: Session) -> None:
@@ -1850,15 +1852,18 @@ class HostAgent(
         return v
 
     def _launch_slots(self, address: str) -> dict[str, Any] | None:
-        """The `{repo}` and `{context}` slots of a record's launch record's `prompt_from`, as recorded (design §4.9d *A
-        change of either reaches the seat's record*, TD-2530); None where there is no launch record, it cannot be read,
-        or it was made from no `prompt_from`."""
+        """The `{repo}` and `{context}` slots of a record's launch record's `prompt_from`, as recorded, and its `{org}`
+        where it carries one (design §4.9d *A change of either reaches the seat's record*, TD-2530, TD-3083); None where
+        there is no launch record, it cannot be read, or it was made from no `prompt_from`."""
         try:
             made = self._read_launch(address).get("prompt_from")
         except (RpcError, ValueError, OSError):
             return None
         slots = made.get("slots") if isinstance(made, dict) else None
-        return {k: slots.get(k) for k in LAUNCH_SLOTS_COMPARED} if isinstance(slots, dict) else None
+        if not isinstance(slots, dict):
+            return None
+        got = {k: slots.get(k) for k in LAUNCH_SLOTS_COMPARED}
+        return got | {k: slots[k] for k in LAUNCH_SLOTS_IF_CARRIED if k in slots}
 
     def _live_here(self, replaced: frozenset[str] | set[str] = frozenset()) -> list[Session]:
         """This host's records that hold a slot under `scale.live`: every one not `exited` or `closed`, but the

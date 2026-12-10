@@ -222,6 +222,20 @@ def test_the_prompts_seats_launch_is_the_repos_record_in_the_directors_role_nami
     assert (p["unattended"], p["supervised"]) == (True, True)
 
 
+def test_the_prompts_paragraph_names_conservative_and_its_repo_s_preferences_by_absolute_path(world):
+    """§4.9d *The prompts seat answers a permission prompt where the org has no director* (TD-3083): no level line is
+    filled for it, so the paragraph says the level and the preferences' path the brief would send it to those for."""
+    org, team, root = world
+    said = stage_seats.prompts_paragraph("r", str(root))
+    prefs_path = f"`{root / '.shiftlead' / 'preferences.md'}`"
+    assert "**conservative**" in said and prefs_path in said and (root / ".shiftlead").is_absolute()
+    assert "*levels:*" in said and "*filled for*" in said, "it names the lines it is not given, to say what stands in"
+    assert "No primer path comes" in said and "brief and claim" in said
+    x = stage_seats.prompts_launch(org, team, host="h", here="h")
+    assert said in x.prompt, "the filled prompt carries it"
+    assert x.prompt_from["slots"]["{org}"] == {"text": said}
+
+
 def test_a_repo_with_a_started_team_gets_one_prompts_record_while_the_org_has_no_director(world):
     org, _team, _ = world
     org.director = None
