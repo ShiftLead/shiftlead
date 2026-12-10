@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-build-td-1937",
  "branch": "build-td-1937",
  "pr": 5801,
  "entered_at": "2026-12-10T09:20:50Z",
@@ -13,7 +13,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 3,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -143,7 +143,19 @@
  "intent": null,
  "closed_at": null,
  "spent_before": {
-  "ao-shiftlead-build-td-1937": {},
+  "ao-shiftlead-build-td-1937": {
+   "claude-opus-5-5": {
+    "input": 210,
+    "output": 52901,
+    "cache_read": 16547671,
+    "cache_write": 209792,
+    "turns": 103,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 6.0467
+    }
+   }
+  },
   "ao-shiftlead-review-td-1937": {},
   "ao-shiftlead-protected-read-td-1937": {}
  },
