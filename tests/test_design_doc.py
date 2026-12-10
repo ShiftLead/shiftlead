@@ -426,3 +426,17 @@ def test_td_2711_every_role_the_host_agent_acts_on_is_named_in_invariant_9():
         assert f"`{role}`" in named, f"§9 invariant 9 does not name the read of role {role!r}"
     assert "**the person's own shell has no role**" in named
     assert "and not record.role" in (src / "mail.py").read_text(encoding="utf-8")
+
+
+def test_td_2783_glossary_and_ui_name_settings_writers_as_section_5_does():
+    # TD-2783: §5 lists several writers of settings.yml (set_reach, the team page's calls, the person's hand), so
+    # neither the glossary's *setting* nor §4.5 screen 8 may say every setting is written only through set_settings.
+    five = re.sub(r"\s+", " ", section("5"))
+    assert "**`set_reach`**" in five and "**The person's hand**" in five and "never by `set_settings`" in five
+    glossary = (DIR.parent / "glossary.md").read_text(encoding="utf-8")
+    entry = re.sub(r"\s+", " ", glossary[glossary.index("- **setting** —") :].split("\n- **", 1)[0])
+    assert "written only through `set_settings`" not in entry
+    assert "the writers §5 lists" in entry and "`set_reach`" in entry and "hand" in entry
+    ui = re.sub(r"\s+", " ", section("4.5"))
+    assert "(§5), written only through `set_settings`" not in ui
+    assert "which this page writes only through `set_settings` (§5 lists the file's other writers)" in ui
