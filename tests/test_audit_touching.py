@@ -369,3 +369,70 @@ def test_the_flows_page_edits_touching_keeps_the_keys_it_does_not_draw_and_drops
     b = got["after_unit"]
     assert b["every"] == "20 hours" and "touching" not in b and b["coverage"] == a["coverage"]
     assert got["box_gone"]
+
+
+# an audit's `batch:`, `fixes:` and `coverage:` drawn as one read-only line under its row (§4.5a *Flows page: Audits*,
+# TD-3089): on an editable flow and a read-only one alike, each part only where its key is set, none where none is
+KEYS_DRIVE = r"""
+const fs = require("fs");
+const els = {};
+const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", hidden: false, dataset: {}, on: {},
+  addEventListener(t, f) { this.on[t] = f; } });
+const all = { name: "Docs", model: "opus", every: "20 merged-pull-requests", brief: "docs",
+  batch: { by: "cause", max: 5 }, fixes: { paths: ["docs/design/**"], to: "Review" },
+  coverage: { tools: [{ name: "py", paths: ["src/**"], run: "x", format: "cobertura" }] } };
+const none = { name: "Plain", model: "opus", every: "1 days", brief: "docs" };
+const half = { name: "Half", model: "opus", every: "1 days", brief: "docs", fixes: { paths: ["a/**", "b.md"], to: "Review" } };
+const stages = [{ name: "Build", does: "build", model: "opus", takes: "any", "work-pushed": "Review" },
+  { name: "Review", does: "review", model: "opus", ship: "merge" }];
+const doc = { format: 3, name: "one", stages, audits: [all, none, half] };
+const row = (place) => ({ name: "one", place, version: "v1", text: "", problems: [], info: [], doc: JSON.parse(JSON.stringify(doc)) });
+el("flowsdata").textContent = JSON.stringify({ flows: [row("own"), { ...row("org"), name: "two" }], models: ["opus"], briefs: {} });
+global.document = { getElementById: el };
+const checks = [];
+global.fetch = async (path, o) => {
+  const body = JSON.parse(o.body);
+  if (path === "/api/flows/check") checks.push(body.doc);
+  return { ok: true, json: async () => (path === "/api/flows/check" ? { problems: [], info: [], text: "t" } : { version: "v2" }) };
+};
+eval(fs.readFileSync(process.argv[2], "utf8"));
+const page = el("flowspage"), main = el("flmain");
+const press = (dataset) => page.on.click({ target: { closest: (q) => (q === "[data-fl]" ? { dataset, tagName: "BUTTON" } : null), tagName: "BUTTON" } });
+const change = (dataset, value) => page.on.change({ target: { closest: () => ({ dataset, value, tagName: "INPUT" }) } });
+const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const lines = () => main.innerHTML.split('class="flarow').slice(1).map((r) => {
+  const m = /<div class="flsub flkeys">(.*?)<\/div>/.exec(r); return m ? text(m[1]) : null; });
+const settle = () => new Promise((r) => setTimeout(r, 260));
+const out = {};
+(async () => {
+  press({ fl: "pick", id: "own//one" }); await settle();
+  out.own = lines();
+  out.own_inputs = /id="am-0"/.test(main.innerHTML);
+  change({ fl: "every", ai: "0" }, "30"); await settle();
+  out.saved = checks[checks.length - 1].audits;
+  press({ fl: "pick", id: "org//two" }); await settle();
+  out.ro = lines();
+  out.ro_inputs = /id="am-0"/.test(main.innerHTML);
+  console.log(JSON.stringify(out));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""  # noqa: E501
+
+
+def test_the_flows_page_draws_an_audits_batch_fixes_and_coverage_on_one_read_only_line_and_a_save_keeps_them(tmp_path):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the page is JavaScript, and nothing else runs it")
+    probe = tmp_path / "drive.js"
+    probe.write_text(KEYS_DRIVE, encoding="utf-8")
+    js = Path(app_mod.__file__).parent / "static" / "flows.js"
+    run = subprocess.run([node, str(probe), str(js)], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr
+    got = json.loads(run.stdout)
+    want = ["batches by cause, at most 5 · fixes docs/design/** · coverage: 1 tool", None, "fixes a/**, b.md"]
+    assert got["own_inputs"] and not got["ro_inputs"]
+    assert got["own"] == want and got["ro"] == want
+    a, n, h = got["saved"]
+    assert a["every"] == "30 merged-pull-requests"
+    assert a["batch"] == {"by": "cause", "max": 5} and a["fixes"] == {"paths": ["docs/design/**"], "to": "Review"}
+    assert a["coverage"]["tools"][0]["name"] == "py"
+    assert not {"batch", "fixes", "coverage"} & set(n) and h["fixes"] == {"paths": ["a/**", "b.md"], "to": "Review"}

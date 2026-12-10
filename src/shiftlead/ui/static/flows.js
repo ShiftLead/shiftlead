@@ -29,6 +29,19 @@
   // an audit's `touching:` globs, comma-separated in one box, beside a count of merged pull requests alone (§4.5a
   // *Flows page: Audits*, §4.9c *An audit counts the merges that touch its paths*, TD-3037)
   const touchingOf = (a) => (Array.isArray(a.touching) ? a.touching.join(", ") : "");
+  // an audit's `batch:`, `fixes:` and `coverage:`, set in the flow's file, as one read-only line under its row, each part
+  // only where its key is set (§4.5a *Flows page: Audits*, §4.9c, TD-3089); every save keeps the keys as they are
+  const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const keysLineOf = (a) => {
+    const parts = [];
+    if (isObj(a.batch)) parts.push(`batches by ${esc(a.batch.by || "cause")}${a.batch.max !== undefined ? `, at most ${esc(a.batch.max)}` : ""}`);
+    else if (a.batch !== undefined) parts.push("batches");
+    if (isObj(a.fixes)) parts.push(`fixes${Array.isArray(a.fixes.paths) && a.fixes.paths.length ? ` <span class="mono">${esc(a.fixes.paths.join(", "))}</span>` : ""}`);
+    else if (a.fixes !== undefined) parts.push("fixes");
+    if (isObj(a.coverage)) parts.push(`coverage: ${Array.isArray(a.coverage.tools) ? count(a.coverage.tools.length, "tool") : "set"}`);
+    else if (a.coverage !== undefined) parts.push("coverage: set");
+    return parts.length ? `<div class="flsub flkeys">${parts.join(" · ")}</div>` : "";
+  };
   // a stage's or audit's `prompts` (§4.5a, §4.9c, TD-2813): whether its session keeps its permission prompts; no key is skip
   const PROMPTS = [["", "skip them"], ["ask", "ask what the tool's mode asks"], ["all", "ask every one"]];
   const CHECKED = {
@@ -283,6 +296,7 @@
       h += `<span class="grow"></span>${briefLink(at)}<button type="button" class="fllink danger" data-fl="delaudit" data-ai="${ai}">Remove audit</button></div>`;
       h += `<div class="flfields"><label>Model ${modelPick(f, a, `am-${ai}`, at)}</label><label>Starts every <input type="number" min="1" class="input" id="ae-${ai}" data-fl="every" data-ai="${ai}" value="${esc(m[1])}" aria-label="Every"> <select class="input" id="au-${ai}" data-fl="unit" data-ai="${ai}" aria-label="Unit">${UNITS.map(([v, t]) => `<option value="${v}"${v === m[2] ? " selected" : ""}>${t}</option>`).join("")}</select></label>${m[2] === "merged-pull-requests" ? `<label>touching <input type="text" class="input mono fltouch" id="at-${ai}" data-fl="touching" data-ai="${ai}" value="${esc(touchingOf(a))}" placeholder="every file" aria-label="Touching"></label>` : ""}<label>Prompts ${promptsPick(f, a, `ap-${ai}`, at)}</label></div>`;
     }
+    h += keysLineOf(a);
     if (S.brief === at) h += `<div class="flpad">${briefPanel(f, a, "audit", at)}</div>`;
     errs.forEach((e) => { h += `<div class="flwhy">${esc(e)}</div>`; });
     return `${h}</div>`;
