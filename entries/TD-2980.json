@@ -3,24 +3,79 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-2980",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "td-2980-live-check",
+ "pr": 5784,
  "entered_at": "2026-12-10T06:53:20Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Unattended half holds so far: the setsid sleep (pid 2586304) still ran two ticks in, its pane reads ends:true and interactive panes read ends:false. Waits on the next look (until 2026-12-11) to see the sleep ended with its log line once this pane is gone, and on Paul's interactive-then-unattended step (decision (paul), board 2026-12-09-7d39e48f). PR #5784.",
+   "by": "ao-shiftlead-build-td-2980",
+   "to": "merge",
+   "head": "fb2ce87fcd689525aeee651c9e10c417fc4a822b",
+   "run": {
+    "session": "ao-shiftlead-build-td-2980",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:53:19Z",
+    "ended": "2026-12-10T07:05:20Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2889918,
+      "cache_write": 77564,
+      "input": 76,
+      "output": 14629,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4914
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 148040,
+      "cache_write": 57211,
+      "input": 8,
+      "output": 2886,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2873
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T07:05:20Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2980": {}
  },
- "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+ "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
+ "check_waits": 5784,
+ "merging": {
+  "head": "fb2ce87fcd689525aeee651c9e10c417fc4a822b",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
