@@ -13,16 +13,16 @@ time (TD-042): the same file starts the session every time.
 | `reviewer.md` | `roles.reviewer.brief` | a review stage's session, and a job's review |
 | `auditor.md` | `roles.auditor.brief` | every audit run of the flow; one part for the docs audit, one for the tests audit, the run telling which by its lane (`audit:<team>/<audit>`) |
 | `designer-ao-1.md` | `roles.designer.brief` | a design stage's session, and a designer started with no stage (`ao new --role designer`) |
-| `techlead-context.md` | none | read because `designer-ao-1.md` names it (below) |
+| `techlead-context.md` | `roles.techlead.primer` | the tech lead, as its primer (below); a designer reads it because `designer-ao-1.md` names it |
 
 A stage's, an audit's or a job's session gets its file as the team's checkout holds it when the launch is made; a
 seat's fill or a restart on the home gets it as merged, at origin's default branch. `tests/test_briefs_named.py`
-holds that every file here but this one is named by `roles:` or by a named brief that says to read it, and that
-each file `roles:` names exists.
+holds that every file here but this one is named by `roles:` (a `brief:` or the tech lead's `primer:`) or by a named
+brief that says to read it, and that each file `roles:` names exists.
 
 `techlead-context.md` is the techlead's **primer** (design §4.9b): the project in a few thousand words, an index and
-never a source. Until `roles.techlead.primer` names it (TD-2532), it is read because the designer's brief names it
-among its first reads. The pull request that changes the architecture, a standing decision or the merge rules updates
+never a source. `roles.techlead.primer` names it (design §4.9d *The tech lead's primer*, TD-2532), so it fills the
+tech lead's `{context}`; the designer's brief also names it among its first reads. The pull request that changes the architecture, a standing decision or the merge rules updates
 it; `tests/test_primer.py` holds its pointers to ones that exist.
 
 **A session launched by hand.** Standing a team up is not here — run `ao team --skill` (TD-067). The one case it does
