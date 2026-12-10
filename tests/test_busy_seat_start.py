@@ -370,3 +370,28 @@ def test_a_busy_trigger_seat_is_not_created(world):  # noqa: F811
     _, result = teamrun.start(cli.call_sync, cli._org_here(), "ao-grind", "kmaster")
     assert "scout-ao" not in [p["name"] for p in creates(state)]
     assert result["left_running"] == [{"name": "scout-ao", "state": "working"}]
+
+
+@pytest.mark.parametrize(
+    ("kw", "held"),
+    [
+        ({}, None),
+        ({"state": "needs-you", "pending": {"kind": "question"}}, "answer its dialog"),
+        ({"git": {"dirty": 0, "unpushed": 2}}, "push its work (2 unpushed"),
+        ({"shells_live": 1}, "let its background shell finish"),
+        ({"subagents_live": 1}, "let its subagent finish"),
+    ],
+)
+def test_a_member_winding_down_is_never_offered_kill(kw, held):
+    """§4.9a *A refused start says why* (TD-2712): a marked member's *winding down* is closed by the home once it
+    settles; held open, what holds it and Stop now — never Kill, whatever its state."""
+    v = {"name": "hunt", "verdict": "live", "holder": "ao-shiftlead-hunt", "holder_state": "working"}
+    rec = _rec("hunt", "working", wind_down={"at": "x"}) | kw
+    clause, cure = teamrun._holder_words("ao-grind", v, rec, {"why": ["hunt winding down"]})
+    assert clause == "hunt winding down"
+    assert "Kill" not in cure and "ao kill" not in cure, cure
+    assert cure.startswith("the home closes it once it settles, then press Start again"), cure
+    if held is None:
+        assert "Stop now" not in cure, cure
+    else:
+        assert held in cure and cure.endswith("or Stop now (`ao team stop ao-grind --now`)"), cure
