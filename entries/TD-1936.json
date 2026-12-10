@@ -2,18 +2,18 @@
  "id": "TD-1936",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1936",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-1936",
  "pr": 5804,
- "entered_at": "2026-12-10T11:37:37Z",
+ "entered_at": "2026-12-10T11:42:00Z",
  "counts": {
   "build:work-pushed": 3,
   "review:ship": 3,
-  "protected-read:changes-wanted": 2
+  "protected-read:changes-wanted": 3
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "5d9bd2d08416aa13c2708e0c1af537b2d064fb9e",
+   "head": "8d8b10b78d8fbf6f50a21704d0d90232e1ec0576",
    "stage": "protected-read",
    "outcome": "changes-wanted"
   }
@@ -407,6 +407,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T11:37:37Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8d8b10b78d8fbf6f50a21704d0d90232e1ec0576 (round 3). Changes wanted: 2 findings, 1 blocking. Round 2's two findings are dealt with as asked: _merge_refusal and _ready_pass take the PR's own repo's records, the two-repo test fails without it, and no PR reads ready while merge_bound is absent or an error. The merge of main (TD-1938's direct beside merge: settings, the card, app.js, the brief, \u00a74.5a's row) reads sound, and the three screenshots match their UI check lines. 1 (blocking) src/sessionorc/agent_director.py _merge_refusal: *the director's own PR* can no longer be raised for the real director seat. The author is now looked for in self._repo_records(root), which keeps only records whose `repo` resolves to the checkout (agent_tick.py _repo_records: `if not s.repo ... continue`). The director seat has no `repo`: teams.director_create starts it in its own plain directory (`dir: director_dir()`, no `repo`, no worktree), and create sets `repo` only for a --worktree start. So the director's record is in no repo's records, director_seat(author) is never true, and OWN_PR is dead code; a PR the director wrote falls through to waits_merge, where a filing PR nobody holds passes and is merged on the director's own judgement. tests/test_director_merge.py hides it: round 2 added `agent.sessions[got[\"id\"]].repo = str(tmp_path / \"shiftlead\")` to the _director fixture, a shape the seat never has, and test_each_merge_refusal's own-PR case passes only with it (Done when: each refusal the design names is raised by a test). This comes from my own round-2 wording (take _repo_records at both call sites), which was too broad for this one check. Fix: test the caller itself, e.g. `director_merge._names_pr(me, n, got[\"branch\"])` before the repo's records are read, and take the repo line out of the _director fixture so the test runs on the seat as director_create makes it. 2 (not blocking) the same selection drops every record with no `repo`, not only another repo's: a session started in a main checkout or with -d on an existing directory has `repo: null` (this host has such interactive records now), so its PR never reads waits_merge and the director never merges it, and a live one holding the PR as pr:<n> is not named in *held by*. The mail stamp resolves a record's repo by `repo`, else its `dir`, against the registered checkouts (agent_mail._record_repo, queue.record_repo); the same resolution here would cover them. It matches what _red_prs already does and mostly fails closed, so it can follow in its own entry. Checked and sound at this head: the refusal order and live re-read at --head, the bound, gate / squash-message / merge with --match-head-commit, the digest and its listed mark, Seen and Dismiss all, the \u00a74.5a rows (no *designed* left for what is built), the design and history in the same PR, the primer's sentence, no sessionorc import of shiftlead, precheck green at this head.",
+   "by": "ao-shiftlead-protected-read-td-1936",
+   "to": "build",
+   "head": "8d8b10b78d8fbf6f50a21704d0d90232e1ec0576",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1936",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T11:38:29Z",
+    "ended": "2026-12-10T11:42:00Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3184457,
+      "cache_write": 121007,
+      "input": 60,
+      "output": 13913,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.9125
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 70,
+      "output": 26874,
+      "cache_read": 3853099,
+      "cache_write": 236762,
+      "turns": 35,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0429
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T11:42:00Z"
   }
  ],
  "intent": null,
