@@ -24,7 +24,7 @@ identity on one host are built, each with the parts still open under its ledger 
 [`docs/ledger/`](docs/ledger/README.md).
 
 Grew out of [samscrape](https://github.com/eyecantell/samscrape)'s `tdgrind` worker supervisor
-and the [agent-cadence](https://github.com/eyecantell/agent-cadence) working-cadence system, whose
+and the [agent-cadence](https://github.com/ShiftLead/agent-cadence) working-cadence system, whose
 repo registry it depends on.
 
 ## Sessions outside tmux
