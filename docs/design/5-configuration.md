@@ -53,7 +53,7 @@
     joined, kept or dropped.
   - **The person's hand**: `permissions`, `scale.live`, `scale.suites`, and `director`'s fields but `level` and
     `groom` (`work` and `watch`, TD-1934; `delegate`, `merge_paths`, `review`, `digest_at`, designed, not built:
-    TD-1936 to TD-1938, and today the reader keeps `level`, `groom`, `work` and `watch` and drops the rest), which no call writes; and
+    TD-1936 and TD-1938, and today the reader keeps `level`, `groom`, `work` and `watch` and drops the rest), which no call writes; and
     `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
     person to every route (`ao connect cloudflare` is not built, TD-656). A hand
     edit of any key is read on the next tick, each key as written: a plain `on:` or `off:` is the key `on` or `off`,

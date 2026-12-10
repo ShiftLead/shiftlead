@@ -35,7 +35,6 @@ from sessionorc import (
     gitinfo,
     homesweep,
     hosts,
-    ledgerboard,
     link,
     logins,
     mail,
@@ -5018,27 +5017,15 @@ class TickMixin:
 
     def _filing_answers(self, s: Session) -> list[str]:
         """The director's asks the person answered *File it* (§4.9b *A gap becomes a File this? question*): each of its
-        own `ask`s to the person about a gap key whose reply from the person in its inbox picked an answer labelled
-        `File it`, and which is not yet marked `filed`, by the ask's id, oldest first."""
-        asks = {
-            e.id: e
-            for e in s.outbox
-            if e.kind == "ask"
-            and PERSON in e.to
-            and any((p := director_work.parse(a)) is not None and p.kind == "gap" for a in (e.abouts or [e.about]))
-            and not getattr(e, "filed", None)
-        }
+        own `ask`s to the person about a gap key whose latest reply from the person in its inbox picked the answer
+        labelled `File it`, and which is not yet marked `filed` (TD-1937), by the ask's id, oldest first."""
         out: list[str] = []
-        for e in s.inbox:
-            if e.from_ != PERSON or e.kind != "reply" or e.reply_to not in asks or e.reply_to in out:
+        for e in s.outbox:
+            if e.kind != "ask" or PERSON not in e.to or e.filed or director_work.gap_of(e) is None or e.id in out:
                 continue
-            ask = asks[e.reply_to]
-            if (
-                isinstance(e.answer, int)
-                and 0 <= e.answer < len(ask.answers)
-                and ledgerboard.split_answer(ask.answers[e.answer])[0].startswith("File it")
-            ):
-                out.append(e.reply_to)
+            reply = director_work.person_reply(e, s.inbox)
+            if reply is not None and director_work.files_it(e, reply):
+                out.append(e.id)
         return out
 
     def _watch_cause(self, s: Session, records: list[Session], now: datetime) -> dict[str, Any] | None:
@@ -5058,7 +5045,9 @@ class TickMixin:
         seen = s.watch_seen if isinstance(s.watch_seen, dict) else {}
         # `since` is the watch fill the cause is read after, so a cause raised after a fill never matches the entry
         # `seat_filled` keeps for that fill, which would block it until the next (review of #5164)
-        cause = {"by": "watch", "seen": digest, "since": seen.get("at")}
+        cause: dict[str, Any] = {"by": "watch", "seen": digest, "since": seen.get("at")}
+        if filing := self._filing_answers(s):
+            cause["filing"] = filing  # named on the fill's line, as a filing fill's are (TD-1937)
         if not seen.get("at"):
             return cause
         last = _parse(str(seen["at"]))

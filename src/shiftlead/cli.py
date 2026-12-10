@@ -5161,7 +5161,19 @@ def cmd_td_add(args: argparse.Namespace) -> int:
     `org.yml`, which a node does not have, and resolved at the home as `ao msg --repo` is. A session
     with no `--repo` is refused here before its standard input is read: the repo it runs in is its own. The
     person's call for a repo the local registry lacks (a node's, TD-1404) is sent the same way, by name with no
-    teams, and the home resolves the repo and its seat; it is still handed."""
+    teams, and the home resolves the repo and its seat; it is still handed.
+
+    `--approved <ask id>` (design §4.9b *A gap becomes a File this? question*, §4.7, TD-1937) is the director seat's:
+    it files the gap of its own *File this?* ask the person answered *File it*, in the gap key's repo and the ask's
+    own words, and takes no words, `--repo`, `--type`, `--priority` or `--team`; the host agent checks the rest."""
+    if args.approved is not None:
+        extra = [f for f, given in (("words", args.words), ("--repo", args.repo), ("--team", args.team)) if given]
+        if extra:
+            raise AgentError(
+                f"--approved files the ask's own words in its gap key's repo: drop {', '.join(extra)} (design §4.7)"
+            )
+        got = call_sync("entry_approved", ask=args.approved)
+        return emit(args, got, lambda: _approved_prose(got))
     session = (sid := os.environ.get("SHIFTLEAD_SESSION")) and not mailmod.person_shell(
         Session.from_dict(call_sync("get", id=sid))
     )
@@ -5258,6 +5270,14 @@ def _entry_words(args: argparse.Namespace) -> str:
         return sys.stdin.read().strip()
     except (UnicodeDecodeError, OSError) as e:
         raise AgentError(f"standard input could not be read as the entry's words: {e}") from None
+
+
+def _approved_prose(got: dict[str, Any]) -> None:
+    """`ao td add --approved`'s line: where the ask's gap went (TD-1937)."""
+    if got.get("board"):
+        print(f"{got['ask']} filed in {got['repo']}: an act line on its board, {got['board']} (no question seat)")
+    else:
+        print(f"{got['ask']} filed in {got['repo']}: {got['filed']} handed to {got.get('to')}, marked handed")
 
 
 def _entry_prose(got: dict[str, Any], name: Any, verb: str = "asked") -> None:
@@ -7706,6 +7726,10 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument(
         "--team", help="the team whose techlead seat drafts it, carried as the entry's Team (default: the first)"
     )
+    q.add_argument(
+        "--approved", metavar="<ask id>",
+        help="the director's: file the gap of its File this? ask the person answered File it, in the ask's words",
+    )  # fmt: skip
     q.add_argument("words", nargs="*", metavar='"words"', help="what the entry is; standard input when there is none")
     q.set_defaults(fn=cmd_td_add)
     for verb, what in (
