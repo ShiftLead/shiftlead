@@ -10969,6 +10969,15 @@
       const el = $(".setsaid", form); if (!el) return AO.toast(text, !bad);
       el.textContent = text; el.classList.toggle("warn", !!bad);
     };
+    // **Brief me** (§4.5a Director card, §4.9b *Brief me*, TD-1938): starts the person's own session and opens its Focus
+    $$(".setdirbrief", page).forEach((btn) => btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        const r = await fetch("/api/director/brief", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+        if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
+        location.href = (await r.json()).focus;
+      } catch (err) { say(btn.closest("form"), err.message, true); btn.disabled = false; }
+    }));
     $$(".setcard[data-section='usage'] .setin", page).forEach((inp) => {
       const out = inp.parentElement.querySelector(".setline");
       inp.addEventListener("input", () => {
@@ -11078,7 +11087,7 @@
       // **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): the org's level, groom every, and each repo's pick
       // **suites at once** (§4.5a **Hosts**, §6 *Suites at once*, TD-2591): the one field, empty for the host's own
       suites: (f) => ["suites", { host: f.dataset.host, suites: f.elements.suites.value.trim() }],
-      director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), work: f.elements.director_work.checked ? "on" : "off", watch: f.elements.director_watch.value.trim(), repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
+      director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), work: f.elements.director_work.checked ? "on" : "off", watch: f.elements.director_watch.value.trim(), delegate: [...f.elements.director_delegate_kept.value.split(",").filter(Boolean), ...(f.elements.director_direct.checked ? ["direct"] : [])], repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
     };
     // **Save** and **Cancel** (§4.5a *Settings page*, TD-286): Save is pressable, and Cancel shown, only
     // while a field differs from what was drawn; Cancel puts the drawn values back, and a Save makes
@@ -11107,6 +11116,7 @@
       // **work** (§4.5a, §4.9b *The director works for the person*, TD-1934): *watch every* shows while the toggle is
       // ticked, so both are set in one edit, and hides again when Cancel puts the toggle back
       const dirWork = f.elements.director_work, dirWatch = $(".setdirwatch", f); if (dirWork && dirWatch) dirWatch.hidden = !dirWork.checked;
+      const dirDelegate = $(".setdirdelegate", f); if (dirWork && dirDelegate) dirDelegate.hidden = !dirWork.checked;  // TD-1938
     };
     const drawn = (f) => {
       for (const el of f.elements) {

@@ -296,6 +296,8 @@ def test_a_brief_that_says_who_may_instruct_it_names_the_persons_session():
                 continue
             assert any(form in para for form in INSTRUCTION_FORMS) or path.name == "techlead.md", path
             assert TECHLEAD_FORMS.get(path.name, "") in para, path
+            # TD-1938: the director's `direct` mail binds on conduct, so every such brief names the mark and its bounds
+            assert "`[director]`" in para and "a merge, a lease or a hold" in para, path
     # every brief that states it, so a rewording that slips the pattern is seen
     assert sorted(set(stating)) == [
         "audit.md",
@@ -314,3 +316,16 @@ def test_a_brief_that_says_who_may_instruct_it_names_the_persons_session():
         "techlead-context.md",
         "techlead.md",
     ]
+
+
+def test_the_skill_and_the_inbox_header_name_the_director_mark():
+    """TD-1938, design §4.10 `[director]`: `ao --skill` and the line `ao inbox` prints above the mail say what the mark
+    means and where it stops, as the briefs do, so a seat reading `[director]` is not told to weigh it as
+    information."""
+    from shiftlead import cli
+
+    skill = " ".join((Path(str(resources.files("shiftlead"))) / "skill.md").read_text(encoding="utf-8").split())
+    for text in (skill, cli.INBOX_HEADER):
+        assert INSTRUCTION_FORMS[0] in text
+        assert "(`[director]`: within the work it names, never on what you answer, a merge, a lease or a hold)" in text
+    assert "`[person-session]`, `[director]`, `[other]` or `[system]`" in skill

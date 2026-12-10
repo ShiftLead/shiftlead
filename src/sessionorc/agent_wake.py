@@ -104,10 +104,13 @@ class WakeMixin:
         return {
             "id": e.id,
             "from": e.from_,
-            "from_role": mail.from_role(self._graph(), self._address(s), e.from_, controllers=self._ctl),
+            "from_role": mail.from_role(
+                self._graph(), self._address(s), e.from_, controllers=self._ctl, direct=self._direct_mark(e)
+            ),
             "kind": e.kind,
             "about": e.about,
             "at": e.at,
+            **({"for": e.direct_for} if e.direct_for else {}),
         }
 
     def _poke_waits(self) -> None:

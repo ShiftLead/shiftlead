@@ -307,13 +307,24 @@
       <label class="setrow setdirwatch"{% if not director.work %} hidden{% endif %}><span class="setlabel">watch every</span>
         <input class="input setin" name="director_watch" value="{{ director.watch }}" placeholder="{{ director.watch_default }}" autocomplete="off" spellcheck="false">
         <span class="note">a duration · {{ director.watch_default }} when empty; read only when something it watches changed</span></label>
+      {#- delegate (§4.5a, §4.9b *Acting by delegation*): *direct* (TD-1938) shows with work ticked; *merge* is TD-1936's,
+          a hand-written one kept as it is -#}
+      <div class="setrow setdirdelegate"{% if not director.work %} hidden{% endif %}><span class="setlabel">delegate</span>
+        <label class="row gap"><input type="checkbox" name="director_direct"{% if director.direct %} checked{% endif %}> <span><b>direct</b> <span class="note">— mails your seats about work you answered</span></span></label>
+        <input type="hidden" name="director_delegate_kept" value="{{ director.delegate_kept | join(',') }}"></div>
+      {#- Brief me (§4.5a, §4.9b *Brief me*, TD-1938): drawn only while work is on, as saved -#}
+      {% if director.work %}
+      <div class="setrow setdirbriefrow"><span class="setlabel">talk</span>
+        <button type="button" class="btn sm setdirbrief" title="start your own session about what the director watches, and open it">Brief me</button>
+        <span class="note">your own session, in its own folder: what it means for the cards it hands the director</span></div>
+      {% endif %}
       <div class="setrow"><span class="setlabel">layers</span><span class="note">read in this order, the most specific last and winning; <em>Always ask me</em> in any layer always reaches you</span></div>
       {% for l in director.layers %}
       <div class="setrow setdirlayer" data-who="{{ l.who }}"><span class="setlabel mono">{{ 'package defaults' if l.who == 'package' else l.who }}</span>
         <span class="note mono">{% if l.path %}{{ l.path }}{% if not l.exists %} · none{% endif %}{% if l.note %} · {{ l.note }}{% endif %}{% else %}{{ l.note }}{% endif %}</span>
         {%- if l.path %}{% set ed = editor_file_link(l.path, folder=(l.who != "yours")) %}{% if ed %} {{ file_link(ed, "Open file" if l.exists else ("create it" if l.who == "yours" else "Open file"), "open " ~ l.path ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}</div>
       {% endfor %}
-      {{ saverow("level, groom every, work and watch every write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
+      {{ saverow("level, groom every, work, watch every and delegate write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
     </form>
   </section>
   {% endif %}

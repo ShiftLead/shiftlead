@@ -650,6 +650,12 @@ class MailEntry:
     fold: str | None = None
     folds: int | None = None
     first_at: str | None = None
+    # The director's `direct` delegation (design §4.9b *Acting by delegation*, §4.10 *from the director*, TD-1938):
+    # `direct_for` on a director send to a seat, the id of the person's answer its `--for` named, checked by the send
+    # path and printed in the mail's header; `used_by` on that answer, the id of the one send that used it, written on
+    # every copy, so each answer approves one send. Never taken from a caller as given.
+    direct_for: str | None = None
+    used_by: str | None = None
 
     def __post_init__(self) -> None:
         self.root = self.root or self.id  # a message replying to nothing is its own thread's root

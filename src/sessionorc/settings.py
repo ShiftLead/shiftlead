@@ -961,7 +961,9 @@ def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
 
 
 # -- director: the level the director seat answers at, and its groom pass (§5, §4.9b, TD-657, TD-662) ---------------
-DIRECTOR_KEYS = ("level", "groom", "work", "watch")
+DIRECTOR_KEYS = ("level", "groom", "work", "watch", "delegate")
+# §4.9b *Acting by delegation*: what `director.delegate` may list (`merge` TD-1936, `direct` TD-1938)
+DELEGATIONS = ("merge", "direct")
 LEVELS = ("conservative", "extrapolate", "liberal")  # §4.9b *A level the person sets*: the first is the default
 LEVEL_MEANS = {
     "conservative": "answers only what a preference or a written decision plainly covers",
@@ -981,7 +983,8 @@ def parse_level(v: Any) -> str:
 def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:
     """`director:` (design §5, §4.9b *A level the person sets*, *Grown and groomed*, TD-662): `level`, one of
     `LEVELS`, and `groom`, a duration (`7d`, `36h`, `90m`) or `off`; `work`, `on` or `off` (YAML's booleans read as
-    them), and `watch`, a duration (§4.9b *The director works for the person*, TD-1934)."""
+    them), and `watch`, a duration (§4.9b *The director works for the person*, TD-1934); `delegate`, a list of
+    `DELEGATIONS` (§4.9b *Acting by delegation*, TD-1938), kept in `DELEGATIONS`' order."""
 
     def work(v: Any) -> str:
         if v is True or v == "on":
@@ -1002,18 +1005,25 @@ def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:
             raise ValueError(f"director.groom is a duration like 7d, 36h or 90m, or off, not {d!r}")
         return d.strip()
 
+    def delegate(v: Any) -> list[str]:
+        if v is None:
+            return []
+        if not isinstance(v, list) or any(x not in DELEGATIONS for x in v):
+            raise ValueError(f"director.delegate is a list of {', '.join(DELEGATIONS)}, not {v!r}")
+        return [x for x in DELEGATIONS if x in v]
+
     return _each(
         _fields(value, DIRECTOR_KEYS, "director", drop),
-        {"level": parse_level, "groom": groom, "work": work, "watch": watch},
+        {"level": parse_level, "groom": groom, "work": work, "watch": watch, "delegate": delegate},
         drop,
     )
 
 
 def director(doc: dict[str, Any]) -> dict[str, Any]:
-    """The director's settings as the Settings page and `ao prefs` read them: `{level, groom, work, watch, repos:
-    {<repo>: level}}` — the org's level (`conservative` when absent), `groom` (`7d` when absent), `work` (`off` when
-    absent, TD-1934), `watch` (`1h` when absent) and each repo's override, every field that is not valid read as
-    absent."""
+    """The director's settings as the Settings page and `ao prefs` read them: `{level, groom, work, watch, delegate,
+    repos: {<repo>: level}}` — the org's level (`conservative` when absent), `groom` (`7d` when absent), `work`
+    (`off` when absent, TD-1934), `watch` (`1h` when absent), `delegate` (`[]` when absent, TD-1938) and each repo's
+    override, every field that is not valid read as absent."""
     try:
         got = parse_director(doc.get("director"), drop=True) if isinstance(doc.get("director"), dict) else {}
     except ValueError:
@@ -1024,6 +1034,7 @@ def director(doc: dict[str, Any]) -> dict[str, Any]:
         "groom": got.get("groom") or GROOM_EVERY,
         "work": got.get("work") or "off",
         "watch": got.get("watch") or WATCH_EVERY,
+        "delegate": list(got.get("delegate") or []),
         "repos": over,
     }
 
@@ -1032,6 +1043,13 @@ def director_works(doc: dict[str, Any]) -> bool:
     """`director.work` is on (§4.9b *On by the person's choice*, TD-1934): the director seat holds the `work` grant
     and is due by `watch`; off, the default, it answers only."""
     return director(doc)["work"] == "on"
+
+
+def director_directs(doc: dict[str, Any]) -> bool:
+    """The director may mail the seats under `direct` (§4.9b *Acting by delegation*, TD-1938): `director.work` is on and
+    `direct` is in `director.delegate`. Read at each send and each read of the mark, so taking either away ends it."""
+    d = director(doc)
+    return d["work"] == "on" and "direct" in d["delegate"]
 
 
 def level(doc: dict[str, Any], repo: str | None) -> str:
