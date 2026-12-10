@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-job-pr-5750",
  "branch": "lift/TD-2532/look-answers-live",
  "pr": 5750,
  "entered_at": "2026-12-10T06:20:29Z",
@@ -16,7 +16,7 @@
   "protected-read:changes-wanted": 2
  },
  "moves": 8,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
