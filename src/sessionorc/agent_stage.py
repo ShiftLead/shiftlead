@@ -189,8 +189,8 @@ def held_ref(ref: str, *, jobs: bool = False) -> bool:
 
 def _run_fields(s: Session) -> dict[str, Any]:
     """What a stage row's `run` copies from the ending session's record (§4.9c *Each holder leaves a `run`*), a node's
-    session's as the home mirrors it: its model, tool and version, login (none until TD-2068 and TD-2069 put it on the
-    record), `created` and the home's `person_asks`."""
+    session's as the home mirrors it: its model, tool and version, `login` (None on a profile's launch) and
+    `login_moves` (`[]` where it made no move), `created` and the home's `person_asks`."""
     return {
         "model": s.model,
         "tool": s.adapter,
