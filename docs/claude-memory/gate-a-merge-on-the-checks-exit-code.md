@@ -9,7 +9,7 @@ The cadence procedure's step 5 (`agent-cadence path procedures/cadence.md`): mer
 run whole as one command:
 
 ```bash
-m=$(mktemp -d); agent-cadence run check_cadence.py --pr N --trailers "$m/gate"; agent-cadence run forge.py squash-message N --gate "$m/gate" --out "$m" && gh pr merge N --squash --match-head-commit "$(cat "$m/sha")" --subject "$(cat "$m/subject")" --body-file "$m/body"
+m=$(mktemp -d); agent-cadence run check_cadence.py --pr N --trailers "$m/gate"; agent-cadence run forge.py squash-message N --gate "$m/gate" --out "$m" && gh pr merge N --squash --match-head-commit "$(cat "$m/sha")" --subject "$(cat "$m/subject")" --body-file "$m/body"; r=$?; rm -rf "$m"; (exit $r)
 ```
 
 Since TD-233 the gate is the line's `&&` before the merge: `check_cadence.py --trailers` writes what it saw, and
