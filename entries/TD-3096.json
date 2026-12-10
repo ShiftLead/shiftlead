@@ -2,18 +2,19 @@
  "id": "TD-3096",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3096",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3096",
  "pr": 5763,
- "entered_at": "2026-12-10T06:49:08Z",
+ "entered_at": "2026-12-10T06:52:13Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,9 +27,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "4a9ab924ef4a696778bc5e1447665d8afcd58187",
+   "head": "968db4d232c9411162abade4c6c5ae3e79dd0586",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -240,6 +241,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T06:49:08Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5763 at 968db4d23 (TD-3096 design): ship, 2 findings, none blocking. The three findings of the earlier second read (at 4a9ab924e) are each cured at this head: \u00a76 now gives the order (a browser reading of the route alone decides, the HTTP reading only where there is none), TD-3099's Fix and test list repeat it with the added case (failed on a numeric browser reading beside a null HTTP reading), the dated incident is out of the design and in docs/history/TD-3096.md, and the synopsis states the no-browser-reading case under The key choices. Checked against scripts/smoke.py at the head: PAGE_BOUND 20, AO_BOUND 60, BROWSER_SLACK 60, five pages, four reads, so the child's cut is 160 s, --before at most 500 s (8 m 20 s), 700 s left of PROMOTE_BOUND 1200; the told and failed lines match judged_slow's words; UNAVAILABLE and the --browser child are as described; the stale sentence (judged against the HTTP reading) is rewritten and no other design, brief or AGENTS text says the reading has no browser half (smoke.py's docstring and .shiftlead.yml's comment do, and TD-3099 names both). The design is in the present tense, the history line is under \u00a76, the synopsis has the four sections in 31 non-blank lines with no code, and says what the design says; no control, page, primer or code is touched; cadence/precheck is green on this head. 1. Not blocking. The reading is one cold browser load with no retry, while the smoke fails a page only after two loads past the bound. On a loaded host where a load sometimes fires (the incident's own retry fired in 9.4 s between two that did not), the old build's one load can fire while the new build's two do not, and a working build is still put back, less often than today. \u00a76's Accepted sentence covers a spike only in the passing direction; say this residue is accepted too, or TD-3099's builder and the person will read \"like against like\" as stronger than it is (the synopsis's first line under What you will see states the outcome without that condition). 2. Not blocking. Dates disagree by a day: the design says designed 2026-12-09 and the history line is dated 2026-12-09 (the local day), while TD-3096's Log lines and TD-3099's Added read 2026-12-10.",
+   "by": "ao-shiftlead-second-read-td-3096",
+   "to": "fact-check",
+   "head": "968db4d232c9411162abade4c6c5ae3e79dd0586",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3096",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:50:14Z",
+    "ended": "2026-12-10T06:52:13Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 569556,
+      "cache_write": 82697,
+      "input": 16,
+      "output": 7058,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1493
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 16,
+      "output": 11692,
+      "cache_read": 590157,
+      "cache_write": 90323,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5388
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T06:52:13Z"
   }
  ],
  "intent": null,
