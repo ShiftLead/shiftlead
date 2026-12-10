@@ -303,7 +303,9 @@ def _login_tree(
             offer = _ask(ad, "models", None, Path(str(e.get("folder", ""))).expanduser(), plan)
             acct = accounts[key] = {
                 "key": key,
-                "label": (data["accounts"].get(key) or {}).get("label"),
+                "label": (data["accounts"].get(key) or {}).get("label"),  # its own, the one ✎ edits
+                # as `ao` names it (§4.2b): its own, else its login's while it is that login's own account
+                "label_shown": logins.label_of(data, key, account=True),
                 "plan": plan,
                 "billing": e.get("billing") or (ident.get("billing") if ident else None),
                 "models": offer if isinstance(offer, dict) else {"families": [], "default": None, "unconfirmed": True},
@@ -324,20 +326,22 @@ def _write_moves(moves: Mapping[str, str], read: Mapping[str, str | None], home:
     gone: list[dict[str, Any]] = []
 
     def change(data: dict[str, Any]) -> str | None:
-        done, left = [], {}
+        done, left, told = [], {}, {}
         gone.clear()  # a retried edit starts afresh
         for n, key in sorted(moves.items()):
             e = data["logins"].get(n)
             if e is not None and e.get("account") == read.get(n):
                 left[n] = logins.account_of(n, e)
+                told.setdefault(left[n], logins.label_of(data, left[n], account=True))  # before the join drops it
                 e["account"] = key
-                done.append(f"{n} joined {key}")
+                done.append(f"{logins.shown(data, n)} joined {logins.shown(data, key, account=True)}")
         srcs: set[str] = set()
         for n, was in left.items():  # once every join is in: two logins leaving one account empty it once
             owed = logins.emptied(data, n, was)
             if owed is not None and owed["src"] not in srcs:
                 srcs.add(owed["src"])
-                gone.append({**owed, "login": n})
+                named = {**told, owed["dst"]: logins.label_of(data, owed["dst"], account=True)}
+                gone.append({**owed, "login": n, "told": named})  # each account by its label (§4.2b)
         return ", ".join(done) or None
 
     try:

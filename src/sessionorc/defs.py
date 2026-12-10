@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import subprocess
 import threading
+from collections.abc import Mapping
 from pathlib import Path
 
 import yaml
@@ -169,9 +170,36 @@ def _commit(message: str, home: Path, files: tuple[str, ...]) -> bool:
     return True
 
 
-def changes(before: object, after: object, prefix: str = "") -> list[str]:
+Values = Mapping[tuple[str, ...], Mapping[str, str]]
+
+
+def changes(
+    before: object,
+    after: object,
+    prefix: str = "",
+    labels: Mapping[str, Mapping[str, str]] | None = None,
+    values: Values | None = None,
+) -> list[str]:
     """What a settings write changed, as a commit message reads it: `usage_gate.claude-code:paul.week 30 → 20`,
-    a key added or removed with `none` on its missing side."""
+    a key added or removed with `none` on its missing side. `labels` is by position: `{<top key>: {<name>: <label>}}`,
+    and a name directly under that top key is told by its label, the name beside it (§4.2b:
+    `usage_gate.claude-code:paul (shown as "work laptop").week 30 → 20`); the same name anywhere else stays bare.
+    `values` is by position too: `{<path>: {<name>: <label>}}`, a path's parts the keys from the top, `*` any one, and
+    a value at that path — a string, or each string of a list — is told by its label the same way
+    (`teams.night.logins [] → [claude-code:claude-paul (shown as "work laptop")]`). The caller composes both; this
+    reads no file for them."""
+    return _changes(before, after, prefix, labels or {}, None, (), values or {})
+
+
+def _changes(
+    before: object,
+    after: object,
+    prefix: str,
+    labels: Mapping[str, Mapping[str, str]],
+    under: Mapping[str, str] | None,
+    path: tuple[str, ...],
+    values: Values,
+) -> list[str]:
     if before is None and isinstance(after, dict):
         before = {}  # a mapping added or removed is told leaf by leaf
     if after is None and isinstance(before, dict):
@@ -179,22 +207,46 @@ def changes(before: object, after: object, prefix: str = "") -> list[str]:
     if isinstance(before, dict) and isinstance(after, dict):
         out: list[str] = []
         for k in sorted(set(before) | set(after), key=str):
-            out += changes(before.get(k), after.get(k), f"{prefix}.{k}" if prefix else str(k))
+            label = under.get(str(k)) if under else None
+            seg = f'{k} (shown as "{label}")' if label else str(k)
+            # the names one level under a top key are the ones its labels tell (`labels`); deeper, none
+            below = labels.get(str(k)) if not prefix else None
+            where = f"{prefix}.{seg}" if prefix else seg
+            out += _changes(before.get(k), after.get(k), where, labels, below, (*path, str(k)), values)
         return out
     if before == after:
         return []
-    return [f"{prefix} {_word(before)} → {_word(after)}"]
+    told = _value_labels(path, values)
+    return [f"{prefix} {_word(before, told)} → {_word(after, told)}"]
 
 
-def _word(v: object) -> str:
+def _value_labels(path: tuple[str, ...], values: Values) -> Mapping[str, str]:
+    for pattern, held in values.items():
+        if len(pattern) == len(path) and all(p in ("*", k) for p, k in zip(pattern, path, strict=True)):
+            return held
+    return {}
+
+
+def _word(v: object, told: Mapping[str, str] | None = None) -> str:
     if v is None:
         return "none"
+    if told and isinstance(v, str) and told.get(v):
+        return f'{v} (shown as "{told[v]}")'
+    if told and isinstance(v, list) and all(isinstance(x, str) for x in v) and any(told.get(x) for x in v):
+        return "[" + ", ".join(_word(x, told) for x in v) + "]"
     return yaml.safe_dump(v, default_flow_style=True, width=10_000).strip().removesuffix("...").strip()
 
 
-def settings_message(before: object, after: object, cap: int = 200) -> str:
-    """`settings: <the changes>`, cut to `cap` characters."""
-    text = "; ".join(changes(before, after)) or "rewritten, unchanged"
+def settings_message(
+    before: object,
+    after: object,
+    cap: int = 200,
+    labels: Mapping[str, Mapping[str, str]] | None = None,
+    values: Values | None = None,
+) -> str:
+    """`settings: <the changes>`, cut to `cap` characters, each key `labels` holds and each value `values` holds told
+    by its label (`changes`)."""
+    text = "; ".join(changes(before, after, labels=labels, values=values)) or "rewritten, unchanged"
     return "settings: " + (text if len(text) <= cap else text[: cap - 1] + "…")
 
 
