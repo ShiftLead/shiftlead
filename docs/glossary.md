@@ -294,7 +294,7 @@ not mix:
 - **send** — the act of pasting text into a session and pressing Enter. To an idle session it
   **starts a turn**; to a working one it **steers** the turn in flight. — *proposed* (TD-047).
 - **round** — one iteration of a standing manager's loop: read status, act, end in `ao wait`.
-  "A round every 10 minutes." *Not:* tick. — **decided** 2026-09-16 (Paul).
+  "The round ends in `ao wait --timeout 3540`; mail wakes it sooner." *Not:* tick. — **decided** 2026-09-16 (Paul).
 - *nudge* — **retired** 2026-09-16 (Paul): a controller's send is a **send**. §4.10 splits send
   (control) from message (mail), and a third verb blurred it.
 - **wrap up** — ask a session to finish and stop, with the fixed wrap-up prompt. — *proposed*.
