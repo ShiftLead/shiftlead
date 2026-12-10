@@ -29,6 +29,7 @@ from sessionorc import (
     builtinstore,
     cachesweep,
     containers,
+    director_merge,
     director_work,
     diskbook,
     endedbook,
@@ -222,8 +223,11 @@ def filled_for(cause: dict[str, Any] | None) -> str | None:
     elif cause["by"] == "tag":
         what = ", ".join(str(i) for i in cause.get("ids") or [])
     elif cause["by"] == "watch":
-        # the director's watch (§4.9b *Woken by the home*, TD-1934): a filing fill names the asks it files
+        # the director's watch (§4.9b *Woken by the home*, TD-1934): a filing fill names the asks it files, a fill for
+        # ready PRs the PRs (TD-1936)
         what = ", ".join(str(i) for i in cause.get("filing") or []) or None
+        if cause.get("ready"):
+            what = "ready " + ", ".join(str(i) for i in cause["ready"])
     else:
         what = cause.get("member")
     return f"{FILLED_FOR}{cause['by']}" + (f" — {what}" if what else "")
@@ -659,6 +663,8 @@ class TickMixin:
         if self.mode == "home":
             await self._balance_marks(snapshot_at)
             await self._red_prs(snapshot_at)
+            await self._ready_pass()  # the director's ready fields, after the orders they read (§4.4, TD-1936)
+            await self._director_digest(snapshot_at)  # the director's daily digest, under `review: digest` (TD-1936)
             if self._queue_due(snapshot_at):  # at ten seconds, or sooner on what it reads (§4.4 *One owner*)
                 await self._queue_pass(snapshot_at)
             await self._rank_pass(snapshot_at)
@@ -4771,6 +4777,7 @@ class TickMixin:
             new.restarts = history
             new.fill_lapsed = s.fill_lapsed  # a lapsed fill ceiling outlives every replay (§6 rule 3, TD-1422)
             new.watch_seen = s.watch_seen  # the director's last watch outlives every replay (§6 rule 3, TD-1934)
+            new.last_digest = s.last_digest  # its last digest too, so one is written once a day (TD-1936)
             held = {e.ref: e for e in new.progress if e.source == "declared" and e.status == "claimed"}
             for e in carried:
                 e.at = entry["at"]  # a renewal of the lease (§4.8 *A claim is a lease*)
@@ -4995,11 +5002,30 @@ class TickMixin:
                     {"by": "prompt", "member": self._address(r), "prompt": p.tool_use_id or p.text} for p in stack
                 ]
         if not s.builtin:
+            # a PR turned ready in the merge line wakes it at once, after every prompt and question (§6 rule 3, §4.9b
+            # *Acting by delegation*, TD-1936)
+            ready = self._ready_cause(s, records, datetime.now(UTC))
+            if ready is not None:
+                causes.append(ready)
             # the director's own last cause: its watch, after every prompt and question (§4.9b, TD-1934)
             watch = self._watch_cause(s, records, datetime.now(UTC))
             if watch is not None:
                 causes.append(watch)
         return causes
+
+    def _ready_cause(self, s: Session, records: list[Session], now: datetime) -> dict[str, Any] | None:
+        """The director's wake on a ready PR (§6 rule 3 `watch`, §4.9b *Woken by the home*, TD-1936): while
+        `director.work` is on and `merge` is in `director.delegate`, `{by: watch, ready}` — `ready` every open PR
+        read ready, waiting on the person's merge, with every file in `director.merge_paths` (`ready_in_paths`).
+        `_seat_due` keeps a fill's entry while the PRs standing are among those it was made for, so a fill is once
+        per set of PRs: one more turned ready is a new cause. Never while the seat has used all but one of its fills
+        in the hour, as for the watch."""
+        if not settings_mod.merge_delegated(settings_mod.load()):
+            return None
+        if len(self._fills_in_window(s, records, now)) >= FILL_CEILING - 1:
+            return None
+        got = self.ready_in_paths()
+        return {"by": "watch", "ready": got} if got else None
 
     def _fills_in_window(self, s: Session, records: list[Session], now: datetime) -> list[dict[str, Any]]:
         """The fills `_fill` counts against `s`'s ceiling: its own and its fellows' (every seat sharing a controller
@@ -5113,8 +5139,9 @@ class TickMixin:
     async def _director_notes(self, now: datetime) -> None:
         """What closes the director's notes to the person (§4.9b *What closes them*, TD-1934), read each tick from
         the readings: a `watch` or `fyi` when every ref it names has closed, an `fyi` also seven days after it was
-        sent (one of gap keys alone by the days alone), a `recommend` with its question, and every `watch` once
-        `director.work` is off. A closed note leaves Read and the Inbox and keeps its thread."""
+        sent (one of gap keys alone by the days alone), a `recommend` with its question, every `watch` once
+        `director.work` is off, and an act record seven days after it was written (TD-1936). A closed note leaves Read
+        and the Inbox and keeps its thread."""
         work = settings_mod.director_works(settings_mod.load())
         graph = self._graph()
         directors = {a for a, r in graph.items() if _director(r)}
@@ -5138,6 +5165,10 @@ class TickMixin:
                     closing.append((e.id, "aged"))
                 elif director_work.refs_closed(refs, self._repos, sent):
                     closing.append((e.id, "refs_closed"))
+            elif e.shows == "act":
+                # an act record seven days after it was written; its Dismiss or Seen takes it sooner (TD-1936)
+                if e.at and now - _parse(e.at) >= timedelta(days=director_work.ACT_DAYS):
+                    closing.append((e.id, "aged"))
             elif e.shows == "recommend" and e.joins:
                 if e.joins.startswith("m-"):
                     q = next((x for x in self.person_inbox if x.id == e.joins), None)
@@ -5206,6 +5237,9 @@ class TickMixin:
             causes = self._team_causes(s, records) if trigger == "team" else self._prompt_causes(s, records)
 
             def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
+                if "ready" in a or "ready" in b:
+                    # a fill for ready PRs stands while those standing are among them (§6 rule 3, TD-1936)
+                    return a.get("by") == b.get("by") and set(b.get("ready") or ()) <= set(a.get("ready") or ())
                 return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing", "since"))
 
             kept = [e for e in s.seat_filled if isinstance(e, dict) and any(same(e, c) for c in causes)]
@@ -6090,6 +6124,77 @@ class TickMixin:
             except Exception:  # noqa: BLE001 — one repo's surprise is a log line; the next tick reads again
                 log.exception("reading the red PRs of %s failed", root)
 
+    READY_FIELDS = ("files", "files_n", "evidence", "read_head", "ready_key", "head_seen")
+    AGENT_READY = ("waits_merge", "reader_pass", "ready")
+
+    async def _ready_pass(self) -> None:
+        """The director's ready fields on each open PR's row (design §4.4 *The director's ready fields*, §4.9b *Acting
+        by delegation*, TD-1936): while `merge` is delegated, on a GitHub repo, `waits_merge` (its author's record
+        interactive, or a filing PR nobody holds), `reader_pass` (where the repo's `held:` names one of its files,
+        the newest answered read of it a `pass` asked since the reading first saw its head) and `ready` (precheck
+        green, evidence `SHIP` or `FIXED`, under `MANY_FILES` files, the reader's pass where held; read at the head
+        it stands at), beside the `files`, `evidence` and `read_head` the PR reading gives. Not delegated, or another
+        forge: every one of them taken off. A change is saved and pushed as a `repos` event."""
+        delegated = settings_mod.merge_delegated(settings_mod.load())
+        records = list(self._graph().values())
+        for root, r in list(self._repos.items()):
+            prs = r.get("prs") if isinstance(r.get("prs"), dict) else None
+            rows = (prs or {}).get("open")
+            if not isinstance(rows, list):
+                continue
+            on = delegated and reports.forge_of(str(r.get("remote") or ""))[0] == "github"
+            bound = r.get("merge_bound") if isinstance(r.get("merge_bound"), dict) else {}
+            po = r.get("pr_orders") or {}
+            reads = po.get("reads") or {}
+            out, changed = [], False
+            for p in rows:
+                if not isinstance(p, dict) or not isinstance(p.get("number"), int):
+                    out.append(p)
+                    continue
+                q = {k: v for k, v in p.items() if k not in self.AGENT_READY}
+                if not on:
+                    q = {k: v for k, v in q.items() if k not in self.READY_FIELDS}
+                else:
+                    n = p["number"]
+                    q["waits_merge"] = director_merge.waits_merge(n, str(p.get("branch") or ""), records, po)
+                    files = p.get("files") if isinstance(p.get("files"), list) else None
+                    held_files = held_mod.match(files or [], bound.get("held") or [])
+                    q["reader_pass"] = bool(held_files) and director_merge.reader_pass(
+                        reads.get(str(n)), p.get("head_seen")
+                    )
+                    many = int(p.get("files_n") or 0) >= director_merge.MANY_FILES
+                    green = str(p.get("precheck_seen") or "").upper().startswith("SUCCESS")
+                    passed = q["reader_pass"]
+                    q["ready"] = (
+                        p.get("read_head") == p.get("head")
+                        and not many
+                        and director_merge.ready(green, p.get("evidence"), files, bound.get("held") or [], passed)
+                    )
+                changed = changed or q != p
+                out.append(q)
+            if not changed or (cur := self._repos.get(root)) is None:
+                continue
+            self._repos[root] = {**cur, "prs": {**(cur.get("prs") or {}), "open": out}}
+            self.repos_store.save(self._repos)
+            await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
+
+    def ready_in_paths(self) -> list[str]:
+        """The PRs the director's `merge` may wake on (§6 rule 3, §4.9b, TD-1936): each open PR read `ready` and
+        waiting on the person's merge, every file it changes in `director.merge_paths` as read in its repo, not a
+        fork's — `<repo>#<n>`, in order."""
+        out: list[str] = []
+        for r in director_work.by_name(self._repos).values():
+            bound = r.get("merge_bound")
+            if not isinstance(bound, dict) or "error" in bound:
+                continue
+            b = director_merge.Bound.of(bound)
+            for p in ((r.get("prs") or {}).get("open") or []) if isinstance(r.get("prs"), dict) else []:
+                if not isinstance(p, dict) or not p.get("ready") or not p.get("waits_merge") or p.get("fork"):
+                    continue
+                if b.outside(p.get("files") or []) is None:
+                    out.append(f"{r.get('name')}#{p['number']}")
+        return sorted(set(out), key=lambda x: (x.rsplit("#", 1)[0], int(x.rsplit("#", 1)[1])))
+
     def _queue_due(self, now: datetime) -> bool:
         """Whether the tick derives the Queue's reading (§4.4 *One owner*, TD-2589): where the home holds none, ten
         seconds after the last reading that succeeded (`_queue_ok`, which one that raised clears, so it is tried at
@@ -6476,6 +6581,19 @@ class TickMixin:
         return {**prs, "open": out}
 
     @staticmethod
+    def _merge_bound(root: str) -> dict[str, Any] | None:
+        """The repo's merge-line bound as the reading keeps it (§4.9b *Acting by delegation*, §5, TD-1936): while
+        `merge` is delegated, `director.merge_paths` read against the repo's docs globs and `held:`
+        (`director_merge.bound`'s `as_dict`), or `{error}`; None while it is not."""
+        doc = settings_mod.load()
+        if not settings_mod.merge_delegated(doc):
+            return None
+        got = director_merge.bound(root, settings_mod.director(doc)["merge_paths"])
+        if isinstance(got, str):
+            return {"error": got}
+        return {**got.as_dict(), "held": sync_mod.held_globs(root) or []}
+
+    @staticmethod
     def _read_repo(
         root: str,
         old: dict[str, Any],
@@ -6517,7 +6635,11 @@ class TickMixin:
                 prs = by_remote[remote]
             else:
                 filing = workorders.filing_paths(root)  # the filing PRs' paths (§4.4, TD-1810)
-                fresh = reports.pr_reading(root, now, old=prs, held=held, remote=remote, emit=emit, filing=filing)
+                # the director's ready reads, while `merge` is delegated, on GitHub (§4.4, TD-1936)
+                ready = reports.forge_of(remote)[0] == "github" and settings_mod.merge_delegated(settings_mod.load())
+                fresh = reports.pr_reading(
+                    root, now, old=prs, held=held, remote=remote, emit=emit, filing=filing, ready=ready
+                )
                 prs = {**(prs or {}), "error": fresh["error"], "failed_at": stamp} if "error" in fresh else fresh
                 if remote:
                     by_remote[remote] = prs
@@ -6537,6 +6659,9 @@ class TickMixin:
             seams = seams_mod.with_adoption(seams, root, prs)  # *adoption PR #n open* (§5 *The seams*, TD-1010)
         TickMixin._settle_ledger(root, remote, led, seams, now, fresh=ledger and "error" not in led)
         bds, wos = TickMixin._read_boards(root, old, due, boards, stamp, fetched=fetched)
+        merge_bound = old.get("merge_bound")
+        if due:  # `director.merge_paths` read against this repo's own globs (§4.9b, §5, TD-1936)
+            merge_bound = TickMixin._merge_bound(root)
         reading = {
             "name": Path(root).name,
             "root": root,
@@ -6547,6 +6672,7 @@ class TickMixin:
             "work_orders": wos,
             "seams": seams,
             "synopses": synopses,  # where each design's synopsis is (TD-1536)
+            **({"merge_bound": merge_bound} if merge_bound else {}),
             # what closed, and by which PR (§4.4 *Repo facts*, TD-604): the history's and the PRs' join
             "completed": ledger_mod.completed(led.get("recent"), (prs or {}).get("recent")),
             "at": stamp if due else str(old.get("at") or stamp),

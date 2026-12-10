@@ -961,7 +961,13 @@ def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
 
 
 # -- director: the level the director seat answers at, and its groom pass (§5, §4.9b, TD-657, TD-662) ---------------
-DIRECTOR_KEYS = ("level", "groom", "work", "watch")
+DIRECTOR_KEYS = ("level", "groom", "work", "watch", "delegate", "merge_paths", "review", "digest_at")
+# §4.9b *Acting by delegation* (TD-1936): the delegations the person may give (`direct` is TD-1938's to act on)
+DELEGATIONS = ("merge", "direct")
+MERGE_PATHS_DOCS = "docs"  # `director.merge_paths`' default: each repo's docs globs less what steers behaviour
+REVIEWS = ("none", "digest", "each")  # §4.9b *How the person sees the acts*: the first is the default
+DIGEST_AT = "08:00"  # `director.digest_at`, a local time, read only under `review: digest`
+_CLOCK = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 LEVELS = ("conservative", "extrapolate", "liberal")  # §4.9b *A level the person sets*: the first is the default
 LEVEL_MEANS = {
     "conservative": "answers only what a preference or a written decision plainly covers",
@@ -981,7 +987,9 @@ def parse_level(v: Any) -> str:
 def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:
     """`director:` (design §5, §4.9b *A level the person sets*, *Grown and groomed*, TD-662): `level`, one of
     `LEVELS`, and `groom`, a duration (`7d`, `36h`, `90m`) or `off`; `work`, `on` or `off` (YAML's booleans read as
-    them), and `watch`, a duration (§4.9b *The director works for the person*, TD-1934)."""
+    them), and `watch`, a duration (§4.9b *The director works for the person*, TD-1934); `delegate`, a list of
+    `DELEGATIONS`, each once; `merge_paths`, `docs` or a non-empty list of globs; `review`, one of `REVIEWS`; and
+    `digest_at`, a local `HH:MM` (§4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936)."""
 
     def work(v: Any) -> str:
         if v is True or v == "on":
@@ -1002,18 +1010,50 @@ def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:
             raise ValueError(f"director.groom is a duration like 7d, 36h or 90m, or off, not {d!r}")
         return d.strip()
 
+    def delegate(v: Any) -> list[str]:
+        if not isinstance(v, list) or any(x not in DELEGATIONS for x in v):
+            raise ValueError(f"director.delegate is a list of {', '.join(DELEGATIONS)}, not {v!r}")
+        return list(dict.fromkeys(str(x) for x in v))
+
+    def merge_paths(v: Any) -> str | list[str]:
+        if v == MERGE_PATHS_DOCS:
+            return MERGE_PATHS_DOCS
+        if not isinstance(v, list) or not v or any(not isinstance(g, str) or not g.strip() for g in v):
+            raise ValueError(f"director.merge_paths is docs or a list of globs, not {v!r}")
+        return list(dict.fromkeys(g.strip() for g in v))
+
+    def review(v: Any) -> str:
+        if v not in REVIEWS:
+            raise ValueError(f"director.review is {', '.join(REVIEWS)}, not {v!r}")
+        return str(v)
+
+    def digest_at(v: Any) -> str:
+        if not isinstance(v, str) or not _CLOCK.fullmatch(v.strip()):
+            raise ValueError(f"director.digest_at is a local time like 08:00, not {v!r}")
+        return v.strip()
+
     return _each(
         _fields(value, DIRECTOR_KEYS, "director", drop),
-        {"level": parse_level, "groom": groom, "work": work, "watch": watch},
+        {
+            "level": parse_level,
+            "groom": groom,
+            "work": work,
+            "watch": watch,
+            "delegate": delegate,
+            "merge_paths": merge_paths,
+            "review": review,
+            "digest_at": digest_at,
+        },
         drop,
     )
 
 
 def director(doc: dict[str, Any]) -> dict[str, Any]:
-    """The director's settings as the Settings page and `ao prefs` read them: `{level, groom, work, watch, repos:
-    {<repo>: level}}` — the org's level (`conservative` when absent), `groom` (`7d` when absent), `work` (`off` when
-    absent, TD-1934), `watch` (`1h` when absent) and each repo's override, every field that is not valid read as
-    absent."""
+    """The director's settings as the Settings page and `ao prefs` read them: `{level, groom, work, watch, delegate,
+    merge_paths, review, digest_at, repos: {<repo>: level}}` — the org's level (`conservative` when absent), `groom`
+    (`7d` when absent), `work` (`off` when absent, TD-1934), `watch` (`1h` when absent), `delegate` (none when absent),
+    `merge_paths` (`docs`), `review` (`none`), `digest_at` (`08:00`; TD-1936) and each repo's override, every field
+    that is not valid read as absent."""
     try:
         got = parse_director(doc.get("director"), drop=True) if isinstance(doc.get("director"), dict) else {}
     except ValueError:
@@ -1024,6 +1064,10 @@ def director(doc: dict[str, Any]) -> dict[str, Any]:
         "groom": got.get("groom") or GROOM_EVERY,
         "work": got.get("work") or "off",
         "watch": got.get("watch") or WATCH_EVERY,
+        "delegate": list(got.get("delegate") or []),
+        "merge_paths": got.get("merge_paths") or MERGE_PATHS_DOCS,
+        "review": got.get("review") or REVIEWS[0],
+        "digest_at": got.get("digest_at") or DIGEST_AT,
         "repos": over,
     }
 
@@ -1032,6 +1076,13 @@ def director_works(doc: dict[str, Any]) -> bool:
     """`director.work` is on (§4.9b *On by the person's choice*, TD-1934): the director seat holds the `work` grant
     and is due by `watch`; off, the default, it answers only."""
     return director(doc)["work"] == "on"
+
+
+def merge_delegated(doc: dict[str, Any]) -> bool:
+    """The director may merge for the person (§4.9b *Acting by delegation*, TD-1936): `work` on and `merge` in
+    `director.delegate`."""
+    d = director(doc)
+    return d["work"] == "on" and "merge" in d["delegate"]
 
 
 def level(doc: dict[str, Any], repo: str | None) -> str:

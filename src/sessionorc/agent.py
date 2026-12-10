@@ -275,6 +275,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     tick_ready,  # noqa: F401
     write_model_file,  # noqa: F401
 )
+from sessionorc.agent_director import DirectorMixin
 from sessionorc.agent_doctor import DoctorMixin
 from sessionorc.agent_forget import ForgetMixin
 from sessionorc.agent_hook import HookMixin
@@ -686,6 +687,7 @@ class HostAgent(
     StageMixin,
     PaneEndMixin,
     ForgetMixin,
+    DirectorMixin,
 ):
     def __init__(
         self,

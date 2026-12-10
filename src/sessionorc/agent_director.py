@@ -1,0 +1,285 @@
+"""The director's `merge` delegation at the host agent (design §4.9b *Acting by delegation*, *How the person sees the
+acts*, §4.7 `ao pr show` and `ao pr merge`, TD-1936): `pr_show`, a plain read of one pull request from the forge with
+its ready fields; `pr_merge`, the director seat's merge of one in the person's merge line, run by the host agent in a
+tree of its own, which writes the act record; and the daily digest of the acts under `director.review: digest`. A mixin
+`HostAgent` inherits.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import secrets
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from sessionorc import cadence, director_merge, director_work, reports
+from sessionorc import held as held_mod
+from sessionorc import settings as settings_mod
+from sessionorc import sync as sync_mod
+from sessionorc.agent_common import RpcError, log
+from sessionorc.models import PERSON, MailEntry, Session, has_work, now_iso
+
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
+READY_FIELDS = ("waits_merge", "evidence", "reader_pass", "ready", "read_head")
+
+
+def _parse(stamp: str) -> datetime:
+    t = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def digest_due(now: datetime, at: str, last: str | None) -> bool:
+    """The digest is due (§4.9b *How the person sees the acts*): it is at or after today's `at` (a local `HH:MM`) on
+    this host's calendar, and the last digest was written before today's `at`."""
+    local = now.astimezone()
+    hh, mm = (int(x) for x in at.split(":"))
+    due = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if local < due:
+        return False
+    return last is None or _parse(last) < due.astimezone(UTC)
+
+
+def digest_text(acts: list[MailEntry]) -> str:
+    """The digest's words (§4.9b): *The director acted for you n times*, then each act's first line by its PR."""
+    n = len(acts)
+    head = f"The director acted for you {'once' if n == 1 else f'{n} times'}"
+    lines = [f"- {(a.abouts or [a.about or ''])[0]}: {(a.text or '').splitlines()[0]}" for a in acts]
+    return head + "\n\n" + "\n".join(lines)
+
+
+class DirectorMixin:
+    """`pr_show`, `pr_merge` and the digest. The host agent's records, readings and mailboxes are its own."""
+
+    # -- the reading's repo for a `<repo>#<n>` --------------------------------------------------------------------
+
+    def _pr_repo(self, ref: str) -> tuple[dict[str, Any], int]:
+        """The registered repo and PR number `ref` (`<repo>#<n>`) names: refused *unknown repo* where no registered
+        repo has that name (§4.7)."""
+        p = director_work.parse(ref)
+        if p is None or p.kind != "pr":
+            raise RpcError(f"{ref!r} is no PR: name it <repo>#<n> (design §4.7)")
+        r = director_work.by_name(self._repos).get(str(p.repo))  # type: ignore[attr-defined]
+        if r is None:
+            raise RpcError(f"{director_merge.UNKNOWN_REPO}: {p.repo} is not a registered repo (design §4.7)")
+        return r, int(p.key)
+
+    @staticmethod
+    def _gh_repo(r: dict[str, Any]) -> str:
+        """`gh -R`'s name for a registered repo, refused *not a GitHub repo* on any other forge (§4.7)."""
+        remote = str(r.get("remote") or "")
+        if reports.forge_of(remote)[0] != "github" or not (got := director_merge.slug(remote)):
+            raise RpcError(f"{director_merge.NOT_GITHUB}: {r.get('name')} (design §4.7)")
+        return got
+
+    def _open_row(self, r: dict[str, Any], n: int) -> dict[str, Any] | None:
+        prs = r.get("prs") if isinstance(r.get("prs"), dict) else {}
+        return next((p for p in prs.get("open") or [] if isinstance(p, dict) and p.get("number") == n), None)
+
+    # -- ao pr show -------------------------------------------------------------------------------------------------
+
+    async def rpc_pr_show(self, pr: str, caller: Any = None) -> dict[str, Any]:
+        """`ao pr show <repo>#<n>` (design §4.7, §4.9b *Acting by delegation*, TD-1936): a plain read for any session,
+        under no grant, of the PR from the forge now (`gh -R`, no checkout needed) — its state, title, body, head (the
+        full sha), files and diff (cut at 200 KB, `truncated`) — with its open row's `waits_merge`, `evidence`,
+        `reader_pass` and `ready` and the `read_head` they were read at, all None where the PR is not open or `merge`
+        is not delegated, and `ready` None where `read_head` is not the live head. Refused *unknown repo* and *not a
+        GitHub repo*. The home's."""
+        r, n = self._pr_repo(str(pr))
+        repo = self._gh_repo(r)
+        got = await asyncio.to_thread(director_merge.read_pr, repo, n)
+        if isinstance(got, str):
+            raise RpcError(f"{r.get('name')}#{n} could not be read from the forge: {got}")
+        row = self._open_row(r, n) if got["state"] == "open" else None
+        on = settings_mod.merge_delegated(settings_mod.load()) and row is not None and "ready" in row
+        fields = {k: (row.get(k) if on and row is not None else None) for k in READY_FIELDS}
+        if fields["ready"] is not None and fields["read_head"] != got["head"]:
+            fields["ready"] = None
+        return {
+            "repo": str(r.get("name")),
+            "pr": n,
+            "url": got["url"],
+            "state": got["state"],
+            "title": got["title"],
+            "body": got["body"],
+            "head": got["head"],
+            "base": got["base"],
+            "fork": got["fork"],
+            "files": got["files"],
+            "diff": got["diff"],
+            "truncated": got["truncated"],
+            **fields,
+        }
+
+    # -- ao pr merge ------------------------------------------------------------------------------------------------
+
+    async def rpc_pr_merge(
+        self, pr: str, head: str = "", why: str = "", for_: str = "", caller: Any = None
+    ) -> dict[str, Any]:
+        """`ao pr merge <repo>#<n> --head <sha> --for person --why "<line>"` (design §4.7, §4.9b *Acting by
+        delegation*, TD-1936): the director seat's alone, under `merge`. The host agent reads the PR from the forge
+        now, *head moved* first against `head` and the rest at that head, never from the reading, and refuses, naming
+        why: *not the director*, *director.work is off*, *merge not delegated*, *not a GitHub repo*, *no checkout on
+        this host*, *no agent-cadence pin*, *head moved: <sha>*, *a fork's PR*, *the director's own PR*, *not waiting
+        on your merge*, *held by <session>*, *not ready*, *outside merge paths: <file>*, *gate: FAIL <row>*. Then, one
+        merge at a time in the repo, in its own detached tree under `merges/<repo>/` moved to the PR's base, cadence
+        step 5: the gate, the squash message signed by the seat's name and the merge at `head`. On success the act
+        record, a `note --shows act` from the seat to the person (§4.9b *How the person sees the acts*)."""
+        me = self._graph().get(str(caller)) if caller is not None else None  # type: ignore[attr-defined]
+        if me is None or not director_work.director_seat(me):
+            raise RpcError(director_merge.NOT_DIRECTOR)
+        doc = settings_mod.load()
+        if not settings_mod.director_works(doc) or not has_work(me.capabilities):
+            raise RpcError(director_work.WORK_OFF)
+        if "merge" not in settings_mod.director(doc)["delegate"]:
+            raise RpcError(director_merge.NOT_DELEGATED)
+        if for_ != PERSON:
+            raise RpcError("ao pr merge acts --for person (design §4.7)")
+        why = " ".join(str(why or "").split())
+        if not why:
+            raise RpcError("ao pr merge needs --why: the class and why it is in your merge line (design §4.7)")
+        head = str(head or "").strip().lower()
+        if not FULL_SHA.fullmatch(head):
+            raise RpcError("--head is the full sha of the head you judged in ao pr show (design §4.7)")
+        r, n = self._pr_repo(str(pr))
+        repo = self._gh_repo(r)
+        root = str(r.get("root") or "")
+        if not root or not Path(root).is_dir():
+            raise RpcError(f"{director_merge.NO_CHECKOUT}: {r.get('name')} (design §4.9b)")
+        if not cadence.pinned(root):
+            raise RpcError(f"{director_merge.NO_PIN}: {r.get('name')} (design §4.9b)")
+        got = await asyncio.to_thread(director_merge.read_pr, repo, n)
+        if isinstance(got, str):
+            raise RpcError(f"{r.get('name')}#{n} could not be read from the forge: {got}")
+        if got["state"] != "open":
+            raise RpcError(f"{director_merge.NOT_WAITING}: it is {got['state']}")
+        if got["head"] != head:
+            raise RpcError(director_merge.HEAD_MOVED.format(head=got["head"]))
+        if got["fork"]:
+            raise RpcError(director_merge.FORK)
+        refused = self._merge_refusal(me, r, n, got)
+        if refused:
+            raise RpcError(refused)
+        locks: dict[str, asyncio.Lock] = self.__dict__.setdefault("_merge_locks", {})
+        lock = locks.setdefault(str(r.get("name")), asyncio.Lock())
+        async with lock:  # one merge at a time in a repo's tree, a second waiting for the first (§4.9b)
+            where = await asyncio.to_thread(director_merge.tree, root, str(r.get("name")), got["base"] or "main")
+            if isinstance(where, str):
+                raise RpcError(f"the merge tree could not be made: {where}")
+            name = str(me.name or me.id)
+            failed, _ = await asyncio.to_thread(director_merge.gate_and_merge, where, n, head, name)
+        if failed:
+            raise RpcError(failed)
+        ref = f"{r.get('name')}#{n}"
+        mid = self._act_record(me, ref, why, got["title"])
+        log.info("%s: the director merged %s at %s for the person (%s)", me.id, ref, head[:12], why)
+        self._repos_fresh = True  # the next tick reads the PRs again: this one has closed
+        return {"merged": True, "pr": ref, "head": head, "act": mid, "url": got["url"]}
+
+    def _merge_refusal(self, me: Session, r: dict[str, Any], n: int, got: dict[str, Any]) -> str | None:
+        """What refuses the merge once the live read stands at `--head` (§4.9b): the director's own PR, a PR not
+        waiting on the person's merge, one another live session holds, one not ready at that head, one with a file
+        outside the merge paths. None: none does."""
+        records = list(self._graph().values())  # type: ignore[attr-defined]
+        authors = director_merge.authors(n, got["branch"], records)
+        author = authors[0] if authors else None
+        if author is not None and director_work.director_seat(author):
+            return director_merge.OWN_PR
+        po = r.get("pr_orders") or {}
+        if not director_merge.waits_merge(n, got["branch"], records, po):
+            return director_merge.NOT_WAITING
+        who = director_merge.holders(n, got["branch"], got["files"], records, author)
+        if who:
+            return director_merge.HELD_BY.format(who=", ".join(who))
+        held = sync_mod.held_globs(str(r.get("root")))
+        if held is None:
+            return f"{director_merge.NOT_READY}: the repo's .shiftlead.yml held: could not be read"
+        row = self._open_row(r, n) or {}
+        seen = row.get("head_seen") if row.get("head") == got["head"] else None
+        held_files = held_mod.match(got["files"], held)
+        reader = (
+            bool(held_files) and bool(seen) and director_merge.reader_pass((po.get("reads") or {}).get(str(n)), seen)
+        )
+        word = director_merge.evidence(got["comments"])
+        green = director_merge.precheck_green(got["rollup"])
+        if not director_merge.ready(green, word, got["files"], held, reader):
+            said = []
+            if not green:
+                said.append(f"precheck {director_merge.precheck_word(got['rollup']) or 'none'}")
+            if word not in director_merge.PASSED:
+                said.append(f"review {word or 'none'}")
+            if len(got["files"]) >= director_merge.MANY_FILES:
+                said.append(f"{len(got['files'])} files")
+            if held_files and not reader:
+                said.append(f"no reader's pass on {held_files[0]}")
+            return f"{director_merge.NOT_READY}: {', '.join(said) or 'not ready at its head'}"
+        bound = director_merge.bound(str(r.get("root")), settings_mod.director(settings_mod.load())["merge_paths"])
+        if isinstance(bound, str):
+            return f"the merge paths could not be read: {bound}"
+        if (out := bound.outside(got["files"])) is not None:
+            return director_merge.OUTSIDE.format(file=out)
+        return None
+
+    # -- the act record and the digest ------------------------------------------------------------------------------
+
+    def _director_note(self, me: Session, text: str, shows: str, about: str | None, **extra: Any) -> MailEntry:
+        """A note the host agent writes from the director seat to the person (§4.9b *How the person sees the acts*):
+        in the person inbox and the seat's outbox, outside §4.10's per-sender depths and unchecked."""
+        mid = "m-" + secrets.token_hex(6)
+        entry = MailEntry(
+            id=mid,
+            from_=self._address(me),  # type: ignore[attr-defined]
+            to=[PERSON],
+            at=now_iso(),
+            kind="note",
+            text=text,
+            about=about,
+            abouts=[about] if about else [],
+            shows=shows,
+            team=me.team,
+            **extra,
+        )
+        mine = self._copy(entry)  # type: ignore[attr-defined]
+        mine.abouts, mine.acts = list(entry.abouts), list(entry.acts)
+        self.person_inbox.append(mine)  # type: ignore[attr-defined]
+        self.person_store.save(self.person_inbox)  # type: ignore[attr-defined]
+        me.outbox.append(entry)
+        self._save(me)  # type: ignore[attr-defined]
+        return entry
+
+    def _act_record(self, me: Session, ref: str, why: str, title: str) -> str:
+        """The act record of a merge (§4.9b *How the person sees the acts*): a `note --shows act` from the seat to the
+        person, `--about` the PR, its text the act and the director's `--why`. Its id."""
+        text = f"merged for you: {why}\n\n{ref} {title}".rstrip()
+        return self._director_note(me, text, "act", ref).id
+
+    async def _director_digest(self, now: datetime) -> None:
+        """The director's daily digest (§4.9b *How the person sees the acts*, TD-1936): under `director.review:
+        digest`, at the first tick at or after `director.digest_at` each day, while an open act record no digest has
+        listed stands, one `note --shows digest` from the director seat to the person with no `--about`, listing each
+        such act (`acts`), each marked `listed`; the seat keeps `last_digest.at`. Written whether `director.work` is
+        on or not, so the one due at its turn-off is still written."""
+        d = settings_mod.director(settings_mod.load())
+        if d["review"] != "digest":
+            return
+        me = next((r for r in self._graph().values() if director_work.director_seat(r)), None)  # type: ignore[attr-defined]
+        if me is None:
+            return
+        last = (me.last_digest or {}).get("at") if isinstance(me.last_digest, dict) else None
+        if not digest_due(now, str(d["digest_at"]), last):
+            return
+        mine = self._address(me)  # type: ignore[attr-defined]
+        acts = [
+            e
+            for e in self.person_inbox  # type: ignore[attr-defined]
+            if e.shows == "act" and e.from_ == mine and not e.closed_reason and not e.listed
+        ]
+        if not acts:
+            return
+        entry = self._director_note(me, digest_text(acts), "digest", None, acts=[a.id for a in acts])
+        for a in acts:
+            self._mark(a.id, listed=entry.id)  # type: ignore[attr-defined]
+        me.last_digest = {"at": now_iso()}
+        self._save(me)  # type: ignore[attr-defined]
+        log.info("%s: the director's digest %s lists %d act(s)", me.id, entry.id, len(acts))

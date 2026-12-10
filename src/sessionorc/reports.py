@@ -905,6 +905,45 @@ def _held_flags(
             p["filing"], p["filing_head"] = filing(files, filing_paths or []), p["head"]
 
 
+def _ready_flags(
+    directory: Path | str, prs: list[dict[str, Any]], olds: dict[Any, dict[str, Any]], timeout: float
+) -> None:
+    """Sets the director's ready reads on the open PRs (design §4.4 *The director's ready fields*, §4.9b *Acting by
+    delegation*, TD-1936), while `merge` is delegated: `files` (every file it changes, the first
+    `director_merge.MANY_FILES` kept, `files_n` the count), `evidence` (the verdict word of its newest
+    `cadence-review:` comment, its comments paged whole) and `read_head`, the head they were read at, read from the
+    forge for each open PR whose head or precheck changed since the last read (`ready_key`) and carried as they were
+    for one whose did not. At most `held.HELD_READS` reads a pass, oldest first; a read that failed keeps the last
+    word, and a PR never read carries none."""
+    from sessionorc import director_merge
+
+    todo = []
+    for p in prs:
+        was = olds.get(p["number"]) or {}
+        key = [p["head"], p.get("checks"), p.get("precheck_seen")]
+        if "read_head" in was:
+            for k in ("files", "files_n", "evidence", "read_head", "ready_key"):
+                if k in was:
+                    p[k] = was[k]
+        if p["head"] and p.get("ready_key") != key:
+            todo.append((p, key))
+    todo.sort(key=lambda t: t[0]["created"] or "")
+    for p, key in todo[: held.HELD_READS]:
+        files = director_merge.pr_files(p["number"], cwd=str(directory), timeout=timeout)
+        if isinstance(files, str):
+            continue
+        bodies = director_merge.comment_bodies(p["number"], cwd=str(directory), timeout=timeout)
+        if isinstance(bodies, str):
+            continue
+        p["files"], p["files_n"] = files[: director_merge.MANY_FILES], len(files)
+        p["evidence"] = director_merge.evidence(bodies)
+        p["read_head"], p["ready_key"] = p["head"], key
+    for p in prs:  # when the reading first saw this head: a reader's pass from before it is no pass at it
+        was = olds.get(p["number"]) or {}
+        kept = was.get("head_seen") if was.get("head") == p["head"] else None
+        p["head_seen"] = kept or datetime.now(UTC).isoformat()
+
+
 def _gh_counts(directory: Path | str, now: datetime, timeout: float) -> dict[str, dict[str, int]] | str:
     """Each window's PRs *opened* (`created` in it) and *closed* (`closed` in it, a merge being one)
     as GitHub counts them — `issueCount` of one search per window and word, six in one GraphQL
@@ -1146,6 +1185,7 @@ def pr_reading(
     remote: str = "",
     emit: Callable[[str, str, str, datetime], None] | None = None,
     filing: list[str] | None = None,
+    ready: bool = False,
 ) -> dict[str, Any]:
     """The repo's pull requests as the Repo facet counts them (design §4.4 *Repo facts*, TD-176): three
     `gh` reads — the open PRs, every PR updated in the longest window, and the windows' counts — kept as `open` (oldest
@@ -1174,7 +1214,8 @@ def pr_reading(
     the reading is `_gitlab_reading`'s, on another forge an error (`forge_of`, TD-940). `emit` is the witness
     log's `precheck-fail` writer (§4.4 *The kinds*, TD-1386): an open PR whose `cadence/precheck` changed
     since `old` (a new head, another state or `startedAt`) has its head's statuses read and each red one
-    handed to it; a GitHub repo's alone."""
+    handed to it; a GitHub repo's alone. `ready`, while the director's `merge` is delegated, reads each open PR's files
+    and review evidence (`_ready_flags`, §4.4 *The director's ready fields*, TD-1936); a GitHub repo's alone."""
     if not Path(directory).is_dir():
         return {"error": f"{directory} is not a directory here"}
     forge, where = forge_of(remote)  # the origin the caller read; none given reads as GitHub
@@ -1228,6 +1269,8 @@ def pr_reading(
         elif kind := sweep_of(p["branch"]):
             p["sweep"], p["sweep_since"] = kind, was.get("sweep_since") or now.isoformat()
     _held_flags(directory, open_, olds, held, timeout, filing)
+    if ready:
+        _ready_flags(directory, open_, olds, timeout)
     day = since.date().isoformat()
     prs = _gh_prs(directory, ["--state", "all", "--search", f"updated:>={day}", "--limit", str(limit)], timeout)
     if isinstance(prs, str):

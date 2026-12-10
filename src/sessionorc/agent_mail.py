@@ -227,15 +227,16 @@ def person_fyi_kept(e: MailEntry) -> bool:
     that retention counts from a time of its own (`kept_since`) — a closed question keeps its 12 hours and is
     deleted, never archived. A note the page draws under an open question is kept too: a director's `recommend`
     (`shows`, TD-1934) until its question closes and closes it; a director's `watch` until it closes (§4.9b *What
-    closes them*), since its Read, its `done`, the one-open-copy check and the outbox copy look for it here; the act
-    record awaiting **Seen** and its digest once TD-1936 builds their marks. A director's `fyi` is not kept."""
+    closes them*), since its Read, its `done`, the one-open-copy check and the outbox copy look for it here; and the
+    director's act record, awaiting its Dismiss or **Seen** or its seven days, and its digest, awaiting **Dismiss
+    all** (TD-1936). A director's `fyi` is not kept."""
     o = e.outcome or {}
     return (
         e.open
         or e.owes_for(session_inbox=False)
         or (o.get("state") == "blocked" and not o.get("replied"))
         or kept_since(e, inbox=True) is not None
-        or (e.shows in ("recommend", "watch") and not e.closed_reason)
+        or (e.shows in ("recommend", "watch", "act", "digest") and not e.closed_reason)
     )
 
 

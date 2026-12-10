@@ -20,6 +20,17 @@ def home() -> Path:
     return Path(os.environ.get("SHIFTLEAD_HOME", str(DEFAULT_HOME))).expanduser()
 
 
+def merges_dir() -> Path:
+    """The host agent's own trees for the director's merges (design §4.9b *Acting by delegation*, TD-1936): the
+    home's data directory's `merges/`, `~/.local/share/shiftlead/merges` (`$XDG_DATA_HOME` where set); under a
+    `SHIFTLEAD_HOME` of its own (a scratch home, the suite) its `merges/`, so a scratch home never shares the live
+    one's trees."""
+    if os.environ.get("SHIFTLEAD_HOME"):
+        return home() / "merges"
+    data = os.environ.get("XDG_DATA_HOME") or "~/.local/share"
+    return Path(data).expanduser() / "shiftlead" / "merges"
+
+
 def sessions_dir() -> Path:
     return home() / "sessions"
 

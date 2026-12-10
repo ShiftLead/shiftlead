@@ -67,6 +67,7 @@ READS = frozenset(
         "usage",
         "repos",
         "pr_wait",
+        "pr_show",
         "doing_log",
         "queue",
         "stage_show",
