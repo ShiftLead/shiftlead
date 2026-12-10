@@ -813,3 +813,46 @@ def test_the_answered_row_names_the_level_and_opens_a_preferences_file():
     e["pref_file"] = ""
     got = tpl.render(e=e, origin="", fold_open=False)
     assert "· at" not in got and "Open file" not in got
+
+
+@pytest.mark.unit
+def test_the_inbox_read_gives_a_directors_preferences_answer_its_file_and_no_one_elses(tmp_path, monkeypatch):
+    """§4.5a *Inbox row: answered for you* (TD-2700): the home's Inbox read, not a hand-set field, gives an answer
+    by the director (it carries `level`) that cites *preferences (person)* that file as `pref_file`, and the row
+    drawn from that read offers **Open file** on it; a sourced answer citing the same file with no `level` — any
+    other session's — gets none, and draws no button."""
+    from shiftlead.ui.app import Readings, templates
+
+    mine = tmp_path / "layer" / "shiftlead" / "preferences.md"
+    monkeypatch.setattr(prefs, "own", lambda roots=None: (mine, ""))
+
+    def entry(mid: str, **answered) -> dict:
+        return {
+            "id": mid,
+            "kind": "note",
+            "from": "ao-director",
+            "to": ["person"],
+            "at": "2026-12-09T09:00:00Z",
+            "text": "squash it",
+            "answered": {
+                "question": "squash?",
+                "asker": "ao-w1",
+                "answerer": "ao-director",
+                "source": "preferences (person) § Style",
+                **answered,
+            },
+        }
+
+    async def call(method, **params):
+        if method == "inbox":
+            return {"entries": [entry("m-1", level="extrapolate"), entry("m-2")], "trail": [], "handed": []}
+        return []
+
+    fleet = [{"id": "ao-w1", "name": "w1"}, {"id": "ao-director", "name": "director"}]
+    by = {e["id"]: e for e in asyncio.run(Readings(call).person_inbox(fleet, choices=[]))["entries"]}
+    assert by["m-1"]["pref_file"] == str(mine)
+    assert not by["m-2"].get("pref_file")
+    tpl = templates.get_template("inbox_rows.html")
+    drawn = tpl.render(rows=[by["m-1"]], section="answered")
+    assert "Open file" in drawn and f"open {mine} in " in drawn
+    assert "Open file" not in tpl.render(rows=[by["m-2"]], section="answered")
