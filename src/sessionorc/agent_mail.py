@@ -2608,12 +2608,15 @@ class MailMixin:
         Two counts from 2026-10-04 (TD-324), each with its depth and per-sender depth: a question
         (an `ask`, a `steer`, a pass-up) is counted against the **open questions**, so
         one worker cannot fill the Inbox with asks that never lapse; anything else against the
-        **FYIs**, every other entry still there, so a seat's notes never stop its next question."""
+        **FYIs**, every other entry still there that a session's send put there, so a seat's notes never stop its
+        next question. A `system` FYI — `_system_note`'s notes, the *answered for you* notes — is outside both FYI
+        counts, so no note of the home's can cause a session's note to be refused (§4.10 *The person inbox sheds its
+        own*, rule 1, TD-2638); the Inbox's FYI number still counts it."""
         if question:
             counted = [e for e in self.person_inbox if e.open]
             depth, per, what = mail.PERSON_INBOX_DEPTH, mail.PERSON_SENDER_DEPTH, "open questions"
         else:
-            counted = [e for e in self.person_inbox if not e.open]
+            counted = [e for e in self.person_inbox if not e.open and e.from_ != SYSTEM]
             depth, per, what = mail.PERSON_FYI_DEPTH, mail.PERSON_FYI_SENDER_DEPTH, "FYIs"
         full = None
         if depth is not None and len(counted) >= depth:
