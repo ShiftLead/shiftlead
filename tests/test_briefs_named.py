@@ -1,11 +1,14 @@
 """TD-2531 (design §4.9d *Where a switched team's repo rules are named*, *What this repo names*): every live file under
 `docs/briefs/` is given to a session — named by `.shiftlead.yml`'s `roles:` — or read because a named brief says to
-read it, or it is archived; and each file `roles:` names exists."""
+read it, or it is archived; and each file `roles:` names exists. TD-2532: the tech lead's primer is named too, by
+`roles.techlead.primer`, and the loader reads it as named (design §4.9d *The tech lead's primer*)."""
 
 import pathlib
 
 import pytest
 import yaml
+
+from shiftlead import repoconfig
 
 ROOT = pathlib.Path(__file__).parents[1]
 BRIEFS = ROOT / "docs" / "briefs"
@@ -19,6 +22,12 @@ def _named() -> dict[str, str]:
     """Each role's `brief:` in `.shiftlead.yml`, by role."""
     roles = (yaml.safe_load((ROOT / ".shiftlead.yml").read_text(encoding="utf-8")) or {}).get("roles") or {}
     return {r: v["brief"] for r, v in roles.items() if isinstance(v, dict) and isinstance(v.get("brief"), str)}
+
+
+def _primer() -> str | None:
+    """`roles.techlead.primer` in `.shiftlead.yml`, as written."""
+    roles = (yaml.safe_load((ROOT / ".shiftlead.yml").read_text(encoding="utf-8")) or {}).get("roles") or {}
+    return (roles.get("techlead") or {}).get("primer")
 
 
 def _first_reads(brief: str) -> set[str]:
@@ -44,13 +53,24 @@ def test_each_role_this_repo_runs_names_its_file_and_each_named_file_exists():
 
 @pytest.mark.unit
 def test_every_live_brief_is_named_or_read_because_a_named_one_says_so():
-    named = {pathlib.Path(rel).name for rel in _named().values()}
+    named = {pathlib.Path(rel).name for rel in [*_named().values(), _primer()] if rel}
     sent = {name for n in named for name in _first_reads(n)}
     live = {p.name for p in BRIEFS.glob("*.md")} - {"README.md"}
     loose = live - named - sent - NOT_YET_GONE
     assert not loose, f"given to no session, read by none, not archived: {sorted(loose)}"
-    # the primer, read because the designer's brief names it among its first reads (until TD-2532)
+    # the primer, given to the tech lead by `roles.techlead.primer`, and a designer's first read besides
+    assert "techlead-context.md" in named
     assert "techlead-context.md" in _first_reads("designer-ao-1.md")
+
+
+@pytest.mark.unit
+def test_the_tech_leads_primer_is_named_and_the_loader_reads_it_as_named():
+    # TD-2532: `.shiftlead.yml` names the primer, and the loader gives the tech lead's `{context}` that path
+    assert _primer() == "docs/briefs/techlead-context.md"
+    role = repoconfig.resolve_role(repoconfig.load(ROOT), "techlead")
+    assert role.primer == "docs/briefs/techlead-context.md"
+    assert role.primer_path() == "docs/briefs/techlead-context.md"
+    assert not role.primer_missing()
 
 
 @pytest.mark.unit

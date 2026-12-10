@@ -61,3 +61,5 @@ roles:
     context: {bound: 200k}
   reviewer: {brief: docs/briefs/reviewer.md}
   auditor: {brief: docs/briefs/auditor.md}
+  # the built-in tech lead's primer, its template's {context} (design §4.9d *The tech lead's primer*, TD-2532)
+  techlead: {primer: docs/briefs/techlead-context.md}
