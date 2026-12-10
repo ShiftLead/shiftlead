@@ -250,7 +250,7 @@ def board(
         if col is None:
             fold.append((r, words))
             continue
-        if e.get("held"):  # a member's claim (§4.4 *TDs in motion*): first, with its holder and doing line
+        if e.get("held"):  # a member's claim (§4.5a *team card: TDs in motion*): first, with its holder and doing line
             holders = [h.strip() for h in str(e["held"]).split(",") if h.strip()]
             col["claimed"].append(
                 {**r, "holders": holders, "doing": next((doing[h] for h in holders if h in doing), "")}
