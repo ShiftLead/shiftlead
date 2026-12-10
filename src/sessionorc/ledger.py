@@ -25,7 +25,7 @@ import re
 import subprocess
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -630,6 +630,7 @@ def entries(
     *,
     rank_text: str | None = None,
     repo: str = "",
+    today: date | None = None,
 ) -> list[dict[str, Any]]:
     """Every entry of one version of the file, in file order: `id`, `title`, the header fields
     `priority`, `owner`, `kind` as their first word ('' when absent), `type` (`debt` unwritten or
@@ -657,7 +658,8 @@ def entries(
     (`lb.rank_path`; None, no lines) and `repo` the implicit key's last part, so each entry carries its
     `key` — its rank line's, else its implicit key — `lined` (it has a line), its card's `card_key`, and
     `order`, its place in ledgerboard's pick order (the rank: cards by key, then dependency within a
-    card); the list itself stays in file order."""
+    card); the list itself stays in file order. `today` is the UTC day an `until` gate is read against for
+    `pickable` (None, the clock's now; a caller holding its own clock passes its day, TD-2752)."""
     t = strip_comments(text)
     teams = declared_teams(text)
     heads = list(lb.HEADING_RE.finditer(t))
@@ -666,7 +668,7 @@ def entries(
     held: set[str] = set()
     ranked: dict[str, dict[str, Any]] = {}
     for n, r in enumerate(
-        lb.pickable(t, archive or "", resolve, rank_text=rank_text, repo=repo, today=datetime.now(UTC).date())[
+        lb.pickable(t, archive or "", resolve, rank_text=rank_text, repo=repo, today=today or datetime.now(UTC).date())[
             "entries"
         ]
     ):
