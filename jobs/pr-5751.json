@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5751",
+ "holder": null,
  "branch": "lift/TD-2884/live",
  "pr": 5751,
- "entered_at": "2026-12-10T06:13:35Z",
+ "entered_at": "2026-12-10T06:16:06Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "43c7c93307be3a746b6f140f2b86b36ec5f11a69",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "43c7c93307be3a746b6f140f2b86b36ec5f11a69",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "43c7c93307be3a746b6f140f2b86b36ec5f11a69",
    "at": "2026-12-10T06:13:35Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at head 43c7c93. The diff is the lift alone: TD-2884's 'Blocked by: event (live)' line removed and one 'gate lifted' Log line added, the Event (live) section left in the file, same shape as merged lift #5233; no held path, no behaviour or design change. Check re-run against promote/live as it stands (design 4.9b), not the evidence's sha: origin's tag refs/tags/promote/live is 95303a5b7, no branch shadows it, docs/ledger/TD-2884.md there contains '**Event (live):**', and TD-2588's build 95d205417 (#5323) is an ancestor of it; it also passes at the evidence's 48ea745. No findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-5751",
+   "to": "merge",
+   "head": "43c7c93307be3a746b6f140f2b86b36ec5f11a69",
+   "at": "2026-12-10T06:16:06Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "43c7c93307be3a746b6f140f2b86b36ec5f11a69",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
