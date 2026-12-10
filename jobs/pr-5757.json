@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5757",
+ "holder": null,
  "branch": "lift/TD-3080/live",
  "pr": 5757,
- "entered_at": "2026-12-10T07:33:23Z",
+ "entered_at": "2026-12-10T07:35:03Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "effd620cce7b0db62412ebd45bdf53df38a74d43",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "effd620cce7b0db62412ebd45bdf53df38a74d43",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "effd620cce7b0db62412ebd45bdf53df38a74d43",
    "at": "2026-12-10T07:33:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at effd620c: the diff is the one lift on docs/ledger/TD-3080.md (Blocked by removed, Event section kept, one gate-lifted Log line). Re-ran the check: tag promote/live (95303a5b) holds the file with the Event (live) line, and both it and the evidence commit 48ea745e contain the build 8d5e21be (#5682). No held path, no behaviour or design change.",
+   "by": "ao-shiftlead-protected-read-job-pr-5757",
+   "to": "merge",
+   "head": "effd620cce7b0db62412ebd45bdf53df38a74d43",
+   "at": "2026-12-10T07:35:03Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "effd620cce7b0db62412ebd45bdf53df38a74d43",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
