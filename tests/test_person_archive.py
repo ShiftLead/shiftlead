@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from sessionorc import mail, paths, store
+from sessionorc import agent_mail, mail, paths, store
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import PERSON, SYSTEM, MailEntry
 
@@ -68,19 +68,26 @@ async def test_open_owed_and_blocked_entries_stay_at_any_age(agent):
     assert agent.person_archive.read(90, now) == []
 
 
-async def test_an_open_recommend_never_ages_into_the_archive(agent, monkeypatch):
-    # a director's `recommend` sits under a question still open (§4.10 rule 3, TD-1934): the age passes it over
-    # until its question closes it; an unread director `fyi` a month old is aged as any FYI
+async def test_an_open_recommend_and_an_open_wait_never_age_into_the_archive(agent, monkeypatch):
+    # a director's `recommend` sits under a question still open, and its `watch` waits on refs still open (§4.10
+    # rule 3, §4.9b *What closes them*, TD-1934): the age passes each over until it closes. A person's read sets no
+    # `read_at`, so neither carries one and nothing but its `shows` keeps it. A closed wait, and an unread director
+    # `fyi` a month old, are aged as any FYI.
     monkeypatch.setattr(mail, "MAIL_RETENTION", None)
     now = datetime.now(UTC)
     old = now - timedelta(days=30)
     agent.person_inbox[:] = [
-        note("m-rec", old, from_="ao-director", shows="recommend", joins="m-q", read_at=iso(old)),
+        note("m-rec", old, from_="ao-director", shows="recommend", joins="m-q"),
+        note("m-wait", old, from_="ao-director", shows="watch", about="TD-1"),
         note("m-fyi", old, from_="ao-director", shows="fyi"),
     ]
+    for e in agent.person_inbox:
+        assert agent_mail.kept_since(e, inbox=True) is None  # only `shows` can keep them
     await agent._sweep_mail(now)
-    assert ids(agent.person_inbox) == ["m-rec"]
+    assert ids(agent.person_inbox) == ["m-rec", "m-wait"]
     assert ids(agent.person_archive.read(90, now)) == ["m-fyi"]
+    assert agent_mail.person_fyi_kept(agent.person_inbox[1])
+    assert not agent_mail.person_fyi_kept(note("m-done", old, from_="ao-director", shows="watch", closed_reason="done"))
 
 
 async def test_a_closed_question_is_pruned_at_twelve_hours_and_never_archived(agent):
@@ -220,6 +227,32 @@ def test_a_crash_duplicated_line_is_read_once_and_a_bad_line_is_skipped(tmp_path
     assert ids(got) == ["m-2", "m-1"]  # newest first, each id once
     assert got[1]["archived_at"] == iso(now - timedelta(hours=1))  # the latest line
     assert store.PersonArchive(tmp_path, now=now).week(now) == 2  # rebuilt at start, each id once
+
+
+def test_a_line_with_no_archive_time_is_skipped_and_the_archive_still_opens(tmp_path):
+    # a line that parses and has an id but no `archived_at` raised KeyError past the reads and the constructor,
+    # so one such line in this or last month's file stopped the host agent starting
+    now = datetime(2026, 12, 9, 12, tzinfo=UTC)
+    (tmp_path / "2026-12.jsonl").write_text(json.dumps({"id": "m-bare", "why": "age"}) + "\n")
+    arch = store.PersonArchive(tmp_path, now=now)  # opens
+    arch.append([note("m-1", now - timedelta(days=8))], "age", now)
+    assert ids(arch.read(30, now)) == ["m-1"]
+    assert store.PersonArchive(tmp_path, now=now).week(now) == 1
+
+
+def test_an_append_after_a_torn_write_starts_a_line_of_its_own(tmp_path):
+    # a torn write leaves a tail with no newline; the next append's first entry must not be glued to it
+    now = datetime(2026, 12, 9, 12, tzinfo=UTC)
+    arch = store.PersonArchive(tmp_path, now=now)
+    arch.append([note("m-1", now - timedelta(days=8))], "age", now - timedelta(hours=1))
+    with open(tmp_path / "2026-12.jsonl", "a") as f:
+        f.write('{"id": "m-torn", "archiv')  # the tail of a write cut short
+    arch.append([note("m-2", now - timedelta(days=8)), note("m-3", now - timedelta(days=8))], "age", now)
+    assert sorted(ids(arch.read(30, now))) == ["m-1", "m-2", "m-3"]
+    lines = (tmp_path / "2026-12.jsonl").read_text().splitlines()
+    assert lines[1] == '{"id": "m-torn", "archiv'  # the torn tail stands alone, skipped by every read
+    arch.append([note("m-4", now)], "age", now)  # a file that ends in a newline gets none added
+    assert "" not in (tmp_path / "2026-12.jsonl").read_text().splitlines()
 
 
 def test_the_week_counts_age_and_cap_and_never_a_fold(tmp_path):

@@ -273,20 +273,25 @@ class PersonArchive:
                 if isinstance(d, dict) and d.get("id"):
                     _archived(d)
                     out.append(d)
-            except (ValueError, TypeError, AttributeError):
+            except (ValueError, TypeError, AttributeError, KeyError):  # KeyError: a line with no `archived_at`
                 continue
         return out
 
     def append(self, entries: list[MailEntry], why: str, now: datetime) -> None:
         """Each of `entries` as one line of `now`'s month, `archived_at` now and `why`, the file and the directory
-        synced before it returns. An `OSError` is raised to the caller, which logs it and never raises it on."""
+        synced before it returns; a file whose last byte is no newline (a torn write) gets one first. An `OSError` is
+        raised to the caller, which logs it and never raises it on."""
         if not entries:
             return
         at = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
         self.path.mkdir(parents=True, exist_ok=True)
         lines = "".join(json.dumps({**e.to_dict(), "archived_at": at, "why": why}) + "\n" for e in entries)
-        with open(self.path / f"{now:%Y-%m}.jsonl", "a", encoding="utf-8") as f:
-            f.write(lines)
+        with open(self.path / f"{now:%Y-%m}.jsonl", "a+b") as f:
+            if f.tell() > 0:  # a torn write's tail ends in no newline: start on a line of our own, never glued to it
+                f.seek(-1, os.SEEK_END)
+                if f.read(1) != b"\n":
+                    lines = "\n" + lines
+            f.write(lines.encode("utf-8"))
             f.flush()
             os.fsync(f.fileno())
         _fsync_dir(self.path)
