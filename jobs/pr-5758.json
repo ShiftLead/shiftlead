@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5758",
+ "holder": null,
  "branch": "lift/TD-3084/live",
  "pr": 5758,
- "entered_at": "2026-12-10T07:38:37Z",
+ "entered_at": "2026-12-10T07:40:15Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "321efb2314f9ec40339d6d7e651f7dad26bf0490",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "321efb2314f9ec40339d6d7e651f7dad26bf0490",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "321efb2314f9ec40339d6d7e651f7dad26bf0490",
    "at": "2026-12-10T07:38:37Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 321efb2: one ledger line pair on TD-3084 (Blocked by: event (live) removed, Log line added; Event section kept). Re-ran the check: promote/live (95303a5) holds docs/ledger/TD-3084.md with the Event (live) text; the evidence commit 48ea745 is on main, an ancestor of live, holds the same text and includes the build #5704 (23ec1d4). No held path, code, design or UI touched; precheck green.",
+   "by": "ao-shiftlead-protected-read-job-pr-5758",
+   "to": "merge",
+   "head": "321efb2314f9ec40339d6d7e651f7dad26bf0490",
+   "at": "2026-12-10T07:40:15Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "321efb2314f9ec40339d6d7e651f7dad26bf0490",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
