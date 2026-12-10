@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2532",
+ "holder": null,
  "branch": "build-td-2532",
  "pr": 5809,
  "entered_at": "2026-12-10T09:52:07Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "c2c4048dfa8a8b89df31956a1d576b314731b581",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c2c4048dfa8a8b89df31956a1d576b314731b581",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T09:52:07Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c2c4048dfa8a8b89df31956a1d576b314731b581 (base be4b9ea, which is also promote/live). Ready. The key: .shiftlead.yml names roles.techlead.primer as design \u00a74.9d *The tech lead's primer* and \u00a75 write it; promote/live holds TD-2530, TD-2531, TD-2533 and TD-2562 archived and primer in ROLE_KEYS, so the running copy accepts it. README's row and prose say so; techlead-context.md drops the clause. The new test fails without the key (_primer() is None) and reads the file through repoconfig.resolve_role; precheck is green on this head. builder.md's look paragraph matches \u00a74.9b *Under a format-3 flow* and the three-case table: just before work-pushed, not merged, nothing / steer with default Works / ask, not waited on, withdrawn and re-sent when the page changed; a look is exempt from the writer's rule 2, so --default \"Works\" sends. No design change is owed: the design already says all of it in the present tense; no page changed, so no UI check; the primer's content needs no update. One finding, not blocking: builder.md writes the outcome report as 'ao msg --outcome \u2026 --for <id>' with no 'person' addressee, where ao msg takes addressees before the text and every other brief writes 'ao msg person --outcome \u2026'; the standard brief and ao's own replies carry the full form, so a builder is not misled for long, but the line should read 'ao msg person --outcome \u2026 --for <id>'.",
+   "by": "ao-shiftlead-protected-read-td-2532",
+   "to": "merge",
+   "head": "c2c4048dfa8a8b89df31956a1d576b314731b581",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2532",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T09:59:02Z",
+    "ended": "2026-12-10T10:01:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1077335,
+      "cache_write": 84027,
+      "input": 26,
+      "output": 6559,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2781
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T10:01:24Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-2532": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c2c4048dfa8a8b89df31956a1d576b314731b581",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
