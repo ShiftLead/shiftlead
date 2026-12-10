@@ -2,17 +2,18 @@
  "id": "TD-1910",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-1910",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-1910",
  "pr": 5836,
- "entered_at": "2026-12-10T12:26:28Z",
+ "entered_at": "2026-12-10T12:35:20Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "8ebbcf2f04a4524b42a4527c4507b0bf5ecbd91b",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "8ebbcf2f04a4524b42a4527c4507b0bf5ecbd91b",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -91,6 +97,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T12:26:28Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #5836 at 8ebbcf2f0 (precheck green). The decide delegation matches the vendored ledgerboard (plan_edit's by/delegate, delegate_problem's five rules and their words, lift_pr_verdict and the cadence board row accepting a covered delegated Decided:), TD-3131 is filed Part of TD-1910, and no stale \"not yet designed\" text is left. One finding blocks; three are minor. 1. BLOCKING \u2014 the design says a seat cannot write a delegated answer itself, and the pinned code does not bear that out. \u00a74.9b (*decide*: \"The director's session never runs board_edit.py decide, whose person-session refusal holds against every seat; the home's write is the one road\"), \u00a74.4 *A delegated answer* (\"a seat's session never writes one itself, since board_edit.py decide's person-session refusal holds against every seat\"), TD-3131's Why (\"board_edit.py decide refuses every session that is not the person's own\") and the history line all state it. In the pinned agent-cadence (1732b79) board_edit.py calls person_session_refusal() only when the decide's plan changes ledger entries (`if a.action == \"decide\" and plan.info.get(\"entries\")`), and its own help says the refusal \"holds for a delegated decide lift too\". So on a scoped item with no gate, or one naming another repo's entry, any session can run board_edit.py decide --delegate <the seat's name> --by <person> on its branch, and check_cadence's board row passes it where the grant covers it. That road skips every bound this design puts in the host agent: the decide tick, director.work, the snoozed and replied-to refusals, offered-answer-only, no form, and the act record. Main's text before this PR was exact (\"refuses a session's delegated decide that lifts a gate\"). Wanted: say what is true in those four places (the refusal covers a decide lift; an ungated delegated answer by a session is kept out by the brief and by review of that session's PR), or design the guard that makes \"the one road\" true, and correct the PR body's \"no agent-cadence change is needed\" to match whichever is chosen. 2. Minor \u2014 \u00a74.9b *How the person sees the acts* and \u00a74.5a's digest row are still written for a merge: the record is \"--about the PR\", drawn \"on the card of the entry that names the PR\", the digest links \"its card, else the PR\", and each falls to the Inbox \"where no card names the PR\". The decide bullet says its own --about and draw, but not what a digest line links to for an answered board line with no card. 3. Minor \u2014 \"not hidden by the person's snooze\" and the refusal *snoozed by you*: the item carries only Hide until:, which a session's ao board edit snooze writes too, so the refusal is on any hidden item and its words can be untrue. 4. Minor \u2014 the synopsis, rewritten whole, drops two choices the design still makes and the earlier synopsis told the person: a gap reaches them only after an independent review and is not asked again for a month, and work handed to a seat needs their answer, at most two weeks old, one send each (docs/synopses/README.md: leaves out none of the choices the person would weigh).",
+   "by": "ao-shiftlead-second-read-td-1910",
+   "to": "design",
+   "head": "8ebbcf2f04a4524b42a4527c4507b0bf5ecbd91b",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-1910",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T12:28:42Z",
+    "ended": "2026-12-10T12:35:20Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2538072,
+      "cache_write": 132176,
+      "input": 46,
+      "output": 22007,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3788
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T12:35:20Z"
   }
  ],
  "intent": null,
