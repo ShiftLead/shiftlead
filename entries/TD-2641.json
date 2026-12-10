@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "second-read",
- "holder": null,
+ "holder": "ao-shiftlead-second-read-td-2641",
  "branch": "design-td-2641-r2",
  "pr": 5774,
  "entered_at": "2026-12-10T04:28:40Z",
@@ -12,7 +12,7 @@
   "first-read:ship": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -255,7 +255,8 @@
     }
    }
   },
-  "ao-shiftlead-first-read-td-2641": {}
+  "ao-shiftlead-first-read-td-2641": {},
+  "ao-shiftlead-second-read-td-2641": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
