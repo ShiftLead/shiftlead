@@ -10,8 +10,9 @@ reading for the page — the three groups, furthest through first, the window pi
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timedelta
+from itertools import chain
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -46,6 +47,7 @@ from sessionorc.queue import (  # noqa: F401 — the home's
 )
 from sessionorc.queue import refs as _refs
 from shiftlead import review as review_mod
+from shiftlead.org import DIRECTOR_TRIGGER
 
 from .common import _age, _instant, close_state, editor_file_link, promote_reading
 
@@ -419,6 +421,42 @@ def director_joins(sections: Mapping[str, list[dict[str, Any]]]) -> None:
                 )
             kept.append(e)
         got[:] = kept
+
+
+DIRECTOR_PICK = "@director"  # the Director chip's and rail line's pick, in the link's `team=` (§4.9b, TD-1935)
+
+
+def director_senders(fleet: Iterable[Mapping[str, Any]] | None) -> set[str]:
+    """The ids the director seat's mail is sent from (§4.9b *The Director filter*, TD-1935): every record of the
+    `prompt` trigger with no team badge and no `builtin` mark (`teamrun.is_director`'s reading), a superseded one
+    too, since what an earlier fill of the seat sent is the director's while it stands open."""
+    out: set[str] = set()
+    for s in fleet or ():
+        seat = s.get("seat") if isinstance(s.get("seat"), Mapping) else {}
+        if seat.get("trigger") == DIRECTOR_TRIGGER and not s.get("team") and not s.get("builtin") and s.get("id"):
+            out.add(str(s["id"]))
+    return out
+
+
+def _mail_open(e: Mapping[str, Any]) -> bool:
+    """A mail row that stands open (§4.10 *One way of being closed*): no `closed_reason`, `closed_by` or
+    `expired_at`; a note stands open until it leaves the Inbox."""
+    return not (e.get("closed_reason") or e.get("closed_by") or e.get("expired_at"))
+
+
+def mark_director(sections: Mapping[str, list[dict[str, Any]]], senders: Collection[str]) -> bool:
+    """Mark each row the Director filter picks (§4.9b *The Director filter*, TD-1935), in place: `director` on a
+    row that carries an open mail whose sender is the director seat (`senders`) — the director's own item, or a
+    question drawn with the director's recommendation under it (`director_recommends`, `director_joins`). True
+    when any open director mail stands, which draws the chip and the rail line even with `director.work` off."""
+    stands = False
+    for got in sections.values():
+        for e in got:
+            own = not e.get("row") and str(e.get("from") or "") in senders and _mail_open(e)
+            if own or e.get("director_recommends"):
+                e["director"] = True
+                stands = True
+    return stands
 
 
 def holds_of(
@@ -1189,6 +1227,8 @@ def attach(
                 # *asked early* (TD-2172): a Waiting card holding one draws its edge amber (`card_edge`)
                 **({"early": True} if want == "answered" and answered_case(e) == "early" else {}),
                 "on_row": e["on_row"],
+                # it carries the director's open mail: the Director chip picks its card (§4.9b, TD-1935)
+                **({"director": True} if e.get("director") else {}),
                 # the design PR it links, *· design #n* (TD-1531), and its synopsis (TD-1536)
                 **({"design_pr": e["design_pr"]} if e.get("design_pr") else {}),
                 **({"synopsis": e["synopsis"]} if e.get("synopsis") else {}),
@@ -1236,7 +1276,8 @@ def card_wants(got: Mapping[str, list[Any]] | None, top: str, one_repo: bool) ->
     person's entries their own session holds, no want and in no count (TD-1281); `answered`, the held entries whose
     question the person answered, likewise (TD-1316); and `n`, the counts — `decide`,
     `do` (the pill's, a red PR in it) and `read`. Each item carries `on` — the row it is about, written as the page
-    writes ids, where that is not the top entry (*on TD-n*, a link to the row)."""
+    writes ids, where that is not the top entry (*on TD-n*, a link to the row). `director` is whether any Decide,
+    Do or Read item carries the director's open mail (`mark_director`), which the Director chip picks (TD-1935)."""
     out: dict[str, Any] = {"decide": [], "do": [], "read": {}, "with_you": [], "answered": []}
     # the entries whose *answered* item gave way to its `blocked` outcome (TD-1843): drawn nowhere, kept for the walk
     out["hidden"] = [str(r) for r in (got or {}).get(HIDDEN) or () if r]
@@ -1249,6 +1290,8 @@ def card_wants(got: Mapping[str, list[Any]] | None, top: str, one_repo: bool) ->
             else:
                 out[want].append(m)
     early = sum(1 for m in out["answered"] if m.get("early"))
+    # the card carries an open mail from the director seat, which the Director chip picks (§4.9b, TD-1935)
+    out["director"] = any(m.get("director") for m in [*out["decide"], *out["do"], *chain(*out["read"].values())])
     out["n"] = {
         "decide": len(out["decide"]),
         "do": len(out["do"]),
@@ -2197,22 +2240,25 @@ def picks_query(picks: Mapping[str, Any], **change: Any) -> str:
             p[k] = v
     parts = [f"filter={p['filter']}"] if p.get("filter") else []
     if p.get("team"):
-        parts.append(f"team={quote(','.join(p['team']))}")
+        parts.append(f"team={quote(','.join(p['team']), safe='@')}")  # `team=@director` as the design writes it
     if p.get("find"):
         parts.append(f"find={quote(p['find'])}")
     return "/queue" + ("?" + "&".join(parts) if parts else "")
 
 
-def filter_chips(teams: Mapping[str, str], repos: Any, picked: Any) -> dict[str, list[str]]:
+def filter_chips(teams: Mapping[str, str], repos: Any, picked: Any, director: bool = False) -> dict[str, Any]:
     """The filter row's chips (§4.5 screen 12 *Filters*, TD-1287): `team` — each team whose repo the Queue
     reads, or that is picked, by name; `repo` — each repo it reads that no team's repo names and no team with
     a repo (`teams`: name → repo) is named like, and each picked name no team holds, so it can be pressed off,
-    by name. A repo chip's pick is a `team` name that names no team, which `apply_picks` reads as the repo."""
+    by name. A repo chip's pick is a `team` name that names no team, which `apply_picks` reads as the repo.
+    `director` — the **Director** chip after them (`@director`, §4.9b *The Director filter*, TD-1935), drawn where
+    `director` (the org defines one, and `director.work` is on or open director mail stands) or the URL picks it."""
     read, picked = set(repos or ()), list(picked or ())
     named = set(teams.values()) | set(teams)
     return {
         "team": sorted(n for n, r in teams.items() if r in read or n in picked),
-        "repo": sorted((read - named) | {t for t in picked if t not in teams}),
+        "repo": sorted((read - named) | {t for t in picked if t not in teams and t != DIRECTOR_PICK}),
+        "director": director or DIRECTOR_PICK in picked,
     }
 
 
@@ -2221,18 +2267,24 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
     whatever a filter hides (§4.4 *A move lands*). A card passes when its status fits `filter` (*needs you*,
     the switch), one of its repos is a picked chip's — a team's repo (`teams`: name → repo), and a name no
     team holds is a repo, which is what a repo chip is (TD-1287) — and every word of `find` is in its ids and
-    titles. A completed line passes by the chips and the find, and by none while the switch is on: nothing on
-    it needs the person. `find_miss` is an id the find names that no open card holds, with the Repo page's
-    address for it in the archive (one per repo where the id names none)."""
+    titles. The **Director** chip (`@director`, TD-1935) adds to the team chips: a card passes it while it carries
+    the director's open mail (`wants.director`), and nothing else does. A completed line passes by the chips and the
+    find, and by none while the switch is on: nothing on it needs the person. `find_miss` is an id the find names
+    that no open card holds, with the Repo page's address for it in the archive (one per repo where the id names
+    none)."""
     repos: set[str] = set()
+    by_director = DIRECTOR_PICK in (picks.get("team") or ())
     if picks.get("team"):
-        repos = {teams.get(t, t) for t in picks["team"]} - {""} or {"\0"}
+        repos = {teams.get(t, t) for t in picks["team"] if t != DIRECTOR_PICK} - {""} or {"\0"}
     words = [_find_word(w) for w in str(picks.get("find") or "").split()]
 
-    def by_repo_find(card_repos: Any, text: str) -> bool:
-        if repos and not repos & set(card_repos or ()):
+    def by_repo_find(card_repos: Any, text: str, director: bool = False) -> bool:
+        if repos and not repos & set(card_repos or ()) and not (by_director and director):
             return False
         return all(_finds(w, text) for w in words)
+
+    def mine(c: Mapping[str, Any]) -> bool:
+        return bool((c.get("wants") or {}).get("director"))
 
     cards = [*(view.get("in_progress") or ()), *(view.get("waiting") or ()), *(view.get("up_next") or ())]
     extra = [*(view.get("kept") or ()), *(view.get("loose") or ())]  # each *needs you* (TD-1468)
@@ -2241,7 +2293,7 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
     # it was — and per group those among its shown cards, the segment's hatch
     k, needs = 0, dict.fromkeys(("in_progress", "waiting", "up_next"), 0)
     for c in cards:
-        nf = by_repo_find(c.get("repos"), str(c.get("find") or ""))
+        nf = by_repo_find(c.get("repos"), str(c.get("find") or ""), mine(c))
         wants = c.get("status") == "needs you"
         ok = nf and wants if picks.get("filter") == "needs-you" else nf
         c["off"] = not ok
@@ -2249,7 +2301,7 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
         if ok and wants and c.get("group") in needs:
             needs[str(c["group"])] += 1
     for c in extra:
-        nf = by_repo_find(c.get("repos"), str(c.get("find") or ""))
+        nf = by_repo_find(c.get("repos"), str(c.get("find") or ""), mine(c))
         wants = c.get("status") == "needs you"
         ok = nf and wants if picks.get("filter") == "needs-you" else nf
         c["off"] = not ok

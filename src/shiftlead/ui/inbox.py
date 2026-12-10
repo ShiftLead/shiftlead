@@ -59,7 +59,19 @@ from . import render as rendermod
 from . import uiconf
 from .cards import MODE_VIA_WORDS, _clock, _first_line, alarm_note, alarm_to_view, fill_words, subagent_held
 from .common import _age, _countdown, _instant, _iso, _left, editor_file_link, host_name, templates
-from .queue import HOLDER, HOLDER_ROWS, asker_repos, beside_td, design_link, director_joins, item_home, same_td
+from .queue import (
+    DIRECTOR_PICK,
+    HOLDER,
+    HOLDER_ROWS,
+    asker_repos,
+    beside_td,
+    design_link,
+    director_joins,
+    director_senders,
+    item_home,
+    mark_director,
+    same_td,
+)
 
 # -- the Inbox page (design §4.5 screen 6, §4.5a **Inbox page**, §4.10; TD-069 step 1) -------------
 
@@ -3273,6 +3285,8 @@ def inbox_sections(
         ]
     # the director's recommendation under its question, and a note about a board line on that line's card (TD-1934)
     director_joins(out)
+    # the rows the Director filter picks, and whether any open director mail stands (§4.9b, TD-1935)
+    director_open = mark_director(out, director_senders(fleet))
     # a stuck row and its actor's own pending or stopped holder's row: one counted item for one cause (TD-1497)
     stuck_onto_holders(out, lambda r: board_waiting_on(r, fleet, at, starting))
     # several stuck rows with one actor and reason on one surface read once (§6 rule 13, TD-1497)
@@ -3291,6 +3305,7 @@ def inbox_sections(
         "queue_n": queue_n,
         # FYI's heading line, *· n moved to the archive this week* (§4.5a *Inbox: FYI, the archive line*, TD-2639)
         "archived_week": max(0, int(archived_week or 0)),
+        "director_open": director_open,
     }
 
 
@@ -3459,13 +3474,18 @@ def rail_rows(
 
 
 def _rail_teams(e: Mapping[str, Any]) -> list[str]:
-    """The teams a row is counted under and picked by: a board row's are its repo's (TD-741)."""
+    """The teams a row is counted under and picked by: a board row's are its repo's (TD-741); a row carrying the
+    director's open mail is the **Director** line's too (`@director`, §4.9b *The Director filter*, TD-1935)."""
     if e.get("row") == "board":
-        return [str(t) for t in e.get("teams") or () if t] or [RAIL_NO_TEAM]
-    return [str(e.get("team") or "") or RAIL_NO_TEAM]
+        out = [str(t) for t in e.get("teams") or () if t] or [RAIL_NO_TEAM]
+    else:
+        out = [str(e.get("team") or "") or RAIL_NO_TEAM]
+    return [*out, DIRECTOR_PICK] if e.get("director") else out
 
 
-def rail_counts(rows: Collection[Mapping[str, Any]], picks: Mapping[str, Any]) -> dict[str, Any]:
+def rail_counts(
+    rows: Collection[Mapping[str, Any]], picks: Mapping[str, Any], director: bool = False
+) -> dict[str, Any]:
     """The rail's counts and the section headings' (§4.5 screen 6 *The rail*): **every count is a
     count of rows on the page now**. Within a group the picks are OR'd, across groups AND'd, and a
     group with nothing picked means all of it; the find is a fourth group. For a line: a picked line
@@ -3475,7 +3495,10 @@ def rail_counts(rows: Collection[Mapping[str, Any]], picks: Mapping[str, Any]) -
     me* (TD-135's steer to the techlead, 2026-09-25) — a board row among them under each team whose
     repo it is, so a team's count and the page narrowed to it agree; a **repo** line counts that
     repo's *Needs you* rows the same way (TD-741). `app.js`'s `AO.railCounts` is this function
-    again, over the rows in the DOM, and a test holds the two to one answer."""
+    again, over the rows in the DOM, and a test holds the two to one answer. The **Director** line (`@director`,
+    §4.9b *The Director filter*, TD-1935) is the *Teams* group's last, drawn where `director` (the org defines one,
+    and `director.work` is on or open director mail stands) or the URL picks it, so the pick can be undone; it
+    counts the *Needs you* rows carrying the director's open mail, as a team's line counts its own."""
     words = find_words(picks.get("find") or "")
     pick = {g: set(picks.get(g) or ()) for g in ("team", "repo", "sec", "kind")}
 
@@ -3492,11 +3515,13 @@ def rail_counts(rows: Collection[Mapping[str, Any]], picks: Mapping[str, Any]) -
                 return False
         return find_matches(r["find"], words)
 
-    teams = sorted({t for r in rows for t in r["teams"] if t != RAIL_NO_TEAM})
+    teams = sorted({t for r in rows for t in r["teams"] if t not in (RAIL_NO_TEAM, DIRECTOR_PICK)})
     if any(RAIL_NO_TEAM in r["teams"] for r in rows):
         teams.append(RAIL_NO_TEAM)
     # a picked team no row carries still gets its line, so the pick can be undone
-    teams += [t for t in picks.get("team") or () if t not in teams]
+    teams += [t for t in picks.get("team") or () if t not in teams and t != DIRECTOR_PICK]
+    if director or DIRECTOR_PICK in (picks.get("team") or ()):
+        teams.append(DIRECTOR_PICK)
     labels: dict[str, str] = {}
     for r in rows:
         if r["repo"]:

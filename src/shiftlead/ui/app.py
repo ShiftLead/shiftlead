@@ -5342,6 +5342,22 @@ def _help_routes(app: FastAPI, h: SimpleNamespace) -> None:
         )
 
 
+async def director_defined(h: Any) -> bool:
+    """`org.yml` defines `director:` (§4.9b *The director seat*); an org that cannot be read defines none."""
+    try:
+        org = await h.defs()
+    except Exception:  # noqa: BLE001 — display only: a definition that does not read draws no chip
+        return False
+    return getattr(org, "director", None) is not None
+
+
+def director_shown(defined: bool, sections: Mapping[str, Any]) -> bool:
+    """Whether the Queue's **Director** chip and the Inbox rail's **Director** line are drawn (§4.9b *The Director
+    filter*, §4.5a, TD-1935): where `org.yml` defines `director:` (`defined`), while `director.work` is on or an open
+    mail from the director seat stands (`inbox_sections`' `director_open`)."""
+    return defined and (uiconf.director_work() or bool(sections.get("director_open")))
+
+
 async def card_mail(
     h: Any, fleet: list[dict[str, Any]], index: Any, drawn: Any = None, cards: Any = (), raw: bool = False
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -5482,6 +5498,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         fleet: list[dict[str, Any]] = []
         mail: dict[str, Any] = {}
         tabs: dict[str, int] = {}  # the top bar's numbers at first paint
+        director = False  # the Director chip (§4.9b *The Director filter*, TD-1935)
         if got is not None:
             # what is attached to a card (§4.5 screen 12, TD-771, TD-828)
             repos_omit(REPOS_OMIT_INBOX)
@@ -5503,6 +5520,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     [*(got.get("cards") or ()), *(got.get("completed") or ())],
                 )
                 tabs = tab_counts(sections)
+                director = director_shown(await director_defined(h), sections)
         teams: dict[str, str] = {}
         with contextlib.suppress(Exception):
             teams = {n: t.repo for n, t in (await h.defs()).teams.items() if t.repo}
@@ -5514,7 +5532,15 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             with contextlib.suppress(Exception):  # display only, as the chip is: no mark, never a failed page
                 info = dict(await call("host"))
         return SimpleNamespace(
-            agent_down=agent_down, got=got, why=why, fleet=fleet, mail=mail, tabs=tabs, teams=teams, info=info
+            agent_down=agent_down,
+            got=got,
+            why=why,
+            fleet=fleet,
+            mail=mail,
+            tabs=tabs,
+            teams=teams,
+            info=info,
+            director=director,
         )
 
     async def page_chrome(request: Request, rd: SimpleNamespace, active: str) -> dict[str, Any]:
@@ -5557,7 +5583,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "q": view,
             "picks": picks,
             "pq": picks_query,
-            "chips": filter_chips(rd.teams, view["repos"], picks["team"]),
+            "chips": filter_chips(rd.teams, view["repos"], picks["team"], rd.director),
             "team_repos": rd.teams,  # a team chip's repo, which the browser's apply reads as the server's does (TD-829)
             "labels": WINDOW_LABEL,
             "words": WINDOW_WORD,
@@ -6787,7 +6813,11 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             {
                 "sections": sections,
                 "picks": picks,
-                "rail": rail_counts(rail_rows(sections, hz["ahead"], ledger_rows(lf)), picks),
+                "rail": rail_counts(
+                    rail_rows(sections, hz["ahead"], ledger_rows(lf)),
+                    picks,
+                    not agent_down and director_shown(await director_defined(h), sections),
+                ),
                 "origin": page_origin(request),
                 "board_note": board_note,
                 "horizon": hz,
@@ -7000,6 +7030,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         origin = page_origin(request)
         gz = gzip_ok(request)
         cards, roots = await h.queue_cards(), await h.repo_roots()
+        has_director = await director_defined(h)  # the rail's Director line (§4.9b *The Director filter*, TD-1935)
         opened = lf.get("entries")  # what a board line covers is read through them (TD-1380)
         lf, ahead, _, unshown = split_later(
             lf, hz["ahead"], cards, hz["hidden"], hz["due"], opened, hz["waiting"]
@@ -7035,7 +7066,11 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # the rail's *Teams* lines (§4.5 screen 6 *The rail*): a team appears or goes with its
             # rows, so the poll brings the group's markup as it brings the rows'; the script presses
             # the lines the URL picks and recounts every line from the rows on the page
-            rail = rail_counts(rail_rows(sections, hz["ahead"], ledger_rows(lf)), rail_picks({}))
+            rail = rail_counts(
+                rail_rows(sections, hz["ahead"], ledger_rows(lf)),
+                rail_picks({}),
+                director_shown(has_director, sections),
+            )
             rail_mod = templates.get_template("inbox_rail.html").module
             got["html"]["rail_teams"] = str(rail_mod.teams_group(rail, rail_picks({})))  # type: ignore[attr-defined]
             # …and its *Repos* lines (TD-741), which come and go with the board's rows

@@ -10,7 +10,9 @@
    is drawn here is the first paint, from the picks in the URL. A team's name is the envelope's,
    drawn as text. *Repos* (TD-722, built by TD-741) is each repo a board row on the page carries, in
    its row's words (*ContractMatch · samscrape* where its project has several repos): the board is
-   the repo's, so its rows carry no team, and a team pick takes in the rows of the team's repo. #}
+   the repo's, so its rows carry no team, and a team pick takes in the rows of the team's repo. The
+   *Teams* group's last line is **Director** (`@director`, §4.9b *The Director filter*, TD-1935), where
+   `rail_counts` draws it: the rows carrying the director's open mail. #}
 
 {% macro num(c, filtered) -%}
 {%- if filtered %}{{ c.shown }} of {{ c.all }}{% else %}{{ c.all }}{% endif -%}
@@ -22,7 +24,11 @@
 
 {% macro teams_group(rail, picks) -%}
 {%- for t in rail.team_order %}
+{%- if t == '@director' %}
+{{ line('team', t, 'Director', rail.teams[t], picks, rail.filtered, 'the rows carrying the director’s open mail that need you, on the page now — press: show only these; a team adds its rows') }}
+{%- else %}
 {{ line('team', t, 'no team' if t == 'none' else t, rail.teams[t], picks, rail.filtered, 'its rows that need you, on the page now — press: show only this team; a second team adds its rows') }}
+{%- endif %}
 {%- endfor %}
 {%- endmacro %}
 
