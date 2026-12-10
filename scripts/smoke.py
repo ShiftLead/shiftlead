@@ -18,8 +18,9 @@ entries read (§4.10).
   does not read, a connection refused once the port answered, and in the browser half an uncaught script error.
 - A slow load (past `PAGE_BOUND`, a body still coming at it, a browser `load` that never fires) is retried once a
   page after `RETRY_PAUSE`; slow again, it is judged against the reading before the install (`--before`, TD-2513):
-  told where that got no answer within the bound either, else failed. An `ao` read past `AO_BOUND` or exiting 3 is
-  retried and judged the same way.
+  told where that got no answer within the bound either, else failed. A browser `load` is judged like against like
+  (TD-3096): against the reading's browser load of the route where it has one, else its HTTP load. An `ao` read past
+  `AO_BOUND` or exiting 3 is retried and judged the same way.
 - Before it fails for anything or tells anything slow it reads the units (`UNITS`): one stopped by hand makes it
   exit `NO_VERDICT` (75: it cannot judge the build); one not loaded, failed, restarting or killed out of memory
   fails, named. Every slow or unanswered line ends with the host's load.
@@ -38,8 +39,10 @@ ready, the page's `Server-Timing` steps). Exit 0 when all pass, with *smoke pass
 `; `-separated, as the last line; 1 with *smoke failed: <the first failure>*; 75 with *smoke could not judge: …*.
 
 `--before`, the first step of `.shiftlead.yml`'s `run:`, reads each page and each `ao` read once against the copy
-still live and writes `.smoke-before.json` in its cwd (`{from, at, loads, ao}`: seconds, or null for no answer
-within the bound, a key left out for a failure another way); it always exits 0.
+still live, then, where the smoke venv exists, its browser half (`--browser --once`: each page loaded once, cold, no
+retry), and writes `.smoke-before.json` in its cwd (`{from, at, loads, ao, browser}`: seconds, or null for no answer
+or no `load` within the bound, a key left out for a failure another way or a script error; no `browser` key where the
+browser half was skipped); it always exits 0.
 
 The browser half needs Playwright and its Chromium headless shell, in a venv of their own that
 `scripts/smoke.py --setup` makes once, at a person's hand, in `SMOKE_VENV` — never inside the live venv.
@@ -72,7 +75,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-PAGES = (("Sessions", "/"), ("Inbox", "/inbox"), ("Queue", "/queue"), ("Repo", "/repo/shiftlead"), ("Settings", "/settings"))
+PAGES = (
+    ("Sessions", "/"),
+    ("Inbox", "/inbox"),
+    ("Queue", "/queue"),
+    ("Repo", "/repo/shiftlead"),
+    ("Settings", "/settings"),
+)
 REACH_PAGES = (("Sessions", "/"), ("Queue", "/queue"))  # the route the person uses: told, failing nothing
 SERVICE_READ = ("service", "status", "--json")  # the running build (TD-1041)
 AO_READS = (("status", "--json"), ("repo", "--json"), ("promote", "status", "--json"), SERVICE_READ)  # never `ao inbox`
@@ -341,13 +350,55 @@ def reading(frm: str | None, sha: str | None, path: Path) -> dict[str, Any] | No
     if not isinstance(r, dict) or r.get("from") != frm:
         return None
     return {"loads": r.get("loads") if isinstance(r.get("loads"), dict) else {}} | {
-        "ao": r.get("ao") if isinstance(r.get("ao"), dict) else {}
+        "ao": r.get("ao") if isinstance(r.get("ao"), dict) else {},
+        # the browser half's reading (TD-3096): absent, as with no smoke venv when it was taken, is {}
+        "browser": r.get("browser") if isinstance(r.get("browser"), dict) else {},
     }
+
+
+def before_browser(python: Path, base: str, bound: float = PAGE_BOUND) -> dict[str, float | None] | None:
+    """`--before`'s browser half (TD-3096): this script under the smoke venv's `python` with `--browser --once`, cut
+    at `5 × bound + BROWSER_SLACK`, a line a page. `{route: seconds}` where its `load` fired within the bound with no
+    script error, null where it did not fire, the route left out where the load failed another way or a script error
+    was caught; None (no reading) where there is no venv or it cannot start a browser. Cut short, it keeps the rows
+    it printed."""
+    if not python.exists():
+        print(f"before: {SKIPPED}", flush=True)
+        return None
+    argv = [str(python), str(Path(__file__).resolve()), "--browser", base, "--bound", f"{bound:g}", "--once"]
+    timeout = len(PAGES) * bound + BROWSER_SLACK
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        out, err, code = p.stdout, p.stderr, p.returncode
+    except subprocess.TimeoutExpired as e:
+        out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        err, code = "", None
+        print(f"before: the browser half was cut at {timeout:g} s", flush=True)
+    except OSError as e:
+        print(f"before: browser half skipped: {e}", flush=True)
+        return None
+    if code == UNAVAILABLE:
+        last = (err.strip().splitlines() or ["no output"])[-1]
+        print(f"before: browser half skipped: the smoke venv cannot start a browser ({last})", flush=True)
+        return None
+    got: dict[str, float | None] = {}
+    for r in _rows(out):
+        page, route, secs = r.get("page"), str(r.get("route")), r.get("load")
+        if r.get("slow"):
+            got[route] = None
+        elif not r.get("error") and isinstance(secs, int | float):
+            got[route] = round(secs, 2)
+        said = f"{secs:.1f} s" if route in got and secs is not None else r.get("error") or "no reading"
+        print(f"before browser {page} {route} · {said}", flush=True)
+    if code not in (None, 0):
+        print(f"before: the browser half exited {code}: " + (err.strip().splitlines() or ["no output"])[-1], flush=True)
+    return got
 
 
 def before(
     *,
     unit: Path = UNIT,
+    venv: Path = SMOKE_VENV,
     ao: str | None = None,
     frm: str | None = None,
     sha: str | None = None,
@@ -356,9 +407,10 @@ def before(
     ao_bound: float = AO_BOUND,
 ) -> int:
     """`--before`: against the copy still live, each page loaded once and each `ao` read made once under the smoke's
-    bounds, a line each, and `{from, at, loads, ao}` written to `out` — seconds where it passed the smoke's checks
-    within the bound, null where there was no answer within it, the key left out where it failed another way. No
-    retry, no wait for the port, no browser half. Reads nothing where `frm` is empty or is `sha`. Exits 0 always."""
+    bounds, a line each, then the browser half last (`before_browser`), and `{from, at, loads, ao, browser}` written
+    to `out` — seconds where it passed the smoke's checks within the bound, null where there was no answer within it,
+    the key left out where it failed another way; no `browser` key where the browser half was skipped. No retry, no
+    wait for the port. Reads nothing where `frm` is empty or is `sha`. Exits 0 always."""
     try:
         if not frm or frm == sha:
             print("no reading before the install: the copy live may be the build under test", flush=True)
@@ -382,7 +434,15 @@ def before(
                 reads[cmd] = None
             elif kind == "ok":
                 reads[cmd] = round(secs, 2)
-        doc = {"from": frm, "at": datetime.now(UTC).isoformat(timespec="seconds"), "loads": loads, "ao": reads}
+        doc: dict[str, Any] = {"from": frm, "at": datetime.now(UTC).isoformat(timespec="seconds")}
+        doc |= {"loads": loads, "ao": reads}
+        try:
+            seen = before_browser(venv / "bin" / "python", base, bound)
+        except Exception as e:  # the browser half's fault never costs the HTTP reading
+            print(f"before: browser half skipped: {type(e).__name__}: {e}", flush=True)
+            seen = None
+        if seen is not None:
+            doc["browser"] = seen
         (out or Path.cwd() / BEFORE_FILE).write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
         print(f"the reading before the install is written for {frm[:7]}", flush=True)
     except Exception as e:  # nothing it reads stops the install
@@ -539,11 +599,27 @@ class Smoke:
     def judged_slow(self, what: str, kind: str, key: str, bound: float, twice: bool, verb: str = "no answer") -> None:
         """A load or read past its bound with its retry spent, against the reading before the install: told where
         that got no answer within the bound either, else failed."""
-        was = self.before_of(kind, key)
+        self._judge(what, self.before_of(kind, key), bound, twice, verb)
+
+    def judged_load(self, page: str, route: str, bound: float, twice: bool) -> None:
+        """A browser `load` that did not fire within its bound, its retry spent, judged like against like (TD-3096):
+        where the reading has a browser load of the route, that alone decides; else its HTTP load does, null told and
+        seconds or none failed as *no browser reading before the install*."""
+        what, verb = f"{page} {route}", "its load did not fire"
+        if self.before is not None and route in self.before["browser"]:
+            self._judge(what, self.before["browser"][route], bound, twice, verb)
+            return
+        was = self.before_of("loads", route)
+        missing = "no reading before the install" if self.before is None else "no browser reading before the install"
+        self._judge(what, None if was is None else MISSING, bound, twice, verb, missing)
+
+    def _judge(
+        self, what: str, was: Any, bound: float, twice: bool, verb: str, missing: str = "no reading before the install"
+    ) -> None:
         if was is None:
             self.tell(f"{what} slow, as before the install ({verb} within {bound:g} s)")
             return
-        at = "no reading before the install" if not isinstance(was, int | float) else f"{was:.1f} s before the install"
+        at = missing if not isinstance(was, int | float) else f"{was:.1f} s before the install"
         again = "twice" if twice else "again, its retry spent"
         raise self.fail(f"{what}: {verb} within {bound:g} s, {again}; {at}", slow=True)
 
@@ -676,12 +752,22 @@ def _rows(out: str) -> list[dict[str, Any]]:
     return rows
 
 
-def browse(base: str, bound: float = PAGE_BOUND, pause: float = RETRY_PAUSE, retried: set[str] | None = None) -> int:
+def browse(
+    base: str,
+    bound: float = PAGE_BOUND,
+    pause: float = RETRY_PAUSE,
+    retried: set[str] | None = None,
+    once: bool = False,
+) -> int:
     """`--browser`, under the smoke venv: each page loaded twice in headless Chromium, the second with the
     first's cache; one JSON line per page, its `error` an uncaught script error or a load that failed, its `dom`
     each load's DOM ready in milliseconds (None when it was not read). A `load` that does not fire within `bound`
     is retried once after `pause` where the page's retry is not in `retried` (spent by the HTTP half): `retry` is
-    the retry's seconds where it fired, and `slow` true where it did not (or the retry was spent)."""
+    the retry's seconds where it fired, and `slow` true where it did not (or the retry was spent).
+
+    With `once` (`--once`, the reading before the install's browser half, TD-3096) each page is loaded once, cold,
+    with no retry, its row's `load` the seconds from the navigation's start to its `load` event, or None where it did
+    not fire within `bound` (`slow`) or the load failed another way."""
     retried = set(retried or ())
     try:
         from playwright.sync_api import Error as PlaywrightError
@@ -695,9 +781,13 @@ def browse(base: str, bound: float = PAGE_BOUND, pause: float = RETRY_PAUSE, ret
         return UNAVAILABLE
     try:
         for page, route in PAGES:
-            pg = b.new_page()
+            pg = b.new_page()  # a context of its own: cold
             errors: list[str] = []
             pg.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+            if once:
+                print(json.dumps(_load_once(pg, page, route, base, bound, errors)), flush=True)
+                pg.close()
+                continue
             error, dom, slow, retry = None, [], False, None
             for _ in range(2):  # cold, then judged
                 try:
@@ -736,6 +826,25 @@ def browse(base: str, bound: float = PAGE_BOUND, pause: float = RETRY_PAUSE, ret
         finally:
             pw.stop()
     return 0
+
+
+def _load_once(pg: Any, page: str, route: str, base: str, bound: float, errors: list[str]) -> dict[str, Any]:
+    """One cold load for `--once`: its row, `load` the wall clock around `goto(..., wait_until="load")`."""
+    from playwright.sync_api import Error as PlaywrightError
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    error, slow, secs = None, False, None
+    t0 = time.monotonic()
+    try:
+        pg.goto(base + route, wait_until="load", timeout=bound * 1000)
+        secs = round(time.monotonic() - t0, 2)
+    except PlaywrightTimeout as e:
+        error, slow = f"load never fired within {bound:g} s: {str(e).splitlines()[0]}", True
+    except PlaywrightError as e:
+        error = f"load failed: {str(e).splitlines()[0]}"
+    if errors:  # the old build's fault is no measure of the new one's speed
+        error, slow, secs = f"script error: {errors[0].splitlines()[0]}", False, None
+    return {"page": page, "route": route, "error": error, "load": secs, "slow": slow}
 
 
 def setup(venv: Path = SMOKE_VENV) -> int:
@@ -854,7 +963,7 @@ def smoke(
                     s.tell(f"{page} {route} slow once: its load fired in {r['retry']:.1f} s on its retry", False)
                 if r.get("slow"):
                     twice = "twice" in str(r.get("error"))
-                    s.judged_slow(f"{page} {route}", "loads", route, bound, twice, verb="its load did not fire")
+                    s.judged_load(page, route, bound, twice)
             if cut:
                 done = {r.get("route") for r in rows}
                 if left_out := [f"the browser half's {p}" for p, rt in PAGES if rt not in done]:
@@ -885,11 +994,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--bound", type=float, default=PAGE_BOUND, help=argparse.SUPPRESS)
     ap.add_argument("--pause", type=float, default=RETRY_PAUSE, help=argparse.SUPPRESS)
     ap.add_argument("--retried", default="", help=argparse.SUPPRESS)
+    ap.add_argument("--once", action="store_true", help=argparse.SUPPRESS)  # `--before`'s browser half
     args = ap.parse_args(argv)
     if args.setup:
         return setup()
     if args.browser:
-        return browse(args.browser, args.bound, args.pause, {r for r in args.retried.split(",") if r})
+        return browse(args.browser, args.bound, args.pause, {r for r in args.retried.split(",") if r}, args.once)
     sha = os.environ.get("SHIFTLEAD_PROMOTE_SHA") or None
     frm = os.environ.get("SHIFTLEAD_PROMOTE_FROM") or None
     if args.before:

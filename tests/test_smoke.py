@@ -896,25 +896,119 @@ def test_a_browser_half_outlasting_its_uncut_timeout_fails(tmp_path, stub, capsy
     assert code == 1 and lines[-1].startswith("smoke failed: the browser half did not finish")
 
 
-def test_a_browser_load_that_never_fires_is_judged_against_the_routes_http_reading(tmp_path, stub, capsys):
+def test_a_browser_load_that_never_fires_is_judged_against_the_routes_browser_reading(tmp_path, stub, capsys):
+    """design §6 *A browser `load` is judged like against like* (TD-3096, built by TD-3099): the reading's browser
+    load of the route alone decides where it has one; only where it has none does the HTTP load."""
     port, _, _ = stub
     slow = [
         {"page": "Queue", "route": "/queue", "error": "load never fired within 20 s, twice: T", "dom": [], "slow": True}
     ]
-    _before(tmp_path, loads={"/queue": None})
-    code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / "a", slow), frm=FROM)
-    assert code == 0
-    assert f"Queue /queue slow, as before the install (its load did not fire within 20 s) — {LOAD}" in lines[-1].split(
-        "; "
-    )
-    _before(tmp_path, loads={"/queue": 2.0})
-    code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / "b", slow), frm=FROM)
-    assert code == 1 and lines[-1] == (
-        f"smoke failed: Queue /queue: its load did not fire within 20 s, twice; 2.0 s before the install — {LOAD}"
-    )
+    told = f"Queue /queue slow, as before the install (its load did not fire within 20 s) — {LOAD}"
+    failed = "smoke failed: Queue /queue: its load did not fire within 20 s, twice; {at} — " + LOAD
+    cases = [  # (the reading's HTTP loads, its browser loads or None for no `browser` key, the verdict)
+        ({"/queue": 2.0}, {"/queue": None}, told),  # the old build's load never fired either: told
+        ({"/queue": None}, None, told),  # no browser reading, and its HTML did not come: told
+        ({"/queue": 2.0}, {"/queue": 14.2}, failed.format(at="14.2 s before the install")),
+        ({"/queue": None}, {"/queue": 14.2}, failed.format(at="14.2 s before the install")),  # browser decides
+        ({"/queue": 2.0}, {}, failed.format(at="no browser reading before the install")),  # the route left out
+        ({"/queue": 2.0}, None, failed.format(at="no browser reading before the install")),  # no browser key
+        ({}, None, failed.format(at="no browser reading before the install")),  # no reading of the route at all
+    ]
+    for n, (loads, browser, verdict) in enumerate(cases):
+        f = _before(tmp_path, loads=loads)
+        if browser is not None:
+            f.write_text(json.dumps(json.loads(f.read_text()) | {"browser": browser}))
+        code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / str(n), slow), frm=FROM)
+        if verdict is told:
+            assert code == 0 and told in lines[-1].split("; "), (loads, browser, lines[-1])
+        else:
+            assert code == 1 and lines[-1] == verdict, (loads, browser, lines[-1])
+    # no reading before the install at all: as before this
+    code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / "none", slow))
+    assert code == 1 and lines[-1] == failed.format(at="no reading before the install")
     fired = [{"page": "Queue", "route": "/queue", "error": None, "dom": [1, 1], "slow": False, "retry": 4.2}]
     code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / "c", fired))
     assert code == 0 and "Queue /queue slow once: its load fired in 4.2 s on its retry" in lines[-1].split("; ")
+
+
+def _once_venv(tmp_path: Path, rows: list[dict], code: int = 0, sleep: float = 0) -> Path:
+    """A stand-in smoke venv for `--before`'s browser half: answers only `--browser … --once`, printing `rows`."""
+    v = tmp_path / "venv"
+    (v / "bin").mkdir(parents=True)
+    py = v / "bin" / "python"
+    out = "".join(f"echo '{json.dumps(r)}'\n" for r in rows)
+    hang = f"exec sleep {sleep}\n" if sleep else ""
+    py.write_text(
+        f'#!/bin/sh\n[ "$2" = "--browser" ] || exit 9\ncase "$*" in *--once*) ;; *) exit 8;; esac\n'
+        f'{out}[ -n "$SMOKE_ERR" ] && echo "$SMOKE_ERR" >&2\n{hang}exit {code}\n'
+    )
+    py.chmod(0o755)
+    return v
+
+
+def test_before_writes_the_browser_reading_and_none_where_the_venv_is_absent(tmp_path, stub, capsys, monkeypatch):
+    """design §6 *Its browser half* (TD-3096, built by TD-3099): seconds where `load` fired, null where it did not,
+    the route left out where the load failed another way or a script error was caught; no key without a venv."""
+    port, _, _ = stub
+    rows = [
+        {"page": "Sessions", "route": "/", "error": None, "load": 1.234, "slow": False},
+        {"page": "Inbox", "route": "/inbox", "error": "load never fired within 0.5 s: T", "load": None, "slow": True},
+        {"page": "Queue", "route": "/queue", "error": "script error: TypeError: x", "load": None, "slow": False},
+        {"page": "Repo", "route": "/repo/shiftlead", "error": "load failed: net::ERR", "load": None, "slow": False},
+        {"page": "Settings", "route": "/settings", "error": None, "load": 0.5, "slow": False},
+    ]
+    out, unit, ao = tmp_path / "r.json", _unit(tmp_path, port), _ao(tmp_path)
+    kw = {"unit": unit, "ao": ao, "frm": FROM, "sha": SHA, "out": out, "bound": 0.5, "ao_bound": 0.3}
+    assert sm.before(venv=_once_venv(tmp_path / "a", rows), **kw) == 0
+    r = json.loads(out.read_text())
+    assert set(r) == {"from", "at", "loads", "ao", "browser"}
+    assert r["browser"] == {"/": 1.23, "/inbox": None, "/settings": 0.5}
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert "before browser Sessions / · 1.2 s" in lines
+    assert "before browser Inbox /inbox · load never fired within 0.5 s: T" in lines
+    assert "before browser Queue /queue · script error: TypeError: x" in lines
+    # the smoke then takes it: the browser reading kept, a malformed one read as none
+    assert sm.reading(FROM, SHA, out)["browser"] == r["browser"]
+    out.write_text(json.dumps(r | {"browser": ["x"]}))
+    assert sm.reading(FROM, SHA, out)["browser"] == {}
+    # no smoke venv: no browser key, and the log says why
+    assert sm.before(venv=tmp_path / "no-venv", **kw) == 0
+    assert "browser" not in json.loads(out.read_text())
+    assert f"before: {sm.SKIPPED}" in capsys.readouterr().out.splitlines()
+    # a venv that cannot start a browser: no browser key either
+    monkeypatch.setenv("SMOKE_ERR", "RuntimeError: Executable doesn't exist")
+    assert sm.before(venv=_once_venv(tmp_path / "b", [], code=sm.UNAVAILABLE), **kw) == 0
+    assert "browser" not in json.loads(out.read_text())
+    assert (
+        "before: browser half skipped: the smoke venv cannot start a browser (RuntimeError: Executable doesn't exist)"
+        in capsys.readouterr().out.splitlines()
+    )
+    # a child cut short keeps the rows it printed; the rest are left out, and the HTTP reading is written as ever
+    monkeypatch.setattr(sm, "BROWSER_SLACK", 0.0)  # cut at 5 × 0.5 s
+    assert sm.before(venv=_once_venv(tmp_path / "c", rows[:2], sleep=30), **kw) == 0
+    r = json.loads(out.read_text())
+    assert r["browser"] == {"/": 1.23, "/inbox": None} and len(r["loads"]) == 5
+    assert "before: the browser half was cut at 2.5 s" in capsys.readouterr().out.splitlines()
+
+
+def test_browse_once_loads_each_page_once_cold_with_no_retry(monkeypatch, capsys):
+    log = _playwright(monkeypatch, {"/inbox": "script", "/queue": "never", "/": "once", "/settings": "refused"})
+    assert sm.browse("http://ui", bound=0.5, pause=0, once=True) == 0
+    rows = {r["route"]: r for r in map(json.loads, capsys.readouterr().out.strip().splitlines())}
+    assert list(rows) == [r for _, r in sm.PAGES]
+    assert rows["/repo/shiftlead"]["error"] is None and isinstance(rows["/repo/shiftlead"]["load"], float)
+    assert rows["/"]["load"] is None and rows["/"]["slow"]  # never retried: its one load did not fire
+    assert rows["/queue"] == {
+        "page": "Queue", "route": "/queue", "error": "load never fired within 0.5 s: Timeout 500ms exceeded.",
+        "load": None, "slow": True,
+    }  # fmt: skip
+    assert rows["/inbox"]["error"] == "script error: TypeError: x is undefined" and rows["/inbox"]["load"] is None
+    assert rows["/settings"]["error"].startswith("load failed:") and not rows["/settings"]["slow"]
+    assert log == ["browser closed", "stopped"]
+    got: dict = {}
+    monkeypatch.setattr(sm, "browse", lambda *a: got.setdefault("a", a) and 0)
+    sm.main(["--browser", "http://ui", "--bound", "20", "--once"])
+    assert got["a"][-1] is True
 
 
 def test_before_writes_the_reading_and_a_refused_port_leaves_its_pages_out(tmp_path, stub, capsys):
@@ -922,7 +1016,10 @@ def test_before_writes_the_reading_and_a_refused_port_leaves_its_pages_out(tmp_p
     b["/queue"] = 0.8
     out = tmp_path / "r.json"
     ao = _ao(tmp_path, plan={"repo": ["hang"], "promote": ["fail"]})
-    assert sm.before(unit=_unit(tmp_path, port), ao=ao, frm=FROM, sha=SHA, out=out, bound=0.5, ao_bound=0.3) == 0
+    nv = tmp_path / "no-venv"
+    assert (
+        sm.before(unit=_unit(tmp_path, port), venv=nv, ao=ao, frm=FROM, sha=SHA, out=out, bound=0.5, ao_bound=0.3) == 0
+    )
     r = json.loads(out.read_text())
     assert r["from"] == FROM and set(r) == {"from", "at", "loads", "ao"}
     assert r["loads"]["/queue"] is None and isinstance(r["loads"]["/"], float) and len(r["loads"]) == 5
@@ -937,7 +1034,9 @@ def test_before_writes_the_reading_and_a_refused_port_leaves_its_pages_out(tmp_p
     # a refused port: no reading of any page, so a slow page then fails
     dead = tmp_path / "dead"
     dead.mkdir()
-    assert sm.before(unit=_unit(dead, sm_free_port()), ao=_ao(dead), frm=FROM, sha=SHA, out=out, bound=0.5) == 0
+    assert (
+        sm.before(unit=_unit(dead, sm_free_port()), venv=nv, ao=_ao(dead), frm=FROM, sha=SHA, out=out, bound=0.5) == 0
+    )
     assert json.loads(out.read_text())["loads"] == {}
     b["/queue"] = [0.8, 0.8]
     code, lines = _run(tmp_path, port, capsys, bound=0.5, frm=FROM, before_file=out)
@@ -950,7 +1049,8 @@ def test_before_reads_nothing_where_from_is_empty_or_the_commit_itself_and_alway
         assert sm.before(unit=tmp_path / "u", ao="/nonexistent", frm=frm, sha=SHA, out=out) == 0
         assert not out.exists()
     unit = _unit(tmp_path, sm_free_port())  # never the live UI's port
-    assert sm.before(unit=unit, ao="/nonexistent", frm=FROM, sha=SHA, out=tmp_path / "no" / "dir.json", bound=0.5) == 0
+    no = tmp_path / "no"
+    assert sm.before(unit=unit, venv=no, ao="/nonexistent", frm=FROM, sha=SHA, out=no / "dir.json", bound=0.5) == 0
     assert capsys.readouterr().out.strip().splitlines()[-1].startswith("no reading before the install:")
 
 

@@ -7,7 +7,8 @@
 # its own is `auto`, the Settings page's switch (`settings.yml`), never this file.
 promote:
   # `run` starts with the reading before the install (`smoke.py --before`, TD-2513): against the copy still live, what
-  # the smoke judges a slow page by; joined by `;`, so nothing it reads stops the install.
+  # the smoke judges a slow page by, its HTTP loads and `ao` reads and then its browser half's `load` of each page
+  # (TD-3096, where the smoke venv exists); joined by `;`, so nothing it reads stops the install.
   run: V="$HOME/.local/share/shiftlead-venv/bin"; "$V/python" scripts/smoke.py --before; "$V/pip" install --upgrade "$(pwd -P)[ui]" && "$V/ao" service install
   check: >-
     "$HOME/.local/share/shiftlead-venv/bin/python" -c 'import sys; from sessionorc import build;
