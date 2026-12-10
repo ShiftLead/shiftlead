@@ -81,18 +81,18 @@ def test_each_slow_beat_is_written_once_the_interval_allows(out, monkeypatch):
     assert out().count("Slow: the event loop is") == 2, "once per slow beat, however long it lasts"
 
 
-def test_a_stall_writes_every_stack_and_no_sample_beside_it(out, monkeypatch):
-    monkeypatch.setattr(stall, "SLOW", 0.4)
-    monkeypatch.setattr(stall, "LATE", 0.3)  # the stall is seen before the beat is slow
+def test_a_stall_may_follow_its_slow_sample_and_none_follows_it(out, monkeypatch):
+    monkeypatch.setattr(stall, "LATE", 0.5)  # as in production, LATE > SLOW + BEAT: a stall is slow first
 
     async def serving():
         await asyncio.sleep(0.1)
-        time.sleep(1)
+        time.sleep(1.2)
 
     asyncio.run(stall.watched(serving()))
     text = out()
     assert text.count("Stall: the event loop has not beaten") == 1
-    assert "Slow:" not in text
+    assert text.count("Slow: the event loop is") == 1, "the stall's own slow beat, once"
+    assert text.index("Slow:") < text.index("Stall:"), "the sample precedes the stall, never follows it"
 
 
 def test_a_slow_beat_is_counted_in_the_account(out, spent):
@@ -236,3 +236,16 @@ async def test_the_agent_counts_its_tick_the_ticks_push_and_a_hooks_push(agent, 
         assert "push · hook" in spent.view()["sections"]
         loop = (await c.call("host"))["loop"]
     assert {"tick", "push · tick", "push · hook"} <= set(loop["sections"])
+
+
+def test_ao_service_status_json_carries_no_loop(monkeypatch, capsys):
+    import argparse
+    import json
+
+    from shiftlead import cli
+
+    view = {"window": 600, "late": {"n": 0}, "sections": {}}
+    monkeypatch.setattr(cli, "call_sync", lambda m, *a, **k: {"built_from": {}, "started_at": "", "loop": view})
+    monkeypatch.setattr(cli.service, "status", lambda: "active")
+    assert cli.cmd_service(argparse.Namespace(action="status", system=False, json=True)) == 0
+    assert "loop" not in json.loads(capsys.readouterr().out)["build"]

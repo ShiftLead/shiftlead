@@ -6607,8 +6607,9 @@ def cmd_service(args: argparse.Namespace) -> int:
         return emit(args, {"ok": True}, lambda: print("units disabled and removed (tmux sessions untouched)"))
     status = service.status()
     running = _running_build()
+    build = {k: v for k, v in running.items() if k != "loop"} if running else None  # `ao status -v`'s line alone
     return emit(
-        args, {"status": status, "build": running}, lambda: print(status + (f"\n{running['line']}" if running else ""))
+        args, {"status": status, "build": build}, lambda: print(status + (f"\n{running['line']}" if running else ""))
     )
 
 

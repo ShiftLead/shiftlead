@@ -8,11 +8,13 @@ stacks.
 
 A loop late by a second or two never goes `LATE` without a beat, so the watch says what it spends on such a beat too
 (TD-3102): once a beat is `SLOW` late and the loop has not beaten since, the thread writes the loop thread's stack
-alone, at most once every `SAMPLE_EVERY`; and `spent` keeps the loop's account over the last hour, each section's
-count, the seconds the loop thread spent running its own steps (`timed`: never the awaits in which other work ran, and
-never a section timed inside it) and its longest, beside the late beats. `beat` writes the account to the log once an
-hour and the host agent serves it as its `host` reading's `loop` (design §4.4 *A loop that is late says what it
-spends*). Nothing else is changed."""
+alone, at most once every `SAMPLE_EVERY` (a stall may be preceded by its own slow beat's stack, since a stall is slow
+first, and is never followed by one); and `spent` keeps the loop's account over the last hour, each section's count, the
+seconds the loop thread spent running its own steps (`timed`: never the awaits in which other work ran, and never a
+section timed inside it) and its longest, beside the late beats; work a timed section starts as tasks of its own is in
+no section, and there is no total. `beat` writes the account to the log once an hour (the host agent's logging takes it)
+and the host agent serves it as its `host` reading's `loop` (design §4.4 *A loop that is late says what it spends*).
+Nothing else is changed."""
 
 from __future__ import annotations
 
@@ -100,7 +102,7 @@ class Watch:
             if age >= LATE:
                 if written == last:
                     continue
-                written = sampled = last  # a stall's every stack holds the loop's: no sample beside it
+                written = sampled = last  # every stack holds the loop's: no sample after it (one may precede it)
                 self._write(stacks(age, skip=threading.get_ident()))
             elif (
                 age - BEAT >= SLOW  # the beat stamped at `last` was due `BEAT` after it
