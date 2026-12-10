@@ -379,8 +379,11 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     and the Inbox is then that repo's one channel to the person (`workorders.board_path`, built by
     TD-587). A session's own edit of a line is `ao board edit` on its branch (§4.7); the person's
     presses are the write-back (§4.4).
-  - **The gate is no key** (TD-1011): it is `python3 scripts/check_cadence.py --pr {pr} --json`, run in
-    the checkout and judged by its exit code, its rows kept on the record's checks entry (§6 rule 10).
+  - **The gate is no key** (TD-1011): it is agent-cadence's `check_cadence.py --pr {pr} --json`, run in
+    the checkout and judged by its exit code — in a repo that pins agent-cadence the pinned tree's, through the
+    resolver (said *agent-cadence run check_cadence.py*, *How the readers find agent-cadence*), in agent-cadence's
+    own source its `files/` copy, and only in a repo that keeps synced copies `python3 scripts/check_cadence.py`
+    (`cadence.check`) — its rows kept on the record's checks entry (§6 rule 10).
     A repo's own extra check is agent-cadence's precheck (cadence §4.12), which the gate reads. A `gate:`
     left in a `.shiftlead.yml` is read by nothing, and `ao org check` names it (*gate: is gone — a
     repo's extra check is agent-cadence's precheck*).
@@ -398,13 +401,20 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     (TD-1044), and a pin the launcher refuses fails the create in its words; unset and
     absent, nothing runs and the Repo page says *no worktree setup* (TD-589). A setup that fails
     leaves the worktree and fails the create with its own words.
-  - **`ledger:`** carries, beside the ledger, the `{ledger_check}` the briefs name: `python3
-    scripts/ledger.py --check`, agent-cadence's, which every tree at or after `OLDEST` ships.
+  - **`ledger:`** carries, beside the ledger, the `{ledger_check}` the briefs name: agent-cadence's `ledger.py
+    --check`, which every tree at or after `OLDEST` ships — in a pinned repo the resolver's command as the session
+    types it (`cadence.typed`, said *agent-cadence run ledger.py --check*), and only in a repo that keeps synced
+    copies `python3 scripts/ledger.py --check` (under `files/` in agent-cadence's source; `repoconfig.layout`).
   **The layout slots** a built-in brief names (`repoconfig.layout`, TD-588) are `{gate}` (the gate,
-  `python3 scripts/check_cadence.py --pr {pr}`, the `{pr}` filled as `<n>` after the rest), `{merge}`
-  (cadence step 5's line, TD-1412: `m=$(mktemp -d); python3 scripts/check_cadence.py --pr {pr} --trailers
-  "$m/gate"; python3 scripts/forge.py squash-message {pr} --gate "$m/gate" --out "$m" && gh pr merge {pr}
+  `<check> --pr {pr}`, the `{pr}` filled as `<n>` after the rest), `{merge}`
+  (cadence step 5's line, TD-1412: `m=$(mktemp -d); <check> --pr {pr} --trailers
+  "$m/gate"; <forge> squash-message {pr} --gate "$m/gate" --out "$m" && gh pr merge {pr}
   --squash --match-head-commit "$(cat "$m/sha")" --subject "$(cat "$m/subject")" --body-file "$m/body"`,
+  where `<check>` and `<forge>` are agent-cadence's `check_cadence.py` and `forge.py` as the session types them:
+  in a repo that pins agent-cadence the resolver's commands (`cadence.typed`, said *agent-cadence run
+  check_cadence.py* and *agent-cadence run forge.py*, under a container node's own venv there, TD-1014), and only
+  in a repo that keeps synced copies `python3 scripts/check_cadence.py` and `python3 scripts/forge.py` (under
+  `files/` in agent-cadence's source);
   one command whose squash ends in the `Merged-by:` trailer. The slot is filled without reading the tree,
   so it adds no read to a brief's composition, a container node's included. Its text carries the old pin's
   cure in one sentence after the line: *where the line is refused because `--trailers` is unrecognized or `squash-message` is not
