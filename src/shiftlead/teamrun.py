@@ -2188,9 +2188,30 @@ def _holder_words(
         return str(own), f"settle what it holds ({unsafe}) before its Close"
     if own is None:
         return f"{name} {state}", f"let it finish, or Kill that one session (`ao kill {hid}`, or Kill on its card)"
+    if own == f"{name} winding down":
+        return own, _winding_down_cure(rec, team)
     if " waiting on " in own:
         return own, f"it waits on {own.split(' waiting on ', 1)[1]}: answer that, or let it finish"
     return own, f"let it finish, or Kill that one session (`ao kill {hid}`, or Kill on its card)"
+
+
+def _winding_down_cure(rec: dict[str, Any], team: str) -> str:
+    """A marked member's cure while it winds down (design §4.9a *A refused start says why*, TD-2712): the home closes
+    it once it settles, then Start again; held open by a dialog, unpushed work or a live background shell or
+    subagent, what holds it and the act that frees it, or Stop now. Never Kill: a dialog may guard its work."""
+    held: list[str] = []
+    if rec.get("state") == "needs-you" or rec.get("pending"):
+        held.append("answer its dialog")
+    if (unsafe := _unsafe_to_close(rec)) is not None:
+        held.append(f"push its work ({unsafe})")
+    if rec.get("shells_live"):
+        held.append("let its background shell finish")
+    if rec.get("subagents_live"):
+        held.append("let its subagent finish")
+    cure = "the home closes it once it settles, then press Start again"
+    if held:
+        cure += f"; held open: {', '.join(held)}, or Stop now (`ao team stop {team} --now`)"
+    return cure
 
 
 def _close_concluded(
