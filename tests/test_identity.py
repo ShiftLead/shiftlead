@@ -510,6 +510,23 @@ def test_a_gone_pane_is_matched_by_session_id_then_terminal_never_by_a_walk():
     assert identity.classify_gone(133, x, fp) is None  # gone before it could be read
 
 
+def test_the_newest_alarm_is_the_one_seen_last_not_the_list_s_last():
+    """§4.8a: `suspended.why` and the card's mark name the newest alarm in words (TD-2709). The list keeps
+    its first alarms in order and counts a repeat in place, so the newest is the one whose `last` is latest:
+    here the first entry, seen again after the second."""
+    alarms: list = []
+    for claimed, at in (("ao-b", "00:00"), ("ao-c", "00:01"), ("ao-b", "00:02")):
+        entry = {"channel": "session ao-a", "claimed": claimed, "rpc": "msg"}
+        alarms = identity.coalesce(alarms, entry, f"2026-12-01T{at}:00Z")
+    newest = identity.newest_alarm(alarms)
+    assert newest is alarms[0]
+    assert identity.alarm_words(newest) == "session ao-a claimed to be ao-b on msg ×2"
+    assert identity.newest_alarm([]) is None and identity.newest_alarm(["junk"]) is None
+    assert identity.newest_alarm("junk") is None
+    assert identity.alarm_words({"claimed": identity.OTHERS, "count": 3}) == "and 3 more distinct claims"
+    assert identity.alarm_words({"channel": "outside", "rpc": "kill"}) == "outside sent no caller on kill"
+
+
 def test_identical_alarms_coalesce_so_a_loop_cannot_evict_a_different_one():
     a = {"channel": "session ao-x", "claimed": "ao-y", "rpc": "msg"}
     b = {"channel": "outside", "claimed": "ao-x", "rpc": "kill"}
@@ -1090,7 +1107,7 @@ def test_a_nodes_session_alarms_reach_the_home_on_the_replica():
     assert apply_node(here, {"identity_alarms": [alarm]}).identity_alarms == [alarm]
 
 
-async def test_suspend_stops_a_session_and_keeps_it_stopped(agent, hookstub, tmp_path):
+async def test_suspend_stops_a_session_and_keeps_it_stopped(agent, hookstub, tmp_path, monkeypatch):
     """§4.8a *An alarm's answers* → **Suspend** (TD-077 a2): a person stops a session under
     suspicion at once — no wrap-up, a session under suspicion is not asked to tidy — and the
     record wears `suspended: {at, by, why}`, the home's own field. Then every road a **session**
@@ -1107,6 +1124,10 @@ async def test_suspend_stops_a_session_and_keeps_it_stopped(agent, hookstub, tmp
         await feeder.call("hook", session=sid, adapter_id="conv-77", state="idle")
         await wait_state(person, sid, "idle")
         agent._id_alarm({"channel": f"session {sid}", "claimed": "ao-b", "rpc": "msg"}, sid)
+        # a second, later alarm: `why` is the newest in words (§4.8a, TD-2709), not the first one's claimed id
+        with monkeypatch.context() as m:  # its own context: the fixtures' patches stay
+            m.setattr("sessionorc.agent_identity.now_iso", lambda: "2999-01-01T00:00:00Z")
+            agent._id_alarm({"channel": f"session {sid}", "claimed": "ao-c", "rpc": "td_add"}, sid)
 
         # a session cannot suspend — the mirror of `identity_ack`: one could stop its rival
         async with LocalClient(caller="ao-somebody") as session:  # no grant is needed to be refused
@@ -1115,7 +1136,8 @@ async def test_suspend_stops_a_session_and_keeps_it_stopped(agent, hookstub, tmp
         assert (await person.call("get", id=sid))["suspended"] is None
 
         got = await person.call("suspend", id=sid)
-        assert got["suspended"]["by"] == "person" and got["suspended"]["why"] == "ao-b"
+        assert got["suspended"]["by"] == "person"
+        assert got["suspended"]["why"] == f"session {sid} claimed to be ao-c on td_add"
         assert got["state"] == "exited" and got["pane"] is False  # stopped as a kill stops it
         assert (await person.call("get", id=sid))["identity_alarms"]  # the alarms stay: it is not an answer
         assert (await person.call("inbox"))["trail"] == []  # a suspension ends no row, so it writes none

@@ -107,20 +107,6 @@ def _count(raw: Any) -> int:
         return 1
 
 
-def alarm_words(a: dict[str, Any]) -> str:
-    """One alarm in words (design §4.8a: `{channel, claimed, rpc, count, at, last}`). The `(others)`
-    entry stands for every distinct alarm past the list's room and names no rpc, so it is said as
-    what it is rather than printed as a row with empty fields."""
-    n = _count(a.get("count"))
-    claimed = str(a.get("claimed") or "")
-    if claimed == identity.OTHERS:
-        return f"and {n} more distinct claim{'' if n == 1 else 's'}"
-    channel = str(a.get("channel") or "an unknown channel")
-    rpc = str(a.get("rpc") or "a request")
-    who = f"claimed to be {claimed}" if claimed else "sent no caller"
-    return f"{channel} {who} on {rpc}{'' if n == 1 else f' ×{n}'}"
-
-
 def alarm_view(raw: Any) -> list[dict[str, Any]]:
     """A record's (or the host's) `identity_alarms` as the page shows them: the words, and the
     first and last time for the browser to put in the person's own clock. **Tolerant by design** —
@@ -140,7 +126,7 @@ def alarm_view(raw: Any) -> list[dict[str, Any]]:
         # are instants, so the row upgrades them to the browser's own clock once its script runs —
         # but a page that never runs it, or a screenshot of one, still reads *2h 5m ago*, not `…`.
         out.append({
-            "words": alarm_words(a),
+            "words": identity.alarm_words(a),
             "at": at,
             "last": last or at,
             "at_words": f"{_age(at, now)} ago" if _age(at, now) else "",
@@ -186,7 +172,7 @@ def alarm_note(alarms: list[dict[str, Any]]) -> str:
     there are none, which is what draws no mark."""
     if not alarms:
         return ""
-    newest = max(alarms, key=lambda a: (a["last"], a["at"]))
+    newest = identity.newest_alarm(alarms) or alarms[-1]
     rest = f" · {len(alarms)} alarms in all" if len(alarms) > 1 else ""
     return f"identity alarm: {newest['words']}{rest}"
 
