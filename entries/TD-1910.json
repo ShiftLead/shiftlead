@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-1910",
+ "holder": null,
  "branch": "design-td-1910",
  "pr": 5836,
  "entered_at": "2026-12-10T12:56:01Z",
@@ -15,7 +15,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "1bd64b13b044c98c399cbd98609631406a73d146",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "1bd64b13b044c98c399cbd98609631406a73d146",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -294,6 +299,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T12:56:01Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #5836 at 1bd64b13b: the four earlier findings are answered; synopsis is 40 non-blank lines, no backticks. Two minors stand, neither blocks: \u00a74.9b decide overstates the open road (a gated item naming another repo's entry is refused by delegate_problem rule 4, so only the no-gate case is open; TD-3131's builder should not test the other); the synopsis no longer says a director question ends on a do-nothing Not now answer.",
+   "by": "ao-shiftlead-fact-check-td-1910",
+   "to": "merge",
+   "head": "1bd64b13b044c98c399cbd98609631406a73d146",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-1910",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T12:56:16Z",
+    "ended": "2026-12-10T12:56:38Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T12:56:38Z"
   }
  ],
  "intent": null,
@@ -341,5 +375,10 @@
   "ao-shiftlead-fact-check-td-1910": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "1bd64b13b044c98c399cbd98609631406a73d146",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
