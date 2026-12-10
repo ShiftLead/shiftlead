@@ -2715,6 +2715,9 @@ async def test_a_nodes_orphan_is_answered_on_the_homes_checkout_of_its_repo_or_r
     from sessionorc import mail
     from sessionorc.models import MailEntry
 
+    # a repos pass in flight read the registry before `_registry` wrote it, and lands after the plant below: it
+    # drops the planted repo as gone, and the inbox read names no board (TD-3075, as TD-2984 for its neighbour)
+    await park_ticks(agent)
     _registry(tmp_path, repo)
     agent._repos.setdefault(str(repo), {"root": str(repo)})
     name = repo.name  # the home's checkout's name, which the node's checkout of the repo is named by its roster
