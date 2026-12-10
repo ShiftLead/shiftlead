@@ -1487,9 +1487,10 @@ class HostAgent(
         return out
 
     async def _tick_loop(self) -> None:
+        stall.BY.set("tick")  # the tick's pushes are counted as its (TD-3102); this task's context alone
         while True:
             try:
-                await self.tick()
+                await stall.timed("tick", self.tick())
             except Exception:  # noqa: BLE001
                 log.exception("tick failed")
             try:  # whatever the tick did before it failed is told, and what nothing else pushes (TD-2575): every record
@@ -1772,6 +1773,7 @@ class HostAgent(
         subject and text name and its envelope's `repo` — computed here, never stored, and never the text)."""
         out = {"host": self.host, "home": self.home, "mode": self.mode, "home_reachable": self.home_reachable()}
         out["built_from"], out["started_at"] = dict(self.build), self.started_at
+        out["loop"] = stall.spent.view()  # the loop's account over the last hour (§4.4, TD-3102)
         if self.mode == "home":
             out["links"] = {h: dict(v) for h, v in sorted(self.links.items())}
             out["promotes"] = self._promotes_view()

@@ -4,25 +4,51 @@ every thread's stack once to stderr, the service's journal, whatever holds the i
 has beaten since. The stacks are read from inside the interpreter (`sys._current_frames`), under its lock, so no frame
 is read while it changes: the C library's timer (`faulthandler.dump_traceback_later`) that did this before wrote them
 from outside it while the threads ran, and crashed the UI (TD-3071). A loop stuck in C code that holds the lock gets no
-stacks. Nothing else is changed."""
+stacks.
+
+A loop late by a second or two never goes `LATE` without a beat, so the watch says what it spends on such a beat too
+(TD-3102): once a beat is `SLOW` late and the loop has not beaten since, the thread writes the loop thread's stack
+alone, at most once every `SAMPLE_EVERY`; and `spent` keeps the loop's account over the last hour, each section's
+count, the seconds the loop thread spent running its own steps (`timed`: never the awaits in which other work ran, and
+never a section timed inside it) and its longest, beside the late beats. `beat` writes the account to the log once an
+hour and the host agent serves it as its `host` reading's `loop` (design §4.4 *A loop that is late says what it
+spends*). Nothing else is changed."""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import logging
 import sys
 import threading
 import time
 import traceback
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Generator
 from typing import Any
 
 log = logging.getLogger("shiftlead.stall")
 
 BEAT = 0.5  # seconds between two beats, and between two reads of the stamp
 LATE = 5.0  # seconds without a beat before the stacks are written
-SLOW = 1.0  # seconds late at which a beat is logged
+SLOW = 1.0  # seconds late at which a beat is logged, and the loop thread's stack written
+SAMPLE_EVERY = 300.0  # seconds between two writes of the loop thread's stack for a slow beat
+WINDOW = 3600.0  # seconds of the loop's account kept and told
+BUCKET = 60.0  # seconds per bucket of the account
+TELL_EVERY = 3600.0  # seconds between two writes of the account to the log
+
+# who a push is made for (TD-3102): `hook` in a hook's call, `tick` in the tick, else `call`
+BY: contextvars.ContextVar[str] = contextvars.ContextVar("stall_by", default="call")
+
+
+def loop_stack(late: float, ident: int) -> str:
+    """The loop thread's stack alone, most recent call last, under a line that says how late the loop is; "" where
+    that thread is gone."""
+    frame = sys._current_frames().get(ident)
+    if frame is None:
+        return ""
+    head = f"Slow: the event loop is {late:.1f} s late; its thread's stack follows, most recent call last:\n"
+    return head + "".join(traceback.format_stack(frame))
 
 
 def stacks(late: float, skip: int | None = None) -> str:
@@ -42,10 +68,12 @@ class Watch:
 
     def __init__(self) -> None:
         self.last = time.monotonic()  # the loop's last beat; a float's assignment is atomic under the lock
+        self.ident: int | None = None  # the loop's thread, set by its first beat
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
     def stamp(self) -> None:
+        self.ident = threading.get_ident()
         self.last = time.monotonic()
 
     def start(self) -> None:
@@ -63,30 +91,182 @@ class Watch:
 
     def _run(self) -> None:
         written: float | None = None  # the stamp whose stall was written: once per stall
+        sampled: float | None = None  # the stamp whose slow beat had its loop's stack written
+        sampled_at = -SAMPLE_EVERY  # when, by the monotonic clock
         while not self._stop.wait(BEAT):
             last = self.last
-            late = time.monotonic() - last
-            if late < LATE or written == last:
-                continue
-            written = last
-            try:
-                err = sys.__stderr__
-                err.write(stacks(late, skip=threading.get_ident()))
-                err.flush()
-            except Exception:  # noqa: BLE001 — a stderr that will not take it: the watch goes on, the service too
-                log.exception("the stall watch could not write the stacks")
+            now = time.monotonic()
+            age = now - last
+            if age >= LATE:
+                if written == last:
+                    continue
+                written = sampled = last  # a stall's every stack holds the loop's: no sample beside it
+                self._write(stacks(age, skip=threading.get_ident()))
+            elif (
+                age - BEAT >= SLOW  # the beat stamped at `last` was due `BEAT` after it
+                and sampled != last
+                and now - sampled_at >= SAMPLE_EVERY
+                and self.ident is not None
+            ):
+                sampled, sampled_at = last, now
+                self._write(loop_stack(age - BEAT, self.ident))
+
+    @staticmethod
+    def _write(text: str) -> None:
+        if not text:
+            return
+        try:
+            err = sys.__stderr__
+            err.write(text)
+            err.flush()
+        except Exception:  # noqa: BLE001 — a stderr that will not take it: the watch goes on, the service too
+            log.exception("the stall watch could not write the stacks")
+
+
+class Spent:
+    """The loop's account over the last `WINDOW` (TD-3102), in `BUCKET`-wide buckets: per section its count, the
+    seconds the loop thread ran its code and its longest; and the late beats' count and latest. Written and read on
+    the loop's thread alone."""
+
+    def __init__(self, clock: Any = time.monotonic) -> None:
+        self._clock = clock
+        self.since = clock()
+        self._buckets: dict[int, dict[str, list[float]]] = {}  # bucket -> section -> [count, busy, longest]
+
+    def _bucket(self) -> dict[str, list[float]]:
+        now = int(self._clock() // BUCKET)
+        for k in [k for k in self._buckets if k <= now - WINDOW / BUCKET]:
+            del self._buckets[k]
+        return self._buckets.setdefault(now, {})
+
+    def add(self, section: str, busy: float) -> None:
+        row = self._bucket().setdefault(section, [0, 0.0, 0.0])
+        row[0] += 1
+        row[1] += busy
+        row[2] = max(row[2], busy)
+
+    def late(self, late: float) -> None:
+        """A beat `late` seconds late: counted as the section `late`, its seconds how late."""
+        self.add("late", late)
+
+    def view(self) -> dict[str, Any]:
+        """`{window, late: {n, total, longest}, sections: {name: {n, busy, longest, share}}}`, the window in seconds
+        (the uptime while it is under `WINDOW`), `share` the section's busy seconds over the window."""
+        self._bucket()
+        window = min(WINDOW, max(self._clock() - self.since, 1e-9))
+        rows: dict[str, list[float]] = {}
+        for b in self._buckets.values():
+            for name, (n, busy, longest) in b.items():
+                r = rows.setdefault(name, [0, 0.0, 0.0])
+                r[0] += n
+                r[1] += busy
+                r[2] = max(r[2], longest)
+        late = rows.pop("late", [0, 0.0, 0.0])
+        out = {
+            name: {"n": int(n), "busy": round(busy, 4), "longest": round(longest, 4), "share": busy / window}
+            for name, (n, busy, longest) in sorted(rows.items())
+        }
+        return {
+            "window": round(window, 1),
+            "late": {"n": int(late[0]), "total": round(late[1], 2), "longest": round(late[2], 2)},
+            "sections": out,
+        }
+
+
+spent = Spent()
+
+
+def words(view: dict[str, Any]) -> str:
+    """The account in the words the journal's hourly line and `ao status -v`'s `loop:` line use."""
+    try:
+        mins = max(1, round(float(view["window"]) / 60))
+        late = view.get("late") or {}
+        n = int(late.get("n") or 0)
+        head = f"last {mins} min: {n} late beat{'' if n == 1 else 's'}"
+        if n:
+            head += f", longest {float(late.get('longest') or 0):.1f} s"
+        parts = [head]
+        for name, r in (view.get("sections") or {}).items():
+            parts.append(
+                f"{name} {float(r['busy']):.1f} s ({100 * float(r['share']):.1f}%, "
+                f"longest {float(r['longest']):.2f} s, ×{int(r['n'])})"
+            )
+        return " · ".join(parts)
+    except (KeyError, TypeError, ValueError):
+        return "unreadable"
+
+
+class _Running(threading.local):
+    def __init__(self) -> None:
+        self.stack: list[_Timed] = []
+
+
+_running = _Running()
+
+
+class _Timed:
+    """`coro` awaited with the loop thread's time in its own steps counted as `section` (TD-3102): each step of the
+    coroutine is timed, less any section timed inside it, which counts its own."""
+
+    __slots__ = ("_coro", "_section", "_busy", "_inner")
+
+    def __init__(self, section: str, coro: Coroutine[Any, Any, Any]) -> None:
+        self._coro, self._section, self._busy, self._inner = coro, section, 0.0, 0.0
+
+    def _step(self, send: Any, value: Any) -> Any:
+        _running.stack.append(self)
+        start = time.perf_counter()
+        try:
+            return send(value)
+        finally:
+            took = time.perf_counter() - start
+            _running.stack.pop()
+            self._busy += took
+            if _running.stack:
+                _running.stack[-1]._inner += took
+
+    def __await__(self) -> Generator[Any, Any, Any]:
+        coro = self._coro
+        send, arg = coro.send, None
+        try:
+            while True:
+                try:
+                    out = self._step(send, arg)
+                except StopIteration as done:
+                    return done.value
+                try:
+                    arg = yield out
+                    send = coro.send
+                except GeneratorExit:
+                    coro.close()
+                    raise
+                except BaseException as e:  # noqa: BLE001 — a cancel or an error thrown in goes to the coroutine
+                    send, arg = coro.throw, e
+        finally:
+            spent.add(self._section, max(0.0, self._busy - self._inner))
+
+
+async def timed(section: str, coro: Coroutine[Any, Any, Any]) -> Any:
+    """`await timed("tick", self.tick())`: `coro` awaited, its loop time counted as `section` in `spent`; a coroutine
+    itself, so a task can run it."""
+    return await _Timed(section, coro)
 
 
 async def beat(watch: Watch) -> None:
     """Stamp `watch` until cancelled, and log a beat that came `SLOW` seconds or more late, with how late: a loop kept
     busy by many short steps never goes `LATE` seconds without one."""
     loop = asyncio.get_running_loop()
+    told = loop.time()
     while True:
         watch.stamp()
         due = loop.time() + BEAT
         await asyncio.sleep(BEAT)
         if (late := loop.time() - due) >= SLOW:
             log.warning("the event loop was %.1f s late", late)
+            spent.late(late)
+        if loop.time() - told >= TELL_EVERY:
+            told = loop.time()
+            log.info("the event loop over the %s", words(spent.view()))
 
 
 async def watched(serving: Coroutine[Any, Any, Any]) -> Any:
