@@ -2096,3 +2096,73 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 @media (max-width: 720px) {
   .teampage form.setcard > .setrow, .teampage form.setcard > .setrow.setschedule { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- design §4.5 screen 16 **Settings** and *What moves* (TD-2894, built by TD-2903) ----
+   Two bands, *Set here* then *Read from files*, each section under a section head; the section index under the rail's
+   Settings link (chips under the head on a phone); Repos one table; a card the person changes here filled, a file's
+   values flat; the disabled Save outlined, a card holding a change amber-edged with *n changes not saved*. */
+.setrail .railsecs { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 6px 10px; padding-left: 0; border-left: 1px solid var(--line); }
+.setrail .railsecgroup { display: flex; flex-direction: column; gap: 1px; }
+.setrail .railsecs a { padding: 3px 10px; font-size: var(--t-small); border-radius: 0 6px 6px 0; }
+.setrail .railsecs a.on { color: var(--fg); background: var(--hover); font-weight: 600; box-shadow: inset 2px 0 0 var(--link); }
+.setchips { display: none; }
+.setpage .setband { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 18px; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+.setpage .setband .setbandname { margin: 0; font-size: var(--t-title); font-weight: 700; }
+.setpage .setband .note { font-size: var(--t-small); }
+.setpage .sechead .note { font-size: var(--t-small); }
+/* the disabled Save is drawn outlined; a card holding a change gets the amber edge and its count, in the warn colour */
+.setpage .setsave:disabled { background: transparent; color: var(--muted); border-color: var(--border); opacity: 1; }
+.setpage .setcard.setunsaved { border-color: var(--warn-line); box-shadow: inset 3px 0 0 var(--warn-line); }
+.setpage .setdirty { color: var(--warn-fg); font-size: var(--t-small); }
+/* number columns right-aligned in mono: the Prices fields */
+.setpage .setweight .setprice, .setpage .setnum { text-align: right; font-family: "JetBrains Mono", ui-monospace, monospace; }
+.setpage .setweight.sethead > span:not(:first-child) { text-align: right; padding-right: 7px; }
+.setpage .setweight .setprice { width: 100%; }
+/* Read from files: a file's values sit flat, under a hairline, a default marked in small print beside it */
+.setpage .setflat { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 4px; }
+.setpage .setflat .setfoot { border-top: 0; padding-top: 0; }
+.setpage .setflat .setsuites { margin: 4px 0; }
+.setpage .sethosts .setvals { grid-template-columns: 160px minmax(0, 1fr) 160px minmax(0, 1fr); }  /* Hosts are two columns */
+/* **Repos is one table**: a row per checkout, Promote auto, Pull, Sync and Swept columns, each column's hint once in its
+   head, a cell's words under its switch, the checkout's .shiftlead.yml folded under its row */
+.setpage .setrepos { --rp-cols: minmax(150px, 1.3fr) repeat(3, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+.setpage .setrepos.swept { --rp-cols: minmax(150px, 1.3fr) repeat(4, minmax(0, 1fr)); }
+.setpage .setrepohead, .setpage .setrepo { display: grid; grid-template-columns: var(--rp-cols); gap: 6px 14px; padding: 12px 14px; align-items: start; }
+.setpage .setrepohead { border-bottom: 1px solid var(--line); font-weight: 600; }
+.setpage .setrepohead > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.setpage .setrepohead .note { font-size: var(--t-small); font-weight: 400; line-height: 1.35; }
+.setpage .setrepo + .setrepo { border-top: 1px solid var(--line); }
+.setpage .setreponame { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.setpage .setreponame .note { font-size: var(--t-small); overflow-wrap: anywhere; }
+.setpage .setcell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.setpage .setcell .setword { font-size: var(--t-small); overflow-wrap: anywhere; line-height: 1.35; }
+.setpage .setcell .setcol { display: none; }
+.setpage .setrepoerr { grid-column: span 2; }
+.setpage .setfold { grid-column: 1 / -1; }
+.setpage .setfold > summary { cursor: pointer; font-size: var(--t-small); width: max-content; max-width: 100%; }
+.setpage .setfold > summary .note { font-size: var(--t-small); }
+.setpage .setfold[open] > summary { margin-bottom: 6px; }
+.setpage .setfoldhead { align-items: center; padding: 0 0 6px 12px; flex-wrap: nowrap; }
+.setpage .setfoldhead .setfoot { flex: 1; min-width: 0; border-top: 0; padding-top: 0; flex-wrap: nowrap; }
+.setpage .setfoldhead .setfoot .note { font-size: var(--t-small); }
+.setpage .setfold > .setvals { padding-left: 12px; border-left: 1px solid var(--line); }
+/* Tools' head on a switched host: *trust a reading for*, its words under the head while it has focus, a refusal red */
+.toolspage .toolsmaxage { display: inline-flex; align-items: center; gap: 6px; }
+.toolspage .toolsmaxage .input { width: 5.5em; }
+.toolspage .toolsmaxsaid { font-size: var(--t-small); }
+.toolspage .toolsmaxsaid.refused { color: var(--stalled); }
+@media (max-width: 720px) {
+  .setrail .railsecs { display: none; }  /* on a phone the rail lists no sections: the chips under the head do */
+  .setchips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 4px; }
+  .setchips::-webkit-scrollbar { display: none; }
+  .setchips a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 20px; color: var(--fg); text-decoration: none; white-space: nowrap; }
+  .setarea .page .setchips a:not(.btn) { padding-block: 0; }
+  .setchips a.on { border-color: var(--fg); background: var(--hover); font-weight: 600; }
+  /* a Repos row is a card of its columns' label and control pairs, its folded values under it */
+  .setpage .setrepohead { display: none; }
+  .setpage .setrepo, .setpage .setrepos.swept .setrepo { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .setpage .setcell { display: grid; grid-template-columns: 100px auto minmax(0, 1fr); align-items: center; gap: 8px; }
+  .setpage .setcell .setcol { display: block; font-size: var(--t-small); color: var(--muted); }
+  .setpage .setrepoerr { grid-column: auto; }
+  .setpage .sethosts .setvals { grid-template-columns: minmax(0, 1fr); }  /* Hosts are one column */
+}

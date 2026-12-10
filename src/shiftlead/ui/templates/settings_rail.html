@@ -1,7 +1,11 @@
 {#- design §4.9d *Where the settings pages sit* (TD-2059), §4.5 screen 16 *The rail* (TD-2899): the six pages in screen
     15's order under two small-print group labels; the current page carries `aria-current`. On a phone the labels go and
-    a hairline stands between the groups -#}
+    a hairline stands between the groups. On Settings its sections are listed under its link (screen 16 *The section
+    index*); on a phone the rail lists no sections -#}
 <nav class="setrail" aria-label="Settings pages">
 {%- for group, pages in [("This install", [("Settings", "/settings"), ("Tools", "/tools")]), ("How work runs", [("Flows", "/flows"), ("Briefs", "/briefs"), ("Teams", "/teams"), ("Built-in seats", "/builtins")])] %}
-<div class="railgroup"><span class="raillabel">{{ group }}</span>{% for label, href in pages %}<a href="{{ href }}"{% if label == rail_on %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</div>
+<div class="railgroup"><span class="raillabel">{{ group }}</span>{% for label, href in pages %}<a href="{{ href }}"{% if label == rail_on %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
+{%- if label == rail_on and setsections is defined %}{#- §4.5 screen 16 *The section index*: the page's sections under its link, each a link to its section; the one in view is marked by `AO.sectionIndex` -#}
+<div class="railsecs">{% for part in setsections %}<div class="railsecgroup">{% for id, name in part %}<a href="#sec-{{ id }}" data-sec="sec-{{ id }}">{{ name }}</a>{% endfor %}</div>{% endfor %}</div>
+{%- endif %}{% endfor %}</div>
 {%- endfor %}</nav>
