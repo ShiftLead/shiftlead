@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3102",
+ "holder": null,
  "branch": "build-td-3102",
  "pr": 5785,
  "entered_at": "2026-12-10T08:22:03Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "5eee32b02a2a117f5249edc285269c6df2925714",
+   "head": "2709abd538e4492cc1c8ff0b1e91d4d1c4267065",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T08:22:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5785 at 2709abd538e4492cc1c8ff0b1e91d4d1c4267065 (TD-3102), second pass. Ready. The five findings of the first read are each dealt with and checked against the code: (1) \u00a74.4, stall.py's docstring and the history now say a stall may be preceded by its own slow beat's stack and is never followed by one, which is what Watch._run does, and the test now runs with LATE > SLOW + BEAT as production has it and asserts the order; (2) \u00a74.4 and \u00a74.7 say 'longest' and 'last 60 min', as Spent.view and words do; (3) \u00a74.4 says work the tick starts as tasks is in no section but its pushes and that there is no total, and TD-3121's Fix leans on the Slow stacks for it; (4) \u00a74.4 says the host agent alone writes the hourly line; (5) cmd_service drops 'loop' from 'build', with a test. Also checked: a hook call and a forwarded call each run as a task of their own, so BY does not leak; _Timed passes values, errors, cancels and close through; sessionorc imports no shiftlead; no \u00a74.5a control and no UI file is touched; cadence/precheck is green at this head. 1 finding, not blocking: the Spent class docstring in src/sessionorc/stall.py still says 'the late beats' count and latest', where the code and the design keep the longest; reword it in a later change.",
+   "by": "ao-shiftlead-protected-read-td-3102",
+   "to": "merge",
+   "head": "2709abd538e4492cc1c8ff0b1e91d4d1c4267065",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3102",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T08:22:11Z",
+    "ended": "2026-12-10T08:23:32Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 150864,
+      "cache_write": 54944,
+      "input": 6,
+      "output": 3223,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2978
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 14,
+      "output": 12455,
+      "cache_read": 539029,
+      "cache_write": 89739,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5524
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T08:23:32Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2709abd538e4492cc1c8ff0b1e91d4d1c4267065",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
