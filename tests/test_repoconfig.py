@@ -747,3 +747,26 @@ def test_merge_reads_no_file_and_its_pr_is_filled(tmp_path):
     assert "{pr}" not in text and "{merge}" not in text
     assert f"merge: {before['{merge}'].replace('{pr}', '<n>')}\n" in text
     assert made["slots"]["{merge}"] == {"text": before["{merge}"]} and list(made["slots"])[-1] == "{pr}"
+
+
+def test_a_repos_own_role_is_a_directory_its_brief_fills_the_template_and_only_plain_takes_a_whole_brief(
+    tmp_path, monkeypatch
+):
+    """TD-2814 (design §4.8, §4.9c): a `roles:` key naming no preset and no directory is refused when the
+    file is read; a repo's own role is a directory whose `template.md` its `brief:` supplements in the
+    `{repo}` slot; the built-in `plain`, the one role with no template, takes its `brief:` as the whole brief."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    root = tmp_path / "r"
+    root.mkdir()
+    (root / "x.md").write_text("the repo's words\n")
+    (root / ".shiftlead.yml").write_text("roles:\n  myrole: {brief: x.md}\n  plain: {brief: x.md}\n")
+    with pytest.raises(ValueError, match="`roles`.myrole: unknown role 'myrole'"):
+        repoconfig.load(root)
+    define(root / ".shiftlead" / "roles", "myrole", "kind: worker\n", "mine: {lane}\n{repo}\n")
+    cfg = repoconfig.load(root)
+    mine = repoconfig.resolve_role(cfg, "myrole")
+    assert mine.template is None and mine.defined == root / ".shiftlead" / "roles" / "myrole"
+    assert mine.brief_text(["TD-1"]) == "mine: TD-1\nthe repo's words\n"
+    plain = repoconfig.resolve_role(cfg, "plain")
+    assert plain.template is None and plain.defined is None
+    assert plain.brief_text() == "the repo's words\n"

@@ -660,8 +660,9 @@ class Role:
     def template(self) -> str | None:
         """The package template this role's brief is built on (design §4.8, TD-114): the built-in
         preset's of the same name, whatever layer spoke last — a repo's brief is a supplement to it,
-        never a replacement. None for a role the package does not ship (the repo's brief is then the
-        whole brief) and for `plain`."""
+        never a replacement. None for a role defined in a directory, whose template is its own
+        `template.md` (`defined`, §4.9c), and for `plain`, the one role with no template, whose brief
+        is then the whole brief (§4.8)."""
         return (PRESETS.get(self.name) or {}).get("brief")
 
     def _path(self, brief: str) -> Path:
@@ -714,8 +715,9 @@ class Role:
         `{techlead}` with the team's seat, `{manager}` with its manager and `{context}` with the
         seat's primer — `context`, a team's `context:`, else the role's own `primer:` where its file is in the
         checkout (`primer_path`, §4.9d) — (each `none` without one), in the supplement's text as in the template's.
-        A role the package ships no template for takes the repo's brief as the whole brief; None
-        for one with neither (`plain`). `read` reads a repo's file — this host's disk by default, or
+        A role defined in a directory (§4.9c) is composed on its own `template.md` with the same
+        slots; `plain`, the one role with no template, takes the repo's brief as the whole brief, and
+        None with none. `read` reads a repo's file — this host's disk by default, or
         another host's checkout across the link (design §4.4a "Teams across hosts", TD-057 step
         4b.3), a repo flow's stage brief with it; a template is always the package's own. `on_call`
         takes the template's seat shape where the package ships one (`ON_CALL_BRIEFS`: a manager on
@@ -732,7 +734,7 @@ class Role:
 
         Beside the text, what it was made from (design §6 *Keeping a team running* rule 7, TD-217):
         `prompt_from = {base, slots}` — `base` the template's path as installed, or the repo's brief
-        for a role with no template; `slots` each placeholder, in the order it is filled, as
+        for `plain`; `slots` each placeholder, in the order it is filled, as
         `{file: <absolute path>}` (the repo's brief, whose text goes in stripped, `none` when empty) or
         `{text: …}` — so
         a replay can fill `base` again from the files as they are then. None with no text."""
