@@ -210,7 +210,7 @@ async def test_the_start_sets_both_aside_and_tells_the_person_once(tmp_path, mon
         (inbox_aside,), (record_aside,) = _aside(inbox), _aside(record)
         assert str(inbox_aside) in note.text and str(record_aside) in note.text, "one note names every file"
         assert inbox_aside.read_bytes() == GARBAGE and record_aside.read_bytes() == b"\x00\x00"
-        a._system_note(PERSON, "a later save of the inbox")
+        a._system_note(PERSON, "a later save of the inbox", fold=None)
         assert inbox_aside.read_bytes() == GARBAGE
         b = HostAgent(tmux=tmux)
         assert len(_notes(b)) == 1, "the next start names nothing again"

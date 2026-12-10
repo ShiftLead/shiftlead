@@ -294,7 +294,7 @@ class _Agent(StageMixin):
     async def _host_roster(self, host: str) -> list[str]:
         return []
 
-    def _system_note(self, to: str, text: str, *, team: str | None = None) -> None:
+    def _system_note(self, to: str, text: str, *, team: str | None = None, fold: str | None = None) -> None:
         pass
 
 

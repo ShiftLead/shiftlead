@@ -57,6 +57,9 @@
       keyboard and a new tab reach it; `Enter` on the ringed row presses it. Not on the page itself. -#}
   {%- if not fold_open and not whole %}<a class="pagelink st" href="/inbox/{{ e.id }}" title="the whole entry, with its thread (Enter)">whole entry ›</a>{% endif %}
   <span class="st age" data-since="{{ e.at or '' }}">{{ e.age or '' }}</span>
+  {#- a folded `system` note (§4.5a *Inbox row: `note` and the rest of FYI*, §4.10 rule 2, TD-2640): how many notes of
+      its matter it stands for, and since when; the age ticks as the row's own does -#}
+  {%- if folded(e) %}<span class="st folded" title="the home told you this {{ folded(e) }} times; this row is the newest, the older ones are in the archive (ao inbox --old)">· {{ folded(e) }} times since <span class="age" data-since="{{ e.first_at or '' }}">{{ age_now(e.first_at) }}</span></span>{% endif %}
 </div>
 {%- endmacro %}
 

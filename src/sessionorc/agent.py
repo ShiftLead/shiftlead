@@ -6340,6 +6340,7 @@ class HostAgent(
                 f"{len(aside)} file{'s' if len(aside) != 1 else ''} could not be read at start and "
                 f"{'were' if len(aside) != 1 else 'was'} set aside, kept as they were: {names}. "
                 "Mail in them is not shown until it is put back by hand.",
+                fold=None,  # each start's own set-aside files: a one-off (§4.10 rule 2)
             )
 
     def _remote_store(self, host: str) -> SessionStore:

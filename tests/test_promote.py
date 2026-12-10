@@ -354,8 +354,9 @@ def test_auto_waits_while_check_stops_answering_though_a_last_reading_is_kept(ch
     readings, notes, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
     stale = readings["repo"]["stale"]
     assert stale and stale["why"] == f"waiting for a live reading — {readings['repo']['live_why']}"
-    assert len(notes) == 1 and notes[0].startswith("auto promote of `repo` has waited "), notes
-    assert notes[0].endswith(f" — {stale['why']}"), "told once it has stood, in its own words"
+    assert len(notes) == 1 and notes[0][0].startswith("auto promote of `repo` has waited "), notes
+    assert notes[0][1] == "promote-stale:repo", "a wait that stands folds into its own last note (§4.10 rule 2)"
+    assert notes[0][0].endswith(f" — {stale['why']}"), "told once it has stood, in its own words"
 
 
 def test_auto_promotes_once_and_the_outcome_is_read_from_check(checkout, monkeypatch):
@@ -368,7 +369,7 @@ def test_auto_promotes_once_and_the_outcome_is_read_from_check(checkout, monkeyp
     assert json.loads((promote.repo_dir("repo") / "inflight.json").read_text())["pid"] == intent["pid"]
     _wait_gone(intent["pid"])
     readings, notes, _, _, _ = promote.survey([str(checkout)], readings, False, {"repo": True}, datetime.now(UTC))
-    assert notes == [f"promoted `repo` `{main[:7]}` — 2 commits"]
+    assert notes == [(f"promoted `repo` `{main[:7]}` — 2 commits", "promote:repo")]
     assert readings["repo"]["inflight"] is None and readings["repo"]["live"] == main
     assert not (promote.repo_dir("repo") / "inflight.json").exists()
     assert (promote.repo_dir("repo") / f"{main}.log").exists()
@@ -393,7 +394,9 @@ def test_a_run_that_leaves_live_elsewhere_fails_and_blocks_its_commit(checkout, 
     sha = readings["repo"]["main"]
     assert f["why"].startswith("the run ended and live is ") and f["tail"] == ["it broke"]
     assert f["exit"] == 3 and f["blocks"] == sha  # a promote blocks its own commit (TD-1554)
-    assert notes == [f"promote of `repo` `{sha[:7]}` failed — {f['why']}"]  # its note, once, beside the fail
+    assert notes == [
+        (f"promote of `repo` `{sha[:7]}` failed — {f['why']}", "promote:repo")
+    ]  # its note, once, beside the fail
     assert readings["repo"]["unmet"]["name"] == "failed"
     readings, notes, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"] is None and notes == []  # nothing at the blocked commit, no second note
@@ -1123,7 +1126,7 @@ def _smoke_block(checkout: Path, smoke: str | None = "default") -> tuple[Path, P
     return seen, code
 
 
-def _pass(checkout: Path, readings: dict, now: datetime | None = None) -> tuple[dict, list[str]]:
+def _pass(checkout: Path, readings: dict, now: datetime | None = None) -> tuple[dict, list[tuple[str, str]]]:
     """One watch pass (`check` alone) once the run or the smoke in flight has ended."""
     f = readings["repo"]["inflight"]
     if f:
@@ -1164,7 +1167,7 @@ def test_the_smoke_runs_once_check_reads_the_commit_and_the_promote_concludes_on
     assert promote.last("repo")["sha"] == main and promote.held("repo")  # the hold waits for the smoke
     assert promote.unmet(readings["repo"], press=True)[0] == "inflight"  # precondition (3) refuses a press
     readings, notes = _pass(checkout, readings)
-    assert len(notes) == 1 and notes[0].startswith(f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in ")
+    assert len(notes) == 1 and notes[0][0].startswith(f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in ")
     tree = (promote.repo_dir("repo") / "tree").resolve()  # a promote's smoke runs in its tree too (TD-2314)
     assert seen.read_text().split() == [str(tree), "promote", main, frm, str(checkout)]
     assert readings["repo"]["inflight"] is None and promote.held("repo") is None
@@ -1193,8 +1196,8 @@ def test_a_failed_smoke_rolls_back_to_from_with_the_hold_and_why(checkout):
     }
     assert readings["repo"]["inflight"]["phase"] == "smoke"
     readings, notes = _pass(checkout, readings)
-    assert notes[0].startswith(f"rolled back `repo` to `{frm[:7]}`: the smoke failed on `{main[:7]}` — smoke says 4")
-    assert "· smoke passed in " in notes[0] and readings["repo"]["live"] == frm
+    assert notes[0][0].startswith(f"rolled back `repo` to `{frm[:7]}`: the smoke failed on `{main[:7]}` — smoke says 4")
+    assert "· smoke passed in " in notes[0][0] and readings["repo"]["live"] == frm
     assert readings["repo"]["held"]["by"] == "smoke" and readings["repo"]["unmet"]["name"] == "held"
 
 
@@ -1208,7 +1211,7 @@ def test_a_rollbacks_failed_smoke_stands_as_a_failure_beside_its_hold(checkout):
     readings, _ = _pass(checkout, readings)
     readings, notes = _pass(checkout, readings)
     f = readings["repo"]["failed"]
-    assert notes == [promote.fail_note("repo", f)] and readings["repo"]["inflight"] is None
+    assert notes == [(promote.fail_note("repo", f), "promote:repo")] and readings["repo"]["inflight"] is None
     assert readings["repo"]["live"] == old
     assert f["why"] == f"smoke failed on {old[:7]}: smoke says 1" and f["exit"] == 1
     # a person's rollback whose intent carries no `main` (written before TD-1554) blocks main's head as the
@@ -1243,7 +1246,7 @@ def test_a_promotes_smoke_that_cannot_judge_stands_as_a_failure_and_rolls_nothin
     f = readings["repo"]["failed"]
     assert f["why"] == f"smoke could not judge {main[:7]}: the host agent was stopped by hand"
     assert f["why"].count("could not judge") == 1 and f["exit"] == 75 and f["blocks"] == main
-    assert notes == [promote.fail_note("repo", f)] and readings["repo"]["inflight"] is None
+    assert notes == [(promote.fail_note("repo", f), "promote:repo")] and readings["repo"]["inflight"] is None
     assert readings["repo"]["live"] == main and promote.held("repo") is None  # no rollback started
     assert not (promote.repo_dir("repo") / "smoke.json").exists()
 
@@ -1275,7 +1278,7 @@ def test_a_rollbacks_smoke_that_cannot_judge_stands_beside_its_hold(checkout):
     readings, notes = _pass(checkout, readings)
     f = readings["repo"]["failed"]
     assert f["why"] == f"smoke could not judge {old[:7]}: the host agent was stopped by hand" and f["exit"] == 75
-    assert notes == [promote.fail_note("repo", f)] and readings["repo"]["inflight"] is None
+    assert notes == [(promote.fail_note("repo", f), "promote:repo")] and readings["repo"]["inflight"] is None
     assert readings["repo"]["live"] == old and promote.held("repo")["sha"] == old
 
 
@@ -1457,7 +1460,7 @@ def test_a_run_and_its_smoke_past_the_runs_bound_pass(checkout, monkeypatch):
     readings, _ = _pass(checkout, readings)
     monkeypatch.setattr(promote, "PROMOTE_BOUND", 0.0)
     readings, notes = _pass(checkout, readings)
-    assert "smoke passed" in notes[0] and readings["repo"]["failed"] is None
+    assert "smoke passed" in notes[0][0] and readings["repo"]["failed"] is None
 
 
 def test_the_smokes_rollback_that_cannot_start_leaves_the_hold_beside_both_reasons(checkout, monkeypatch):
@@ -1527,7 +1530,10 @@ def test_a_rollback_to_a_tree_with_no_smoke_concludes_on_check_and_says_so(check
     assert readings["repo"]["inflight"]["smoke"] is None
     readings, notes = _pass(checkout, readings)
     assert notes == [
-        f"rolled back `repo` to `{old[:7]}` from `{new[:7]}` — main is 1 commit ahead · no smoke in `{old[:7]}`"
+        (
+            f"rolled back `repo` to `{old[:7]}` from `{new[:7]}` — main is 1 commit ahead · no smoke in `{old[:7]}`",
+            "promote:repo",
+        )
     ]
     # a tree whose block cannot be read runs none either, and says why
     (checkout / ".shiftlead.yml").write_text("promote: {run: x\n")
@@ -1537,7 +1543,7 @@ def test_a_rollback_to_a_tree_with_no_smoke_concludes_on_check_and_says_so(check
     _smoke_block(checkout)
     readings = _press(checkout, broken, "rollback", old)
     readings, notes = _pass(checkout, readings)
-    assert f"· no smoke read in `{broken[:7]}`: " in notes[0] and "cannot be read" in notes[0]
+    assert f"· no smoke read in `{broken[:7]}`: " in notes[0][0] and "cannot be read" in notes[0][0]
 
 
 def test_the_smoke_is_kept_on_the_intent_when_the_checkout_moves(checkout):
@@ -1549,7 +1555,7 @@ def test_the_smoke_is_kept_on_the_intent_when_the_checkout_moves(checkout):
     (checkout.parent / "live").write_text(main + "\n")
     readings, _ = _pass(checkout, readings)
     readings, notes = _pass(checkout, readings)
-    assert "smoke passed" in notes[0] and seen.read_text().split()[2] == main
+    assert "smoke passed" in notes[0][0] and seen.read_text().split()[2] == main
 
 
 def test_an_agent_restarted_mid_smoke_reads_its_result(checkout):
@@ -1570,7 +1576,7 @@ def test_an_agent_restarted_mid_smoke_reads_its_result(checkout):
     assert readings["repo"]["inflight"]["phase"] == "smoke"  # no result yet, the smoke not ours: in the bound
     (d / "smoke.json").write_text(json.dumps({"sha": main, "exit": 0, "at": (at + timedelta(seconds=48)).isoformat()}))
     readings, notes, _, _, _ = promote.survey([str(checkout)], readings, False, {}, at)
-    assert notes == [f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in 48 s"]
+    assert notes == [(f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in 48 s", "promote:repo")]
 
 
 def test_what_a_passing_smoke_told_rides_the_note(checkout):
@@ -1593,7 +1599,7 @@ def test_what_a_passing_smoke_told_rides_the_note(checkout):
         result = {"sha": main, "exit": 0, "at": (at + timedelta(seconds=48)).isoformat()}
         (d / "smoke.json").write_text(json.dumps(result))
         _, notes, _, _, _ = promote.survey([str(checkout)], {}, False, {}, at)
-        assert notes == [f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in 48 s{note}"]
+        assert notes == [(f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in 48 s{note}", "promote:repo")]
 
 
 def test_precheck_is_read_on_the_checkouts_default_branch(monkeypatch, tmp_path):
@@ -1660,11 +1666,11 @@ def test_check_reading_the_commit_with_the_run_alive_starts_no_smoke_and_conclud
     if smoke:  # the run ended: the smoke starts now, and concludes on its own pass
         assert notes == [] and readings["repo"]["inflight"]["phase"] == "smoke"
         readings, notes = _pass(checkout, readings)
-        assert notes[0].startswith(f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in ")
+        assert notes[0][0].startswith(f"promoted `repo` `{main[:7]}` — 1 commit · smoke passed in ")
         log = (promote.repo_dir("repo") / f"{main}.log").read_text().splitlines()
         assert log[-2:] == ["── smoke ──", "smoke says 0"]
     else:
-        assert notes == [f"promoted `repo` `{main[:7]}` — 1 commit"]
+        assert notes == [(f"promoted `repo` `{main[:7]}` — 1 commit", "promote:repo")]
     assert readings["repo"]["inflight"] is None and promote.last("repo")["at"] == at
 
 
@@ -1683,7 +1689,7 @@ def test_a_rollback_writes_its_hold_on_the_first_reading_and_concludes_on_the_ru
     assert notes == [] and promote.held("repo") == hold  # not rewritten
     gate.write_text("")
     readings, notes = _pass(checkout, readings)
-    assert notes[0].startswith(f"rolled back `repo` to `{old[:7]}` from `{new[:7]}`")
+    assert notes[0][0].startswith(f"rolled back `repo` to `{old[:7]}` from `{new[:7]}`")
     assert readings["repo"]["inflight"] is None and promote.held("repo") == hold
 
 
@@ -1699,7 +1705,7 @@ def test_a_home_restarted_between_the_reading_and_the_runs_end_rewrites_nothing(
     assert notes == [] and readings["repo"]["inflight"]["read_at"] and promote.last("repo")["at"] == at
     gate.write_text("")
     readings, notes = _pass(checkout, readings, later)
-    assert notes == [f"promoted `repo` `{main[:7]}` — 1 commit"] and promote.last("repo")["at"] == at
+    assert notes == [(f"promoted `repo` `{main[:7]}` — 1 commit", "promote:repo")] and promote.last("repo")["at"] == at
 
 
 @pytest.mark.parametrize("kind", ["promote", "rollback"])
@@ -1719,7 +1725,7 @@ def test_a_run_killed_at_the_bound_after_the_reading_says_so_and_rolls_nothing_b
     readings, notes = _seen(checkout, readings, later)
     f = readings["repo"]["failed"]
     assert (
-        notes == [promote.fail_note("repo", f)]
+        notes == [(promote.fail_note("repo", f), "promote:repo")]
         and f["why"] == f"still running after 20 minutes: killed (live read `{sha[:7]}`)"
     )
     assert readings["repo"]["inflight"] is None  # a plain failure: no smoke rollback started
@@ -1744,7 +1750,8 @@ def test_live_unknown_after_the_reading_waits_and_fails_past_the_bound(checkout)
     readings, notes = _pass(checkout, readings, later)
     f = readings["repo"]["failed"]
     assert (
-        notes == [promote.fail_note("repo", f)] and f["why"] == f"live still unknown after 20 minutes — {r['live_why']}"
+        notes == [(promote.fail_note("repo", f), "promote:repo")]
+        and f["why"] == f"live still unknown after 20 minutes — {r['live_why']}"
     )
     assert readings["repo"]["inflight"] is None
 
@@ -1847,7 +1854,7 @@ def test_a_failure_beside_an_intent_is_cleared_by_the_pass(checkout):
     promote._write(promote.repo_dir("repo") / "failed.json", {"sha": "f" * 40, "why": "x"})
     readings, notes = _pass(checkout, readings)
     assert promote.failed("repo") is None and readings["repo"]["failed"] is None
-    assert notes == [f"promoted `repo` `{main[:7]}` — 1 commit"]
+    assert notes == [(f"promoted `repo` `{main[:7]}` — 1 commit", "promote:repo")]
     assert promote.last("repo")["done"] and promote.finished("repo", main)  # a run finished at it
 
 
@@ -2157,7 +2164,7 @@ def test_a_tree_that_cannot_be_made_under_auto_fails_at_mains_head_and_the_pass_
     f = promote.failed("repo")
     assert not bad and readings["repo"]["inflight"] is None and readings["repo"]["failed"]["blocks"] == main
     assert f["by"] == "auto" and f["why"].startswith("the run's worktree cannot be made")
-    assert notes == [f"promote of `repo` `{main[:7]}` failed — {f['why']}"]
+    assert notes == [(f"promote of `repo` `{main[:7]}` failed — {f['why']}", "promote:repo")]
     assert readings["second"]["inflight"]["sha"] == main  # the pass went on to the next repo
     readings, notes, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["inflight"] is None and notes == []  # retried only when main moves
@@ -2181,7 +2188,7 @@ def test_a_run_that_cannot_be_spawned_under_auto_fails_at_mains_head_and_the_pas
     assert not bad and readings["repo"]["inflight"] is None and promote.inflight("repo") is None
     assert readings["repo"]["failed"]["blocks"] == main
     assert f["by"] == "auto" and f["why"] == "the run cannot be spawned: no shell"
-    assert notes == [f"promote of `repo` `{main[:7]}` failed — {f['why']}"]
+    assert notes == [(f"promote of `repo` `{main[:7]}` failed — {f['why']}", "promote:repo")]
     assert readings["second"]["inflight"]["sha"] == main  # the pass went on to the next repo
 
 
@@ -2328,7 +2335,9 @@ def test_survey_tells_a_standing_wait_and_a_start_clears_it(checkout, monkeypatc
     later = now + timedelta(hours=3)
     readings, notes, _, _, told = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
     assert readings["repo"]["stale"]["why"] == "checks on main are pending"
-    assert told == ["repo"] and notes == ["auto promote of `repo` has waited 3h — checks on main are pending"]
+    assert told == ["repo"] and notes == [
+        ("auto promote of `repo` has waited 3h — checks on main are pending", "promote-stale:repo")
+    ]
     readings, notes, _, _, told = promote.survey([str(checkout)], readings, True, {"repo": True}, later)
     assert notes == [] and told == [] and readings["repo"]["stale"]  # once per since
     kept = f.read_text()

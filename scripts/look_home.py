@@ -273,6 +273,29 @@ def write_room_wait(home: Path) -> None:
     (home / "host.json").write_text(json.dumps({"teams": {}, "room_waits": {"look": wait}}), encoding="utf-8")
 
 
+def write_folded_note(home: Path) -> None:
+    """`--folded-note` (§4.10 *The person inbox sheds its own*, rule 2, TD-2640): the person inbox holds one `system`
+    note the home folded three times, the first 2h 5m ago, and one it told once, so the Inbox's FYI draws a row with
+    *· 3 times since 2h 5m* after its age beside one without."""
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime.now(UTC).replace(microsecond=0)
+    z = lambda t: t.isoformat().replace("+00:00", "Z")  # noqa: E731
+    base = {"from": "system", "to": ["person"], "kind": "note", "team": "core"}
+    refused = "The home cannot move TD-5 (team core): its reconcile (merged) step was refused on every pass"
+    entries = [
+        {**base, "id": "m-look00000001", "at": z(now - timedelta(minutes=40)), "fold": "flow-check:core",
+         "text": "Team core's flow stopped passing its check, so the team keeps running its last good copy.\n"
+         "- flow build is not found", "subject": "Team core's flow stopped passing its check"},
+        {**base, "id": "m-look00000002", "at": z(now - timedelta(minutes=3)), "fold": "refused:core:TD-5",
+         "folds": 3, "first_at": z(now - timedelta(hours=2, minutes=5)),
+         "text": f"{refused} since {now - timedelta(hours=2, minutes=5):%Y-%m-%d %H:%M} UTC.\n"
+         "- the ledger refused the archive", "subject": "The home cannot move TD-5 (team core)"},
+    ]  # fmt: skip
+    (home / "person_inbox.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
+
+
 async def _agent(sock: str) -> None:
     from sessionorc import adapters
     from sessionorc.agent import HostAgent, serve_until_signal
@@ -397,6 +420,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="the host full (`scale.live` 2) and a wait for room 20 minutes old (TD-2887)",
     )
+    ap.add_argument(
+        "--folded-note",
+        action="store_true",
+        help="the person inbox holds a `system` note folded three times, beside one told once (TD-2640)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -432,6 +460,8 @@ def main(argv: list[str] | None = None) -> int:
         repo = write_fixtures(home, v2=args.v2, scratch_root=sroot)
         if args.room_wait:
             write_room_wait(home)
+        if args.folded_note:
+            write_folded_note(home)
         agent = subprocess.Popen([sys.executable, __file__, "--agent", sock], env=env, cwd=ROOT)
         procs.append(agent)
         if not wait_for(lambda: stopping or (home / "agent.sock").exists() or agent.poll() is not None, 15):

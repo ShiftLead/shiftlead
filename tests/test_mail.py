@@ -831,13 +831,13 @@ async def test_system_notes_are_outside_the_fyi_depths(agent, tmp_path, monkeypa
         mk = _mk(person, tmp_path)
         w = await mk("w", unattended=True)
         for i in range(3):
-            agent._system_note("person", f"The home says {i}.")
+            agent._system_note("person", f"The home says {i}.", fold=None)
         async with LocalClient(caller=w) as c:
             for i in range(3):  # the depth in system notes leaves every slot for a session's note
                 assert (await c.call("msg", to="person", text=f"fyi {i}"))["delivered"] == ["person"]
             with pytest.raises(AgentError, match=r"holds 3 FYIs:.*user_attention\.md with a Due: date"):
                 await c.call("msg", to="person", text="one too many")
-        agent._system_note("person", "The home says once more.")  # the home's own note is never refused
+        agent._system_note("person", "The home says once more.", fold=None)  # the home's own note is never refused
         texts = [e["text"] for e in (await person.call("inbox"))["entries"]]
         assert texts.count("The home says once more.") == 1
         assert sum(1 for t in texts if t.startswith("The home says")) == 4 and "one too many" not in texts
@@ -853,7 +853,7 @@ async def test_system_notes_are_outside_the_per_sender_fyi_depth(agent, tmp_path
         mk = _mk(person, tmp_path)
         w = await mk("w", unattended=True)
         for i in range(5):
-            agent._system_note("person", f"The home says {i}.")
+            agent._system_note("person", f"The home says {i}.", fold=None)
         async with LocalClient(caller=w) as c:
             await c.call("msg", to="person", text="one")
             await c.call("msg", to="person", text="two")
@@ -3135,7 +3135,7 @@ async def test_mail_the_person_reads_carries_a_subject_given_derived_or_its_ques
                 "msg", reply_to=again["entry"]["id"], kind="reply", text="no", source="x", subject="step 4"
             )
             assert got["entry"]["subject"] == "step 4" and got["warnings"] == []
-        agent._system_note("person", "The tick wound ao-grind down. Nothing was open.")
+        agent._system_note("person", "The tick wound ao-grind down. Nothing was open.", fold=None)
         assert agent.person_inbox[-1].subject == "The tick wound ao-grind down."
         for sid in (w, tl):
             await person.call("kill", id=sid)

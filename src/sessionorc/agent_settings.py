@@ -2079,7 +2079,7 @@ class SettingsMixin:
         await self._push_settings()
         await self._commit_defs(settings_message(before, doc), ("settings.yml",))
         text = "Usage reserves are now per account: " + "; ".join(said) + "."
-        self._system_note(PERSON, text + (f" To go back, {restore}." if restore else ""))
+        self._system_note(PERSON, text + (f" To go back, {restore}." if restore else ""), fold=None)  # a one-off
 
     def _reserve_accounts(self, names: list[str]) -> tuple[dict[str, str | None], dict[str, set[str]]]:
         """The migration's resolution, in a thread: each profile key to its account key — only the adapter
@@ -2122,6 +2122,7 @@ class SettingsMixin:
                 "Usage reserves are still per profile: for a day the home could not commit settings.yml as it "
                 "stood before moving them to their accounts (the host agent's log says why), so the gate reads "
                 "no reserve for those profiles until it can.",
+                fold="reserves",
             )
             told = True
         self._reserves_unclean = (since, True, told)

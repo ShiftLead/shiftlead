@@ -435,7 +435,7 @@ class TickMixin:
             if key is None:
                 sent.pop(name, None)
             elif sent.get(name) != key and got.get("text"):
-                self._system_note(PERSON, str(got["text"]))
+                self._system_note(PERSON, str(got["text"]), fold=f"setup:{name}")
                 sent[name] = str(key)
         if sent != before:
             store.write_text(json.dumps(sent, indent=1), encoding="utf-8")
@@ -488,7 +488,7 @@ class TickMixin:
                 else f"{n} seat tools changed version; the home knows of no smoke on them."
             )
             lines = [_version_line(ad, p, h, old, new, own=h == self.host) for ad, p, h, old, new in changes]
-            self._system_note(PERSON, lead + "\n" + "\n".join(lines))
+            self._system_note(PERSON, lead + "\n" + "\n".join(lines), fold="tools-version")
             for ad, p, h, _old, new in changes:
                 versions[ad][p][h] = {"version": new, "at": at}
             self._version_noted_at, wrote = now, True
@@ -852,7 +852,9 @@ class TickMixin:
             name = (r.name if r is not None else "") or naming.split_address(sid)[0]
             for at, _verb in got:
                 self._system_note(
-                    PERSON, f"a send from {name} at {at} did not land and no session is left to run it again"
+                    PERSON,
+                    f"a send from {name} at {at} did not land and no session is left to run it again",
+                    fold=None,  # each its own send: a one-off (§4.10 rule 2)
                 )
 
     def _stuck_orders(
@@ -1410,6 +1412,7 @@ class TickMixin:
                 f"{mark['label']} {mark['pct']:g}% ≥ {mark['line']}%, from {pr['from']}% at {pr['rate']:g} a hour. "
                 "The pause ends on a reading under the line, at the window's reset, or when max_age or a "
                 "reserve is moved (design §6 Usage gate).",
+                fold=f"projection:{name}",
             )
         today = now.date().isoformat()
         for name, (row, n) in unknown.items():
@@ -1421,6 +1424,7 @@ class TickMixin:
                 f"usage unknown for {_span(row['for'])}: {name} {row['label']} (was {row['pct']}%), "
                 f"{n} unattended session{'s' if n != 1 else ''} working — the gate cannot see this window, "
                 "so it pauses nothing on it (design §6 Usage gate).",
+                fold=f"usage-unknown:{name}:{row['label']}",
             )
 
     @staticmethod
@@ -2704,7 +2708,7 @@ class TickMixin:
                 entry = held_mod.crossing(pr, paths, now_iso())
                 s.held_missed = [*s.held_missed, entry]
                 reader = str((s.review or {}).get("reader") or "")
-                self._system_note(PERSON, held_mod.note(entry, reader, addr))
+                self._system_note(PERSON, held_mod.note(entry, reader, addr), fold=f"held-missed:{addr}:{pr}")
                 log.info("%s: %s", addr, held_mod.said(entry, reader))
                 self._save(s)
         except Exception:  # noqa: BLE001 — a detached task: log it, and the next pass tries again
@@ -4269,7 +4273,7 @@ class TickMixin:
                 lines.append(f"{r.name}: did not declare")
         if more := self._finished_more(team, mine, members, start):
             lines += ["", *more]
-        self._system_note(PERSON, "\n".join(lines), team=team)
+        self._system_note(PERSON, "\n".join(lines), team=team, fold=f"wound-down:{team}")
         log.info("rule 9: %s wound down by the tick — the person told", team)
 
     def _finished_more(self, team: str, mine: list[Session], members: list[Session], start: str) -> list[str]:
@@ -5796,7 +5800,7 @@ class TickMixin:
         for team in sorted(live):
             text = f"{Path(root).name} is {lacks[0]} — team {team} has no lane until it is cured"
             log.info("%s", text)
-            self._system_note(PERSON, text)
+            self._system_note(PERSON, text, fold=f"unserved:{Path(root).name}:{team}")
 
     async def _refresh_repos(self) -> None:
         """The repo facts (design §4.4 *Repo facts*, TD-176): for every checkout the repos registry
@@ -6285,7 +6289,7 @@ class TickMixin:
             return False
         for lead in self._balance_leads(members):
             self._system_note(lead, text)
-        self._system_note(PERSON, text)
+        self._system_note(PERSON, text, fold=f"balance:{team}")
         rec["balance_told"] = told  # after the notes: one that raised is sent again next tick
         log.info("balance: %s", text)
         return True

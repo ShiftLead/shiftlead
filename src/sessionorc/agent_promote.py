@@ -63,9 +63,9 @@ class PromoteMixin:
             self._live_ref_moved(moved)
             self._promotes = readings
             self._promotes_read = True
-            for text in notes:
+            for text, key in notes:
                 log.info("promote: %s", text)
-                self._system_note(PERSON, text)
+                self._system_note(PERSON, text, fold=key)
             # a standing wait wakes the row once: a snooze taken before was taken on a wait of minutes, and
             # `stale.json`'s `woken` says it was dropped (§6 *A wait that stands is told*, TD-2314)
             woke = [k for repo in stale_told if (k := f"promote:{repo}|promote") in self.attention_snoozed]
@@ -174,9 +174,9 @@ class PromoteMixin:
             self._live_ref_moved(moved)
             # a run that reached its commit just now is concluded by this reading: its note is filed
             # here, or the person inbox would never hear of that promote (techlead's read of #666)
-            for text in notes:
+            for text, key in notes:
                 log.info("promote: %s", text)
-                self._system_note(PERSON, text)
+                self._system_note(PERSON, text, fold=key)
             if root in bad:
                 raise RpcError(bad[root])
             r = readings.get(name)
@@ -229,9 +229,9 @@ class PromoteMixin:
                 promote_mod.survey, [root], {}, True, {}, datetime.now(UTC), press=True
             )
             self._live_ref_moved(moved)
-            for text in notes:
+            for text, key in notes:
                 log.info("promote: %s", text)
-                self._system_note(PERSON, text)
+                self._system_note(PERSON, text, fold=key)
             if root in bad:
                 raise RpcError(bad[root])
             r = readings.get(name)

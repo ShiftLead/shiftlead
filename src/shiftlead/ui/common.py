@@ -1532,6 +1532,23 @@ def _age(iso: str | None, now: datetime) -> str:
     return f"{secs // 86400}d"
 
 
+def folded(e: Any) -> int:
+    """A folded `system` note's `folds`, 2 or more, else 0 (§4.5a *Inbox row: `note` and the rest of FYI*, §4.10 *The
+    person inbox sheds its own*, rule 2, TD-2640): the row draws *· n times since <first_at's age>* after its age, the
+    age `_age`'s and ticking as the row's own does, and `ao inbox` the same words on its head line."""
+    n = e.get("folds") if isinstance(e, dict) else None
+    return n if isinstance(n, int) and not isinstance(n, bool) and n >= 2 else 0
+
+
+def age_now(iso: Any) -> str:
+    """`_age` of an instant against now, for a template."""
+    return _age(iso if isinstance(iso, str) else None, datetime.now(UTC))
+
+
+templates.env.globals["folded"] = folded
+templates.env.globals["age_now"] = age_now
+
+
 def _left(iso: str | None, now: datetime) -> str:
     """A deadline off an entry as *3m 05s* or *1h 5m*, "" for a deadline already past or for
     anything this cannot read — `_age`'s rule, pointed the other way (design §4.5 screen 6

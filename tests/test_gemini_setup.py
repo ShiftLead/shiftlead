@@ -41,9 +41,11 @@ def start(home):
     async def run() -> list[str]:
         a = HostAgent(tmux=Tmux(socket_name=private_socket_name()))
         made.append(a)
-        before = len(a.person_inbox)  # the inbox on disk: the earlier starts' notes
+        before = {e.id for e in a.person_inbox}  # the inbox on disk: the earlier starts' notes, a fold's new id not
         await a._setup_notes()
-        return [e.text for e in a.person_inbox[before:] if e.from_ == "system" and "Gemini layer" in e.text]
+        return [
+            e.text for e in a.person_inbox if e.id not in before and e.from_ == "system" and "Gemini layer" in e.text
+        ]
 
     yield run
     for a in made:
