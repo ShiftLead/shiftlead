@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5773",
+ "holder": null,
  "branch": "record/2026-12-10",
  "pr": 5773,
- "entered_at": "2026-12-10T07:55:43Z",
+ "entered_at": "2026-12-10T07:57:42Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "56ead2fe96e839ac6c252d6f29d1b24a6c9da954",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "56ead2fe96e839ac6c252d6f29d1b24a6c9da954",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "56ead2fe96e839ac6c252d6f29d1b24a6c9da954",
    "at": "2026-12-10T07:55:43Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 56ead2fe9. The PR changes two header lines of docs/reviews/TD-2593.md and nothing else: Decided pending -> 2026-12-10, Go by pending -> paul. Both match TD-2593's newest decision gate line on main (2026-12-10: gate lifted: decision (paul) \u2014 by paul; answer \"Go\"), which follows the 2026-12-03 'gate added' line, is a plain Go with no override tail, and has no later gate line. The record was owed (both fields read pending), the title, branch and body line follow design \u00a74.4 'The same pass records a design's Go', main's copy of the record is unchanged since the branch point, and cadence/precheck is green. No finding.",
+   "by": "ao-shiftlead-protected-read-job-pr-5773",
+   "to": "merge",
+   "head": "56ead2fe96e839ac6c252d6f29d1b24a6c9da954",
+   "at": "2026-12-10T07:57:42Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "56ead2fe96e839ac6c252d6f29d1b24a6c9da954",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
