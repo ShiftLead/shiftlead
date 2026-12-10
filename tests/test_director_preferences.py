@@ -335,6 +335,17 @@ def test_parse_director_takes_a_level_and_a_duration_or_off(value, ok):
             settings_mod.parse_director(value)
 
 
+@pytest.mark.unit
+def test_a_hand_written_groom_off_reads_as_off_not_the_default(tmp_path):
+    """TD-2696, §5 (a hand edit is read on the next tick): an unquoted `groom: off` in `settings.yml` is YAML's
+    boolean False, which `director()` reads as *off*, never as absent and so the default `7d`."""
+    path = tmp_path / "settings.yml"
+    path.write_text("director:\n  groom: off\n")
+    doc = settings_mod.load(path)
+    assert doc["director"]["groom"] is False, "the file's off is YAML's boolean, as a hand edit writes it"
+    assert settings_mod.director(doc)["groom"] == "off"
+
+
 @pytest.mark.integration
 async def test_set_settings_writes_the_level_per_org_and_per_repo_and_refuses_a_bad_one(agent):
     await park_ticks(agent)
