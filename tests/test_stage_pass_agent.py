@@ -411,3 +411,20 @@ def test_a_slow_repos_pass_holds_back_no_other_repos(monkeypatch: pytest.MonkeyP
         asyncio.run(go())
     finally:
         release.set()
+
+
+def test_an_unserved_repo_hands_over_its_lack_so_its_teams_start_and_gate_nothing(body: list[dict[str, Any]]) -> None:
+    """§4.9d *A team whose repo is unserved is not started* (TD-2936): the reading's lack words, a served repo none."""
+    import inspect
+
+    from shiftlead import stage_tick
+
+    agent = _Agent(roster=["/n/r"])
+    lack = "unserved: no gate (no scripts/check_cadence.py) — cure"
+    agent._repos["/c/r"]["seams"] = {"serve": {"ok": False, "lacks": [{"key": "gate", "words": lack}]}}
+    run_pass(agent)
+    assert body[0]["unserved"] == [lack]
+    inspect.signature(stage_tick.run).bind(**body[0])
+    agent._repos["/c/r"]["seams"] = {"serve": {"ok": True, "lacks": []}}
+    run_pass(agent)
+    assert "unserved" not in body[1]

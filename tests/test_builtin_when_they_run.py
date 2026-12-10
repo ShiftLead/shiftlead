@@ -269,3 +269,133 @@ async def test_a_built_in_seat_that_sat_out_reads_no_hold(agent):
     assert agent._seat_held(lead, [lead])
     lead.sit_out = {"at": "2026-12-01T10:00:00Z"}
     assert not agent._seat_held(lead, [lead]) and agent._held_words(lead, [lead]) is None
+
+
+# -- a started team whose repo reads unserved (§4.9d *A team whose repo is unserved is not started*, TD-2936) --------
+
+LACK = ["unserved: no gate (no scripts/check_cadence.py) — `ao repo add /tmp/repo --adopt`"]
+
+
+def _unserved(agent, served: bool = False) -> None:
+    """The home's reading of its registered checkout `repo`; a node seat's record names another path of the name."""
+    serve = {"ok": True, "lacks": []} if served else {"ok": False, "lacks": [{"key": "gate", "words": LACK[0]}]}
+    agent._repos["/home/k/repo"] = {"name": "repo", "seams": {"serve": serve}}
+
+
+def _held(team: str = "a") -> dict:
+    return {"by": "unserved", "team": team, "repo": "repo", "lack": LACK}
+
+
+async def test_a_started_team_s_tech_lead_is_held_by_its_unserved_repo_but_answers_a_finishing_session(agent):
+    await _cut(agent, a=STARTED)
+    _unserved(agent)
+    lead = _seat(agent, "techlead-a", "techlead", team="a")
+    got = agent._builtin_hold(lead, [lead])
+    assert {k: v for k, v in got.items() if k != "at"} == _held() and got["at"]
+    finishing = _member(agent, "w", "a")
+    assert agent._builtin_hold(lead, [lead, finishing]) is None, "a live session of the team is still answered"
+    _unserved(agent, served=True)
+    assert agent._builtin_hold(lead, [lead]) is None, "served again: it runs as any started team's"
+
+
+async def test_the_unserved_mark_keeps_its_instant_while_the_reading_stands(agent):
+    await _cut(agent, a=STARTED)
+    _unserved(agent)
+    lead = _seat(agent, "techlead-a", "techlead", team="a")
+    lead.stop_held = {**_held(), "at": "2026-12-01T09:30:00Z"}
+    assert agent._builtin_hold(lead, [lead])["at"] == "2026-12-01T09:30:00Z"
+
+
+@pytest.mark.parametrize(("key", "held"), [("prompts", False), ("sweeper", True)])
+async def test_a_repo_s_seat_of_an_unserved_repo_runs_only_to_answer_a_finishing_session(agent, key, held):
+    await _cut(agent, a=STARTED)
+    _unserved(agent)
+    seat = _seat(agent, f"{key}-repo", key, trigger={"trigger": "prompt"})
+    got = agent._builtin_hold(seat, [seat])
+    assert {k: v for k, v in got.items() if k != "at"} == _held(team="")
+    finishing = _member(agent, "w", "a")
+    assert (agent._builtin_hold(seat, [seat, finishing]) is not None) is held, "the sweeper is never filled"
+
+
+async def test_a_seat_of_an_unserved_repo_whose_teams_are_all_stopped_reads_stopped(agent):
+    await _cut(agent, a=_stopped(), b=_stopped())
+    _unserved(agent)
+    lead = _seat(agent, "techlead-a", "techlead", team="a")
+    assert agent._builtin_hold(lead, [lead]) == {"at": "2026-12-01T10:00:00Z", "by": "person", "team": "a"}
+
+
+async def test_a_node_team_s_seats_are_held_by_the_home_s_reading_of_the_repo_s_name(agent):
+    """A node seat's record names the node's checkout, which the home's readings never hold: found by name."""
+    await _cut(agent, a=STARTED)
+    _unserved(agent)
+    lead = _seat(agent, "techlead-a", "techlead", team="a", host="node1")
+    lead.repo = "/srv/node1/repo"
+    sweeper = _seat(agent, "sweeper-repo", "sweeper", trigger={"trigger": "swept"}, host="node1")
+    sweeper.repo = "/srv/node1/repo"
+    assert agent._builtin_hold(lead, [lead, sweeper])["by"] == "unserved"
+    assert agent._builtin_hold(sweeper, [lead, sweeper])["by"] == "unserved"
+    assert agent._builtin_hold(sweeper, [lead, sweeper])["repo"] == "repo"
+
+
+async def test_no_tagging_is_raised_for_an_unserved_repo(agent):
+    await _cut(agent, a=STARTED)
+    lead = _seat(agent, "techlead-a", "techlead", team="a")
+    agent._repos["/tmp/repo"] = {"name": "repo", "ledger": {"needs_team": ["TD-1"]}}
+    assert agent._tag_cause(lead, [lead])["ids"] == ["TD-1"]
+    agent._repos["/tmp/repo"]["seams"] = {"serve": {"ok": False, "lacks": [{"key": "gate", "words": LACK[0]}]}}
+    assert agent._tag_cause(lead, [lead]) is None
+
+
+async def test_an_unserved_hold_is_not_filled_and_carries_its_mark_until_the_repo_reads_served(agent, monkeypatch):
+    from sessionorc import mail, unanswered
+
+    await _cut(agent, a=STARTED)
+    _unserved(agent)
+    lead = _seat(agent, "techlead-a", "techlead", team="a")
+    lead.host = agent.host
+    lead.seat_due = {"at": "2026-12-01T10:30:00Z", "by": "asks", "ask": "m-1"}
+    monkeypatch.setattr(agent, "_seat_due", lambda s, now, records: s.seat_due)
+    fill = AsyncMock()
+    monkeypatch.setattr(agent, "_fill", fill)
+    await agent._seat_pass(lead, datetime.now(UTC), [lead])
+    fill.assert_not_awaited()
+    assert lead.stop_held["by"] == "unserved" and lead.stop_held["lack"] == LACK
+    # the send's words, from the person and from a session; and a question taken up from it to the person
+    held = agent._held_words(lead, [lead])
+    assert held == {"by": "unserved", "team": "a", "unserved": {"repo": "repo", "lack": LACK}}
+    said = mail.read_when(lead, "ask", datetime.now(UTC), held=held)
+    assert said.startswith(f"waits in the seat's mailbox: repo is {LACK[0]} — the seat is filled once it is cured")
+    assert "— `ao repo repo` says the cure" in said and "stopped" not in said
+    from_session = mail.read_when(lead, "ask", datetime.now(UTC), person=False, held=held)
+    assert "`ao msg person` if it cannot wait" in from_session
+    stamp = unanswered.read(lead, "techlead-a", question_at="2026-12-01T10:30:00Z", at="2026-12-01T11:00:00Z")
+    assert stamp["stopped_by"] == "unserved" and stamp["repo"] == "repo"
+    assert unanswered.words(stamp) == (
+        f"techlead-a waits until repo is served: repo is {LACK[0]} — `ao repo repo` says the cure."
+    )
+    _unserved(agent, served=True)
+    await agent._seat_pass(lead, datetime.now(UTC), [lead])
+    fill.assert_awaited_once()
+    assert lead.stop_held is None
+
+
+async def test_a_node_reads_the_pushed_unserved_mark_s_words(agent):
+    await _cut(agent, a=STARTED)
+    lead = _seat(agent, "techlead-a", "techlead", team="a")
+    lead.stop_held = {**_held(), "at": "2026-12-01T09:30:00Z"}
+    agent.mode = "node"
+    try:
+        want = {"by": "unserved", "team": "a", "unserved": {"repo": "repo", "lack": LACK}}
+        assert agent._held_words(lead, [lead]) == want
+    finally:
+        agent.mode = "home"
+
+
+async def test_the_person_s_note_names_each_started_team_of_a_repo_that_turned_unserved(agent):
+    """§5 *The seams*, §4.9d (TD-2936): by the home's started marks, with no session live; a stopped team is not."""
+    await _cut(agent, a=STARTED, b=_stopped())
+    served = {"name": "repo", "seams": {"serve": {"ok": True, "lacks": []}}}
+    unserved = {"name": "repo", "seams": {"serve": {"ok": False, "lacks": [{"key": "gate", "words": LACK[0]}]}}}
+    agent._turned_unserved("/home/k/repo", served, unserved)
+    told = [e.text for e in agent.person_inbox if e.from_ == "system" and "until it is cured" in e.text]
+    assert told == [f"repo is {LACK[0]} — team a starts no work until it is cured"]

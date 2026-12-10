@@ -367,6 +367,16 @@ def send_fp(params: Mapping[str, Any]) -> str:
 _NO_FOLD_GIVEN: Any = object()
 
 
+def _unserved_held(mark: Mapping[str, Any], r: Session) -> dict[str, Any]:
+    """`mail.read_when`'s `held` for a seat held while its repo reads unserved (§4.9d *A team whose repo is unserved
+    is not started*, TD-2936): the mark's own `repo` and `lack`, never a stopped team's words."""
+    return {
+        "by": "unserved",
+        "team": mark.get("team") or r.team,
+        "unserved": {"repo": mark.get("repo") or "", "lack": list(mark.get("lack") or [])},
+    }
+
+
 class MailMixin:
     # -- mail (design §4.10, TD-052 step 1) ------------------------------------------------------
 
@@ -2683,9 +2693,12 @@ class MailMixin:
         """`mail.read_when`'s `held` for a record (§4.10, §6 rule 3 *A stopped team's seats are held*, TD-1564): at
         the home, `work.held_words` over the graph's records of its team, never the stored mark, so the first send
         after a Stop is told and none after a Restart; at a node, which holds neither the team's other records nor
-        its wound-down reading, the pushed `stop_held` of a seat of its own, saying *stopped*."""
+        its wound-down reading, the pushed `stop_held` of a seat of its own, saying *stopped* — or, for a mark `by:
+        unserved`, its `repo` and `lack` (§4.9d *A team whose repo is unserved is not started*, TD-2936)."""
         if self.mode == "node":
             mark = r.stop_held if isinstance(r.stop_held, dict) else None
+            if mark and mark.get("by") == "unserved":
+                return _unserved_held(mark, r)
             return {"by": mark.get("by"), "team": mark.get("team") or r.team, "wound": False} if mark else None
         if records is None:
             records = self._graph().values()
@@ -2696,6 +2709,8 @@ class MailMixin:
             if hold is None:
                 return None
             by = hold.get("by")
+            if by == "unserved":
+                return _unserved_held(hold, r)
             return {"by": by, "team": hold.get("team") or r.team, "wound": by == "person", "repo": not r.team}
         return work_mod.held_words(r, list(records))
 

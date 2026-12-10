@@ -262,14 +262,19 @@ def run(
     pr_orders: Collection[Mapping[str, Any]] | None = None,
     boards: Mapping[str, Any] | None = None,
     registries: Mapping[str, Collection[str]] | None = None,
+    unserved: Collection[str] = (),
 ) -> RepoPass | None:
     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
     runs takes as long as the cadence check does, so the caller runs this in a thread of its own. With `orders` and
     `pr_orders` (`teamrun.work_orders` and `pr_orders` of the repo reading) and its `boards`, the built-in seats' jobs
     are passed over after the teams (`jobs`); without them, they are not. `registries` is each node's registry's
-    checkouts of the repo, apart from `checkouts`, which adds its sessions' repos."""
+    checkouts of the repo, apart from `checkouts`, which adds its sessions' repos. `unserved` is the home's reading's
+    lack words where the repo reads unserved (§5 *The seams*): then no team reads as started, so no entry, next stage
+    or audit is offered, and no `merging` record's gate is run; the rest of the pass runs as on any (§4.9d *A team
+    whose repo is unserved is not started*, TD-2936)."""
     root = Path(root)
+    served = not unserved
     now = now or datetime.now(UTC)
     try:
         branch = gitinfo.default_branch(root)
@@ -327,9 +332,10 @@ def run(
             host_teams=host_teams,
             protected=protected,
             branches=branches,
-            started=stage_start.team_started(host_teams, team),
+            started=served and stage_start.team_started(host_teams, team),
             named=named,
             limits=stage_size.limits(teams.get(team)),
+            gates=served,
         )
 
     held: list[orgmod.Org | None] = []
@@ -416,7 +422,7 @@ def run(
             call,
             org,
             now,
-            host_teams,
+            host_teams if served else {},  # an unserved repo's audits start for no team (TD-2936)
             rooms=carry.rooms,
             room_out=room_out,
             visited=visited,

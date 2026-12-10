@@ -980,8 +980,8 @@ def unserved(call: Call, plan: teams.Plan) -> str | None:
     for root in roots:
         here = Path(root).resolve()
         r = next((v for k, v in readings.items() if isinstance(v, dict) and Path(k).resolve() == here), {})
-        if lacks := seams_mod.unserved(r):
-            return f"{plan.team}: {r.get('name') or here.name} is {'; '.join(lacks)} (design §5 The seams)"
+        if why := seams_mod.unserved_refusal(plan.team, r.get("name") or here.name, r):
+            return why
     return None
 
 

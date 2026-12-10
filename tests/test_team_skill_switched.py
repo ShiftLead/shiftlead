@@ -37,6 +37,10 @@ class _Home(SettingsMixin):
         self.host_store = SimpleNamespace(save=lambda rec: None)
         self.readings: dict = {}  # the `repos` RPC's readings, by checkout
 
+    @property
+    def _repos(self):  # the home's repo facts, which the `repos` RPC serves
+        return self.readings
+
     async def rpc_repos(self, omit=None):
         return self.readings
 
@@ -118,9 +122,7 @@ def test_the_first_shapes_road_is_refused_on_a_switched_home_as_the_recipe_says(
 def test_a_second_team_undeclared_in_its_ledger_is_refused_its_start_as_the_recipe_says(home):
     """TD-2670 (review of #5148): a repo's second switched team whose name the repo's ledger `Fields:` line does not
     declare is refused its Start, by `team_mark` (the page's Start and `ao team start` alike), naming the line to
-    merge; once the ledger declares it, Start passes. A ledger not read passes, and a repo's first team needs none.
-    Nothing reads a repo's facts at Start (TD-2671), so step 0b's refusal of an unserved repo stays the first
-    shape's."""
+    merge; once the ledger declares it, Start passes. A ledger not read passes, and a repo's first team needs none."""
 
     async def go():
         for name in ("r-build", "r-two"):  # one repo, two teams
@@ -148,7 +150,31 @@ def test_a_second_team_undeclared_in_its_ledger_is_refused_its_start_as_the_reci
     text = " ".join(team_skill_text().split())
     ready = text[text.index("## 0b. Is the repo ready?") : text.index("# Part A — a switched home")]
     assert "**Before the switch-over** an unserved repo gets no team" in ready
-    assert "**On a switched home nothing refuses it**" in ready and "TD-2671" in ready
+    assert "nothing refuses it" not in ready and "TD-2671" not in ready
+
+
+def test_a_team_on_an_unserved_repo_is_made_and_refused_its_start_as_step_0b_says(home):
+    """TD-2936: **+ New team** makes it, Start is refused naming the lack in §5's words, and passes once served."""
+    lack = "unserved: no gate (no scripts/check_cadence.py) — `ao repo add /x/r --adopt`"
+
+    async def go():
+        home.readings = {
+            "/x/r": {"name": "r", "seams": {"serve": {"ok": False, "lacks": [{"key": "gate", "words": lack}]}}}
+        }
+        made = await home.rpc_team_new(name="r-build", repo="r", flow="build")
+        await home.rpc_team_set(team="r-build", logins=["claude-code:default"], version=made["version"])
+        with pytest.raises(RpcError) as e:
+            await home.rpc_team_mark(team="r-build", started=True)
+        assert str(e.value) == f"r-build: r is {lack} (design §5 The seams)"
+        home.readings["/x/r"]["seams"]["serve"] = {"ok": True, "lacks": []}
+        assert (await home.rpc_team_mark(team="r-build", started=True))["change"] == "r-build started"
+
+    asyncio.run(go())
+    text = " ".join(team_skill_text().split())
+    ready = text[text.index("## 0b. Is the repo ready?") : text.index("# Part A — a switched home")]
+    assert "**On a switched home it is made but not started**" in ready
+    assert "the schedule's start at a reset are refused for it" in ready and "merges nothing" in ready
+    assert "refuses its Start until the repo is served" in text and "makes and starts a team on an unserved" not in text
 
 
 def test_the_recipe_says_a_stage_reads_the_checkout_and_a_leftover_org_team():

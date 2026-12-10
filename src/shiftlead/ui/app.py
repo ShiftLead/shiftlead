@@ -131,6 +131,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     state_counts,  # noqa: F401
     state_icons,  # noqa: F401
     stop_held_line,  # noqa: F401
+    stop_held_title,  # noqa: F401
     subagent_held,  # noqa: F401
     suspended_note,  # noqa: F401
     swept_words,  # noqa: F401

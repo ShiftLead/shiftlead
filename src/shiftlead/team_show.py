@@ -116,12 +116,15 @@ def view(
     rounds: Mapping[str, str] | None = None,
     node_mark: Mapping[str, Any] | None = None,
     no_precheck: bool = False,
+    unserved: Iterable[str] = (),
 ) -> dict[str, Any]:
     """The reply, from what was read. A team not switched has no flow or logins to show yet. `rounds` is when each
     audit, by key, next comes round (`audit_rounds`); one not read is drawn with none. A team on a node is *cannot
     run* where `node_mark` stands (`node_cannot_run`). `no_precheck` marks a repo that sets no `precheck`
     (`cadence.sets_no_precheck`, TD-2421), said with its cure beside *cannot run*, which it is not: the team runs,
-    and its pull requests cannot finish."""
+    and its pull requests cannot finish. `unserved` is the lack's words where the home reads the team's repo as
+    unserved (`seams.unserved`), carried as a list, empty for a served repo: the head's line and its Start's refusal
+    (§4.9d *A team whose repo is unserved is not started*, TD-2936), not *cannot run*."""
     teams = doc.get("teams")
     entry: Mapping[str, Any] = (teams.get(team) if isinstance(teams, Mapping) else None) or {}
     switched = teamstore.switched(doc, team)
@@ -145,10 +148,13 @@ def view(
         "logins": [],
         "cannot_run": None,
         "no_precheck": None,
+        "unserved": [],
         "note": None if switched else teamstore.BEFORE,
     }
     if not switched:
         return out
+    if lack := [str(x) for x in unserved if x]:
+        out["unserved"] = lack
     if no_precheck:
         repo = str(entry["repo"])
         out["no_precheck"] = f"{NO_PRECHECK.format(repo=repo)}: {NO_PRECHECK_CURE.format(repo=repo)}"
@@ -419,6 +425,7 @@ def call(
     roots: Iterable[str | Path],
     entries: bool = True,
     node_mark: Mapping[str, Any] | None = None,
+    unserved: Iterable[str] = (),
 ) -> dict[str, Any]:
     """The `team_show` RPC's body, in a thread of the host agent. `node_mark` is the home's *cannot run* mark of a
     team on a node (§4.9d *A team on a node*), as the host record keeps it. A state branch that cannot be read costs
@@ -450,7 +457,7 @@ def call(
     bare = root is not None and cadence.sets_no_precheck(root)
     reply = view(
         team, doc, rows, head, here, flow_doc, records, director=director, rounds=rounds, node_mark=node_mark,
-        no_precheck=bare,
+        no_precheck=bare, unserved=unserved,
     )  # fmt: skip
     return {**reply, "unread": unread}
 

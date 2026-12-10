@@ -317,3 +317,27 @@ def test_a_failed_home_reading_keeps_the_last_marks_and_every_cards_button(tmp_p
     host.clear()  # the home did not answer: the read has nothing
     c.get("/api/teams")  # a fresh read, as a press's is
     assert 'data-team-act="stop"' in lb_head(c)
+
+
+def test_a_start_pressed_on_the_sessions_card_of_a_team_whose_repo_is_unserved_is_refused_in_place(
+    tmp_path, monkeypatch
+):
+    """§4.9d *A team whose repo is unserved is not started*, §4.5a rows *team groups*, *rollup* (TD-2936): the card
+    draws Start by the mark alone, and a press answers `team_mark`'s refusal as the toast's `detail`."""
+    from sessionorc.client import AgentError
+    from shiftlead.ui import app as ui
+
+    host = {"team_marks": {"lb-grind": {"stopped": {"at": NOW, "by": "person"}}}}
+    c = switched_stream(tmp_path, monkeypatch, host)
+    words = "lb-grind: ledgerboard is unserved: no gate (no scripts/check_cadence.py) — cure (design §5 The seams)"
+    real = ui.LocalClient.call
+
+    async def call(self, method, **kw):
+        if method == "team_mark":
+            raise AgentError(words)
+        return await real(self, method, **kw)
+
+    monkeypatch.setattr(ui.LocalClient, "call", call)
+    assert 'data-team-act="start"' in lb_head(c)
+    r = c.post("/api/teams/lb-grind/start", json={})
+    assert r.status_code == 400 and r.json()["detail"] == words

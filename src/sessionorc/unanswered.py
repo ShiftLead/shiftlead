@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from sessionorc.mail import _NOT_LIVE, taken_over
+from sessionorc.mail import _NOT_LIVE, taken_over, unserved_is
 from sessionorc.models import Session
 
 # design §4.9b's states, in the order the first that holds is chosen
@@ -105,6 +105,8 @@ def read(
         # held by its team's stop (§6 rule 3 *A stopped team's seats are held*, TD-1564): the hold before the ceiling
         mark = r.stop_held
         held = {"state": "held", "since": mark.get("at"), "team": mark.get("team") or r.team}
+        if mark.get("by") == "unserved":  # held while its repo reads unserved (§4.9d, TD-2936): its repo and lack
+            held |= {"repo": mark.get("repo") or None, "lack": list(mark.get("lack") or []) or None}
         return {k: v for k, v in {**out, **held, "stopped_by": mark.get("by")}.items() if v is not None}
     if ceiling is not None:
         fill = ceiling.get("why") == "fill"
@@ -190,6 +192,13 @@ def words(stamp: Mapping[str, Any], now: datetime | None = None) -> str:
     s = stamp.get("state")
     name = str(stamp.get("name") or stamp.get("by") or "")
     plain = f"{name} did not answer."
+    if s == "held" and stamp.get("stopped_by") == "unserved":
+        # nothing stopped the team: its repo reads unserved (§4.9d, TD-2936): `team` is not needed,
+        # so a repo's seat is not cut to the plain line
+        repo, lack = stamp.get("repo"), stamp.get("lack")
+        if not stamp.get("since") or not repo or not lack:
+            return plain
+        return f"{name} waits until {repo} is served: {unserved_is(repo, lack)} — `ao repo {repo}` says the cure."
     # a stamp missing what its state's sentence names reads as the plain line, never a half sentence
     if any(not stamp.get(k) for k in _NEEDS.get(str(s), ())) or s not in STATES:
         return plain

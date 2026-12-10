@@ -20,6 +20,9 @@
   if (form) {
     const hosts = JSON.parse(form.dataset.hosts), teams = JSON.parse(form.dataset.teams);
     const declared = JSON.parse(form.dataset.declared);
+    // a repo the home reads as unserved: the team is made, and cannot be started until it is cured (TD-2936)
+    const unserved = JSON.parse(form.dataset.unserved || "{}");
+    const lack = document.getElementById("teamnewunserved");
     const said = document.getElementById("teamnewsaid");
     const second = document.getElementById("teamnewsecond");
     // the names the ledger declares first, a deleted one among them, as the page's own `declared_line` writes them
@@ -33,6 +36,9 @@
       const repo = form.elements.repo.value;
       form.elements.host.replaceChildren(...(hosts[repo] || []).map((h) => new Option(h, h)));
       second.hidden = !(teams[repo] || []).length;
+      const why = (unserved[repo] || []).join("; ");
+      lack.textContent = why ? `${repo} is ${why} — the team cannot be started until it is cured` : "";
+      lack.hidden = !why;
       drawLine();
     };
     document.getElementById("teamnewopen").addEventListener("click", () => {

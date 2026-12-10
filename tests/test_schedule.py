@@ -464,3 +464,22 @@ async def test_a_login_rule_answers_no_next_reset_before_the_cut_over(agent, mon
     doc.pop("cut_over")
     settings_mod.save(doc)
     assert agent._schedule_starts("g", LOGIN_RULE, datetime.now(UTC)) == {"at": None}
+
+
+UNSERVED = {"ok": False, "lacks": [{"key": "gate", "words": "unserved: no gate (no scripts/check_cadence.py) — cure"}]}
+
+
+async def test_the_reset_leaves_a_team_whose_repo_reads_unserved_alone_and_counts_as_fired(agent, monkeypatch):
+    """§4.9d *A team whose repo is unserved is not started*, §6 *Schedule* (TD-2936): no started mark at the reset
+    while the home reads the team's repo unserved; the next reset after it reads served starts it."""
+    await _switched(agent, monkeypatch)
+    agent._repos["/x/r"] = {"name": "r", "seams": {"serve": UNSERVED}}
+    now = datetime.now(UTC)
+    _acct(agent, "claude-code:acct", now - timedelta(minutes=1))
+    await agent._schedules(now)
+    rec = _rec_of(agent)
+    assert "started" not in rec and rec["schedule_fired"] == _iso(now - timedelta(minutes=1))
+    agent._repos["/x/r"] = {"name": "r", "seams": {"serve": {"ok": True, "lacks": []}}}
+    _acct(agent, "claude-code:acct", now + timedelta(minutes=1))
+    await agent._schedules(now + timedelta(minutes=2))
+    assert _rec_of(agent)["started"]["by"] == "schedule"

@@ -999,3 +999,65 @@ def test_a_jobs_and_an_audits_look_compares_the_copy_read_where_the_teams_turn_g
     StageStore(root).put_flow("t", "name: build  # its stage renamed\n")
     assert reaches["job"].look({"team": "t"}) == "team t's copy of its flow moved"
     assert reaches["audit"].look("t") == "team t's copy of its flow moved"
+
+
+# -- a started team whose repo reads unserved (§4.9d *A team whose repo is unserved is not started*, TD-2936) --------
+
+LACK = ["unserved: no gate (no scripts/check_cadence.py) — `ao repo add /r --adopt`"]
+STARTED = {"t": {"started": {"since": "x", "by": "person"}}}
+
+
+@pytest.mark.unit
+def test_an_unserved_repo_s_started_team_reads_as_not_started_and_gates_nothing(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No entry or next stage is offered (`may_start` false) and no `merging` record's gate is run; no audit starts."""
+    given: dict[str, Any] = {}
+    audited: list[Any] = []
+
+    def facts(*_a: Any, **kw: Any) -> None:
+        given[kw["team"]] = (kw["started"], kw["gates"])
+        return None
+
+    def audits(*a: Any, **_k: Any) -> tuple[()]:
+        audited.append(a[10])  # the host teams the audits read a started team from
+        return ()
+
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_facts", facts)
+    monkeypatch.setattr(stage_tick, "_audits", audits)
+    a_pass(root, Kept(), host_teams=STARTED, unserved=LACK)
+    assert given == {"t": (False, False)} and audited == [{}]
+    a_pass(root, Kept(), host_teams=STARTED)
+    assert given == {"t": (True, True)} and audited == [{}, STARTED], "served again: started and gated as before"
+
+
+@pytest.mark.integration
+def test_a_merging_record_of_an_unserved_repo_is_not_gated_and_stays_merging_until_it_reads_served(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from shiftlead.stagerecord import new_record
+
+    _gate_kept(monkeypatch)
+    gated: list[str] = []
+
+    def merge(_store: Any, tid: str, *_a: Any, **_k: Any) -> Any:
+        gated.append(tid)
+        return stage_tick.stage_pass.Made(False, "gated here")
+
+    monkeypatch.setattr(stage_merge, "run", merge)
+    head = "f" * 40
+    store = StageStore(root)
+    record = {
+        **new_record("TD-7", "build", "build", team="t"),
+        "pr": 5,
+        "waits": "merging",
+        "merging": {"head": head, "stage": "build", "outcome": "work-pushed"},
+    }
+    store.put_entry(record, "test: merging")
+    open_ = {"open": [{"number": 5, "state": "open", "head": head, "branch": "build-td-7"}], "recent": []}
+    got = a_pass(root, Kept(), prs=open_, host_teams=STARTED, unserved=LACK)
+    assert gated == [], "no gate is run while the repo reads unserved"
+    assert StageStore(root).entry("TD-7")["waits"] == "merging"
+    assert all(st.act is None for t in got.teams.values() for st in t.steps), "no refusal counted, nothing offered"
+    a_pass(root, Kept(), prs=open_, host_teams=STARTED)
+    assert gated == ["TD-7"], "the next pass that reads it served gates it"
