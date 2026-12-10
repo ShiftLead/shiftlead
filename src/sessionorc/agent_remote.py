@@ -346,7 +346,7 @@ class RemoteMixin:
         created it (§4.8 *Create adds the creator*), which for a team's member is its lead.
 
         Read from the control graph, never from a badge: §9 invariant 9 says nothing that acts
-        keys on `team` or `role`, and the host agent does not read `org.yml`. `None` where there
+        keys on `team` or `role`, and this code (`sessionorc`) reads no `org.yml`. `None` where there
         is no such session — a record a person started with no controller, a lead's own record,
         a controller that has exited — and the page says so in words where it is missing."""
         graph = self._graph() if graph is None else graph

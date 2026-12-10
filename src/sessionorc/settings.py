@@ -796,7 +796,7 @@ def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> 
     instant, §6 *Team stop time*) and `reserve` (a flat percent added to the profile's reserve
     for the team's sessions, §6 *Usage gate*), `balance` (§6 *Balance*),
     `on_work` (§6 rule 8: `ask`, `start` or `off`) and `flow` (§4.9c: the name of the flow the team
-    runs now — the client checks it against the team's `flows:`; the agent reads no definition) and
+    runs now — the client checks it against the team's `flows:`; this code, `sessionorc`, reads no definition) and
     `size` (§4.9 *A team's size*: `{<member line>: <n ≥ 0>}`, the whole map replaced; the client names the
     lines), and `max` (§4.9 *Scaling with the work*, td-max: a map validated as `size`'s, keyed by a member line's
     or a seat's name, or the string `off`, none for the team; `off` as one name's value is refused)."""

@@ -5687,10 +5687,10 @@ class TickMixin:
         list of the set its repo uses that offers the seat's model, with that model and the list, by
         `builtinstore.seat`, no team's reserve added. None where nothing is to be filled now, `unfillable` saying why:
         *no login usable* (the usage gate holds it) or *cannot run* (no login of the list offers the model). The
-        director's fill picks from its own record's `seat_model` and `login_list`, which the home writes from
-        `org.yml`'s `director:` (this host reads no `org.yml`), passing over a login that leaves its prompts on
-        (§4.9d). `shared` takes the pass's one reading of the tools and the gate, which is the same for every seat of
-        it: a fill never does, and reads afresh (TD-2507). The tools read is a pick's (`_tools_fresh`, §4.2b *A
+        director's fill picks from its own record's `seat_model` and `login_list`, which the stage pass writes from
+        `org.yml`'s `director:` (this code, `sessionorc`, reads no `org.yml`), passing over a login that leaves its
+        prompts on (§4.9d). `shared` takes the pass's one reading of the tools and the gate, which is the same for every
+        seat of it: a fill never does, and reads afresh (TD-2507). The tools read is a pick's (`_tools_fresh`, §4.2b *A
         launch's pick reads the logins*, TD-2734): the logins read again where the kept read is over a minute old."""
         if not self._on_set_login(s):
             return {}

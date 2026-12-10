@@ -291,7 +291,7 @@ def undeclared(team: str, repo: str, teams: Mapping[str, list[str]], readings: M
 
 
 def switched_by_repo(doc: Mapping[str, Any]) -> dict[str, list[str]]:
-    """`{repo: its switched teams}`, by name, as `settings.yml` holds them (the host agent reads no `org.yml`)."""
+    """`{repo: its switched teams}`, by name, as `settings.yml` holds them (`sessionorc` reads no `org.yml`)."""
     teams = doc.get("teams")
     out: dict[str, list[str]] = {}
     for n in sorted(teams if isinstance(teams, Mapping) else {}, key=lambda x: str(x).casefold()):

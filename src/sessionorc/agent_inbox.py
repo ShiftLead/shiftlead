@@ -161,7 +161,7 @@ class InboxMixin:
         `handed`, carrying the look's text, `about`, `shots` and id (`look`), with **no bound** — it
         ends by its outcome or the person's Dismiss, as a handed entry does — and the look snoozed
         **until that debt closes** (`snoozed_for`, the handed entry's id). The person's alone,
-        refused to every session as `inbox_snooze` is. The host agent does not read `org.yml`, so the
+        refused to every session as `inbox_snooze` is. This code (`sessionorc`) reads no `org.yml`, so the
         caller names the seat (`seat`, the id the sender's team's techlead takes; empty where the
         team defines none). Refused in words: not a look, not an open `ask`, already with a reviewer,
         no techlead seat. Returns `{id, msg, to, read_when}`."""
@@ -563,7 +563,7 @@ class InboxMixin:
         person to a techlead seat of the repo, carrying `entry: {repo, type, team, priority}` and marked
         `handed`, with **no bound**: it never lapses, and ends by its outcome or the person's
         Dismiss alone. A person's own, refused to every session as `board_edit` is, and served at
-        the home. The host agent does not read `org.yml`, so the caller hands it the teams that
+        the home. This code (`sessionorc`) reads no `org.yml`, so the caller hands it the teams that
         service the repo, in the order a blank pick takes them (the ledger's `Team` vocabulary,
         else definition order), each `{team, seat}` — `seat` the id the team's techlead takes, or
         empty where the team defines none — as `board_reply`'s `refs` come from the reader. `team`,
@@ -1714,7 +1714,8 @@ class InboxMixin:
         where one could not be; then the line is written.
         Done is refused on *yours to do* (that row's own **Done** sends *done*), Back to design on a row that
         is not *pickable*, *live check* or blocked by an open id. Where the repo has no servicing team, or no
-        stage's lane takes `design-first`, the page refuses before it calls (the home reads no `org.yml`)."""
+        stage's lane takes `design-first`, the page refuses before it calls (this code, `sessionorc`, reads no
+        `org.yml`)."""
         if road not in LEDGER_ROADS:
             raise RpcError(f"a ledger row's road is {' or '.join(LEDGER_ROADS)}, not {road!r}")
         listed = [x for x in ((view.get("ledger") or {}).get("entries") or []) if isinstance(x, dict)]

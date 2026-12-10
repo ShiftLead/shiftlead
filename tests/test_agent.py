@@ -1864,7 +1864,7 @@ async def test_a_failed_launch_leaves_the_superseded_record_standing(agent, tmp_
 
 async def test_team_and_project_are_plain_badges_on_the_record(agent, tmp_path):
     """TD-040 step (b), design §4.9: `create` stores `team` and `project` as two plain strings —
-    no validation, no file read (the agent never opens `org.yml`) — and they come back on `get`
+    no validation, no file read (`create`, `sessionorc`'s own code, never opens `org.yml`) — and they come back on `get`
     and survive the store (§9 invariant 9: badges, nothing keys on them)."""
     async with LocalClient() as c:
         s = await c.call(

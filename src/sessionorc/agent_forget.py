@@ -200,9 +200,9 @@ class ForgetMixin:
     def _seat_defined(self, s: Session, doc: Mapping[str, Any]) -> bool:
         """Whether `s` is a seat's record whose name the home still defines (§4.9d *How each one runs*): a built-in
         tech lead's while its team is in `settings.yml`, a repo's sweeper's or prompts seat's while a team of its repo
-        is, started or stopped, and the director's whatever `org.yml` says: the host agent reads no `org.yml`, so a
-        director taken out of the org keeps its ended record until the person removes it (§4.4, TD-3025's departure).
-        A superseded record is no seat's record."""
+        is, started or stopped, and the director's whatever `org.yml` says: this code (`sessionorc`) reads no `org.yml`,
+        so a director taken out of the org keeps its ended record until the person removes it (§4.4, TD-3025's
+        departure). A superseded record is no seat's record."""
         if s.superseded_by:
             return False
         if _director(s):

@@ -91,8 +91,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   choices — the host agent writes `launch/<id>.json` under its home — the adapter, the profile, the
   prompt as handed (placeholders filled) and the files and texts it was made from (`prompt_from`,
   rule 7), the lane and the fields above — and a restart is that record handed to `create` again,
-  its prompt filled afresh from `prompt_from`, never the definition re-read (the host agent does not
-  read `org.yml`, §4.9). **So a definition's later edit reaches a launch record only by a person's
+  its prompt filled afresh from `prompt_from`, never the definition re-read (the restart is `sessionorc`'s own code, which does not
+  read `org.yml`, §5 *Who reads them*). **So a definition's later edit reaches a launch record only by a person's
   Apply** (§4.9c *What this replaces*): a role's `profile:`, lane, reader or stage brief changed in `org.yml`
   shows on the team's card as *definition changed — Apply*, and Apply rewrites the record by the
   `relaunch` RPC; until then a replay is the record as the last start or Apply wrote it (TD-619). A member's name is
@@ -858,7 +858,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      carrying **`relaunch: {at, lane, review, profile}`** (§4.9c *What this replaces*) is restarted under this rule's
      conditions as one carrying `brief_changed` is, save that a declaration of `out_of_work` does
      not hold it back and a waiting claim still counts as in progress (§4.9c; the entry boundary
-     below is the `brief` trigger's alone). The host agent knows a file and a slot and no role, template or team, and
+     below is the `brief` trigger's alone). The host agent's own code (`sessionorc`) knows a file and a slot and no role, template or team, and
      never reads a definition. A file inside a checkout is read **as merged** —
      `origin/<default>:<path>` as last fetched — so a branch checked out there is never a running
      team's brief; the template is the installed package's, so it is what was promoted. *Origin's
@@ -917,7 +917,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      The tick keeps `lane_seen` for a member that is gone as it does for a live one, and reads a
      team as **wound down** as its card does (§4.5a *wound down* note), over the team's
      **unattended** sessions as the card's reading is (§4.9 *A person in the team*): none of them
-     live, and every one that is not a seat — the record's `seat` field, since the home reads no
+     live, and every one that is not a seat — the record's `seat` field, since the policy, `sessionorc`'s own code, reads no
      definition — having declared `out_of_work`; a member killed or closed by a person makes it
      *stopped*, which this rule never starts but still reads (*A team that stopped*, below), and a person's own session in the team changes
      nothing. The reading is written once (`sessionorc.work`), and the card's is the same function
@@ -1210,8 +1210,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      draws **Start** and **Snooze** alone, no Dismiss.
 
      **A team with no record** carrying its badge (defined and never started, or every record
-     Forgotten) has no lane on any record. The home reads no definition, so it cannot read that
-     team's lanes; the client, which reads the definitions, says what they hold.
+     Forgotten) has no lane on any record. `sessionorc`'s own code reads no definition, so the home cannot read
+     that team's lanes; the client, which reads the definitions, says what they hold.
      - Its reading is `teamrun.lanes` (§4.5a team card **Start**, *What the lanes hold, before the
        start*), with *n* the **distinct** ids its lanes match (an entry two roles take counts
        once). It is read at most once in `DEFS_TTL` on the page, and once per run of
@@ -1243,7 +1243,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      own*, TD-734, TD-761). A team whose only unattended live sessions are its seats and its manager is finished too:
      nobody is working and nobody has anything to take. An interactive session in the team is a
      person's and counts for nothing, as everywhere (§4.9 *A person in the team*). **The reading is
-     made from the records and nothing else**, since the home reads no definition (§4.9): a seat is
+     made from the records and nothing else**, since the policy, `sessionorc`'s own code, reads no definition (§5
+*Who reads them*): a seat is
      a record with `seat`, the manager is the record the team's other records list in
      `controllers` and that holds `control` — as `team_groups` finds it — a person's is
      `unattended: false`, and a team with no such manager (a person leads it) is read with nobody
@@ -3258,7 +3259,7 @@ teams:
   profile reports it, as `ao gate` refuses; the instant is that window's `resets` in the account's
   reading (§4.2a), so nothing here knows a tool's week by name. **A scheduled start is a replay,
   never a definition re-read** (*Keeping a team running*: a restart replays the launch record, and
-  the host agent does not read `org.yml`). At the reset, for every record carrying that team's badge
+  the policy, `sessionorc`'s own code, does not read `org.yml`). At the reset, for every record carrying that team's badge
   that is `exited` or `closed` **by the team's own ending** — an `out_of_work` declaration, or the
   manager's own close after a wind-down (§4.9a) — not suspended and not at a restart ceiling, the
   tick replays its launch record as rule 2 does for a wanted restart, `why: schedule`, under
@@ -3570,7 +3571,7 @@ teams:
   running*). After every repo reading and on every tick for the queue, the home reads the
   lines for each team that has the key, the team's repo being the registry root its live
   members' records name (`repo`) — one, since a team works one repo (§4.9, TD-722), and read off
-  the records because the home reads no definition. A team with no live member
+  the records because the policy, `sessionorc`'s own code, reads no definition. A team with no live member
   is not read, and a mark it carried goes: there is nobody to refuse. **A switched team is the
   exception after the cut-over** (TD-2540): its repo is its `repo` key, the registry root of that name,
   and it is read while it is started, with or without a live session, since what the mark holds back is
