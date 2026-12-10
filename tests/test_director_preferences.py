@@ -337,7 +337,8 @@ def test_the_level_is_the_org_s_and_a_repo_s_override_wins_for_its_questions():
     "value,ok",
     [({"level": "liberal"}, True), ({"groom": "off"}, True), ({"groom": "36h"}, True), ({"level": "bold"}, False),
      ({"groom": "weekly"}, False), ({"watch": "1h"}, True), ({"work": "on"}, True),
-     ({"delegate": ["merge"]}, True), ({"delegate": ["decide"]}, False), ({"merge_paths": "docs"}, True),
+     ({"delegate": ["merge"]}, True), ({"delegate": ["direct"]}, True), ({"delegate": ["decide"]}, False),
+     ({"merge_paths": "docs"}, True),
      ({"merge_paths": ["docs/notes/**"]}, True), ({"merge_paths": []}, False), ({"review": "each"}, True),
      ({"review": "weekly"}, False), ({"digest_at": "07:30"}, True), ({"digest_at": "25:00"}, False)],
 )  # fmt: skip

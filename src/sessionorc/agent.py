@@ -42,6 +42,7 @@ from sessionorc import (
     brief,
     build,
     containers,
+    director_work,
     diskbook,
     endedbook,
     gil,
@@ -3305,10 +3306,15 @@ class HostAgent(
         # nothing the receiver holds is written over or doubled
         held_in = {e.id for e in new.inbox}
         held_out = {e.id for e in new.outbox}
-        moved_in = [self._copy(e) for e in old.inbox if e.id not in held_in and self._keep(e, now, inbox=True)]
+        mine = director_work.director_seat(old)  # the director's answers and asks, kept for a --for (TD-1938)
+        moved_in = [
+            self._copy(e) for e in old.inbox if e.id not in held_in and self._keep(e, now, inbox=True, director=mine)
+        ]
         held = frozenset(e.id for e in self.person_inbox)
         moved_out = [
-            self._copy(e) for e in old.outbox if e.id not in held_out and self._keep(e, now, inbox=False, held=held)
+            self._copy(e)
+            for e in old.outbox
+            if e.id not in held_out and self._keep(e, now, inbox=False, held=held, director=mine)
         ]
         new.inbox = [*new.inbox, *self._rename(moved_in, a, b)]
         new.outbox = [*new.outbox, *self._rename(moved_out, a, b)]

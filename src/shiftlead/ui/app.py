@@ -6517,14 +6517,29 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if "work" in body:  # the work toggle and watch every (§4.9b *The director works for the person*, TD-1934)
             held["work"] = "on" if body.get("work") in (True, "on") else "off"
             held["watch"] = str(body.get("watch") or "").strip() or None
-        if "delegate" in body:  # acting for you (§4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936)
+        if "delegate" in body:  # acting for you (§4.9b *Acting by delegation*, *How the person sees the acts*)
             got = body.get("delegate")
-            held["delegate"] = [str(x) for x in got] if isinstance(got, list) else []
+            held["delegate"] = ([str(x) for x in got] if isinstance(got, list) else []) or None
             globs = str(body.get("merge_paths") or "").replace(",", " ").split()
             held["merge_paths"] = None if globs in ([], ["docs"]) else globs
             held["review"] = str(body.get("review") or "").strip() or None
             held["digest_at"] = str(body.get("digest_at") or "").strip() or None
         return answer(await call("set_settings", director=held, repos=repos or None))
+
+    @app.post("/api/director/brief")
+    async def director_brief():
+        """§4.5a *Settings page* → the **Director** card's **Brief me** (§4.9b *Brief me*, TD-1938): `brief_me.md`
+        filled with the director's brief and preferences (`director_brief.spec`), started by the host agent's
+        `director_brief` as the person's own session; `{id, focus}`, the page then opening its Focus."""
+        from shiftlead import director_brief as brief_me
+
+        try:
+            org, _notes = orgmod.with_repos(orgmod.load(), hosts.local_host().repos())
+            got = await asyncio.to_thread(brief_me.spec, org)
+        except (ValueError, teams.TeamError) as e:
+            raise HTTPException(400, str(e)) from None
+        s = await call("director_brief", **got)
+        return {"id": s["id"], "focus": f"/focus/{s['id']}", "existing": bool(s.get("existing"))}
 
     @app.post("/api/settings/suites")
     async def settings_suites(request: Request):

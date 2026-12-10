@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import ledgerboard, reports, workorders
+from sessionorc.models import PERSON as PERSON_ID
 
 # `--shows` on a note (§4.9b *What it tells the person is a Queue item*): the director's own words, then the host
 # agent's (`act` on an act record and `digest` on the daily digest, TD-1936), which no session sends
@@ -35,6 +36,29 @@ ASKED_FOR = timedelta(days=30)
 UNASKED = ("not_clear", "withdrawn", "expired", "asker_gone")
 # a director `ask`'s last answer, the one that does nothing, known by its label (§4.9b *a decision*)
 NOT_NOW = "Not now"
+# a *File this?* ask's answer that files it, known by its label (§4.9b *A gap becomes a File this? question*, TD-1937)
+FILE_IT = "File it"
+# at most this many *File this?* asks a fill sends (§4.9b *A gap*): the brief's rule, named here for its test
+GAPS_A_FILL = 3
+
+# a `direct` send's `--for` is the person's answer at most this old (§4.9b *Acting by delegation*, TD-1938); the
+# director's answered asks and the person's answers to them are kept as long, so the check can read them
+FOR_DAYS = 14
+DIRECT_KINDS = ("steer", "note", "ask")
+DIRECT_OFF = (
+    "direct is not delegated (design §4.9b *Acting by delegation*): the Director card's delegate ticks, with work on"
+)
+
+# Brief me (§4.9b *Brief me*, TD-1938): the person's own session about the director's work, in a directory of its own
+# — never the seat's, which §9 invariant 2 keeps to one session
+BRIEF_DIR = "~/.local/share/shiftlead/director-brief"
+BRIEF_NAME = "director-brief"
+
+
+def brief_dir() -> Path:
+    """Brief me's directory (`BRIEF_DIR`, expanded)."""
+    return Path(BRIEF_DIR).expanduser()
+
 
 WORK_OFF = "director.work is off (design §4.9b *On by the person's choice*): the Director card's work toggle"
 
@@ -84,6 +108,42 @@ def director_seat(r: Any) -> bool:
 def gap_ask(e: Any) -> bool:
     """A mail entry about a gap key: one of its `--about`s (its `abouts`, else its `about`) is `<repo>#gap:<slug>`."""
     return any((p := parse(a)) is not None and p.kind == "gap" for a in (getattr(e, "abouts", None) or [e.about]))
+
+
+def gap_of(e: Any) -> Ref | None:
+    """A *File this?* ask's gap key: its first `--about` (its `abouts`, else its `about`) parsed, when that is a gap
+    key; None for any other entry (§4.9b *A gap becomes a File this? question*)."""
+    first = (getattr(e, "abouts", None) or [getattr(e, "about", None)])[0]
+    p = parse(str(first or ""))
+    return p if p is not None and p.kind == "gap" else None
+
+
+def person_reply(ask: Any, inbox: Iterable[Any]) -> Any | None:
+    """The person's latest `reply` to `ask` among `inbox` (the asker's own), or None while it is unanswered."""
+    got = [e for e in inbox if e.from_ == PERSON_ID and e.kind == "reply" and e.reply_to == ask.id]
+    return max(got, key=lambda e: str(e.at or "")) if got else None
+
+
+def answer_label(ask: Any, reply: Any) -> str:
+    """The label of the answer `reply` picked among `ask`'s (the words before its dash), "" for a typed reply."""
+    i = getattr(reply, "answer", None)
+    got = list(getattr(ask, "answers", None) or [])
+    if not isinstance(i, int) or not 0 <= i < len(got):
+        return ""
+    return ledgerboard.split_answer(str(got[i]))[0].strip()
+
+
+def files_it(ask: Any, reply: Any) -> bool:
+    """The person's `reply` picked the ask's *File it* answer (§4.9b): a pick by number, its label `File it`, a
+    ` (default)` mark read past; a typed reply never files."""
+    return answer_label(ask, reply).removesuffix("(default)").strip() == FILE_IT
+
+
+def filed_words(text: str) -> str:
+    """What `ao td add --approved` files (§4.9b, §4.7): the ask's first two paragraphs — the gap in one sentence,
+    then the what and why to file — blank-line separated, the evidence and the verdict after them left out."""
+    paras = [p.strip() for p in re.split(r"\n\s*\n", str(text or "").strip()) if p.strip()]
+    return "\n\n".join(paras[:2])
 
 
 def not_now_last(answers: Iterable[str]) -> bool:
@@ -297,3 +357,50 @@ def live(ref: Ref, named: Mapping[str, Mapping[str, Any]], here: Iterable[str]) 
     if row is None:
         return "unknown", ""
     return ("open", "") if row["state"] == "open" else ("closed", str(row["state"]))
+
+
+# -- `direct`: the person's answer a director send to a seat carries (§4.9b *Acting by delegation*, TD-1938) ----------
+
+
+def first_about(e: Any) -> str | None:
+    """An entry's first `--about`: its `abouts`' first, else its `about`."""
+    got = list(getattr(e, "abouts", None) or []) or [getattr(e, "about", None)]
+    return str(got[0]) if got[0] else None
+
+
+def direct_for_problem(
+    for_: str, answer: Any, ask: Any, mine: Iterable[str], about: str | None, now: datetime, *, person: str
+) -> str | None:
+    """Why `for_` approves no `direct` send, or None when it approves this one (§4.9b *Acting by delegation*): `answer`
+    the entry of that id found in the director's inboxes (None where none is), `ask` the question it answers (None
+    where none is found), `mine` the director seat's record ids, `about` the send's first `--about`. The answer is the
+    person's reply to one of the director's asks, not its last, doing-nothing answer, at most `FOR_DAYS` old, unused,
+    and the ask's first `--about` is the send's. A typed reply is an answer; which option the send names is not
+    compared, by design."""
+    if answer is None:
+        return (
+            f"no answer {for_}: --for names the person's answer to one of your asks, its id as `ao inbox` prints it "
+            "(design §4.9b *Acting by delegation*)"
+        )
+    if answer.from_ != person or answer.kind != "reply":
+        return f"{for_} is no answer of the person's: a dismissal or a note approves nothing (design §4.9b)"
+    if ask is None or ask.kind != "ask" or ask.from_ not in set(mine):
+        return f"{for_} answers no ask of yours: an answer to another's question approves nothing (design §4.9b)"
+    if answer.used_by:
+        return f"already used: {answer.used_by} (design §4.9b *Acting by delegation*: one send each)"
+    answers = list(ask.answers or [])
+    if answer.answer is not None and answers and answer.answer == len(answers) - 1 and not_now_last(answers):
+        return f"{for_} is the answer that does nothing ({NOT_NOW}): it approves nothing (design §4.9b)"
+    try:
+        old = now - datetime.fromisoformat(str(answer.at).replace("Z", "+00:00")) > timedelta(days=FOR_DAYS)
+    except ValueError:
+        old = True
+    if old:
+        return f"{for_} is more than {FOR_DAYS} days old: ask again (design §4.9b *Acting by delegation*)"
+    want = first_about(ask)
+    if not about or about != want:
+        return (
+            f"{for_} approves work on {want or 'nothing named'}, not {about or 'a send with no --about'}: "
+            "name the same first --about (design §4.9b *Acting by delegation*)"
+        )
+    return None

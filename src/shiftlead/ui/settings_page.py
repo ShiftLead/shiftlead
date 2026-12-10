@@ -1100,8 +1100,9 @@ def director_card(
     TD-662), drawn only where `org.yml` defines `director:` (`defined`): the org's **level** (each of the three with
     its one-line meaning), each registered repo's pick (*as the org* or a level), **groom every** (`7d` when empty), the
     **work** toggle and **watch every** (`1h` when empty; §4.9b *The director works for the person*, TD-1934), the
-    **delegate** tick *merge* with its **merge paths** (*docs* when empty) and **review** with the digest's time
-    (§4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936),
+    **delegate** ticks *merge*, with its **merge paths** (*docs* when empty), and *direct*, **review** with the digest's
+    time, and **Brief me** while work is on (§4.9b *Acting by delegation*, *How the person sees the acts*, *Brief me*,
+    TD-1936, TD-1938),
     and under them, display only, the layers in the order the director reads them (`prefs.listing`), each with its
     file. Each repo is named as the repo readings name it (`names`, `{name: root}`, `queue.repo_roots`'), else by its
     directory's last component — the name its override is kept under and the director's reads look it up by (TD-1509).
@@ -1124,8 +1125,8 @@ def director_card(
         "work": d.get("work") == "on",
         "watch": "" if d.get("watch") in (None, settings_mod.WATCH_EVERY) else str(d["watch"]),
         "watch_default": settings_mod.WATCH_EVERY,
-        # acting for you (§4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936): the merge tick and
-        # its paths (empty: docs), and how the acts are shown; a `direct` the card does not draw yet is kept
+        # acting for you (§4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936, TD-1938): the merge
+        # tick and its paths (empty: docs), the direct tick, and how the acts are shown
         "merge": "merge" in (d.get("delegate") or ()),
         "direct": "direct" in (d.get("delegate") or ()),
         "merge_paths": _paths_text(d.get("merge_paths")),

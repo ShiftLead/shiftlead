@@ -1021,12 +1021,14 @@ def _ahead(root: Path, want: str, key: str, text: str) -> bool:
     return bool(last) and _git(root, "merge-base", "--is-ancestor", last, f"origin/{want}").returncode != 0
 
 
-def item_file(text: str, due: str, today: str, session: str | None, host: str | None, context: str | None) -> str:
+def item_file(
+    text: str, due: str, today: str, session: str | None, host: str | None, context: str | None, kind: str | None = None
+) -> str:
     """The item file *Put on the board* writes (design §4.5a): ledgerboard v3.0's `item_file` (TD-1881; v2's
-    `item_line`) — `## <text>`, then `Added: <today>`, its `Session` (`<name> on <host>`) where there is one, its
-    `Context` and its `Due`. Refused for text that is empty or more than one line."""
+    `item_line`) — `## <text>`, then its `Kind` where given, `Added: <today>`, its `Session` (`<name> on <host>`) where
+    there is one, its `Context` and its `Due`. Refused for text that is empty or more than one line."""
     try:
-        return ledgerboard.item_file(text, due or None, today, session, host, context)
+        return ledgerboard.item_file(text, due or None, today, session, host, context, kind=kind)
     except ledgerboard.Refused as e:
         raise Refused(str(e)) from None
 
@@ -1041,6 +1043,7 @@ def add(
     context: str | None = None,
     today: str | None = None,
     answer: str | None = None,
+    kind: str | None = None,
 ) -> dict[str, Any]:
     """**Put on the board** (design §4.4, the write-back's first add; TD-140): one new item file (ledgerboard
     v3.0's `plan_add`, its id drawn, TD-1881) on the board on origin's head for the checkout `root`'s repo,
@@ -1051,7 +1054,10 @@ def add(
 
     With `answer`, the **second add** (§4.4, §4.10 *A question about a reference outlives its asker*,
     TD-216): `text` is the orphaned question's first paragraph and the person's answer is the item's first
-    Log line (`- <date>: <name>: <answer>`), committed by the same `append`."""
+    Log line (`- <date>: <name>: <answer>`), committed by the same `append`.
+
+    With `kind`, the item's `Kind`: `act` for a director's *File it* in a repo with no question seat (§4.9b *A gap
+    becomes a File this? question*, TD-1937)."""
     root = Path(root)
     today = today or date.today().isoformat()
     by = None
@@ -1059,7 +1065,7 @@ def add(
         reply_tail(answer, "x", today)  # an empty answer is refused in our words, before the tree is touched
         by = author(root)
     # the file first, so words the board refuses refuse the press before origin is fetched
-    item_file(text, due, today, session, host, context)
+    item_file(text, due, today, session, host, context, kind)
     return _insert(
         root,
         lambda stub: _plan(
@@ -1068,6 +1074,7 @@ def add(
             text,
             due=due or None,
             context=context,
+            kind=kind,
             session=session,
             host=host,
             said=answer,

@@ -962,7 +962,7 @@ def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
 
 # -- director: the level the director seat answers at, and its groom pass (§5, §4.9b, TD-657, TD-662) ---------------
 DIRECTOR_KEYS = ("level", "groom", "work", "watch", "delegate", "merge_paths", "review", "digest_at")
-# §4.9b *Acting by delegation* (TD-1936): the delegations the person may give (`direct` is TD-1938's to act on)
+# §4.9b *Acting by delegation*: what `director.delegate` may list (`merge` TD-1936, `direct` TD-1938)
 DELEGATIONS = ("merge", "direct")
 MERGE_PATHS_DOCS = "docs"  # `director.merge_paths`' default: each repo's docs globs less what steers behaviour
 REVIEWS = ("none", "digest", "each")  # §4.9b *How the person sees the acts*: the first is the default
@@ -988,8 +988,9 @@ def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:
     """`director:` (design §5, §4.9b *A level the person sets*, *Grown and groomed*, TD-662): `level`, one of
     `LEVELS`, and `groom`, a duration (`7d`, `36h`, `90m`) or `off`; `work`, `on` or `off` (YAML's booleans read as
     them), and `watch`, a duration (§4.9b *The director works for the person*, TD-1934); `delegate`, a list of
-    `DELEGATIONS`, each once; `merge_paths`, `docs` or a non-empty list of globs; `review`, one of `REVIEWS`; and
-    `digest_at`, a local `HH:MM` (§4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936)."""
+    `DELEGATIONS` (TD-1938), kept in `DELEGATIONS`' order; `merge_paths`, `docs` or a non-empty list of globs;
+    `review`, one of `REVIEWS`; and `digest_at`, a local `HH:MM` (§4.9b *Acting by delegation*, *How the person sees
+    the acts*, TD-1936)."""
 
     def work(v: Any) -> str:
         if v is True or v == "on":
@@ -1011,9 +1012,11 @@ def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:
         return d.strip()
 
     def delegate(v: Any) -> list[str]:
+        if v is None:
+            return []
         if not isinstance(v, list) or any(x not in DELEGATIONS for x in v):
             raise ValueError(f"director.delegate is a list of {', '.join(DELEGATIONS)}, not {v!r}")
-        return list(dict.fromkeys(str(x) for x in v))
+        return [x for x in DELEGATIONS if x in v]
 
     def merge_paths(v: Any) -> str | list[str]:
         if v == MERGE_PATHS_DOCS:
@@ -1083,6 +1086,13 @@ def merge_delegated(doc: dict[str, Any]) -> bool:
     `director.delegate`."""
     d = director(doc)
     return d["work"] == "on" and "merge" in d["delegate"]
+
+
+def director_directs(doc: dict[str, Any]) -> bool:
+    """The director may mail the seats under `direct` (§4.9b *Acting by delegation*, TD-1938): `director.work` is on and
+    `direct` is in `director.delegate`. Read at each send and each read of the mark, so taking either away ends it."""
+    d = director(doc)
+    return d["work"] == "on" and "direct" in d["delegate"]
 
 
 def level(doc: dict[str, Any], repo: str | None) -> str:

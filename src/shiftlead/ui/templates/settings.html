@@ -307,13 +307,12 @@
       <label class="setrow setdirwatch"{% if not director.work %} hidden{% endif %}><span class="setlabel">watch every</span>
         <input class="input setin" name="director_watch" value="{{ director.watch }}" placeholder="{{ director.watch_default }}" autocomplete="off" spellcheck="false">
         <span class="note">a duration · {{ director.watch_default }} when empty; read only when something it watches changed</span></label>
-      {#- acting for you (§4.5a, §4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936): the merge tick,
-          and with it merge paths; review, and with digest its time. *direct* is TD-1938's, not drawn yet -#}
-      <label class="setrow"><span class="setlabel">delegate</span>
-        <input type="checkbox" class="setdirmerge" name="director_merge"{% if director.merge %} checked{% endif %}>
-        <span class="note"><b>merge</b> — merges in your merge line what waits on your merge</span></label>
-      {%- if director.direct %}<input type="hidden" name="director_direct" value="direct">{% endif %}
-      <label class="setrow setdirpaths"{% if not director.merge %} hidden{% endif %}><span class="setlabel">merge paths</span>
+      {#- delegate (§4.5a, §4.9b *Acting by delegation*, TD-1936, TD-1938): the ticks show with work ticked, and with
+          *merge* its paths; review, and with digest its time -#}
+      <div class="setrow setdirdelegate"{% if not director.work %} hidden{% endif %}><span class="setlabel">delegate</span>
+        <label class="row gap"><input type="checkbox" class="setdirmerge" name="director_merge"{% if director.merge %} checked{% endif %}> <span><b>merge</b> <span class="note">— merges in your merge line what waits on your merge</span></span></label>
+        <label class="row gap"><input type="checkbox" name="director_direct"{% if director.direct %} checked{% endif %}> <span><b>direct</b> <span class="note">— mails your seats about work you answered</span></span></label></div>
+      <label class="setrow setdirpaths"{% if not (director.work and director.merge) %} hidden{% endif %}><span class="setlabel">merge paths</span>
         <input class="input setin" name="director_merge_paths" value="{{ director.merge_paths }}" placeholder="docs" autocomplete="off" spellcheck="false">
         <span class="note">docs when empty: each repo's docs globs less its design and its index, briefs, decisions and held: paths · or globs, space-separated, less held:</span></label>
       <label class="setrow"><span class="setlabel">review</span>
@@ -324,6 +323,12 @@
       <label class="setrow setdirdigest"{% if director.review != 'digest' %} hidden{% endif %}><span class="setlabel">digest at</span>
         <input class="input setin" name="director_digest_at" value="{{ director.digest_at }}" placeholder="{{ director.digest_default }}" autocomplete="off" spellcheck="false">
         <span class="note">a local time · {{ director.digest_default }} when empty</span></label>
+      {#- Brief me (§4.5a, §4.9b *Brief me*, TD-1938): drawn only while work is on, as saved -#}
+      {% if director.work %}
+      <div class="setrow setdirbriefrow"><span class="setlabel">talk</span>
+        <button type="button" class="btn sm setdirbrief" title="start your own session about what the director watches, and open it">Brief me</button>
+        <span class="note">your own session, in its own folder: what it means for the cards it hands the director</span></div>
+      {% endif %}
       <div class="setrow"><span class="setlabel">layers</span><span class="note">read in this order, the most specific last and winning; <em>Always ask me</em> in any layer always reaches you</span></div>
       {% for l in director.layers %}
       <div class="setrow setdirlayer" data-who="{{ l.who }}"><span class="setlabel mono">{{ 'package defaults' if l.who == 'package' else l.who }}</span>
