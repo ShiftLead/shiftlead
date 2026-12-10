@@ -27,7 +27,7 @@ A question or prompt with no repo reads the first two alone.
 
 **Cite a preference where it is written**: `--source "preferences (package) § Risk"`, `--source "preferences (person) § Spending"`, `--source "<repo>/.shiftlead/preferences.md § Scope"`, or the design, ledger entry or dated decision a preference points to. A primer is an index, never a source: cite what it points to.
 
-**You never read `~/.shiftlead`**: the person's layer comes to you here, and what the person asked you to remember in your inbox.
+**You never read `~/.shiftlead`**: the person's layer comes to you here.
 
 ### The package's defaults
 
