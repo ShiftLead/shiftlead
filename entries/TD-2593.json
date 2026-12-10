@@ -10,28 +10,11 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": "parts",
  "blocked": null,
- "answers": {
-  "Back to Design": "design",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "2f72ade90244",
-  "ask": "Design ended as other, what next?",
-  "context": "design PR #5139 merged after 2 review rounds (stop rule), closing fact-check, judge CONFIRM far-reaching: design and builds TD-2638, TD-2639, TD-2640 held on decision (paul), end-of-rounds item 2026-12-03-7f4dd70d",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T14:32:11Z",
-  "after_merge": false,
-  "adopted": {
-   "gate": "decision (paul)",
-   "lifts": 1
-  }
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Go",
  "verdicts": {},
  "history": [
   {
@@ -92,6 +75,15 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T14:32:11Z"
+  },
+  {
+   "from": "design",
+   "outcome": "answer",
+   "reason": "Go",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-10T02:59:28Z"
   }
  ],
  "intent": null,
@@ -100,5 +92,6 @@
   "ao-shiftlead-design-td-2593": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "gate_after_merge": false
 }
