@@ -2,18 +2,19 @@
  "id": "TD-1910",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-1910",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-1910",
  "pr": 5836,
- "entered_at": "2026-12-10T12:53:57Z",
+ "entered_at": "2026-12-10T12:56:01Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,9 +27,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "8ebbcf2f04a4524b42a4527c4507b0bf5ecbd91b",
+   "head": "1bd64b13b044c98c399cbd98609631406a73d146",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -240,6 +241,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T12:53:57Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #5836 at 1bd64b13b (precheck green), after the changes-wanted at 8ebbcf2f0. All four earlier findings are answered and checked against the pinned agent-cadence (1732b79) and the vendored ledgerboard: (1) \u00a74.9b, \u00a74.4, TD-3131's Why and the history now say the person-session refusal covers a decide lift only and that an ungated delegated answer is kept out by the briefs and the PR's review, which is what board_edit.py does (the refusal runs only where the plan changes ledger entries); (2) the act record's ref, card and digest link are said for a board line in \u00a74.9b and \u00a74.5a's digest row; (3) the refusal is \"hidden until <date>\" and the text says the item does not say whose snooze it is; (4) the synopsis carries the gap's review and month and the two-week, one-send answer again, at 40 lines with no backticks. delegate_problem's five rules, delegation_covers, plan_edit's by and delegate, check_cadence's Scope rule (a new or gained Scope lands by a reviewed PR) and the \"reworded or closed\" refusal all match the text. TD-3131 is filed Part of TD-1910; \u00a74.5a's Director row and digest row are changed and marked designed, not built; no stale \"not yet designed\" passage is left; the primer says nothing the change makes untrue. Two minor findings, neither blocks. 1. Minor: \u00a74.9b decide says an ungated delegated answer is \"an item with no gate, or one naming another repo's entry\" and that the writer writes it for any session. A gated item naming another repo's entry is refused for every writer by delegate_problem's rule 4, which plan_edit applies (the same passage lists \"no other repo's entry\" among the five rules), so only the no-gate case is the open road. The words came from the earlier second read's comment, which was wrong on this; the text overstates the gap, never the guard. TD-3131's builder should not test a session writing one on such an item. 2. Minor: the rewritten synopsis no longer says every question the director asks ends on a Not now answer that does nothing, which the design still requires (\u00a74.9b, the director's ask) and the earlier synopsis told the person; at the 40-line cap it would take another line's place. Reach is far-reaching, so the merge waits on Paul's Go as the PR says.",
+   "by": "ao-shiftlead-second-read-td-1910",
+   "to": "fact-check",
+   "head": "1bd64b13b044c98c399cbd98609631406a73d146",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-1910",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T12:54:12Z",
+    "ended": "2026-12-10T12:56:01Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 411085,
+      "cache_write": 76225,
+      "input": 12,
+      "output": 4133,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.834
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 56,
+      "output": 24866,
+      "cache_read": 3147985,
+      "cache_write": 136075,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.7524
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T12:56:01Z"
   }
  ],
  "intent": null,
