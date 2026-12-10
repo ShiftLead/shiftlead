@@ -2,17 +2,18 @@
  "id": "TD-1936",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1936",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-1936",
  "pr": 5804,
- "entered_at": "2026-12-10T09:43:03Z",
+ "entered_at": "2026-12-10T09:49:08Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "d473a334ca88cc4db35bd08571c47e3042c18913",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d473a334ca88cc4db35bd08571c47e3042c18913",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T09:43:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d473a334ca88cc4db35bd08571c47e3042c18913. Changes wanted: 4 findings, 2 blocking. 1 (blocking) src/sessionorc/agent_tick.py, _seat_due's same(): a ready fill silences the director's ordinary watch. When either side carries `ready` it returns `a.by == b.by and set(b.ready or ()) <= set(a.ready or ())`. With a = a seat_filled entry {by: watch, ready: [...]} and b = a plain watch cause ({by: watch, seen, since} or {by: watch, filing}), b has no ready, the empty set is a subset, so it is True. Two effects: the ready entry is kept for as long as any plain watch cause stands (not only while its PRs stand), and that plain cause is never `fresh`, so it never fills. A ready fill does not move watch_seen, so the plain cause keeps standing and keeps the entry: after one ready PR the director declined or was refused (it stays open and ready), or one whose close coincides with a due watch, the hourly watch, the wake on the person's answer or a Brief-me note, and the *File it* filing fill all stop, silently. Fix: a ready entry and a cause match only when both carry ready; add a test through _seat_due (ready fill made, then a plain watch cause still fills; once per set of PRs). The wake test calls _ready_cause alone and never reaches same(). 2 (blocking) Done when says each refusal the design names is raised by a test. Two are not: *no agent-cadence pin* (the _Forge fixture patches cadence.pinned to True and nothing sets it False) and *the director's own PR* (director_merge.OWN_PR; no test makes the director the PR's author). Both guard the merge. 3 tests/test_director_merge.py test_the_act_record_closes_after_seven_days asserts only director_work.ACT_DAYS == 7; it passes with the closing branch in _director_notes removed. Drive _director_notes with an act record 7 days old and one younger. 4 docs/briefs/techlead-context.md is unchanged, and this PR adds a second party that merges (the director, for the person's merge line, under director.delegate); the repo's rule asks the primer to follow a merge-rule change in the same PR. One sentence beside its merge paragraph would do. Checked and sound: the refusal order and the live re-read at --head in rpc_pr_merge, the bound (docs globs less design, briefs, decisions, held:), the gate/compose/merge reuse with --match-head-commit and the composed-sha check, pr_merge forwarded and refused offline, the \u00a74.5a rows (no *designed* left for what is built), history in docs/history/TD-1936.md, no sessionorc import of shiftlead, and the three screenshots, which match their UI check lines.",
+   "by": "ao-shiftlead-protected-read-td-1936",
+   "to": "build",
+   "head": "d473a334ca88cc4db35bd08571c47e3042c18913",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1936",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T09:45:21Z",
+    "ended": "2026-12-10T09:49:08Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2375151,
+      "cache_write": 137639,
+      "input": 42,
+      "output": 13409,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0174
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T09:49:08Z"
   }
  ],
  "intent": null,
