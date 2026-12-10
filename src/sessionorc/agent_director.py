@@ -187,11 +187,16 @@ class DirectorMixin:
         if author is not None and director_work.director_seat(author):
             return director_merge.OWN_PR
         po = r.get("pr_orders") or {}
-        if not director_merge.waits_merge(n, got["branch"], records, po):
-            return director_merge.NOT_WAITING
-        who = director_merge.holders(n, got["branch"], got["files"], records, author)
+        # the person's own session is the PR's author, never its holder; a lane that wrote it, or holds it as a
+        # filing PR's order, holds it (§4.9b *held by <session>*)
+        mine = author if author is not None and not author.unattended else None
+        who = director_merge.holders(n, got["branch"], got["files"], records, mine)
+        order = (po.get("held") or {}).get(str(n)) or []  # `red_holders`' names (TD-652, TD-1811)
+        who += [str(x) for x in ([order] if isinstance(order, str) else order) if str(x) not in who]
         if who:
             return director_merge.HELD_BY.format(who=", ".join(who))
+        if not director_merge.waits_merge(n, got["branch"], records, po):
+            return director_merge.NOT_WAITING
         held = sync_mod.held_globs(str(r.get("root")))
         if held is None:
             return f"{director_merge.NOT_READY}: the repo's .shiftlead.yml held: could not be read"
