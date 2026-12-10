@@ -27,9 +27,9 @@ FYI_DAYS = 7
 # a gap the director asked about is not asked again for this long, its ask kept in the seat's outbox as long (§4.9b
 # *A gap*, §4.7 *already asked*)
 ASKED_FOR = timedelta(days=30)
-# a director ask that was never answered: sent back by Not clear, taken back by --withdraw, or run out — *already
-# asked* counts only one open or answered (§4.9b *A gap*; review of #5164)
-UNASKED = ("not_clear", "withdrawn", "expired")
+# a director ask that was never answered: sent back by Not clear, taken back by --withdraw, run out, or closed with
+# the seat's record forgotten — *already asked* counts only one open or answered (§4.9b *A gap*; review of #5164)
+UNASKED = ("not_clear", "withdrawn", "expired", "asker_gone")
 # a director `ask`'s last answer, the one that does nothing, known by its label (§4.9b *a decision*)
 NOT_NOW = "Not now"
 
@@ -71,6 +71,11 @@ def abouts(about: Any) -> list[str]:
     """`--about` as the RPC takes it, one ref or a list, each stripped, empty ones dropped, each once in order."""
     raw = [about] if isinstance(about, str) else list(about or [])
     return list(dict.fromkeys(str(a).strip() for a in raw if str(a or "").strip()))
+
+
+def director_seat(r: Any) -> bool:
+    """The director seat's record (§4.9d *How each one runs*): a seat on `prompt` with no `builtin`."""
+    return (getattr(r, "seat", None) or {}).get("trigger") == "prompt" and not getattr(r, "builtin", None)
 
 
 def gap_ask(e: Any) -> bool:

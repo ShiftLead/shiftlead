@@ -482,7 +482,7 @@ class MailMixin:
         """The director seat's record when `sender` is it (§4.9d *How each one runs*: the seat on `prompt` with no
         `builtin`), else None."""
         r = self._graph().get(sender) if sender not in (PERSON, SYSTEM) else None
-        return r if r is not None and (r.seat or {}).get("trigger") == "prompt" and not r.builtin else None
+        return r if r is not None and director_work.director_seat(r) else None
 
     def _director_works(self, r: Session) -> bool:
         """`director.work` is on and the seat holds its `work` grant (§4.8, §4.9b *On by the person's choice*)."""

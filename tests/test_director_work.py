@@ -788,3 +788,75 @@ def test_pass_up_refuses_shows(capsys):
     assert cli.main(["msg", "--pass-up", "m-9", "--recommend", "go", "--shows", "fyi"]) == 2
     assert "--shows does not apply" in capsys.readouterr().err
 
+
+@pytest.mark.parametrize("close", ["seat", "work-off", "person"])
+async def test_the_seats_questions_outlive_its_close_and_the_answer_reaches_the_next_fill(
+    agent, tmp_path, live, monkeypatch, close
+):
+    """Review of #5164 at ce5da03a1 (§4.9b *Its questions outlive its fills*, §4.10 `asker_gone`): rule 3's close of
+    an idle, done fill, the `director.work` turn-off's and a person's Close leave the seat's open asks to the person
+    open — a gap's *File this?* and one about an entry alike, neither closed nor orphaned — and the person's answer
+    lands in the seat's inbox, makes it due and is read by its next fill, under the same id."""
+    await park_ticks(agent)
+    monkeypatch.setattr(agent, "_unfillable_word", lambda *a: None)
+    answers = ["File it (default) — I file it in shiftlead", "Not now — nothing is filed"]
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        rec = agent.sessions[d]
+        _work(True)
+        await agent._director_work_pass(rec)
+        gap = await _send(agent, d, kind="ask", text="File this gap?", about="shiftlead#gap:x", answers=answers)
+        entry = await _send(
+            agent,
+            d,
+            kind="ask",
+            text="Should TD-1 go first?",
+            about="shiftlead#TD-1",
+            answers=["Yes — a session builds it next", "Not now — nothing is done"],
+        )
+        if close == "seat":
+            await agent.rpc_close(d, closer={"by": "tick", "why": "seat"})
+        elif close == "work-off":
+            rec.watch_seen = {"at": now_iso(), "digest": "x"}  # the running run is its watch fill
+            _work(False)
+            assert await agent._director_work_pass(rec)
+        else:
+            await person.call("close", id=d)
+        assert agent.sessions[d].state in ("closed", "exited")
+        for sent in (gap, entry):
+            held = next(e for e in agent.person_inbox if e.id == sent["id"])
+            assert (held.open, held.closed_reason, held.orphaned) == (True, None, None), (close, sent["id"])
+        await person.call("msg", kind="reply", reply_to=gap["id"], text="File it", answer=0)
+        assert any(e.reply_to == gap["id"] and e.from_ == PERSON for e in agent.sessions[d].inbox)
+        cause = agent._watch_cause(agent.sessions[d], list(agent._graph().values()), datetime.now(UTC))
+        assert cause is not None and cause["by"] == "watch"
+        if close == "work-off":
+            assert cause["filing"] == [gap["id"]], "work off: the File it alone, a filing fill"
+        rec = agent.sessions[d]
+        rec.seat_due = {**cause, "at": now_iso()}
+        await agent._fill(rec, datetime.now(UTC), list(agent._graph().values()))
+        filled = agent.sessions[d]
+        assert filled.state not in ("closed", "exited"), "filled again under its id"
+        assert any(e.reply_to == gap["id"] and e.from_ == PERSON for e in filled.inbox), "the answer is the fill's"
+        assert next(e for e in agent.person_inbox if e.id == entry["id"]).open, "the other still waits"
+        await person.call("kill", id=d)
+
+
+async def test_a_forgotten_seats_gap_ask_closes_asker_gone_and_counts_as_never_asked(agent, tmp_path, live):
+    """Only a forget of the seat's record is a gone asker (§4.9b *Its questions outlive its fills*): its gap ask
+    closes `asker_gone`, which *already asked* counts as never answered."""
+    await park_ticks(agent)
+    answers = ["File it (default) — I file it in shiftlead", "Not now — nothing is filed"]
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        rec = agent.sessions[d]
+        _work(True)
+        await agent._director_work_pass(rec)
+        gap = await _send(agent, d, kind="ask", text="File this gap?", about="shiftlead#gap:x", answers=answers)
+        agent._asker_gone(rec, agent._address(rec), how="forgotten")
+        held = next(e for e in rec.outbox if e.id == gap["id"])
+        assert held.closed_reason == "asker_gone"
+        assert "asker_gone" in director_work.UNASKED
+        again = await _send(agent, d, kind="ask", text="File this gap now?", about="shiftlead#gap:x", answers=answers)
+        assert again["id"] != gap["id"]
+        await person.call("kill", id=d)
