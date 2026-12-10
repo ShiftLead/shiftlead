@@ -207,6 +207,30 @@ async def test_fallback_with_push_off_or_no_device_sends_telegram(agent, tmp_pat
         agent.sessions.pop(s.id, None)
 
 
+async def test_fallback_sends_every_row_on_telegram_when_the_homes_own_push_write_fails(
+    agent, tmp_path, child, sent, monkeypatch
+):
+    """TD-2852: a failure of the home's own in the push send (a write of `push.json`) reads as no device having
+    taken anything, so under `fallback` Telegram still carries every row, already marked told."""
+    _settings(telegram=True, pick="fallback")
+    _store(EP1)
+    t0 = datetime.now(UTC)
+    s1, s2 = _session(agent, tmp_path, 1, t0), _session(agent, tmp_path, 2, t0)
+
+    def refuse(doc):
+        raise OSError("push.json: no space left on device")
+
+    monkeypatch.setattr(push_mod, "save", refuse)
+    try:
+        await _pass(agent, t0 + timedelta(seconds=61))
+        assert len(child.pushes()) == 1, "the push child ran; the write after it failed"
+        assert len(sent) == 2, "a failed push send must not lose the Telegram messages meant to replace it"
+        assert "grinder-x-1" in sent[0][1] + sent[1][1] and "grinder-x-2" in sent[0][1] + sent[1][1]
+    finally:
+        for s in (s1, s2):
+            agent.sessions.pop(s.id, None)
+
+
 async def test_a_paused_key_keeps_the_devices_tells_nothing_and_resumes(agent, tmp_path, child, sent):
     _settings(telegram=True, pick="fallback")
     _store(EP1, key=push_mod.NO_KEY)
