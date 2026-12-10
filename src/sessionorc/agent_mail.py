@@ -3339,12 +3339,16 @@ class MailMixin:
                         boards[e.id] = name if root else ""
                     if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
                         live.add(e.id)
+                review = settings_mod.director(settings_mod.load())["review"]
                 return {
                     "id": PERSON,
                     "entries": [
                         {
                             **mail.read_answers(e.to_dict()),  # labels and consequences (§4.10, TD-913)
                             "from_role": mail.from_role(self._graph(), PERSON, e.from_, controllers=self._ctl),
+                            # the director's act record drawn as `director.review` says, read at this draw (§4.9b *How
+                            # the person sees the acts*, TD-1936)
+                            **({"review": review} if e.shows == "act" else {}),
                             # a question a reply to which fills its seat — on a handed entry's thread
                             # (TD-218) or a seat's own (TD-1051): the Reply composer's line is `refill`
                             "on_handed": e.open

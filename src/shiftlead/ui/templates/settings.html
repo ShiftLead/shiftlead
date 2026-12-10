@@ -307,13 +307,30 @@
       <label class="setrow setdirwatch"{% if not director.work %} hidden{% endif %}><span class="setlabel">watch every</span>
         <input class="input setin" name="director_watch" value="{{ director.watch }}" placeholder="{{ director.watch_default }}" autocomplete="off" spellcheck="false">
         <span class="note">a duration · {{ director.watch_default }} when empty; read only when something it watches changed</span></label>
+      {#- acting for you (§4.5a, §4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936): the merge tick,
+          and with it merge paths; review, and with digest its time. *direct* is TD-1938's, not drawn yet -#}
+      <label class="setrow"><span class="setlabel">delegate</span>
+        <input type="checkbox" class="setdirmerge" name="director_merge"{% if director.merge %} checked{% endif %}>
+        <span class="note"><b>merge</b> — merges in your merge line what waits on your merge</span></label>
+      {%- if director.direct %}<input type="hidden" name="director_direct" value="direct">{% endif %}
+      <label class="setrow setdirpaths"{% if not director.merge %} hidden{% endif %}><span class="setlabel">merge paths</span>
+        <input class="input setin" name="director_merge_paths" value="{{ director.merge_paths }}" placeholder="docs" autocomplete="off" spellcheck="false">
+        <span class="note">docs when empty: each repo's docs globs less its design and its index, briefs, decisions and held: paths · or globs, space-separated, less held:</span></label>
+      <label class="setrow"><span class="setlabel">review</span>
+        <select class="input setin setdirreview" name="director_review">
+          {% for r in director.reviews %}<option value="{{ r.name }}"{% if r.name == director.review %} selected{% endif %}>{{ r.name }} — {{ r.means }}</option>{% endfor %}
+        </select>
+        <span class="note">how you see what the director did for you</span></label>
+      <label class="setrow setdirdigest"{% if director.review != 'digest' %} hidden{% endif %}><span class="setlabel">digest at</span>
+        <input class="input setin" name="director_digest_at" value="{{ director.digest_at }}" placeholder="{{ director.digest_default }}" autocomplete="off" spellcheck="false">
+        <span class="note">a local time · {{ director.digest_default }} when empty</span></label>
       <div class="setrow"><span class="setlabel">layers</span><span class="note">read in this order, the most specific last and winning; <em>Always ask me</em> in any layer always reaches you</span></div>
       {% for l in director.layers %}
       <div class="setrow setdirlayer" data-who="{{ l.who }}"><span class="setlabel mono">{{ 'package defaults' if l.who == 'package' else l.who }}</span>
         <span class="note mono">{% if l.path %}{{ l.path }}{% if not l.exists %} · none{% endif %}{% if l.note %} · {{ l.note }}{% endif %}{% else %}{{ l.note }}{% endif %}</span>
         {%- if l.path %}{% set ed = editor_file_link(l.path, folder=(l.who != "yours")) %}{% if ed %} {{ file_link(ed, "Open file" if l.exists else ("create it" if l.who == "yours" else "Open file"), "open " ~ l.path ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}</div>
       {% endfor %}
-      {{ saverow("level, groom every, work and watch every write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
+      {{ saverow("level, groom every, work, watch every, delegate, merge paths, review and digest at write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
     </form>
   </section>
   {% endif %}

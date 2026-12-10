@@ -6507,12 +6507,23 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         level, groom = str(body.get("level") or "").strip(), str(body.get("groom") or "").strip()
         picks = body.get("repos") if isinstance(body.get("repos"), dict) else {}
         if not level:
-            raise HTTPException(400, "director: send {level, groom, work, watch, repos: {<repo>: <level> or empty}}")
+            raise HTTPException(
+                400,
+                "director: send {level, groom, work, watch, delegate, merge_paths, review, digest_at, "
+                "repos: {<repo>: <level> or empty}}",
+            )
         repos = {str(n): {"director": {"level": str(v)} if v else None} for n, v in picks.items()}
         held: dict[str, Any] = {"level": level, "groom": groom or None}
         if "work" in body:  # the work toggle and watch every (§4.9b *The director works for the person*, TD-1934)
             held["work"] = "on" if body.get("work") in (True, "on") else "off"
             held["watch"] = str(body.get("watch") or "").strip() or None
+        if "delegate" in body:  # acting for you (§4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936)
+            got = body.get("delegate")
+            held["delegate"] = [str(x) for x in got] if isinstance(got, list) else []
+            globs = str(body.get("merge_paths") or "").replace(",", " ").split()
+            held["merge_paths"] = None if globs in ([], ["docs"]) else globs
+            held["review"] = str(body.get("review") or "").strip() or None
+            held["digest_at"] = str(body.get("digest_at") or "").strip() or None
         return answer(await call("set_settings", director=held, repos=repos or None))
 
     @app.post("/api/settings/suites")

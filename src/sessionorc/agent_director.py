@@ -44,7 +44,7 @@ def digest_due(now: datetime, at: str, last: str | None) -> bool:
 def digest_text(acts: list[MailEntry]) -> str:
     """The digest's words (§4.9b): *The director acted for you n times*, then each act's first line by its PR."""
     n = len(acts)
-    head = f"The director acted for you {'once' if n == 1 else f'{n} times'}"
+    head = f"The director acted for you {n} time{'' if n == 1 else 's'}"
     lines = [f"- {(a.abouts or [a.about or ''])[0]}: {(a.text or '').splitlines()[0]}" for a in acts]
     return head + "\n\n" + "\n".join(lines)
 
@@ -172,7 +172,7 @@ class DirectorMixin:
         if failed:
             raise RpcError(failed)
         ref = f"{r.get('name')}#{n}"
-        mid = self._act_record(me, ref, why, got["title"])
+        mid = self._act_record(me, ref, why, got["title"], got["url"])
         log.info("%s: the director merged %s at %s for the person (%s)", me.id, ref, head[:12], why)
         self._repos_fresh = True  # the next tick reads the PRs again: this one has closed
         return {"merged": True, "pr": ref, "head": head, "act": mid, "url": got["url"]}
@@ -248,10 +248,11 @@ class DirectorMixin:
         self._save(me)  # type: ignore[attr-defined]
         return entry
 
-    def _act_record(self, me: Session, ref: str, why: str, title: str) -> str:
+    def _act_record(self, me: Session, ref: str, why: str, title: str, url: str = "") -> str:
         """The act record of a merge (§4.9b *How the person sees the acts*): a `note --shows act` from the seat to the
-        person, `--about` the PR, its text the act and the director's `--why`. Its id."""
-        text = f"merged for you: {why}\n\n{ref} {title}".rstrip()
+        person, `--about` the PR, its text the act and the director's `--why`, then the PR, linked. Its id."""
+        pr = f"[{ref}]({url})" if url else ref
+        text = f"merged for you: {why}\n\n{pr} {title}".rstrip()
         return self._director_note(me, text, "act", ref).id
 
     async def _director_digest(self, now: datetime) -> None:

@@ -1733,7 +1733,10 @@ class SettingsMixin:
         over what the file holds, a field set to None cleared, each checked by `parse_director` before anything is
         written. A key the file holds that this build does not set (another build's, §5) is kept as written."""
         if not isinstance(director, dict) or not director:
-            raise RpcError("set_settings: director is {level, groom, work, watch} (design §5 settings.yml)")
+            raise RpcError(
+                "set_settings: director is {level, groom, work, watch, delegate, merge_paths, review, digest_at} "
+                "(design §5 settings.yml)"
+            )
         if unknown := sorted(set(map(str, director)) - set(settings_mod.DIRECTOR_KEYS)):
             known = ", ".join(settings_mod.DIRECTOR_KEYS)
             raise RpcError(f"director: unknown key {', '.join(unknown)} (known: {known})")

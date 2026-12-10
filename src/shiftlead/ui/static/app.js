@@ -2124,7 +2124,8 @@
       // design §4.10 *The Inbox is a queue* (TD-079 step 2): **Dismiss** — the one way a `note`,
       // an outcome debt or a trail entry leaves. A list of ids, because *Dismiss all* sends the
       // ones on screen; one press sends a list of one, through the same route and the same RPC.
-      if (action === "dismiss") body = { msg: [b.dataset.msg] };
+      // the director's digest's **Dismiss all** (§4.5a, TD-1936) sends its own id and every act it lists
+      if (action === "dismiss") body = { msg: b.dataset.msgs ? b.dataset.msgs.split(" ").filter(Boolean) : [b.dataset.msg] };
       // design §4.5a **Due strip / Inbox board row** → **Snooze ▾** / **Done** on a board row (§4.4, TD-069
       // step 3): the host agent's one-line edit, committed in that repo. The row sends back what the
       // reader gave it — board, line, text — so the agent can refuse a line that has moved on.
@@ -11078,7 +11079,7 @@
       // **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): the org's level, groom every, and each repo's pick
       // **suites at once** (§4.5a **Hosts**, §6 *Suites at once*, TD-2591): the one field, empty for the host's own
       suites: (f) => ["suites", { host: f.dataset.host, suites: f.elements.suites.value.trim() }],
-      director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), work: f.elements.director_work.checked ? "on" : "off", watch: f.elements.director_watch.value.trim(), repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
+      director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), work: f.elements.director_work.checked ? "on" : "off", watch: f.elements.director_watch.value.trim(), delegate: [...(f.elements.director_merge && f.elements.director_merge.checked ? ["merge"] : []), ...(f.elements.director_direct ? ["direct"] : [])], merge_paths: f.elements.director_merge_paths ? f.elements.director_merge_paths.value.trim() : "", review: f.elements.director_review ? f.elements.director_review.value : "none", digest_at: f.elements.director_digest_at ? f.elements.director_digest_at.value.trim() : "", repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
     };
     // **Save** and **Cancel** (§4.5a *Settings page*, TD-286): Save is pressable, and Cancel shown, only
     // while a field differs from what was drawn; Cancel puts the drawn values back, and a Save makes
@@ -11107,6 +11108,10 @@
       // **work** (§4.5a, §4.9b *The director works for the person*, TD-1934): *watch every* shows while the toggle is
       // ticked, so both are set in one edit, and hides again when Cancel puts the toggle back
       const dirWork = f.elements.director_work, dirWatch = $(".setdirwatch", f); if (dirWork && dirWatch) dirWatch.hidden = !dirWork.checked;
+      // **delegate** and **review** (§4.5a, TD-1936): *merge paths* shows while *merge* is ticked, *digest at* while
+      // *digest* is picked
+      const dirMerge = f.elements.director_merge, dirPaths = $(".setdirpaths", f); if (dirMerge && dirPaths) dirPaths.hidden = !dirMerge.checked;
+      const dirReview = f.elements.director_review, dirDigest = $(".setdirdigest", f); if (dirReview && dirDigest) dirDigest.hidden = dirReview.value !== "digest";
     };
     const drawn = (f) => {
       for (const el of f.elements) {
