@@ -100,8 +100,8 @@ A prompt that is typed is not a prompt that ran (four unattended workers once sa
 behind an unsubmitted prompt). So: one prompt, one `ao send <id> --wait --json`, then act on the
 result — `idle`: next step; `needs-you`: see the table; `prompt-stalled` or `prompt-stuck`:
 `ao tail <id>`, understand, then decide. Never re-send on a guess: the text is still in the
-composer, and a second paste appends to it. Without `--wait`, poll `ao status --json` for the
-state to change before concluding anything.
+composer, and a second paste appends to it. Without `--wait`, conclude nothing from the send: read
+`ao status --json` once on a later turn, never in a loop (*Waiting on mail is ending the turn*).
 
 ## Never
 
