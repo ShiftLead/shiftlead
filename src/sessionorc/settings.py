@@ -962,8 +962,8 @@ def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
 
 # -- director: the level the director seat answers at, and its groom pass (§5, §4.9b, TD-657, TD-662) ---------------
 DIRECTOR_KEYS = ("level", "groom", "work", "watch", "delegate", "merge_paths", "review", "digest_at")
-# §4.9b *Acting by delegation*: what `director.delegate` may list (`merge` TD-1936, `direct` TD-1938)
-DELEGATIONS = ("merge", "direct")
+# §4.9b *Acting by delegation*: what `director.delegate` may list (`merge` TD-1936, `direct` TD-1938, `decide` TD-3131)
+DELEGATIONS = ("merge", "direct", "decide")
 MERGE_PATHS_DOCS = "docs"  # `director.merge_paths`' default: each repo's docs globs less what steers behaviour
 REVIEWS = ("none", "digest", "each")  # §4.9b *How the person sees the acts*: the first is the default
 DIGEST_AT = "08:00"  # `director.digest_at`, a local time, read only under `review: digest`
@@ -1093,6 +1093,13 @@ def director_directs(doc: dict[str, Any]) -> bool:
     `direct` is in `director.delegate`. Read at each send and each read of the mark, so taking either away ends it."""
     d = director(doc)
     return d["work"] == "on" and "direct" in d["delegate"]
+
+
+def decide_delegated(doc: dict[str, Any]) -> bool:
+    """The director may answer a board `decide` item for the person where the item's board grants it (§4.9b *Acting by
+    delegation*, *`decide`*, TD-3131): `director.work` is on and `decide` is in `director.delegate`."""
+    d = director(doc)
+    return d["work"] == "on" and "decide" in d["delegate"]
 
 
 def level(doc: dict[str, Any], repo: str | None) -> str:

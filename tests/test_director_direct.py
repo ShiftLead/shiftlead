@@ -36,7 +36,7 @@ def test_delegate_is_empty_by_default_and_direct_needs_work():
     assert not settings_mod.director_directs({"director": {"work": "off", "delegate": ["direct"]}})
     assert not settings_mod.director_directs({"director": {"work": "on", "delegate": ["merge"]}})
     with pytest.raises(ValueError, match="director.delegate is a list of merge, direct"):
-        settings_mod.parse_director({"delegate": ["decide"]})
+        settings_mod.parse_director({"delegate": ["approve"]})
 
 
 def _ask(at: datetime, about: str = ABOUT, frm: str = "d1") -> MailEntry:

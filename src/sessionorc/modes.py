@@ -170,6 +170,10 @@ STAGES = frozenset({"stage_end"})
 # The director's merge (§4.9b *Acting by delegation*, TD-1936): the host agent runs it in the home's checkout's tree
 # and writes the act record in the home's mailbox, so it is forwarded while the link is up and refused offline.
 MERGES = frozenset({"pr_merge"})
+# The director's delegated answer (§4.9b *Acting by delegation*, *`decide`*, TD-3131): the host agent writes it in its
+# own tree, as every board write-back, and its act record in the home's mailbox, so it is forwarded while the link is up
+# and refused offline.
+DECIDES = frozenset({"board_decide"})
 # The rank's intents (§4.4 *A move lands*, TD-769): `ranks.json` is the home's, and a move is a person's or an
 # interactive session's wherever it sits, so `rank_move` is forwarded while the link is up and refused offline.
 RANKS = frozenset({"rank_move"})
@@ -297,6 +301,7 @@ FORWARDED = frozenset(
         "td_take",
         "stage_end",
         "pr_merge",
+        "board_decide",
         "rank_move",
         # a session's acts on another session, its `create`, and its `decide` (refused at the home too, TD-119)
         "send",
@@ -350,6 +355,8 @@ def offline_refusal(
         return f"the stage record is written at the home, and no stage ends without it: {tail}"
     if method in MERGES:
         return f"the director's merge runs at the home, in its checkout's tree: {tail}"
+    if method in DECIDES:
+        return f"the director's answer is written at the home, in its own tree, with its act record: {tail}"
     if method in RANKS:
         return f"ranks.json is the home's: a move on the rank is kept and landed there alone: {tail}"
     if caller is None or method not in NODE_ACTS or as_person(caller, records or {}):

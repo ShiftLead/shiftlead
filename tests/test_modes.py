@@ -260,6 +260,7 @@ def test_the_designs_call_by_call_table_names_every_call_a_node_refuses():
         | modes.HOME_EDITS
         | modes.STAGES
         | modes.MERGES
+        | modes.DECIDES
         | modes.REPORTS
         | modes.IDS
         | modes.RANKS

@@ -928,6 +928,155 @@ def _write_back(
     }  # fmt: skip
 
 
+# -- the director's delegated answer (design §4.9b *Acting by delegation*, *`decide`*, §4.4 *A delegated answer*,
+# TD-3131): the refusals the host agent names on the item, in the order §4.7 lists them
+NOT_A_DECIDE = "not a decide"
+ALREADY_DECIDED = "already decided"
+HIDDEN_UNTIL = "hidden until {date}"
+YOU_REPLIED = "you replied"
+NOT_OFFERED = "not an offered answer"
+A_FORM = "a form needs your words"
+FOR_WHOM = "for whom: {names}"
+GO = "Go"  # the decide lift's answer, where a gated item offers none
+NOT_DIRECTOR = "not the director: ao board decide is the director seat's alone (design §4.9b *Acting by delegation*)"
+DECIDE_NOT_DELEGATED = (
+    "decide not delegated: the Director card's delegate has no decide (design §4.9b *Acting by delegation*)"
+)
+NO_BOARD = "no board"
+
+
+def _norm(text: str) -> str:
+    return " ".join(str(text or "").split())
+
+
+def persons_reply(item: ledgerboard.BoardItem, people: Iterable[str]) -> bool:
+    """Whether the item carries a reply of the person's (§4.9b *`decide`*: a reply means the person is answering it):
+    a Log line signed by a name on the board's `People:` — whole, its first word, or its words joined by `-`, case
+    folded, as `answerer` reads the checkout's git name — or by *the person*, a reply with no git name."""
+    on = {p.casefold() for p in people}
+    for by, _, _ in item.replies:
+        words = str(by or "").split()
+        forms = {" ".join(words).casefold(), "-".join(words).casefold(), (words[0] if words else "").casefold()}
+        if forms & on or " ".join(words).casefold() == "the person":
+            return True
+    return False
+
+
+def delegated_answer(item: ledgerboard.BoardItem, answer: str) -> str:
+    """The answer a delegate writes on `item` (§4.9b *`decide`*): one of its own `Answers:` word for word, as offered,
+    or `Go` where a gated item offers none — never a form, whose words are the person's. Refused *a form needs your
+    words* for a form's label or its fill, *not an offered answer* for anything else."""
+    said = _norm(answer)
+    own = list(item.answers)
+    forms = [a for a in own if ledgerboard.is_form(a)]
+    if any(said == _norm(a) for a in forms):
+        raise Refused(A_FORM)
+    try:
+        filled = ledgerboard.fill_form(said, own) if forms else None
+    except ledgerboard.Refused:
+        filled = said  # a form's head with no words is a form's press all the same
+    if filled is not None:
+        raise Refused(A_FORM)
+    got = next((a for a in own if _norm(a) == said), None)
+    if got is not None:
+        return got
+    ref, gate = ledgerboard._item_gate(item)
+    if not own and ref is not None and gate is not None and said.casefold() == GO.casefold():
+        return GO
+    raise Refused(NOT_OFFERED)
+
+
+def delegated_person(board: ledgerboard.Board, item: ledgerboard.BoardItem, delegate: str) -> str:
+    """Whom the delegate answers for (§4.9b *`decide`*): the person its one grant on the board names; where it holds
+    grants for several, the item's gate's person (`decision (<person>)`), refused *for whom: <names>* where the item
+    has no such gate. With no grant of its own, the gate's person, else the board's first `People:` name, so that
+    ledgerboard's own rule says why."""
+    want = _norm(delegate).casefold()
+    grants = ledgerboard.board_delegates(board) or []
+    names = list(dict.fromkeys(p for d, p, _ in grants if p is not None and d.casefold() == want))
+    gate = ledgerboard.CONTEXT_GATE_RE.search(item.context or "")
+    if len(names) == 1:
+        return names[0]
+    if len(names) > 1:
+        if gate is None:
+            raise Refused(FOR_WHOM.format(names=", ".join(names)))
+        return next((n for n in names if n.casefold() == gate.group("person").casefold()), gate.group("person"))
+    if gate is not None:
+        return gate.group("person")
+    people = ledgerboard.board_people(board) or []
+    return people[0] if people else "person"
+
+
+def delegated_decide(root: str | Path, key: str, answer: str, delegate: str, *, today: str = "") -> dict[str, Any]:
+    """The director's delegated answer (design §4.9b *Acting by delegation*, *`decide`*, §4.4 *A delegated answer*,
+    TD-3131): the open item whose reference is `key` found on origin's head as the write-back finds it, refused, in
+    §4.7's order, where none is (*no line board:<key> …*), where it is no `decide` (*not a decide*), carries
+    `Decided:` (*already decided*), is hidden by a `Hide until:` still ahead (*hidden until <date>*) or carries the
+    person's reply (*you replied*), where `answer` is not one of its offers (*not an offered answer*) or is a form (*a
+    form needs your words*), and where the delegate holds grants for several people and the item has no gate to
+    choose (*for whom: <names>*); then the write-back's decide, `plan_edit` with `by` the person and `delegate`
+    `delegate`, run in the host agent's own tree with the tree's ledger, so a gated item is the decide lift, whose own
+    refusals (`delegate_problem()`'s rules) come back verbatim; committed `shiftlead: decide <id> <head>: <answer>
+    (session <delegate>)` and landed by the write-back's own PR. Returns what `write_back` does, with `person`,
+    `scope` and `answer`."""
+    root = Path(root)
+    if not workorders.is_work_order(str(key or "")):
+        raise Refused(f"{key!r} is not a board line's id: board: and eight hex digits (design §4.4)")
+    delegate = _norm(delegate)
+    if not delegate:
+        raise Refused("a delegated answer names its delegate (design §4.4 *A delegated answer*)")
+    with _EDIT:
+        clock = _Clock()
+        return _twice(lambda: _delegated_decide(root, str(key), answer, delegate, today, clock))
+
+
+def _delegated_decide(root: Path, key: str, answer: str, delegate: str, today: str, clock: _Clock) -> dict[str, Any]:
+    if shutil.which("gh") is None:
+        raise unreachable("gh is not installed")
+    t, want = _tree(root, clock)
+    rel = workorders.board_rel(root)
+    stub = t / rel
+    old = _board(t, rel)
+    if old.form == "file":  # the writer refuses a v2 board, in its own words (*split first*, TD-1881)
+        _plan(lb_board.load_v3, str(stub))
+    it = _find(old, key)
+    if it is None:
+        if _ahead(root, want, key, ""):
+            raise Refused(NOT_ON_ORIGIN)
+        raise _none_open(old, key)
+    day = _day(today)
+    if (it.kind or "").lower() != "decide":
+        raise Refused(NOT_A_DECIDE)
+    if it.decided is not None:
+        raise Refused(ALREADY_DECIDED)
+    if it.hidden(day):
+        raise Refused(HIDDEN_UNTIL.format(date=it.hide_until.isoformat() if it.hide_until else ""))
+    if persons_reply(it, ledgerboard.board_people(old) or []):
+        raise Refused(YOU_REPLIED)
+    said = delegated_answer(it, answer)
+    person = delegated_person(old, it, delegate)
+    plan = _plan(
+        lb_board.plan_edit, str(stub), "decide", it.id, answer=said, by=person, delegate=delegate, tool=TOOL,
+        ledger=_lift_ledger(t, it), today=day,
+    )  # fmt: skip
+    msg = message(it.words, "decide", id=it.id or "", answer=said, session=delegate)
+    found = {"id": it.id, "key": item_ref(it), "text": it.words, "person": person, "scope": it.scope, "answer": said}
+    _apply(plan)
+    under = [(t / p).resolve() for p in board_files(rel)]
+    also = sorted(
+        os.path.relpath(p, t)
+        for p in plan.changes
+        if not any(Path(p).resolve() == u or Path(p).resolve().is_relative_to(u) for u in under)
+    )
+    open_file = f"{board_files(rel)[0]}/{it.path}"
+
+    def still() -> bool:
+        return _git(t, "cat-file", "-e", f"origin/{want}:{open_file}").returncode == 0
+
+    landed = _land(root, t, want, msg, clock, still, also=also)
+    return {**landed, **found, **({"entries": plan.info["entries"]} if also else {})}
+
+
 def _same(path: Path, text: str) -> bool:
     try:
         return path.read_text(encoding="utf-8") == text

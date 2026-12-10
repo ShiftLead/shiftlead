@@ -105,6 +105,25 @@ def director_seat(r: Any) -> bool:
     return (getattr(r, "seat", None) or {}).get("trigger") == "prompt" and not getattr(r, "builtin", None)
 
 
+def seat_name(records: Iterable[Any]) -> str | None:
+    """The director seat's name as `ao status` lists it (§4.9b *Acting by delegation*, *`decide`*, TD-3131): the
+    newest seat record no resume superseded, each a record or its view; None with no director seat. A board's
+    `Delegates:` line grants the seat by this name."""
+
+    def get(r: Any, k: str) -> Any:
+        return r.get(k) if isinstance(r, Mapping) else getattr(r, k, None)
+
+    seats = [
+        r
+        for r in records
+        if (get(r, "seat") or {}).get("trigger") == "prompt" and not get(r, "builtin") and not get(r, "superseded_by")
+    ]
+    if not seats:
+        return None
+    seat = max(seats, key=lambda r: str(get(r, "created") or ""))
+    return str(get(seat, "name") or get(seat, "id") or "") or None
+
+
 def gap_ask(e: Any) -> bool:
     """A mail entry about a gap key: one of its `--about`s (its `abouts`, else its `about`) is `<repo>#gap:<slug>`."""
     return any((p := parse(a)) is not None and p.kind == "gap" for a in (getattr(e, "abouts", None) or [e.about]))

@@ -25,6 +25,7 @@ import re
 import signal
 import subprocess
 import threading
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -546,6 +547,8 @@ def read_boards(
         "carried": held,
         # its `People:` names (TD-1831): a row's case (d) reads them as ledgerboard's `covers()` does
         "people": ledgerboard.board_people(read),
+        # its `Delegates:` grants (v3.4; §4.9b *Acting by delegation*, *`decide`*, TD-3131): what a seat may answer
+        "delegates": delegates(read),
     }
     if found is not None and found.case != "skipped":
         b["swept"] = swept(found.theirs) if found.theirs is not None else None
@@ -555,10 +558,48 @@ def read_boards(
     return {"boards": [b], "today": today.isoformat()}
 
 
-def open_lines(repos: Any, repo: str | None = None) -> list[dict[str, Any]]:
+def delegates(board: ledgerboard.Board) -> list[dict[str, Any]]:
+    """The board's `Delegates:` grants as the reading keeps them (ledgerboard v3.4; §4.9b *Acting by delegation*,
+    *`decide`*, TD-3131): each `{delegate, person, scopes}` as written, and none where the board has no such line or
+    `delegates_problems()` finds a fault in it, since a faulty line grants nothing (`delegation_covers()`)."""
+    try:
+        grants = ledgerboard.board_delegates(board)
+        if not grants or ledgerboard.delegates_problems(board):
+            return []
+    except Exception:  # noqa: BLE001 — a line ledgerboard cannot read grants nothing; the board still reads
+        return []
+    return [{"delegate": d, "person": p, "scopes": list(sc)} for d, p, sc in grants if p is not None and sc]
+
+
+def grants_of(board: Mapping[str, Any], seat: str | None) -> list[dict[str, Any]]:
+    """The grants a board reading's `delegates` makes the seat named `seat` (case-folded, as `delegation_covers()`
+    compares names), each `{person, scopes}`; none with no seat."""
+    want = str(seat or "").casefold()
+    if not want:
+        return []
+    return [
+        {"person": str(g.get("person")), "scopes": [str(x) for x in g.get("scopes") or ()]}
+        for g in board.get("delegates") or ()
+        if isinstance(g, Mapping) and str(g.get("delegate") or "").casefold() == want
+    ]
+
+
+def granted(board: Mapping[str, Any], seat: str | None, scope: str | None) -> bool:
+    """Whether the board reading's `Delegates:` line grants `seat` the scope `scope` for some person on it
+    (`delegation_covers()` read over the reading, §4.7 `ao board list --json`'s `granted`, TD-3131): false with no
+    seat or no scope."""
+    if not scope:
+        return False
+    want = str(scope).casefold()
+    return any(want in {s.casefold() for s in g["scopes"]} for g in grants_of(board, seat))
+
+
+def open_lines(repos: Any, repo: str | None = None, seat: str | None = None) -> list[dict[str, Any]]:
     """`ao board list [--repo <name>]` (design §4.7, §4.9b *Woken by the home*, TD-1934): every registered repo's
     open board lines, or the one repo's named, from the host agent's `boards` reading (the `repos` RPC's), each
-    `{key, repo, kind, due, text, context}` in the board's own order, repos by name. A decided line, a closed one
+    `{key, repo, kind, due, text, context, scope, granted}` in the board's own order, repos by name — `scope` the
+    item's `Scope:` (None where none) and `granted` whether its board's `Delegates:` line grants the director seat,
+    named `seat`, that scope for a person (`granted`; false with no seat, TD-3131). A decided line, a closed one
     and one with no id are not listed; a repo whose reading is an error or absent lists nothing."""
     out: list[dict[str, Any]] = []
     rows = [r for r in (repos.values() if isinstance(repos, dict) else ()) if isinstance(r, dict)]
@@ -579,6 +620,8 @@ def open_lines(repos: Any, repo: str | None = None) -> list[dict[str, Any]]:
                         "due": it.get("due"),
                         "text": str(it.get("text") or "").strip(),
                         "context": it.get("context"),
+                        "scope": it.get("scope") or None,
+                        "granted": granted(b, seat, it.get("scope")),
                     }
                 )
     return out
