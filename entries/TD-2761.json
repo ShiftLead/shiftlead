@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2761",
+ "holder": null,
  "branch": "build-td-2761",
  "pr": 5869,
  "entered_at": "2026-12-10T15:43:17Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "303a80372f9be0a41346c2fc55e1bbc6501a9def",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "303a80372f9be0a41346c2fc55e1bbc6501a9def",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T15:43:17Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 303a80372f9b. \u00a74.9c's run.login / run.login_moves now match the code: Session.login is None on a profile's launch and rewritten by a move; login_moves defaults to [] and each move appends {at, from, to} in order (agent_tick home and node paths); stagerecord.session_fields/run_of and agent_stage._run_fields copy both; a forgotten record still gives null, as the passage below says. No clause naming TD-2068/TD-2069 as to come remains in \u00a74.9c, stagerecord.py or agent_stage.py; both are archived. The sessionorc change is a docstring only, no behaviour. History line under \u00a74.9c in docs/history/TD-2761.md; no control, UI or primer change. Precheck green.",
+   "by": "ao-shiftlead-protected-read-td-2761",
+   "to": "merge",
+   "head": "303a80372f9be0a41346c2fc55e1bbc6501a9def",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2761",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T15:43:58Z",
+    "ended": "2026-12-10T15:44:47Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T15:44:47Z"
   }
  ],
  "intent": null,
@@ -101,5 +135,10 @@
   "ao-shiftlead-protected-read-td-2761": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "303a80372f9be0a41346c2fc55e1bbc6501a9def",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
