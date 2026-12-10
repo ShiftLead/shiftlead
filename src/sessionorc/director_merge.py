@@ -293,8 +293,9 @@ def read_pr(repo: str, n: int, timeout: float = GH_TIMEOUT) -> dict[str, Any] | 
 # -- who waits on the merge -------------------------------------------------------------------------------------
 
 
-def _names_pr(r: Any, n: int, branch: str) -> bool:
-    """A record that wrote PR `n`: a `progress` entry names it, or its checkout's branch is the PR's head branch."""
+def wrote(r: Any, n: int, branch: str) -> bool:
+    """Whether record `r` wrote PR `n`: a `progress` entry names it, or its checkout's branch is the PR's head
+    branch."""
     if any(e.ref == f"{workorders.PR_PREFIX}{n}" or e.pr == n for e in getattr(r, "progress", None) or ()):
         return True
     b = (getattr(r, "git", None) or {}).get("branch")
@@ -303,7 +304,7 @@ def _names_pr(r: Any, n: int, branch: str) -> bool:
 
 def authors(n: int, branch: str, records: Iterable[Any]) -> list[Any]:
     """The records that wrote PR `n`, newest first (a superseded record's successor before it)."""
-    got = [r for r in records if _names_pr(r, n, branch)]
+    got = [r for r in records if wrote(r, n, branch)]
     return sorted(got, key=lambda r: str(getattr(r, "created", "") or ""), reverse=True)
 
 

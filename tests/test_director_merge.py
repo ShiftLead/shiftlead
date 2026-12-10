@@ -165,7 +165,7 @@ async def _director(agent, person, tmp_path) -> str:
     got = await person.call(
         "create", **SHELL, name="director", dir=str(tmp_path / "director"), prompt="brief", seat={"trigger": "prompt"}
     )
-    agent.sessions[got["id"]].repo = str(tmp_path / "shiftlead")
+    assert agent.sessions[got["id"]].repo is None, "the seat as director_create makes it: no repo"
     await agent._director_work_pass(agent.sessions[got["id"]])
     return got["id"]
 
