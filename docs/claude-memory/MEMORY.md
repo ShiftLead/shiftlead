@@ -8,8 +8,8 @@
 - [Claude Code composer ghost text](claude-code-composer-ghost-text.md) — faint `❯ text` is a suggestion, not an unsubmitted prompt; check `capture-pane -e`
 - [Design goals: effective and non-intrusive](design-goals-effective-non-intrusive.md) — another repo's work is its own sessions' (cadence §3.7); tool wiring in adapters
 - [No VS Code windows for agent worktrees](no-vscode-windows-for-agent-worktrees.md) — cadence §1.1: open_worktree.sh is for the person; git worktree add for a session's own
-- [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — round counts are cadence §4.8 (Fable and Sonnet iterate until they agree); a mechanism that keeps failing rounds: ask if it is needed
-- [Alternate review rounds](alternate-review-rounds.md) — cadence §4.8: Sonnet, fix, Fable, fix; never both at once on the same text (Paul, 2026-10-19)
+- [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — round counts are cadence §4.8 outside a flow, the flow's review stages under one (design §4.9c); a mechanism that keeps failing rounds: ask if it is needed
+- [Alternate review rounds](alternate-review-rounds.md) — under a flow its review stages read, no order by round (design §4.9c); outside one, cadence §4.8: Sonnet, fix, Fable, fix (Paul, 2026-10-19)
 - [Agree the layout before model reviews](agree-the-layout-before-model-reviews.md) — in a UI round with Paul, no Sonnet/Fable rounds until he and the session agree on the mockups (2026-10-21)
 - [Scratch homes and sockets go in the scratch](scratchpad-too-long-for-unix-sockets.md) — `$SHIFTLEAD_SCRATCH/home` fits a socket; nothing written to ~/.cache, /var/tmp or ~/ao-shots
 - [How a design round runs from a cloud session](cloud-design-round.md) — ask Paul for a board park first, propose in chat, Sonnet rounds to READY, builds listed for the reader to file, one branch
