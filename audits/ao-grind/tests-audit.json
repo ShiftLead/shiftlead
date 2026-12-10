@@ -7,10 +7,12 @@
   "reason": "TD-3146, TD-3147, TD-3148"
  },
  "filing": 5914,
- "filing_head": "04f97634ca7d05b92ccfe3fe89ee0cf92ec4a442",
- "filing_merge": {
-  "since": "2026-12-10T19:37:49Z"
+ "filing_gate": {
+  "at": "2026-12-10T19:37:20Z",
+  "outcome": "refused",
+  "reason": "the merge gate failed on review"
  },
+ "filing_head": "04f97634ca7d05b92ccfe3fe89ee0cf92ec4a442",
  "handed": [
   {
    "pr": 5780,
