@@ -5657,6 +5657,16 @@ def _thread(args: argparse.Namespace) -> int:
     return emit(args, got, prose)
 
 
+def _folds(e: dict[str, Any]) -> str:
+    """A folded `system` note's *· n times since <first_at's age>* after its time (design §4.10 *The person inbox sheds
+    its own*, rule 2, TD-2640), the Inbox row's words; "" on an entry with no `folds` of 2 or more."""
+    n = e.get("folds")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 2:
+        return ""
+    since = _age(e["first_at"]) if isinstance(e.get("first_at"), str) else ""
+    return f" · {n} times since {since}" if since and since != "?" else f" · {n} times"
+
+
 def _old(args: argparse.Namespace) -> int:
     """`ao inbox --old [--days N]` (design §4.7, §4.10 *The person inbox sheds its own*, TD-2639): the person inbox's
     archive — the FYIs that left it by age, the cap or a fold — newest first, each as `ao inbox` prints an entry with
@@ -5678,7 +5688,8 @@ def _old(args: argparse.Namespace) -> int:
             about = f" about {e['about']}" if e.get("about") else ""
             reply = f" re {e['reply_to']}" if e.get("reply_to") else ""
             day = str(e.get("archived_at") or "")[:10]
-            head = f"[{e['from_role']}] {e['from']} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}{about}"
+            head = f"[{e['from_role']}] {e['from']} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}"
+            head += f"{_folds(e)}{about}"
             print(f"\n{head} · archived {day} · {e.get('why')}")
             for line in str(e["text"]).splitlines() or [""]:
                 print(f"  {line}")
@@ -5857,7 +5868,8 @@ def cmd_inbox(args: argparse.Namespace) -> int:
         for e in got["entries"]:
             about = f" about {e['about']}" if e.get("about") else ""
             reply = f" re {e['reply_to']}" if e.get("reply_to") else ""
-            head = f"[{e['from_role']}] {e['from']} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}{about}"
+            head = f"[{e['from_role']}] {e['from']} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}"
+            head += f"{_folds(e)}{about}"
             print(f"\n{head} · {_inbox_status(e)}")
             if e["kind"] == "ask" and e.get("entry") is not None:  # what a seat's brief branches on (§4.7, TD-1576)
                 print(f"  {CARRIES_ENTRY}")

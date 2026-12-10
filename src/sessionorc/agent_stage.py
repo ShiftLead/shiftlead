@@ -534,19 +534,21 @@ class StageMixin:
         self._room_taken(root, got, name or PurePath(root).name, args)
         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
             try:
-                self._system_note(PERSON, told(team, problems), team=team)  # type: ignore[attr-defined]
+                self._system_note(PERSON, told(team, problems), team=team, fold=f"flow-check:{team}")  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — a note that cannot be written is a log line, never the pass
                 log.exception("the stage pass could not tell the person of %s's flow", team)
         for r in getattr(got, "refused", None) or ():
             try:
-                self._system_note(PERSON, refused_words(r), team=r.team)  # type: ignore[attr-defined]
+                self._system_note(PERSON, refused_words(r), team=r.team, fold=f"refused:{r.team}:{r.tid}")  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — as above
                 log.exception("the stage pass could not tell the person of %s's refusal", r.tid)
         for step in getattr(got, "audits", None) or ():
             if not getattr(step, "tell", False):
                 continue
             try:
-                self._system_note(PERSON, rested_words(step), team=step.team)  # type: ignore[attr-defined]
+                self._system_note(
+                    PERSON, rested_words(step), team=step.team, fold=f"audit-rested:{step.team}:{step.audit}"
+                )  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — as above
                 log.exception("the stage pass could not tell the person of audit %s/%s", step.team, step.audit)
 

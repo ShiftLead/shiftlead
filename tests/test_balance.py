@@ -615,16 +615,18 @@ async def test_a_crossing_and_its_clearing_tell_the_manager_and_the_person_once_
         agent._repos[root] = {"name": "repo", **_prs(8)}
         await agent._balance_marks(now + timedelta(minutes=40))
         cleared = _system(agent.sessions[mgr].inbox)[-1]
-        assert (
-            cleared.startswith("grind is under its line again (over since ") and len(_system(agent.person_inbox)) == 2
-        )
+        # the clearing folds into the crossing's row: one per team (§4.10 rule 2, `balance:<team>`, TD-2640)
+        assert cleared.startswith("grind is under its line again (over since ") and _system(agent.person_inbox) == [
+            cleared
+        ]
+        assert agent.person_inbox[-1].folds == 2 and agent.person_inbox[-1].fold == "balance:grind"
         assert _system(agent.sessions[g1].inbox) == [balance.CLEAR] and agent.sessions[g1].balance_refused is None
         assert not _system(agent.sessions[g2].inbox), "only a member that was refused is rung"
         saved = json.loads((paths.sessions_dir() / f"{g1}.json").read_text())
         assert saved.get("balance_refused") is None
 
         await agent._balance_marks(now + timedelta(minutes=41))  # nothing rings twice
-        assert len(_system(agent.sessions[g1].inbox)) == 1 and len(_system(agent.person_inbox)) == 2
+        assert len(_system(agent.sessions[g1].inbox)) == 1 and agent.person_inbox[-1].folds == 2
 
 
 async def test_a_mark_that_flaps_inside_ten_minutes_tells_one_pair(agent, tmp_path):
@@ -638,29 +640,29 @@ async def test_a_mark_that_flaps_inside_ten_minutes_tells_one_pair(agent, tmp_pa
         g = await _member(person, tmp_path, "g1", unattended=True)
         agent.sessions[g].repo = root
 
-        def told() -> list[str]:
-            return _system(agent.person_inbox)
+        def told() -> tuple[int, str]:
+            """How many notes the team's one folded row stands for, and the newest one's words (§4.10 rule 2)."""
+            rows = [e for e in agent.person_inbox if e.from_ == "system"]
+            assert len(rows) == 1
+            return rows[0].folds or 1, rows[0].text
 
         for minute, n in ((0, 9), (2, 8), (4, 9), (6, 8), (8, 9)):
             agent._repos[root] = {"name": "repo", **_prs(n)}
             await agent._balance_marks(now + timedelta(minutes=minute))
-        assert [t.split(" since")[0] for t in told()] == [
-            "grind is over its line",
-            "grind is under its line again (over",
-        ]
+        assert told()[0] == 2 and told()[1].startswith("grind is under its line again (over")
         assert "balance" in agent._host_rec["teams"]["grind"], "the mark itself is not held back"
 
         await agent._balance_marks(now + timedelta(minutes=10))  # eight minutes from the clearing's note: held
-        assert len(told()) == 2
+        assert told()[0] == 2
         await agent._balance_marks(now + timedelta(minutes=12))  # ten from the last note: told now
-        assert len(told()) == 3 and told()[2].startswith("grind is over its line")
+        assert told()[0] == 3 and told()[1].startswith("grind is over its line")
 
         # a mark that stood for hours and clears: a crossing a minute later is held from the clearing's note
         agent._repos[root] = {"name": "repo", **_prs(8)}
         await agent._balance_marks(now + timedelta(hours=3))
         agent._repos[root] = {"name": "repo", **_prs(9)}
         await agent._balance_marks(now + timedelta(hours=3, minutes=1))
-        assert len(told()) == 4 and told()[3].startswith("grind is under its line again")
+        assert told()[0] == 4 and told()[1].startswith("grind is under its line again")
 
 
 async def test_a_told_crossing_survives_a_restart_and_a_wound_down_team_tells_nothing(agent, tmp_path):

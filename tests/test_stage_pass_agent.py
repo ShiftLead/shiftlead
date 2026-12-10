@@ -57,6 +57,7 @@ class _Agent(StageMixin):
         self.remote: dict[str, dict] = {"n": {}}
         self.roster = roster if roster is not None else []
         self.notes: list[tuple[str, str, str | None]] = []
+        self.folds: list[str | None] = []  # each note's fold key (§4.10 rule 2, TD-2640)
         self.dispatched: list[dict] = []
         self.answer: dict[str, Any] = {"result": {"ok": True}}
         self.sessions: dict[str, Any] = {}
@@ -71,8 +72,9 @@ class _Agent(StageMixin):
     async def _host_roster(self, host: str) -> list[str]:
         return list(self.roster)
 
-    def _system_note(self, to: str, text: str, *, team: str | None = None) -> None:
+    def _system_note(self, to: str, text: str, *, team: str | None = None, fold: str | None) -> None:
         self.notes.append((to, text, team))
+        self.folds.append(fold)
 
     async def _dispatch_inner(self, req: dict[str, Any]) -> dict[str, Any]:
         self.dispatched.append(req)
@@ -123,6 +125,7 @@ def test_a_repo_read_is_passed_with_what_only_the_home_holds(body: list[dict[str
     run_pass(agent)
     assert body[1]["kept"] is kept, "one Kept per repo, held between passes"
     assert agent.notes == [("person", told("build-r", ("flow build is not found",)), "build-r")] * 2
+    assert agent.folds == ["flow-check:build-r"] * 2  # the second folds into the first (§4.10 rule 2, TD-2640)
 
 
 def test_a_node_whose_roster_gave_nothing_is_named_with_its_sessions_repos(body: list[dict[str, Any]]) -> None:
@@ -266,6 +269,7 @@ def test_an_entry_whose_refusal_stands_is_told_to_the_person_once_by_its_team(
     agent = _Agent()
     run_pass(agent)
     assert agent.notes == [("person", refused_words(r), "build-r")]
+    assert agent.folds == ["refused:build-r:TD-7"]  # whatever the act and reason (§4.10 rule 2, TD-2640)
     text = refused_words(r)
     assert text.startswith("The home cannot move TD-7 (team build-r): its reconcile (merged) step was refused")
     assert "since 2026-11-24 23:00 UTC" in text and "- the ledger refused the archive" in text
@@ -281,6 +285,7 @@ def test_an_audit_that_rested_is_told_to_the_person_once_by_its_team(monkeypatch
     agent = _Agent()
     run_pass(agent)
     assert agent.notes == [("person", rested_words(rested), "build-r")]
+    assert agent.folds == ["audit-rested:build-r:docs"]
     assert rested_words(rested).startswith(
         "The audit docs of team build-r lost its run twice (the second time, its session went silent)"
     )

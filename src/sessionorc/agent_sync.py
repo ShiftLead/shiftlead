@@ -228,7 +228,7 @@ class SyncMixin:
             return sync_mod._no_reading(e, f"the merge was refused: {why}", now_iso())
         repo = Path(root).name
         text = f"merged {repo} #{n} — bump of the agent-cadence pin to {(e.get('commit') or '?')[:7]}"
-        self._system_note(PERSON, text)
+        self._system_note(PERSON, text, fold=None)  # each bump's merge a one-off (§4.10 rule 2)
         log.info("sync: %s", text)
         got = {**e, "verdict": "merged", "why": "", "at": now_iso()}
         # the verdict in the reading first, so the re-read's push carries it (TD-1518); then board and ledger read at

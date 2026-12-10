@@ -1562,23 +1562,25 @@ def survey(
     fetched: dict[str, str] | None = None,
     emit: Callable[[str, str, str, datetime], None] | None = None,
     press: bool = False,
-) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, str], list[str], list[str]]:
-    """One pass, in a thread: every registered checkout whose `.shiftlead.yml` at main's head (TD-2314)
-    carries `promote:`, keyed by the repo's name — `(readings, notes, bad, moved, stale_told)`. `full` takes
-    all three readings (the reports' cadence); otherwise only `check`, and only for a repo with a run in
-    flight. A run in flight is concluded, and under `auto: true` one is started when live ≠ main, the three
-    preconditions hold and main has settled or been ahead for `PROMOTE_MAX_WAIT`. `notes` are the
-    *promoted …* lines for the person inbox; `bad` names each checkout whose block at main's head could
-    not be used, with why. `fetched` holds the pull's fetch of main for each root it fetched this pass
-    (`pulls`), which `read_main` reuses. `emit` is the witness log's `precheck-fail` writer (`witness_main`).
-    A full pass, and the watch pass that concludes a run, keeps `promote/live` at a live commit a run finished
-    at (`keep_live_ref`, §6 *The live ref*); `moved` names each root whose push landed or whose adoption
-    changed the lease, which the caller makes due for a gate sweep. `stale_told` names each repo whose
-    standing wait was told this pass (§6 *A wait that stands is told*, TD-2314), whose row's snooze the
-    caller drops; `press` is a press's survey, which writes nothing to `stale.json` and tells nothing."""
+) -> tuple[dict[str, dict[str, Any]], list[tuple[str, str]], dict[str, str], list[str], list[str]]:
+    """One pass, in a thread: every registered checkout whose `.shiftlead.yml` at main's head (TD-2314) carries
+    `promote:`, keyed by the repo's name — `(readings, notes, bad, moved, stale_told)`. `full` takes all three
+    readings (the reports' cadence); otherwise only `check`, and only for a repo with a run in flight. A run in
+    flight is concluded, and under `auto: true` one is started when live ≠ main, the three preconditions hold and
+    main has settled or been ahead for `PROMOTE_MAX_WAIT`. `notes` are the *promoted …* lines for the person inbox,
+    each `(text, fold key)` (§4.10 *The person inbox sheds its own*, rule 2, TD-2640): `promote:<repo>` for a run's
+    outcome, concluded or failed, `promote-branch:<repo>` and `promote-tag:<repo>` for the live ref's,
+    `promote-stale:<repo>` for a wait that stands; `bad` names each checkout whose block at main's head could not be
+    used, with why. `fetched` holds the pull's fetch of main for each root it fetched this pass (`pulls`), which
+    `read_main` reuses. `emit` is the witness log's `precheck-fail` writer (`witness_main`). A full pass, and the
+    watch pass that concludes a run, keeps `promote/live` at a live commit a run finished at (`keep_live_ref`, §6
+    *The live ref*); `moved` names each root whose push landed or whose adoption changed the lease, which the caller
+    makes due for a gate sweep. `stale_told` names each repo whose standing wait was told this pass (§6 *A wait that
+    stands is told*, TD-2314), whose row's snooze the caller drops; `press` is a press's survey, which writes
+    nothing to `stale.json` and tells nothing."""
     readings: dict[str, dict[str, Any]] = {}
     stale_told: list[str] = []
-    notes: list[str] = []
+    notes: list[tuple[str, str]] = []
     bad: dict[str, str] = {}
     moved: list[str] = []
     stamp = now.isoformat()
@@ -1633,9 +1635,9 @@ def survey(
         if r["inflight"]:
             fl, note = _conclude(repo, r, now, b["run"])
             if note:  # the start already cleared any failure: nothing else clears it (§6 *Promote*, TD-1554)
-                notes.append(note)
+                notes.append((note, f"promote:{repo}"))
             elif fl:
-                notes.append(fail_note(repo, fl))  # a failure's note, once, beside its `fail`
+                notes.append((fail_note(repo, fl), f"promote:{repo}"))  # a failure's note, once, beside its `fail`
             r["failed"] = fl or failed(repo)  # a smoke's rollback that started cleared it
             r["inflight"] = inflight(repo)
         r["held"] = held(repo)
@@ -1656,7 +1658,7 @@ def survey(
             except OSError:  # one repo's files, never the pass: the next full pass reads again
                 log.exception("promote/live on %s: the lease could not be kept", repo)
                 told, landed = [], False
-            notes.extend(told)
+            notes.extend((t, f"promote-{'branch' if t == branch_note(repo) else 'tag'}:{repo}") for t in told)
             if landed:
                 moved.append(str(root))
         r["live_ref"] = live_ref(repo)  # a copy for `ao promote status` (§4.7)
@@ -1677,7 +1679,7 @@ def survey(
             except (ValueError, OSError) as e:  # §6 *A tree that cannot be made*: a failure at main's head
                 log.warning("promote of %s at %s failed to start — %s", repo, str(r["main"])[:7], e)
                 r["failed"] = fail(repo, {"sha": r["main"], "by": "auto", "log": None}, str(e))
-                notes.append(fail_note(repo, r["failed"]))
+                notes.append((fail_note(repo, r["failed"]), f"promote:{repo}"))
         # a copy installed by hand at main's head, no run finished there (§6 *A copy installed by hand*): its
         # row only while nothing is in flight and no failure or hold stands, whose rows stand in its place
         r["by_hand"] = bool(
@@ -1694,7 +1696,7 @@ def survey(
         if not press:  # the readings' pass alone keeps `stale.json` and tells (§6 *A wait that stands is told*)
             try:
                 if text := _tell_stale(repo, r, now):
-                    notes.append(text)
+                    notes.append((text, f"promote-stale:{repo}"))
                     stale_told.append(repo)
             except OSError:  # one repo's file, never the pass
                 log.exception("promote: the standing wait of %s could not be kept", repo)

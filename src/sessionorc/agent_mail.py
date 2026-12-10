@@ -363,6 +363,10 @@ def send_fp(params: Mapping[str, Any]) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:32]
 
 
+# `_system_note`'s `fold` when its caller gave none: refused for a note to the person (§4.10 rule 2, TD-2640)
+_NO_FOLD_GIVEN: Any = object()
+
+
 class MailMixin:
     # -- mail (design §4.10, TD-052 step 1) ------------------------------------------------------
 
@@ -2938,7 +2942,14 @@ class MailMixin:
             self._mark(msg_id, closed_at=at, closed_reason=reason)
 
     def _system_note(
-        self, to: str, text: str, *, wake: str = "note", team: str | None = None, ends: MailEntry | None = None
+        self,
+        to: str,
+        text: str,
+        *,
+        wake: str = "note",
+        team: str | None = None,
+        ends: MailEntry | None = None,
+        fold: Any = _NO_FOLD_GIVEN,
     ) -> None:
         """A `note` from `system` written **straight into the sender's mailbox** (design §4.10 "How
         the sender hears that one closed without a reply"): it does not pass through the send path,
@@ -2965,7 +2976,11 @@ class MailMixin:
         under that team rather than *No team* (§4.10 *An envelope carries its sender's team*).
 
         `ends` is the question a lapse, *Go with it* or decline note ends: the note carries its
-        `reply_to` and `root`, which is how a seat reads it as an answer waiting (§4.9b, TD-1051)."""
+        `reply_to` and `root`, which is how a seat reads it as an answer waiting (§4.9b, TD-1051).
+
+        `fold` is a note to the person's **fold key** (§4.10 *The person inbox sheds its own*, rule 2, TD-2640): the
+        matter it tells, so a later note of that matter takes this one's place, or None for a one-off. Every call to
+        the person names it — one that does not is a `TypeError` — and a note to a session never folds."""
         entry = MailEntry(id="m-" + secrets.token_hex(6), from_=SYSTEM, to=[to], at=now_iso(), kind="note", text=text)
         if ends is not None:
             entry.reply_to, entry.root = ends.id, ends.root or ends.id
@@ -2973,7 +2988,9 @@ class MailMixin:
         entry.subject = mail.subject_of(text)  # a `system` note's derived as any text's (§4.10, TD-561)
         entry.uncharged = wake == "uncharged"
         if to == PERSON:
-            self._file_person_system(entry)
+            if fold is _NO_FOLD_GIVEN:
+                raise TypeError("_system_note to the person names its fold key: fold=<key> or fold=None (§4.10)")
+            self._file_person_system(entry, fold=fold if isinstance(fold, str) and fold else None)
             return
         records = self._graph()
         sid, seen = to, {to}
@@ -2993,13 +3010,32 @@ class MailMixin:
             self._save(r, sync=True)
             self._poke_waits()
 
-    def _file_person_system(self, entry: MailEntry) -> None:
+    def _file_person_system(self, entry: MailEntry, fold: str | None = None) -> None:
         """File a `system` FYI in the person inbox and save it — `_system_note`'s notes and the home's two *answered
         for you* notes alike — moving the oldest `system` FYIs by `at` to the archive (`why: cap`) in the same save
         while the person inbox holds more than `PERSON_SYSTEM_FYI_CAP` of them (design §4.10 *The person inbox sheds
         its own*, rule 1, TD-2639). The entries `person_fyi_kept` keeps are passed over, and so is the new one. The
         archive is written before the person inbox is saved; an append that fails is logged and the note is filed
-        without the move."""
+        without the move.
+
+        `fold` is the note's fold key (rule 2, TD-2640; None, the hook's two notes among them, never folds): each
+        `system` FYI in the person inbox with the same key — read, put on a board or not — moves to the archive (`why:
+        fold`) and the new entry, under its own new id, stands for them all: `folds` their count (an unfolded one 1)
+        plus one, `first_at` the earliest of their `first_at`, else `at`. A fold whose archive append fails files the
+        note unfolded beside the older one, which the next note of its key folds."""
+        if fold is not None:
+            entry.fold = fold
+            older = [e for e in self.person_inbox if e.from_ == SYSTEM and not e.open and e.fold == fold]
+            if older:
+                try:
+                    self.person_archive.append(older, "fold", datetime.now(UTC))
+                except OSError:
+                    log.exception("archiving the person inbox's note of %s failed: the new one is filed unfolded", fold)
+                else:
+                    entry.folds = sum(e.folds or 1 for e in older) + 1
+                    entry.first_at = min((e.first_at or e.at for e in older), key=_parse)
+                    gone = {id(e) for e in older}
+                    self.person_inbox[:] = [e for e in self.person_inbox if id(e) not in gone]
         self.person_inbox.append(entry)
         system = [e for e in self.person_inbox if e.from_ == SYSTEM and not e.open]
         excess = len(system) - mail.PERSON_SYSTEM_FYI_CAP

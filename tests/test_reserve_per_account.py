@@ -297,8 +297,9 @@ def test_the_unclean_day_is_counted_from_the_first_failed_tick():
         _reserves_unclean = None
         notes: list[str] = []
 
-        def _system_note(self, to, text):
+        def _system_note(self, to, text, *, fold):
             self.notes.append(text)
+            assert fold == "reserves"  # the still-per-profile note's key (§4.10 rule 2, TD-2640)
 
     from sessionorc.agent_settings import SettingsMixin
 

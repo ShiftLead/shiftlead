@@ -638,6 +638,13 @@ class MailEntry:
     # hash of the `msg` call's parameters as sent, every one but `again`, `nonce` and the caller, written at landing
     # on every copy and carried onto a moved copy; a session's send matching its own outbox entry is a repeat.
     fp: str | None = None
+    # A standing `system` note to the person (design §4.10 *The person inbox sheds its own*, rule 2, TD-2640): `fold`
+    # the matter it tells, its fold key, given by its writer (`_system_note(PERSON, …, fold=…)`), None on a one-off;
+    # `folds` how many notes the entry now stands for (2 or more, None on one never folded) and `first_at` the `at`
+    # of the first of them. Written only by the person inbox's filing of a `system` note — never taken from a caller.
+    fold: str | None = None
+    folds: int | None = None
+    first_at: str | None = None
 
     def __post_init__(self) -> None:
         self.root = self.root or self.id  # a message replying to nothing is its own thread's root

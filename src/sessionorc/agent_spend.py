@@ -171,7 +171,7 @@ class SpendMixin:
                     reading["reason"] = why  # the chip's *spend unknown* (§4.3); the sum so far still stands
                 if self.mode == "home":
                     # the person inbox is the home's: a node's accounts are noted in `_push_spend_usage`
-                    self._spend_notes(acct, prof, reading)
+                    self._spend_notes(acct, prof, reading, key)
                 was = self._usage.get(prof) or {}
                 if _settled(was) != _settled(reading):
                     self._usage[prof] = reading
@@ -367,7 +367,7 @@ class SpendMixin:
                 window_sums = spend_mod.sums(self._spend[key], now)
                 for prof in sorted(profiles):
                     self._spend_notes(
-                        self._spend[key], prof, spend_mod.reading(window_sums, amounts.get(key) or {}, "")
+                        self._spend[key], prof, spend_mod.reading(window_sums, amounts.get(key) or {}, ""), key
                     )
         for host, accounts in list(self._spend_named.items()):
             mux = self._link_muxes.get(host)
@@ -389,11 +389,12 @@ class SpendMixin:
                     break
                 self._spend_told[(host, key)] = mark
 
-    def _spend_notes(self, acct: dict[str, Any], prof: str, reading: dict[str, Any]) -> None:
+    def _spend_notes(self, acct: dict[str, Any], prof: str, reading: dict[str, Any], key: str) -> None:
         """At eight tenths of an amount, one `system` note to the person inbox — *grind-api · day
         $4.10 of $5* — an FYI, uncounted, once per window of the account, whose amount it is (§6 *Usage
         gate*, TD-1581), named by the first of its profiles read past it; the window is known by its
-        `resets`, so the next day's crossing files the next note."""
+        `resets`, so the next day's crossing files the next note. `key` is the account's, which the note's fold key
+        names whichever profile named it (§4.10 rule 2, TD-2640): the node path's reading carries no account."""
         noted = acct.setdefault("noted", {})
         for w in reading["windows"]:
             pct, amount = w.get("pct"), w.get("amount")
@@ -406,7 +407,7 @@ class SpendMixin:
             got = spend_mod.spent_of(amount, {"total": w["spent"]["total"], "cost": w["spent"]["cost"]}) or 0.0
             text = f"{prof} · {w['label']} {spend_mod.say(amount, got)} of {spend_mod.say(amount, amount['value'])}"
             log.info("spend: %s", text)
-            self._system_note(PERSON, text)
+            self._system_note(PERSON, text, fold=f"spend:{key}:{k}")
 
     # -- the seat ledger (§4.4 *Spend per seat*, TD-830) ------------------------------------------
 

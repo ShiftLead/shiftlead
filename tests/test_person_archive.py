@@ -162,7 +162,7 @@ async def test_the_301st_system_fyi_moves_the_oldest_to_the_archive(agent):
     session_note = note("m-session", start - timedelta(hours=1))  # older than every system note
     system = [note(f"m-s{i:03}", start + timedelta(minutes=i), from_=SYSTEM) for i in range(300)]
     agent.person_inbox[:] = [session_note, *system]
-    agent._system_note(PERSON, "The home says one more thing.")
+    agent._system_note(PERSON, "The home says one more thing.", fold=None)
     held = ids(agent.person_inbox)
     assert len([e for e in agent.person_inbox if e.from_ == SYSTEM]) == 300
     assert "m-s000" not in held and "m-s001" in held and "m-session" in held  # a session's note is never capped
@@ -177,14 +177,14 @@ async def test_the_cap_passes_over_kept_entries_and_files_the_note_when_the_appe
     blocked = note("m-blocked", now - timedelta(days=3), from_=SYSTEM, outcome={"state": "blocked", "text": "x"})
     system = [note(f"m-s{i:03}", now - timedelta(days=2, minutes=-i), from_=SYSTEM) for i in range(299)]
     agent.person_inbox[:] = [blocked, *system]
-    agent._system_note(PERSON, "one over")
+    agent._system_note(PERSON, "one over", fold=None)
     assert "m-blocked" in ids(agent.person_inbox) and "m-s000" not in ids(agent.person_inbox)
 
     def broken(*a, **kw):
         raise OSError("disk full")
 
     agent.person_archive.append = broken
-    agent._system_note(PERSON, "another over")  # filed without the move, nothing raised
+    agent._system_note(PERSON, "another over", fold=None)  # filed without the move, nothing raised
     assert agent.person_inbox[-1].text == "another over"
     assert "m-s001" in ids(agent.person_inbox)
 
