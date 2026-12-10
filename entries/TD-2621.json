@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2621",
+ "holder": null,
  "branch": "design-td-2621",
  "pr": 5215,
  "entered_at": "2026-12-10T06:15:42Z",
@@ -17,7 +17,7 @@
  },
  "moves": 15,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -34,7 +34,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "b7239b2b5e663ddbd89a5e9c0b0b0a3f5f2b8259",
+   "head": "e36a9260b02cf10244dd51120913ec5849a9669b",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -1099,6 +1099,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T06:15:42Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at e36a9260: functions the design cites exist (login_holders, login_lists, tools.repoll, setting_value, usage max_age, teamstore.Hold); tools_report is the designed new part. Two minor, non-blocking: synopsis heading ends 'cannot run unseen' where the entry's title is longer (README shape); board item 1192e35c's caveats stop at F157-F159 and do not name round 7's F160.",
+   "by": "ao-shiftlead-fact-check-td-2621",
+   "to": "merge",
+   "head": "e36a9260b02cf10244dd51120913ec5849a9669b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2621",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:17:05Z",
+    "ended": "2026-12-10T06:17:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 200228,
+      "cache_write": 44141,
+      "input": 8,
+      "output": 958,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2263
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 44,
+      "output": 24386,
+      "cache_read": 2442966,
+      "cache_write": 237151,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6811
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T06:17:39Z"
   }
  ],
  "intent": null,
@@ -1181,6 +1234,10 @@
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "e36a9260b02cf10244dd51120913ec5849a9669b",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
