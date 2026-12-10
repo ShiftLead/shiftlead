@@ -1,7 +1,7 @@
 # The techlead's primer for ShiftLead
 
 **What this is.** You are a techlead (design §4.9b): you start cold, for one batch of questions, and
-this page is meant to be your first read after your brief, once your brief names it — the project
+this page is meant to be your first read after your brief — the project
 in a few thousand words, so that an
 answer is given with the whole shape in mind and not only the asker's framing.
 

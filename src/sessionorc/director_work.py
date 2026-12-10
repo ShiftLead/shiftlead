@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import ledgerboard, reports, workorders
+from sessionorc.models import PERSON as PERSON_ID
 
 # `--shows` on a note (§4.9b *What it tells the person is a Queue item*): the director's own words, then the host
 # agent's (`act` on an act record and `digest` on the daily digest, TD-1936), which no session sends
@@ -32,6 +33,10 @@ ASKED_FOR = timedelta(days=30)
 UNASKED = ("not_clear", "withdrawn", "expired", "asker_gone")
 # a director `ask`'s last answer, the one that does nothing, known by its label (§4.9b *a decision*)
 NOT_NOW = "Not now"
+# a *File this?* ask's answer that files it, known by its label (§4.9b *A gap becomes a File this? question*, TD-1937)
+FILE_IT = "File it"
+# at most this many *File this?* asks a fill sends (§4.9b *A gap*): the brief's rule, named here for its test
+GAPS_A_FILL = 3
 
 # a `direct` send's `--for` is the person's answer at most this old (§4.9b *Acting by delegation*, TD-1938); the
 # director's answered asks and the person's answers to them are kept as long, so the check can read them
@@ -100,6 +105,42 @@ def director_seat(r: Any) -> bool:
 def gap_ask(e: Any) -> bool:
     """A mail entry about a gap key: one of its `--about`s (its `abouts`, else its `about`) is `<repo>#gap:<slug>`."""
     return any((p := parse(a)) is not None and p.kind == "gap" for a in (getattr(e, "abouts", None) or [e.about]))
+
+
+def gap_of(e: Any) -> Ref | None:
+    """A *File this?* ask's gap key: its first `--about` (its `abouts`, else its `about`) parsed, when that is a gap
+    key; None for any other entry (§4.9b *A gap becomes a File this? question*)."""
+    first = (getattr(e, "abouts", None) or [getattr(e, "about", None)])[0]
+    p = parse(str(first or ""))
+    return p if p is not None and p.kind == "gap" else None
+
+
+def person_reply(ask: Any, inbox: Iterable[Any]) -> Any | None:
+    """The person's latest `reply` to `ask` among `inbox` (the asker's own), or None while it is unanswered."""
+    got = [e for e in inbox if e.from_ == PERSON_ID and e.kind == "reply" and e.reply_to == ask.id]
+    return max(got, key=lambda e: str(e.at or "")) if got else None
+
+
+def answer_label(ask: Any, reply: Any) -> str:
+    """The label of the answer `reply` picked among `ask`'s (the words before its dash), "" for a typed reply."""
+    i = getattr(reply, "answer", None)
+    got = list(getattr(ask, "answers", None) or [])
+    if not isinstance(i, int) or not 0 <= i < len(got):
+        return ""
+    return ledgerboard.split_answer(str(got[i]))[0].strip()
+
+
+def files_it(ask: Any, reply: Any) -> bool:
+    """The person's `reply` picked the ask's *File it* answer (§4.9b): a pick by number, its label `File it`, a
+    ` (default)` mark read past; a typed reply never files."""
+    return answer_label(ask, reply).removesuffix("(default)").strip() == FILE_IT
+
+
+def filed_words(text: str) -> str:
+    """What `ao td add --approved` files (§4.9b, §4.7): the ask's first two paragraphs — the gap in one sentence,
+    then the what and why to file — blank-line separated, the evidence and the verdict after them left out."""
+    paras = [p.strip() for p in re.split(r"\n\s*\n", str(text or "").strip()) if p.strip()]
+    return "\n\n".join(paras[:2])
 
 
 def not_now_last(answers: Iterable[str]) -> bool:

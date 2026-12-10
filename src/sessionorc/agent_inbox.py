@@ -613,6 +613,105 @@ class InboxMixin:
                 return found
             return await self._entry_send(repo, type, text, teams, draft, team, priority, refs, key, doer)
 
+    async def rpc_entry_approved(self, ask: str = "", caller: Any = None) -> dict[str, Any]:
+        """`ao td add --approved <ask id>` (design §4.9b *A gap becomes a File this? question*, §4.7, TD-1937): the
+        director seat files the gap the person answered *File it* to. The director's alone, checked by its ask and
+        never by the `work` grant (§4.8), so good after `director.work` turns off: the ask is in the caller's own
+        outbox, an `ask` to the person whose first `--about` is a gap key `<repo>#gap:<slug>`, the person's latest
+        reply to it picked the answer labelled `File it`, and it is not yet `filed`. The repo is the gap key's, in the
+        home's registry; the words the ask's first two paragraphs. They go to that repo's question seat as the
+        person's own Add entry with *Hand to the techlead* sends one (`_entry_send`, its seat resolved as the
+        person's shell on a node resolves it): an `ask` from the person, marked `handed`, carrying `entry` with
+        `approved` the ask's id, so it waits behind no other question and the seat owes the person its outcome. With
+        no question seat, one `act` line on that repo's board, by the write-back's first add. Then the ask is marked
+        `filed: <the handed ask's id>` (`board:<key>` for a line) on every copy, and a second call refused *already
+        filed*. Refused in words: another sender, an ask not the caller's, an ask about no gap key, unanswered, any
+        answer but *File it*, a second use, a repo the registry lacks. Returns `{ask, filed, repo, to, board}`."""
+        me = self._is_director_seat(str(caller)) if caller and not mail.as_person(caller, self._graph()) else None
+        if me is None:
+            raise RpcError(
+                "ao td add --approved is the director seat's alone: it files a gap the person answered File it to "
+                "(design §4.9b *A gap becomes a File this? question*, §4.7)"
+            )
+        mid = str(ask or "").strip()
+        if not mid:
+            raise RpcError("--approved names the director's File this? ask by its id (m-…), from `ao inbox --sent`")
+        held = next((e for e in me.outbox if e.id == mid), None)
+        if held is None:
+            other = next((e for e in self.person_inbox if e.id == mid), None) or next(
+                (e for r in self._graph().values() for e in (*r.outbox, *r.inbox) if e.id == mid), None
+            )
+            if other is not None:
+                raise RpcError(f"not the director's ask: {mid} is from {other.from_} (design §4.9b *A gap*)")
+            raise RpcError(f"no ask {mid} in your outbox: `ao inbox --sent --json` lists your asks (design §4.9b)")
+        gap = director_work.gap_of(held)
+        if held.kind != "ask" or PERSON not in held.to or gap is None:
+            raise RpcError(
+                f"not a File this? ask: {mid} is no ask of yours to the person about a gap key <repo>#gap:<slug> "
+                "(design §4.9b *A gap*)"
+            )
+        if held.filed:
+            raise RpcError(f"already filed: {held.filed} (design §4.9b *A gap*)", filed=held.filed)
+        reply = director_work.person_reply(held, me.inbox)
+        if reply is None:
+            raise RpcError(f"unanswered: the person has not answered {mid}: only their File it files it (§4.9b)")
+        if not director_work.files_it(held, reply):
+            said = director_work.answer_label(held, reply) or "in their own words"
+            raise RpcError(f"not filed: the person answered {said}, not {director_work.FILE_IT} (design §4.9b)")
+        filing = self.__dict__.setdefault("_approving", set())
+        if mid in filing:  # taken before the first await: one filing per ask at a time
+            raise RpcError(f"{mid} is already being filed")
+        filing.add(mid)
+        try:
+            return await self._file_approved(me, held, gap)
+        finally:
+            filing.discard(mid)
+
+    async def _file_approved(self, me: Session, held: Any, gap: director_work.Ref) -> dict[str, Any]:
+        """`entry_approved`'s filing (above), its checks passed: handed to the repo's question seat, else an `act`
+        line on its board, then the ask marked `filed`."""
+        name = str(gap.repo)
+        roots = [r for r in hosts.local_host().repos() if Path(r).name == name]
+        if not roots:
+            raise RpcError(f"no registered repo is {name!r}: a gap is filed in a repo of the home's registry (§4.9b)")
+        words = director_work.filed_words(held.text)
+        if not words:
+            raise RpcError(f"{held.id} has no words to file")
+        try:
+            await self._question_seat(repo=name, entry=True)
+            seated = True
+        except RpcError as e:
+            if not e.data.get("no_seat"):
+                raise  # a repo two teams serve, or a team with two seats left: refused, never a board line
+            seated = False  # no question seat: an `act` line on the repo's board, as §4.9b says
+        to: str | None = None
+        key: str | None = None
+        if seated:
+            got = await self._entry_send(
+                roots[0], "debt", words, None, "", "", "medium", None, "", "", approved=held.id
+            )
+            filed, to = str(got["id"]), str(got.get("to") or "") or None
+        else:
+            line = " ".join(words.split())
+            try:
+                done = await asyncio.to_thread(
+                    board_mod.add,
+                    roots[0],
+                    line,
+                    datetime.now().date().isoformat(),
+                    session=me.name,
+                    host=me.host or self.host,
+                    kind="act",
+                )
+            except board_mod.Refused as e:
+                raise RpcError(str(e)) from None
+            await self._reread_board(roots[0])
+            filed = key = str(done.get("key") or done.get("id") or "")
+        self._mark(held.id, filed=filed)
+        await self._push_changes()
+        log.info("entry_approved: %s filed in %s as %s", held.id, name, filed)
+        return {"ask": held.id, "filed": filed, "repo": name, "to": to, "board": key}
+
     def _handed_by_key(self, key: str) -> dict[str, Any] | None:
         """The person's handed ask whose `entry.key` is `key`, open or settled (§4.10, TD-1660): the newest copy
         not closed `rerouted`, read from the graph `rpc_inbox` reads, as `{id, to, team, doer, existing: true}`;
@@ -644,8 +743,10 @@ class InboxMixin:
         refs: list[str] | None,
         key: str,
         doer: str,
+        approved: str = "",
     ) -> dict[str, Any]:
-        """`entry_add`'s send for the person (above): checked, the seat picked, the ask landed with its `entry`."""
+        """`entry_add`'s send for the person (above): checked, the seat picked, the ask landed with its `entry`;
+        `approved`, the director's *File this?* ask it files (`entry_approved`, TD-1937), kept as `entry.approved`."""
         want = str(repo or "").strip()
         roots = hosts.local_host().repos()
         found = [r for r in roots if want and (want in (Path(r).name, r) or Path(r).resolve() == Path(want).resolve())]
@@ -703,6 +804,8 @@ class InboxMixin:
             entry["handed_at"] = now_iso()  # the first send's, which a move's copy keeps (§4.5 screen 12, TD-1660)
         if str(doer or "").strip():
             entry["doer"] = str(doer).strip()
+        if approved:
+            entry["approved"] = approved
         # a hand-off's subject is the board line's own text, its second line, never the relay line (TD-1660)
         own = words.split("\n", 2)[1].strip() if key and "\n" in words else ""
         sent = await self._msg(
