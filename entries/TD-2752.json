@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2752",
+ "holder": null,
  "branch": "build-td-2752",
  "pr": 5861,
  "entered_at": "2026-12-10T14:47:15Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "1a200d3d35946732fcd78161e8da65f84f4053bc",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1a200d3d35946732fcd78161e8da65f84f4053bc",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T14:47:15Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 1a200d3d. src/sessionorc/ledger.py (held): entries() gains keyword-only today, passed to lb.pickable; None keeps the clock's UTC day, and both in-tree callers (ledger.py:1520, :1596) are unchanged, so no behaviour or design change. It is the module's only clock read, so the autouse fixture's day-ahead clock covers it; with the fixture and without the today pass, the until-TOMORROW gate reads as passed and line 66's pickable == 'no' fails, so the test does not pass without the change. Every date test in the module goes through _read(today=now.date()) or the explicit today=then.date(). Precheck green on the head. No findings.",
+   "by": "ao-shiftlead-protected-read-td-2752",
+   "to": "merge",
+   "head": "1a200d3d35946732fcd78161e8da65f84f4053bc",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2752",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T14:48:39Z",
+    "ended": "2026-12-10T14:49:28Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T14:49:28Z"
   }
  ],
  "intent": null,
@@ -101,5 +135,10 @@
   "ao-shiftlead-protected-read-td-2752": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "1a200d3d35946732fcd78161e8da65f84f4053bc",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
