@@ -310,8 +310,8 @@
       {#- delegate (§4.5a, §4.9b *Acting by delegation*, TD-1936, TD-1938): the ticks show with work ticked, and with
           *merge* its paths; review, and with digest its time -#}
       <div class="setrow setdirdelegate"{% if not director.work %} hidden{% endif %}><span class="setlabel">delegate</span>
-        <label class="row gap"><input type="checkbox" class="setdirmerge" name="director_merge"{% if director.merge %} checked{% endif %}> <span><b>merge</b> <span class="note">— merges in your merge line what waits on your merge</span></span></label>
-        <label class="row gap"><input type="checkbox" name="director_direct"{% if director.direct %} checked{% endif %}> <span><b>direct</b> <span class="note">— mails your seats about work you answered</span></span></label></div>
+        <span class="col" style="gap: 6px; grid-column: 2 / -1"><label class="row gap"><input type="checkbox" class="setdirmerge" name="director_merge"{% if director.merge %} checked{% endif %}> <span><b>merge</b> <span class="note">— merges in your merge line what waits on your merge</span></span></label>
+        <label class="row gap"><input type="checkbox" name="director_direct"{% if director.direct %} checked{% endif %}> <span><b>direct</b> <span class="note">— mails your seats about work you answered</span></span></label></span></div>
       <label class="setrow setdirpaths"{% if not (director.work and director.merge) %} hidden{% endif %}><span class="setlabel">merge paths</span>
         <input class="input setin" name="director_merge_paths" value="{{ director.merge_paths }}" placeholder="docs" autocomplete="off" spellcheck="false">
         <span class="note">docs when empty: each repo's docs globs less its design and its index, briefs, decisions and held: paths · or globs, space-separated, less held:</span></label>
