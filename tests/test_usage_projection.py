@@ -165,12 +165,14 @@ async def test_usage_unknown_is_said_once_a_day_while_a_session_works(agent, tmp
         assert rec.gated is None
         # and again the day after
         await agent._enforce_usage_gate(now + 24 * H)
-        assert len(_notes(agent, "usage unknown for")) == 2
+        # and again the day after, folded into the one standing row (§4.10 rule 2, `usage-unknown:<account>:<label>`)
+        again = [e for e in agent.person_inbox if e.from_ == "system" and "usage unknown for" in e.text]
+        assert len(again) == 1 and again[0].folds == 2
         # under `off` nothing is said
         agent._unknown_noted.clear()
         await person.call("set_settings", usage={"max_age": "off"})
         await agent._enforce_usage_gate(now + timedelta(minutes=10))
-        assert len(_notes(agent, "usage unknown")) == 2
+        assert len(_notes(agent, "usage unknown")) == 1 and again[0] in agent.person_inbox
         with pytest.raises(AgentError, match="usage.max_age"):
             await person.call("set_settings", usage={"max_age": "soon"})
         with pytest.raises(AgentError, match="unknown key"):

@@ -193,6 +193,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _usage_line,  # noqa: F401
     _usage_profiles,  # noqa: F401
     _who_ctx,
+    age_now,  # noqa: F401
     asked_once_words,  # noqa: F401
     bare_id,  # noqa: F401
     build_chip,  # noqa: F401
@@ -205,6 +206,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     editor_file,  # noqa: F401
     editor_file_link,  # noqa: F401
     editor_link,  # noqa: F401
+    folded,  # noqa: F401
     form_person,
     go_now,  # noqa: F401
     host_down_rows,
