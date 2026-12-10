@@ -178,7 +178,7 @@ def tailscale(
         loop, port = _target_port(target) if target else (False, None)
         if loop and port == plain:
             raise Lacking(
-                f"HTTPS 443 serves the plain port {plain} (the interim, §4.5b): run "
+                f"HTTPS 443 serves the plain port {plain}, which refuses what a proxy sends (§4.5b): run "
                 "`tailscale serve --https=443 off` first, then `ao connect tailscale`"
             )
         raise Lacking(
