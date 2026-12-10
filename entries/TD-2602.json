@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2602",
+ "holder": null,
  "branch": "design-td-2602",
  "pr": 5842,
  "entered_at": "2026-12-10T13:25:34Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "f1d3c2a47ceb49040ff472c9688c21c97b13e7de",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "f1d3c2a47ceb49040ff472c9688c21c97b13e7de",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -126,6 +131,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T13:25:34Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at f1d3c2a. Archive-only PR; the builds and design text check out. One non-blocking finding: the Log line and PR body call TD-3125 a 'live read', but it is Kind: build (#5822), and the entry's other part TD-3102 is not named.",
+   "by": "ao-shiftlead-fact-check-td-2602",
+   "to": "merge",
+   "head": "f1d3c2a47ceb49040ff472c9688c21c97b13e7de",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2602",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T13:26:55Z",
+    "ended": "2026-12-10T13:27:12Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T13:27:12Z"
   }
  ],
  "intent": null,
@@ -137,5 +171,10 @@
   "ao-shiftlead-fact-check-td-2602": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f1d3c2a47ceb49040ff472c9688c21c97b13e7de",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
