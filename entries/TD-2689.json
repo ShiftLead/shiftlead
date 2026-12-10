@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2689",
+ "holder": null,
  "branch": "build-td-2689",
  "pr": 5734,
  "entered_at": "2026-12-10T04:04:28Z",
@@ -15,7 +15,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "918d3123d8fba9f9bd2b46111eb3c6d80356d71c",
+   "head": "6e9e31726b4d28700ff5056e64b707bb94ce73a0",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -569,6 +569,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T04:04:28Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 6e9e31726. Ready: every changed place names the reader meant, and the claims hold against the code \u2014 sessionorc opens no org.yml (defs.py only tracks and YAML-parses it) and imports no shiftlead; the named RPCs (set_settings, inbox_hand, entry_add, create) and the forget, reap and fill are sessionorc's; the director's seat_model and login_list are written by the stage pass (shiftlead stage_seats), as \u00a74.9e and agent_tick now say. All 18 changed src and tests files have the same syntax tree as the base once docstrings are blanked, so no behaviour changed. The two \u00a74.5a rows change wording only. History lines are in docs/history/TD-2689.md under each section; the entry is archived. UI check: the Inbox screenshot shows the page drawing normally, matching its line. A multi-line scan of docs/design, src, tests and docs/briefs at the head finds no remaining unqualified claim. Three non-blocking findings: (1) docs/synopses/TD-1573.md line 34 and TD-2103.md line 15 still say, unqualified, that the home or the host agent reads no team definition; they are person-facing snapshots of past designs, so I would leave them or reword in plain words later. (2) tests/test_agent.py line 1672's comment says the agent itself never reads .shiftlead.yml, while \u00a75 Who reads them says sessionorc's own readers read its ledger: key at the home; a stale comment outside this entry's org.yml wording. (3) Cosmetic: a few reflowed design lines lost their list indent (4.9e line 452, 6-policies line 1247, 4.9 lines 119 and 1067); they render as lazy continuations.",
+   "by": "ao-shiftlead-protected-read-td-2689",
+   "to": "merge",
+   "head": "6e9e31726b4d28700ff5056e64b707bb94ce73a0",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2689",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T06:17:14Z",
+    "ended": "2026-12-10T06:22:39Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1086047,
+      "cache_write": 89762,
+      "input": 26,
+      "output": 9714,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5527
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 86,
+      "output": 26546,
+      "cache_read": 3858779,
+      "cache_write": 291738,
+      "turns": 42,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.1276
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T06:22:39Z"
   }
  ],
  "intent": null,
@@ -616,5 +669,9 @@
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "6e9e31726b4d28700ff5056e64b707bb94ce73a0",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
