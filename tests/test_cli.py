@@ -3458,6 +3458,54 @@ def test_a_switched_team_a_file_still_defines_is_read_as_switched(subprocess_age
     assert "no live member" in out and "open PRs: could not look" in out and "reader's queue" in out
 
 
+def test_a_switched_team_drops_a_held_review_line_and_says_a_repo_with_no_reading(
+    subprocess_agent, tmp_path, capsys, monkeypatch
+):
+    """TD-2705 (design §4.7 `ao team balance`, §6 *Balance*, §4.9d *Holds new work*): a switched team has no
+    reader's-queue line, so a `review` key `settings.yml` still holds under its `balance` is neither printed nor
+    written back; and where its repo has no reading here, the command says its numbers cannot be told."""
+    from sessionorc import paths
+
+    monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (paths.home() / "org.yml").write_text(f"projects:\n  ao: {{repos: {{ao: {{kmaster: {tmp_path}}}}}}}\n")
+    held = {"prs": 8, "review": True}
+    settings_mod.save({"cut_over": "2026-11-30", "teams": {"sw": {"repo": "ao", "balance": held}}})
+    reading: dict = {}  # no reading of any repo here
+    real = cli.call_sync
+    monkeypatch.setattr(cli, "call_sync", lambda m, **kw: reading if m == "repos" else real(m, **kw))
+    assert cli.main(["team", "balance", "sw"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("sw: balance prs 8\n") and "review" not in out
+    assert "  its repo ao has no reading here, so its numbers cannot be told\n" in out
+    assert cli.main(["--json", "team", "balance", "sw"]) == 0
+    assert json.loads(capsys.readouterr().out)["balance"] == {"prs": 8}
+    # a line written is written without the held key
+    assert cli.main(["team", "balance", "sw", "--oldest", "2d"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("sw: balance prs 8, oldest 2d\n") and "review" not in out
+    assert settings_mod.load()["teams"]["sw"]["balance"] == {"prs": 8, "oldest": "2d"}
+    # once its repo has a reading, the no-reading line goes
+    reading[str(tmp_path)] = {"name": "ao", "root": str(tmp_path), "prs": {"open": []}}
+    assert cli.main(["team", "balance", "sw"]) == 0
+    assert "no reading here" not in capsys.readouterr().out
+
+
+def test_a_refused_team_says_why_to_each_running_settings_verb(subprocess_agent, tmp_path, capsys, monkeypatch):
+    """TD-2705 (design §4.7, §4.9 *Names are the org's*): a team two repos' files define, not switched, is refused
+    by `ao team until`, `reserve` and `balance` with the org's reason, not as a team the org does not define."""
+    from shiftlead import org as orgmod
+
+    monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)
+    monkeypatch.chdir(tmp_path)
+    why = "team 'twin' is defined twice — in a and in b — so neither starts"
+    monkeypatch.setattr(cli, "_org_here", lambda: orgmod.Org(refused={"twin": why}))
+    for argv in (["team", "until", "twin", "+2h"], ["team", "reserve", "twin", "10"], ["team", "balance", "twin"]):
+        assert cli.main(argv) != 0, argv
+        err = capsys.readouterr().err
+        assert why in err and "no team" not in err, (argv, err)
+
+
 def test_every_command_the_cli_sections_opening_names_parses():
     """TD-2466 (design §4.7): each `ao …` the opening lists as the alias's commands is one the parser takes."""
     root = pathlib.Path(__file__).parents[1]
