@@ -2,18 +2,18 @@
  "id": "TD-1937",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-1937",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-1937",
  "pr": 5801,
- "entered_at": "2026-12-10T09:33:07Z",
+ "entered_at": "2026-12-10T09:48:30Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0cddb4f43482bbc099277b5f45e1799036237282",
+   "head": "a32fb8ff1638ce2a123e1babb988d37751e6a6ac",
    "stage": "review",
    "outcome": "ship"
   },
@@ -187,6 +187,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T09:33:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-td-1937",
+   "to": "protected-read",
+   "head": "a32fb8ff1638ce2a123e1babb988d37751e6a6ac",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-1937",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T09:45:29Z",
+    "ended": "2026-12-10T09:48:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 358519,
+      "cache_write": 56606,
+      "input": 12,
+      "output": 1814,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3163
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 2778,
+      "cache_read": 595484,
+      "cache_write": 62926,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3986
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T09:48:30Z"
   }
  ],
  "intent": null,
