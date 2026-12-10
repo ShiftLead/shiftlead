@@ -614,7 +614,7 @@ HELP: tuple[Help, ...] = (
     Help(
         "on-work",
         "when work appears",
-        "Settings page: Teams",
+        "Team page: When it runs, a team not switched",
         (
             "Says what the home does when this team has wound down and its lanes then gain entries: ask you with a row"
             " in the Inbox, start the team itself, or nothing. While the team runs on, a member that finished and was "
@@ -628,7 +628,7 @@ HELP: tuple[Help, ...] = (
     Help(
         "balance",
         "balance",
-        "Settings page: Teams",
+        "Team page: When it runs, *Holds new work*",
         (
             "Stops this team's unattended members taking a new claim while its repo is over a line you draw: more "
             "open pull requests than a number, the oldest open longer than a time, or the techlead's queue past its "
@@ -641,7 +641,7 @@ HELP: tuple[Help, ...] = (
     Help(
         "schedule",
         "schedule",
-        "Settings page: Teams",
+        "Team page: When it runs, *Starts*",
         (
             "Starts this team again when a usage window resets: pick the profile and the window, such as grind's "
             "week, and at that reset the home starts the members a person last started, with the briefs they last "
@@ -1251,7 +1251,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "card-gone",
         ),
     ),
-    ("settings", "Settings", ("on-work", "balance", "schedule", "file-link", "telegram", "telegram-test")),
+    ("settings", "Settings", ("file-link", "telegram", "telegram-test")),
     ("spend", "Spend", ("usage-chip", "spend-view", "spend-picks", "spend-bar")),
     (
         "tools",
@@ -1277,6 +1277,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "tools-keep-back",
         ),
     ),
+    ("team-page", "Team page", ("schedule", "balance", "on-work")),
 )
 
 

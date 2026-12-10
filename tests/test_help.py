@@ -99,6 +99,22 @@ def test_the_help_page_carries_every_paragraph_once(subprocess_agent):
     assert 'id="org"' in page.text and 'id="focus"' in page.text
     body = page.text.split('class="page helppage"')[1]
     assert "<button" not in body and "data-act" not in body  # nothing on it is a control
+    team = body.split('id="team-page"')[1]
+    settings = body.split('id="settings"')[1].split("</section>")[0]
+    for key in ("schedule", "balance", "on-work"):  # TD-2759: drawn on the team page since TD-2059
+        assert f'id="{key}"' in team.split("</section>")[0] and f'id="{key}"' not in settings, key
+
+
+def test_the_team_pages_when_it_runs_controls_are_placed_there():
+    """TD-2759: *when work appears*, *balance* and *schedule* are drawn on the team page's *When it runs*
+    (row *Team page: When it runs*), so the help list and `help.py` place them there, not on Settings."""
+    from shiftlead.ui.help import BY_KEY, SCREENS
+
+    screens = {sid: keys for sid, _, keys in SCREENS}
+    for key in ("schedule", "balance", "on-work"):
+        assert BY_KEY[key].where.startswith("Team page: When it runs"), key
+        assert key in screens["team-page"] and key not in screens["settings"], key
+    assert "a team not switched" in BY_KEY["on-work"].where
 
 
 def test_no_paragraph_tells_the_person_to_press_an_unbuilt_control():
