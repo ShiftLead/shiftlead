@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5806",
+ "holder": null,
  "branch": "lift/TD-2981/live",
  "pr": 5806,
- "entered_at": "2026-12-10T09:50:04Z",
+ "entered_at": "2026-12-10T09:51:15Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "331b99ac196cf37eb15ee1a956ad400f6489c086",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "331b99ac196cf37eb15ee1a956ad400f6489c086",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "331b99ac196cf37eb15ee1a956ad400f6489c086",
    "at": "2026-12-10T09:50:04Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 331b99ac1. The diff is one ledger file: it drops event (live) from TD-2981's Blocked by, keeps until 2026-12-12, and adds the lift's Log line. Re-ran the check against origin's promote/live as it stands (be4b9eac5, the sha the evidence names): the entry's file there holds the Event (live) section, and TD-2738's heap change (#5450, d424c9948) is an ancestor of it. No held path, design or control is touched.",
+   "by": "ao-shiftlead-protected-read-job-pr-5806",
+   "to": "merge",
+   "head": "331b99ac196cf37eb15ee1a956ad400f6489c086",
+   "at": "2026-12-10T09:51:15Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "331b99ac196cf37eb15ee1a956ad400f6489c086",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
