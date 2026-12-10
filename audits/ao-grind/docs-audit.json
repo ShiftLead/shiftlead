@@ -1,8 +1,13 @@
 {
  "base": "2dcef0e5453a81105dcf10b46d61981c449390c6",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "ended": {
+  "at": "2026-12-10T14:14:52Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "nothing-found",
+  "reason": "Read origin/main for the 20 pull requests from #5810 to #5850: design sections, briefs, glossary, \u00a74.5a rows, archived Resolved lines and tests against the code. Marks and wording match the code for TD-2936, TD-3131, TD-3083, TD-2721, TD-2718, TD-2711, TD-2713, TD-2712, TD-2722, TD-2736, TD-2708, TD-2715 and TD-2757. No findings."
+ },
+ "holder": null,
  "offers": 1,
- "read_from": "69c818a5c086adaa272cbdac544b37ef06d66e86",
+ "read_from": "2dcef0e5453a81105dcf10b46d61981c449390c6",
  "started_at": "2026-12-10T14:12:30Z"
 }
