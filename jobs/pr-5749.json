@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5749",
+ "holder": null,
  "branch": "lift/TD-2532/look-live",
  "pr": 5749,
- "entered_at": "2026-12-10T00:44:11Z",
+ "entered_at": "2026-12-10T00:47:08Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "6e792e684744ee92700981d9c462a20d2c573a14",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "6e792e684744ee92700981d9c462a20d2c573a14",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "6e792e684744ee92700981d9c462a20d2c573a14",
    "at": "2026-12-10T00:44:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 6e792e6. Re-ran the check: promote/live is d56997a and docs/ledger/archive/TD-2533.md there (and at 48ea745, which is on main) holds **Resolved:** 2026-12-05 (PR #5427), so the look-live lift is true; the diff only drops event (look-live) from Blocked by and adds the dated gate-lifted Log line, keeps the event's section, touches no held path and no behaviour. One finding, not blocking: the head conflicts with main (mergeable CONFLICTING) since #5748 lifted primer-live in the same entry; the cure is main's copy with the look-live lift run again on it, so that primer-live is not put back in Blocked by and both gate-lifted lines stand (\u00a74.9c: the home's refused move on a conflict).",
+   "by": "ao-shiftlead-protected-read-job-pr-5749",
+   "to": "merge",
+   "head": "6e792e684744ee92700981d9c462a20d2c573a14",
+   "at": "2026-12-10T00:47:08Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "6e792e684744ee92700981d9c462a20d2c573a14",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
