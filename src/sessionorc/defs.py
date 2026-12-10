@@ -2,8 +2,10 @@
 TD-210, TD-229 slice 5): at the home, `~/.shiftlead` is a git work tree that tracks `org.yml`,
 `profiles.yml`, `logins.yml` (§4.2b, TD-1974) and `settings.yml`, and the org's `flows/`, `roles/` and
 `briefs/` directories (§4.9c, TD-313, TD-2865), and ignores the rest — sessions, runs and mail are state, and
-`hosts.yml` is this machine's own. The home's host agent is the one committer; it reads none of the
-files for meaning, only whether each `.yml` parses as YAML. Nothing here adds a remote or pushes."""
+`hosts.yml` is this machine's own. The home's host agent is the one committer, through this module; this module,
+`sessionorc`'s own code, reads none of the files for meaning, only whether each `.yml` parses as YAML (the
+`shiftlead.home_calls` code the host agent runs does read `org.yml`, §5 *Who reads them*). Nothing here adds a
+remote or pushes."""
 
 from __future__ import annotations
 
