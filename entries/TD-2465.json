@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2465",
+ "holder": null,
  "branch": "build-td-2465",
  "pr": 5150,
  "entered_at": "2026-12-10T03:52:13Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "942c1d114708ee2710aad58b7c8957c52044ddea",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "942c1d114708ee2710aad58b7c8957c52044ddea",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +529,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T03:52:13Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 942c1d11. Both findings of the read at 3cd4b927 are answered and hold when run: a settings commit line tells a login named as a value (teams.<t>.logins, builtins.<s>.logins, teams.<t>.schedule.login) and the set a repo's builtins names by label, by position, and a reserve move after a join tells the account left by the label read before the join (both paths: ao login account and a tools read). Probed agent_settings.settings_message on a removed team, a team added whole, a reordered list, odd shapes and a login word elsewhere: labelled where \u00a74.2b says, bare elsewhere. Every settings commit goes through agent_settings.settings_message; ao tools groups its tree as the page does; design \u00a74.2b and docs/history/TD-2465.md carry the change; sessionorc imports no shiftlead. cadence/precheck is green; in my clone 128 tests of five touched files pass, and the one test_cli failure (test_a_switched_team_no_file_defines_takes_its_running_settings) is the one earlier reads saw on origin/main in a clone. 1 finding, not blocking: the PR touches src/shiftlead/ui/app.py and its body has no UI check heading; the change there is LOGIN_STATES becoming an alias of logins.STATE_WORDS, the same five words, so nothing a page draws changes and I do not hold the merge for it. A line under UI check saying so would meet the rule's letter.",
+   "by": "ao-shiftlead-protected-read-td-2465",
+   "to": "merge",
+   "head": "942c1d114708ee2710aad58b7c8957c52044ddea",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2465",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T04:03:39Z",
+    "ended": "2026-12-10T04:07:07Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1448504,
+      "cache_write": 106562,
+      "input": 30,
+      "output": 12083,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0978
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T04:07:07Z"
   }
  ],
  "intent": null,
@@ -559,6 +605,10 @@
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "942c1d114708ee2710aad58b7c8957c52044ddea",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
