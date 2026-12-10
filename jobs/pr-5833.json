@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5833",
+ "holder": null,
  "branch": "lift/TD-3126/live",
  "pr": 5833,
- "entered_at": "2026-12-10T12:24:04Z",
+ "entered_at": "2026-12-10T12:44:32Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "77e00d38ebddeeff750746449e3a8eb2a1c29f0f",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "77e00d38ebddeeff750746449e3a8eb2a1c29f0f",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "77e00d38ebddeeff750746449e3a8eb2a1c29f0f",
    "at": "2026-12-10T12:24:04Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read 77e00d38: one file, docs/ledger/TD-3126.md, drops Blocked by: event (live) and adds the gate-lifted Log line; nothing else changes. Re-ran the check from the Log line's evidence: origin's tag promote/live is 02bb3538, an ancestor of main that holds #5822 (35805d1af) and the entry's Event (live) line. No findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-5833",
+   "to": "merge",
+   "head": "77e00d38ebddeeff750746449e3a8eb2a1c29f0f",
+   "at": "2026-12-10T12:44:32Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "77e00d38ebddeeff750746449e3a8eb2a1c29f0f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
