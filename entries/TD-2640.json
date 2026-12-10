@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2640",
+ "holder": null,
  "branch": "build-td-2640",
  "pr": 5797,
  "entered_at": "2026-12-10T08:50:59Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "d03f0ea3b65414e0d471f1a6347d40253da483bb",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d03f0ea3b65414e0d471f1a6347d40253da483bb",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T08:50:59Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at d03f0ea3b. The fold does what \u00a74.10 rule 2 and the entry's Done when say: _file_person_system archives every system FYI of the key (why: fold) before the save, files the new note under a new id with folds and first_at carried, and files it unfolded when the archive append fails; every _system_note(PERSON, \u2026) names its key as rule 2 lists (promote's pairs, the spend account key, the set-aside note added to the list); the designed-not-built marks naming TD-2640 are gone from \u00a74.10, \u00a74.5, \u00a74.5a, \u00a74.9c and the glossary; history is in docs/history/TD-2640.md; the screenshot shows '\u00b7 3 times since 2h 5m' after the age on the folded row and only the age on the other, as the UI check says; precheck is green on this head. Two minor findings, neither blocking: (1) ao inbox and ao inbox --old now print '\u00b7 n times since <age>' on the head line, which only the history and the entry say \u2014 the design (\u00a74.5a's row, \u00a74.7) names the row alone; (2) the TypeError guard and the AST test cover a literal PERSON first argument only: a _system_note whose addressee is a variable (e.from_, a lead, a passer) that is 'person' at run time would now raise where it used to file a note \u2014 I found no path where that happens, but nothing tests it.",
+   "by": "ao-shiftlead-protected-read-td-2640",
+   "to": "merge",
+   "head": "d03f0ea3b65414e0d471f1a6347d40253da483bb",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T08:51:46Z",
+    "ended": "2026-12-10T08:54:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1118908,
+      "cache_write": 154119,
+      "input": 20,
+      "output": 7112,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7179
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T08:54:26Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2640": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d03f0ea3b65414e0d471f1a6347d40253da483bb",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
