@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-2716",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-10T12:53:27Z",
@@ -16,11 +16,52 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "not-needed",
+   "reason": "Already done on main by other entries: (1) \u00a74.7's ao prefs passage (4.7-cli.md ~L1752) already says the read is built (TD-662) and the rest is designed, not built (TD-663), and that ao prefs prints the layers, the levels and director.groom with no last groom pass or standing proposal (TD-2610, #5365). (2) TD-2658 is archived as Superseded (2026-12-04): level and repos.<repo>.director are built by TD-662, and its groom mark went to TD-2644, which was resolved by #5241. (3) TD-2610 is resolved and archived, so it needs no note. No open entry asks for a built thing to be marked unbuilt (I grepped the open ledger for director.level, ao prefs and repos.<repo>.director). Nothing is left to change, so the entry can be archived.",
+   "by": "ao-shiftlead-build-td-2716",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-2716",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T12:53:26Z",
+    "ended": "2026-12-10T12:54:01Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T12:54:01Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Build ended as not needed, what next?",
+  "context": "Already done on main by other entries: (1) \u00a74.7's ao prefs passage (4.7-cli.md ~L1752) already says the read is built (TD-662) and the rest is designed, not built (TD-663), and that ao prefs prints the layers, the levels and director.groom with no last groom pass or standing proposal (TD-2610, #5365). (2) TD-2658 is archived as Superseded (2026-12-04): level and repos.<repo>.director are built by TD-662, and its groom mark went to TD-2644, which was resolved by #5241. (3) TD-2610 is resolved and archived, so it needs no note. No open entry asks for a built thing to be marked unbuilt (I grepped the open ledger for director.level, ao prefs and repos.<repo>.director). Nothing is left to change, so the entry can be archived.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Build it anyway \u2014 a session builds it in this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-10T12:54:01Z",
+  "nonce": "cb802afa2463",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2716": {}
  },
- "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+ "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
+ "check_waits": null
 }
