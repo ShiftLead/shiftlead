@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2936",
+ "holder": null,
  "branch": "build-td-2936",
  "pr": 5810,
  "entered_at": "2026-12-10T10:47:33Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "40fce1a815efe999ff6584bcccc4fdb453c8cbcd",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "40fce1a815efe999ff6584bcccc4fdb453c8cbcd",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T10:47:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #5810 at 40fce1a815ef: ready. The held paths (src/sessionorc/**) do what TD-2936 and design \u00a74.9d \"A team whose repo is unserved is not started\" say; sessionorc imports nothing of shiftlead; \u00a74.5a's two Team page rows, the card held row, \u00a74.10 and \u00a74.9b drop their \"designed, not built\" markers. Checked against the code: Start and the schedule's start refuse in the first shape's words through one helper (seams.unserved_refusal), a repo with no reading or no serve passes, Wind down is never refused; the stage pass hands the lack over, so no team reads started, no audit starts and a merging record's gate is not run (stage_pass.step returns before stage_merge.run, nothing counted); the seats are held by the home's reading found by the repo's name (a node seat too), the fill is gated by that hold, the mark keeps its instant and clears once served; read_when (home and node), the card's line, hover and composer sentence, and unanswered.words give the unserved words. The nine touched test files pass at the head (250 passed), and the three screenshots match their UI check lines. Three findings, none blocking: 1. No docs/history/TD-2936.md: the PR edits \u00a74.5a, \u00a74.10 and \u00a74.9b (the markers become \"built by TD-2936\") with no dated line under those sections, which AGENTS.md asks for and other builds write (docs/history/TD-3001.md, \"built \u2014 ... no longer say designed, not built\"). 2. The team page's disabled Start and its head line have no rendered test: tests/test_unserved_team_ui.py::test_the_team_show_read_carries_the_lack_and_the_page_draws_start_disabled asserts only switched_team()[\"unserved\"], so team.html's \"elif sw.unserved\" branch and #teamunserved are shown by the screenshots alone, where Done when says a test shows each. 3. agent_stage._room_taken still reads a team as started from its mark alone, while _stage_pass (line 416) and stage_tick now read an unserved repo's teams as not started: an audit start held for room when the repo turns unserved is neither settled by the pass (_audits returns before visiting) nor dropped as a stopped team's, so its \"waits for room\" ref stands until it lapses. Read from the code, not reproduced.",
+   "by": "ao-shiftlead-protected-read-td-2936",
+   "to": "merge",
+   "head": "40fce1a815efe999ff6584bcccc4fdb453c8cbcd",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2936",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T10:47:40Z",
+    "ended": "2026-12-10T10:53:39Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 5078923,
+      "cache_write": 181996,
+      "input": 68,
+      "output": 26184,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.2195
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T10:53:39Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2936": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "40fce1a815efe999ff6584bcccc4fdb453c8cbcd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
