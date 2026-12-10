@@ -174,6 +174,7 @@ class _Agent(SettingsMixin):
     def __init__(self):
         self._bg = set()
         self.pushed = 0
+        self._repos = {}  # the home's repo facts, by checkout: none read (§5 *The seams*)
 
     def _graph(self):
         return {}
@@ -953,3 +954,35 @@ def test_rpc_takes_a_typed_login_for_a_team_on_a_node(home):
     settings_mod.save(doc)
     _call(home, logins=["claude-code:on-node"])
     assert settings_mod.load()["teams"]["a"]["logins"] == ["claude-code:on-node"] and home.reads == 0
+
+
+UNSERVED_READING = {
+    "name": "shiftlead",
+    "seams": {"serve": {"ok": False, "lacks": [{"key": "gate", "words": "unserved: no gate (no x.py) — adopt it"}]}},
+}
+
+
+@pytest.mark.parametrize("reading", [None, {"name": "shiftlead"}, {"name": "shiftlead", "seams": {}}])
+def test_team_mark_starts_a_team_whose_repo_has_no_serve_read(agent, monkeypatch, reading):
+    """A repo is never unserved on a guess (§4.9d, TD-2936): no reading, or none of `serve`, passes."""
+    a = _agent_on(monkeypatch, SimpleNamespace())
+    a._repos = {"/x/shiftlead": reading} if reading is not None else {}
+    assert asyncio.run(a.rpc_team_mark(team="a", started=True))["change"] == "a started"
+
+
+def test_team_mark_refuses_a_start_while_the_repo_reads_unserved_and_never_a_wind_down(agent, monkeypatch):
+    """§4.9d *A team whose repo is unserved is not started* (TD-2936): the refusal is the first shape's words."""
+    a = _agent_on(monkeypatch, SimpleNamespace())
+    a._repos = {"/x/shiftlead": UNSERVED_READING}
+
+    async def go():
+        with pytest.raises(RpcError) as e:
+            await a.rpc_team_mark(team="a", started=True)
+        assert str(e.value) == "a: shiftlead is unserved: no gate (no x.py) — adopt it (design §5 The seams)"
+        assert "a" not in a._host_rec.get("teams", {})
+        a._host_rec = {"teams": {"a": {"started": {"since": "t", "by": "person"}}}}
+        assert (await a.rpc_team_mark(team="a", started=False))["change"] == "a wound down"
+        a._repos["/x/shiftlead"] = {"name": "shiftlead", "seams": {"serve": {"ok": True, "lacks": []}}}
+        assert (await a.rpc_team_mark(team="a", started=True))["change"] == "a started"
+
+    asyncio.run(go())

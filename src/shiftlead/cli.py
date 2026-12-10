@@ -1696,8 +1696,7 @@ def _team_show_prose(got: dict[str, Any]) -> None:
         held = _shown_as(str(got.get("builtins")), got.get("builtins_label"))  # its set by its label (§4.2b)
         print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {held}")
     # a repo the home reads as unserved, beside *cannot run* (§4.9d *A team whose repo is unserved*, TD-2936)
-    lack = "; ".join(str(x) for x in got.get("unserved") or ())
-    unserved = f"{got.get('repo')} is {lack} — the team cannot be started until it is cured" if lack else None
+    unserved = "; ".join(str(x) for x in got.get("unserved") or ())
     for line in (got.get("cannot_run"), unserved, got.get("no_precheck"), got.get("note"), got.get("unread")):
         if line:
             print(line)

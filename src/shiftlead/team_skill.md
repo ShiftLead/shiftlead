@@ -53,11 +53,12 @@ One line per registered repo: whether it is served — agent-cadence's tree, its
 each lack named with its cure — and the warnings (a missing board, no worktree setup, agent-cadence's
 per-clone setup not run). **Before the switch-over** an unserved repo gets no team:
 `ao team start` refuses it, and a flow with a `merge` destination is not usable in a repo the gate
-does not serve. **On a switched home nothing refuses it**: **+ New team** asks only for a registered
-checkout and a known flow, and **Start** reads no repo facts, so a team on an unserved repo is made
-and marked started, and its stages then meet the missing gate and ledger one by one. Run `ao doctor
-repos` before **+ New team**, and leave the team unmade until the repo is served (whether a switched
-home should refuse it is TD-2671). Its ledger and gate come from agent-cadence's adoption, which is the person's to run, not yours (design §5 *The seams*).
+does not serve. **On a switched home it is made but not started**: **+ New team** makes the team and
+warns that the repo is unserved, naming the lack; **Start** (the page's, `ao team start`) and the
+schedule's start at a reset are refused for it, naming the lack; and a team started before the repo
+turned unserved starts no work and merges nothing while the repo reads so — its seats are filled only
+to answer a session still finishing (design §4.9d *A team whose repo is unserved is not started*). Run
+`ao doctor repos` before **+ New team**, so the repo is served before the person's Start. Its ledger and gate come from agent-cadence's adoption, which is the person's to run, not yours (design §5 *The seams*).
 A repo the doctor does not list is not registered on this host; that is the person's to fix, not yours.
 
 **What the repo needs before a team can take anything.** A team takes an entry by its header lines,
@@ -676,8 +677,8 @@ they are about behaving inside a session; these are about setting one up.
    supplement in its `.shiftlead.yml` (A6) — each by the repo's pull request, each merged before the
    Start, since nothing refuses a Start before then (A3), and each pulled into the team's registered
    checkout, since a stage reads that checkout's files on disk, not the merge (A6). Before **+ New team**
-   check that the repo is served (step 0b): a switched home makes and starts a team on an unserved
-   repo. Then tell the person, in one list, what is left for them to press (A1–A5, A7), and end your
+   check that the repo is served (step 0b): a switched home makes a team on an unserved repo but
+   refuses its Start until the repo is served. Then tell the person, in one list, what is left for them to press (A1–A5, A7), and end your
    turn. Once they say it is started, read `ao team show <team>`.
 4. **Before the switch-over: write the definition, then check it, then start it.** `ao org check
    --root <worktree>` before the PR, `ao team list` after the merge (*Check a definition on its branch*,
