@@ -5,18 +5,18 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-board-f59cda0",
+ "holder": null,
  "branch": "job-board-f59cda0d-archive",
  "pr": 5770,
- "entered_at": "2026-12-10T04:06:57Z",
+ "entered_at": "2026-12-10T06:14:16Z",
  "counts": {
   "build:work-pushed": 2,
   "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
  "moves": 5,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
@@ -27,7 +27,7 @@
   "protected-read": {
    "head": "d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -75,7 +75,21 @@
    "to": "protected-read",
    "head": "d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41",
    "at": "2026-12-10T04:06:57Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at head d5e748d9: three helper-written renames only (TD-2592 to archive, board 8b4205bb and f59cda0d closed); no held path, src or design file touched; precheck green on this head. Checked: #5121 merged, TD-2541/2594/2595/2596/2597 archived, TD-2605 open, no open entry names TD-2592 in Blocked by or Part of, no TD-3101 file left, main has not moved the three files. The earlier date nit is no defect: ledger.py stamps the UTC day (commit 20:10 MST = 12-10 UTC), the board helper the local day.",
+   "by": "ao-shiftlead-protected-read-job-board-f59cda0",
+   "to": "merge",
+   "head": "d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41",
+   "at": "2026-12-10T06:14:16Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "d5e748d9ca0a0d7b8ed4922e4a2f54d9906a9a41",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
