@@ -79,7 +79,7 @@ class DirectorMixin:
 
     # -- ao pr show -------------------------------------------------------------------------------------------------
 
-    async def rpc_pr_show(self, pr: str, caller: Any = None) -> dict[str, Any]:
+    async def rpc_pr_show(self, pr: str) -> dict[str, Any]:
         """`ao pr show <repo>#<n>` (design §4.7, §4.9b *Acting by delegation*, TD-1936): a plain read for any session,
         under no grant, of the PR from the forge now (`gh -R`, no checkout needed) — its state, title, body, head (the
         full sha), files and diff (cut at 200 KB, `truncated`) — with its open row's `waits_merge`, `evidence`,

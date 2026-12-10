@@ -3932,6 +3932,14 @@ def cmd_pr(args: argparse.Namespace) -> int:
     a PR is held when the record has a `review` and one of its files is under `held:`."""
     from shiftlead import review as reviewmod
 
+    if args.action == "show":
+        return _pr_show(args)
+    if args.action == "merge":
+        return _pr_merge(args)
+    try:
+        args.n = int(str(args.n).lstrip("#"))
+    except ValueError:
+        return fail(args, f"ao pr {args.action} takes the pull request's number, not {args.n!r}", 2)
     if args.action == "wait":
         return _pr_wait(args)
     if teamstore.first_shape_off():  # §4.9e: no reader chain runs after the marker
@@ -3997,6 +4005,47 @@ def cmd_pr(args: argparse.Namespace) -> int:
             print(out["repo_hold"])
 
     return emit(args, out, prose)
+
+
+def _pr_show(args: argparse.Namespace) -> int:
+    """`ao pr show <repo>#<n> [--json]` (design §4.7, TD-1936): a plain read of one PR from the forge — its state,
+    title, body, head, files and diff (cut at 200 KB) — with its open row's ready fields from the home's reading."""
+    try:
+        got = call_sync("pr_show", pr=str(args.n))
+    except AgentError as e:
+        return fail(args, str(e), 1)
+
+    def show() -> None:
+        print(f"{got['repo']}#{got['pr']} {got['state']} · {got['title']}")
+        print(f"head {got['head']} · base {got.get('base') or '?'}" + (" · a fork's" if got.get("fork") else ""))
+        if got.get("ready") is not None or got.get("waits_merge") is not None:
+            print(
+                f"waits on your merge: {got.get('waits_merge')} · evidence {got.get('evidence') or 'none'} · "
+                f"reader's pass {got.get('reader_pass')} · ready {got.get('ready')} (read at {got.get('read_head')})"
+            )
+        print(f"{len(got['files'])} file(s):")
+        for f in got["files"]:
+            print(f"  {f}")
+        if got.get("body"):
+            print("\n" + str(got["body"]).rstrip())
+        print("\n" + str(got.get("diff") or "").rstrip())
+        if got.get("truncated"):
+            print("\n(the diff is cut at 200 KB: truncated)")
+
+    return emit(args, got, show)
+
+
+def _pr_merge(args: argparse.Namespace) -> int:
+    """`ao pr merge <repo>#<n> --head <sha> --for person --why "<line>"` (design §4.7, §4.9b *Acting by delegation*,
+    TD-1936): the director seat's merge in the person's merge line, which the host agent runs and records; a refusal
+    names why."""
+    try:
+        got = call_sync(
+            "pr_merge", pr=str(args.n), head=str(args.head or ""), why=str(args.why or ""), for_=str(args.for_ or "")
+        )
+    except AgentError as e:
+        return fail(args, str(e), 1)
+    return emit(args, got, lambda: print(f"merged {got['pr']} at {str(got['head'])[:12]} · act record {got['act']}"))
 
 
 def _pr_wait_root(args: argparse.Namespace) -> str | None:
@@ -7961,14 +8010,21 @@ def build_parser() -> argparse.ArgumentParser:
     p = add(
         "pr",
         help="held: whether a PR waits for this session's reader (design §4.9b *The reader*); "
-        "wait: block until its checks leave pending (§4.7)",
+        "wait: block until its checks leave pending (§4.7); show: one PR from the forge with its ready fields; "
+        "merge: the director's merge in your merge line (§4.9b *Acting by delegation*)",
     )
-    p.add_argument("action", choices=["held", "wait"])
-    p.add_argument("n", type=int, metavar="N", help="the pull request's number")
+    p.add_argument("action", choices=["held", "wait", "show", "merge"])
+    p.add_argument("n", metavar="N", help="the pull request's number; show and merge: <repo>#<n>")
     p.add_argument("--id", help="another session's record (default: this session's own)")
     p.add_argument("--timeout", type=float, default=1800.0, help="wait: seconds before it gives up, exit 4 (1800)")
     p.add_argument("--fresh", action="store_true", help="wait: have the home re-read the PRs, and count only that read")
-    p.add_argument("--head", metavar="SHA", help="wait: count only a reading of this commit (after a push: HEAD's)")
+    p.add_argument(
+        "--head",
+        metavar="SHA",
+        help="wait: count only a reading of this commit (after a push: HEAD's); merge: the full sha you judged",
+    )
+    p.add_argument("--for", dest="for_", metavar="WHOM", help="merge: person, for whom the director acts")
+    p.add_argument("--why", help="merge: the class and why it is in the merge line, written on the act record")
     p.set_defaults(fn=cmd_pr)
 
     p = add("migrate", help="once, with no session running: move ~/.agentorc and the old units to shiftlead's names")
