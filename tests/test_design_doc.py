@@ -440,3 +440,16 @@ def test_td_2783_glossary_and_ui_name_settings_writers_as_section_5_does():
     ui = re.sub(r"\s+", " ", section("4.5"))
     assert "(§5), written only through `set_settings`" not in ui
     assert "which this page writes only through `set_settings` (§5 lists the file's other writers)" in ui
+
+
+def test_td_2810_glossary_early_names_what_restart_reading_reads_not_early():
+    # TD-2810: `_restart_reading` reads a pushed commit and a context reading over its bound as not early, and a
+    # repeat of a reported `done` as early even after a push; the glossary's *early* says the same.
+    src = (DIR.parent.parent / "src" / "sessionorc" / "agent_common.py").read_text(encoding="utf-8")
+    assert "not early: pushed " in src and '"not early: context over its bound"' in src
+    glossary = (DIR.parent / "glossary.md").read_text(encoding="utf-8")
+    entry = re.sub(r"\s+", " ", glossary[glossary.index("- **early** —") :].split("\n- **", 1)[0])
+    assert "TD-249 lands" not in entry
+    assert "*A pushed commit is new work*" in entry and "*not early: pushed <sha> this run*" in entry
+    assert "*three runs running*" in entry and "reported `done` stays early" in entry
+    assert "*A run past its context bound is not early*" in entry and "*not early: context over its bound*" in entry
