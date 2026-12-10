@@ -3133,10 +3133,15 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   It waits on *pending*, leaves a `not_run` PR alone with no verdict (§4.4 *CI that never started
   is the person's*: it waits for the person, with no timeout), and leaves red, conflicting and draft
   PRs to the team (§4.4). A green sync
-  PR it declines is written as verdict *refused* at its head, and nothing is posted, so the team's
-  order follows at once (§4.4). A branch name alone vouches for nothing. It declines two kinds:
+  PR it declines is written as verdict *refused* at its head, and nothing is posted, so what follows the
+  verdict, below, comes at once (§4.4). A branch name alone vouches for nothing. It declines two kinds:
   - a forked PR: *forked*;
   - another login's: *author <login> is not the home's*;
+
+  the two words of one test, `reports.outside` with no hand-over (§4.4 *Another login's PR is no work order
+  either*, TD-3149), which the PR reading stamps as `outside`. Neither is the team's after it: a sync outside the
+  org's asks for no job (§4.9c), and is the person's on the *Inbox row: red PR* (§4.5a), its reason the decline's.
+  A person's hand-over of another login's sync PR makes it the seat's job, never the pass's to merge.
 
   **A bump of a pin** (TD-1015; ADR 2026-10-25 *Decision* 5, which replaces TD-681's steps 1 and 2, and
   dev-cadence's private plan *2026-10-25-pinned-not-synced*, *Decision* 7). Every served repo pins agent-cadence in `docs/cadence.toml`'s
