@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-shiftlead-job-pr-5759",
+ "holder": null,
  "branch": "sweep/2026-12-09",
  "pr": 5759,
  "entered_at": "2026-12-10T07:43:38Z",
@@ -43,7 +43,17 @@
    "to": "build",
    "head": "70a9f0219848557b3fcb9039e0e16dfb49c67ef1",
    "at": "2026-12-10T07:43:38Z"
+  },
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "main already archives item 2e09cc50 (closed 2026-12-09, lifted); sweep PR stale and conflicting",
+   "by": "ao-shiftlead-job-pr-5759",
+   "to": "closed",
+   "head": "70a9f0219848557b3fcb9039e0e16dfb49c67ef1",
+   "at": "2026-12-10T07:55:47Z"
   }
  ],
- "closed_at": null
+ "closed_at": "2026-12-10T07:55:47Z",
+ "closed_holder": "ao-shiftlead-job-pr-5759"
 }
