@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-1937",
+ "holder": null,
  "branch": "build-td-1937",
  "pr": 5801,
  "entered_at": "2026-12-10T09:48:30Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "0cddb4f43482bbc099277b5f45e1799036237282",
+   "head": "a32fb8ff1638ce2a123e1babb988d37751e6a6ac",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -240,6 +240,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T09:48:30Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at head a32fb8ff1638ce2a123e1babb988d37751e6a6ac (precheck green). The three findings of my read at 0cddb4f are fixed: a work-on watch cause carries no filing (agent_tick._watch_cause; the test asserts it on the off case alone); only the no_seat refusal makes the board's act line, any other refuses the filing and leaves the ask unfiled (tested); --approved refuses --type and --priority. entry_approved checks the caller, the ask, the gap key, the person's latest pick and filed, files the ask's first two paragraphs handed with entry.approved, and marks filed on every copy; the design's marks in 4.9b, 4.7 and 5 are off, the history is under its sections, no page changes, sessionorc imports no shiftlead. Four findings, none blocking. 1. The PR body still says the tick 'names filings on a work-on watch cause too': the code at this head does not, and the test asserts None; the body wants that clause removed. 2. docs/glossary.md line 86 still reads 'its other parts TD-1936 to TD-1938 designed, not built', which counts TD-1937; the entry's log names the glossary among the marks this PR takes off. 3. director_work.person_reply reads the person's reply from the director's inbox, where a read reply is pruned 12 hours after it is read (agent_inbox._keep): a File it the director read and did not file in that window (a refused filing, a fill cut short, a usage cap) then reads 'unanswered' for good, and the thirty-day 'already asked' refusal stops a new ask. Worth a follow-up entry: keep the reply while its gap ask is unfiled, or read the answer from the ask. 4. _file_approved sends the handed entry and then marks the ask filed; a host agent stopped between the two leaves the ask unfiled with its entry already handed, so the next --approved files it twice. A check for a handed ask whose entry.approved is the ask's id would close it.",
+   "by": "ao-shiftlead-protected-read-td-1937",
+   "to": "merge",
+   "head": "a32fb8ff1638ce2a123e1babb988d37751e6a6ac",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-1937",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.341 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-10T09:49:27Z",
+    "ended": "2026-12-10T09:52:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1706154,
+      "cache_write": 108799,
+      "input": 34,
+      "output": 8713,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0385
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 42,
+      "output": 16548,
+      "cache_read": 2223356,
+      "cache_write": 120233,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7883
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-10T09:52:12Z"
   }
  ],
  "intent": null,
@@ -286,5 +339,10 @@
   }
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a32fb8ff1638ce2a123e1babb988d37751e6a6ac",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
