@@ -2,21 +2,22 @@
  "id": "TD-2621",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-2621",
  "pr": 5215,
- "entered_at": "2026-12-10T03:42:12Z",
+ "entered_at": "2026-12-10T03:53:10Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
   "second-read:ship": 2,
-  "fact-check:changes-wanted": 1
+  "fact-check:changes-wanted": 1,
+  "fact-check:refused": 1
  },
- "moves": 9,
- "offers": 1,
- "waits": "merging",
+ "moves": 10,
+ "offers": 0,
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -744,6 +745,15 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T03:52:00Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "refused",
+   "reason": "the merge gate failed on pushed",
+   "by": "home",
+   "to": "design",
+   "head": "b7239b2b5e663ddbd89a5e9c0b0b0a3f5f2b8259",
+   "at": "2026-12-10T03:53:10Z"
   }
  ],
  "intent": null,
@@ -826,10 +836,6 @@
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
- "merging": {
-  "head": "b7239b2b5e663ddbd89a5e9c0b0b0a3f5f2b8259",
-  "stage": "fact-check",
-  "outcome": "ship"
- },
+ "merging": null,
  "gate_after_merge": false
 }
