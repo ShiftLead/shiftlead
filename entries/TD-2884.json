@@ -3,10 +3,10 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
- "branch": "td-2884-live-check-3",
- "pr": 5798,
- "entered_at": "2026-12-10T08:33:22Z",
+ "holder": "ao-shiftlead-build-td-2884",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-10T10:37:38Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
@@ -16,110 +16,34 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "TD-2884's profile source #5785 (TD-3102) is merged but not live (live 95303a5); the check waits on event (live-td3102) and TD-3121, which reads the loop account live. PR #5798, precheck green, fact-check SHIP.",
-   "by": "ao-shiftlead-build-td-2884",
-   "to": "merge",
-   "head": "67b61b381f35c0795de4dc756045f36155c16b98",
-   "run": {
-    "session": "ao-shiftlead-build-td-2884",
-    "team": "ao-grind",
-    "flow": "design-wise",
-    "model": "claude-opus-5-5",
-    "tool": "claude-code",
-    "tool_version": "2.1.341 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-10T08:33:21Z",
-    "ended": "2026-12-10T08:42:03Z",
-    "models": {
-     "claude-opus-5-5": {
-      "cache_read": 1020686,
-      "cache_write": 60703,
-      "input": 32,
-      "output": 5962,
-      "turns": 15,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.8091
-      }
-     },
-     "claude-sonnet-5-5": {
-      "cache_read": 185794,
-      "cache_write": 50382,
-      "input": 10,
-      "output": 2051,
-      "turns": 5,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.2592
-      }
-     }
-    },
-    "spent_before": {
-     "claude-opus-5-5": {
-      "input": 92,
-      "output": 14533,
-      "cache_read": 3283519,
-      "cache_write": 78344,
-      "turns": 42,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.5745
-      }
-     },
-     "claude-sonnet-5-5": {
-      "input": 14,
-      "output": 3896,
-      "cache_read": 224756,
-      "cache_write": 50634,
-      "turns": 6,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.2865
-      }
-     }
-    },
-    "asks": 0,
-    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
-   },
-   "at": "2026-12-10T08:42:03Z"
-  }
- ],
+ "history": [],
  "intent": null,
- "closed_at": "2026-12-10T08:43:34Z",
+ "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2884": {
    "claude-opus-5-5": {
-    "input": 92,
-    "output": 14533,
-    "cache_read": 3283519,
-    "cache_write": 78344,
-    "turns": 42,
+    "input": 130,
+    "output": 21247,
+    "cache_read": 4464077,
+    "cache_write": 139928,
+    "turns": 59,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 1.5745
+     "\u2248$": 2.4377
     }
    },
    "claude-sonnet-5-5": {
-    "input": 14,
-    "output": 3896,
-    "cache_read": 224756,
-    "cache_write": 50634,
-    "turns": 6,
+    "input": 24,
+    "output": 5947,
+    "cache_read": 410550,
+    "cache_write": 101016,
+    "turns": 11,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 0.2865
+     "\u2248$": 0.5457
     }
    }
   }
  },
- "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": 5798,
- "merging": null,
- "clearing": null,
- "carried": null
+ "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
 }
