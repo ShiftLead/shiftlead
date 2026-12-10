@@ -231,6 +231,48 @@ async def test_the_director_is_due_at_once_on_a_ready_pr_in_the_merge_line_only(
         await person.call("kill", id=d)
 
 
+async def test_a_ready_fill_never_silences_the_directors_plain_watch(agent, tmp_path):
+    """Review of #5804, finding 1: a ready fill's entry matches only a ready cause, so the plain watch cause standing
+    beside it still fills; and a ready fill is made once per set of PRs."""
+    await park_ticks(agent)
+    root = _repo(tmp_path)
+    async with LocalClient() as person:
+        _delegate()
+        d = await _director(agent, person, tmp_path)
+        await _author(agent, person, tmp_path)
+        rec = agent.sessions[d]
+        agent._repos = _reading(root, [_row(5)])
+        await agent._ready_pass()
+        records = list(agent._graph().values())
+        now = datetime.now(UTC)
+
+        def fill(due):
+            rec.seat_filled = [*rec.seat_filled, {**{k: v for k, v in due.items() if k != "at"}, "at": now_iso()}]
+            rec.seat_due = None
+
+        due = agent._seat_due(rec, now, records)
+        assert (due["by"], due["ready"]) == ("watch", ["shiftlead#5"])
+        fill(due)
+        due = agent._seat_due(rec, now, records)
+        assert due is not None and due["by"] == "watch" and "ready" not in due, "the plain watch still fills"
+        fill(due)
+        rec.watch_seen = {"at": now_iso(), "digest": due["seen"], "was": None}
+        assert agent._seat_due(rec, now, records) is None, "once per set of PRs: #5 still stands, ready"
+        assert [e.get("ready") for e in rec.seat_filled] == [["shiftlead#5"]], "the ready fill kept, #5 standing"
+        # a second ready PR is a new set: a fill again
+        agent._repos = _reading(root, [_row(5), _row(8)])
+        await agent._ready_pass()
+        due = agent._seat_due(rec, now, records)
+        assert due is not None and due["ready"] == ["shiftlead#5", "shiftlead#8"]
+        # once no PR is ready, the ready entry goes
+        rec.seat_due = None
+        agent._repos = _reading(root, [_row(5, evidence="BLOCK")])
+        await agent._ready_pass()
+        agent._seat_due(rec, now, records)
+        assert not [e for e in rec.seat_filled if "ready" in e]
+        await person.call("kill", id=d)
+
+
 def test_the_reading_carries_files_and_evidence_read_from_the_forge(monkeypatch, tmp_path):
     monkeypatch.setattr(director_merge, "pr_files", lambda n, **kw: ["docs/notes/a.md"])
     monkeypatch.setattr(director_merge, "comment_bodies", lambda n, **kw: ["cadence-review: SHIP · x"])
@@ -350,6 +392,16 @@ async def test_each_merge_refusal(agent, tmp_path, monkeypatch):
         agent._repos = _reading(root, [_row(5)])
         with pytest.raises(RpcError, match="not the director"):
             await merge(caller=other)
+        # no agent-cadence pin in the repo's checkout
+        monkeypatch.setattr(cadence, "pinned", lambda root: False)
+        with pytest.raises(RpcError, match="no agent-cadence pin: shiftlead"):
+            await merge()
+        monkeypatch.setattr(cadence, "pinned", lambda root: True)
+        # the director's own PR: its record wrote the branch
+        agent.sessions[a].git, agent.sessions[d].git = {"branch": "elsewhere"}, {"branch": "docs-notes"}
+        with pytest.raises(RpcError, match="the director's own PR"):
+            await merge()
+        agent.sessions[a].git, agent.sessions[d].git = {"branch": "docs-notes"}, None
         live["pr"] = _live(head=MOVED)
         with pytest.raises(RpcError, match=f"head moved: {MOVED}"):
             await merge()
@@ -473,10 +525,26 @@ async def test_the_digest_is_written_once_a_day_and_dismiss_all_closes_it_with_i
         await person.call("kill", id=d)
 
 
-def test_the_act_record_closes_after_seven_days():
+async def test_the_act_record_closes_after_seven_days(agent, tmp_path):
+    """Review of #5804, finding 3: `_director_notes` closes an act record seven days after it was written, and
+    leaves a younger one open."""
     from sessionorc import director_work
 
-    assert director_work.ACT_DAYS == 7
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        rec = agent.sessions[d]
+        old = agent._act_record(rec, "shiftlead#5", "a typo", "notes")
+        young = agent._act_record(rec, "shiftlead#6", "a link", "notes")
+        now = datetime.now(UTC)
+        by = {e.id: e for e in agent.person_inbox}
+        by[old].at = (now - timedelta(days=director_work.ACT_DAYS, minutes=1)).isoformat()
+        by[young].at = (now - timedelta(days=director_work.ACT_DAYS - 1)).isoformat()
+        await agent._director_notes(now)
+        left = {e.id: e for e in agent.person_inbox if not e.closed_reason}
+        assert old not in left, "seven days old: closed"
+        assert young in left, "six days old: open"
+        await person.call("kill", id=d)
 
 
 def test_ao_pr_parses_show_and_merge():

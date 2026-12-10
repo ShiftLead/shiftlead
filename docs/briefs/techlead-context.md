@@ -169,7 +169,10 @@ review stage reads every PR that comes to it, held or not, except one with `only
 which reads only a PR touching the repo's **protected files** (*A review that runs only sometimes*); in a
 flow with no review stage, the builder's own independent review is the only read. The protected files are listed in `.shiftlead.yml`'s top-level `held:`
 (*What is the repo's: `held:`*), which by itself makes no PR wait. None of this reading is your seat's;
-your brief's *A held PR* is the first shape's, and goes with it (TD-2056). **A change to a page is verified by its builder** on a scratch home (`scripts/look_home.py`, design §4.9b): what a browser cannot settle reaches you as an `ask` naming screenshots and a design section, and your brief's *A screenshot ask* says how it is answered — never passed up. `org.yml` is not in
+your brief's *A held PR* is the first shape's, and goes with it (TD-2056). One PR may also be merged by the
+director seat for the person: with `merge` in `director.delegate`, a ready PR waiting on the person's own merge, every
+file in `director.merge_paths`, merged through `ao pr merge` and the same gate (design §4.9b *Acting by delegation*,
+TD-1936). **A change to a page is verified by its builder** on a scratch home (`scripts/look_home.py`, design §4.9b): what a browser cannot settle reaches you as an `ask` naming screenshots and a design section, and your brief's *A screenshot ask* says how it is answered — never passed up. `org.yml` is not in
 the repo; a change to it is Paul's. A ledger entry changes in the PR that changes the
 thing; a PR number is written only after the PR exists; bare dates are the machine's local date.
 agent-cadence's scripts and docs are not in this repo: `docs/cadence.toml` pins the commit, and

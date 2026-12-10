@@ -5238,8 +5238,14 @@ class TickMixin:
 
             def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
                 if "ready" in a or "ready" in b:
-                    # a fill for ready PRs stands while those standing are among them (§6 rule 3, TD-1936)
-                    return a.get("by") == b.get("by") and set(b.get("ready") or ()) <= set(a.get("ready") or ())
+                    # a fill for ready PRs stands while those standing are among them (§6 rule 3, TD-1936); it is
+                    # never the director's plain watch, which keeps its own entry and fills on its own
+                    return (
+                        "ready" in a
+                        and "ready" in b
+                        and a.get("by") == b.get("by")
+                        and set(b.get("ready") or ()) <= set(a.get("ready") or ())
+                    )
                 return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing", "since"))
 
             kept = [e for e in s.seat_filled if isinstance(e, dict) and any(same(e, c) for c in causes)]
