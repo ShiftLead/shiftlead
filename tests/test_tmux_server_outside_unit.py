@@ -279,6 +279,31 @@ async def test_the_tick_says_the_refusal_once_and_no_restart_line(agent, tmp_pat
     await asyncio.to_thread(agent.tmux.kill_session, s.id)
 
 
+async def test_a_refused_home_server_holds_no_restart_on_another_host(agent, tmp_path, monkeypatch):
+    """TD-2847: the test before a restart is about a member of this host (design §4.1): with the home's server refused,
+    a member on a node whose link is up is restarted as ever, and the home's own member beside it waits."""
+    node = await _idle_member(agent, tmp_path, "n")
+    home = await _idle_member(agent, tmp_path, "h")
+    for s in (node, home):
+        s.state = "exited"
+    node.host = "node1"
+    monkeypatch.setitem(agent._link_muxes, "node1", object())  # its link is up
+    monkeypatch.setattr(agent, "_crashed", lambda s, now: True)
+    replayed: list[str] = []
+
+    async def replay(s, why, **kw):
+        replayed.append(s.id)
+
+    monkeypatch.setattr(agent, "_replay", replay)
+    _refusing(agent, monkeypatch, [REFUSED])
+    assert await agent._start_refused(home) and not await agent._start_refused(node)
+    for s in (home, node):
+        await agent._crash_restart(s, datetime.now(UTC))
+    assert replayed == [node.id], "the home's refusal held a node's restart, or let the home's own through"
+    for s in (node, home):
+        await asyncio.to_thread(agent.tmux.kill_session, s.id)
+
+
 def test_a_persons_start_of_a_concluded_team_is_refused_before_it_closes_anything(world):  # noqa: F811
     """Design §4.1 (TD-2514, review finding 3): a person's Start of a concluded team asks the refusal with the
     names (`name_check`'s `refused`), so it is refused before the concluded sessions are closed, never after."""
