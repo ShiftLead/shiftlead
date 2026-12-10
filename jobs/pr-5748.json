@@ -5,19 +5,26 @@
  "object": "5748",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5748",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-2532/primer-live",
  "pr": 5748,
- "entered_at": "2026-12-10T00:25:16Z",
+ "entered_at": "2026-12-10T00:27:54Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5a715a3ebde73cd32fe84a3043a2cf1565de56c2",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "5a715a3ebde73cd32fe84a3043a2cf1565de56c2",
    "at": "2026-12-10T00:25:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-job-pr-5748",
+   "to": "protected-read",
+   "head": "5a715a3ebde73cd32fe84a3043a2cf1565de56c2",
+   "at": "2026-12-10T00:27:54Z"
   }
  ],
  "closed_at": null
