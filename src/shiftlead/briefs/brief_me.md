@@ -18,6 +18,8 @@ First: `ao --skill` and read it. Then read what the director's watch reads, the 
 
 The note makes the director seat due at once, and it puts each item on its card, so this chat holds the discussion and the cards hold the state. One note per matter; never mail any other seat, and never the person inbox (the person is here).
 
+**Signal only a pid you started and still hold** (`$!`, a background task's id) — never a parent, never by matching a name across the machine (`pkill -f`, `killall`, `kill $(ps …)`): the user manager, the tmux server and the host agent are what such a kill reaches (design §4.8, TD-489). A helper you start gets a bound at birth (`timeout`), so nothing is left to hunt.
+
 ## What the director seat is told
 
 For reference only — this is the seat's brief, not yours: read it to know what the director does, what it reads and how it weighs the person's preferences, which are in it.
