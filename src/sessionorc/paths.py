@@ -94,6 +94,12 @@ def person_inbox_file() -> Path:
     return home() / "person_inbox.json"
 
 
+def person_archive_dir() -> Path:
+    """The person inbox's archive (design §4.10 *The person inbox sheds its own*, TD-2593): one `<YYYY-MM>.jsonl` a
+    month, beside the person inbox's file, holding the FYIs that left it by age, the cap or a fold."""
+    return home() / "person_archive"
+
+
 def identity_alarms_file() -> Path:
     """The host agent's **own** identity alarms (design §4.8a, TD-077 step 2): the ones about no
     record, which no record's file can hold. Mode `0600`, beside `person_inbox.json`."""

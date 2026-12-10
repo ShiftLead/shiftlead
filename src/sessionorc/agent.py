@@ -337,6 +337,7 @@ from sessionorc.store import (
     EventQueue,
     HostStore,
     IdentityAlarmStore,
+    PersonArchive,
     PersonInboxStore,
     RepoStore,
     SessionStore,
@@ -869,6 +870,8 @@ class HostAgent(
         self.person_store = PersonInboxStore()
         self.person_inbox: list[MailEntry] = self.person_store.load()
         self.person_store.on_save = self._inbox_changed
+        # …and its archive, where an FYI nobody dismissed goes (§4.10 *The person inbox sheds its own*, TD-2639)
+        self.person_archive = PersonArchive()
         for s in self.sessions.values():
             # a record from before `context_id` (§4.6 *home files*, TD-2115): idempotent, unsaved until its next save
             if s.adapter_id and not s.context_id and adapters.takes_start_context(s.adapter):

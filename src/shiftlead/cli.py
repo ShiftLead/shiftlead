@@ -5657,6 +5657,38 @@ def _thread(args: argparse.Namespace) -> int:
     return emit(args, got, prose)
 
 
+def _old(args: argparse.Namespace) -> int:
+    """`ao inbox --old [--days N]` (design §4.7, §4.10 *The person inbox sheds its own*, TD-2639): the person inbox's
+    archive — the FYIs that left it by age, the cap or a fold — newest first, each as `ao inbox` prints an entry with
+    *archived <date> · <why>* ending its head line. The person's read: a session is refused by the host agent, and
+    nothing is marked."""
+    if args.unread or args.sent or args.thread or args.counts:
+        return fail(args, "--old reads the archive alone: leave out --unread, --sent, --thread and --counts", 2)
+    days = 30 if args.days is None else args.days
+    got = call_sync("inbox_old", days=days)
+
+    def prose() -> None:
+        if not got["entries"]:
+            print(f"nothing in the archive for the last {got['days']} days")
+            return
+        n = len(got["entries"])
+        entries = f"{n} entr{'y' if n == 1 else 'ies'}"
+        print(f"person inbox archive: {entries} from the last {got['days']} days, newest first")
+        for e in got["entries"]:
+            about = f" about {e['about']}" if e.get("about") else ""
+            reply = f" re {e['reply_to']}" if e.get("reply_to") else ""
+            day = str(e.get("archived_at") or "")[:10]
+            head = f"[{e['from_role']}] {e['from']} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}{about}"
+            print(f"\n{head} · archived {day} · {e.get('why')}")
+            for line in str(e["text"]).splitlines() or [""]:
+                print(f"  {line}")
+            if a := e.get("answered"):  # the *answered for you* FYI's own lines, as `ao inbox` prints them
+                print(f"  answered for you — {a.get('asker')} asked: {str(a.get('question') or '')[:200]}")
+                print(f"  answered by {a.get('answerer')} from {a.get('source')}")
+
+    return emit(args, got, prose)
+
+
 def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
     """`ao msg --pass-up <id> --recommend "<line>" --question "<text>" [--answer …]` (design §4.9b): a question
     you were asked goes to the person as the asker's, with your recommendation first among its answers and your
@@ -5770,6 +5802,10 @@ def cmd_inbox(args: argparse.Namespace) -> int:
     on the way, a closed pipe or a killed CLI leaves them unread to show again. With no `SHIFTLEAD_SESSION`
     (a person at a terminal) it reads the org's person inbox, and a person's read sets nothing.
     Output opens with the fixed header, and every entry names its sender's role for the reader."""
+    if args.old:
+        return _old(args)
+    if args.days is not None:
+        return fail(args, "--days bounds --old: ao inbox --old --days N", 2)
     if args.thread:
         return _thread(args)
     if args.sent:
@@ -7861,6 +7897,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--ui", metavar="URL", help="with --counts: the UI to ask (default http://127.0.0.1:<the UI's port>; TD-634)"
     )
+    # design §4.7, §4.10 *The person inbox sheds its own* (TD-2639): the person inbox's archive, the person's read
+    p.add_argument("--old", action="store_true", help="the person inbox's archive, newest first (design §4.10)")
+    p.add_argument("--days", type=int, metavar="N", help="with --old: how many days back (default 30)")
     p.set_defaults(fn=cmd_inbox)
 
     p = add("ui", help="serve the web UI (localhost by default; design §4.5 security)")

@@ -230,6 +230,125 @@ class PersonInboxStore:
             self.on_save(self.rev)
 
 
+def _month_after(year: int, month: int) -> datetime:
+    """The first instant of the month after `year`-`month`, UTC."""
+    return datetime(year + month // 12, month % 12 + 1, 1, tzinfo=UTC)
+
+
+class PersonArchive:
+    """The person inbox's archive (design §4.10 *The person inbox sheds its own*, rule 3, TD-2593, built by TD-2639):
+    `person_archive/<YYYY-MM>.jsonl` beside the person inbox's file, one entry a line as the person inbox stores it,
+    with `archived_at` and `why` (`age`, `cap` or `fold`), in the file of the month it left. Appended to, never
+    rewritten, and each append synced (its file, then its directory) before the caller saves the person inbox, so a
+    crash between the two leaves an entry in both and never in neither (§4.10 *A save is on disk before it is
+    answered*, TD-2597). Every read takes each id once, its latest line, and skips a line that does not parse.
+
+    `week` is the count the Inbox's FYI heading draws (*· n moved to the archive this week*): the entries archived by
+    age or by the cap in the last 7 days, a fold's left out. It is kept in memory as `append` writes, and rebuilt at
+    start from this month's and last month's files."""
+
+    WEEK = timedelta(days=7)
+
+    def __init__(self, path: Path | None = None, now: datetime | None = None):
+        self.path = path or paths.person_archive_dir()
+        self._recent: dict[str, tuple[datetime, str]] = {}  # id → (archived_at, why), the latest line's
+        now = now or datetime.now(UTC)
+        last = now.replace(day=1) - timedelta(days=1)
+        for name in (f"{last:%Y-%m}.jsonl", f"{now:%Y-%m}.jsonl"):
+            for d in self._lines(self.path / name):
+                self._recent[str(d["id"])] = (_archived(d), str(d.get("why") or ""))
+
+    @staticmethod
+    def _lines(path: Path) -> list[dict[str, Any]]:
+        """The archive lines of one month's file, in the order written; a line that does not parse, or names no
+        id or no time, skipped; a missing or unreadable file none."""
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            return []
+        out = []
+        for line in text.splitlines():
+            try:
+                d = json.loads(line)
+                if isinstance(d, dict) and d.get("id"):
+                    _archived(d)
+                    out.append(d)
+            except (ValueError, TypeError, AttributeError):
+                continue
+        return out
+
+    def append(self, entries: list[MailEntry], why: str, now: datetime) -> None:
+        """Each of `entries` as one line of `now`'s month, `archived_at` now and `why`, the file and the directory
+        synced before it returns. An `OSError` is raised to the caller, which logs it and never raises it on."""
+        if not entries:
+            return
+        at = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        self.path.mkdir(parents=True, exist_ok=True)
+        lines = "".join(json.dumps({**e.to_dict(), "archived_at": at, "why": why}) + "\n" for e in entries)
+        with open(self.path / f"{now:%Y-%m}.jsonl", "a", encoding="utf-8") as f:
+            f.write(lines)
+            f.flush()
+            os.fsync(f.fileno())
+        _fsync_dir(self.path)
+        for e in entries:
+            self._recent[e.id] = (now, why)
+
+    def read(self, days: int, now: datetime) -> list[dict[str, Any]]:
+        """The entries archived within the last `days`, newest first, each id once (its latest line)."""
+        since = now - timedelta(days=days)
+        latest: dict[str, dict[str, Any]] = {}
+        try:
+            files = sorted(self.path.glob("*.jsonl"))
+        except OSError:
+            return []
+        for path in files:
+            if _month_of(path) is None or _month_after(*_month_of(path)) <= since:
+                continue  # a month that ended before the window holds nothing in it
+            for d in self._lines(path):
+                latest[str(d["id"])] = d
+        got = [d for d in latest.values() if _archived(d) >= since]
+        return sorted(got, key=_archived, reverse=True)
+
+    def prune(self, now: datetime) -> list[Path]:
+        """Remove each month's file whose month ended more than `PERSON_ARCHIVE_DAYS` ago; the files removed."""
+        from sessionorc import mail  # mail imports the adapters, which this module must not
+
+        gone = []
+        try:
+            files = sorted(self.path.glob("*.jsonl"))
+        except OSError:
+            return []
+        for path in files:
+            month = _month_of(path)
+            if month is not None and _month_after(*month) + timedelta(days=mail.PERSON_ARCHIVE_DAYS) < now:
+                path.unlink(missing_ok=True)
+                gone.append(path)
+        return gone
+
+    def week(self, now: datetime) -> int:
+        """How many entries left the person inbox for the archive by age or by the cap in the last 7 days."""
+        since = now - self.WEEK
+        self._recent = {k: v for k, v in self._recent.items() if v[0] >= since}  # what is older counts no more
+        return sum(1 for _, why in self._recent.values() if why in ("age", "cap"))
+
+
+def _archived(d: dict[str, Any]) -> datetime:
+    """An archive line's `archived_at`, aware; raises on a line with none, which the reads skip."""
+    at = datetime.fromisoformat(str(d["archived_at"]).replace("Z", "+00:00"))
+    if at.tzinfo is None:
+        raise ValueError("an archive line's time names no zone")
+    return at
+
+
+def _month_of(path: Path) -> tuple[int, int] | None:
+    """A month file's (year, month) from its `YYYY-MM` name, None for any other name."""
+    try:
+        year, month = (int(x) for x in path.stem.split("-"))
+    except ValueError:
+        return None
+    return (year, month) if 1 <= month <= 12 else None
+
+
 class AttentionStore:
     """The attention trail and the state-row snoozes (design §4.10 *The Inbox is a queue*, TD-079).
     One file holding two things that belong to the **home** rather than to any record: `trail`, the

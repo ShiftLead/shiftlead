@@ -257,8 +257,7 @@ class HookMixin:
         note.team = getattr(s, "team", "") or None
         note.subject = mail.subject_of(f"{verdict}: {prompt}")
         note.answered = {"question": prompt, "asker": asker or s.id, "answerer": mail.RULES, "source": source}
-        self.person_inbox.append(note)
-        self.person_store.save(self.person_inbox)
+        self._file_person_system(note)  # the `system` FYIs' cap (§4.10 rule 1, TD-2639)
 
     async def rpc_decide(
         self,
@@ -353,8 +352,7 @@ class HookMixin:
             # with and the override is kept under (`_record_repo`, TD-1467, TD-1509)
             repo = await self._record_repo(s)
             note.answered["level"] = settings_mod.level(settings_mod.load(), repo)
-        self.person_inbox.append(note)
-        self.person_store.save(self.person_inbox)
+        self._file_person_system(note)  # the `system` FYIs' cap (§4.10 rule 1, TD-2639)
 
     def _answered_by(self, behavior: str, caller: Any) -> str:
         """The trail's word for a decided permission: *allowed by you* when a person pressed it,

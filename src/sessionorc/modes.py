@@ -118,6 +118,7 @@ MAILBOX = frozenset(
         "inbox_resume",
         "inbox_go_with_it",
         "inbox_not_clear",
+        "inbox_old",
     }
 )
 # Reports are home-owned, and a claim is a lease checked against every sibling (TD-056). `doing` is
@@ -228,6 +229,7 @@ FORWARDED = frozenset(
         "inbox_resume",
         "inbox_go_with_it",
         "inbox_not_clear",
+        "inbox_old",
         # reports
         "progress",
         "finding",

@@ -2026,8 +2026,8 @@ def test_a_state_row_can_be_snoozed_and_a_snoozed_one_is_in_no_section_and_no_co
 @pytest.mark.unit
 def test_fyi_carries_its_own_quiet_number_which_is_never_added_to_the_first(monkeypatch, tmp_path):
     """§4.10: *Inbox 1 · 5* — the second number is FYI's entries and is **never** added to the
-    first, which is what needs a person. The section opens itself when its count is higher than
-    this browser last saw, which is how a folded, uncounted FYI stops hiding mail."""
+    first, which is what needs a person. The section opens itself when it holds an entry newer than
+    the newest this browser saw (TD-2639), which is how a folded, uncounted FYI stops hiding mail."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     (tmp_path / "hosts.yml").write_text("local:\n  name: kmaster\n  local: true\n")
     from shiftlead.ui.app import templates
@@ -2042,7 +2042,8 @@ def test_fyi_carries_its_own_quiet_number_which_is_never_added_to_the_first(monk
     assert 'id="personneeds">1</span>' in html and 'id="personfyi"' in html and ">· 2</span>" in html
     assert 'id="dismissall"' in html
     js = (UI / "static" / "app.js").read_text()
-    assert 'store.get("inboxfyiseen", 0)' in js and 'store.set("inboxfyiseen", n)' in js
+    # it opens by time, an entry newer than the newest this browser saw, never by its count (TD-2639)
+    assert "if (!!seen && newest > seen) { fyi.open = true;" in js and 'store.get("inboxfyiseen", 0)' not in js
     assert 'fyi.textContent = m ? `· ${m}` : ""' in js  # the second number, its own chip
     assert "got.fyi_n !== null" in js  # not known is not zero, as for the first
     css = (UI / "static" / "app.css").read_text()
