@@ -8514,7 +8514,7 @@ class TickMixin:
         self._dead_seen = {k: v for k, v in self._dead_seen.items() if k[0] in panes}  # a gone pane's wait is over
         for sid, s in list(self.sessions.items()):
             if s.state == "closed":
-                if s.closed_at and _parse(s.closed_at) + agent_common.CLOSED_KEEP < now:
+                if s.closed_at and _parse(s.closed_at) + agent_common.CLOSED_KEEP < now and not _seat_stands(s):
                     self._forget(sid)
                 continue
             if s.state == "scheduled":
@@ -9563,6 +9563,14 @@ class TickMixin:
         self._scrub(sid)
         self._killed_run_at.pop(sid, None)  # kept past `_scrub` for a resume (TD-822), not past a forget
         self._gone.append(sid)
+
+
+def _seat_stands(s: Session) -> bool:
+    """The director seat's closed record, which the reconcile's day never forgets (§4.4 *A closed record's holds end
+    at a day*, §4.9b *Its questions outlive its fills*, TD-1934): its open questions to the person, the debt of one
+    answered and its thirty days of gap asks live on that record, and the next fill replaces it in place, so only the
+    person's removal of it is a gone asker. A record a resume superseded is no seat's."""
+    return director_work.director_seat(s) and not s.superseded_by
 
 
 # The home's doorbell (design §4.10): typed with no `sends` entry, it would read as the person's prompt.

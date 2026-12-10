@@ -789,7 +789,7 @@ def test_pass_up_refuses_shows(capsys):
     assert "--shows does not apply" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("close", ["seat", "work-off", "person"])
+@pytest.mark.parametrize("close", ["seat", "work-off", "person", "a-day"])
 async def test_the_seats_questions_outlive_its_close_and_the_answer_reaches_the_next_fill(
     agent, tmp_path, live, monkeypatch, close
 ):
@@ -820,8 +820,14 @@ async def test_the_seats_questions_outlive_its_close_and_the_answer_reaches_the_
             rec.watch_seen = {"at": now_iso(), "digest": "x"}  # the running run is its watch fill
             _work(False)
             assert await agent._director_work_pass(rec)
-        else:
+        elif close == "person":
             await person.call("close", id=d)
+        else:  # review of #5164 at e0d21c940: rule 3's close, then the reconcile a day and a minute later
+            await agent.rpc_close(d, closer={"by": "tick", "why": "seat"})
+            agent.sessions[d].closed_at = (datetime.now(UTC) - timedelta(days=1, minutes=1)).isoformat()
+            agent._reconcile({}, {}, datetime.now(UTC))
+            assert d in agent.sessions, "the reconcile's day keeps the director seat's record (§4.4)"
+            assert any(e.id == gap["id"] for e in agent.sessions[d].outbox), "its gap ask stays in its outbox"
         assert agent.sessions[d].state in ("closed", "exited")
         for sent in (gap, entry):
             held = next(e for e in agent.person_inbox if e.id == sent["id"])

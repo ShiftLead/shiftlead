@@ -215,7 +215,8 @@ class AttentionMixin:
         **The director seat's close is no gone asker** (§4.9b *Its questions outlive its fills*, TD-1934): the seat
         keeps one record across its fills, and any close of it — rule 3's at a fill's end, the `director.work`
         turn-off's, a person's Close — leaves its open questions and its debt standing, for the next fill, which the
-        person's answer makes due. Only its forget (`how: forgotten`) is."""
+        person's answer makes due. Only its forget (`how: forgotten`) is, and the reconcile's day never forgets it
+        (`agent_tick._seat_stands`, §4.4): that forget is the person's removal of the record."""
         if s.superseded_by:
             return
         if how == "closed" and director_work.director_seat(s):
