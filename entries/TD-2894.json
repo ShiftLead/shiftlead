@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Design": "design",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "fbcb843646f3",
+  "ask": "Design ended as other, what next?",
+  "context": "No design is owed: TD-2894's design merged in #5344 (2026-12-05, review READY in docs/reviews/TD-2894.md) and all eight of its parts are archived \u2014 TD-2899..2904 (#5616, #5622, #5627..#5629, #5638), TD-3063 (#5630) and the live check TD-3064 (#5811, archived 2026-12-10, main's head). It is a design entry with no open part, left open after its last part merged, which \u00a74.9c 'Who archives the entry' says the home archives (or the person's Archive the entry answer); the Done when (each page drawn as screen 16 says, checked at 1440 and 420 in both themes) is recorded in each build's archive line. Offering it a design stage looks like the home reading it before TD-3064's archive landed.",
+  "answers": {
+   "Back to Design \u2014 a session takes it back to this stage": "design",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-10T09:56:31Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,18 +68,7 @@
    "at": "2026-12-10T09:56:31Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Design ended as other, what next?",
-  "context": "No design is owed: TD-2894's design merged in #5344 (2026-12-05, review READY in docs/reviews/TD-2894.md) and all eight of its parts are archived \u2014 TD-2899..2904 (#5616, #5622, #5627..#5629, #5638), TD-3063 (#5630) and the live check TD-3064 (#5811, archived 2026-12-10, main's head). It is a design entry with no open part, left open after its last part merged, which \u00a74.9c 'Who archives the entry' says the home archives (or the person's Archive the entry answer); the Done when (each page drawn as screen 16 says, checked at 1440 and 420 in both themes) is recorded in each build's archive line. Offering it a design stage looks like the home reading it before TD-3064's archive landed.",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-10T09:56:31Z",
-  "nonce": "fbcb843646f3",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2894": {}
