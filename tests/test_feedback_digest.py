@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -533,3 +534,15 @@ def test_not_clear_reads_the_homes_store_by_default(tmp_path, monkeypatch):
     assert feedback.not_clear(SINCE, UNTIL)["presses"] == [
         {"writer": "grinder-ao-2", "kind": "steer", "week": "2026-W45", "n": 1}
     ]
+
+
+def test_the_procedure_states_every_key_the_index_holds(tmp_path):
+    """TD-2782: the digest step's shape names every key of the index and of a record in it."""
+    from importlib import resources
+
+    doc = " ".join(resources.files("shiftlead").joinpath("feedback.md").read_text(encoding="utf-8").split())
+    shape = doc[doc.index("It prints the index: `{") :].split("`")[1]
+    fake = Fake({"r1": [conv("a")]}, {("r1", "a"): [reply("=== 2026-11-04 ===", "09:00 > hi")]})
+    index = go(fake, [("grinder", "r1")], tmp_path, witness_root=tmp_path / "w")
+    for key in [*index, *index["records"][0], *index["not_clear"]]:
+        assert re.search(rf"\b{key}\b", shape), key
