@@ -172,7 +172,6 @@ def test_spend_says_why_when_it_cannot_read(tmp_path, monkeypatch):
     assert got["turns"] == [] and got["cursors"] == {"x": 3} and got["reason"].startswith("no transcripts under ")
 
 
-
 class _HomeWriter:
     """An adapter that writes into its tool home and reports no spend (Grok Build's shape, design §4.3)."""
 
