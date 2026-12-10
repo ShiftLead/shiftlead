@@ -363,13 +363,15 @@ def test_a_read_that_joins_a_login_hands_back_the_account_it_emptied(monkeypatch
     logins.save(data, "fixture", tmp_path)
     mem, gone = logins.Memory(), []
     tools.read(b"s" * 32, env={}, home=tmp_path, memory=mem, emptied=gone)
-    assert gone == [{"src": "t:b", "dst": "t:paul", "metered": False, "login": "t:b"}]
+    told = dict.fromkeys(("t:b", "t:paul"))  # each account's label, read before the join (none set)
+    assert gone == [{"src": "t:b", "dst": "t:paul", "metered": False, "login": "t:b", "told": told}]
     gone.clear()
     by[f["c"]] = by[f["d"]] = paul  # signed in as someone else
     tools.repoll({"tools": [{"adapter": "t", "found": []}]}, b"s" * 32, home=tmp_path, memory=mem, emptied=gone)
     now = logins.load(tmp_path)["logins"]
     assert now["t:c"]["account"] == now["t:d"]["account"] == "t:paul"
-    assert gone == [{"src": "t:own", "dst": "t:paul", "metered": False, "login": "t:c"}]  # t:two keeps t:e
+    told = dict.fromkeys(("t:own", "t:two", "t:paul"))  # each account's label, read before the join (none set)
+    assert gone == [{"src": "t:own", "dst": "t:paul", "metered": False, "login": "t:c", "told": told}]  # t:two keeps
     assert tools.read(b"s" * 32, env={}, home=tmp_path, memory=mem) is not None  # no list: nothing handed back
 
 
