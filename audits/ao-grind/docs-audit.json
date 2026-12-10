@@ -7,10 +7,12 @@
   "reason": "TD-3145"
  },
  "filing": 5909,
- "filing_head": "420a69d750b8d8110dcb094f1359e739e79da8be",
- "filing_merge": {
-  "since": "2026-12-10T19:09:41Z"
+ "filing_gate": {
+  "at": "2026-12-10T20:09:57Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "420a69d750b8d8110dcb094f1359e739e79da8be",
  "handed": [
   {
    "pr": 5884,
