@@ -2702,17 +2702,22 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       - **A browser `load` is judged like against like**: against the reading's browser load of the same route
         (*The reading before the install*, below), never its HTTP load. A page's `load` waits for its scripts and
         styles as well as its HTML, and on a loaded host the browser's own work adds to it, so the HTTP figure is
-        no measure of it: on 2026-12-09 the Queue's HTTP loads answered in 6.6 s and 12.8 s, near the old build's
-        9.0 s, while its `load` did not fire within 20 s, and a working build was put back. The page is told,
-        *Queue /queue slow, as before the install (its load did not fire within 20 s) — <the host's load>*, where
-        the reading's browser load of the route did not fire within the bound either, or where its HTTP load of
-        the route got no answer within the bound (a page whose HTML did not come could not have fired its
-        `load`). Otherwise it fails: *Queue /queue: its load did not fire within 20 s, again, its retry spent;
-        14.2 s before the install — <the host's load>*, the time the reading's browser load, and *no browser
-        reading before the install* in its place where the reading has no browser load of the route (no smoke
-        venv when it was taken, a browser that could not start, a load that failed another way). The new
-        build's own HTTP load of the page answering within the bound excuses nothing: a page whose scripts or
-        styles hang shows only in the browser, and that is the browser half's to catch.
+        no measure of it: a page's HTML can answer near the old build's time while its `load` does not fire. It
+        is judged in this order:
+        1. **Where the reading has a browser load of the route, that alone decides**, whatever the reading's HTTP
+           load of it says. Null, its `load` not fired within the bound either: the page is told, *Queue /queue
+           slow, as before the install (its load did not fire within 20 s) — <the host's load>*. Seconds: it
+           fails, *Queue /queue: its load did not fire within 20 s, again, its retry spent; 14.2 s before the
+           install — <the host's load>*, the time the reading's browser load. So a reading whose one HTTP load of
+           the route met a spike but whose browser load fired condemns a new build whose `load` never fires.
+        2. **Where the reading has no browser load of the route** (no `browser` key: no smoke venv when it was
+           taken, or a browser that could not start; or the route left out: a load that failed another way, a
+           script error), the reading's HTTP load of the route decides: null, no answer within the bound, and the
+           page is told as above, since a page whose HTML did not come could not have fired its `load`; seconds,
+           or no HTTP reading of it either, and it fails, *no browser reading before the install* in place of the
+           time.
+        The new build's own HTTP load of the page answering within the bound excuses nothing: a page whose
+        scripts or styles hang shows only in the browser, and that is the browser half's to catch.
       - So a build that hangs a page the old build answered within the bound is still put back, and a
         host too loaded to serve either build is told so rather than rolled back and back again. Accepted:
         where the old build did not answer a page within the bound either, the smoke cannot tell a slow
@@ -2763,8 +2768,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
       the install*, and a slow page then fails as it did before this. A rollback's `run` is main's head's
       (*How it reaches `run`*), so a rollback to a commit older than this runs `--before` in the old tree,
       whose `smoke.py` refuses the flag: the `;` goes on to the install, and that tree's own smoke reads no
-      file. A browser load that never fires is judged against the same route's browser reading (*A slow load
-      is not yet a broken one*, above).
+      file. A browser load that never fires is judged against the same route's browser reading, and against
+      its HTTP reading only where the route has no browser reading (*A slow load is not yet a broken one*,
+      above).
     - **An `ao` read that does not answer** — past `AO_BOUND`, or exit 3, the host agent not answering
       (§4.7) — is retried once after `RETRY_PAUSE`, as a page is. Past the bound on its retry too, it is
       judged as a page is, against the same read's reading before the install: told only where that got
