@@ -1542,8 +1542,10 @@ class MailMixin:
                     unread.append(host)
                 else:
                     names |= {Path(r).name for r in got}
-        if want in names:
-            raise RpcError(f'{want} has no question seat — ask the person: `ao msg person "…"` (design §4.10)')
+        if want in names:  # `no_seat` marks the one refusal a director's filing reads as *no question seat* (TD-1937)
+            raise RpcError(
+                f'{want} has no question seat — ask the person: `ao msg person "…"` (design §4.10)', no_seat=True
+            )
         tail = f"; not read: {', '.join(unread)}" if unread else ""
         raise RpcError(f"no registered repo {want}: the registries list {', '.join(sorted(names)) or 'none'}{tail}")
 

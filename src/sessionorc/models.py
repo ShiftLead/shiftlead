@@ -634,6 +634,11 @@ class MailEntry:
     shows: str | None = None
     abouts: list[str] = field(default_factory=list)
     joins: str | None = None
+    # A director *File this?* ask the person answered *File it* and `ao td add --approved` filed (design §4.9b *A gap
+    # becomes a File this? question*, TD-1937): the handed ask's mail id, or the `board:<key>` of the `act` line where
+    # the repo has no question seat. Written on every copy by that filing alone, never taken from a caller; a second
+    # `--approved` on the ask is refused by it (*already filed*).
+    filed: str | None = None
     # The send's content (design §4.10 *What survives a restart and a dropped link*, TD-2592, built by TD-2541): a
     # hash of the `msg` call's parameters as sent, every one but `again`, `nonce` and the caller, written at landing
     # on every copy and carried onto a moved copy; a session's send matching its own outbox entry is a repeat.
